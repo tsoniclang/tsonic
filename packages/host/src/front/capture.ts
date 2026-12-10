@@ -418,6 +418,7 @@ interface CaptureAdmission {
 }
 
 interface CaptureScope extends CaptureAdmission {
+  presenceTests: Map<CheckerSymbol, Map<Node, boolean>> | null;
   generatorResumeSources: Map<Node, RawNodeRef> | null;
   readonly program: CheckedProgram;
   readonly file: SourceFile;
@@ -7867,6 +7868,52 @@ function promiseCompletionDepth(scope: CaptureScope, outer: TypeInterfaceApplica
   return null;
 }
 
+function retainPresenceTest(scope: CaptureScope, node: Node, occurrence: RawNodeRef): boolean {
+  const syntax = scope.syntaxOf(occurrence.node);
+  if (syntax?.kind !== "BinaryExpression" || syntax.operatorToken.kind !== "EqualsEqualsEqualsToken"
+    && syntax.operatorToken.kind !== "ExclamationEqualsEqualsToken") return true;
+  const absent = (operand: typeof syntax.left) => operand.kind === "NullKeyword" ||
+    operand.kind === "Identifier" && operand.text === "undefined";
+  const missing = absent(syntax.right) ? syntax.right : absent(syntax.left) ? syntax.left : null;
+  const subject = missing === syntax.right ? syntax.left : syntax.right;
+  if (missing === null || subject.kind !== "Identifier") return true;
+  if (!admit(scope, "edges", 2)) return false;
+  const checkedSubject = scope.sourceNodes[subject.id], checkedMissing = scope.sourceNodes[missing.id];
+  if (checkedSubject === undefined || checkedMissing === undefined) return throwInvariant(invariant("An absence comparison retains both numbered operands."));
+  if (missing.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedMissing)?.kind !== "undefined") return true;
+  const symbol = scope.checker.getSymbolAtLocation(checkedSubject);
+  if (symbol === undefined) return true;
+  const existing = scope.presenceTests?.get(symbol);
+  if (!admit(scope, "facts", 1 + Number(existing === undefined) + Number(scope.presenceTests === null))) return false;
+  const tests = existing ?? new Map<Node, boolean>();
+  if (existing === undefined) (scope.presenceTests ??= new Map()).set(symbol, tests);
+  tests.set(node, syntax.operatorToken.kind === "ExclamationEqualsEqualsToken");
+  return true;
+}
+
+function reachingPresenceTest(scope: CaptureScope, node: Node, symbol: CheckerSymbol): NodeId | undefined {
+  if (!admit(scope, "edges")) return undefined;
+  const flow = scope.checker.getResolvedFlowConditionInfo(node);
+  if (flow === undefined) return undefined;
+  if (flow.reference !== node) return throwInvariant(invariant("A flow answer must retain its own checked reference."));
+  const tests = scope.presenceTests?.get(symbol);
+  for (let index = 0; index < flow.conditions.length; index += 1) {
+    if (!admit(scope, "edges")) return undefined;
+    const condition = flow.conditions[index];
+    if (condition === undefined || tests?.get(condition.expression) !== condition.assumed) continue;
+    let unchanged = true;
+    for (let assignment = 0; assignment < condition.assignments.length; assignment += 1) {
+      if (!admit(scope, "edges")) return undefined;
+      const target = condition.assignments[assignment];
+      if (target === undefined || scope.checked.ast.kindName(target) !== "KindIdentifier"
+        || scope.checker.getSymbolAtLocation(target) === symbol) { unchanged = false; break; }
+    }
+    if (unchanged && admit(scope, "facts")) return scope.ownNodes.get(condition.expression);
+    if (scope.meter.refusal !== null) return undefined;
+  }
+  return undefined;
+}
+
 function captureAwait(scope: CaptureScope, node: Node, occurrence: RawNodeRef, read: RawTypeId, answer: ResolvedSourceTypeInfo): RawProtocolCapture | null {
   const acquired = scope.checker.acquireResolvedAwait(node, nativeCaptureAdmission(scope));
   if (acquired.kind === "refused") {
@@ -8293,7 +8340,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const { tree } = syntax;
   if (tree.kind !== "SourceFile") return throwInvariant(invariant("A module's captured tree is not a source file."));
   const queries = checked.getSourceFileQueries(file);
-  const scope: CaptureScope = { ...admission, program, file, numericLiterals, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
+  const scope: CaptureScope = { ...admission, program, file, numericLiterals, presenceTests: null, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
     shape: queries.typeShape, ownNodes, sourceNodes: nodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
@@ -8648,7 +8695,11 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const symbolId = symbol === undefined ? null : rawSymbol(scope, symbol);
       if (symbol !== undefined && symbolId === null) break;
       if (!admit(scope, "facts")) break;
-      views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
+      const presenceGuard = kind === "KindIdentifier" && symbol !== undefined && scope.presenceTests?.has(symbol)
+        ? reachingPresenceTest(scope, node, symbol) : undefined;
+      if (scope.meter.refusal !== null) break;
+      if (kind === "KindBinaryExpression" && !retainPresenceTest(scope, node, reference)) break;
+      views.push({ node: reference, ...(presenceGuard === undefined ? {} : { presenceGuard }), read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
       if (kind === "KindAwaitExpression") {
         const captured = captureAwait(scope, node, reference, read, answer);

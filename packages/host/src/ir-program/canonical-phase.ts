@@ -20,7 +20,7 @@ import {
 } from "./program-values.js";
 import {
   borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareConversion, prepareDeferred, prepareOutcome, prepareProtocol,
-  prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedClosureAllocation, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
+  preparePresenceCheck, prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedClosureAllocation, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
 import { prepareTypedClassConstruction } from "./instantiate-construction.js";
 import { prepareSelectedIteration } from "./instantiate-iterator.js";
@@ -215,7 +215,12 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
     const role = value.role;
     return withPlan(prepareValue(scan, value, at), common =>
       withPlan(prepareOutcome(scan, () => value.operation, operation => prepareTypedOperation(scan, operation, at + ".operation"), at + ".operation"),
-        operation => ({ kind: "copied", value: image => ({ ...common(image), role, operation: operation(image) }) })));
+        (operation): PreparedPhase<TypedMember> => {
+          const check = value.role === "string-extent" ? value.receiverCheck : undefined;
+          if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), role, operation: operation(image) }) };
+          return withPlan(preparePresenceCheck(scan, check), ready => ({ kind: "copied", value: image =>
+            ({ ...common(image), role: "string-extent", operation: operation(image), receiverCheck: ready(image) }) }));
+        }));
   });
   if (value.role === "enum-member") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(prepareEnumResolution(scan, value.resolution), resolution =>
@@ -224,13 +229,18 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
     ({ kind: "copied", value: image => ({ ...common(image), role: "intrinsic-symbol" }) })));
   return withPlan(prepareOutcome(scan, () => value.selection, member => prepareSelection(scan, member), at + ".selection"),
     (selection): PreparedPhase<TypedMember> => {
-      switch (value.role) {
-        case "value": return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
-          ({ kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image) }) })));
-        case "assignment-target": return paidPhase(scan, 3, () =>
-          withPlan(prepareAccess(scan, value.access), access =>
-            ({ kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image) }) })));
-      }
+      if (value.role === "value") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), (common): PreparedPhase<TypedMember> => {
+        const check = value.receiverCheck;
+        if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image) }) };
+        return withPlan(preparePresenceCheck(scan, check), ready =>
+          ({ kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image), receiverCheck: ready(image) }) }));
+      }));
+      return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access), (access): PreparedPhase<TypedMember> => {
+        const check = value.receiverCheck;
+        if (check === undefined) return { kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image) }) };
+        return withPlan(preparePresenceCheck(scan, check), ready =>
+          ({ kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image), receiverCheck: ready(image) }) }));
+      }));
     });
 }
 

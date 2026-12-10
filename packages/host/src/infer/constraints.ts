@@ -10,7 +10,7 @@ import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
-import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
@@ -1334,26 +1334,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       { type: result, node, component: { kind: "body", value: occurrence } });
   }
   else if (node.kind === "NonNullExpression") {
-    const result = node.tsonic.views.read;
-    if (result.kind !== "available")
+    if (node.tsonic.views.read.kind !== "available")
       return notInferredYet(PORT, "a non-null assertion without its actual checked result", node.origin);
-    const operand = readySlotType(walk.generation, typeAt(walk, node.expression));
-    if (operand !== undefined && operand !== result.value) {
-      const { deps } = walk.generation;
-      const source = readType(deps.types, operand);
-      if (source.kind === "optional") {
-        const selected = presentOptionalRead(walk, source, node.origin);
-        if (selected.kind === "refused") return selected;
-        if (selected.kind === "optional-value") {
-          walk.typeOf.set(node.id, selected.present);
-          return;
-        }
-      } else if (source.kind === "primitive" || source.kind === "pointer" || source.kind === "string") {
-        walk.typeOf.set(node.id, operand);
-        return;
-      }
-    }
-    walk.typeOf.set(node.id, result.value);
+    walk.typeOf.set(node.id, typeAt(walk, node.expression));
   }
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
@@ -2144,13 +2127,6 @@ function enumValueType(walk: Walk, member: EnumMember<CheckedPhase>, definition:
   return { part };
 }
 
-function presentOptionalRead(walk: Walk, term: TypeTerm, origin: Origin) {
-  const { deps, group } = walk.generation;
-  let stop: TypePublicationStop | null = null;
-  const domain = optionalValueDomainOf(term, type =>
-    (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? readType(deps.types, type) : null);
-  return stop === null ? domain : refuseTypeConstruction(deps.typeWork, stop, origin, { query: "constraintsOf", key: group.id });
-}
 
 function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifier" }>, readWriteTarget: boolean): Slot | Refusal {
   const name = node.tsonic;
@@ -2252,6 +2228,20 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
       return callerDefect(PORT, "a local assignment retains the actual checked storage type");
   }
   const sourceSlot = owner.locals[reference.local]?.checkerSlot;
+  if (name.role === "value" && name.presenceGuard !== undefined && sourceSlot?.kind === "available") {
+    const { deps, group } = walk.generation;
+    const parameter = parametersOf(walk.generation.parameters, owner).get(reference.local);
+    const selected = parameter === undefined ? sourceSlot.value : parameterType(walk.generation, owner, parameter);
+    if (typeof selected !== "number" && "kind" in selected) return selected;
+    const storage = readySlotType(walk.generation, selected);
+    let stop: TypePublicationStop | null = null;
+    const guard = storage === undefined ? null : checkedOptionalGuardOf(walk.draft.body, node, storage, {
+      nodeOf: deps.checkedNodeOf, typeOf: type => readType(deps.types, type),
+      admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null,
+    });
+    if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
+    if (guard !== null) return guard.result;
+  }
   if (name.role === "value" && name.value.views.read.kind === "available" && sourceSlot?.kind === "available"
     && name.value.views.read.value !== sourceSlot.value) {
     const { deps, group } = walk.generation;

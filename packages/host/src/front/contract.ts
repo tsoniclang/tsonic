@@ -330,6 +330,7 @@ export interface RawInterfaceGroupEvidence {
 
 export interface RawCheckerViews {
   readonly node: RawNodeRef;
+  readonly presenceGuard?: NodeId;
   readonly read: RawFact<RawTypeId>;
   readonly declared: RawFact<RawTypeId | null>;
   readonly contextual: RawFact<RawTypeId | null>;

@@ -16,29 +16,50 @@ function readyBody(fixture, program, entry, name) {
   return ready;
 }
 
-test("a native non-null assertion keeps its actual selected scalar carrier", async () => {
+test("postfix assertions preserve the actual native storage until a receiving boundary", async () => {
   const fixture = await loadFrontFixture();
   const input = await inputOf(fixture, `
-    export function asserted(value:Native|undefined):Native { return value!; }
+    export function asserted(value:Native|undefined):Native|undefined { return value!; }
     export function plain(value:Native):Native { return value!; }
   `, ["asserted", "plain"]);
   const output = analyzeHostProgram(input);
   assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
-  const { terms } = output.value.index.types;
-  const { tir, mir } = readyBody(fixture, output.value, input.snapshot.entryPoint, "asserted");
-  assert.deepEqual(terms[tir.completion], { kind: "primitive", primitive: "int32" });
-  const check = mir.blocks.find(row => row.terminator.kind === "check").terminator;
-  const present = mir.places[check.place];
-  const storage = mir.places[present.base.place];
-  assert.equal(present.storage, tir.completion);
-  assert.equal(present.base.projection.kind, "refined");
-  assert.equal(storage.base.local, mir.locals.find(local => local.role.kind === "parameter").id);
-  const use = mir.blocks[check.next].terminator;
-  assert.equal(use.kind, "return");
-  assert.deepEqual(use.value, { kind: "place", place: present.id });
-  const plain = readyBody(fixture, output.value, input.snapshot.entryPoint, "plain");
-  assert.deepEqual(terms[plain.tir.completion], { kind: "primitive", primitive: "int32" });
-  assert.equal(plain.mir.blocks.some(row => row.terminator.kind === "check"), false);
+  for (const name of ["asserted", "plain"]) {
+    const { tir, mir } = readyBody(fixture, output.value, input.snapshot.entryPoint, name);
+    const root = tir.root.statements.nodes[0].expression;
+    assert.equal(root.tsonic.narrowing, null);
+    assert.equal(root.tsonic.convertedType, mir.result);
+    assert.equal(mir.blocks.some(row => row.terminator.kind === "check"), false);
+    const term = output.value.index.types.terms[mir.result];
+    assert.equal(term.kind, name === "plain" ? "primitive" : "optional");
+  }
+  for (const [label, body] of [
+    ["not guarded", "return value!;"],
+    ["known absent", "return undefined!;"],
+    ["different local", "if (other !== undefined) return value!; return 0;"],
+    ["overwritten", "if (value !== undefined) { value=undefined; return value!; } return 0;"],
+    ["joined absent path", "if (value !== undefined) { other=value; } return value!;"],
+  ]) {
+    const invalid = await inputOf(fixture, `export function required(value:Native|undefined,other:Native|undefined):Native { ${body} }`, ["required"]);
+    const refusal = analyzeHostProgram(invalid);
+    assert.equal(refusal.kind, "refused", label);
+    assert.deepEqual(refusal.diagnostics.map(row => row.code.rendered), ["TSONIC_INCOMPATIBLE_NATIVE_FLOW"], label);
+    assert.equal("value" in refusal, false, label);
+  }
+});
+
+test("postfix assertions keep a qualified native reference and do not erase original checker errors", async () => {
+  const fixture = await loadFrontFixture();
+  const input = await inputOf(fixture, "type Box={count:Native}; export function keep(value:Box|undefined):Box {return value!}", ["keep"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { mir } = readyBody(fixture, result.value, input.snapshot.entryPoint, "keep");
+  assert.equal(mir.blocks.some(row => row.terminator.kind === "check"), false);
+  for (const expression of ["value", "undefined"]) {
+    const invalid = await inputOf(fixture, `export function text(value:string|undefined):string {return ${expression}}`, ["text"]);
+    const failure = analyzeHostProgram(invalid);
+    assert.deepEqual(failure.diagnostics.map(row => row.code.rendered), ["TS2322"]);
+  }
 });
 
 test("an absent-capable sibling retains its own original return diagnostic", async () => {

@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { ForOfStatement, Identifier, NewExpression, NonNullExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
+import type { ForOfStatement, Identifier, NewExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -49,7 +49,7 @@ type HeldProjection = { readonly holder: LocalId } &
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
-type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase>
+type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase>
   | ForOfStatement<TypedPhase> | NewExpression<TypedPhase>;
 
 function sameReceiver(previous: ReceiverProducer, current: ReceiverProducer): boolean {
@@ -153,7 +153,7 @@ interface CopiedInputs {
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
 export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
-  to: TyId): "nominal-reference-view" | "callable" | null {
+  to: TyId): "optional-reference-view" | "nominal-reference-view" | "callable" | null {
   if (value.to !== to) return null;
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
@@ -161,11 +161,13 @@ export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["val
   if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
     || operation.embedding.check.kind !== "none") return null;
   const { conversion } = operation.embedding;
-  return conversion === "nominal-reference-view" || conversion === "callable" ? conversion : null;
+  return conversion === "optional-reference-view" || conversion === "nominal-reference-view" || conversion === "callable" ? conversion : null;
 }
 
-export function nominalReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
-  return value.kind === "convert" && referenceViewKind(value, to) === "nominal-reference-view" ? value.operand : null;
+export function objectReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
+  if (value.kind !== "convert") return null;
+  const kind = referenceViewKind(value, to);
+  return kind === "nominal-reference-view" || kind === "optional-reference-view" ? value.operand : null;
 }
 
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
@@ -218,7 +220,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
     }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
       || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
-        || nominalReferenceOperand(destination.value, local.storage)?.kind === "place"))
+        || objectReferenceOperand(destination.value, local.storage)?.kind === "place"))
       ? destination : null;
     producers.set(id, producer);
     return null;
@@ -384,18 +386,25 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
       return { kind: "complete", value: null };
     return deps.sourceCallResultOf(account, callee);
   }
-  const converted = nominalReferenceOperand(statement.value, local.storage);
+  const converted = objectReferenceOperand(statement.value, local.storage);
   if (converted?.kind === "place") {
     const fields = chargeWork(account, 5);
     if (fields !== null) return fields;
     const place = input.mir.places[statement.place];
     const operand = input.mir.places[converted.place];
     const operation = statement.value.kind === "convert" ? statement.value.operation.decision.operation : null;
-    if (deps.nativeFacts.nominalReferenceView !== "preserve-reference" || operand === undefined
+    if (operand === undefined
       || operation?.kind !== "conversion" || operand.storage !== operation.from
       || place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };
-    return { kind: "complete", value: "reference" };
+    if (operation.embedding.kind === "conversion" && operation.embedding.conversion === "optional-reference-view") {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      const storage = deps.typeOf(operand.storage);
+      const cut = accountFailure(account);
+      return cut ?? { kind: "complete", value: storage.kind === "optional" && storage.value === local.storage ? "reference-optional" : null };
+    }
+    return { kind: "complete", value: deps.nativeFacts.nominalReferenceView === "preserve-reference" ? "reference" : null };
   }
   return { kind: "complete", value: null };
 }
@@ -603,7 +612,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         return bodyFrontier("A held binding projection retains its original evaluated source.");
       receiver = declaration.initializer;
     } else receiver = node.expression;
-    while (receiver?.kind === "ParenthesizedExpression") {
+    while (receiver?.kind === "ParenthesizedExpression" || receiver?.kind === "NonNullExpression") {
       const cut = chargeWork(account, 1);
       if (cut !== null) return cut;
       receiver = receiver.expression;
@@ -613,13 +622,22 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       ? receiver.kind === "Identifier" && receiver.tsonic.role === "value"
         && receiver.tsonic.narrowing !== null && receiver.tsonic.narrowing.kind !== "identity"
         ? receiver : resolution.local
-      : receiver.kind === "NonNullExpression" && !("role" in receiver.tsonic) && receiver.tsonic.narrowing?.kind === "narrowed" ? receiver
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
       : receiver.kind === "NewExpression" && "classConstruction" in receiver.tsonic
         && receiver.tsonic.classConstruction.decision.execution.kind === "allocation" ? receiver
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
         ? receiver : null;
-    const holderBase = mir.places[base.place]?.base;
+    const receiverPlace = mir.places[base.place];
+    let holderBase = receiverPlace?.base;
+    if (holderBase?.kind === "checked" && holderBase.projection.kind === "refined" && "receiverCheck" in node.tsonic) {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const original = mir.places[holderBase.place];
+      if (holderBase.tir.node !== node.id || holderBase.tir.body !== tir.body || original?.storage !== node.tsonic.receiverCheck.source
+        || receiverPlace?.storage !== node.tsonic.receiverCheck.result)
+        return bodyFrontier("A field dereference retains its own evaluated optional receiver.");
+      holderBase = original.base;
+    }
     const holder = holderBase?.kind === "local" ? mir.locals[holderBase.local] : undefined;
     const inPlaceField = member?.decision.location.kind === "data" && member.decision.location.receiver === "in-place";
     if (inline || inPlaceField) {
@@ -754,22 +772,26 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         }
       }
       const narrowing = node?.kind === "Identifier" && node.tsonic.role === "value" ? node.tsonic.narrowing
-        : node?.kind === "NonNullExpression" && !("role" in node.tsonic) ? node.tsonic.narrowing : null;
+        : (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && "receiverCheck" in node.tsonic
+          ? node.tsonic.receiverCheck : null;
       if (node !== undefined && narrowing != null && narrowing.kind !== "identity") {
         let subject: TirSyntaxOccurrence = node;
-        if (subject.kind === "NonNullExpression") {
+        if (subject.kind === "PropertyAccessExpression" || subject.kind === "ElementAccessExpression") {
           const operand = chargeWork(account, 1);
           if (operand !== null) return operand;
           subject = subject.expression;
-          while (subject.kind === "ParenthesizedExpression") {
+          while (subject.kind === "ParenthesizedExpression" || subject.kind === "NonNullExpression") {
             const child = chargeWork(account, 1);
             if (child !== null) return child;
             subject = subject.expression;
           }
         }
         const resolution = subject.kind === "Identifier" && subject.tsonic.role === "value" ? subject.tsonic.resolution : null;
+        const held = local?.role.kind === "temporary" && (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
+          ? holders.get(local.id) : undefined;
+        const owner = held !== undefined && typeof held !== "number" && !("kind" in held) ? held : local?.source;
         if (resolution?.kind !== "local" || local === undefined ||
-          local.source?.body !== resolution.local.body || local.source.local !== resolution.local.local ||
+          owner?.body !== resolution.local.body || owner.local !== resolution.local.local ||
           narrowing.source !== local.storage || narrowing.result !== view.storage)
           return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");
         if (narrowing.kind === "class-narrowed") {
@@ -777,7 +799,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           if (producer === null) return bodyFrontier("A narrowed class read must retain its original caught payload storage.");
           if (producer !== "reference") return producer;
           caught = true;
-        } else if (!(local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"
+        } else if (!(held !== undefined || local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"
           || local.role.kind === "capture" && local.mode === "captured-value"))
           return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");
         const keep = chargeResultEntries(account, 1);

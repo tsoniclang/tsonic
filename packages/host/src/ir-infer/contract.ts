@@ -694,7 +694,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "optional-reference-view" | "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -738,7 +738,7 @@ export interface IndexDecision {
 }
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
+export type ArgumentConversionKind = "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
@@ -934,7 +934,8 @@ export interface ClassNarrowedRefinement {
   readonly failure: CheckFailure;
 }
 
-export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement | ClassNarrowedRefinement;
+export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement | ClassNarrowedRefinement
+  | { readonly kind: "guarded-present"; readonly source: TyId; readonly result: TyId; readonly predicate: NodeRef };
 
 export interface InferenceValue {
   readonly value: TypeEvidence;

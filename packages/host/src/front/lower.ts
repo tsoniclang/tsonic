@@ -1504,7 +1504,9 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text,
           tsonic: { core: coreOf(lowering, node.id), role: "assignment-target", resolution, views: value.value.views, place: target, access } } };
       }
-      return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value, resolution } } };
+      const predicate = resolution.kind === "local" ? lowering.views.get(node.id)?.presenceGuard : undefined;
+      return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id),
+        role: "value", value: value.value, resolution, ...(predicate === undefined ? {} : { presenceGuard: predicate }) } } };
     }
     case "ConditionalExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: "ConditionalExpression",

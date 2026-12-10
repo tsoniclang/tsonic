@@ -4,11 +4,11 @@ import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigI
 import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
-import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedLocalFreeClosureTemplateOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
@@ -100,7 +100,11 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
       && (source.kind === "declared" || source.kind === "shape"));
   const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
     && isNominalInstance(source) && isNominalInstance(destination);
-  if (!absence && !injection && !optionalLiteral && !callableView && !nominalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  const optionalView = embedding.conversion === "optional-reference-view"
+    && (source.kind === "optional" && source.value === to || source.kind === "intrinsic" && source.intrinsic === "absence")
+    && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
+      || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
+  if (!absence && !injection && !optionalLiteral && !callableView && !nominalView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
@@ -1163,12 +1167,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const localPresence = (node: Identifier<CheckedPhase>, storage: TyId, present: TyId) =>
     node.tsonic.role === "value" && node.tsonic.value.views.read.kind === "available" && node.tsonic.value.views.read.value === present
       ? referencePresence(node, storage, present) : null;
-  const presentOptionalRead = (term: TypeTerm, origin: Origin) => {
-    let stop: TypePublicationStop | null = null;
-    const domain = optionalValueDomainOf(term, type =>
-      (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
-    return stop === null ? domain : refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
-  };
   const refinementOf = (node: HirNode, storage: TyId, present: TyId, view: Parameters<typeof deps.rules.refinement>[1]) => {
     const occurrence = { body: body.body, node: node.id };
     const evidence = (type: TyId): TypeEvidence => ({ type, component: { kind: "body", value: occurrence },
@@ -1360,16 +1358,37 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const selection = { kind: "decided", decision: selected?.value ?? { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
     const checked = node.tsonic;
     let tsonic: TypedMember;
+    let receiverCheck: NarrowedRefinement | undefined;
+    if (member.location.kind === "data") {
+      const storage = operandType(node.expression);
+      const term = deps.typeOf(storage);
+      if (term.kind === "optional") {
+        let operand = node.expression;
+        while (operand.kind === "ParenthesizedExpression" || operand.kind === "NonNullExpression") {
+          const stop = admitTypePublicationStep(deps.typeWork);
+          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+          operand = operand.expression;
+        }
+        const view = referencePresence(operand, storage, term.value);
+        if (view !== null && "kind" in view)
+          return refuseTypeConstruction(deps.typeWork, view, node.origin, { query: "elaborateBody", key: body.body });
+        const result = refinementOf(node, storage, term.value, view);
+        if (result.kind === "refused") return result;
+        if (result.value.kind !== "decided" || result.value.decision.kind !== "narrowed")
+          return callerDefect("an optional field receiver requires its selected presence check", node.origin);
+        receiverCheck = result.value.decision;
+      }
+    }
     if (checked.role === "assignment-target") {
       const storage = checkedMemberStorageOf(node);
       if (storage === null || member.write !== storage.write || storage.read !== null && member.read !== storage.read)
         return callerDefect("a member target requires its actual selected writable type", node.origin);
       const access: TargetAccess = storage.read === null ? { kind: "write", storage: storage.write }
         : { kind: "read-write", storage: storage.write, read: storage.read, narrowing: null, evidenceIndex: null };
-      tsonic = { role: "assignment-target", selection, access };
+      tsonic = { role: "assignment-target", selection, access, ...(receiverCheck && { receiverCheck }) };
     } else {
       if (checked.role !== "value" || member.read === null) return callerDefect("a member read requires its actual selected type", node.origin);
-      tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection };
+      tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection, ...(receiverCheck && { receiverCheck }) };
     }
     read.members.add(position);
     return { kind: "ok", value: tsonic, diagnostics: [] };
@@ -1548,6 +1567,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     if (checked.role === "value" && checked.value.views.read.kind === "available") {
       const present = checked.value.views.read.value;
+      if (checked.presenceGuard !== undefined) {
+        let stop: TypePublicationStop | null = null;
+        const guard = checkedOptionalGuardOf(body, node, storage, { nodeOf: deps.nodeOf, typeOf: deps.typeOf,
+          admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+        if (guard !== null) {
+          names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: "value",
+            narrowing: { kind: "guarded-present", source: storage, ...guard } };
+          return;
+        }
+      }
       const view = localPresence(node, storage, present) ?? localClassView(node, storage, present);
       const term = view === null && storage !== present && checked.resolution.kind === "local" ? deps.typeOf(storage) : null;
       const pointerPresence = term?.kind === "optional" && term.value === present && deps.typeOf(present).kind === "pointer";
@@ -2502,11 +2532,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             || extent.declaration.owner !== node.tsonic.selectedMember.owner || extent.declaration.node !== node.tsonic.selectedMember.node
             || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")
             return callerDefect("a native extent must retain its actual checked declaration and selector", node.origin);
+          let receiverCheck: NarrowedRefinement | undefined;
+          if (extent.kind === "string-extent") {
+            const source = operandType(node.expression);
+            const present = operation.decision.operands[0];
+            if (present === undefined) return callerDefect("a string extent requires its selected receiver", node.origin);
+            if (source !== present) {
+              const selected = refinementOf(node, source, present, null);
+              if (selected.kind === "refused") return selected;
+              if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
+                return callerDefect("a native string extent requires the actual present string", node.origin);
+              receiverCheck = selected.value.decision;
+            }
+          }
           read.operations.add(position);
           expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression), questionDotToken: null,
             name: { ...header(name), kind: "Identifier", text: name.text, tsonic: { role: "property-name", key: name.tsonic.key.value } },
             tsonic: { ...valueOf(position, operation.decision.result, node.origin), role: node.tsonic.role,
-              operation: { kind: "decided", decision: operation } } };
+              operation: { kind: "decided", decision: operation }, ...(receiverCheck && { receiverCheck }) } };
           return;
         }
         if (node.tsonic.role === "enum-member") {
@@ -2694,40 +2737,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           visit(node.expression, enclosingLoop, enclosingBreak, frame.calleeOf);
         }
         return;
-      case "NonNullExpression": {
-        if (!building) {
-          visit(node.expression);
-          return;
-        }
-        const result = node.tsonic.views.read;
-        const operand = values[nodePosition(node.expression.id)];
-        if (result.kind !== "available" || operand === undefined)
-          return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
-        const storage = operand.convertedType;
-        const source = deps.typeOf(storage);
-        const domain = storage !== result.value && source.kind === "optional" ? presentOptionalRead(source, node.origin) : null;
-        if (domain?.kind === "refused") return domain;
-        const present = domain?.kind === "optional-value" ? domain.present
-          : source.kind === "primitive" || source.kind === "pointer" || source.kind === "string" ? storage : result.value;
-        if (storage !== present) {
-          const view = referencePresence(node.expression, storage, present);
-          if (view !== null && "kind" in view)
-            return refuseTypeConstruction(deps.typeWork, view, node.origin, { query: "elaborateBody", key: body.body });
-          const refined = refinementOf(node, storage, present, view);
-          if (refined.kind === "refused") return refined;
-          const outcome = refined.value;
-          if (outcome.kind !== "decided" || outcome.decision.kind !== "narrowed")
-            return callerDefect("a non-null assertion requires the selected present view of its actual operand", node.origin);
+      case "NonNullExpression":
+        if (building) {
+          if (node.tsonic.views.read.kind !== "available")
+            return notElaboratedYet("a non-null assertion without its actual checked result", node.origin);
           expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
-            tsonic: valueOf(position, present, node.origin, outcome.decision) };
-          return;
-        }
-        if (source.kind !== "primitive" && source.kind !== "pointer" && source.kind !== "string" && !(source.kind === "literal" && source.value.kind !== "absence"))
-          return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
-        expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
-          tsonic: valueOf(position, present, node.origin) };
+            tsonic: valueOf(position, operandType(node.expression), node.origin) };
+        } else visit(node.expression, enclosingLoop, enclosingBreak, frame.calleeOf);
         return;
-      }
       case "AsExpression": case "TypeAssertionExpression": case "SatisfiesExpression": {
         if (!building) {
           visit(node.expression);

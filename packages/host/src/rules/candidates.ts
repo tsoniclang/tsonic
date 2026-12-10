@@ -433,8 +433,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
     }
     if (form === "incompatible-domain" || form === "lossy-numeric") {
-      return noApplicableArgument(origin, form === "incompatible-domain" && readType(deps.types, parameter.type).kind !== "pointer"
-          ? "No native call candidate accepts supplied absence for this Boolean parameter."
+      const parameterType = readType(deps.types, parameter.type);
+      return noApplicableArgument(origin, form === "incompatible-domain" && parameterType.kind === "primitive"
+          ? parameterType.primitive === "bool" ? "No native call candidate accepts supplied absence for this Boolean parameter."
+            : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
     }
     if (form === null)

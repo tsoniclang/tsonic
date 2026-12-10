@@ -632,6 +632,8 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         value(lowering, payload, node);
         const direct = selection.kind === "array-extent" && selection.holding === "in-place" ? directStaticValue(node.expression) : null;
         lowering.work.push({ kind: "operation", node, operation, form: "unary" });
+        if (payload.role === "string-extent" && payload.receiverCheck !== undefined)
+          lowering.work.push({ kind: "narrow", node, narrowing: payload.receiverCheck });
         if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
         else {
           const place = placeOfStatic(state, direct.definition, direct.storage, node.expression.origin);
@@ -959,6 +961,16 @@ function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<Work, { 
   const { state, body } = lowering;
   const site = siteOf(body, node);
   const consumer = lowering.work.at(-1);
+  if (decision.kind === "guarded-present") {
+    if (raw.kind !== "local-read" || raw.operand.kind !== "place" || raw.storage !== decision.source || decision.predicate.body !== body.body)
+      return callerDefect("a guarded read must retain the same source local and predicate", node.origin);
+    if (lowering.preservedLocals.has(raw.local))
+      return notLoweredYet("a present value whose guarded cell is exposed to writes", node.origin);
+    const place = newPlace(state, { kind: "checked", place: raw.operand.place, projection: { kind: "refined" }, tir: site.tir }, decision.result, node.origin);
+    if (place === null) return false;
+    pushOperand(lowering, { ...raw, operand: { kind: "place", place }, storage: decision.result, site });
+    return true;
+  }
   if (raw.kind === "shared-field" && consumer?.kind !== "discard") {
     const saved = saveRead(lowering, raw);
     if (saved === null) return false;
@@ -1049,8 +1061,8 @@ function staticRead(lowering: Lowering, node: NodeHeader, definition: DefId, sto
   return true;
 }
 
-function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, { readonly kind: "field-read" }>["member"], storage: TyId,
-  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null } | null {
+function fieldPlace(lowering: Lowering, node: MemberAccess, member: Extract<Work, { readonly kind: "field-read" }>["member"], storage: TyId,
+  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write" | "read-write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null; readonly deferred: CheckedWrite | null } | null {
   const staticRoot = receiver.kind === "in-place" ? receiver.staticRoot : null;
   let source: Evaluated | null = null;
   let base: PlaceId;
@@ -1071,8 +1083,18 @@ function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, 
     base = source.operand.place;
   }
   const site = siteOf(lowering.body, node);
+  const check = "receiverCheck" in node.tsonic ? node.tsonic.receiverCheck : undefined;
+  let deferred: CheckedWrite | null = null;
+  if (check !== undefined) {
+    if (lowering.state.places[base]?.storage !== check.source) return callerDefect("a field dereference requires its actual optional receiver", node.origin);
+    const view = newPlace(lowering.state, { kind: "checked", projection: { kind: "refined" }, place: base, tir: site.tir }, check.result, node.origin);
+    if (view === null) return null;
+    if (access === "write") deferred = { target: node, place: view, failure: check.failure, stamp: null };
+    else if (!emitPlaceCheck(lowering, node, view, check.failure, node)) return null;
+    base = view;
+  }
   const place = newFieldPlace(lowering.state, base, member, storage, site, lowering.nativeFieldOf);
-  return place === null ? null : { place, base, source };
+  return place === null ? null : { place, base, source, deferred };
 }
 
 function enterFieldWrite(lowering: Lowering, target: MemberAccess, member: MemberSelection,
@@ -1103,10 +1125,12 @@ function fieldWrite(lowering: Lowering, pending: Extract<Work, { readonly kind: 
     const place = placeOfStatic(state, pending.receiver.definition, pending.storage, pending.target.origin);
     return place !== null && scheduleFieldWrite(lowering, pending, place, null, null, place);
   }
-  const selected = fieldPlace(lowering, pending.target, pending.member, pending.storage, pending.receiver, "write");
+  const access = pending.target.tsonic;
+  if (access.role !== "assignment-target") return callerDefect("a field store requires its selected target", pending.target.origin);
+  const selected = fieldPlace(lowering, pending.target, pending.member, pending.storage, pending.receiver, access.access.kind);
   if (selected === null) return false;
   let local: LocalId | null = null;
-  let checked: CheckedWrite | null = null;
+  let checked = selected.deferred;
   let storageRoot = selected.place;
   if (pending.receiver.kind === "in-place") {
     const parent = state.places[selected.base]?.base;
@@ -1115,13 +1139,13 @@ function fieldWrite(lowering: Lowering, pending: Extract<Work, { readonly kind: 
       local = parent.kind === "local" ? parent.local : null;
     } else if (parent?.kind === "checked" && parent.projection.kind === "refined") {
       const root = state.places[parent.place]?.base;
-      const target = transparentLocation(pending.target.expression);
-      const payload = target?.kind === "NonNullExpression" ? executingValue(target.tsonic, target.origin) : null;
-      if (root?.kind !== "local" || target === null || parent.tir.node !== target.id || payload?.narrowing?.kind !== "narrowed")
+      const target = pending.target;
+      const check = "receiverCheck" in target.tsonic ? target.tsonic.receiverCheck : null;
+      if (root?.kind !== "local" || parent.tir.node !== target.id || check == null)
         return notLoweredYet("an in-place field assignment without its directly narrowed local", pending.target.origin);
       local = root.local;
       storageRoot = parent.place;
-      checked = { target, place: selected.base, failure: payload.narrowing.failure,
+      checked ??= { target, place: selected.base, failure: check.failure,
         stamp: placeCheckStamp(state, lowering.preservedLocals, local, "mutable-storage") };
     } else return notLoweredYet("an in-place field assignment through enclosing projections", pending.target.origin);
   }

@@ -4176,6 +4176,13 @@ export interface CheckedSourceOccurrenceRead {
   readonly admit: (work: number, records: number) => boolean;
 }
 
+export interface CheckedGuardRead extends CheckedSourceOccurrenceRead {
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
+}
+
+export type CheckedOptionalGuardOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
+  read: CheckedGuardRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;
+
 export interface CheckedSourceRead extends HirBindingViews, CheckedSourceOccurrenceRead {
   readonly itemOf: (definition: DefId) => HirNode | null;
 }
@@ -4190,9 +4197,7 @@ export interface CheckedNativeArgumentRead extends CheckedSourceOccurrenceRead {
 
 export interface CheckedSourceStorageRead extends CheckedSourceRead, CheckedNativeArgumentRead {}
 
-export interface CheckedSourceTypeRead extends CheckedSourceRead {
-  readonly typeOf: (type: TyId) => TypeTerm | undefined;
-}
+export interface CheckedSourceTypeRead extends CheckedSourceRead, CheckedGuardRead {}
 
 export interface CheckedSourceObjectRead extends CheckedSourceStorageRead, CheckedSourceTypeRead {}
 
@@ -4681,7 +4686,7 @@ export type CheckedLiteral = HirCoreCarrier & (
 );
 
 export type CheckedName = HirCoreCarrier & (
-  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution }
+  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution; readonly presenceGuard?: NodeId }
   | { readonly role: "assignment-target"; readonly resolution: HirResolution;
       readonly views: HirCheckerViews; readonly place: CapturedFact<HirStoragePlace>;
       readonly access: "write" | "read-write" }

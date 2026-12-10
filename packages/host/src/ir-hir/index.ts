@@ -15,7 +15,7 @@ import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
-import type { CheckedOrdinaryInstanceField, CheckedReferenceClass } from "./contract.js";
+import type { CheckedOrdinaryInstanceField, CheckedOptionalGuardOf, CheckedReferenceClass } from "./contract.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedOrdinaryInstanceField as ordinaryInstanceField, checkedReferenceClass as referenceClass } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf } from "./operators.js";
@@ -38,7 +38,7 @@ import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedClassInterfaceSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
-  checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
+  checkedMemberStorageOf as memberStorage, checkedOptionalGuardOf as optionalGuard, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
   sameCheckedMemberTarget as memberTarget, writableRootStorageOf as writableStorage } from "./storage.js";
@@ -145,3 +145,4 @@ export const checkedValueCallOperandOf: CheckedValueCallOperandOf = valueCallOpe
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;
 export const isCallableFamilyPair: IsCallableFamilyPair = familyPair;
+export const checkedOptionalGuardOf: CheckedOptionalGuardOf = optionalGuard;

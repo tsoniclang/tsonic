@@ -7,7 +7,7 @@ import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-
 import type { MemberSelection } from "../../ir-tir/contract.js";
 import { exposedLocals } from "./held-aliases.js";
 import type { HeldProjections } from "./projection-effects.js";
-import { nominalReferenceOperand } from "./projection-effects.js";
+import { objectReferenceOperand } from "./projection-effects.js";
 import type { CreatedCompletion, ProjectedBinding } from "./created-results.js";
 import { completionOriginAt } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
@@ -1020,7 +1020,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         if (admitted !== null) return admitted;
         const target = body.locals[slot];
         if (target === undefined) return bodyFrontier("A reference conversion needs its actual destination slot.");
-        operand = nominalReferenceOperand(value, target.storage);
+        operand = objectReferenceOperand(value, target.storage);
       }
       const source = operand?.kind === "place" ? location(operand.place) : undefined;
       return movedInputs(state, replaceHolding(account, state, slot, source === undefined ? undefined : state.get(source)), source, slot, false);

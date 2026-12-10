@@ -2,7 +2,7 @@ import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, 
 
 import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberKey, PassingMode, Signature, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, NarrowedRefinement, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedClassQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
 
@@ -289,12 +289,12 @@ export type TargetAccess =
 
 export type TypedMember =
   | DeclarationNameExpression
-  | (TypedValue & { readonly role: "value"; readonly selection: RuleOutcome<MemberSelection> })
+  | (TypedValue & { readonly role: "value"; readonly selection: RuleOutcome<MemberSelection>; readonly receiverCheck?: NarrowedRefinement })
   | (TypedValue & { readonly role: "intrinsic-symbol" })
   | (TypedValue & { readonly role: "enum-member"; readonly resolution: TirEnumResolution })
   | (TypedValue & { readonly role: "array-extent"; readonly operation: RuleOutcome<TypedOperation> })
-  | (TypedValue & { readonly role: "string-extent"; readonly operation: RuleOutcome<TypedOperation> })
-  | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess };
+  | (TypedValue & { readonly role: "string-extent"; readonly operation: RuleOutcome<TypedOperation>; readonly receiverCheck?: NarrowedRefinement })
+  | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess; readonly receiverCheck?: NarrowedRefinement };
 
 export type TypedIndex =
   | (TypedValue & { readonly role: "value"; readonly index: IndexDecision })

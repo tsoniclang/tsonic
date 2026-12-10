@@ -4,7 +4,7 @@ import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { MirSite, MirUnwind } from "../ir-mir/contract.js";
 import { integerTransfer } from "./integer-transfer.js";
 import type { ConstValue, ExactRational, LiteralCompatibilityReader, NativeFloatingFormat, NativeFloatingGeometry, NativeIntegerFloatingFit, TypeTerm } from "../ir-types/contract.js";
-import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, literalTypeValuesEqual, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
+import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, literalTypeValuesEqual, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf } from "../ir-types/index.js";
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain } from "./budget.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
@@ -118,6 +118,24 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none")
     return fail("Evaluate requires the actual selected conversion check and its failure execution.", site.origin);
   const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  if (embedding.conversion === "optional-reference-view") {
+    const source = read(operation.from);
+    if (source === null) return null;
+    if (source.kind === "intrinsic" && source.intrinsic === "absence") {
+      const target = read(result);
+      if (target === null) return null;
+      if (value.kind !== "absence" || (target.kind !== "string" && target.kind !== "pointer" && target.kind !== "callable"))
+        return fail("An absent reference view requires a native reference destination.", site.origin);
+      return { kind: "absence", type: result };
+    }
+    const domain = optionalValueDomainOf(source, read);
+    if (domain.kind === "resource-stop") return null;
+    if (domain.kind !== "optional-value" || domain.present !== result ||
+      (domain.payload !== "string" && domain.payload !== "callable" && domain.payload !== "pointer") ||
+      (value.kind !== "absence" && !(domain.payload === "string" && value.kind === "string")))
+      return fail("A reference view preserves the actual optional carrier and its payload.", site.origin);
+    return { ...value, type: result };
+  }
   if (embedding.conversion === "integer-to-float") {
     const source = read(operation.from);
     if (source === null) return null;

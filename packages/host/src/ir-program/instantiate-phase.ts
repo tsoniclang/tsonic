@@ -520,15 +520,24 @@ export function prepareTypedClosureAllocation(scan: ProjectionInventory,
   return prepareOperationAs(scan, value, allocation => prepareClosureAllocation(scan, allocation));
 }
 
+export function preparePresenceCheck(scan: ProjectionInventory, value: Extract<RefinementDecision, { kind: "narrowed" }>): PreparedPhase<typeof value> {
+  return paidPhase(scan, 4, () => withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result => {
+    const failure = value.failure;
+    return { kind: "copied", value: image => ({ kind: "narrowed", source: source(image), result: result(image), failure }) };
+  })));
+}
+
 export function prepareRefinement(scan: ProjectionInventory, value: RefinementDecision): PreparedPhase<RefinementDecision> {
   switch (value.kind) {
     case "identity": return paidPhase(scan, 2, () =>
       withPlan(typePhase(scan, value.type), type => ({ kind: "copied", value: image => ({ kind: "identity", type: type(image) }) })));
-    case "narrowed": return paidPhase(scan, 4, () =>
-      withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result => {
-        const failure = value.failure;
-        return { kind: "copied", value: image => ({ kind: "narrowed", source: source(image), result: result(image), failure }) };
-      })));
+    case "narrowed": return preparePresenceCheck(scan, value);
+    case "guarded-present": return paidPhase(scan, 4, () =>
+      withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
+        paidPhase(scan, 2, () => {
+          const { body, node } = value.predicate;
+          return { kind: "copied", value: image => ({ kind: "guarded-present", source: source(image), result: result(image), predicate: { body, node } }) };
+        }))));
     case "class-narrowed": return paidPhase(scan, 6, () =>
       withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
         paidPhase(scan, 2, () => {

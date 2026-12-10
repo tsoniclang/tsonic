@@ -331,7 +331,13 @@ function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: r
   if (constraint.operator === "string-extent") {
     const read = admitTypePublicationStep(work.typeWork, 2);
     if (read !== null) return read;
-    const receiver = readType(deps.types, selected.type);
+    const storage = readType(deps.types, selected.type);
+    const present = storage.kind === "optional" ? storage.value : selected.type;
+    if (storage.kind === "optional") {
+      const paid = admitTypePublicationStep(work.typeWork);
+      if (paid !== null) return paid;
+    }
+    const receiver = storage.kind === "optional" ? readType(deps.types, present) : storage;
     if (receiver.kind !== "string" && (receiver.kind !== "literal" || receiver.value.kind !== "string"))
       return notDecidedYet("an extent without its actual native string receiver", null);
     const extent = deps.selectedNativeFacts.stringExtent;
@@ -346,7 +352,7 @@ function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: r
     const retain = admitTypePublicationStep(work.typeWork, 2, 3);
     if (retain !== null) return retain;
     return { kind: "selected", operation: { kind: "string-extent", declaration: constraint.declaration },
-      operands: [selected.type], result: internType(deps.types, { kind: "primitive", primitive: extent.result }), execution: { kind: "pure" } };
+      operands: [present], result: internType(deps.types, { kind: "primitive", primitive: extent.result }), execution: { kind: "pure" } };
   }
   const receiver = readType(deps.types, selected.type);
   if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
@@ -805,7 +811,14 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
       receiver.type, access, access === "write" ? "setter" : "getter", context.origin, null, destination, work);
   }
   const field = storage !== null && "field" in storage ? storage.field : undefined;
-  const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration
+  const optional = field !== undefined && term.kind === "optional" && term.value === field.receiver;
+  if (optional) {
+    const paid = admitTypePublicationStep(work.typeWork);
+    if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
+  }
+  const selectedType = optional ? field.receiver : receiver.type;
+  const selectedTerm = optional ? readType(deps.types, selectedType) : term;
+  const held = selectedTerm.kind === "shape" || selectedTerm.kind === "declared" && selectedTerm.facet === "instance" && selectedTerm.definition === field?.declaration
     || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
       && receiverEvidence.component.kind === "body" && receiverEvidence.component.value.body === field.at.body
       && receiverEvidence.component.value.node === field.at.node;
@@ -818,7 +831,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
       const root = field.parent?.occurrence ?? field.at;
       actual = term.kind === "declared" && term.extent === null && source.kind === "body"
         && source.value.body === root.body && source.value.node === root.node;
-    } else actual = field.receiver === receiver.type;
+    } else actual = field.receiver === selectedType;
   }
   if (field !== undefined && (!held || !actual || field.field !== origin.declaration
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
@@ -840,7 +853,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     if ("kind" in request) return { kind: "done", value: refuseTypeConstruction(work.typeWork, request, context.origin, work.unit) };
     return MemberSuspension.pause(owner, { kind: "checked-type", request }, destination, context.origin);
   }
-  return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, declaration: origin.declaration, access,
+  return MemberSuspension.pause(owner, { kind: "inventory", receiver: selectedType, key, declaration: origin.declaration, access,
     storage, receiverEvidence },
     destination, context.origin);
 }

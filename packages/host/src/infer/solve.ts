@@ -1313,7 +1313,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const from = settledType(raw) ?? constraint.from;
         const incoming = from === constraint.from ? raw : readType(deps.types, from);
         if (target.kind === "optional" && (incoming.kind === "declared" || incoming.kind === "shape"
-          || incoming.kind === "intrinsic" && incoming.intrinsic === "absence")) {
+          || incoming.kind === "intrinsic" && incoming.intrinsic === "absence") || incoming.kind === "optional"
+          && (target.kind === "shape" || target.kind === "declared") && incoming.value === constraint.to) {
           const paid = admitTypePublicationStep(deps.typeWork, 1 + item.set.body.length, 1);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, unit);
           const presence = checkedOptionalReferenceReturnOf(deps.hirBody(item.set.body), source, destination.value,

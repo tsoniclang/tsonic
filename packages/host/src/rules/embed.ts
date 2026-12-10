@@ -91,12 +91,26 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
   if (from === to) return source.kind === "error" ? null : "identity";
   const target = readType(deps.types, to);
+  const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
+  if (absent && (target.kind === "string" || target.kind === "pointer" || target.kind === "callable")) return "optional-reference-view";
+  if ((absent || source.kind === "optional") && target.kind === "primitive") return "incompatible-domain";
+  if (source.kind === "optional" && target.kind !== "optional") {
+    if (optionalTarget?.kind === "return" && optionalTarget.presence.storage === from && optionalTarget.presence.present === to
+      && source.value === to) return "optional-reference-view";
+    let stop: TypePublicationStop | null = null;
+    const domain = optionalValueDomainOf(source, type =>
+      (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
+    if (stop !== null) return stop;
+    if (domain.kind === "optional-value" && domain.present === to)
+      return domain.payload === "string" || domain.payload === "pointer" || domain.payload === "callable"
+        ? "optional-reference-view" : "incompatible-domain";
+  }
   if (target.kind === "pointer" && source.kind !== "open" && source.kind !== "error" && source.kind !== "param"
     && source.kind !== "merged-parameter" && source.kind !== "self" && source.kind !== "projection"
     && source.kind !== "alias-application") return "incompatible-domain";
@@ -127,7 +141,6 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
       || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
   }
-  const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
   if (target.kind === "optional" && optionalTarget?.presence.storage === to && optionalTarget.presence.present === target.value) {
     if (absent) return "absence";
     if (optionalTarget.kind === "return" && from === target.value) return "union-injection";
@@ -142,7 +155,6 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) ? from : null;
   const integerLiteral = source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   if (!absent && source.kind !== "pointer" && boolean === null && number === null && text === null && integer === null && !integerLiteral) return null;
-  if (absent && target.kind === "primitive" && target.primitive === "bool") return "incompatible-domain";
   if (target.kind !== "optional") return null;
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
@@ -177,7 +189,8 @@ export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvi
       return callerDefect("an optional reference write requires its actual checked destination", origin);
     if (optionalTarget.kind === "return" && (role !== "return" || to.component.kind !== "item"
       || optionalTarget.at.owner !== to.component.value.owner || optionalTarget.at.node !== to.component.value.node
-      || optionalTarget.presence.storage !== to.type || optionalTarget.operand.body !== occurrence.body
+      || (optionalTarget.presence.storage !== to.type && (optionalTarget.presence.storage !== from.type || optionalTarget.presence.present !== to.type))
+      || optionalTarget.operand.body !== occurrence.body
       || optionalTarget.operand.node !== occurrence.node || from.component.kind !== "body"
       || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node))
       return callerDefect("an optional reference return requires its actual checked operand and annotation", origin);

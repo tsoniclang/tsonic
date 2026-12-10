@@ -5901,9 +5901,10 @@ test("a present native string retains the local or coalescing snapshot origins w
   const { result, summaries } = await analyzeOptionalSource(`
     export function pick(value: string|undefined, fallback: string): string { return value ?? fallback; }
     export function requirePresentText(value: string|undefined): string { return value!; }
-  `, {}, ["pick", "requirePresentText"]);
+    export function unchanged(value: string|undefined): string|undefined { return value; }
+  `, {}, ["pick", "requirePresentText", "unchanged"]);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  for (const [name, parameters] of [["pick", [0, 1]], ["requirePresentText", [0]]]) {
+  for (const [name, parameters] of [["pick", [0, 1]], ["requirePresentText", [0]], ["unchanged", [0]]]) {
     const body = result.value.modules.flatMap(module => module.bodies).find(row =>
       row.kind === "selected" && row.instance.body.includes(`;${name}];function;0]`));
     assert.ok(body);
@@ -5920,10 +5921,14 @@ test("a present native string retains the local or coalescing snapshot origins w
     }).toSorted(), parameters);
     assert.deepEqual(summary.arena.projections, []);
     const view = body.mir.places.find(place => place.base.kind === "checked" && place.base.projection.kind === "refined");
+    if (name !== "pick") {
+      assert.equal(view, undefined);
+      assert.equal(body.mir.blocks.some(block => block.terminator.kind === "check"), false);
+      continue;
+    }
     assert.ok(view);
-    const guard = body.mir.blocks.map(block => block.terminator).find(terminator => name === "pick"
-      ? terminator.kind === "switch" && terminator.operand.kind === "place" && terminator.operand.place === view.base.place
-      : terminator.kind === "check" && terminator.place === view.id);
+    const guard = body.mir.blocks.map(block => block.terminator).find(terminator =>
+      terminator.kind === "switch" && terminator.operand.kind === "place" && terminator.operand.place === view.base.place);
     assert.ok(guard);
   }
 });

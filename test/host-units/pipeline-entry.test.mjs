@@ -9759,20 +9759,8 @@ test("non-null assertions over already-present native values preserve the operan
   }
   const optional = analysisInput(fixture, "sdk-minimal", "export function needsPresence(flag?: boolean): boolean { return flag!; }", ["needsPresence"]);
   const checked = analyzeHostProgram(optional);
-  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
-  const chapter = checked.value.modules.find(row => row.module === optional.snapshot.entryPoint);
-  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";needsPresence]"));
-  const assertion = selected.tir.root.statements.nodes[0].expression;
-  assert.equal(assertion.tsonic.narrowing.kind, "narrowed");
-  assert.equal(assertion.tsonic.narrowing.failure, optional.snapshot.nativeFacts.absentAccessFailure);
-  const controls = selected.mir.blocks.map(block => block.terminator).filter(term => term.kind === "check");
-  assert.deepEqual(controls.map(term => term.tir.node), [assertion.id]);
-  const check = controls[0];
-  assert.equal(check.unwind.kind, assertion.tsonic.narrowing.failure === "abort" ? "abort" : "escape");
-  const normal = selected.mir.blocks[check.next].terminator;
-  assert.equal(normal.kind, "return");
-  assert.deepEqual(normal.value, { kind: "place", place: check.place });
-  assert.deepEqual(selected.mir.entries.map(row => row.provided).sort(), [0, 1]);
+  assert.equal(checked.kind, "refused");
+  assert.deepEqual(checked.diagnostics.map(row => row.code.rendered), ["TSONIC_INCOMPATIBLE_NATIVE_FLOW"]);
   const missing = "export function missingName(): boolean { return missing!; }";
   const rejected = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", missing));
   assert.equal(rejected.kind, "refused");

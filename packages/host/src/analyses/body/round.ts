@@ -27,7 +27,7 @@ import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { IncomingFieldExits, InitializedFields, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -290,7 +290,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
         if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "class-allocate"
-          || offered?.kind === "assign" && nominalReferenceOperand(offered.value, local.storage) !== null)) {
+          || offered?.kind === "assign" && objectReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           objectValues ??= new Map();
@@ -2338,10 +2338,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (place.base.projection.kind === "index" && syntax?.kind === "ElementAccessExpression" && projections?.places.has(place.id) === true) {
         stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
           ?? read(place.base.projection.operand, syntax.argumentExpression, assigned, point);
-      } else if (place.base.projection.kind === "refined" && syntax?.kind === "NonNullExpression" && !("role" in syntax.tsonic)
-        && syntax.tsonic.narrowing?.kind === "narrowed") {
+      } else if (place.base.projection.kind === "refined" && (syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "ElementAccessExpression")
+        && "receiverCheck" in syntax.tsonic && syntax.tsonic.receiverCheck.result === place.storage) {
         const parent = mir.places[place.base.place];
-        const selected = syntax.tsonic.narrowing;
+        const selected = syntax.tsonic.receiverCheck;
         if (parent?.base.kind !== "local" || selected.source !== parent.storage || selected.result !== place.storage
           || place.base.tir.node !== syntax.id || place.base.tir.body !== tir.body)
           return bodyFrontier("A presence check retains its selected operand, source storage and result view.");

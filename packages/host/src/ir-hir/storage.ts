@@ -2,11 +2,11 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedClassInterfaceSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
-import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
@@ -577,8 +577,17 @@ export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf 
   const declared = authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
   if (declared?.id !== annotation.node) return null;
   const storage = referenceResultStorage(declared, to, read);
-  if (storage == null || storage === "reference" || !read.admit(1, 0)) return null;
-  const operand = admittedOperand(value, read.admit);
+  if (storage == null || !read.admit(1, 0)) return null;
+  let operand = admittedOperand(value, read.admit);
+  if (storage === "reference") {
+    while (operand?.kind === "NonNullExpression") {
+      if (!read.admit(1, 0)) return null;
+      operand = admittedOperand(operand.expression, read.admit);
+    }
+    if (operand === null || !read.admit(1, 3)) return null;
+    const presence = checkedSourceObjectFieldsOf(body, read).presence(operand, "read");
+    return presence?.storage === from && presence.present === to ? presence : null;
+  }
   if (from !== storage.present) {
     if (operand?.kind !== "NullKeyword" && operand?.kind !== "Identifier" || operand.tsonic.role !== "value"
       || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
@@ -1688,4 +1697,25 @@ export const readWriteRootStorageOf: ReadWriteRootStorageOf = (place, resolution
   const selected = writableRootStorageOf(place, resolution);
   return selected !== null && place.kind === "available" && place.value !== null && place.value.read.kind === "available"
     && place.value.read.value === selected ? selected : null;
+};
+
+export const checkedOptionalGuardOf: CheckedOptionalGuardOf = (body, node, storage, read) => {
+  const name = node.tsonic;
+  if (name.role !== "value" || name.resolution.kind !== "local" || name.presenceGuard === undefined
+    || name.value.views.read.kind !== "available" || !read.admit(4 + body.body.length, 2)
+    || read.nodeOf({ kind: "body", value: { body: body.body, node: node.id } }) !== node) return null;
+  const predicate = { body: body.body, node: name.presenceGuard };
+  const condition = read.nodeOf({ kind: "body", value: predicate });
+  if (condition?.kind !== "BinaryExpression" || condition.operatorToken.kind !== "EqualsEqualsEqualsToken"
+    && condition.operatorToken.kind !== "ExclamationEqualsEqualsToken" || !read.admit(4, 0)) return null;
+  const absent = (operand: typeof condition.left) => operand.kind === "NullKeyword" ||
+    operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "intrinsic-value";
+  const subject = absent(condition.left) ? condition.right : absent(condition.right) ? condition.left : null;
+  if (subject?.kind !== "Identifier" || subject.tsonic.role !== "value" || subject.tsonic.resolution.kind !== "local"
+    || subject.tsonic.resolution.local.body !== name.resolution.local.body || subject.tsonic.resolution.local.local !== name.resolution.local.local)
+    return null;
+  const source = read.typeOf(storage);
+  if (source?.kind !== "optional") return null;
+  const domain = optionalValueDomainOf(source, type => read.admit(1, 0) ? read.typeOf(type) ?? null : null);
+  return domain.kind === "optional-value" && read.admit(1, 1) ? { predicate, result: domain.present } : null;
 };

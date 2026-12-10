@@ -487,8 +487,9 @@ for (const failure of ["unwind", "abort"]) {
     const decoded = structuredClone(ready.mir);
     const mir = decoded;
     const [array, nested, optional, cleanup] = ready.tir.root.statements.nodes;
-    const checkNode = optional.expression.left.expression;
-    const decision = checkNode.tsonic.narrowing;
+    const checkNode = optional.expression.left;
+    assert.equal(checkNode.expression.tsonic.narrowing, null);
+    const decision = checkNode.tsonic.receiverCheck;
     assert.equal(decision.kind, "narrowed");
     assert.equal(decision.failure, failure);
     assert.deepEqual(result.value.index.types.terms[decision.source], { kind: "optional", value: decision.result });
@@ -521,8 +522,9 @@ for (const failure of ["unwind", "abort"]) {
     assert.equal(writesOf(mir, held), 1);
     const save = events.findIndex(event => event.kind === "assign" && storedRootOf(mir, event) === held
       && event.record.value.kind === "use" && event.record.value.operand.kind === "place"
-      && event.record.value.operand.place === absent[0].record.place);
-    assert.ok(byNode(checkNode) < save && save < read);
+      && storedRootOf(mir, events[replace]) === mir.places[event.record.value.operand.place]?.base.local);
+    assert.equal(mir.places[mir.places[absent[0].record.place].base.place].base.local, held);
+    assert.ok(save >= 0 && save < byNode(checkNode) && byNode(checkNode) < read);
     const readArray = cleanup.tryBlock.statements.nodes[0].expression;
     const cleanupStore = cleanup.finallyBlock.statements.nodes[0].expression;
     const failed = walk(mir, { decide: event => event.kind === "check" && event.node === readArray.id ? "unwind" : "normal" });
@@ -544,13 +546,26 @@ test("the actual checked non-null operand, not an assertion by itself, determine
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const ready = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
     .find(row => row.kind === "selected" && row.tir.owner.endsWith(";increment]"));
-  const bang = ready.tir.root.statements.nodes[0].expression.left.expression;
-  assert.equal(bang.tsonic.narrowing.failure, "unwind");
-  const [guard, extra] = checks(ready.mir, bang.id);
+  const field = ready.tir.root.statements.nodes[0].expression.left;
+  assert.equal(field.expression.tsonic.narrowing, null);
+  assert.deepEqual(checks(ready.mir, field.expression.id), []);
+  assert.equal(field.tsonic.receiverCheck.failure, "unwind");
+  const [guard, extra] = checks(ready.mir, field.id);
   assert.ok(guard);
   assert.equal(extra, undefined);
   const rejected = walk(ready.mir, { decide: event =>
     event.kind === "check" && event.block === guard.block ? "unwind" : "normal" });
   assert.equal(rejected.end, "unwind");
   assert.equal(rejected.events.some(event => storesField(ready.mir, event, "count")), false);
+  const direct = await program(fixture,
+    "function rhs():Native {return 1;} export function set(opt:{count:Native}|undefined):Native { opt!.count=rhs(); return 0; }", "set", "unwind");
+  const stored = analyzeHostProgram(direct);
+  assert.equal(stored.kind, "ok", stored.diagnostics[0]?.message);
+  const body = stored.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";set]"));
+  const write = body.tir.root.statements.nodes[0].expression;
+  const failed = walk(body.mir, { decide: event => event.kind === "check" ? "unwind" : "normal" });
+  assert.equal(failed.end, "unwind");
+  assert.deepEqual(failed.events.filter(event => event.kind === "call" || event.kind === "check").map(event => event.node),
+    [write.right.id, write.left.id]);
+  assert.equal(failed.events.some(event => storesField(body.mir, event, "count")), false);
 });
