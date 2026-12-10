@@ -1,7 +1,8 @@
 import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceGeneratorInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
 import type { CompletedRestTupleUnion, NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
+import type { TypeSubstitutionComponents } from "@tsonic/tsts";
 import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, pointerFactKey, pointerOperationFactKey, providerTypeFamilyFactKey, providerVirtualDeclarationFactKey,
-  rawPointerFactKey, sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
+  rawPointerFactKey, sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsSubstitution, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
 import type { Cause, CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { ModuleId, NodeId } from "../ids/contract.js";
@@ -3526,12 +3527,10 @@ function lexicalTypeSource(scope: CaptureScope, node: Node): RawNodeRef | null {
   return source;
 }
 
-function lexicalSubstitution(scope: CaptureScope, type: Type, syntax: Node, position: RawComponentId): RawTypeForm | undefined | null {
+function lexicalSubstitution(scope: CaptureScope, substitution: Extract<TypeSubstitutionComponents, { kind: "constrained" }>,
+  syntax: Node, position: RawComponentId): RawTypeForm | undefined | null {
   const ast = scope.checked.ast;
   if (ast.kindName(syntax) !== "KindTypeReference") return undefined;
-  const substitution = scope.shape.getSubstitutionComponents(type);
-  if (substitution === undefined) return undefined;
-  if (!admit(scope, "edges")) return null;
   const reference = ast.as.AsTypeReferenceNode(syntax);
   const symbol = scope.checker.getTypeSymbol(substitution.base);
   if (reference === undefined || symbol === undefined || scope.checker.getSymbolAtLocation(reference.TypeName) !== symbol)
@@ -3742,7 +3741,8 @@ function captureParameter(scope: CaptureScope, declaration: Node): RawTypeForm |
 }
 
 function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUse: OriginalTypeUse | null,
-  bindingUse: BindingUse | null, projection: ProjectedOperandUse | null, selection: PendingMappedMember | undefined): RawTypeForm | null {
+  bindingUse: BindingUse | null, projection: ProjectedOperandUse | null, selection: PendingMappedMember | undefined,
+  constrained: Extract<TypeSubstitutionComponents, { kind: "constrained" }> | undefined): RawTypeForm | null {
   const { position } = task;
   const shape = scope.shape;
   const syntax = originalUse === null ? undefined : admittedTypeUse(scope, originalUse);
@@ -3755,8 +3755,10 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       const mapped = mappedProjection(scope, type, position, syntax, originalUse);
       if (mapped !== undefined) return mapped;
     }
-    const substitution = lexicalSubstitution(scope, type, syntax, position);
-    if (substitution !== undefined) return substitution;
+    if (constrained !== undefined) {
+      const substitution = lexicalSubstitution(scope, constrained, syntax, position);
+      if (substitution !== undefined) return substitution;
+    }
     if (scope.checked.ast.kindName(syntax) === "KindTypeOperator" && scope.checked.ast.operatorKindName(syntax) === "KindKeyOfKeyword") {
       if (!admit(scope, "edges")) return null;
       const open = shape.getKeyOfComponents(type);
@@ -5267,8 +5269,10 @@ function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Nod
   const kind = ast.kindName(declaration);
   if (kind !== "KindParameter" && kind !== "KindVariableDeclaration") return null;
   if (!admit(scope, "edges")) return null;
-  const annotation = ast.typeNode(declaration);
-  if (annotation === undefined) return null;
+  const writtenType = ast.typeNode(declaration);
+  if (writtenType === undefined) return null;
+  const annotation = noInferSource(scope, writtenType, type) ?? writtenType;
+  if (scope.meter.refusal !== null) return null;
   let tuple = tupleSyntax(scope, annotation) !== undefined;
   if (!tuple && scope.shape.isTuple(type) && parameterReferenceName(scope, annotation) !== undefined)
     return tupleAnnotationOf(scope, type, annotation) ?? null;
@@ -5849,11 +5853,31 @@ function primitiveCallResult(scope: CaptureScope, call: ResolvedSourceCallInfo, 
   return applied?.type === answer.type && applied.causes.length === 0 ? selected : undefined;
 }
 
+function noInferSource(scope: CaptureScope, annotation: Node | undefined, selected: Type): Node | undefined {
+  let operand: Node | undefined;
+  while (annotation !== undefined && scope.checked.ast.kindName(annotation) === "KindTypeReference"
+    && scope.shape.isNoInferApplication(annotation, selected)) {
+    if (!admit(scope, "edges")) return undefined;
+    const arguments_ = scope.checked.ast.as.AsTypeReferenceNode(annotation)?.TypeArguments?.Nodes;
+    const inner: Node | undefined = arguments_?.[0];
+    if (arguments_?.length !== 1 || inner === undefined || scope.checked.ast.parent(inner) !== annotation)
+      return throwInvariant(invariant("A checked inference barrier requires its original type argument."));
+    operand = inner;
+    annotation = inner;
+    if (scope.checked.ast.kindName(inner) === "KindTypeReference") {
+      const answer = sourceType(scope, { kind: "annotation", node: inner });
+      if (answer === undefined || answer.causes.length !== 0) break;
+      selected = answer.type;
+    }
+  }
+  return operand;
+}
+
 function storeRawType(scope: CaptureScope, row: TypeCapture, form: RawFact<RawTypeForm>, literal: RawLiteral | null,
-  alias: RawCheckedType["alias"]): void {
+  alias: RawCheckedType["alias"], operand: Node | undefined, type: Type): void {
   const primitive = scope.sourcePrimitiveFacts && form.kind === "available" && literal === null
-    ? row.selectedPrimitive ?? sourcePrimitiveAt(scope, row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse),
-      row.answer.type, row.answer.indexedRead === undefined ? undefined : row.answer) : undefined;
+    ? row.selectedPrimitive ?? sourcePrimitiveAt(scope, operand ?? (row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse)),
+      type, row.answer.indexedRead === undefined ? undefined : row.answer) : undefined;
   if (scope.meter.refusal !== null) return;
   const authoredTypeNode = row.originalUse === null ? null : "module" in row.originalUse ? row.originalUse
     : form.kind === "available" && form.value.kind === "substitution" ? referenceTo(scope, scope.program, row.originalUse) : null;
@@ -5894,7 +5918,19 @@ function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): voi
     } else if (next.kind === "signature") captureSignature(scope, next.id, next.signature, next.owner, next.signatureKind, next.use);
     else if (next.kind === "signature-parameter") captureSignatureParameter(scope, next.draft, next.index);
     else {
-      const { type, causes } = next.answer;
+      const { causes } = next.answer;
+      const operand = causes.length === 0 ? noInferSource(scope, next.originalUse === null ? next.answer.typeSource
+        : admittedTypeUse(scope, next.originalUse), next.answer.type) : undefined;
+      if (scope.meter.refusal !== null) return;
+      let type = next.answer.type;
+      let constrained: Extract<TypeSubstitutionComponents, { kind: "constrained" }> | undefined;
+      while (causes.length === 0 && (type.flags & TypeFlagsSubstitution) !== 0) {
+        if (!admit(scope, "edges")) return;
+        const substitution = scope.shape.getSubstitutionComponents(type);
+        if (substitution === undefined) return throwInvariant(invariant("A checked substitution requires its compiler-owned operands."));
+        if (substitution.kind === "constrained") { constrained = substitution; break; }
+        type = substitution.base;
+      }
       let form: RawFact<RawTypeForm>;
       let alias: RawCheckedType["alias"] = available(null);
       let literal: RawLiteral | null = null;
@@ -5916,7 +5952,7 @@ function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): voi
         const numericUnion = exactNumericUnion(scope, next);
         if (numericUnion === null) return;
         if (numericUnion !== undefined) {
-          storeRawType(scope, next, available(numericUnion), null, alias);
+          storeRawType(scope, next, available(numericUnion), null, alias, operand, type);
           continue;
         }
         const boolean = scope.shape.getBooleanLiteralTypeValue(type);
@@ -5971,7 +6007,7 @@ function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): voi
         if (ancestor === undefined) {
           const exit: Extract<CaptureTask, { readonly kind: "leave-type" }> = { kind: "leave-type", id: next.id, type, key: use };
           scope.tables.pending.push(exit);
-          const source = use?.kind === "direct-result" ? use.source ?? next.originalUse : next.originalUse;
+          const source = use?.kind === "direct-result" ? use.source ?? operand ?? next.originalUse : operand ?? next.originalUse;
           const indexed = (base.flags & TypeFlagsIndexedAccess) !== 0;
           const written = indexed && source !== null && "module" in source ? admittedTypeUse(scope, source) : undefined;
           const writtenKind = scope.checked.ast.kindName(written);
@@ -5994,7 +6030,7 @@ function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): voi
               alias = available(selected.alias);
               captured = selected.form;
             }
-          } else captured = typeForm(scope, base, next, source, use, projection, selection?.receiverType === next.id ? selection : undefined);
+          } else captured = typeForm(scope, base, next, source, use, projection, selection?.receiverType === next.id ? selection : undefined, constrained);
           if (captured === null) return;
           if (exit.key === null) scope.tables.activeTypes.set(type, next.id);
           else {
@@ -6021,7 +6057,7 @@ function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): voi
         if (captured === null) return;
         form = available(captured);
       }
-      storeRawType(scope, next, form, literal, alias);
+      storeRawType(scope, next, form, literal, alias, operand, type);
     }
   }
 }

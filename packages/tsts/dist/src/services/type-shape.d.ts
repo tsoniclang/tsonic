@@ -169,6 +169,7 @@ export interface TypeShapeQueries {
     readonly getInstantiatedBaseTypes: (type: GoPtr<Type>) => readonly Type[] | undefined;
     readonly getKeyOfComponents: (type: GoPtr<Type>) => TypeKeyOfComponents | undefined;
     readonly getSubstitutionComponents: (type: GoPtr<Type>) => TypeSubstitutionComponents | undefined;
+    readonly isNoInferApplication: (annotation: Node, selected: Type) => boolean;
     readonly getTemplateLiteralComponents: (type: GoPtr<Type>) => TypeTemplateLiteralComponents | undefined;
     readonly getTupleInfo: (type: GoPtr<Type>) => TypeTupleInfo | undefined;
     readonly getObjectPropertyInfo: (type: GoPtr<Type>, name: string) => TypePropertyInfo | null | undefined;
