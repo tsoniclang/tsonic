@@ -101,7 +101,12 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
   if (input.typeArguments.length > original.typeParameters.length
     || input.typeArguments.some((argument, index) => !matchesTypeArgument(candidate, original, index, argument.type)))
     return callerDefect("an authored type argument must match the original binder's actual selected binding", origin);
-  const callee = readType(deps.types, input.callee.type);
+  let callee = readType(deps.types, input.callee.type);
+  if (input.kind === "value-call" && callee.kind === "optional") {
+    const read = admitTypePublicationStep(work.typeWork);
+    if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
+    callee = readType(deps.types, callee.value);
+  }
   if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
   if (input.kind === "value-call") {
     if (receiver !== null || split) return callerDefect("an indirect invocation requires its actual callable operand", origin);

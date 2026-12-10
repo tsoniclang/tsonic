@@ -475,7 +475,8 @@ export declare function Checker_unusedIsError(receiver: GoPtr<Checker>, kind: Un
  * }
  */
 export declare function Checker_checkNonNullTypeWithReporter(receiver: GoPtr<Checker>, t: GoPtr<Type>, node: GoPtr<Node>, reportError: (c: GoPtr<Checker>, node: GoPtr<Node>, facts: TypeFacts) => void): GoPtr<Type>;
-export declare function checkInvocationCallee(receiver: GoPtr<Checker>, t: GoPtr<Type>, node: GoPtr<Node>): GoPtr<Type> | Diagnostic;
+export declare function checkInvocationCallee(receiver: GoPtr<Checker>, t: GoPtr<Type>, call: Node): GoPtr<Type> | Diagnostic;
+export declare function checkMemberReceiver(receiver: GoPtr<Checker>, t: GoPtr<Type>, access: Node): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.reportObjectPossiblyNullOrUndefinedError","kind":"method","status":"implemented","sigHash":"d0a53d9fa3154b111f6bcee2c79f1a46761552e57951014e5c1fdb1e9de9a378","bodyHash":"6ce352f9c3ef91142a8bc7f212f5245cc135159fde389564c7500d80be22e768"}
  *
@@ -508,7 +509,7 @@ export declare function checkInvocationCallee(receiver: GoPtr<Checker>, t: GoPtr
  * 	}
  * }
  */
-export declare function Checker_reportObjectPossiblyNullOrUndefinedError(receiver: GoPtr<Checker>, node: GoPtr<Node>, facts: TypeFacts): void;
+export declare function Checker_reportObjectPossiblyNullOrUndefinedError(receiver: GoPtr<Checker>, node: GoPtr<Node>, facts: TypeFacts): GoPtr<Diagnostic>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkDeprecatedSignature","kind":"method","status":"implemented","sigHash":"bb6fee91b0856efbe69e3610c4fd61fd889348465e3972f99c6756d1fcead770","bodyHash":"fde5e898a9ecd61fad180ab06fc4d0fd6331e332839a385f884527532d6d9da9"}
  *

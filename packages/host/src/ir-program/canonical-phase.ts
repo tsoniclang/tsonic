@@ -216,10 +216,10 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
     return withPlan(prepareValue(scan, value, at), common =>
       withPlan(prepareOutcome(scan, () => value.operation, operation => prepareTypedOperation(scan, operation, at + ".operation"), at + ".operation"),
         (operation): PreparedPhase<TypedMember> => {
-          const check = value.role === "string-extent" ? value.receiverCheck : undefined;
+          const check = value.receiverCheck;
           if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), role, operation: operation(image) }) };
           return withPlan(preparePresenceCheck(scan, check), ready => ({ kind: "copied", value: image =>
-            ({ ...common(image), role: "string-extent", operation: operation(image), receiverCheck: ready(image) }) }));
+            ({ ...common(image), role, operation: operation(image), receiverCheck: ready(image) }) }));
         }));
   });
   if (value.role === "enum-member") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>

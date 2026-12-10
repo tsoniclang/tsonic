@@ -1150,7 +1150,8 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   if (key.kind !== "complete") return key;
   let extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null = null;
   if (selected.nativeExtent !== null) {
-    if (access !== "read" || selected.callCallee || readFact.kind !== "available"
+    if (access !== "read" || selected.callCallee
+      || readFact.kind !== "available" && (readFact.reason !== "checker-error" || readFact.causes.length === 0)
       || key.value.kind !== "text" || key.value.value !== "length"
       || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
       return throwInvariant(invariant("A native extent retains its actual selected read declaration."));

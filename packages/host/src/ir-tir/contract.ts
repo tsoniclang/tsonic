@@ -69,6 +69,7 @@ export type ResolvedCallee = (ResolvedCalleeEndpoints & { readonly forwarding?: 
 export interface TirIndirectCallee {
   readonly decision: ApplicationDecision;
   readonly operand: NodeId;
+  readonly presence?: NarrowedRefinement;
 }
 
 export interface TirAccessorApplication {
@@ -293,8 +294,8 @@ export type TypedMember =
   | (TypedValue & { readonly role: "value"; readonly selection: RuleOutcome<MemberSelection>; readonly receiverCheck?: NarrowedRefinement })
   | (TypedValue & { readonly role: "intrinsic-symbol" })
   | (TypedValue & { readonly role: "enum-member"; readonly resolution: TirEnumResolution })
-  | (TypedValue & { readonly role: "array-extent"; readonly operation: RuleOutcome<TypedOperation> })
-  | (TypedValue & { readonly role: "string-extent"; readonly operation: RuleOutcome<TypedOperation>; readonly receiverCheck?: NarrowedRefinement })
+  | (TypedValue & ({ readonly role: "array-extent" } | { readonly role: "string-extent" })
+      & { readonly operation: RuleOutcome<TypedOperation>; readonly receiverCheck?: NarrowedRefinement })
   | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess; readonly receiverCheck?: NarrowedRefinement };
 
 export type TypedIndex =

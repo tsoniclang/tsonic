@@ -8,7 +8,6 @@ import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
-import type { CheckFailure } from "../ir-types/contract.js";
 import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
@@ -20,7 +19,7 @@ import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCa
 import { applyAccessor, enterAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
-import { writeInvocation, writeOperation } from "./operations.js";
+import { emitPlaceCheck, writeInvocation, writeOperation } from "./operations.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
@@ -658,7 +657,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         value(lowering, payload, node);
         const direct = selection.kind === "array-extent" && selection.holding === "in-place" ? directStaticValue(node.expression) : null;
         lowering.work.push({ kind: "operation", node, operation, form: "unary" });
-        if (payload.role === "string-extent" && payload.receiverCheck !== undefined)
+        if (payload.receiverCheck !== undefined)
           lowering.work.push({ kind: "narrow", node, narrowing: payload.receiverCheck });
         if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
         else {
@@ -1234,18 +1233,6 @@ function fieldRead(lowering: Lowering, { node, member, storage, receiver }: Extr
   pushOperand(lowering, receiver.kind === "by-reference" || receiver.staticRoot !== null ? { ...result, kind: "shared-field", root: base }
     : source?.kind === "local-read" ? { ...result, kind: "local-read", root: source.root, local: source.local }
       : { ...result, kind: "plain" });
-  return true;
-}
-
-function emitPlaceCheck(lowering: Lowering, node: NodeHeader, place: PlaceId, selectedFailure: CheckFailure, continuation: NodeHeader): boolean {
-  if (!saveBeforeControl(lowering, false, true)) return false;
-  const { body, state } = lowering;
-  const next = newBlock(state, siteOf(body, continuation));
-  if (next === null) return false;
-  const unwind: MirUnwind | null = selectedFailure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
-  if (unwind === null) return false;
-  terminate(state, { ...siteOf(body, node), kind: "check", place, next, unwind });
-  enterBlock(state, next);
   return true;
 }
 

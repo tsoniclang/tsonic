@@ -21,7 +21,7 @@ import type { CreatedCompletion, CreatedReturn, ImmutableCompletion, ReadImmutab
 import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, completionImage, completionOriginAt, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumentInput, callCaptureBindings, callCellBinding, callReceiverOrigins,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument, selectedReceiverOrigins } from "./calls.js";
-import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
+import { orderedRows, selectedOperandPresence, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
@@ -2388,6 +2388,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const syntax = source.value.get(terminator.tir.node);
       const point = { block: block.id, statement: null };
       if (place?.base.kind !== "checked") return bodyFrontier("A check must retain its actual selected view.");
+      const operandCheck = place.base.projection.kind === "refined" && syntax !== undefined ? selectedOperandPresence(syntax) : undefined;
       let stopped: DataflowStop | null;
       if (terminator.kind === "indexed-test") {
         if (place.base.projection.kind !== "index" || syntax?.kind !== "ForOfStatement" || syntax.tsonic.role !== "indexed")
@@ -2397,11 +2398,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (place.base.projection.kind === "index" && syntax?.kind === "ElementAccessExpression" && projections?.places.has(place.id) === true) {
         stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
           ?? read(place.base.projection.operand, syntax.argumentExpression, assigned, point);
-      } else if (place.base.projection.kind === "refined" && (syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "ElementAccessExpression")
-        && "receiverCheck" in syntax.tsonic && syntax.tsonic.receiverCheck.result === place.storage) {
+      } else if (place.base.projection.kind === "refined" && (syntax?.kind === "CallExpression" ||
+        syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "ElementAccessExpression") && operandCheck?.result === place.storage) {
         const parent = mir.places[place.base.place];
-        const selected = syntax.tsonic.receiverCheck;
-        if (parent?.base.kind !== "local" || selected.source !== parent.storage || selected.result !== place.storage
+        if (parent?.base.kind !== "local" || operandCheck.source !== parent.storage
           || place.base.tir.node !== syntax.id || place.base.tir.body !== tir.body)
           return bodyFrontier("A presence check retains its selected operand, source storage and result view.");
         if (projections?.refined?.has(place.id) !== true) {

@@ -797,6 +797,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   else if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit") fact = node.tsonic.value.views.read;
   if (node.kind === "ForOfStatement") collectOriginalFact(deps, node.tsonic.iteration, diagnostics);
   if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+    collectOriginalFact(deps, node.tsonic.views.read, diagnostics);
     if (node.kind === "CallExpression" && node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value")
       collectOriginalFact(deps, node.expression.tsonic.value.views.read, diagnostics);
     const application = node.tsonic.application;

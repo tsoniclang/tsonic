@@ -395,13 +395,17 @@ function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: r
   if (constraint.operator === "string-extent") {
     const read = admitTypePublicationStep(work.typeWork, 2);
     if (read !== null) return read;
-    const storage = readType(deps.types, selected.type);
-    const present = storage.kind === "optional" ? storage.value : selected.type;
-    if (storage.kind === "optional") {
-      const paid = admitTypePublicationStep(work.typeWork);
-      if (paid !== null) return paid;
-    }
-    const receiver = storage.kind === "optional" ? readType(deps.types, present) : storage;
+  }
+  const storage = readType(deps.types, selected.type);
+  let present = selected.type;
+  let receiver = storage;
+  if (storage.kind === "optional") {
+    const paid = admitTypePublicationStep(work.typeWork);
+    if (paid !== null) return paid;
+    present = storage.value;
+    receiver = readType(deps.types, present);
+  }
+  if (constraint.operator === "string-extent") {
     if (receiver.kind !== "string" && (receiver.kind !== "literal" || receiver.value.kind !== "string"))
       return notDecidedYet("an extent without its actual native string receiver", null);
     const extent = deps.selectedNativeFacts.stringExtent;
@@ -418,14 +422,13 @@ function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: r
     return { kind: "selected", operation: { kind: "string-extent", declaration: constraint.declaration },
       operands: [present], result: internType(deps.types, { kind: "primitive", primitive: extent.result }), execution: { kind: "pure" } };
   }
-  const receiver = readType(deps.types, selected.type);
   if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
     return notDecidedYet("an extent without its actual native array receiver", null);
   const result = nativeArrayExtentOf(deps.selectedNativeFacts.arrayExtents, receiver.kind);
   const holding = nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, receiver.kind);
   if (result === null || holding === null) return notDecidedYet("the actual selected native array extent and holding laws", null);
   return { kind: "selected", operation: { kind: "array-extent", declaration: constraint.declaration, holding },
-    operands: [selected.type], result: internType(deps.types, { kind: "primitive", primitive: result }), execution: { kind: "pure" } };
+    operands: [present], result: internType(deps.types, { kind: "primitive", primitive: result }), execution: { kind: "pure" } };
 }
 
 export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
@@ -532,8 +535,15 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
 export function narrowOptionalRead(deps: RulesDeps, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null): NarrowedRefinement | null {
   if (source === checked) return null;
   if (presence?.storage !== source || presence.present !== checked) {
-    const domain = optionalValueDomainOf(readType(deps.types, source), type => readType(deps.types, type));
-    if (domain.kind !== "optional-value" || domain.present !== checked) return null;
+    const storage = readType(deps.types, source);
+    if (storage.kind !== "optional") return null;
+    const payload = readType(deps.types, storage.value);
+    if (payload.kind === "array" || payload.kind === "fixed-array") {
+      if (storage.value !== checked || nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, payload.kind) !== "by-reference") return null;
+    } else {
+      const domain = optionalValueDomainOf(storage, type => type === storage.value ? payload : readType(deps.types, type));
+      if (domain.kind !== "optional-value" || domain.present !== checked) return null;
+    }
   }
   return { kind: "narrowed", source, result: checked, failure: deps.selectedNativeFacts.absentAccessFailure };
 }

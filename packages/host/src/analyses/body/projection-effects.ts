@@ -12,7 +12,7 @@ import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/co
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { admitTupleProjection, bodyFrontier } from "./places.js";
-import { selectedSourceApplication } from "./source.js";
+import { selectedOperandPresence, selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
 import { hasStaticProductSlots, projectOrigins, valueKind } from "./values.js";
@@ -763,6 +763,18 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const temporary = base.kind === "checked" ? mir.places[base.place] : undefined;
       const local = temporary?.base.kind === "local" ? mir.locals[temporary.base.local] : undefined;
       const node = base.kind === "checked" && base.tir.body === tir.body ? source.get(base.tir.node) : undefined;
+      if (node?.kind === "CallExpression") {
+        const read = chargeWork(account, 5);
+        if (read !== null) return read;
+        const check = selectedOperandPresence(node);
+        if (check === undefined || local?.role.kind !== "temporary" || local.mode !== "local"
+          || local.storage !== check.source || temporary?.storage !== check.source || view.storage !== check.result)
+          return bodyFrontier("An indirect invocation checks the evaluated optional callable held for that call.");
+        const keep = chargeResultEntries(account, 1);
+        if (keep !== null) return keep;
+        refined.set(view.id, local.id);
+        continue;
+      }
       if (node?.kind === "BinaryExpression") {
         const read = chargeWork(account, 1);
         if (read !== null) return read;

@@ -47,6 +47,43 @@ test("calling an asserted present callback retains the actual evaluated callee o
   }
 });
 
+test("an asserted optional invocation selects absence failure after evaluating its argument", async () => {
+  const fixture = await loadFrontFixture();
+  const source = "export function run(fn:((flag:boolean)=>boolean)|undefined, arg:()=>boolean):boolean { return fn!(arg()); }";
+  const prepared = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  for (const failure of ["abort", "unwind"]) {
+    const snapshot = { ...prepared.snapshot, nativeFacts: { ...prepared.snapshot.nativeFacts, absentAccessFailure: failure } };
+    const result = analyzeHostProgram({ ...prepared, snapshot });
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const { tir, mir } = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const call = tir.root.statements.nodes[0].expression;
+    const { operand, presence } = call.tsonic.application.decision.callee;
+    assert.equal(operand, call.expression.id);
+    assert.equal(call.expression.tsonic.narrowing, null);
+    assert.equal(presence.failure, failure);
+    const ends = mir.blocks.map(block => block.terminator);
+    const argument = ends.find(end => end.kind === "call" && end.tir.node === call.arguments.nodes[0].id);
+    const check = ends[argument.next];
+    assert.equal(check.kind, "check");
+    assert.equal(check.tir.node, call.id);
+    assert.equal(check.unwind.kind, failure === "abort" ? "abort" : "escape");
+    const invoke = ends[check.next];
+    assert.equal(invoke.kind, "call");
+    assert.equal(invoke.tir.node, call.id);
+    assert.equal(invoke.callee.kind, "indirect");
+    assert.deepEqual(invoke.callee.operand, { kind: "place", place: check.place });
+    assert.equal(invoke.unwind.kind, "escape");
+    const present = mir.places[check.place], saved = mir.places[present.base.place];
+    assert.equal(present.storage, presence.result);
+    assert.equal(saved.storage, presence.source);
+    assert.equal(mir.locals[saved.base.local].role.kind, "temporary");
+    assert.equal(ends.filter(end => end.kind === "check").length, 1);
+  }
+  const invalid = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source.replace("fn!(", "fn("), ["run"]));
+  assert.equal(invalid.kind, "refused");
+  assert.equal(invalid.diagnostics.some(row => row.code.rendered === "TS2722"), true);
+});
+
 test("an inferred singleton-returning callable can be invoked through a boolean-result formal", async () => {
   const fixture = await loadFrontFixture();
   for (const creation of ["native-value", "allocated-reference"]) {

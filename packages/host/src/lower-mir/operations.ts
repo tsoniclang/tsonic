@@ -1,14 +1,27 @@
 import { requirePresent } from "../diag/index.js";
-import type { TyId } from "../ids/contract.js";
+import type { PlaceId, TyId } from "../ids/contract.js";
 import type { NodeHeader } from "../ir-hir/contract.js";
 import { mirInvocationFailureOf } from "../ir-mir/index.js";
 import type { MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import type { TypedOperation } from "../ir-tir/contract.js";
+import type { CheckFailure } from "../ir-types/contract.js";
 import { unwindToHandler } from "./bindings.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, failure, notLoweredYet, siteOf, workNode } from "./model.js";
 import { exposeLocal, held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, terminate } from "./state.js";
+
+export function emitPlaceCheck(lowering: Lowering, node: NodeHeader, place: PlaceId, selectedFailure: CheckFailure, continuation: NodeHeader): boolean {
+  if (!saveBeforeControl(lowering, false, true)) return false;
+  const { body, state } = lowering;
+  const next = newBlock(state, siteOf(body, continuation));
+  if (next === null) return false;
+  const unwind: MirUnwind | null = selectedFailure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(state, { ...siteOf(body, node), kind: "check", place, next, unwind });
+  enterBlock(state, next);
+  return true;
+}
 
 export function writeOperation(lowering: Lowering, node: NodeHeader, selected: TypedOperation, right: MirOperand, left: MirOperand | null,
   to: TyId | null, remainingSource: NodeHeader | null): boolean {

@@ -1089,7 +1089,12 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
 export function prepareIndirectCallee(scan: ProjectionInventory, value: TirIndirectCallee): PreparedPhase<TirIndirectCallee> {
   return paidPhase(scan, 2, () => {
     const { decision, operand } = value;
-    return withPlan(prepareApplication(scan, decision), select => ({ kind: "copied", value: image => ({ decision: select(image), operand }) }));
+    return withPlan<TirIndirectCallee["decision"], TirIndirectCallee>(prepareApplication(scan, decision), select => {
+      if (!("presence" in value)) return { kind: "copied", value: image => ({ decision: select(image), operand }) };
+      const stop = inventoryFields(scan, 1);
+      return stop === null ? withPlan(preparePresenceCheck(scan, value.presence), checked => ({ kind: "copied",
+        value: image => ({ decision: select(image), operand, presence: checked(image) }) })) : { kind: "refused", stop };
+    });
   });
 }
 

@@ -9,10 +9,10 @@ import type { NativeResultLocation, Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
-import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
+import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
-import { checkVoidConsumer, finishVoidConsumer, writeOperation } from "./operations.js";
+import { checkVoidConsumer, emitPlaceCheck, finishVoidConsumer, writeOperation } from "./operations.js";
 
 export function enterNativeConstruction(lowering: Lowering, node: NewExpression<TypedPhase>, selected: TypedApplication): boolean {
   const application = selected.application.kind === "decided" ? selected.application.decision : null;
@@ -404,6 +404,15 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   }
   if (!saveBeforeControl(lowering, true, true)) return false;
   const site = siteOf(lowering.body, node);
+  let operand = target?.operand;
+  if ("operand" in callee && callee.presence !== undefined) {
+    const { presence } = callee;
+    if (operand?.kind !== "place" || target?.storage !== presence.source)
+      return callerDefect("a nullable invocation requires its previously evaluated callable operand", node.origin);
+    const present = newPlace(lowering.state, { kind: "checked", place: operand.place, projection: { kind: "refined" }, tir: site.tir }, presence.result, node.origin);
+    if (present === null || !emitPlaceCheck(lowering, node, present, presence.failure, node)) return false;
+    operand = { kind: "place", place: present };
+  }
   const type = lowering.typeOf(decision.result);
   const returnsVoid = type.kind === "intrinsic" && type.intrinsic === "void";
   const nextWork = requirePresent(lowering.work.at(-1), failure("a call was evaluated with nothing to consume it", node.origin));
@@ -420,7 +429,7 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
   terminate(lowering.state, { ...site, kind: "call", callee: "receiver" in callee ? { kind: "virtual", slot: callee }
-    : "operand" in callee ? { kind: "indirect", operand: requirePresent(target ?? undefined, failure("An indirect call retains its evaluated target", node.origin)).operand,
+    : "operand" in callee ? { kind: "indirect", operand: requirePresent(operand, failure("An indirect call retains its evaluated target", node.origin)),
       resolution: callee } : { kind: "direct", resolution: callee }, receiver,
     arguments: arguments_, destination: result, next, unwind, step: null });
   enterBlock(lowering.state, next);

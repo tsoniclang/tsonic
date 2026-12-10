@@ -206,7 +206,8 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
     if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
     const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters, null, operands, origin, unit);
     if (prepared.kind === "refused") return prepared;
-    return { kind: "ok", diagnostics: [], value: { kind: "indirect", callee: { decision: application, operand: target.operand },
+    return { kind: "ok", diagnostics: [], value: { kind: "indirect", callee: { decision: application, operand: target.operand,
+      ...(target.presence === undefined ? {} : { presence: target.presence }) },
       arguments: prepared.value } };
   }
   if (target.kind === "virtual") {
@@ -2564,17 +2565,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")
             return callerDefect("a native extent must retain its actual checked declaration and selector", node.origin);
           let receiverCheck: NarrowedRefinement | undefined;
-          if (extent.kind === "string-extent") {
-            const source = operandType(node.expression);
-            const present = operation.decision.operands[0];
-            if (present === undefined) return callerDefect("a string extent requires its selected receiver", node.origin);
-            if (source !== present) {
-              const selected = refinementOf(node, source, present, null);
-              if (selected.kind === "refused") return selected;
-              if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
-                return callerDefect("a native string extent requires the actual present string", node.origin);
-              receiverCheck = selected.value.decision;
-            }
+          const source = operandType(node.expression);
+          const present = operation.decision.operands[0];
+          if (present === undefined) return callerDefect("a native extent requires its selected receiver", node.origin);
+          if (source !== present) {
+            const selected = refinementOf(node, source, present, null);
+            if (selected.kind === "refused") return selected;
+            if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
+              return callerDefect("a native extent requires its actual present receiver", node.origin);
+            receiverCheck = selected.value.decision;
           }
           read.operations.add(position);
           expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression), questionDotToken: null,
@@ -2701,11 +2700,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             const operand = checked.kind === "available" && checked.value.kind === "call" ? checked.value.valueOperand : null;
             if (operand !== null && (qualifier !== null || receiverCall !== undefined || operand !== node.expression.id))
               return callerDefect("an indirect call must evaluate its own callee without a method receiver", node.origin);
+            let presence: NarrowedRefinement | undefined;
+            if (operand !== null) {
+              const storage = operandType(node.expression);
+              const type = deps.typeOf(storage);
+              if (type.kind === "optional") {
+                const selected = refinementOf(node, storage, type.value, null);
+                if (selected.kind === "refused") return selected;
+                if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
+                  return callerDefect("an optional invocation requires the selected present callable", node.origin);
+                presence = selected.value.decision;
+              }
+            }
             const forwarding = application.forwarding;
             if (forwarding !== undefined && (receiverCall !== undefined || qualifier !== null || operand !== null))
               return callerDefect("the selected forwarding result requires its actual direct ordinary invocation", node.origin);
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { target: receiverCall ?? (operand === null ? { kind: "ordinary", qualifier, ...(forwarding === undefined ? {} : { forwarding }) } : { kind: "indirect", operand }),
+              { target: receiverCall ?? (operand === null ? { kind: "ordinary", qualifier, ...(forwarding === undefined ? {} : { forwarding }) }
+                : { kind: "indirect", operand, ...(presence === undefined ? {} : { presence }) }),
                 argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };
