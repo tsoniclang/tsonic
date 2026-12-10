@@ -364,7 +364,7 @@ export function completionOriginAt(body: BodyId, producer: Producer | undefined)
   }
 }
 
-export function calleeValueRole(summary: Summary, producer: Producer | undefined): "value" | "handle" | null {
+export function calleeValueRole(summary: Summary, producer: Producer | undefined): "value" | "handle" | "open" | null {
   if (summary.key.kind !== "body" || producer === undefined || producer.path !== null) return null;
   const body = summary.key.execution.instance.body;
   switch (producer.kind) {
@@ -374,6 +374,7 @@ export function calleeValueRole(summary: Summary, producer: Producer | undefined
       return node?.kind === "body" && node.value.body === body ? "value" : null;
     }
     case "immutable-string": return "value";
+    case "open-call-result": return producer.at.body === body ? "open" : null;
     case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "stored-call-value": case "code-value": case "suspension-input":
       return producer.at.body === body ? "value" : null;
     case "handle-formation": case "returned-handle": return producer.at.body === body ? "handle" : null;

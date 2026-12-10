@@ -25,7 +25,7 @@ import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./sou
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
-import { noCallBoundary, openCallTransport } from "./open-calls.js";
+import { callbackCompletionImage, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
 import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
@@ -552,6 +552,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const imported: { value: StaticCallInventory | null } = { value: null };
   const calledSlot: StaticCalleeCells = (summary, sourceCell) => imported.value?.slotOf(summary, sourceCell);
   let hasOpenCalls = false;
+  let appliesCallbacks = false;
   let hasHeldCalls = false;
   let hasIncomingFieldCalls = false;
   let hasFieldPlacements = false;
@@ -642,6 +643,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
+    appliesCallbacks ||= summary.callbacks.length !== 0;
     if (summary.arena.cells.length === 0) return null;
     if (imported.value === null) {
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
@@ -1213,7 +1215,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (read !== null) return read;
     const row = summary.arena.boundProducers[source.producer];
     const selected = row?.id === source.producer ? summary.arena.producers[row.producer] : undefined;
-    if (calleeValueRole(summary, selected) !== "value")
+    const role = calleeValueRole(summary, selected);
+    if (role !== "value" && role !== "open")
       return bodyFrontier("A stored call value requires its actual materialized value producer.");
     const retained = admitRelations(2, receiver === null ? 2 : 3) ?? chargeResultEntries(account, 3 + (entries === undefined ? 2 : 0)
       + (storedCalls === null ? 1 : 0) + (receiver !== null && binding === undefined ? 2 : 0));
@@ -1232,7 +1235,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return bound;
   };
   const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasStringStatics || createdUnwinds !== null
-    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null;
+    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null || appliesCallbacks;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
   const tracksDrives = (receivesHandles || formsDeferred) && suspensions !== null;
@@ -1240,7 +1243,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
-      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields ? { storedValue } : {}),
+      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields || appliesCallbacks ? { storedValue } : {}),
       ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
@@ -2221,12 +2224,40 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point, terminator, null);
       if (unmet !== null) return unmet;
       if (!effectsReady) continue;
+      if (applied.outcomes !== undefined) {
+        const room = chargeResultEntries(account, 3);
+        if (room !== null) return room;
+        if (transport === null) return bodyFrontier("Applied callbacks require their source invocation transport.");
+        const relayed = transport.relayExchanges(terminator, context, applied.outcomes, arena, firstLocalBound,
+          value => storedValue(terminator, applied.value, value, createdReturn, createdUnwind, boundary),
+          value => appliedStoredOrigins(deps, terminator, applied.value, value, values.value, admitUnion, boundary,
+            storedValue, createdReturn, createdUnwind),
+          (callback, before) => {
+            const state = sourceNeedAssigned(deps, summary, before, source => {
+              const binding = cellBindings[source];
+              const local = binding?.kind === "cell" ? cellLocals[binding.index] : undefined;
+              return local === undefined ? bodyFrontier("A before-call state needs its actual bound cell.") : { kind: "complete", value: local };
+            }, assigned.written);
+            if (state.kind !== "complete") return state;
+            const stopped = recordInitializationPoint(deps, initializationPoints, initializationState,
+              { kind: "before", at: callback.at, subject: callback.subject }, boundarySlots, state.value);
+            if (stopped === null) callbacks.push(callback);
+            return stopped;
+          });
+        if (relayed !== null) return relayed;
+      }
       const captureRetention = (summary.arena.boundaries.length === 0 ? null : transport?.retainEffects(applied.value, arena, boundary))
         ?? retainCallCaptures(deps, input, terminator, point, applied.value, capturedLocals,
           arena, retention, copiedEntries, boundary);
       if (captureRetention !== null) return captureRetention;
       if (summary.unwinds && terminator.unwind.kind === "escape") {
-        const thrownProducer = completionImage(createdUnwind ?? immutableOf(terminator, "unwind") ?? null, applied.value, boundary);
+        let thrownProducer = completionImage(createdUnwind ?? immutableOf(terminator, "unwind") ?? null, applied.value, boundary);
+        if (applied.outcomes !== undefined) {
+          const paid = chargeResultEntries(account, 2);
+          if (paid !== null) return paid;
+          thrownProducer = callbackCompletionImage(deps, applied.outcomes, thrownProducer,
+            value => storedValue(terminator, applied.value, value, createdReturn, createdUnwind, boundary));
+        }
         const callThrown = appliedOrigins(deps, values.value, applied.value.thrown, admitUnion, boundary, thrownProducer);
         if (typeof callThrown !== "number") return callThrown;
         const fields = localFields === null || !hasHeldCalls ? null
@@ -2286,6 +2317,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         cellWrites.set(target.cell, joined);
       }
       let returnedProducer: CompletionImage = completionImage(createdReturn ?? immutableOf(terminator, "return") ?? null, applied.value, boundary);
+      if (applied.outcomes !== undefined) {
+        const paid = chargeResultEntries(account, 2);
+        if (paid !== null) return paid;
+        returnedProducer = callbackCompletionImage(deps, applied.outcomes, returnedProducer,
+          value => storedValue(terminator, applied.value, value, createdReturn, createdUnwind, boundary));
+      }
       if (received !== null) {
         const effects = terminator.destination === null ? null : bindReceivedEffects(deps, received, applied.value, cellLocals, null);
         if (effects !== null) return effects;

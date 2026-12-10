@@ -552,6 +552,73 @@ test("the actual receiverless callable supplies its callback formal without assu
     && row.at.node.kind === "body" && row.at.node.value.node === sourceCall.id), true);
 });
 
+test("a helper relays the actual external callback and argument, not a same-signature peer", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function through(code:(value:string)=>string, value:string):string { return code(value); }
+    export function run(unused:(value:string)=>string, actual:(value:string)=>string,
+      first:string, second:string):string { return through(actual,second); }
+  `, ["run"]);
+  const { result, summaries, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(module => module.bodies).find(row =>
+    row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+  const producerOf = bound => summary.arena.producers[summary.arena.boundProducers[bound].producer];
+  const [callback] = summary.callbacks;
+  assert.equal(summary.callbacks.length, 1);
+  assert.equal(callback.kind, "known");
+  assert.equal(producerOf(callback.subject.producer).kind, "parameter");
+  assert.equal(producerOf(callback.subject.producer).index, 1);
+  const context = summary.arena.contexts[callback.context];
+  assert.equal(context.arguments.length, 1);
+  assert.equal(context.arguments[0].kind, "provided");
+  const [argument] = summary.arena.origins[context.arguments[0].origins].producers;
+  assert.equal(producerOf(argument).kind, "parameter");
+  assert.equal(producerOf(argument).index, 3);
+  assert.equal(callback.result, summary.result);
+  assert.equal(callback.thrown, summary.thrown);
+  assert.notEqual(callback.result, callback.thrown);
+  assert.equal(summary.initialization.points.some(point => point.kind === "before"
+    && point.subject.producer === callback.subject.producer), true);
+  assert.equal(inventory.dependencies.some(edge => edge.reason === "code"), false);
+});
+
+test("two callback sites keep distinct outcomes and argument contexts across a second helper", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Code=(v:string)=>string;
+    function choose(flag:boolean, a:Code, b:Code, x:string, y:string):string { return flag ? a(x) : b(y); }
+    function relay(flag:boolean, a:Code, b:Code, x:string, y:string):string { return choose(flag,b,a,x,y); }
+    export function run(flag:boolean, left:Code, right:Code, first:string, last:string):string {
+      return relay(flag,left,right,last,first);
+    }
+  `, ["run"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(module => module.bodies).find(row =>
+    row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+  const subjectOf = id => summary.arena.producers[summary.arena.boundProducers[id].producer];
+  const pair = callback => {
+    const subject = subjectOf(callback.subject.producer);
+    const [value] = summary.arena.contexts[callback.context].arguments;
+    const [argument] = summary.arena.origins[value.origins].producers;
+    const boundary = summary.arena.boundaries[summary.arena.origins[callback.thrown].boundaries[0]];
+    const [thrown] = summary.arena.origins[callback.thrown].producers;
+    assert.equal(boundary.context, callback.context);
+    assert.equal(boundary.subject, subjectOf(thrown).id);
+    assert.equal(subject.kind, "parameter");
+    assert.equal(subjectOf(argument).kind, "parameter");
+    return [subject.index, subjectOf(argument).index];
+  };
+  assert.deepEqual(summary.callbacks.map(pair).sort(([left], [right]) => left - right), [[1,3], [2,4]]);
+  assert.equal(new Set(summary.callbacks.map(row => row.context)).size, 2);
+  assert.equal(summary.arena.origins[summary.result].producers.length, 2);
+  assert.equal(summary.arena.origins[summary.thrown].producers.length, 2);
+  assert.equal(summary.arena.origins[summary.result].producers.some(id => summary.arena.origins[summary.thrown].producers.includes(id)), false);
+});
+
 test("reached code discovery returns the actual sticky stop before opening its typed operands", async tester => {
   const original = pipelineWiring.summaries.dependenciesOf;
   let dimension;

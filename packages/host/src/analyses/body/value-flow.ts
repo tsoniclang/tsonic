@@ -24,7 +24,7 @@ import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
 import { appliedOrigins, appliedRetentionValue, disjointAllocations, isOriginFreeProduct, joinOrigins, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
 import type { OpenCallTransport, ResultOrigins } from "./open-calls.js";
-import { noCallBoundary } from "./open-calls.js";
+import { callbackCompletionImage, noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
 import type { CompletionImage, ReadCallBoundary } from "./created-results.js";
 import type { CreatedCompletion, CreatedReturn, CreatedReturns, ImmutableCompletion, ReadImmutableCompletion, ReceiveHandles } from "./created-results.js";
@@ -1160,6 +1160,16 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           state.origins, cellSlots, boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,
           state.drives ?? null, receive, prepared?.driveExposures !== undefined, join);
         if (result.kind !== "complete") return outgoing;
+        if (result.value.kind === "applied" && result.value.outcomes !== undefined) {
+          const paid = chargeResultEntries(account, 1);
+          if (paid !== null) return outgoing;
+          const application = result.value.value;
+          const stored = prepared?.storedValue;
+          if (stored === undefined || transport === null) return bodyFrontier("A callback result retains its original call transport.");
+          const bound = transport.bindExchanges(terminator, null, result.value.outcomes, arena,
+            value => stored(terminator, application, value, createdReturn, createdUnwind, noCallBoundary), null);
+          if (bound !== null) return outgoing;
+        }
         const aggregateWrites = prepared?.nativeAggregateWrites;
         if (aggregateWrites !== undefined && chargeWork(account, 1) !== null) return outgoing;
         const nativeWrites = aggregateWrites?.get(block) ?? null;
@@ -1194,7 +1204,12 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               completed = held.value;
               resultProducer = completionImage(held.value, application, boundary);
             }
-            const image = receivedImage(deps, result.value.received, result.value.value, resultProducer);
+            let image = receivedImage(deps, result.value.received, result.value.value, resultProducer);
+            if (result.value.outcomes !== undefined) {
+              if (chargeResultEntries(account, 2) !== null) return outgoing;
+              if (stored === undefined) return bodyFrontier("An applied callback needs its actual result transport.");
+              image = callbackCompletionImage(deps, result.value.outcomes, image, value => stored(terminator, application, value, createdReturn, createdUnwind, boundary));
+            }
             const held = heldAtExit("return");
             if (held.kind !== "complete") return outgoing;
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", beforeResult, values, admit,
@@ -1218,6 +1233,11 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               const held = immutable(terminator, point, selected, "unwind");
               if (held.kind !== "complete") return outgoing;
               thrownProducer = completionImage(held.value, application, boundary);
+            }
+            if (result.value.outcomes !== undefined) {
+              if (chargeResultEntries(account, 2) !== null) return outgoing;
+              if (stored === undefined) return bodyFrontier("An applied callback needs its actual unwind transport.");
+              thrownProducer = callbackCompletionImage(deps, result.value.outcomes, thrownProducer, value => stored(terminator, application, value, createdReturn, createdUnwind, boundary));
             }
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", beforeResult, values, admit,
               exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, thrownProducer, arena, stored, createdReturn, createdUnwind);

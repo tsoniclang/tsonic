@@ -20,6 +20,8 @@ import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
 import type { CreatedCompletion, CreatedCompletionSource, CreatedReturn, ReadImmutableCompletion, ReceiveHandles, ReceivedHandle, ReceivedHandles } from "./created-results.js";
 import { admitCreatedCompletion, calleeValueRole, receivedSubject } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
+import { callbackOutcomes } from "./open-calls.js";
+import type { CallbackOutcomes } from "./open-calls.js";
 
 export type CallCaptureTransport = { readonly place: PlaceId } & (
   | { readonly kind: "value" }
@@ -620,7 +622,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   onProjectionEffect: (access: "read" | "write", subject: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number]) => DataflowStop | null,
   createdReturn: CreatedReturn | null, createdUnwind: CreatedCompletion<"unwind"> | null,
   immutable: ReadImmutableCompletion, received: ReceivedHandles | null,
-  onFieldRetention: ((target: RetainedFieldTarget, root: OriginsId, retained: AppliedSubject, application: AppliedSummary) => DataflowStop | null) | null): DataflowResult<AppliedSummary> {
+  onFieldRetention: ((target: RetainedFieldTarget, root: OriginsId, retained: AppliedSubject, application: AppliedSummary) => DataflowStop | null) | null): DataflowResult<AppliedSummary> & { readonly outcomes?: CallbackOutcomes } {
   const admission = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 24);
   if (admission !== null) return admission;
   if (summary.arena.cells.length !== cells.length)
@@ -637,11 +639,14 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const value = applied.value;
   const inspection = chargeWork(deps.account, 16);
   if (inspection !== null) return inspection;
+  const relayed = value.callbacks.length === 0 ? null : callbackOutcomes(deps, value);
+  if (relayed !== null && relayed.kind !== "complete") return relayed;
+  const outcomes = relayed?.value;
   const checkCompletion = (exit: "return" | "unwind", proof: CreatedCompletionSource<"return" | "unwind"> | null,
     origins: AppliedSummary["result"]): DataflowStop | null => {
     if (origins.callee.length === 0) return null;
     const handles = exit === "return" ? received : null;
-    if (proof === null && handles === null) {
+    if (proof === null && handles === null && outcomes === undefined) {
       const selected = immutable(operation, point, summary, exit);
       if (selected.kind !== "complete") return selected;
       if (selected.value === null)
@@ -649,6 +654,11 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       proof = selected.value;
     }
     for (const created of origins.callee) {
+      if (outcomes !== undefined) {
+        const read = chargeWork(deps.account, 1);
+        if (read !== null) return read;
+        if (outcomes.values.has(created)) continue;
+      }
       if (handles !== null) {
         const actual = receivedSubject(deps, handles, value, created);
         if (actual !== null) {
@@ -671,8 +681,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const completion = (operation.destination === null ? null : checkCompletion("return", createdReturn, value.result))
     ?? checkCompletion("unwind", createdUnwind, value.thrown);
   if (completion !== null) return completion;
-  const effects = value.events.length + value.concurrentWrites.length
-    + value.callbacks.length;
+  const effects = value.events.length + value.concurrentWrites.length;
   if (effects !== 0)
     return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
   for (let index = 0; index < value.completionCells.length; index += 1) {
@@ -694,7 +703,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const bound = requirePresent(summary.arena.boundProducers[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "Canonical application retains every actual source bound subject." });
     const producer = summary.arena.producers[bound.producer];
-    if (calleeValueRole(summary, producer) !== null && value.subjects[index]?.kind === "callee") continue;
+    const role = calleeValueRole(summary, producer);
+    const subject = value.subjects[index];
+    if (role !== null && subject?.kind === "callee" && (role !== "open" || outcomes?.values.has(subject.value))) continue;
     if (producer?.kind === "cell-content") {
       const read = chargeWork(deps.account, 1);
       if (read !== null) return read;
@@ -769,6 +780,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       continue;
     }
     if (retained.value.kind === "callee" && (retained.into.kind === "return" || retained.into.kind === "throw")) {
+      if (outcomes?.values.has(retained.value.value)) continue;
       const exit = retained.into.kind === "return" ? "return" : "unwind";
       if (exit === "return" && operation.destination === null) continue;
       if (exit === "return" && received !== null) {
@@ -813,10 +825,13 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     if (read !== null) return read;
     if (row.point.kind === "field-need" || row.point.kind === "drive-field-need" ? row.cell !== null
       : row.point.kind === "need" ? row.cell?.kind !== "cell"
-      : row.point.kind !== "return" && row.point.kind !== "unwind" && row.point.kind !== "completed" && row.point.kind !== "drive-cell-need" || row.cell !== null && row.cell.kind !== "cell")
+      : row.point.kind !== "return" && row.point.kind !== "unwind" && row.point.kind !== "completed" && row.point.kind !== "drive-cell-need"
+        && !(row.point.kind === "before" && outcomes !== undefined) || row.cell !== null && row.cell.kind !== "cell")
       return frontier(operation, "BodyAnalysis requires the actual supplied cell and completion-event bindings of these initialization obligations.");
   }
-  return applied;
+  if (outcomes === undefined) return applied;
+  const output = chargeResultEntries(deps.account, 1);
+  return output ?? { kind: "complete", value, outcomes };
 }
 
 export type ReturnedOperand = ReturnedInput | ReceivedHandle | null;
@@ -824,6 +839,7 @@ export type ReturnedOperand = ReturnedInput | ReceivedHandle | null;
 export type CallValueEffects =
   | { readonly kind: "primitive"; readonly contents: readonly number[]; readonly unwound: readonly number[] | null }
   | { readonly kind: "applied"; readonly value: AppliedSummary; readonly received: ReceivedHandles | null;
+      readonly outcomes?: CallbackOutcomes;
       readonly returnedInputs: readonly ReturnedOperand[] | null; readonly retainedFields: readonly AppliedFieldRetention[] | null };
 
 function returnedInputPlaces(deps: BodyRoundDeps, arena: RelationalArena, applied: AppliedSummary, args: readonly HeldArgument[],
@@ -1104,5 +1120,6 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   if (inputs !== null && inputs.kind !== "complete") return inputs;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;
-  return { kind: "complete", value: { kind: "applied", value: applied.value, received: handles, returnedInputs: inputs?.value ?? null, retainedFields } };
+  return { kind: "complete", value: { kind: "applied", value: applied.value, received: handles, returnedInputs: inputs?.value ?? null, retainedFields,
+    ...(applied.outcomes === undefined ? {} : { outcomes: applied.outcomes }) } };
 }

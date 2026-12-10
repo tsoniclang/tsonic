@@ -1,8 +1,9 @@
-import type { DataflowStop } from "../../dataflow/contract.js";
+import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, LocalId, OpenBoundaryId, OriginsId, ProducerId, SigId, TyId, ValueContextId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
-import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, ParameterSlot, Producer, RelationalArena, RelationalOwner, Summary, ValueContext } from "../../ir-facts/contract.js";
+import type { AppliedCallback, AppliedOriginsValue, AppliedProducerValue, AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, ParameterSlot, Producer, RelationalArena, RelationalOwner, Summary, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
+import { admitSummaryIdentity, summaryKey, summaryPositionKey } from "../../ir-facts/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { Signature, TypeTerm } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
@@ -10,14 +11,14 @@ import { bodyFrontier } from "./places.js";
 import { completionOriginAt, iteratorCompletion } from "./created-results.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
-import type { ReadCallBoundary } from "./created-results.js";
+import type { CompletionImage, ReadCallBoundary } from "./created-results.js";
 
 export const noCallBoundary: ReadCallBoundary = () => bodyFrontier("BodyAnalysis requires the actual created or open call-result Origins producer.");
 
 interface CallBoundaryRows {
   readonly kind: "applied";
   readonly context: ValueContextId;
-  readonly subject: ProducerId;
+  subject: ProducerId | null;
   readonly mapped: Map<OpenBoundaryId, OpenBoundaryId>;
 }
 
@@ -42,13 +43,124 @@ type IncomingEffect = Extract<Producer, { readonly kind: Formal }>;
 type Callback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
 interface ReachedValueCall {
-  readonly output: ValueBoundaryRows;
+  readonly output: Pick<ValueBoundaryRows, "boundary" | "returned" | "thrown">;
   readonly subject: OriginsId;
   readonly signature: SigId;
   readonly provided: number;
   readonly at: Extract<Callback["at"], { readonly kind: "body" }>;
   readonly context: ValueContext;
   readonly firstLocalBound: number;
+}
+
+interface RelayedExchange {
+  readonly source: Callback;
+  readonly subject: OriginsId;
+  readonly values: NonNullable<AppliedCallback["application"]>;
+  readonly boundary: OpenBoundary;
+  readonly origin: AppliedProducerValue;
+  readonly before: number;
+}
+
+export interface CallbackOutcomes {
+  readonly values: ReadonlySet<AppliedProducerValue>;
+  readonly exchanges: readonly RelayedExchange[];
+}
+
+export function callbackOutcomes(deps: BodyRoundDeps, applied: AppliedSummary): DataflowResult<CallbackOutcomes> {
+  const setup = chargeResultEntries(deps.account, 4);
+  if (setup !== null) return setup;
+  const outcomes = new Set<AppliedProducerValue>();
+  const exchanges: RelayedExchange[] = [];
+  const table = applied.source.initialization;
+  let next = 0;
+  for (const callback of applied.callbacks) {
+    const read = chargeWork(deps.account, 7);
+    if (read !== null) return read;
+    const exchanged = callback.application;
+    if (applied.source.key.kind !== "body" || callback.source.kind !== "known" || callback.source.timing !== "synchronous"
+      || callback.source.at.kind !== "body" || callback.subject.kind !== "caller" || callback.subject.value.owner.kind !== "body"
+      || callback.subject.value.owner.execution !== applied.at.execution || exchanged === null || exchanged.handle !== null || exchanged.shared.length !== 0
+      || exchanged.context.receiver !== null || exchanged.context.captures.length !== 0)
+      return bodyFrontier("A relayed callback requires its actual synchronous invocation, incoming subject and applied arguments.");
+    const include = (origins: AppliedOriginsValue, exit: "return" | "unwind"): DataflowStop | null => {
+      for (const alternative of origins.callee) {
+        const paid = chargeWork(deps.account, 4);
+        if (paid !== null) return paid;
+        const reference = alternative.producer;
+        const row = applied.source.arena.boundProducers[reference.producer];
+        const original = row === undefined ? undefined : applied.source.arena.producers[row.producer];
+        if (reference.owner.kind !== "summary" || reference.owner.key !== applied.source.key
+          || row?.id !== reference.producer || original?.path !== null
+          || !(original.kind === "open-call-result" && original.exit === exit || original.kind === "stored-call-value" && original.completion === null))
+          return bodyFrontier("An opaque callback outcome retains its actual applied open producer.");
+        if (outcomes.has(alternative)) continue;
+        const keep = chargeResultEntries(deps.account, 1);
+        if (keep !== null) return keep;
+        outcomes.add(alternative);
+      }
+      return null;
+    };
+    const stopped = include(exchanged.result, "return") ?? include(exchanged.thrown, "unwind");
+    if (stopped !== null) return stopped;
+    const check = chargeWork(deps.account, 8);
+    if (check !== null) return check;
+    const ref = exchanged.thrown.boundaries[0], origin = exchanged.thrown.callee[0];
+    const boundary = ref === undefined ? undefined : applied.source.arena.boundaries[ref.boundary];
+    if (exchanged.thrown.boundaries.length !== 1 || exchanged.thrown.callee.length !== 1 || origin === undefined
+      || ref?.owner.kind !== "summary" || ref.owner.key !== applied.source.key || boundary?.id !== ref.boundary
+      || boundary.kind !== "opaque-invocation" || boundary.context !== callback.source.context
+      || applied.source.arena.boundProducers[origin.producer.producer]?.producer !== boundary.subject)
+      return bodyFrontier("A synchronous open invocation retains its own boundary and thrown producer.");
+    let before = -1;
+    while (next < table.rows.length) {
+      const inspect = chargeWork(deps.account, 3);
+      if (inspect !== null) return inspect;
+      const position = next++;
+      const row = table.rows[position];
+      const point = row?.cell === null ? table.points[row.point] : undefined;
+      if (point?.kind !== "before") continue;
+      if (point.at.kind !== "body" || point.subject.owner.kind !== "summary" || point.subject.producer !== callback.source.subject.producer)
+        return bodyFrontier("A relayed before-call state belongs to its actual callback.");
+      if (point.subject.owner.key !== applied.source.key) {
+        const keys = admitSummaryIdentity(point.subject.owner.key, deps.account)
+          ?? admitSummaryIdentity(applied.source.key, deps.account) ?? chargeResultEntries(deps.account, 2);
+        if (keys !== null) return keys;
+        if (summaryKey(point.subject.owner.key) !== summaryKey(applied.source.key))
+          return bodyFrontier("A relayed before-call subject belongs to the selected summary.");
+      }
+      if (point.at !== callback.source.at) {
+        const keys = admitSummaryIdentity({ kind: "body", execution: point.at.execution }, deps.account)
+          ?? admitSummaryIdentity({ kind: "body", execution: callback.source.at.execution }, deps.account) ?? chargeResultEntries(deps.account, 2);
+        if (keys !== null) return keys;
+        if (summaryPositionKey(point.at) !== summaryPositionKey(callback.source.at))
+          return bodyFrontier("A relayed before-call state belongs to its actual invocation point.");
+      }
+      before = position;
+      break;
+    }
+    if (before < 0) return bodyFrontier("An invoked callback retains its before-call initialization state.");
+    const keep = chargeResultEntries(deps.account, 2);
+    if (keep !== null) return keep;
+    exchanges.push({ source: callback.source, subject: callback.subject.value.origins, values: exchanged, boundary, origin, before });
+  }
+  while (next < table.rows.length) {
+    const inspect = chargeWork(deps.account, 3);
+    if (inspect !== null) return inspect;
+    const row = table.rows[next++];
+    if (row?.cell === null && table.points[row.point]?.kind === "before")
+      return bodyFrontier("A before-call state needs its actual invocation.");
+  }
+  return { kind: "complete", value: { values: outcomes, exchanges } };
+}
+
+export function callbackCompletionImage(deps: BodyRoundDeps, outcomes: CallbackOutcomes, ordinary: CompletionImage,
+  read: (value: AppliedProducerValue) => BoundProducerId | DataflowStop): CompletionImage {
+  return value => {
+    const paid = chargeWork(deps.account, 1);
+    if (paid !== null) return paid;
+    if (outcomes.values.has(value)) return read(value);
+    return typeof ordinary === "function" ? ordinary(value) : ordinary ?? bodyFrontier("An applied completion needs its own caller value.");
+  };
 }
 
 export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, producers: Producer[], boundaries: OpenBoundary[], contexts: ValueContext[],
@@ -61,6 +173,51 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const context = valueContextId(contexts.length);
     contexts.length += 1;
     return context;
+  }
+  function bindExchanges(operation: Call, settled: ValueContextId | null, relayed: CallbackOutcomes, arena: RelationalArena,
+    project: (origin: AppliedProducerValue) => BoundProducerId | DataflowStop,
+    finish: ((exchange: RelayedExchange, boundary: OpenBoundary) => DataflowStop | null) | null): DataflowStop | null {
+    const read = chargeWork(account, 2);
+    if (read !== null) return read;
+    if (input.mir.bindings.kind !== "instantiated") return bodyFrontier("A relayed invocation requires its executing bindings.");
+    let rows = calls?.get(operation);
+    if (rows?.kind === "value" || settled !== null && rows !== undefined && settled !== rows.context)
+      return bodyFrontier("A relayed invocation retains the selected caller context.");
+    if (rows === undefined) {
+      const room = (settled === null ? admit(1, 0) : null) ?? chargeResultEntries(account, 3 + (settled === null ? 1 : 0) + (calls === null ? 1 : 0));
+      if (room !== null) return room;
+      rows = { kind: "applied", context: settled ?? reserveContext(), subject: null, mapped: new Map() };
+      (calls ??= new Map()).set(operation, rows);
+    }
+    for (const exchange of relayed.exchanges) {
+      const paid = chargeWork(account, 4);
+      if (paid !== null) return paid;
+      const source = exchange.boundary;
+      const bound = project(exchange.origin);
+      if (typeof bound !== "number") return bound;
+      const subject = arena.boundProducers[bound];
+      if (subject?.id !== bound) return bodyFrontier("A relayed open boundary retains its original applied producer.");
+      const existing = rows.mapped.get(source.id);
+      let boundary: OpenBoundary;
+      if (existing === undefined) {
+        const room = admit(2, 1) ?? chargeResultEntries(account, 5);
+        if (room !== null) return room;
+        const context = reserveContext();
+        const id = openBoundaryId(boundaries.length);
+        boundary = { id, kind: source.kind, at: { kind: "node", node: { kind: "body", value: operation.tir } },
+          subject: subject.producer, owner: null, bindings: input.mir.bindings.bindings, context, detail: source.detail };
+        boundaries.push(boundary);
+        rows.mapped.set(source.id, id);
+      } else {
+        const prior = boundaries[existing];
+        if (prior?.id !== existing || prior.subject !== subject.producer)
+          return bodyFrontier("A relayed invocation must not substitute another completion for its boundary.");
+        boundary = prior;
+      }
+      const stopped = finish === null ? null : finish(exchange, boundary);
+      if (stopped !== null) return stopped;
+    }
+    return null;
   }
   function read(block: BlockId, operation: Call, summary: Summary, settled: ValueContextId | null, reference: OpenBoundaryRef): OpenBoundaryId | DataflowStop {
     const inspect = chargeWork(account, 1);
@@ -85,11 +242,12 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       return bodyFrontier("A call requires the actual subject transport for this open boundary.");
     if (input.mir.bindings.kind !== "instantiated") return bodyFrontier("An executed call retains the caller's actual concrete binding environment.");
     const reserve = previous === undefined && settled === null ? 1 : 0;
-    const room = admit((previous === undefined ? 2 : 1) + reserve, 1)
-      ?? chargeResultEntries(account, 3 + (previous === undefined ? 6 : 0) + (calls === null ? 1 : 0) + reserve);
+    const room = admit((previous?.subject == null ? 2 : 1) + reserve, 1)
+      ?? chargeResultEntries(account, 3 + (previous === undefined ? 6 : previous.subject === null ? 2 : 0) + (calls === null ? 1 : 0) + reserve);
     if (room !== null) return room;
     let rows = previous;
-    if (rows === undefined) {
+    let origin = rows?.subject ?? null;
+    if (origin === null) {
       const id = producerId(producers.length);
       const selected = operation.callee;
       if (selected.kind === "accessor") {
@@ -101,15 +259,17 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       const callee: CallResultOrigin["callee"] = iterator ?? (selected.kind === "direct"
         ? { kind: "direct", definition: selected.resolution.decision.api.declaration } : selected.kind === "accessor"
           ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" });
-      const context = settled ?? reserveContext();
       producers.push({ id, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
-      rows = { kind: "applied", context, subject: id, mapped: new Map() };
-      calls ??= new Map();
-      calls.set(operation, rows);
+      origin = id;
+      if (rows !== undefined) rows.subject = id;
+    }
+    if (rows === undefined) {
+      rows = { kind: "applied", context: settled ?? reserveContext(), subject: origin, mapped: new Map() };
+      (calls ??= new Map()).set(operation, rows);
     }
     const id = openBoundaryId(boundaries.length);
     boundaries.push({ id, kind: source.kind, at: { kind: "node", node: { kind: "body", value: operation.tir } },
-      subject: rows.subject, owner: null, bindings: input.mir.bindings.bindings, context: rows.context, detail: source.detail });
+      subject: origin, owner: null, bindings: input.mir.bindings.bindings, context: rows.context, detail: source.detail });
     rows.mapped.set(reference.boundary, id);
     return id;
   }
@@ -166,9 +326,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     selected.add(boundary);
     return null;
   }
-  function retainValueCall(proof: ReachedValueCall, arena: RelationalArena,
-    append: (callback: Callback) => DataflowStop | null,
-    retain: (origins: OriginsId, boundary: OpenBoundaryId) => DataflowStop | null): DataflowStop | null {
+  function recordExchange(proof: ReachedValueCall, arena: RelationalArena,
+    append: (callback: Callback) => DataflowStop | null): DataflowStop | null {
     const { output, at, context } = proof;
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -178,11 +337,6 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const ownerRoom = chargeResultEntries(account, 2);
     if (ownerRoom !== null) return ownerRoom;
     const owner: RelationalOwner = { kind: "summary", key: { kind: "body", execution: input.execution } };
-    const readIncoming = (id: BoundProducerId): IncomingEffect | null => {
-      const bound = arena.boundProducers[id];
-      const subject = bound === undefined ? undefined : arena.producers[bound.producer];
-      return subject?.kind === "parameter" || subject?.kind === "receiver" || subject?.kind === "capture" ? subject : null;
-    };
     for (let index = 0; index < origins.producers.length; index += 1) {
       const paid = chargeWork(account, 3);
       if (paid !== null) return paid;
@@ -201,6 +355,14 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         context: context.id, result: output.returned, thrown: output.thrown, handle: null, timing: "synchronous", shared: [] });
       if (recorded !== null) return recorded;
     }
+    return null;
+  }
+  function retainValueCall(proof: ReachedValueCall, arena: RelationalArena,
+    append: (callback: Callback) => DataflowStop | null,
+    retain: (origins: OriginsId, boundary: OpenBoundaryId) => DataflowStop | null): DataflowStop | null {
+    const recorded = recordExchange(proof, arena, append);
+    if (recorded !== null) return recorded;
+    const { output, context } = proof;
     for (let index = 0; index < context.arguments.length; index += 1) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
@@ -214,8 +376,9 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         if (admitted !== null) return admitted;
         const id = value.producers[position];
         if (id === undefined) return bodyFrontier("An actual callback argument retains dense reaching Origins.");
-        const subject = readIncoming(id);
-        if (subject !== null) {
+        const bound = arena.boundProducers[id];
+        const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+        if (subject?.kind === "parameter" || subject?.kind === "receiver" || subject?.kind === "capture") {
           const effect = affected("read", subject, output.boundary) ?? affected("write", subject, output.boundary);
           if (effect !== null) return effect;
         }
@@ -224,6 +387,36 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       if (retained !== null) return retained;
     }
     return null;
+  }
+  function relayExchanges(operation: Call, settled: ValueContextId, relayed: CallbackOutcomes, arena: RelationalArena, firstLocalBound: number,
+    project: (origin: AppliedProducerValue) => BoundProducerId | DataflowStop, origins: (value: AppliedOriginsValue) => OriginsId | DataflowStop,
+    append: (callback: Callback, before: number) => DataflowStop | null): DataflowStop | null {
+    return bindExchanges(operation, settled, relayed, arena, project, (exchange, boundary) => {
+      const { arguments: args } = exchange.values.context;
+      const paid = admit(0, args.length) ?? chargeWork(account, 5) ?? chargeResultEntries(account, 4 + args.length);
+      if (paid !== null) return paid;
+      const actual: ValueArgument[] = [];
+      for (const argument of args) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        if (argument.kind === "omitted") actual.push(argument);
+        else {
+          const result = origins(argument.origins);
+          if (typeof result !== "number") return result;
+          actual.push({ kind: "provided", origins: result });
+        }
+      }
+      const returned = origins(exchange.values.result);
+      if (typeof returned !== "number") return returned;
+      const thrown = origins(exchange.values.thrown);
+      if (typeof thrown !== "number") return thrown;
+      const context = { id: boundary.context, receiver: null, arguments: actual, captures: [] };
+      contexts[context.id] = context;
+      if (exchange.source.at.kind !== "body") return bodyFrontier("A relayed invocation retains its actual source point.");
+      return recordExchange({ output: { boundary: boundary.id, returned, thrown }, at: exchange.source.at,
+        subject: exchange.subject, context, signature: exchange.source.signature, provided: exchange.source.provided, firstLocalBound },
+      arena, callback => append(callback, exchange.before));
+    });
   }
   function immutableStringFormal(summary: Summary, slot: ParameterSlot | null): boolean | DataflowStop {
     if (slot?.kind !== "parameter") return false;
@@ -355,6 +548,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     return null;
   }
   return {
+    bindExchanges,
+    relayExchanges,
     contextOf: (operation: Call): ValueContextId | DataflowStop | null =>
       chargeWork(account, 1) ?? calls?.get(operation)?.context ?? null,
     forCall: (block: BlockId, operation: Call, summary: Summary, settled: ValueContextId | null): ReadCallBoundary | DataflowStop => {
