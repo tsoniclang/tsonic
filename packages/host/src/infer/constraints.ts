@@ -9,6 +9,7 @@ import { decodeBodyId } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
+import { ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -535,6 +536,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
           : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true, frame.methodCallee, frame.inferredNumbers);
+        if (result?.kind === "form-cut") return { kind: "paused", requests: [result], earned: [],
+          paused: { group, eligibleCandidates, requestBodies: [reference], requests: [result] } };
         if (result !== undefined) return { kind: "done", value: result };
       }
     }
@@ -1296,7 +1299,7 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
-  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined): Refusal | undefined {
+  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined): Refusal | FormCutRequest | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
@@ -1439,7 +1442,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       return notInferredYet(PORT, "the exact contextual formal of a layout quotation", node.origin);
     walk.typeOf.set(node.id, type.value);
   }
-  else if (node.kind === "ObjectLiteralExpression") objectConstruction(walk, node);
+  else if (node.kind === "ObjectLiteralExpression") return objectConstruction(walk, node);
   else if (node.kind === "ElementAccessExpression" && !("key" in node.tsonic)) {
     const selected = node.tsonic;
     if (node.questionDotToken !== null)
@@ -2089,12 +2092,35 @@ function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "
   return undefined;
 }
 
-function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: "ObjectLiteralExpression" }>): void {
+function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: "ObjectLiteralExpression" }>): Refusal | FormCutRequest | undefined {
   if (node.tsonic.role !== "value") return notInferredYet(PORT, "an object assignment pattern", node.origin);
   const { read, contextual } = node.tsonic.value.views;
   if (read.kind !== "available" || contextual.kind !== "available")
     return notInferredYet(PORT, "the actual object construction's checked result and contextual destination", node.origin);
   const parts: DraftProperty[] = [];
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const header = contextual.value === null ? null : admitTypePublicationStep(deps.typeWork);
+  if (header !== null) return refuseTypeConstruction(deps.typeWork, header, node.origin, unit);
+  const carrier = contextual.value === null ? null : readType(deps.types, contextual.value);
+  const occurrence = refOf(walk, node);
+  let instance = carrier !== null && (carrier.kind === "intersection" || carrier.kind === "declared");
+  if (instance && carrier !== null) {
+    const composite = carrier.kind === "intersection" ? carrier.members : null;
+    const count = composite?.length ?? 1;
+    instance = count !== 0;
+    for (let position = 0; instance && position < count; ++position) {
+      const reached = admitTypePublicationStep(deps.typeWork, 2);
+      if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, node.origin, unit);
+      const term = composite === null ? carrier : readType(deps.types, present(composite[position], "an object destination constituent"));
+      if (term.kind !== "declared" || term.facet !== "instance" || term.extent !== null) { instance = false; break; }
+      const sourceRead = admitTypePublicationStep(deps.typeWork, 2 + term.definition.length);
+      if (sourceRead !== null) return refuseTypeConstruction(deps.typeWork, sourceRead, node.origin, unit);
+      if (deps.structuralCuts.declaration(term.definition)) return { kind: "form-cut", definition: term.definition, at: occurrence };
+      const owner = deps.itemOf(term.definition);
+      instance = owner.kind === "InterfaceDeclaration" && ordinaryObjectRepresentation(owner.tsonic.core);
+    }
+  }
   for (const property of constructionFields(node)) {
     if (property.tsonic.key.kind !== "available" || property.tsonic.origins.kind !== "available")
       return notInferredYet(PORT, "the actual checked data-property construction part", property.origin);
@@ -2103,17 +2129,23 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
       && origin.occurrence.body === occurrence.body && origin.occurrence.node === occurrence.node))
       return callerDefect(PORT, "an object construction part retains its actual checked source property");
     const type = typeAt(walk, property.initializer);
-    parts.push({ kind: "property", occurrence, key: property.tsonic.key.value, type });
+    const target = instance && contextual.value !== null
+      ? deps.objectFieldStorage(contextual.value, property, unit) : null;
+    if (target?.kind === "refused") return target;
+    if (target?.value.kind === "protected") return { kind: "form-cut", definition: target.value.marker, at: occurrence };
+    instance &&= target?.value.kind === "field";
+    parts.push({ kind: "property", occurrence, key: property.tsonic.key.value, type,
+      destination: target?.value.kind === "field" ? target.value : null });
     walk.draft.evidence.push({ type, node: property.initializer, component: { kind: "body", value: refOf(walk, property.initializer) } });
   }
-  const occurrence = refOf(walk, node);
   const component: SourceNodeRef = { kind: "body", value: occurrence };
   if (contextual.value !== null) walk.draft.evidence.push({ type: contextual.value, node, component });
   walk.draft.evidence.push({ type: read.value, node, component });
-  walk.draft.constraints.push({ kind: "construct-literal", occurrence, construction: "object", parts, destination: contextual.value,
+  walk.draft.constraints.push({ kind: "construct-literal", occurrence, construction: instance ? "instance" : "object", parts, destination: contextual.value,
     result: read.value, inferredResult: null });
   walk.generation.selectionContexts.push({ kind: "construction", occurrence, origin: node.origin, bindings: walk.draft.bindings });
-  walk.typeOf.set(node.id, read.value);
+  walk.typeOf.set(node.id, instance && contextual.value !== null ? contextual.value : read.value);
+  return undefined;
 }
 
 function prepareArrayHeader(walk: Walk, node: ArrayNode): ArrayHeader | Refusal {

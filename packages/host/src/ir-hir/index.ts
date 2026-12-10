@@ -15,8 +15,8 @@ import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedInterfaceHeritageSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
-import type { CheckedInterfacePropertyAccess, CheckedOrdinaryInstanceField, CheckedOptionalGuardOf, CheckedReferenceClass } from "./contract.js";
-import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedInterfacePropertyAccess as interfacePropertyAccess, checkedOrdinaryInstanceField as ordinaryInstanceField, checkedReferenceClass as referenceClass } from "./class-source.js";
+import type { CheckedInterfacePropertyAccess, CheckedOrdinaryInstanceField, CheckedOptionalGuardOf, CheckedReferenceClass, OrdinaryObjectRepresentation } from "./contract.js";
+import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedInterfacePropertyAccess as interfacePropertyAccess, checkedOrdinaryInstanceField as ordinaryInstanceField, checkedReferenceClass as referenceClass, ordinaryObjectRepresentation as ordinaryRepresentation } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf } from "./operators.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
@@ -84,6 +84,7 @@ export const classQualifierTerminalOf: ClassQualifierTerminalOf = qualifierTermi
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;
 export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = ordinaryInstanceField;
 export const checkedReferenceClass: CheckedReferenceClass = referenceClass;
+export const ordinaryObjectRepresentation: OrdinaryObjectRepresentation = ordinaryRepresentation;
 export const checkedInterfacePropertyAccess: CheckedInterfacePropertyAccess = interfacePropertyAccess;
 export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classReceiverOwner;
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = classMemberTemplate;

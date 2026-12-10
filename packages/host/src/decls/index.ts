@@ -1,6 +1,6 @@
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ProjectIteratorResult, QualifyAccessorArm, QualifyIteratorCall, ResumeDeclaredSignatureOf } from "./contract.js";
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ProjectIteratorResult, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall, ResumeDeclaredSignatureOf } from "./contract.js";
 import { classifyCycle as classify } from "./cycles.js";
-import { membersOf as inventoryOf, memberTypeOf as typeOfMember, qualifyAccessorArm as qualifyAccessor, qualifyIteratorCall as qualifyIterator } from "./members.js";
+import { membersOf as inventoryOf, memberTypeOf as typeOfMember, projectObjectFieldStorage as projectField, qualifyAccessorArm as qualifyAccessor, qualifyIteratorCall as qualifyIterator } from "./members.js";
 import { classInterfaceOf as classInterface, heritageOf as classHeritage } from "./heritage.js";
 import { projectIteratorResult as projectIterator } from "./iterator-result.js";
 import { placeSignature as place } from "./placement.js";
@@ -18,6 +18,7 @@ export const placeSignature: PlaceSignature = place;
 export const classifyCycle: ClassifyCycle = classify;
 export const membersOf: MembersOf = inventoryOf;
 export const memberTypeOf: MemberTypeOf = typeOfMember;
+export const projectObjectFieldStorage: ProjectObjectFieldStorage = projectField;
 export const qualifyAccessorArm: QualifyAccessorArm = qualifyAccessor;
 export const qualifyIteratorCall: QualifyIteratorCall = qualifyIterator;
 export const projectIteratorResult: ProjectIteratorResult = projectIterator;

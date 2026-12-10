@@ -200,7 +200,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       endpoints: item.tsonic !== null && "signatures" in item.tsonic ? item.tsonic.signatures : [], family: source.callableFamilyOf(definition) };
   };
   const properties = source.nativeProperties;
-  const inference = inferDepsOf({ rules: { types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
+  const inference = inferDepsOf({ declarations: base.declarations, declarationSourceOf: sources.declarationSourceOf,
+    rules: { types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
     checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,

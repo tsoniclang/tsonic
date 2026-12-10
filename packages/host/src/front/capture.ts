@@ -6694,10 +6694,11 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
   inputs: readonly TypeReferenceArgumentInfo[], authorizes: () => boolean, direct: boolean): DeclaredArgumentsUse | null {
   const ast = scope.checked.ast;
   const owner = direct ? unparenthesizedType(scope, annotation) : annotation;
-  const syntax = ast.kindName(owner) === "KindTypeReference" ? ast.as.AsTypeReferenceNode(owner) : undefined;
-  const arguments_ = syntax?.TypeArguments?.Nodes;
-  if (syntax === undefined || arguments_ === undefined || arguments_.length === 0 || !admit(scope, "edges")) return null;
-  if (syntax.TypeName === undefined || !bindsWrittenTypeTarget(scope, syntax.TypeName, target)) return null;
+  if (ast.kindName(owner) !== "KindTypeReference" && (!direct || !authoredHeritage(ast, owner))) return null;
+  const syntax = writtenApplication(scope, owner);
+  if (syntax?.name == null || syntax.arguments.length === 0 || !admit(scope, "edges")
+    || !bindsWrittenTypeTarget(scope, syntax.name, target)) return null;
+  const arguments_ = syntax.arguments;
   let local = 0;
   let admitted = false;
   let slots: Map<Type, DeclaredArgumentUse> | undefined;

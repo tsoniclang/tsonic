@@ -2,7 +2,7 @@ import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
-  NativeArrayConstructionPart, NativeArrayPlan, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
+  NativeArrayConstructionPart, NativeArrayPlan, ObjectFieldInitialization, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
 import type { TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -13,6 +13,12 @@ import { variableOf } from "./schemes.js";
 
 function ok<Value>(value: Value): Result<Value> {
   return { kind: "ok", value, diagnostics: [] };
+}
+
+function partFitFailure(origin: Origin, message: string): Result<never> {
+  const code = hostDiagnosticCode("TSONIC_CONSTRUCTION_PART_FIT");
+  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+    site: { kind: "source", origin }, source: "rules", evidence: [], arguments: [], related: [], fix: null, message }] };
 }
 
 type NativeArrayDestination =
@@ -118,6 +124,30 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   const result = input.destination ?? input.result;
   const source = readType(deps.types, input.result.type);
   const product = readType(deps.types, result.type);
+  if (input.construction === "instance") {
+    if (input.destination === null || source.kind !== "shape" || product.kind !== "declared" && product.kind !== "intersection")
+      return callerDefect("an object instance needs its source shape and selected native destination", origin);
+    const setup = admitTypePublicationStep(typeWork, 2, 2);
+    if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
+    const fields: ObjectFieldInitialization[] = [];
+    const operands: TyId[] = [];
+    for (let position = 0; position < input.parts.length; ++position) {
+      const paid = admitTypePublicationStep(typeWork, 3, 1);
+      if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+      const part = input.parts[position];
+      if (part?.kind !== "property" || part.destination === null || part.occurrence.body !== occurrence.body)
+        return callerDefect("an object initializer needs its actual selected field", origin);
+      const { declaration, storage } = part.destination;
+      const fit = decideComponentEmbedding(deps, part.value.type, storage, "initialization", part.occurrence, origin, work, null);
+      if (fit.kind === "refused") return fit;
+      if (fit.value.kind === "refused") return partFitFailure(origin, "An object initializer does not fit its selected field.");
+      operands.push(storage);
+      fields.push({ declaration, source: part.occurrence, embedding: fit.value });
+    }
+    return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "object-construction", fields,
+      allocationFailure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" },
+      operands, result: result.type, execution: { kind: "object-initialization" } } });
+  }
   if (input.construction === "array" && source.kind === "array" && product.kind === "array") {
     const root = result.component;
     if (input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body
@@ -154,12 +184,7 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
     const embedding = decideComponentEmbedding(deps, part.value.type, slot.type,
       "initialization", part.occurrence, origin, work, null);
     if (embedding.kind === "refused") return embedding;
-    if (embedding.value.kind === "refused") {
-      const code = hostDiagnosticCode("TSONIC_CONSTRUCTION_PART_FIT");
-      return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
-        site: { kind: "source", origin }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
-        message: "A tuple operand does not fit its selected slot." }] };
-    }
+    if (embedding.value.kind === "refused") return partFitFailure(origin, "A tuple operand does not fit its selected slot.");
     operands.push(slot.type);
     parts.push({ part: index, source: part.occurrence, destination, member: null, embedding: embedding.value });
   }
@@ -213,7 +238,8 @@ export function constructionScheme(deps: RulesDeps): ConstructionContributionSch
         if (actual === undefined) return callerDefect("a construction operand requires its actual finalized type", origin);
         validateValue(deps, actual);
         values.push(actual);
-        if (part.kind === "property") selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value, key: part.key });
+        if (part.kind === "property") selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value, key: part.key,
+          destination: part.destination });
         else selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value });
       }
       values.push(result);

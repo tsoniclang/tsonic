@@ -4269,6 +4269,7 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type OrdinaryObjectRepresentation = (core: HirCoreCapture) => boolean;
 export type CheckedReferenceClass = (owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
   admit: (work: number, records: number) => boolean) => boolean;
 

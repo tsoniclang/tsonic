@@ -407,7 +407,17 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
         return { kind: "copied", value: () => ({ kind: "integer-shift", operator, carrier, count, overflow }) };
       });
     });
-    case "object-construction": case "array-construction": return paidPhase(scan, 2, () => {
+    case "object-construction": return paidPhase(scan, 3, () => {
+      const { allocationFailure } = value;
+      const fields = prepareProjectionRows(scan, value.fields, read => paidPhase(scan, 3, () => {
+        const { source, declaration, embedding } = read();
+        return withPlan(prepareEmbedding(scan, embedding), fit => ({
+          kind: "copied", value: image => ({ source, declaration, embedding: fit(image) }),
+        }));
+      }));
+      return { kind: "copied", value: image => ({ kind: "object-construction", allocationFailure, fields: fields(image) }) };
+    });
+    case "array-construction": return paidPhase(scan, 2, () => {
       const kind = value.kind;
       const parts = prepareProjectionRows(scan, value.parts, (read, index) =>
         prepareConstructionPart(scan, read, at + ".parts[" + index + "]"));
@@ -655,13 +665,20 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
       const parts = prepareProjectionRows<LiteralConstructionPart, LiteralConstructionPart>(scan, input.parts,
         read => paidPhase(scan, 0, () => {
           const part = read();
-          const remaining = inventoryFields(scan, part.kind === "property" ? 4 : 3);
+          const remaining = inventoryFields(scan, part.kind === "property" ? 5 : 3);
           if (remaining !== null) return { kind: "refused", stop: remaining };
           return withPlan(evidence(() => part.value), (value): PreparedPhase<LiteralConstructionPart> => {
             const { kind, occurrence } = part;
             if (kind === "property") {
-              const { key } = part;
-              return { kind: "copied", value: image => ({ kind, occurrence, key, value: value(image) }) };
+              const { key, destination } = part;
+              if (destination === null) return { kind: "copied", value: image => ({ kind, occurrence, key, value: value(image), destination: null }) };
+              return paidPhase(scan, 3, () => {
+                const { declaration, storage } = destination;
+                return withPlan(typePhase(scan, storage), mapped => ({
+                  kind: "copied", value: image => ({ kind, occurrence, key, value: value(image),
+                    destination: { kind: "field", declaration, storage: mapped(image) } }),
+                }));
+              });
             }
             return { kind: "copied", value: image => ({ kind, occurrence, value: value(image) }) };
           });

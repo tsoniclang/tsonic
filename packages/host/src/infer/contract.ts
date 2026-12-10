@@ -1,10 +1,10 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, NativeResultLocation, ReceiverAccess, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirApplication, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirApplication, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode, PropertyAssignment } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationSelection, NominalSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { ApplicationClosure, BoundMethodCallee, IteratorCallAnswer, IteratorCallsOf, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { ApplicationClosure, BoundMethodCallee, IteratorCallAnswer, IteratorCallsOf, IteratorResultAnswer, NativeMethodOf, ObjectFieldStorage, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, DirectYieldChannels, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
@@ -32,6 +32,7 @@ export interface GroupDeps {
 }
 
 export interface InferenceInputs extends GroupDeps, HirBindingViews {
+  readonly objectFieldStorage: (receiver: TyId, field: PropertyAssignment<CheckedPhase>, unit: UnitRequest) => Result<ObjectFieldStorage<DefId>>;
   readonly cuts: CheckedTypingCuts;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;

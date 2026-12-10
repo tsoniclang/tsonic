@@ -1,16 +1,16 @@
 import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { DefId, ItemNodeRef, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
-import type { AccessorArmRequest, IteratorResultSubject } from "../ir-infer/contract.js";
+import type { AccessorArmRequest, IteratorResultSubject, ObjectFieldStorage } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
   readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import { checkedClassBaseSourceOf, checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedMemberKeyOf } from "../ir-hir/index.js";
-import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
+import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode, PropertyAssignment } from "../ir-hir/contract.js";
+import { checkedClassBaseSourceOf, checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedInterfacePropertyAccess, checkedMemberKeyOf } from "../ir-hir/index.js";
+import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
 type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
@@ -363,7 +363,7 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
       ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
-function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest, declaring: DefId,
+function inheritedPropertyInstance<Marker, Value>(input: MemberQualificationDeps<Marker>, selection: Pick<AccessorArmRequest, "receiver" | "origin">, declaring: DefId,
   unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>,
   select: (instance: TyId, term: Extract<DeclaredType, { kind: "declared" }>) => Value):
   Result<Value | { kind: "protected"; marker: Marker }> {
@@ -470,6 +470,86 @@ function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDe
   throw new TypeError("decls: the selected property is not declared by the receiver or its applied bases");
 }
 
+function withInstancePropertyBindings<Marker, Value>(input: MemberQualificationDeps<Marker>,
+  selection: Pick<AccessorArmRequest, "receiver" | "origin">, carrier: Extract<TypeTerm, { kind: "declared" | "intersection" }>,
+  node: NativePropertySource["node"], unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>,
+  finish: (bindings: BindingVector, owner: Extract<HirNode, { kind: "ClassDeclaration" | "ClassExpression" | "InterfaceDeclaration" }>) => Result<Value>):
+  Result<Value | { kind: "protected"; marker: Marker }> {
+  const deps = input.declarations;
+  let declaring: Extract<DeclaredType, { kind: "declared" }>;
+  if (carrier.kind === "intersection" || node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
+    if (node.tsonic.parent === null) throw new TypeError("decls: a native instance property requires its declaring owner");
+    const found = inheritedPropertyInstance(input, selection, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
+    if (found.kind === "refused") return found;
+    if (found.value.kind === "protected") return ready(found.value);
+    declaring = found.value;
+  } else declaring = carrier;
+  const ownerRead = admit(2 + declaring.definition.length);
+  if (ownerRead !== null) return stopped(ownerRead);
+  const reference = input.declarationSourceOf(declaring.definition);
+  const owner = reference === null ? null : input.nodeOf(reference);
+  if (declaring.facet !== "instance" || node.tsonic.parent !== declaring.definition
+    || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
+    || (node.kind === "PropertySignature") !== (owner.kind === "InterfaceDeclaration") || owner.id !== node.parent
+    || owner.tsonic.definition !== declaring.definition)
+    throw new TypeError("decls: a native instance property requires its actual declaring nominal application");
+  const reserve = admit(1, 5);
+  if (reserve !== null) return stopped(reserve);
+  const parameters = owner.tsonic.parameters;
+  if (parameters.length !== declaring.arguments.length)
+    throw new TypeError("decls: a native instance property must retain its ordered declaring parameters");
+  const supplied = classReceiverBindings(deps, selection.receiver, declaring, position => parameters[position]?.declaration, node.origin, unit);
+  if (supplied.kind === "refused") return supplied;
+  return finish(supplied.value, owner);
+}
+
+export const projectObjectFieldStorage: ProjectObjectFieldStorage = <Marker>(input: MemberQualificationDeps<Marker>,
+  receiver: TyId, field: PropertyAssignment<CheckedPhase>, unit: UnitRequest): Result<ObjectFieldStorage<Marker>> => {
+  const deps = input.declarations;
+  const admit: AccessorAdmission = (work, records) => admitTypePublicationStep(deps.typeWork, work, records);
+  const stopped = (stop: TypePublicationStop) => {
+    const prior = typePublicationRefusalOf(deps.typeWork);
+    return prior?.kind === "refused" ? prior : refuseTypeConstruction(deps.typeWork, stop, field.origin, unit);
+  };
+  const start = admit(3);
+  if (start !== null) return stopped(start);
+  const selected = field.tsonic.objectMember;
+  const carrier = readType(deps.types, receiver);
+  if (selected?.kind !== "available" || selected.value.length !== 1
+    || carrier.kind !== "intersection" && (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null))
+    return ready({ kind: "unavailable" });
+  const original = selected.value[0];
+  if (original?.kind !== "declared") return ready({ kind: "unavailable" });
+  const definition = original.declaration;
+  const lookup = admit(3 + definition.length, 1);
+  if (lookup !== null) return stopped(lookup);
+  const guarded = input.protectionOf(definition);
+  if (guarded !== null) return ready({ kind: "protected", marker: guarded });
+  const reference = input.declarationSourceOf(definition);
+  const node = reference === null ? null : input.nodeOf(reference);
+  if (node?.kind !== "PropertySignature" || node.tsonic.declaration.kind !== "definition"
+    || node.tsonic.declaration.definition !== definition || node.tsonic.parent === null) return ready({ kind: "unavailable" });
+  const ownerWork = admit(1 + node.tsonic.parent.length);
+  if (ownerWork !== null) return stopped(ownerWork);
+  const ownerCut = input.protectionOf(node.tsonic.parent);
+  if (ownerCut !== null) return ready({ kind: "protected", marker: ownerCut });
+  return withInstancePropertyBindings<Marker, ObjectFieldStorage<Marker>>(input, { receiver, origin: field.origin }, carrier, node, unit, admit, stopped,
+    (bindings, owner) => {
+      let cut: TypePublicationStop | null = null;
+      if (owner.kind !== "InterfaceDeclaration" || checkedInterfacePropertyAccess(owner, node, count => (cut = admit(count)) === null) === null)
+        return cut === null ? ready({ kind: "unavailable" }) : stopped(cut);
+      const reserve = admit(2, 2);
+      if (reserve !== null) return stopped(reserve);
+      const type = node.tsonic.declaredType;
+      if (type.kind !== "available" || type.value === null) return ready({ kind: "unavailable" });
+      const applied = finishTypeTransform(deps, substitute(deps.types, [type.value], bindings, deps.typeExpansion, deps.typeWork), field.origin, unit);
+      if (applied.kind === "refused") return applied;
+      const storage = applied.value[0];
+      if (storage === undefined) throw new TypeError("decls: an object field requires its selected storage type");
+      return ready({ kind: "field", declaration: definition, storage });
+    });
+};
+
 function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
   unit: UnitRequest, definition: DefId, property: NativePropertySource, operand: Expression<CheckedPhase> | null,
   family: CheckedStaticFamilyQualifier | null, admit: AccessorAdmission,
@@ -480,7 +560,6 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
   const carrier = readType(deps.types, selection.receiver);
   const placement = property.receiver;
   let qualifier: CheckedClassQualifier | null = null;
-  let bindings = staticPropertyBindings;
   if (placement === "static") {
     if (family !== null) {
       const step = admit(2);
@@ -496,53 +575,32 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
       { bindingOf: input.bindingOf, typeOf: type => readType(deps.types, type), admit: (work, records) => (stop ??= admit(work, records)) === null });
     if (stop !== null) return stopped(stop);
     if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
+    return finish(staticPropertyBindings);
   } else {
     if (family !== null || carrier.kind !== "intersection" && (carrier.kind !== "declared" || carrier.extent !== null))
       throw new TypeError("decls: a native accessor requires its actual nominal carrier");
-    const { node } = property;
-    let declaring: Extract<DeclaredType, { kind: "declared" }>;
-    if (carrier.kind === "intersection" || node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
-      if (node.tsonic.parent === null) throw new TypeError("decls: a native instance property requires its declaring owner");
-      const found = inheritedPropertyInstance(input, selection, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
-      if (found.kind === "refused") return found;
-      if (found.value.kind === "protected") return ready(found.value);
-      declaring = found.value;
-    } else declaring = carrier;
-    const ownerRead = admit(2 + declaring.definition.length);
-    if (ownerRead !== null) return stopped(ownerRead);
-    const reference = input.declarationSourceOf(declaring.definition);
-    const owner = reference === null ? null : input.nodeOf(reference);
-    if (declaring.facet !== "instance" || node.tsonic.parent !== declaring.definition
-      || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
-      || (node.kind === "PropertySignature") !== (owner.kind === "InterfaceDeclaration") || owner.id !== node.parent
-      || owner.tsonic.definition !== declaring.definition)
-      throw new TypeError("decls: a native instance property requires its actual declaring nominal application");
-    const reserve = admit(1, 5);
-    if (reserve !== null) return stopped(reserve);
-    const parameters = owner.tsonic.parameters;
-    if (parameters.length !== declaring.arguments.length)
-      throw new TypeError("decls: a native instance property must retain its ordered declaring parameters");
-    const supplied = classReceiverBindings(deps, selection.receiver, declaring, position => parameters[position]?.declaration, node.origin, unit);
-    if (supplied.kind === "refused") return supplied;
-    bindings = supplied.value;
+    return withInstancePropertyBindings(input, selection, carrier, property.node, unit, admit, stopped, finish);
   }
-  const opened = property.endpoint(selection.role, unit);
-  if (opened.kind === "refused") return opened;
-  const endpoint = opened.value;
-  if (endpoint.declaration !== definition || endpoint.role !== "api-signature" || endpoint.body !== null)
-    throw new TypeError("decls: a native accessor must retain its declared endpoint");
-  const scopeWork = admit(2 + endpoint.declaration.length);
-  if (scopeWork !== null) return stopped(scopeWork);
-  const scope = deps.bindingScopeOf(endpoint.declaration);
-  const ordinal = selection.role === "getter" ? 0 : 1;
-  if (qualifier !== null) {
-    const applied = qualifier;
+
+  function finish(bindings: BindingVector): Result<AccessorQualification<Marker>> {
+    const opened = property.endpoint(selection.role, unit);
+    if (opened.kind === "refused") return opened;
+    const endpoint = opened.value;
+    if (endpoint.declaration !== definition || endpoint.role !== "api-signature" || endpoint.body !== null)
+      throw new TypeError("decls: a native accessor must retain its declared endpoint");
+    const scopeWork = admit(2 + endpoint.declaration.length);
+    if (scopeWork !== null) return stopped(scopeWork);
+    const scope = deps.bindingScopeOf(endpoint.declaration);
+    const ordinal = selection.role === "getter" ? 0 : 1;
+    if (qualifier !== null) {
+      const applied = qualifier;
+      return finishEndpointScope(deps, endpoint, scope, bindings, "accessor", admit, stopped,
+        (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "static", qualifier: applied, unit: qualifiedUnit } }), ordinal);
+    }
+    if (placement === "static") throw new TypeError("decls: an admitted static accessor must retain its qualifier");
     return finishEndpointScope(deps, endpoint, scope, bindings, "accessor", admit, stopped,
-      (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "static", qualifier: applied, unit: qualifiedUnit } }), ordinal);
+      (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: placement, unit: qualifiedUnit } }), ordinal);
   }
-  if (placement === "static") throw new TypeError("decls: an admitted static accessor must retain its qualifier");
-  return finishEndpointScope(deps, endpoint, scope, bindings, "accessor", admit, stopped,
-    (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: placement, unit: qualifiedUnit } }), ordinal);
 }
 
 function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marker>, endpoint: HirCallableEndpoint,

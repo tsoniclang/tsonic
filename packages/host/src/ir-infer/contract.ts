@@ -324,15 +324,25 @@ export interface ConstructionEvidence extends CheckedConstruction {
 
 export type ConstructionOf = (occurrence: NodeRef) => ConstructionEvidence | null;
 
+export interface ObjectFieldDestination {
+  readonly kind: "field";
+  readonly declaration: DefId;
+  readonly storage: TyId;
+}
+
+export type ObjectFieldStorage<Marker> = ObjectFieldDestination
+  | { readonly kind: "protected"; readonly marker: Marker } | { readonly kind: "unavailable" };
+
 export type LiteralPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly type: TyId }
-  | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly type: TyId }
+  | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly type: TyId;
+      readonly destination: ObjectFieldDestination | null }
   | { readonly kind: "spread"; readonly occurrence: NodeRef; readonly type: TyId };
 
 export interface LiteralConstructionConstraint {
   readonly kind: "construct-literal";
   readonly occurrence: NodeRef;
-  readonly construction: "object" | "array";
+  readonly construction: "object" | "instance" | "array";
   readonly parts: readonly LiteralPart[];
   readonly destination: TyId | null;
   readonly result: TyId;
@@ -525,12 +535,13 @@ export interface StringIterationDecision {
 
 export type LiteralConstructionPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly value: TypeEvidence }
-  | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly value: TypeEvidence }
+  | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly value: TypeEvidence;
+      readonly destination: ObjectFieldDestination | null }
   | { readonly kind: "spread"; readonly occurrence: NodeRef; readonly value: TypeEvidence };
 
 export interface LiteralConstructionInput {
   readonly context: RuleContext;
-  readonly construction: "object" | "array";
+  readonly construction: "object" | "instance" | "array";
   readonly parts: readonly LiteralConstructionPart[];
   readonly destination: TypeEvidence | null;
   readonly result: TypeEvidence;
@@ -635,6 +646,7 @@ export type CheckRequirement =
 export type OperationExecution =
   | { readonly kind: "pure" }
   | { readonly kind: "array-initialization" }
+  | { readonly kind: "object-initialization" }
   | { readonly kind: "suspension" }
   | { readonly kind: "invocation"; readonly writesStorage: boolean; readonly failure: FailureKind };
 
@@ -829,6 +841,12 @@ export interface NativeArrayConstructionOperation {
   readonly parts: readonly NativeArrayConstructionPart[];
 }
 
+export interface ObjectFieldInitialization {
+  readonly source: NodeRef;
+  readonly declaration: DefId;
+  readonly embedding: EmbeddingDecision;
+}
+
 export interface NativeClosureAllocation {
   readonly kind: "closure-allocate";
   readonly binding: "receiver" | "unbound";
@@ -871,7 +889,8 @@ export type OperationIdentity =
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
   | { readonly kind: "utf16-string-iteration"; readonly step: "test" | "width" | "value" }
-  | { readonly kind: "object-construction" | "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
+  | { readonly kind: "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
+  | { readonly kind: "object-construction"; readonly allocationFailure: CheckFailure; readonly fields: readonly ObjectFieldInitialization[] }
   | NativeArrayConstructionOperation
   | NativeClosureAllocation
   | { readonly kind: "protocol"; readonly protocol: ProtocolKind; readonly asynchronous: boolean;

@@ -1,4 +1,5 @@
 import type { DataflowLimits } from "../dataflow/contract.js";
+import type { MemberQualificationDeps } from "../decls/contract.js";
 import type { Diagnostic } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedSourceObjectRead, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
@@ -10,6 +11,8 @@ import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { pipelineWiring } from "./wiring.js";
 
 export interface InferenceRun extends HirBindingViews {
+  readonly declarations: MemberQualificationDeps<DefId>["declarations"];
+  readonly declarationSourceOf: MemberQualificationDeps<DefId>["declarationSourceOf"];
   readonly structuralCuts: StructuralTypingCuts;
   readonly cuts: CheckedTypingCuts;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
@@ -29,6 +32,8 @@ export interface InferenceRun extends HirBindingViews {
 }
 
 export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation> {
+  const objectFields: MemberQualificationDeps<DefId> = { declarations: run.declarations, declarationSourceOf: run.declarationSourceOf,
+    nodeOf: run.checkedNodeOf, protectionOf: definition => run.structuralCuts.declaration(definition) ? definition : null };
   let readers: Map<BodyId, CheckedSourceObjectFields> | null = null;
   let statics: Map<BodyId, Map<NodeId, CheckedClassStaticField>> | null = null;
   const read: CheckedSourceObjectRead = {
@@ -62,6 +67,7 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,
     nativeFieldHoldingOf: run.nativeFieldHoldingOf ?? null,
     isNativeProperty: run.isNativeProperty,
+    objectFieldStorage: (receiver, field, unit) => pipelineWiring.decls.projectObjectFieldStorage(objectFields, receiver, field, unit),
     types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
     limits: run.limits, graph: run.graph };
 }

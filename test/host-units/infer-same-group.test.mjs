@@ -32,15 +32,16 @@ function ready(source) {
   const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes }, scopes, []).definitions
     .map(item => [item.definition, item]));
   const typeWork = fixtureTypeWork(fixture.types);
-  const deps = pipeline.inferDepsOf({ structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf, typeWork,
+  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
+    bindingScopeOf: definition => scopes.bindingScopeOf(definition) ?? assert.fail("actual checked scope required") };
+  const deps = pipeline.inferDepsOf({ declarations: inputs, declarationSourceOf: domain.sources.declarationSourceOf,
+    structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf, typeWork,
     isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
-    bindingScopeOf: definition => scopes.bindingScopeOf(definition) ?? assert.fail("actual checked scope required"),
+    bindingScopeOf: inputs.bindingScopeOf,
     rules: {
     types: interner, selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION }, hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual body required"),
     itemOf: definition => items.get(definition) ?? assert.fail("actual declaration required"), bindings: [checked.bindings], ...fixture.hir.createModuleBindingViews([checked.bindings]), limits: LIMITS, graph: GRAPH });
-  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
-    bindingScopeOf: deps.bindingScopeOf };
   const partition = wiring.infer.groupsOf(deps, checked.bodies.map(body => body.body));
   assert.equal(partition.kind, "ok");
   return { checked, interner, domain, descriptions, deps, inputs, items, classDescriptionOf, nativeFacts: snapshot.nativeFacts, groups: partition.value };

@@ -3139,7 +3139,8 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescr
   const declarations = { modules, types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
   const rulesDeps = { types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
-  const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
+  const inference = inferStep.inferDepsOf({ typeWork, declarations, declarationSourceOf: sources.declarationSourceOf,
+    structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
     isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf,
@@ -3824,10 +3825,70 @@ test("object construction evaluates its data initializers, not the intervening m
   assert.deepEqual(creation.occurrence, { body, node: literal.id });
   assert.deepEqual(creation.parts.map(part => [part.kind, part.occurrence]),
     [before, after].map(field => ["property", { body, node: field.id }]));
+  assert.equal(creation.construction, "instance");
+  assert.deepEqual(creation.parts.map(part => part.destination.declaration),
+    [before, after].map(field => field.tsonic.objectMember.value[0].declaration));
   const returned = owner.constraints.find(row => row.kind === "flow" && row.role === "return");
   assert.notEqual(creation.result, creation.destination);
-  assert.equal(returned.from, creation.result);
+  assert.equal(returned.from, creation.destination);
   assert.equal(returned.to, creation.destination);
+});
+
+test("object construction initializes inherited readonly fields from their applied native storage without calling accessors", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await buildNativeInt32Input(fixture, `
+    interface Field<T> { readonly value:T; }
+    interface Wide { extra:number; }
+    interface Middle<T> extends Field<T> {}
+    interface Both extends Middle<Native>,Wide {}
+    export function make(next:Native):Both { return { extra:1 as number, value:next }; }
+    export function peer(next:Native):Field<Native> & Wide { return { value:next, extra:2 as number }; }
+  `, true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+    owner: captured.value }, domain, fixture.hir.deriveDeclarationScopes(module, domain.nodes));
+  const [, base, wide, , , make, peer] = module.tree.statements.nodes;
+  const original = [base, wide].map(owner => owner.members.nodes[0].tsonic.declaration.definition);
+  for (const fn of [make, peer]) {
+    const group = program.inputs.groups.find(row => row.bodies.includes(fn.tsonic.body));
+    const actual = program.database.run(program.queries.solutionOf, group.id);
+    assert.equal(actual.kind, "completed", actual.diagnostics?.[0]?.message);
+    const solved = actual.value.solution.constraints.map(row => row.decision).filter(row => row.kind === "construct-literal");
+    assert.equal(solved.length, 1);
+    const { operation, operands, result, execution } = solved[0].operation;
+    assert.equal(result, fn.type.tsonic.type.value);
+    assert.equal(operation.kind, "object-construction");
+    assert.equal(execution.kind, "object-initialization");
+    const fields = fn.body.statements.nodes[0].expression.properties.nodes;
+    assert.deepEqual(operation.fields.map(field => field.source), fields.map(field => ({ body:fn.tsonic.body, node:field.id })));
+    assert.deepEqual(operation.fields.map(field => field.declaration), fn === make ? [original[1], original[0]] : original);
+    assert.deepEqual(operands.map(type => fixture.types.readType(captured.value.types, type).primitive),
+      fn === make ? ["float64", "int32"] : ["int32", "float64"]);
+    assert.deepEqual(operation.fields.map(field => field.embedding.kind), ["identity", "identity"]);
+  }
+  const value = peer.body.statements.nodes[0].expression.properties.nodes[0];
+  const group = program.inputs.groups.find(row => row.bodies.includes(peer.tsonic.body));
+  const unit = { query: "constraintsOf", key: group.id };
+  const project = (typeWork, protectionOf) => wiring.decls.projectObjectFieldStorage({
+    declarations: { ...program.base.declarations, typeWork }, protectionOf,
+    nodeOf() { assert.fail("the selected field was not admitted"); },
+    declarationSourceOf() { assert.fail("the selected declaration was not admitted"); },
+  }, peer.type.tsonic.type.value, value, unit);
+  const protect = definition => {
+    assert.equal(definition, original[0]);
+    return definition;
+  };
+  assert.deepEqual(project(captured.value.typeWork, protect).value, { kind: "protected", marker: original[0] });
+  for (const limits of [{maximumWork: 0, maximumCreatedRecords: 100}, {maximumWork: 10000, maximumCreatedRecords: 0}]) {
+    const work = fixture.types.createTypePublicationWork(limits);
+    const unopened = () => assert.fail("the selected declaration was inspected after exhaustion");
+    const refused = project(work, unopened);
+    assert.equal(refused.kind, "refused");
+    assert.equal(project(work, unopened) === refused, true);
+  }
 });
 
 test("new expressions contribute the solved inputs and independent checked construction to Rules", async () => {
@@ -5221,7 +5282,7 @@ for (const annotation of [": {a:boolean; z:boolean}", ""]) test(`an actual objec
   assert.deepEqual(authored.map(property => property.name.text), ["z", "a"]);
   assert.deepEqual(construction, { kind: "construct-literal", occurrence: nodeRef(literal), construction: "object",
     parts: authored.map(property => ({ kind: "property", occurrence: nodeRef(property),
-      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value })),
+      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value, destination: null })),
     destination: contextual.value, result: read.value, inferredResult: null });
   assert.equal(resultFlow.kind, "flow");
   assert.equal(resultFlow.from, read.value);
