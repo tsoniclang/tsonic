@@ -2349,6 +2349,32 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             declarationList: variables.value, tsonic: null };
         } else visitPatternSources(node.declarationList);
         return;
+      case "TemplateExpression": {
+        const spans = node.templateSpans;
+        if (!building) {
+          for (let index = spans.nodes.length - 1; index >= 0; index--) {
+            const span = spans.nodes[index];
+            if (span === undefined) return callerDefect("a runtime template must retain its authored substitution", node.origin);
+            visit(span.expression);
+          }
+          return;
+        }
+        const operation = operations[position];
+        if (operation?.decision.operation.kind !== "string-interpolation" || operation.decision.operands.length !== spans.nodes.length)
+          return callerDefect("a runtime template requires its selected substitution operands", node.origin);
+        const admitted = admitTypePublicationStep(deps.typeWork, 3 + spans.nodes.length * 2, 4 + spans.nodes.length * 2);
+        if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, node.origin, { query: "elaborateBody", key: body.body });
+        const nodes = spans.nodes.map((span, index) => {
+          const expression = expressionOf(span.expression);
+          if (operation.decision.operands[index] !== values[nodePosition(span.expression.id)]?.convertedType)
+            return callerDefect("a runtime template must retain its reached operand carrier", span.origin);
+          return { ...header(span), kind: span.kind, expression, literal: { ...span.literal, tsonic: null }, tsonic: null };
+        });
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: node.kind, head: { ...node.head, tsonic: null }, templateSpans: { loc: spans.loc, nodes },
+          tsonic: { ...valueOf(position, operation.decision.result, node.origin), operation: { kind: "decided", decision: operation } } };
+        return;
+      }
       case "ConditionalExpression": {
         if (!building) {
           demandArm(node.condition.id, node.whenTrue, "true");

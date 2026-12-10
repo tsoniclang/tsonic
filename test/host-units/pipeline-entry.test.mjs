@@ -10514,6 +10514,17 @@ test("runtime template spans retain their checked operands and cooked fragments,
   assert.deepEqual(template.templateSpans.nodes.map(span => [span.expression.text, span.expression.tsonic.role,
     span.expression.tsonic.resolution.kind, span.literal.kind]), [["value", "value", "local", "TemplateMiddle"],
     ["flag", "value", "local", "TemplateTail"]]);
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const typed = typeSourceBarrier(input, result.value, createTypedAccount(input));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const body = [...typed.value.bodies.values()].find(row => row.root.kind === "Block" && row.bindings.kind === "instantiated");
+  const expression = body.root.statements.nodes[0].expression;
+  assert.equal(expression.kind, "TemplateExpression");
+  const decision = expression.tsonic.operation.decision.decision;
+  assert.equal(decision.operation.kind, "string-interpolation");
+  assert.deepEqual(decision.operands, expression.templateSpans.nodes.map(span => span.expression.tsonic.convertedType));
+  assert.deepEqual([expression.head.text, ...expression.templateSpans.nodes.map(span => span.literal.text)], ["λ", ":{", "}"]);
+  assert.equal(decision.result, expression.tsonic.type);
   const broken = analyzeHostProgram(run("missing"));
   assert.equal(broken.kind, "refused");
   assert.deepEqual(broken.diagnostics.map(row => [row.code.rendered, row.site.origin.length]), [["TS2304", 7]]);

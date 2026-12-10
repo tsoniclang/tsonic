@@ -103,12 +103,12 @@ export interface ExtentConstraint extends OperatorConstraintInputs {
   readonly permissionScope: null;
 }
 
-export interface SelectionConstraint extends OperatorConstraintInputs {
-  readonly operator: "conditional" | "coalesce";
+export interface ExpressionOperatorConstraint extends OperatorConstraintInputs {
+  readonly operator: "conditional" | "coalesce" | "interpolate";
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | SelectionConstraint;
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ExpressionOperatorConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -864,6 +864,7 @@ export type OperationIdentity =
   | { readonly kind: "native-operator"; readonly operator: HirUnaryOperator | Exclude<HirBinaryOperator, "/" | "%" | "<<" | ">>" | ">>>">; readonly carrier: NativePrimitive }
   | { readonly kind: "bigint-operator"; readonly operator: HirUnaryOperator | HirBinaryOperator }
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
+  | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
   | { readonly kind: "absence-test"; readonly negated: boolean }
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }

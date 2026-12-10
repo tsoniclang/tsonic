@@ -356,6 +356,38 @@ export function indexScheme(deps: RulesDeps): IndexContributionScheme {
   };
 }
 
+function selectInterpolation(deps: RulesDeps, operands: readonly TypeEvidence[], work: RuleWork, origin: () => Origin): OperationDecision | TypePublicationStop {
+  const header = admitTypePublicationStep(work.typeWork, 2, 4);
+  if (header !== null) return header;
+  const table = viewTypes(deps.types);
+  const types: TyId[] = [];
+  let stopped: TypePublicationStop | null = null;
+  const read = (type: TyId) => (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null;
+  for (let index = 0; index < operands.length; index++) {
+    const step = admitTypePublicationStep(work.typeWork, 1, 1);
+    if (step !== null) return step;
+    const operand = operands[index];
+    if (operand === undefined) return callerDefect("an interpolation needs each selected substitution", origin());
+    const carrier = nativeCarrierOf(table, operand.type, read);
+    if (stopped !== null) return stopped;
+    if (carrier.kind === "needs-selected-association") {
+      const term = read(carrier.type);
+      if (stopped !== null) return stopped;
+      if (term?.kind !== "string" && !(term?.kind === "intrinsic" && (term.intrinsic === "bigint" || term.intrinsic === "absence"))) {
+        const payload = term?.kind === "optional" ? nativeCarrierOf(table, term.value, read) : null;
+        if (stopped !== null) return stopped;
+        if (payload?.kind !== "primitive" && !(payload?.kind === "needs-selected-association" && read(payload.type)?.kind === "string")) {
+          if (stopped !== null) return stopped;
+          return notDecidedYet("the selected formatter of a non-scalar interpolation operand", origin());
+        }
+      }
+    }
+    types.push(operand.type);
+  }
+  return { kind: "selected", operation: { kind: "string-interpolation" }, operands: types, result: internType(deps.types, { kind: "string" }),
+    execution: { kind: "invocation", writesStorage: false, failure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" } };
+}
+
 function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: readonly TypeEvidence[],
   work: RuleWork, origin: () => Origin): OperationDecision | TypePublicationStop | Extract<Result<never>, { readonly kind: "refused" }> {
   const selected = operands[0];
@@ -479,6 +511,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
         } })], decision, selectedCandidate: null });
       }
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
+        : value.operator === "interpolate" ? selectInterpolation(deps, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
       if (operation.kind === "refused") return operation;
       if (operation.kind === "operator-refusal") return refuseOperator(operation.reason, input.origin, work);

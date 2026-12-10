@@ -2,7 +2,7 @@ import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -60,7 +60,7 @@ type DraftConstraint =
   | Omit<FlowConstraint, "from" | "to"> & { readonly from: Slot; readonly to: Slot }
   | Omit<EqualityConstraint, "left"> & { readonly left: Slot }
   | Omit<WrittenOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
-  | Omit<SelectionConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
+  | Omit<ExpressionOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<ExtentConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<MemberConstraint, "receiver" | "result"> & { readonly receiver: Slot; readonly result: Slot }
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
@@ -1318,6 +1318,27 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available")
       return notInferredYet(PORT, "the actual checked literal value type", node.origin);
     if (!walk.typeOf.has(node.id)) walk.typeOf.set(node.id, node.tsonic.value.views.read.value);
+  }
+  else if (node.kind === "TemplateExpression") {
+    const { deps, group } = walk.generation;
+    const keep = admitTypePublicationStep(deps.typeWork, 3, 4);
+    const unit = { query: "constraintsOf", key: group.id };
+    if (keep !== null) return refuseTypeConstruction(deps.typeWork, keep, node.origin, unit);
+    const occurrence = refOf(walk, node);
+    const result = internType(deps.types, { kind: "string" });
+    const operands: Slot[] = [];
+    const spans = node.templateSpans.nodes;
+    for (let index = 0; index < spans.length; index++) {
+      const step = admitTypePublicationStep(deps.typeWork, 2, 3);
+      if (step !== null) return refuseTypeConstruction(deps.typeWork, step, node.origin, unit);
+      const source = present(spans[index], "an authored template span").expression;
+      const type = typeAt(walk, source);
+      operands.push(type);
+      walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
+    }
+    walk.draft.constraints.push({ kind: "op", occurrence, operator: "interpolate", operands, result, permissionScope: null });
+    walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
+    walk.typeOf.set(node.id, result);
   }
   else if (node.kind === "ParenthesizedExpression") walk.typeOf.set(node.id, typeAt(walk, node.expression));
   else if (node.kind === "VariableDeclaration") return bindingFits(walk, node);
