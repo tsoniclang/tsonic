@@ -1,5 +1,5 @@
 import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
 import type { NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
@@ -1375,6 +1375,8 @@ export interface MethodDeclaration<P extends Phase> extends NodeHeader {
   readonly body: BlockOrExpression<P> | null;
   readonly tsonic: P["MethodDeclaration"];
 }
+
+export type CheckedOptionalPropertyStorageOf = (node: PropertySignatureDeclaration<CheckedPhase>, unit: UnitRequest) => Result<TyId>;
 
 export interface PropertySignatureDeclaration<P extends Phase> extends NodeHeader {
   readonly kind: "PropertySignature";

@@ -1,4 +1,4 @@
-import type { CheckerDiagnosticRef, InvariantFailure, Result } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
@@ -8,7 +8,7 @@ import { binaryOperatorOf, checkedValueCallOperandOf, collectInferredStorageSour
 import type { BindingScope, BindingVector, MemberInventoryEntry, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import type { RawSymbolTarget } from "./contract.js";
-import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
+import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberHeader, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
@@ -224,7 +224,7 @@ function markerType(lowering: Lowering, reference: RawNodeRef): { readonly typeN
   const source = sourceOccurrence(lowering.deps, reference);
   if (reference.module !== lowering.raw.module || source === null || !typeNodeKinds.includes(source.kind))
     return throwInvariant(invariant("A checked marker must retain its actual authored type occurrence."));
-  const id = lowering.authoredTypes.get(reference.node);
+  const id = lowering.authoredTypes.get(reference.node)?.type;
   const row = id === undefined ? undefined : lowering.raw.types.types[id];
   if (row === undefined || row.authoredTypeNode?.module !== reference.module || row.authoredTypeNode.node !== reference.node)
     return throwInvariant(invariant("A checked marker must join its actual authored type answer."));
@@ -377,7 +377,7 @@ interface Lowering extends SuspensionConversion {
   readonly locals: Map<NodeId, LocalRef>;
   readonly variableLocals: ReadonlyMap<BodyId, readonly Hir.HirLocal[]>;
   readonly associations: ReadonlyMap<NodeId, RawCallableAssociation>;
-  readonly authoredTypes: ReadonlyMap<NodeId, RawTypeId>;
+  readonly authoredTypes: ReadonlyMap<NodeId, RawModule["annotations"][number]>;
   nativeArrayReferences: Map<NodeId, readonly DefId[]> | null;
   nativeArraySelections: Map<NodeId, NativeArrayMemberSource | NativeArrayIteratorSource> | null;
   readonly bodies: Hir.HirBody[];
@@ -789,7 +789,7 @@ function lowerCallableTypeEndpoints(lowering: Lowering, node: Hir.FunctionTypeNo
   if (type.kind !== "available") return finish(null);
   const carrier = readType(lowering.deps.types, type.value);
   if (carrier.kind !== "callable") return finish(null);
-  const authored = lowering.authoredTypes.get(node.id);
+  const authored = lowering.authoredTypes.get(node.id)?.type;
   const raw = lowering.raw.types;
   const form = authored === undefined ? undefined : raw.types[authored]?.form;
   if (form?.kind !== "available" || form.value.kind !== "structure") return finish(null);
@@ -833,7 +833,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
     heritage: node => {
       const stop = admitTypePublicationStep(lowering.typeWork);
       if (stop !== null) return stop;
-      const captured = lowering.authoredTypes.get(node);
+      const captured = lowering.authoredTypes.get(node)?.type;
       if (captured === undefined)
         return throwInvariant(invariant("A heritage annotation must retain its actual checked base type."));
       const selected = lowering.raw.types.types[captured]?.form;
@@ -854,7 +854,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       return { kind: "complete", value: { type, declarations: { kind: "available", value: declarations.map(lowering.deps.definitionOf) } } };
     },
     checkedType: (node, inferParameters) => {
-      const captured = lowering.authoredTypes.get(node.id);
+      const captured = lowering.authoredTypes.get(node.id)?.type;
       if (captured === undefined) return throwInvariant(invariant("Every checked type annotation retains its actual captured SDK type."));
       const row = lowering.raw.types.types[captured];
       const form = row?.form;
@@ -927,7 +927,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       const store = lowering.nativeArrayReferences;
       const setup = admitTypePublicationStep(lowering.typeWork, 1, store === null ? 3 : 2);
       if (setup !== null) return setup;
-      const elementSource = lowering.authoredTypes.get(array.elementType.id);
+      const elementSource = lowering.authoredTypes.get(array.elementType.id)?.type;
       if (elementSource === undefined) return throwInvariant(invariant("A native array retains its actual checked element annotation."));
       const declarations: DefId[] = [];
       if (application.kind === "declared") {
@@ -2630,20 +2630,23 @@ function moduleLinks(raw: RawModule): ReadonlyMap<NodeId, RawModuleLink> {
   return links;
 }
 
-function authoredAnnotations(raw: RawModule): ReadonlyMap<NodeId, RawTypeId> {
-  const selected = new Map<NodeId, RawTypeId>();
+function authoredAnnotations(raw: RawModule) {
+  const selected = new Map<NodeId, RawModule["annotations"][number]>();
+  let hasOptionalProperties = false;
   let previous = -1;
-  for (const { node, type } of raw.annotations) {
+  for (const annotation of raw.annotations) {
+    const { node, type } = annotation;
     const row = raw.types.types[type];
     const source = { module: raw.module, node };
     const component = row === undefined ? undefined : raw.types.components[row.component];
     if (node <= previous || row?.id !== type || !sameSource(row.authoredTypeNode, source)
       || component?.path !== null || !sameSource(component.root, source))
       return throwInvariant(invariant("Each authored annotation must name its own captured source root and answer."));
-    selected.set(node, type);
+    if (annotation.optionalPropertyStorage !== undefined) hasOptionalProperties = true;
+    selected.set(node, annotation);
     previous = node;
   }
-  return selected;
+  return { selected, hasOptionalProperties };
 }
 
 function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: ReadonlyMap<NodeId, RawCallableAssociation>):
@@ -2767,6 +2770,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     if (previous === undefined) (writeDiagnostics ??= new Map()).set(site, [row.root]);
     else previous.push(row.root);
   }
+  const annotations = authoredAnnotations(raw);
   const lowering: Lowering = {
     suspended: null,
     checkedBindings: deps.checkedBindings,
@@ -2785,7 +2789,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
     calls, protocols, writeDiagnostics, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
-    authoredTypes: authoredAnnotations(raw), nativeArrayReferences: null, nativeArraySelections: null,
+    authoredTypes: annotations.selected, nativeArrayReferences: null, nativeArraySelections: null,
   };
   for (const { node, mutable, local, role } of structure.variables) {
     if (node.name?.kind !== "Identifier") return throwInvariant(invariant("A storage declaration has no actual identifier name."));
@@ -2923,6 +2927,38 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
   }
   const nativeArraySelections = lowering.nativeArraySelections;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
+    optionalPropertyStorageOf: !annotations.hasOptionalProperties ? null : (node, unit) => {
+      const paid = admitTypePublicationStep(deps.typeWork, 4);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+      const fact = node.type === null ? undefined : annotations.selected.get(node.type.id);
+      if (node.origin.module !== raw.module || node.postfixToken?.kind !== "QuestionToken" || node.type?.parent !== node.id
+        || fact?.optionalPropertyStorage === undefined)
+        return throwInvariant(invariant("An optional property requires its own checked storage occurrence."));
+      const selected = fact.optionalPropertyStorage;
+      if (selected !== fact.type) {
+        const read = admitTypePublicationStep(deps.typeWork, 3);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
+        const property = raw.types.types[selected];
+        const root = property === undefined ? undefined : raw.types.components[property.component];
+        if (root?.path !== null || root.root.module !== raw.module || root.root.node !== node.id)
+          return throwInvariant(invariant("The selected storage must come from the same optional property declaration."));
+      }
+      const storage = convertRawType(conversion, selected);
+      if (storage.kind === "complete") return { kind: "ok", diagnostics: [], value: storage.value.type };
+      if (storage.kind === "resource-limit") return refuseTypeConstruction(deps.typeWork, storage, node.origin, unit);
+      if (storage.kind === "literal-limit") return { kind: "refused", diagnostics: [storage.diagnostic] };
+      let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
+      for (let position = 0; position < storage.causes.length; position += 1) {
+        const read = admitTypePublicationStep(deps.typeWork, 1, 1);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
+        const cause = storage.causes[position];
+        const original = cause?.kind === "diagnostic" && cause.diagnostic.kind === "checker" ? cause.diagnostic.diagnostic : null;
+        const diagnostic = original === null ? null : deps.checkerDiagnosticOf(original);
+        if (diagnostic?.severity !== "error") return throwInvariant(invariant("Unavailable property storage needs its original checker diagnostic."));
+        if (diagnostics === null) diagnostics = [diagnostic]; else diagnostics.push(diagnostic);
+      }
+      return { kind: "refused", diagnostics: diagnostics ?? throwInvariant(invariant("An optional property requires its actual storage type or error.")) };
+    },
     nativeArrayMemberOf: node => {
       const selection = nativeArraySelections?.get(node);
       return selection?.role === "member" ? selection : null;

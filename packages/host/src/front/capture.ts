@@ -2405,7 +2405,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
         if (scope.meter.refusal !== null) return null;
         if (atSlot?.type !== before.type || atSlot.causes.length !== 0)
           throw new TypeError("front: an optional tuple slot requires its own checked type");
-        nestedUse = optionalParameterArm(scope, before.type, operand, authored.type);
+        nestedUse = optionalAnnotationArm(scope, before.type, operand, authored.type);
         if (scope.meter.refusal !== null) return null;
         if (nestedUse === null) {
           nestedUse = authoredCompoundArms(scope, before.type, operand, "optional", () => scope.shape.getUnionOrIntersectionTypes(before.type));
@@ -2526,7 +2526,7 @@ function undefinedUnionArms(scope: CaptureScope, type: Type, reference?: Type):
   return value === undefined || absent === undefined || !matchedReference ? undefined : { value, valueIndex, absent };
 }
 
-function optionalParameterArm(scope: CaptureScope, type: Type, syntax: Node, present: Type): UnionArmUse | null {
+function optionalAnnotationArm(scope: CaptureScope, type: Type, syntax: Node, present: Type): UnionArmUse | null {
   if (!admit(scope, "edges") || undefinedUnionArms(scope, type)?.value !== present || !admit(scope, "facts")) return null;
   return { kind: "union-arm", type: present, source: syntax };
 }
@@ -6632,7 +6632,7 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
       if (atSlot?.type === formalType && atSlot.causes.length === 0) {
         const written = sourceType(scope, { kind: "annotation", node: optionalAnnotation });
         if (written !== undefined && written.causes.length === 0)
-          use = optionalParameterArm(scope, formalType, optionalAnnotation, written.type) ?? undefined;
+          use = optionalAnnotationArm(scope, formalType, optionalAnnotation, written.type) ?? undefined;
         if (scope.meter.refusal !== null) return;
       }
     }
@@ -9172,7 +9172,23 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       }
       annotation = captureAuthoredAnnotation(scope, node, reference, undefined, literal, implemented);
       if (annotation === null || !admit(scope, "facts")) break;
-      annotations.push({ node: reference.node, type: annotation });
+      const owner = parent !== undefined && ast.kindName(parent) === "KindPropertySignature" ? ast.as.AsPropertySignatureDeclaration(parent) : undefined;
+      if (owner !== undefined && owner.Type === node && ast.kindName(owner.PostfixToken) === "KindQuestionToken") {
+        if (parent === undefined || parentId === undefined || parentId === null) return throwInvariant(invariant("A property annotation needs its declaration."));
+        const written = sourceType(scope, { kind: "annotation", node });
+        const selected = sourceType(scope, { kind: "expression", node: parent });
+        if (scope.meter.refusal !== null) break;
+        if (written === undefined || selected === undefined) return throwInvariant(invariant("An optional property needs its checked declaration and annotation."));
+        let storage = annotation;
+        if (selected.type !== written.type || selected.causes.length !== 0) {
+          const arm = written.causes.length === 0 && selected.causes.length === 0 ? optionalAnnotationArm(scope, selected.type, node, written.type) : null;
+          if (scope.meter.refusal !== null) break;
+          const captured = rawType(scope, () => selected, component(scope, { module, node: parentId }, null), null, arm);
+          if (captured === null) break;
+          storage = captured;
+        }
+        annotations.push({ node: reference.node, type: annotation, optionalPropertyStorage: storage });
+      } else annotations.push({ node: reference.node, type: annotation });
     }
     let layoutSelector = false;
     if (kind === "KindArrowFunction" && scope.fieldSelectors !== null) {

@@ -3,7 +3,7 @@ import type { TypeGraphDeps, TypePublicationStop, TypePublicationWork } from "..
 import { admitTypePublicationStep, internTypeGraph, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { DefId, LibraryExportIdentity } from "../ids/contract.js";
 import { tyId } from "../ids/index.js";
-import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { CheckedOptionalPropertyStorageOf, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { NativePropertySource } from "../decls/contract.js";
 
 export function providerStorageMembers(model: LibraryModuleModel, work: TypePublicationWork):
@@ -35,7 +35,7 @@ export function providerStorageMembers(model: LibraryModuleModel, work: TypePubl
   return exports;
 }
 
-export function nativePropertySource(deps: TypeGraphDeps, definition: DefId, node: NativePropertySource["node"],
+export function nativePropertySource(deps: TypeGraphDeps, optionalPropertyStorageOf: CheckedOptionalPropertyStorageOf, definition: DefId, node: NativePropertySource["node"],
   provider: LibraryExportIdentity | null, writable: boolean, receiver: NativePropertySource["receiver"]): NativePropertySource & { readonly provider: LibraryExportIdentity | null } {
   const property: NativePropertySource & { readonly provider: LibraryExportIdentity | null; getter: HirCallableEndpoint | null; setter: HirCallableEndpoint | null } = {
     node, provider, writable, receiver, getter: null, setter: null,
@@ -51,7 +51,12 @@ export function nativePropertySource(deps: TypeGraphDeps, definition: DefId, nod
       const declared = node.tsonic.declaredType;
       if (declared.kind !== "available" || declared.value === null)
         throw new TypeError("pipeline: a native property needs its actual checked declaration type.");
-      const type = declared.value;
+      let type = declared.value;
+      if (node.kind === "PropertySignature" && node.postfixToken?.kind === "QuestionToken") {
+        const selected = optionalPropertyStorageOf(node, unit);
+        if (selected.kind === "refused") return selected;
+        type = selected.value;
+      }
       const table = viewTypes(deps.types);
       const typeBase = table.terms.length;
       const built = internTypeGraph(deps, { typeBase, signatureBase: table.signatures.length,

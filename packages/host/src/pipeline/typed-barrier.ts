@@ -313,7 +313,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       return ready === undefined || "kind" in ready ? null : ready.memberInventories.get(body)?.get(node) ?? null;
     },
     bindingOf: source.bindingOf, nominalOf: source.nominalOf, classDescriptionOf: source.classDescriptionOf, nativeMethodHoldingOf: source.nativeMethodHoldingOf,
-    bindingScopeOf: scopeOf, staticStorageOf, enumValueTypeOf,
+    bindingScopeOf: scopeOf, staticStorageOf, enumValueTypeOf, optionalPropertyStorageOf: source.optionalPropertyStorageOf,
     typeOf: (type: Parameters<typeof readType>[1]) => readType(source.types, type),
     signatureOf: (signature: Parameters<typeof readSignature>[1]) => readSignature(source.types, signature),
     checkerDiagnosticsOf };

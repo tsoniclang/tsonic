@@ -29,9 +29,11 @@ export const checkedReferenceClass: CheckedReferenceClass = (owner, admit) =>
   ordinaryObjectRepresentation(owner.tsonic.core) && excludesRuntimeDeclaration(owner, admit) === false;
 
 export const checkedInterfacePropertyAccess: CheckedInterfacePropertyAccess = (owner, property, admit) => {
-  if (!admit(8) || property.parent !== owner.id || property.postfixToken !== null || property.tsonic.parent !== owner.tsonic.definition
+  if (!admit(8) || property.parent !== owner.id || property.tsonic.parent !== owner.tsonic.definition
     || property.origin.module !== owner.origin.module || !ordinaryObjectRepresentation(owner.tsonic.core)
     || !ordinaryObjectRepresentation(property.tsonic.core)) return null;
+  const token = property.postfixToken;
+  if (token !== null && token.kind !== "QuestionToken") return null;
   const modifiers = property.modifiers?.nodes;
   if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
     if (!admit(1)) return null;

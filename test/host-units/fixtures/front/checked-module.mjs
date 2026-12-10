@@ -49,7 +49,8 @@ function lowerSingleModule(front, deps, raw) {
     }
     return scope.bindingOf(occurrence);
   } };
-  const result = front.lowerModule({ ...deps, checkedBindings }, raw);
+  const result = front.lowerModule({ ...deps, checkedBindings,
+    checkerDiagnosticOf: ref => ref.module === raw.module ? raw.checkerDiagnostics[ref.index] ?? null : null }, raw);
   if (result.kind !== "ok") return result;
   assert.equal(result.value.module.module, raw.module);
   return result;

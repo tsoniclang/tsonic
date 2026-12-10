@@ -61,6 +61,28 @@ test("authored interface properties issue only their used accessors in the decla
   assert.equal(directory.ready(key(unused)), null);
 });
 
+test("an optional property and an explicit absence use the same accessor storage, not the bare annotation", () => {
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Slot { optional?:boolean; explicit:boolean|undefined; untouched?:boolean; }
+    export function assign(slot:Slot, flag:boolean):void { slot.optional=flag; }
+  `, ["assign"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value;
+  const [slot] = source.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const [optional, explicit, untouched] = slot.members.nodes;
+  const typed = typeSourceBarrier(input, source, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const property = source.nativeProperties.ready(optional.tsonic.declaration.definition);
+  assert.equal(property.getter, null);
+  const storage = types.readSignature(source.types, property.setter.signature).parameters[0].type;
+  assert.equal(types.readType(source.types, storage).kind, "optional");
+  assert.equal(storage, explicit.tsonic.declaredType.value);
+  assert.notEqual(storage, optional.type.tsonic.type.value);
+  assert.equal(source.nativeProperties.ready(untouched.tsonic.declaration.definition), null);
+});
+
 test("inherited interface property arms bind the declaring parameters and the actual receiver Self", () => {
   const raw = analysisInput(fixture, "sdk-minimal", `
     interface Original<T> { value:T; }

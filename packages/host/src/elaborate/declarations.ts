@@ -117,7 +117,23 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
       pending.push(frame, enter(next.value));
       continue;
     }
-    if (node.kind === "PropertySignature" || node.kind === "MethodSignature" || node.kind === "CallSignature"
+    if (node.kind === "PropertySignature") {
+      const phase = node.tsonic;
+      if (phase.declaration.kind !== "definition" || phase.declaredType.kind !== "available" || phase.declaredType.value === null
+        || phase.initializer !== null || node.initializer !== null)
+        return fail("A property declaration requires its actual ready storage type and initializer boundary.");
+      let storage = phase.declaredType.value;
+      if (node.postfixToken?.kind === "QuestionToken") {
+        const selected = deps.optionalPropertyStorageOf(node, { query: "elaborate", key: phase.declaration.definition });
+        if (selected.kind === "refused") return selected;
+        storage = selected.value;
+      }
+      members.set(node.id, { ...node, name: propertyName(node.name), type: read(node.type), initializer: null,
+        modifiers: declarationModifiers(node.modifiers), postfixToken: node.postfixToken === null ? null : { ...node.postfixToken, tsonic: null },
+        tsonic: { definition: phase.declaration.definition, storage, initializer: null, attributes: phase.attributes } });
+      continue;
+    }
+    if (node.kind === "MethodSignature" || node.kind === "CallSignature"
       || node.kind === "ConstructSignature" || node.kind === "IndexSignature" || node.kind === "GetAccessor" || node.kind === "SetAccessor") {
       members.set(node.id, typeElement(deps, node, read));
       continue;
@@ -508,15 +524,6 @@ function indexDeclaration(node: Hir.IndexSignatureDeclaration<Checked>, readType
 }
 
 function typeElement<State>(deps: ElaborateDeps<State>, member: Hir.TypeElement<Checked>, read: TypeReader): Hir.TypeElement<TypedPhase> {
-    if (member.kind === "PropertySignature") {
-      const phase = member.tsonic;
-      if (phase.declaration.kind !== "definition" || phase.declaredType.kind !== "available" || phase.declaredType.value === null
-        || phase.initializer !== null || member.initializer !== null)
-        return fail("A property declaration requires its actual ready storage type and initializer boundary.");
-      return { ...member, name: propertyName(member.name), type: read(member.type), initializer: null,
-        modifiers: declarationModifiers(member.modifiers), postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
-        tsonic: { definition: phase.declaration.definition, storage: phase.declaredType.value, initializer: null, attributes: phase.attributes } };
-    }
     if (member.kind === "CallSignature" || member.kind === "ConstructSignature" || member.kind === "MethodSignature"
       || member.kind === "GetAccessor" || member.kind === "SetAccessor") return callable(deps, member, read);
     if (member.kind === "IndexSignature") return indexDeclaration(member, read);

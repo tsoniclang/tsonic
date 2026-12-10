@@ -1,5 +1,5 @@
 import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport, NativePropertySources } from "../decls/contract.js";
-import type { Result } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, LibraryExportIdentity, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -32,6 +32,7 @@ export interface EnumSource {
 }
 
 export interface SourceBarrier extends HirBindingViews {
+  readonly optionalPropertyStorageOf: NonNullable<LoweredModule["optionalPropertyStorageOf"]>;
   readonly checked: CheckedSourceViews;
   readonly modules: readonly SourceModule[];
   readonly types: TypeInterner;
@@ -174,8 +175,9 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     exported.set(module, result.value);
   }
   const views = createModuleBindingViews(Array.from(exported.values(), module => module.bindings));
-  const checkedLowering = { ...lowering, checkedBindings: views };
   const checked = new Map<ModuleId, LoweredModule>();
+  const checkedLowering = { ...lowering, checkedBindings: views,
+    checkerDiagnosticOf: (reference: CheckerDiagnosticRef) => checked.get(reference.module)?.module.checkerDiagnostics[reference.index] ?? null };
   const modules: SourceModule[] = [];
   for (const [module, captured] of raw) {
     const result = front.lowerModule(checkedLowering, captured);
@@ -186,6 +188,11 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     modules.push({ module: result.value.module, nodes: indexSyntaxTree(result.value.module.tree), role: document.role });
   }
   const sources = checkedSourceViews(modules);
+  const optionalPropertyStorageOf: SourceBarrier["optionalPropertyStorageOf"] = (node, unit) => {
+    const reader = checked.get(node.origin.module)?.optionalPropertyStorageOf;
+    if (reader == null) return fail("An optional property must belong to its checked source module.");
+    return reader(node, unit);
+  };
   const scopes = new Map<ModuleId, HirDeclarationScopes>();
   for (const { module, nodes } of modules) scopes.set(module.module, deriveDeclarationScopes(module, nodes));
   const scopesOf = (definition: DefId): HirDeclarationScopes | null => {
@@ -618,7 +625,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
           nativeProperties ??= new Map();
           if (nativeProperties.has(definition)) return fail("An admitted native property has one actual qualified provider declaration.");
           propertyTypes ??= { types, work: typeWork };
-          nativeProperties.set(definition, nativePropertySource(propertyTypes, definition, source, row.identity, !member.readonly,
+          nativeProperties.set(definition, nativePropertySource(propertyTypes, optionalPropertyStorageOf, definition, source, row.identity, !member.readonly,
             member.static ? "static" : nominal.holding));
           continue;
         }
@@ -663,7 +670,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       const keep = admitTypePublicationStep(typeWork, 2 + definition.length, 3 + (nativeProperties === null ? 1 : 0) + (propertyTypes === null ? 1 : 0));
       if (keep !== null) return keep;
       propertyTypes ??= { types, work: typeWork };
-      const property = nativePropertySource(propertyTypes, definition, node, null, access === "writable", "by-reference");
+      const property = nativePropertySource(propertyTypes, optionalPropertyStorageOf, definition, node, null, access === "writable", "by-reference");
       (nativeProperties ??= new Map()).set(definition, property);
       return property;
     },
@@ -671,7 +678,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
       hasClassDeclarations: classDescriptions !== null, classesWithOpenCode,
-      checkedArrayMemberOf, checkedArrayIteratorOf,
+      checkedArrayMemberOf, checkedArrayIteratorOf, optionalPropertyStorageOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
       nativeProperties: propertySources, nativePropertyProviderOf: providerPropertyOf,
