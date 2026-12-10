@@ -12,7 +12,7 @@ import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueC
 import type { ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, readSlot, rootSlot } from "./places.js";
-import type { StorageSlots } from "./places.js";
+import type { StorageSlots, StringSlot } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
 import { referenceViewKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState, RetentionEdge } from "./projected-fields.js";
@@ -396,7 +396,7 @@ export function removeUnchangedContents(deps: BodyRoundDeps, output: Map<number,
   }
   return null;
 }
-export type ReferenceRead = (place: PlaceId, state: readonly OriginsId[], projected: ProjectedState) => OriginsId | DataflowStop;
+export type ReferenceRead = (place: PlaceId, state: readonly OriginsId[], projected: ProjectedState, text: StringSlot | null) => OriginsId | DataflowStop;
 
 export function operandOrigins(input: BodyRoundInput, constants: readonly OriginsId[], state: readonly OriginsId[], operand: MirOperand,
   slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState): OriginsId | DataflowStop {
@@ -406,14 +406,16 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
     if (projection !== undefined) {
       if (projection.value === "write-only") return bodyFrontier("A write-only field place cannot supply a value operand.");
       if (projection.value === "reference" || projection.value === "reference-optional")
-        return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state, projected);
+        return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state, projected, null);
       return originsId(projection.value === "scalar-optional" || projection.value === "absence" ? 1 : 0);
     }
     if (fields?.refined?.has(operand.place) === true)
-      return reference === null ? bodyFrontier("A checked field requires its actual saved reference reader.") : reference(operand.place, state, projected);
+      return reference === null ? bodyFrontier("A checked field requires its actual saved reference reader.") : reference(operand.place, state, projected, null);
     const base = input.mir.places[operand.place]?.base;
     if (base?.kind === "checked" && base.projection.kind === "refined") return originsId(0);
     const slot = readSlot(input.mir, operand.place, slots);
+    if (typeof slot !== "number" && slot.kind === "string")
+      return reference === null ? bodyFrontier("An immutable slot read has its selected native place.") : reference(operand.place, state, projected, slot);
     origins = typeof slot === "number" ? state[slot] : originsId(slot.kind === "absence" ? 1 : 0);
   } else {
     origins = constants[operand.constant];
@@ -431,9 +433,27 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
   if (prior !== null) return prior;
   const step = chargeWork(deps.account, 1);
   if (step !== null) return step;
+  const inline = statement.kind === "assign" ? inlineSlotOf(slots, statement.place) : null;
   if (statement.kind === "array-element" || statement.kind === "array-range"
-    || statement.kind === "assign" && (fields?.places.has(statement.place) === true || inlineSlotOf(slots, statement.place) !== null))
+    || statement.kind === "assign" && (fields?.places.has(statement.place) === true || inline !== null && inline.kind !== "string"))
     return { kind: "complete", value: state };
+  if (inline?.kind === "string" && statement.kind === "assign") {
+    if (statement.value.kind !== "use") return bodyFrontier("A string slot stores its already evaluated operand.");
+    const prior = requirePresent(state[inline.root], { owner: "analyses/body", query: null, origin: statement.origin,
+      message: "A by-value slot update has its enclosing product contents." });
+    const incoming = operandOrigins(input, constants, state, statement.value.operand, slots, fields, reference, projected);
+    if (typeof incoming !== "number") return incoming;
+    const present = presentOrigins(deps, values, incoming, admit);
+    if (typeof present !== "number") return present;
+    const held = joinOrigins(deps, values, prior, present, admit);
+    if (typeof held !== "number") return held;
+    if (held === prior) return { kind: "complete", value: state };
+    const copy = chargeWork(deps.account, state.length) ?? chargeResultEntries(deps.account, state.length);
+    if (copy !== null) return copy;
+    const next = [...state];
+    next[inline.root] = held;
+    return { kind: "complete", value: next };
+  }
   const work = chargeWork(deps.account, state.length) ?? chargeResultEntries(deps.account, state.length);
   if (work !== null) return work;
   const next = [...state];

@@ -4228,7 +4228,8 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   const receiverComponent = component(scope, receiver, null);
   if (receiverComponent === null) return null;
-  const source = scope.sourcePrimitiveFacts || scope.registeredFixedArrayTypes ? declaredReceiverSource(scope, info.receiver) : null;
+  const source = target.kind === "tuple" || scope.sourcePrimitiveFacts || scope.registeredFixedArrayTypes
+    ? declaredReceiverSource(scope, info.receiver) : null;
   if (scope.meter.refusal !== null) return null;
   const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, source);
   if (receiverType === null) return null;

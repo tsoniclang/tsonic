@@ -525,7 +525,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const subject = bound === undefined ? undefined : arena.producers[bound.producer];
           const completion = completionOriginAt(input.execution.instance.body, subject);
           if (completion === "immutable-call-result") {
-            if (subject?.kind === "immutable-string" || origin.kind === "open") continue;
+            if (subject?.kind === "immutable-string" || subject?.kind === "immutable-string-read" || origin.kind === "open") continue;
             const immutable = immutableStringFormal(applied.source, slot);
             if (typeof immutable !== "boolean") return immutable;
             if (!immutable) {

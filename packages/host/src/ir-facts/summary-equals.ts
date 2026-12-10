@@ -238,6 +238,7 @@ const producerValue: Equal<RelationalArena["producers"][number]> = (account, lef
     case "allocation": return right.kind === "allocation" && field(account, left, right, "at", site);
     case "code-value": return right.kind === "code-value" && field(account, left, right, "at", node) && fields(account, left, right, "block", "statement", "creator");
     case "immutable-string": return right.kind === "immutable-string" && fields(account, left, right, "text");
+    case "immutable-string-read": return right.kind === left.kind && field(account, left, right, "at", node) && fields(account, left, right, "place");
     case "immutable-operation-result": return right.kind === left.kind && field(account, left, right, "at", node)
       && fields(account, left, right, "block") && field(account, left, right, "callableReceiver", scalar);
     case "handle-formation":

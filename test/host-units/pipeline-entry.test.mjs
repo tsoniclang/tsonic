@@ -890,6 +890,42 @@ test("a selected call reads an unlabelled tuple from its actual alias or inline 
   }
 });
 
+test("a by-value tuple text read has no fresh allocation or write through the caller's tuple", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const source = analysisInput(fixture, "sdk-minimal", `
+    export function discard(pair:[string,string?]):boolean { void pair[1]; return true; }
+    export function read(pair:[string,string?]):string|undefined { return pair[1]; }
+    export function replace(pair:[string,string], text:string):[string,string] { pair[1]=text; return pair; }
+  `, ["discard", "read", "replace"]);
+  const native = source.snapshot.nativeFacts;
+  const input = { ...source, snapshot: { ...source.snapshot, nativeFacts: { ...native,
+    carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } } };
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
+  for (const name of ["discard", "read", "replace"]) {
+    const declaration = declarations.find(row => row.name.text === name);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === declaration.tsonic.definition);
+    const [summary] = bodySummaries(summaries, body.instance);
+    const returned = summary.arena.origins[summary.result];
+    const producers = returned.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
+    assert.equal(summary.parameters.every(row => row.writes.paths.length === 0), true, name);
+    if (name === "discard") assert.equal(producers.length, 0);
+    if (name === "replace") assert.deepEqual(producers.map(row => [row.kind, row.index]), [["parameter", 0], ["parameter", 1]]);
+    if (name === "read") {
+      assert.equal(returned.includesAbsence, true);
+      assert.equal(producers.length, 1);
+      const [value] = producers;
+      assert.equal(value.kind, "immutable-string-read");
+      const slot = body.mir.places[value.place].base;
+      assert.deepEqual(slot.projection, { kind: "element", index: 1 });
+      assert.deepEqual(value.at, slot.tir);
+    }
+  }
+});
+
 test("a nested tuple product keeps the actual held operand and the selected call result in slot order", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

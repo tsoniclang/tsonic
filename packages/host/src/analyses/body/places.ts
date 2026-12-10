@@ -1,7 +1,7 @@
 import { requirePresent, throwInvariant } from "../../diag/index.js";
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { DefId, ItemNodeRef, LocalId, NodeId, PlaceId, TyId } from "../../ids/contract.js";
+import type { DefId, ItemNodeRef, LocalId, NodeId, NodeRef, OriginsId, PlaceId, TyId } from "../../ids/contract.js";
 import { decodeDefId } from "../../ids/index.js";
 import type { LogicalCellRow } from "../../ir-facts/contract.js";
 import type { MirBody, MirOperand } from "../../ir-mir/contract.js";
@@ -14,7 +14,14 @@ export function bodyFrontier(message: string): never {
   return throwInvariant({ owner: "analyses/body", query: null, origin: null, message });
 }
 
-export type StorageSlot = number | { readonly kind: "absence" | "scalar"; readonly root: number };
+export interface StringSlot {
+  readonly kind: "string";
+  readonly root: number;
+  readonly at: NodeRef;
+  readonly optional: boolean;
+  origins: OriginsId | null;
+}
+export type StorageSlot = number | { readonly kind: "absence" | "scalar"; readonly root: number } | StringSlot;
 export type StorageSlots = ReadonlyMap<PlaceId, StorageSlot> | null;
 
 export function inlineSlotOf(slots: StorageSlots, place: PlaceId): Exclude<StorageSlot, number> | null {

@@ -357,7 +357,7 @@ export function completionOriginAt(body: BodyId, producer: Producer | undefined)
     case "allocation": return producer.at.kind === "node" && producer.at.node.kind === "body"
       && producer.at.node.value.body === body ? "created-call-result" : null;
     case "created-call-result": case "immutable-call-result": return producer.at.body === body ? producer.kind : null;
-    case "immutable-operation-result": case "code-value": return producer.at.body === body ? "immutable-call-result" : null;
+    case "immutable-string-read": case "immutable-operation-result": case "code-value": return producer.at.body === body ? "immutable-call-result" : null;
     case "immutable-string": return "immutable-call-result";
     case "stored-call-value": return producer.at.body === body ? producer.completion : null;
     default: return null;
@@ -375,7 +375,7 @@ export function calleeValueRole(summary: Summary, producer: Producer | undefined
     }
     case "immutable-string": return "value";
     case "open-call-result": return producer.at.body === body ? "open" : null;
-    case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "stored-call-value": case "code-value": case "suspension-input":
+    case "immutable-string-read": case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "stored-call-value": case "code-value": case "suspension-input":
       return producer.at.body === body ? "value" : null;
     case "handle-formation": case "returned-handle": return producer.at.body === body ? "handle" : null;
     default: return null;

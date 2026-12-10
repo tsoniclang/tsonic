@@ -145,9 +145,9 @@ export function unknownValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, b
 }
 
 export function exactValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, producer: BoundProducerId,
-  admit: AdmitOrigins): OriginsId | DataflowStop {
+  admit: AdmitOrigins, includesAbsence = false): OriginsId | DataflowStop {
   const retained = chargeResultEntries(deps.account, 1);
-  return retained ?? internValue(deps, values, [producer], false, [], admit);
+  return retained ?? internValue(deps, values, [producer], includesAbsence, [], admit);
 }
 
 export function appliedRetentionValue(deps: BodyRoundDeps, values: ValueOrigins, application: AppliedSummary,
@@ -298,7 +298,7 @@ function inlineProductKind(deps: BodyRoundDeps, type: TyId, product: InlineProdu
   return hasOptionalScalar ? "optional-scalar-product" : absentSlots === null ? "scalar-product" : { absentSlots };
 }
 
-function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProduct>, read: (type: TyId) => TypeTerm | null): ValueKind | "string" {
+function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProduct>, read: (type: TyId) => TypeTerm | null): ValueKind | "string" | "optional-string" {
   if (term.kind === "pointer") return "primitive";
   if (term.kind === "declared" && term.facet === "instance" && deps.nativeNominalHoldingOf !== null) {
     const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
@@ -314,7 +314,8 @@ function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProdu
       return holding.kind === "complete" && holding.value === "by-reference" ? "reference-optional" : null;
     }
     const domain = optionalValueDomainOf(term, current => current === term.value ? payload : read(current));
-    if (domain.kind === "optional-value") return domain.payload === "string" || domain.payload === "callable" ? "reference-optional" : "primitive-optional";
+    if (domain.kind === "optional-value") return domain.payload === "string" ? "optional-string"
+      : domain.payload === "callable" ? "reference-optional" : "primitive-optional";
   }
   if (term.kind === "union" && deps.nativeFacts.nonOptionalSumConstruction === "native-value") {
     const carrier = nativeSumCarrierOf(term, current => deps.typeOf(current), (work, records) =>
@@ -330,7 +331,7 @@ function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProdu
     : term.kind === "intrinsic" && term.intrinsic === "absence" ? "absence" : null;
 }
 
-function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
+function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" | "optional-string" {
   const read = (current: TyId) => {
     if (chargeWork(deps.account, 1) !== null) return null;
     const term = deps.typeOf(current);
@@ -350,18 +351,19 @@ function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
 
 export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   const kind = classifyValue(deps, type);
-  return kind === "string" ? "reference" : kind;
+  return kind === "string" ? "reference" : kind === "optional-string" ? "reference-optional" : kind;
 }
 
 export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, projections: readonly MirPlace[],
   held: Pick<ReadonlySet<PlaceId>, "has"> | null):
-  DataflowResult<{ readonly slots: Map<PlaceId, StorageSlot>; readonly includesAbsence: boolean }> {
+  DataflowResult<{ readonly slots: Map<PlaceId, StorageSlot>; readonly includesAbsence: boolean; readonly includesString: boolean }> {
   const { account } = deps;
   const { mir, tir } = input;
   const start = chargeResultEntries(account, 2);
   if (start !== null) return start;
   const slots = new Map<PlaceId, StorageSlot>();
   let includesAbsence = false;
+  let includesString = false;
   for (let position = 0; position < projections.length; position += 1) {
     const work = chargeWork(account, 3);
     if (work !== null) return work;
@@ -378,9 +380,17 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
       return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
     const slot = admitTupleProjection(deps, parent.storage, base.projection.index, place.storage);
     if (slot !== null) return slot;
-    const storage = valueKind(deps, place.storage);
+    const storage = classifyValue(deps, place.storage);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
+    if (storage === "string" || storage === "optional-string") {
+      const retain = chargeResultEntries(account, 2);
+      if (retain !== null) return retain;
+      slots.set(place.id, { kind: "string", root, at: base.tir, optional: storage === "optional-string", origins: null });
+      includesString = true;
+      includesAbsence ||= storage === "optional-string";
+      continue;
+    }
     const kind = storage === "primitive-optional" || storage === "absence" ? "absence"
       : storage === "primitive" || storage === "primitive-sum" || isOriginFreeProduct(storage) ? "scalar" : null;
     if (kind === null) return bodyFrontier("A tuple slot containing references requires its selected value origins.");
@@ -389,7 +399,7 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
     slots.set(place.id, { kind, root });
     includesAbsence ||= kind === "absence";
   }
-  return { kind: "complete", value: { slots, includesAbsence } };
+  return { kind: "complete", value: { slots, includesAbsence, includesString } };
 }
 
 export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "string" | null {

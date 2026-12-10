@@ -402,10 +402,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     } else if (local.role.kind === "receiver") receiverOrigins = origins;
   }
   let localViewSlots: Map<PlaceId, StorageSlot> | null = null;
+  let hasStringSlots = false;
   if (inlinePlaces !== null) {
     const slots = inlineTupleSlots(deps, input, inlinePlaces, projections?.places ?? null);
     if (slots.kind !== "complete") return slots;
     localViewSlots = slots.value.slots;
+    hasStringSlots = slots.value.includesString;
     hasAbsence ||= slots.value.includesAbsence;
   }
   let statics: StaticCells | null = null;
@@ -1305,9 +1307,22 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       { kind: "need", at: { kind: "body", execution, point, edge: null }, cell, witness }, boundarySlots, assigned);
   let currentOrigins: readonly OriginsId[] = localOrigins;
   let currentFields: ProjectedState = null;
-  const referenceRead: ReferenceRead | null = projections === null ? null : (place, state, fields) => {
+  const referenceRead: ReferenceRead | null = projections === null && !hasStringSlots ? null : (place, state, fields, text) => {
     const prior = chargeWork(account, 1);
     if (prior !== null) return prior;
+    if (text !== null) {
+      if (text.origins !== null) return text.origins;
+      const keep = admitRelations(2, 2) ?? chargeResultEntries(account, 2);
+      if (keep !== null) return keep;
+      const producer = producerId(producers.length);
+      const bound = boundProducerId(boundProducers.length);
+      producers.push({ id: producer, path: null, kind: "immutable-string-read", at: text.at, place });
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+      const origins = exactValueOrigins(deps, values.value, bound, admitUnion, text.optional);
+      if (typeof origins === "number") text.origins = origins;
+      return origins;
+    }
+    if (projections === null) return bodyFrontier("A reference field read requires its selected projection.");
     const saved = projections.refined?.get(place);
     if (saved !== undefined) {
       const origins = requirePresent(state[saved], { owner: "analyses/body", query: null, origin: null,
@@ -1741,6 +1756,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return bodyFrontier("A fixed tuple slot store needs its actual index and owned product location.");
         const held = read({ kind: "place", place: statement.place }, target.expression, assigned, { block: block.id, statement: position });
         if (held !== null) return held;
+        if (effectsReady && inline.kind === "string") {
+          const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
+            projections, referenceRead, currentFields, codeValue, block.id, position, values.value, admitUnion);
+          if (transferred.kind !== "complete") return transferred;
+          currentOrigins = transferred.value;
+        }
       } else if (effectsReady && statement.kind === "assign" && projection !== undefined) {
         if (statement.value.kind !== "use")
           return bodyFrontier("A held projection write requires its actual assigned value and projection inventory.");

@@ -1,4 +1,4 @@
-import type { BlockId, BodyId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
+import type { BlockId, BodyId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
 import type { BindingVector, IteratorExecutionRole } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { LogicalCellRow } from "./cells-data.js";
@@ -45,6 +45,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "allocation"; readonly at: RelationalSite }
   | { readonly kind: "code-value"; readonly at: NodeRef; readonly block: BlockId; readonly statement: number; readonly creator: BodyId }
   | { readonly kind: "immutable-string"; readonly text: string }
+  | { readonly kind: "immutable-string-read"; readonly at: NodeRef; readonly place: PlaceId }
   | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId; readonly callableReceiver?: OriginsId }
   | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
