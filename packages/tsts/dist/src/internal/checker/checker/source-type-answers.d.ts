@@ -40,6 +40,8 @@ export interface SourceTypeAnswerOutput {
 export type CheckerDiagnosticMembership = (diagnostic: Diagnostic) => boolean;
 export declare function sourceTypeAnswer(checker: Checker | undefined, node: Node | undefined, type: Type | undefined, admits?: CheckerDiagnosticMembership): SourceTypeAnswer | undefined;
 export declare function borrowedSourceTypeAnswer(checker: Checker, anchor: Node, type: Type, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer;
+export declare function retainFailedPropertySource(checker: Checker, result: Node, mode: CheckMode, type: Type, property: Symbol | undefined): void;
+export declare function retainFailedReceiverSource(checker: Checker, result: Node, mode: CheckMode, type: Type | undefined, operand: Node | undefined, operandType: Type): void;
 export declare function retainDirectErrorSource(checker: Checker, result: Node, cause: Diagnostic): void;
 export declare function retainHeritageFailure(checker: Checker, operand: Node, cause: Diagnostic | undefined): void;
 export declare function completedCallErrorAnswer(checker: Checker, node: Node | undefined, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer | undefined;

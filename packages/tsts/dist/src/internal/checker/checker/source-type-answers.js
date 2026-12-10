@@ -57,8 +57,29 @@ export function borrowedSourceTypeAnswer(checker, anchor, type, admits) {
     const errorExpression = type === checker.errorType && IsExpressionNode(anchor) && !IsPartOfTypeNode(anchor);
     return readSourceTypeAnswer(checker, anchor, type, admits, !errorExpression);
 }
-function errorOperandSource(checker, operand) {
-    const answer = sourceTypeAnswer(checker, operand, checker.errorType);
+function retainErrorSource(checker, result, type, source) {
+    if (source === undefined)
+        return;
+    const links = LinkStore_Get(checker.typeNodeLinks, result);
+    if (links.resolutionFailure !== undefined || links.grammarFailure !== undefined || links.declarationFailure !== undefined)
+        return;
+    links.resolvedType = type;
+    links.resolvedTypeSource = source;
+}
+export function retainFailedPropertySource(checker, result, mode, type, property) {
+    if (mode !== CheckModeNormal || checker.flowLoopStack.length !== 0)
+        return;
+    const declaration = property?.ValueDeclaration;
+    if (declaration !== undefined && IsPropertySignatureDeclaration(declaration)
+        && property?.Declarations?.length === 1 && property.Declarations[0] === declaration && Node_Symbol(declaration) === property)
+        retainErrorSource(checker, result, type, Node_Type(declaration));
+}
+export function retainFailedReceiverSource(checker, result, mode, type, operand, operandType) {
+    if (mode === CheckModeNormal && checker.flowLoopStack.length === 0)
+        retainErrorSource(checker, result, type, errorOperandSource(checker, operand, operandType));
+}
+function errorOperandSource(checker, operand, type = checker.errorType) {
+    const answer = sourceTypeAnswer(checker, operand, type);
     if (answer === undefined)
         return undefined;
     const source = answer.borrowedFrom;
@@ -96,14 +117,7 @@ export function retainErrorOperandSource(checker, result, mode, left, right) {
     const second = errorOperandSource(checker, right);
     const source = first === undefined || second === undefined || first === second
         ? first ?? second : [first, second];
-    if (source === undefined)
-        return;
-    const type = checker.errorType;
-    const links = LinkStore_Get(checker.typeNodeLinks, result);
-    if (links.resolvedType === type && links.resolutionFailure !== undefined)
-        return;
-    links.resolvedType = type;
-    links.resolvedTypeSource = source;
+    retainErrorSource(checker, result, checker.errorType, source);
 }
 function completedTypeSource(retained) {
     const source = retained.resolvedTypeSource;

@@ -83,6 +83,17 @@ test("an optional property and an explicit absence use the same accessor storage
   assert.equal(source.nativeProperties.ready(untouched.tsonic.declaration.definition), null);
 });
 
+test("reading a property with a failed annotation returns its original declaration diagnostic", () => {
+  for (const [property, expression] of [["label?:Missing", "input.label"], ["label:Missing", "input.label"],
+    ["label?:Missing", "input.label.deep"], ["label:Missing", 'input["label"]']]) {
+    const source = `interface Model { ${property}; } export function run(input:Model):string {return ${expression};}`;
+    const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source, ["run"]));
+    assert.equal(result.kind, "refused", expression);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start, row.site.origin.length]),
+      [["TS2304", source.indexOf("Missing"), "Missing".length]], expression);
+  }
+});
+
 test("inherited interface property arms bind the declaring parameters and the actual receiver Self", () => {
   const raw = analysisInput(fixture, "sdk-minimal", `
     interface Original<T> { value:T; }

@@ -44,7 +44,7 @@ import { NodeFlagsPossiblyContainsImportMeta, NodeFlagsBlockScoped } from "../..
 import { InternalSymbolNameComputed, InternalSymbolNameAssignmentDeclaration, InternalSymbolNameExportEquals, InternalSymbolNameImportAttributes, InternalSymbolNameExportStar, InternalSymbolNameIndex, InternalSymbolNameMissing, InternalSymbolNameDefault, InternalSymbolNameType, InternalSymbolNameCall, InternalSymbolNameNew, InternalSymbolNameModuleExports, InternalSymbolNamePrefix, InternalSymbolNameThis, InternalSymbolNameConstructor, SymbolName } from "../../ast/symbol.js";
 import { Memoize, IfElse, Find, Filter, Map, Some, Every, GetSpellingSuggestion, ConcatenateSeq, FindLast, LastOrNil, OrElse, CountWhere, AppendIfUnique, FirstOrNil } from "../../core/core.js";
 import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
-import { completedRequiredPropertyAnnotation, DeclaredIndexReadSource, directTypeSource, retainErrorOperandSource } from "./source-type-answers.js";
+import { completedRequiredPropertyAnnotation, DeclaredIndexReadSource, directTypeSource, retainFailedPropertySource, retainFailedReceiverSource } from "./source-type-answers.js";
 import { Node_TypeArgumentList } from "../../ast/ast.js";
 import { IsNonLocalAlias, GetSourceFileOfNode, GetFirstIdentifier, GetNodeId, NodeKindIs, FindAncestor, FindAncestorOrQuit, FindAncestorFalse, FindAncestorTrue, FindAncestorQuit, ToFindAncestorResult, GetNameOfDeclaration, GetContainingClass, GetContainingFunction, IsAmbientModule, IsGlobalScopeAugmentation, IsExternalModuleAugmentation, IsStatic, IsClassLike, IsClassOrInterfaceLike, IsParameterPropertyDeclaration, IsFunctionLike, GetImmediatelyInvokedFunctionExpression, IsExternalOrCommonJSModule, IsBlockOrCatchScoped, HasStaticModifier, IsAliasSymbolDeclaration, HasAccessorModifier, IsQuestionToken, IsPrivateIdentifierClassElementDeclaration, IsFunctionLikeDeclaration, NodeIsMissing, NodeIsSynthesized, GetRootDeclaration, IsValidTypeOnlyAliasUseSite, IsTypeOnlyImportDeclaration, IsTypeOnlyImportOrExportDeclaration, GetEnclosingBlockScopeContainer, IsAccessor, FindAncestorKind, IsEntityName, IsEntityNameExpression, GetHostSignatureFromJSDoc, HasSyntacticModifier, HasModifier, NodeIsPresent, GetDeclarationOfKind, IsBindingPattern, IsVariableDeclarationInitializedToRequire, IsVariableLike, IsTypeDeclaration, GetExternalModuleName, GetImportAttributes, IsExclusivelyTypeOnlyImportOrExport, IsGlobalSourceFile, GetDeclarationContainer, GetAssignmentDeclarationKind, JSDeclarationKindModuleExports, JSDeclarationKindExportsProperty, FindConstructorDeclaration, GetFirstConstructorWithBody, HasAbstractModifier, IsThisInTypeQuery, SkipParentheses, GetSymbolId, GetModuleInstanceState, ModuleInstanceStateNonInstantiated, ModuleInstanceStateInstantiated, NewHasFileName, IsEnumConst, IsComputedNonLiteralName, GetTextOfPropertyName, IsInfinityOrNaNString, HasDynamicName, HasContextSensitiveParameters, IsAssignmentTarget, IsStringLiteralLike, GetReparsedNodeForNode, GetPropertyNameForPropertyNameNode, IsThisIdentifier, IsPartOfTypeQuery, IsPartOfTypeNode, IsPropertyName, CanHaveSymbol, IsExpression, IsExpressionNode, IsAssertionExpression, IsThisParameter, IsInJSFile, IsOptionalChain, IsNodeDescendantOf, GetSourceFileOfModule, IsJsonSourceFile, ModuleExportNameIsDefault, IsRightSideOfQualifiedNameOrPropertyAccess, GetExternalModuleImportEqualsDeclarationExpression, IsExternalModuleImportEqualsDeclaration, IsDeclarationNameOrImportPropertyName, IsLiteralComputedPropertyDeclarationName, IsLiteralImportTypeNode, IsBindableObjectDefinePropertyCall, IsJsxTagName, IsInExpressionContext, IsExpressionWithTypeArgumentsInClassExtendsClause, IsJSDocNameReferenceContext, GetNodeAtPosition, IsForInOrOfStatement, IsLeftHandSideExpression, IsTypeReferenceType, IsDeclarationName, IsAccessExpression, HasAmbientModifier, IsClassElement, IsCatchClauseVariableDeclarationOrBindingElement, IsObjectLiteralOrClassExpressionMethodOrAccessor, IsPlainJSFile, IsImportOrImportEqualsDeclaration, IsInternalModuleImportEqualsDeclaration, IsJsxOpeningLikeElement, GetCombinedNodeFlags, IsCallOrNewExpression } from "../../ast/utilities.js";
 import { GetNewTargetContainer } from "../../ast/utilities.js";
@@ -5510,6 +5510,8 @@ function checkElementAccessExpressionWithEvidence(receiver, node, exprType, chec
     const indexExpression = AsElementAccessExpression(node).ArgumentExpression;
     const indexType = Checker_checkExpression(receiver, indexExpression);
     if (Checker_isErrorType(receiver, objectType) || objectType === receiver.silentNeverType) {
+        if (objectType !== receiver.silentNeverType)
+            retainFailedReceiverSource(receiver, node, checkMode, objectType, Node_Expression(node), objectType);
         return objectType;
     }
     if (isConstEnumObjectType(objectType) && !IsStringLiteralLike(indexExpression)) {
@@ -5526,6 +5528,8 @@ function checkElementAccessExpressionWithEvidence(receiver, node, exprType, chec
     const indexedAccessType = OrElse(getIndexedAccessTypeOrUndefinedWithEvidence(receiver, objectType, effectiveIndexType, accessFlags, node, undefined, selected), receiver.errorType);
     const selectedSymbol = LinkStore_Get(receiver.symbolNodeLinks, node).resolvedSymbol;
     const resultType = Checker_checkIndexedAccessIndexType(receiver, Checker_getFlowTypeOfAccessExpression(receiver, node, selectedSymbol, indexedAccessType, indexExpression, checkMode), node);
+    if (resultType !== undefined && Checker_isErrorType(receiver, resultType) && Checker_isErrorType(receiver, indexedAccessType))
+        retainFailedPropertySource(receiver, node, checkMode, resultType, selectedSymbol);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType)) {
         selected.selected = true;
         if (selected.methodType !== resultType)
@@ -7029,8 +7033,8 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
                 Checker_markLinkedReferences(receiver, node, ReferenceHintProperty, undefined, leftType);
             }
             if (Checker_isErrorType(receiver, apparentType)) {
-                if (node.Kind === KindPropertyAccessExpression && leftType === receiver.errorType)
-                    retainErrorOperandSource(receiver, node, checkMode, left);
+                if (node.Kind === KindPropertyAccessExpression && leftType !== undefined && Checker_isErrorType(receiver, leftType))
+                    retainFailedReceiverSource(receiver, node, checkMode, receiver.errorType, left, leftType);
                 return receiver.errorType;
             }
             retainAnyLikePropertyAccessSelection(selected, node, apparentType, parentSymbol, undefined, writeOnly);
@@ -7137,6 +7141,9 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
         }
     }
     const resultType = Checker_getFlowTypeOfAccessExpression(receiver, node, prop, propType, right, checkMode);
+    if (node.Kind === KindPropertyAccessExpression && resultType !== undefined && Checker_isErrorType(receiver, resultType)
+        && propType !== undefined && Checker_isErrorType(receiver, propType))
+        retainFailedPropertySource(receiver, node, checkMode, resultType, prop);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType) && resultType !== receiver.silentNeverType) {
         if (propType !== resultType)
             selected.methodApplication = undefined;

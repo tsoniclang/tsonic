@@ -4402,7 +4402,7 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
       key: keyComponent, read: readComponent, write: writeComponent, readonly: !info.writable }] };
 }
 
-function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRef): CheckedMember | null {
+function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRef, read: ResolvedSourceTypeInfo): CheckedMember | "checker-error" | null {
   if (!admit(scope, "facts")) return null;
   const selector = scope.fieldSelectors?.get(occurrence.node);
   const acquired = scope.checker.acquireResolvedPropertyAccess(node, nativeCaptureAdmission(scope));
@@ -4411,7 +4411,10 @@ function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRe
       return throwInvariant(invariant("A selected member acquisition must retain its actual first refusal."));
     return null;
   }
-  if (acquired.kind === "unavailable" && selector !== undefined) return unavailableLayoutSelector(scope, selector);
+  if (acquired.kind === "unavailable") {
+    if (read.causes.length !== 0) return "checker-error";
+    if (selector !== undefined) return unavailableLayoutSelector(scope, selector);
+  }
   if (acquired.kind !== "complete" || acquired.value.kind !== "member" || acquired.value.expression !== node)
     throw new TypeError("front: a property access requires its actual selected member answer");
   return acquired.value;
@@ -9023,18 +9026,21 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       let sharedRead: RawTypeId | null = null;
       let indexedCallee: MethodCalleeUse | null = null;
       if (kind === "KindPropertyAccessExpression" && declarationNameRoot === null && !failedSelection) {
-        const selected = selectedMemberOf(scope, node, reference);
+        const selected = selectedMemberOf(scope, node, reference, answer);
         if (selected === null) break;
-        const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
-        const use = capturedMemberUse(scope, reference, selected, sameRead ? { position: readPosition, answer } : null);
-        if (use === null) break;
-        if (use.kind === "enum") {
-          if (!admit(scope, "facts")) break;
-          if (enumQualifiers === null && !admit(scope, "facts")) break;
-          (enumQualifiers ??= new Set()).add(use.receiver.node);
-        } else if (sameRead) sharedRead = use.read;
-        if (use.kind === "pending-mapped") mappedMember = use;
-        else memberUses.push(use);
+        if (selected === "checker-error") failedSelection = true;
+        else {
+          const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
+          const use = capturedMemberUse(scope, reference, selected, sameRead ? { position: readPosition, answer } : null);
+          if (use === null) break;
+          if (use.kind === "enum") {
+            if (!admit(scope, "facts")) break;
+            if (enumQualifiers === null && !admit(scope, "facts")) break;
+            (enumQualifiers ??= new Set()).add(use.receiver.node);
+          } else if (sameRead) sharedRead = use.read;
+          if (use.kind === "pending-mapped") mappedMember = use;
+          else memberUses.push(use);
+        }
       } else if (kind === "KindElementAccessExpression" && declarationNameRoot === null && !failedSelection) {
         const acquired = scope.checker.acquireResolvedElementAccess(node, nativeCaptureAdmission(scope));
         if (acquired.kind === "refused") {

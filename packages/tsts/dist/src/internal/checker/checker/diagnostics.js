@@ -828,7 +828,7 @@ export function checkInvocationCallee(receiver, t, call) {
     return checkNonNullTypeWithReporter(receiver, t, Node_Expression(call), Checker_reportCannotInvokePossiblyNullOrUndefinedError, call);
 }
 export function checkMemberReceiver(receiver, t, access) {
-    const checked = checkNonNullTypeWithReporter(receiver, t, Node_Expression(access), Checker_reportObjectPossiblyNullOrUndefinedError, access);
+    const checked = checkNonNullTypeWithReporter(receiver, t, Node_Expression(access), reportNullableObjectDiagnostic, access);
     return checked !== undefined && "code" in checked ? receiver.errorType : checked;
 }
 function checkNonNullTypeWithReporter(receiver, t, node, reportError, operation) {
@@ -888,6 +888,9 @@ function checkNonNullTypeWithReporter(receiver, t, node, reportError, operation)
  * }
  */
 export function Checker_reportObjectPossiblyNullOrUndefinedError(receiver, node, facts) {
+    reportNullableObjectDiagnostic(receiver, node, facts);
+}
+function reportNullableObjectDiagnostic(receiver, node, facts) {
     let nodeText = "";
     if (IsEntityNameExpression(node)) {
         nodeText = entityNameToString(node);
