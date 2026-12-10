@@ -61,7 +61,10 @@ export const createRuleTable: CreateRuleTable = deps => {
     member,
     iteratorMember,
     resumeMember,
-    index: input => decided(decideIndex(deps, input)),
+    index: (input, work) => {
+      const index = decideIndex(deps, input, work);
+      return "carrier" in index ? decided(index) : index;
+    },
     indexedIteration: (input, work) => decideIndexedIteration(deps, input, work),
     stringIteration: (input, work) => decideStringIteration(deps, input, work),
     constructLiteral: (input, work) => constructLiteral(deps, input, work),

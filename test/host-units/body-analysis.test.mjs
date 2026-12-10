@@ -7340,7 +7340,7 @@ for (const first of ["boolean", "null"]) test(`inline tuple views with ${first} 
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { inlineTupleSlots } = await import("../../packages/host/dist/analyses/body/places.js");
+  const { inlineTupleSlots } = await import("../../packages/host/dist/analyses/body/values.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal",
     `export function start(pair: [${first}, boolean]): boolean { const [first, second] = pair; return second; }`, ["start"]);
@@ -7357,38 +7357,39 @@ for (const first of ["boolean", "null"]) test(`inline tuple views with ${first} 
   const absence = first === "null";
   if (absence) assert.deepEqual(completed.value.index.types.terms[projected[0].storage],
     { kind: "intrinsic", intrinsic: "absence" });
-  const roots = new Map([[parent.base.local, absence ? new Set([projected[0].storage]) : null]]);
-  const work = absence ? 10 : 8;
-  const entries = absence ? 4 : 3;
-  const run = (maximumWork, maximumResultEntries, rows = projected, admitted = roots) => {
+  const firstSlotWork = absence ? 6 : 5;
+  const work = firstSlotWork + 5;
+  const entries = 6;
+  const run = (maximumWork, maximumResultEntries, rows = projected, mir = body.mir) => {
     const account = createAccount({ maximumWork, maximumResultEntries });
     const reads = [];
     const lazy = new Array(rows.length);
     for (let index = 0; index < rows.length; index += 1)
       Object.defineProperty(lazy, index, { get() { reads.push(index); return rows[index]; } });
-    const deps = { account, typeOf: type => completed.value.index.types.terms[type] };
-    const result = inlineTupleSlots(deps, { tir: body.tir, mir: body.mir }, lazy, admitted, null);
+    const types = completed.value.index.types;
+    const deps = { account, types, typeOf: type => types.terms[type] };
+    const result = inlineTupleSlots(deps, { tir: body.tir, mir }, lazy, null);
     return { account, result, reads };
   };
   const exact = run(work, entries);
   assert.equal(exact.result.kind, "complete");
-  assert.deepEqual([...exact.result.value], projected.map((place, index) => [place.id,
-    absence && index === 0 ? { kind: "absence", root: parent.base.local } : parent.base.local]));
+  assert.equal(exact.result.value.includesAbsence, absence);
+  assert.deepEqual([...exact.result.value.slots], projected.map((place, index) => [place.id,
+    { kind: absence && index === 0 ? "absence" : "scalar", root: parent.base.local }]));
   assert.deepEqual(exact.reads, [0, 1]);
   const paid = InvocationAccount.stateOf(exact.account);
   assert.deepEqual([paid.work, paid.entries], [work, entries]);
-  const cuts = absence
-    ? [[2, entries, []], [3, entries, [0]], [7, entries, [0]], [8, entries, [0, 1]],
-      [work, 0, []], [work, 1, [0]], [work, 2, [0]], [work, 3, [0, 1]]]
-    : [[2, entries, []], [3, entries, [0]], [6, entries, [0]], [7, entries, [0, 1]],
-      [work, 0, []], [work, 1, [0]], [work, 2, [0, 1]]];
+  const cuts = [[2, entries, []], [3, entries, [0]],
+    [firstSlotWork + 2, entries, [0]], [firstSlotWork + 3, entries, [0, 1]],
+    [work, 1, []], [work, 2, [0]], [work, 3, [0]], [work, 4, [0, 1]], [work, 5, [0, 1]]];
   for (const [maximumWork, maximumEntries, prefix] of cuts) {
     const stopped = run(maximumWork, maximumEntries);
     assert.equal(stopped.result, accountFailure(stopped.account));
     assert.deepEqual(stopped.reads, prefix);
     assert.equal("value" in stopped.result, false);
   }
-  assert.throws(() => run(work, entries, projected, new Map()), /actual proven inline parent/);
+  const crossedPlaces = body.mir.places.with(parent.id, projected[0]);
+  assert.throws(() => run(work, entries, projected, { ...body.mir, places: crossedPlaces }), /actual proven inline parent/);
   const crossed = { ...projected[0], base: { ...projected[0].base, projection: { kind: "element", index: 2 } } };
   assert.throws(() => run(work, entries, [crossed, projected[1]]), /actual required native slot/);
 });

@@ -7109,7 +7109,7 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
         LinkStore_Get(receiver.symbolNodeLinks, node).resolvedSymbol = prop;
         Checker_checkPropertyAccessibility(receiver, node, left.Kind === KindSuperKeyword, IsWriteAccess(node), apparentType, prop);
         if (Checker_isAssignmentToReadonlyEntity(receiver, node, prop, assignmentKind)) {
-            Checker_error(receiver, right, Cannot_assign_to_0_because_it_is_a_read_only_property, Node_Text(right));
+            reportMemberAccessFailure(receiver, node, right, Cannot_assign_to_0_because_it_is_a_read_only_property, Node_Text(right));
             return receiver.errorType;
         }
         if (Checker_isThisPropertyAccessInConstructor(receiver, node, prop)) {
@@ -7935,7 +7935,9 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
     return true;
 }
 function reportMemberAccessFailure(checker, access, site, message, ...args) {
-    const original = Checker_addDiagnostic(checker, NewDiagnosticForNode(site, message, ...args));
+    retainMemberAccessFailure(checker, access, Checker_addDiagnostic(checker, NewDiagnosticForNode(site, message, ...args)));
+}
+function retainMemberAccessFailure(checker, access, original) {
     if (original === undefined || access === undefined || !(IsPropertyAccessExpression(access) || IsElementAccessExpression(access)))
         return;
     admitNativeChecker(checker, "work");
@@ -17762,7 +17764,11 @@ function getPropertyTypeForIndexTypeWithEvidence(receiver, originalObjectType, o
 }
 function reportIndexLookupFailure(receiver, occurrence, index, fullIndex, diagnostic) {
     const original = Checker_addDiagnostic(receiver, diagnostic);
-    if (original !== undefined && fullIndex === index && !IsTypeAny(index) && IsIndexedAccessTypeNode(occurrence)) {
+    if (original === undefined || fullIndex !== index || IsTypeAny(index))
+        return;
+    if (IsElementAccessExpression(occurrence))
+        retainMemberAccessFailure(receiver, occurrence, original);
+    else if (IsIndexedAccessTypeNode(occurrence)) {
         const links = LinkStore_Get(receiver.typeNodeLinks, occurrence);
         if (links.resolvedType === undefined)
             links.resolutionFailure = original;
@@ -17808,7 +17814,7 @@ function getPropertyTypeForIndexTypeObserved(receiver, originalObjectType, objec
             if (accessExpression !== undefined) {
                 Checker_markPropertyAsReferenced(receiver, prop, accessExpression, Checker_isSelfTypeAccess(receiver, Node_Expression(accessExpression), objectType.symbol));
                 if (Checker_isAssignmentToReadonlyEntity(receiver, accessExpression, prop, getAssignmentTargetKind(accessExpression))) {
-                    Checker_error(receiver, AsElementAccessExpression(accessExpression).ArgumentExpression, Cannot_assign_to_0_because_it_is_a_read_only_property, Checker_symbolToString(receiver, prop));
+                    reportMemberAccessFailure(receiver, accessExpression, AsElementAccessExpression(accessExpression).ArgumentExpression, Cannot_assign_to_0_because_it_is_a_read_only_property, Checker_symbolToString(receiver, prop));
                     return undefined;
                 }
                 if ((accessFlags & AccessFlagsCacheSymbol) !== 0) {

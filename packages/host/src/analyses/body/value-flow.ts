@@ -11,7 +11,7 @@ import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import type { ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
-import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
+import { bodyFrontier, inlineSlotOf, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
 import { referenceViewKind } from "./projection-effects.js";
@@ -414,7 +414,7 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
     const base = input.mir.places[operand.place]?.base;
     if (base?.kind === "checked" && base.projection.kind === "refined") return originsId(0);
     const slot = readSlot(input.mir, operand.place, slots);
-    origins = typeof slot === "number" ? state[slot] : originsId(1);
+    origins = typeof slot === "number" ? state[slot] : originsId(slot.kind === "absence" ? 1 : 0);
   } else {
     origins = constants[operand.constant];
   }
@@ -432,7 +432,8 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
   const step = chargeWork(deps.account, 1);
   if (step !== null) return step;
   if (statement.kind === "array-element" || statement.kind === "array-range"
-    || statement.kind === "assign" && fields?.places.has(statement.place) === true) return { kind: "complete", value: state };
+    || statement.kind === "assign" && (fields?.places.has(statement.place) === true || inlineSlotOf(slots, statement.place) !== null))
+    return { kind: "complete", value: state };
   const work = chargeWork(deps.account, state.length) ?? chargeResultEntries(deps.account, state.length);
   if (work !== null) return work;
   const next = [...state];
@@ -916,7 +917,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       if (next.kind !== "complete") return state;
       const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
       if (admission !== null) return state;
-      const local = statement.kind === "assign" ? fields?.places.has(statement.place) === true
+      const local = statement.kind === "assign" ? fields?.places.has(statement.place) === true || inlineSlotOf(slots, statement.place) !== null
         ? null : rootSlot(input.mir, statement.place, slots)
         : statement.kind === "storage-live" || statement.kind === "storage-dead" ? statement.local : null;
       const changed = local !== null && tracked.has(local) ? currentContent(deps, state.contents, local, statement.kind === "assign") : null;

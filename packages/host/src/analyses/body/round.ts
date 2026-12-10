@@ -26,7 +26,7 @@ import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, termin
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { callbackCompletionImage, noCallBoundary, openCallTransport } from "./open-calls.js";
-import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
+import { bodyFrontier, inlineSlotOf, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
 import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
@@ -37,7 +37,7 @@ import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory, staticStringHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasStaticProductSlots, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./created-results.js";
 import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
@@ -186,7 +186,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let receiverLocal: LocalId | null = null;
   let arrayLocals: Set<LocalId> | null = null;
   let objectValues: Map<LocalId, "reference" | "reference-optional"> | null = null;
-  let inlineRoots: Map<number, ReadonlySet<TyId> | null> | null = null;
   let referenceProducers: LocalReferenceProducers | null = null;
   let uncountedArray: MirLocal | null = null;
   let uncountedIndex = -1;
@@ -373,14 +372,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (awaitedStorages?.has(local.storage) === true) kind = "handle";
     }
     if (kind === null) return bodyFrontier("BodyAnalysis requires the actual Origins reference/cell producer for this selected local.");
-    if (hasStaticProductSlots(kind) && inlinePlaces !== null) {
-      const retained = chargeResultEntries(account, inlineRoots === null ? 2 : 1);
-      if (retained !== null) return retained;
-      inlineRoots ??= new Map();
-      const absentSlots = kind === "scalar-product" ? null : kind.absentSlots;
-      inlineRoots.set(local.id, absentSlots);
-      hasAbsence ||= absentSlots !== null;
-    }
     if (kind === "primitive-optional" || kind === "reference-optional") {
       if (local.role.kind === "receiver")
         return bodyFrontier("BodyAnalysis requires the actual optional receiver value binding.");
@@ -412,9 +403,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   let localViewSlots: Map<PlaceId, StorageSlot> | null = null;
   if (inlinePlaces !== null) {
-    const slots = inlineTupleSlots(deps, input, inlinePlaces, inlineRoots, projections?.places ?? null);
+    const slots = inlineTupleSlots(deps, input, inlinePlaces, projections?.places ?? null);
     if (slots.kind !== "complete") return slots;
-    localViewSlots = slots.value;
+    localViewSlots = slots.value.slots;
+    hasAbsence ||= slots.value.includesAbsence;
   }
   let statics: StaticCells | null = null;
   let staticEntries: Map<number, StaticEntryContents> | null = null;
@@ -1739,8 +1731,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         index += 1;
       }
       const projection = statement.kind === "assign" ? projections?.places.get(statement.place) : undefined;
+      const inline = statement.kind === "assign" ? inlineSlotOf(storageSlots, statement.place) : null;
       let storedValue: OriginsId | null = null;
-      if (effectsReady && statement.kind === "assign" && projection !== undefined) {
+      if (statement.kind === "assign" && inline !== null) {
+        const base = mir.places[statement.place]?.base;
+        const target = base?.kind === "place" ? source.value.get(base.tir.node) : undefined;
+        const owner = mir.locals[inline.root];
+        if (target?.kind !== "ElementAccessExpression" || owner === undefined || localOwnershipOfMir(owner.mode) !== "body")
+          return bodyFrontier("A fixed tuple slot store needs its actual index and owned product location.");
+        const held = read({ kind: "place", place: statement.place }, target.expression, assigned, { block: block.id, statement: position });
+        if (held !== null) return held;
+      } else if (effectsReady && statement.kind === "assign" && projection !== undefined) {
         if (statement.value.kind !== "use")
           return bodyFrontier("A held projection write requires its actual assigned value and projection inventory.");
         const receiver = currentOrigins[projection.holder];

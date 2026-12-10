@@ -2246,6 +2246,11 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
         (declaration.DotDotDotToken !== undefined) !== (slot.elementKind === "variadic"))
         throw new TypeError("front: a labelled tuple requires the actual selected slot's type syntax");
       operand = declaration.Type;
+    } else if (role === "KindOptionalType") {
+      if (!admit(scope, "edges")) return null;
+      operand = ast.as.AsOptionalTypeNode(annotation)?.Type;
+      if (operand === undefined || ast.parent(operand) !== annotation)
+        throw new TypeError("front: an optional tuple slot requires its own present annotation");
     }
     if (slot.elementKind === "variadic" && operand === undefined)
       throw new TypeError("front: a generic tuple spread requires its actual authored sequence operand");
@@ -2256,12 +2261,13 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       if (authored === undefined || authored.causes.length !== 0)
         throw new TypeError("front: a tuple slot requires its actual authored checker type");
       if (authored.type !== before.type) {
-        if (label === undefined || slot.elementKind !== "optional" || slot.type !== before.type)
+        if (slot.elementKind !== "optional" || slot.type !== before.type || (label === undefined && annotation === undefined))
           throw new TypeError("front: a tuple slot requires its actual authored checker type");
-        const atLabel = sourceType(scope, { kind: "expression", node: label });
+        const atSlot = label !== undefined ? sourceType(scope, { kind: "expression", node: label })
+          : sourceType(scope, { kind: "annotation", node: annotation });
         if (scope.meter.refusal !== null) return null;
-        if (atLabel?.type !== before.type || atLabel.causes.length !== 0)
-          throw new TypeError("front: an optional labelled tuple slot requires its own checked type");
+        if (atSlot?.type !== before.type || atSlot.causes.length !== 0)
+          throw new TypeError("front: an optional tuple slot requires its own checked type");
         if (!admit(scope, "edges")) return null;
         const parts = undefinedUnionArms(scope, before.type);
         if (scope.meter.refusal !== null) return null;
@@ -4198,11 +4204,14 @@ function indexedElementSource(scope: CaptureScope, source: Node, info: ResolvedS
     ? { authored: element, selected: element, argument: slot.argument } : null;
 }
 
+type SelectedIndexTarget = { readonly kind: "declaration"; readonly declaration: Node } | { readonly kind: "tuple"; readonly index: number };
+
 function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: ResolvedSourceElementAccessInfo,
-  declaration: Node, viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null):
+  target: SelectedIndexTarget,
+  viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null):
   Extract<RawMemberUse, { readonly kind: "property" }> | null {
-  if (!admit(scope, "edges")) return null;
-  const selected = referenceTo(scope, scope.program, declaration);
+  if (target.kind === "declaration" && !admit(scope, "edges")) return null;
+  const selected = target.kind === "declaration" ? referenceTo(scope, scope.program, target.declaration) : null;
   if (scope.meter.refusal !== null) return null;
   if (!admit(scope, "edges")) return null;
   const receiver = referenceTo(scope, scope.program, info.receiver.expression);
@@ -4210,7 +4219,7 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
   if (!admit(scope, "edges")) return null;
   const key = referenceTo(scope, scope.program, info.argument.expression);
   if (scope.meter.refusal !== null) return null;
-  if (selected === null || receiver === null || key === null)
+  if ((target.kind === "declaration" && selected === null) || receiver === null || key === null)
     return throwInvariant(invariant("An indexed access must name its actual checked declaration and operand occurrences."));
 
   const receiverComponent = component(scope, receiver, null);
@@ -4227,7 +4236,7 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   const readComponent = info.sourceReadType === undefined ? null : viewRead?.position ?? component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
-  const element = source === null ? null : indexedElementSource(scope, source, info, declaration);
+  const element = source === null || target.kind === "tuple" ? null : indexedElementSource(scope, source, info, target.declaration);
   if (scope.meter.refusal !== null) return null;
   const read = info.sourceReadType === undefined ? null
     : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType), readComponent,
@@ -4242,12 +4251,14 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
         info.writeFailure === undefined && element !== null && element.argument === writeType ? element.authored : null);
   if (scope.meter.refusal !== null || !admit(scope, "facts") || !admit(scope, "edges")) return null;
 
+  const declarations = selected === null ? [] : [selected];
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode,
     callCallee: info.callCallee, optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
-    selectedDeclarations: [selected], nativeExtent: null, staticFamilyQualifier: null, readDeclarations: read === null ? [] : [selected],
-    writeDeclarations: write === null ? [] : [selected], read, write,
+    selectedDeclarations: declarations, nativeExtent: null, staticFamilyQualifier: null, readDeclarations: read === null ? [] : declarations,
+    writeDeclarations: write === null ? [] : declarations, read, write,
     arms: [{ kind: "index", receiver: receiverComponent,
-      selection: { kind: info.nativeArray === null ? "index-signature" : "array-element", declarations: [selected] },
+      selection: target.kind === "tuple" ? { kind: "tuple-element", index: target.index, declarations }
+        : { kind: info.nativeArray === null ? "index-signature" : "array-element", declarations },
       key: keyComponent, read: readComponent, write: writeComponent, readonly: !info.writable }] };
 }
 
@@ -8734,10 +8745,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           if (selected.expression !== node)
             return throwInvariant(invariant("An indexed access acquisition must retain its actual expression."));
           const declaration = selected.selectedDeclaration;
-          if (selected.sourceSymbol === undefined && !selected.optionalChain && declaration !== undefined
-            && scope.checked.ast.kindName(declaration) === "KindIndexSignature") {
+          const ordinal = selected.selectedElementIndex;
+          const index: SelectedIndexTarget | null = selected.accessMode !== "read" && !selected.optionalChain
+            && ordinal !== undefined && scope.shape.isTuple(selected.receiver.type)
+            ? { kind: "tuple", index: ordinal }
+            : selected.sourceSymbol === undefined && !selected.optionalChain && declaration !== undefined
+              && scope.checked.ast.kindName(declaration) === "KindIndexSignature" ? { kind: "declaration", declaration } : null;
+          if (index !== null) {
             const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
-            const use = capturedIndexUse(scope, reference, selected, declaration, sameRead ? { position: readPosition, answer } : null);
+            const use = capturedIndexUse(scope, reference, selected, index, sameRead ? { position: readPosition, answer } : null);
             if (use === null) break;
             if (sameRead) sharedRead = use.read;
             memberUses.push(use);

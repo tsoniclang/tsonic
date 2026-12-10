@@ -1240,13 +1240,33 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
       || types[selected.receiverType]?.component !== arm.receiver || !sameSource(components[arm.receiver]?.root, selected.receiver)
       || !sameSource(components[arm.key]?.root, expected(node.argumentExpression.id))
       || (selected.read === null ? arm.read !== null : types[selected.read]?.component !== arm.read)
-      || (selected.write === null ? arm.write !== null : types[selected.write]?.component !== arm.write)
-      || (arm.selection.kind !== "index-signature" && arm.selection.kind !== "array-element") || arm.selection.declarations.length !== 1
-      || selected.selectedDeclaration === null || !sameSource(arm.selection.declarations[0], selected.selectedDeclaration))
+      || (selected.write === null ? arm.write !== null : types[selected.write]?.component !== arm.write))
       return throwInvariant(invariant("An indexed access requires its actual selected index declaration and components."));
-    const declaration = arm.selection.declarations[0];
-    if (declaration === undefined) return throwInvariant(invariant("An indexed access requires its actual selected declaration."));
-    origins = { kind: "available", value: [{ kind: "declared", declaration: lowering.deps.definitionOf(declaration) }] };
+    let tupleStorage: Hir.CapturedFact<TyId> | null = null;
+    if (arm.selection.kind === "tuple-element") {
+      if (arm.selection.declarations.length !== 0 || selected.selectedDeclaration !== null)
+        return throwInvariant(invariant("A positional tuple selection is not an index-signature declaration."));
+      const receiver = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
+      if (receiver.kind !== "complete") return receiver;
+      if (receiver.value.kind === "available") {
+        const paid = admitTypePublicationStep(lowering.typeWork, 2);
+        if (paid !== null) return paid;
+        const product = readType(lowering.deps.types, receiver.value.value);
+        const slot = product.kind === "tuple" ? product.elements[arm.selection.index] : undefined;
+        if (slot === undefined) return throwInvariant(invariant("A checked tuple index requires its actual receiver slot."));
+        tupleStorage = { kind: "available", value: slot.type };
+        origins = { kind: "available", value: [] };
+      } else {
+        tupleStorage = receiver.value;
+        origins = receiver.value;
+      }
+    } else {
+      const selection = arm.selection;
+      if ((selection.kind !== "index-signature" && selection.kind !== "array-element") || selection.declarations.length !== 1
+        || selected.selectedDeclaration === null || !sameSource(selection.declarations[0], selected.selectedDeclaration))
+        return throwInvariant(invariant("An indexed access requires its actual selected declaration."));
+      origins = { kind: "available", value: [{ kind: "declared", declaration: lowering.deps.definitionOf(selected.selectedDeclaration) }] };
+    }
     accessor = { kind: "available", value: null };
     if (access !== "read") {
       if (selected.write === null)
@@ -1254,6 +1274,7 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
       const written = typeFactOf(lowering, { kind: "available", value: selected.write });
       if (written.kind !== "complete") return written;
       if (written.value.kind === "unavailable" && written.value.reason === "checker-error") place = written.value;
+      else if (tupleStorage?.kind === "unavailable") place = tupleStorage;
       else {
         if (arm.readonly) return throwInvariant(invariant("A selected indexed write needs its actual writable domain."));
         const read: ConversionResult<Hir.CapturedFact<TyId>> = selected.read === null
@@ -1261,7 +1282,9 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
           : typeFactOf(lowering, { kind: "available", value: selected.read });
         if (read.kind !== "complete") return read;
         place = { kind: "available", value: { base: { kind: "receiver", node: node.expression.id },
-          step: { kind: "index", expression: node.argumentExpression.id }, read: read.value, write: written.value } };
+          step: { kind: "index", expression: node.argumentExpression.id },
+          read: tupleStorage !== null && read.value.kind === "available" ? tupleStorage : read.value,
+          write: tupleStorage !== null && written.value.kind === "available" ? tupleStorage : written.value } };
       }
     }
     lowering.memberUses.delete(node.id);

@@ -178,7 +178,7 @@ test("an explicitly selected inline tuple initializes the authored binding desti
   assert.throws(() => analyzeHostProgram(withHolding("by-reference")), /actual Origins reference\/cell producer/);
   const containsReference = analysisInput(fixture, "sdk-minimal",
     "export function start(pair: [boolean, string]): boolean { const [first, second] = pair; return first; }", ["start"]);
-  assert.throws(() => analyzeHostProgram(withHolding("in-place", containsReference)), /A tuple projection requires its actual proven inline parent and local root/);
+  assert.throws(() => analyzeHostProgram(withHolding("in-place", containsReference)), /A tuple slot containing references requires its selected value origins/);
 });
 
 test("an inline product forwards its incoming value without inventing origins for unopened elements", async () => {
@@ -423,9 +423,11 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
+  const spreadSlotCounts = [];
   for (const name of ["maybe", "present"]) {
     const declaration = declarations.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === declaration.tsonic.definition);
+    spreadSlotCounts.push(body.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "element").length);
     const [binding, returned] = body.tir.root.statements.nodes;
     const slot = binding.declarationList.declarations.nodes[0].name.elements.nodes[1];
     const invocation = returned.expression;
@@ -467,8 +469,9 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   checkFormalFieldRequirements(summaries, 3, 0);
   const capture = configurationCost(input);
   const scalarFormalReads = 2 * externalEntries.length;
-  const exactWork = 25561 + scalarFormalReads + capture.work;
-  const exactRecords = 6421 + capture.entries;
+  assert.deepEqual(spreadSlotCounts, [2, 2]);
+  const exactWork = 25561 + scalarFormalReads + spreadSlotCounts.reduce((total, count) => total + count, 0) + capture.work;
+  const exactRecords = 6421 + spreadSlotCounts.length + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],

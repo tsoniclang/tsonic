@@ -4,7 +4,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import type { DefId, ItemNodeRef, LocalId, NodeId, PlaceId, TyId } from "../../ids/contract.js";
 import { decodeDefId } from "../../ids/index.js";
 import type { LogicalCellRow } from "../../ir-facts/contract.js";
-import type { MirBody, MirOperand, MirPlace } from "../../ir-mir/contract.js";
+import type { MirBody, MirOperand } from "../../ir-mir/contract.js";
 import type { TirNode, TirSyntaxOccurrence, TypedBinding } from "../../ir-tir/contract.js";
 import type { ArtifactBindings } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
@@ -14,8 +14,13 @@ export function bodyFrontier(message: string): never {
   return throwInvariant({ owner: "analyses/body", query: null, origin: null, message });
 }
 
-export type StorageSlot = number | { readonly kind: "absence"; readonly root: number };
+export type StorageSlot = number | { readonly kind: "absence" | "scalar"; readonly root: number };
 export type StorageSlots = ReadonlyMap<PlaceId, StorageSlot> | null;
+
+export function inlineSlotOf(slots: StorageSlots, place: PlaceId): Exclude<StorageSlot, number> | null {
+  const slot = slots?.get(place);
+  return typeof slot === "object" ? slot : null;
+}
 
 export interface StaticCells {
   readonly slots: ReadonlyMap<PlaceId, StorageSlot>;
@@ -50,41 +55,6 @@ export function readSlot(body: MirBody, place: PlaceId, slots: StorageSlots): St
   return rootSlot(body, place, slots);
 }
 
-export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, projections: readonly MirPlace[],
-  roots: ReadonlyMap<number, ReadonlySet<TyId> | null> | null, held: Pick<ReadonlySet<PlaceId>, "has"> | null): DataflowResult<Map<PlaceId, StorageSlot>> {
-  const { account } = deps;
-  const { mir, tir } = input;
-  const start = chargeResultEntries(account, 1);
-  if (start !== null) return start;
-  const slots = new Map<PlaceId, StorageSlot>();
-  for (let position = 0; position < projections.length; position += 1) {
-    const work = chargeWork(account, 3);
-    if (work !== null) return work;
-    const place = projections[position];
-    const base = place?.base;
-    if (place === undefined || base?.kind !== "place" || base.projection.kind !== "element" || base.tir.body !== tir.body
-      || base.place >= place.id || slots.has(place.id))
-      return bodyFrontier("A tuple projection retains its own occurrence and preceding typed parent.");
-    if (held?.has(place.id) === true) continue;
-    const parent = mir.places[base.place];
-    const root = parent?.base.kind === "local" ? parent.base.local : slots.get(base.place);
-    const absence = typeof root === "number" ? roots?.get(root) : undefined;
-    if (parent?.id !== base.place || typeof root !== "number" || absence === undefined)
-      return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
-    const slot = admitTupleProjection(deps, parent.storage, base.projection.index, place.storage);
-    if (slot !== null) return slot;
-    if (absence !== null) {
-      const proof = chargeWork(account, 1);
-      if (proof !== null) return proof;
-    }
-    const absent = absence?.has(place.storage) === true;
-    const retain = chargeResultEntries(account, absent ? 2 : 1);
-    if (retain !== null) return retain;
-    slots.set(place.id, absent ? { kind: "absence", root } : root);
-  }
-  return { kind: "complete", value: slots };
-}
-
 export function admitTupleProjection(deps: BodyRoundDeps, parent: TyId, index: number, storage: TyId): DataflowStop | null {
   const type = deps.typeOf(parent);
   const stopped = accountFailure(deps.account);
@@ -94,8 +64,8 @@ export function admitTupleProjection(deps: BodyRoundDeps, parent: TyId, index: n
   const reached = chargeWork(deps.account, 1);
   if (reached !== null) return reached;
   const slot = type.elements[index];
-  return slot?.kind === "required" && slot.type === storage ? null
-    : bodyFrontier("A tuple projection requires its actual required native slot.");
+  return (slot?.kind === "required" || slot?.kind === "optional") && slot.type === storage ? null
+    : bodyFrontier("A tuple projection requires its actual fixed native slot.");
 }
 
 type StaticDeclaration = Extract<TirNode, { readonly kind: "PropertyDeclaration" }>

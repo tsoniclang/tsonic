@@ -575,8 +575,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const payload = node?.kind === "ElementAccessExpression" ? node.tsonic : null;
       const iteration = node?.kind === "ForOfStatement" && node.tsonic.role === "indexed" ? node.tsonic : null;
       const selected = iteration?.index ?? (payload !== null && "index" in payload ? payload.index : null);
-      inline = selected?.holding === "in-place" && selected.carrier === "fixed-array";
-      if (selected == null || !inline && selected.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
+      inline = selected?.carrier === "fixed-array" && selected.holding === "in-place";
+      if (selected == null || selected.carrier === "tuple" || !inline && selected.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
         || mir.places[base.place]?.storage !== selected.receiver)
         return bodyFrontier("An element access requires its actual selected storage, holding and checked array.");
       const value = index.kind === "constant" ? mir.constants[index.constant]?.value : undefined;

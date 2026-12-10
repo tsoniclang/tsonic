@@ -235,7 +235,7 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
   slots: StorageSlots, clearsTaint: boolean): AssignedState {
   if (chargeWork(account, 1) !== null) return state;
   const target = body.places[place]?.base;
-  if (target?.kind === "place" && (target.projection.kind === "field" || target.projection.kind === "initialization-field")
+  if (target?.kind === "place" && (target.projection.kind === "field" || target.projection.kind === "initialization-field" || target.projection.kind === "element")
     || target?.kind === "checked" && target.projection.kind === "index") return state;
   if (chargeWork(account, state.written.size) !== null || chargeResultEntries(account, state.written.size + 2) !== null) return state;
   const local = rootSlot(body, place, slots);

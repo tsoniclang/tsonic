@@ -512,7 +512,7 @@ export interface IterationInput {
 }
 
 export interface IndexedIterationDecision {
-  readonly index: IndexDecision;
+  readonly index: ArrayIndexDecision;
   readonly advance: OperationDecision;
 }
 
@@ -726,16 +726,21 @@ export interface MemberDecision extends MemberStorageSelection {
   readonly location: AccessLocation;
 }
 
-export interface IndexDecision {
-  readonly carrier: NativeArrayCarrier;
-  readonly holding: ReceiverAccess;
+interface IndexStorage {
   readonly receiver: TyId;
   readonly key: TyId;
   readonly read: TyId | null;
   readonly write: TyId | null;
+}
+
+export interface ArrayIndexDecision extends IndexStorage {
+  readonly carrier: NativeArrayCarrier;
+  readonly holding: ReceiverAccess;
   readonly failure: CheckFailure;
   readonly writeCheck: "before-value" | "after-value" | null;
 }
+
+export type IndexDecision = ArrayIndexDecision | (IndexStorage & { readonly carrier: "tuple"; readonly ordinal: number });
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
 export type ArgumentConversionKind = "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
@@ -1307,7 +1312,7 @@ export interface OperatorContributionScheme {
 
 export interface IndexContributionScheme {
   readonly enumerate: (input: EnumerationInput<IndexConstraint>) => Result<readonly AtomicContribution[]>;
-  readonly evaluate: (input: ContributionEvaluation<IndexConstraint> & { readonly origin: Origin }) => Result<ContributionOutcome>;
+  readonly evaluate: (input: ContributionEvaluation<IndexConstraint> & { readonly origin: Origin }, work: RuleWork) => Result<ContributionOutcome>;
 }
 
 export interface ConstructionContributionScheme {
@@ -1391,7 +1396,7 @@ export interface RuleTable<State> {
   readonly iteratorMember: (input: IteratorMemberInput, inventory: Extract<MemberTypeAnswer, { readonly kind: "membersOf" }>,
     work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
-  readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
+  readonly index: (input: IndexInput, work: RuleWork) => Result<RuleOutcome<IndexDecision>>;
   readonly indexedIteration: (input: IterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly stringIteration: (input: IterationInput, work: RuleWork) => Result<StringIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;

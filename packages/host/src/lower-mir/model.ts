@@ -154,7 +154,7 @@ export type Work =
   | ({ readonly kind: "field-write"; readonly target: MemberAccess;
       readonly member: MemberSelection; readonly storage: TyId; readonly receiver: FieldReceiver } & FieldWrite)
   | (IndexWork & { readonly kind: "index-receiver" })
-  | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })
+  | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId; readonly source: Evaluated | null })
   | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
   | { readonly kind: "suspend"; readonly node: NodeHeader; readonly result: TyId; readonly input: TyId | null } &
     ({ readonly form: "await"; readonly route: MirAwaitRoute } | { readonly form: "yield" | "yield-empty" })

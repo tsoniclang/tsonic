@@ -38,6 +38,7 @@ export type TypePatternMatch = (check: TypeTerm, pattern: TypeTerm) => TypePatte
 export type LookupIndex = (
   deps: RulesDeps,
   input: IndexInput,
+  work: RuleWork,
 ) => Result<RuleOutcome<IndexDecision>>;
 
 export type ConstructLiteral = (

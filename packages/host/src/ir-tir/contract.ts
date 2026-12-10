@@ -3,7 +3,7 @@ import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, 
 import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberKey, PassingMode, Signature, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, NarrowedRefinement, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
-import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
+import type { ArrayIndexDecision, ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedClassQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
@@ -390,7 +390,7 @@ export type TypedIteration =
       readonly storage: TyId; readonly conversion: ConversionDecision }
   | { readonly role: "string"; readonly test: TypedOperation; readonly width: TypedOperation; readonly value: TypedOperation;
       readonly advance: TypedOperation; readonly storage: TyId; readonly conversion: ConversionDecision }
-  | { readonly role: "indexed"; readonly index: IndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
+  | { readonly role: "indexed"; readonly index: ArrayIndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
       readonly conversion: ConversionDecision };
 
 export interface TypedControlTransfer {

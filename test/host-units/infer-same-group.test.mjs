@@ -648,6 +648,7 @@ test("native index Rules use the solved key, reached access and carrier's own bo
   const fixed = add({ kind: "fixed-array", element, extent: { length: 4n, runtimeBase: "number" } });
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const context = { occurrence, origin: checked.origin, bindings };
+  const work = { typeWork: program.deps.typeWork, unit: { query: "solutionOf", key: group.id } };
   const value = type => ({ type, component: { kind: "body", value: occurrence }, category: { kind: "dynamic" },
     numeric: null, sum: null, nominal: null, pointer: null });
 
@@ -669,11 +670,11 @@ test("native index Rules use the solved key, reached access and carrier's own bo
       writeCheck: access === "read" ? null : program.nativeFacts.destinationCheck };
     const input = { constraint, contribution, evidence: [receiver, open, element].map(type => ({ value: value(type), error: null })),
       reads: [{ variable: 0, value: value(integral), error: null }], origin: checked.origin };
-    const solved = scheme.evaluate(input);
+    const solved = scheme.evaluate(input, work);
     assert.deepEqual(solved, { kind: "ok", diagnostics: [], value: {
       bounds: [], selectedCandidate: null, decision: { kind: "index", index: expected },
     } });
-    assert.deepEqual(program.deps.rules.index({ context, receiver: value(receiver), key: value(integral), access, result: element }).value,
+    assert.deepEqual(program.deps.rules.index({ context, receiver: value(receiver), key: value(integral), access, result: element }, work).value,
       { kind: "decided", decision: expected });
     assert.throws(() => scheme.evaluate({ ...input, reads: [] }), /final value of each declared read/);
     const authored = { ...constraint, result: output };
@@ -683,7 +684,7 @@ test("native index Rules use the solved key, reached access and carrier's own bo
     assert.deepEqual(producer.reads, [0]);
     assert.deepEqual(producer.bounds, [1]);
     const evaluated = scheme.evaluate({ ...input, constraint: authored, contribution: producer,
-      evidence: [receiver, open, output].map(type => ({ value: value(type), error: null })) });
+      evidence: [receiver, open, output].map(type => ({ value: value(type), error: null })) }, work);
     assert.equal(evaluated.kind, "ok");
     assert.deepEqual(evaluated.value.decision, { kind: "index", index: expected });
     const [produced] = evaluated.value.bounds;
@@ -696,8 +697,25 @@ test("native index Rules use the solved key, reached access and carrier's own bo
   for (const [receiver, key, access, result] of [
     [element, integral, "read", element], [array, element, "read", element],
     [frozen, integral, "write", element], [array, integral, "read", integral],
-  ]) assert.throws(() => program.deps.rules.index({ context, receiver: value(receiver), key: value(key), access, result }),
+  ]) assert.throws(() => program.deps.rules.index({ context, receiver: value(receiver), key: value(key), access, result }, work),
     error => error.cause.owner === "rules" && /not decided yet:/.test(error.message));
+  const required = { kind: "required", type: element, declaration: null };
+  const tuple = elements => add({ kind: "tuple", readonly: false, elements });
+  const literal = { kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false } };
+  const key = { ...value(integral), numeric: { kind: "literal", producer: occurrence, category: { kind: "known", category: "number" }, authored: literal } };
+  const tupleRules = wiring.rules.createRuleTable({ types: program.interner, typeExpansion: EXPANSION,
+    selectedNativeFacts: { ...program.nativeFacts, carrierHolding: [...program.nativeFacts.carrierHolding, { carrier: "tuple", holding: "in-place" }] } });
+  const lookup = (receiver, index, account = work, rules = tupleRules) => rules.index({ context, receiver: value(receiver), key: index, access: "read", result: element }, account);
+  const pair = tuple([required, required]);
+  assert.throws(() => lookup(pair, key, work, program.deps.rules), /without a selected inline product/);
+  assert.equal(lookup(pair, key).value.decision.ordinal, 1);
+  assert.throws(() => lookup(pair, { ...key, numeric: null }), /without an evaluated fixed ordinal/);
+  assert.throws(() => lookup(pair, { ...key, numeric: { ...key.numeric, producer: { ...occurrence, node: occurrence.node + 1 } } }), /without an evaluated fixed ordinal/);
+  assert.throws(() => lookup(tuple([{ ...required, kind: "rest" }, required]), key), /past a variable-length slot/);
+  const limited = { ...work, typeWork: fixture.types.createTypePublicationWork({ maximumWork: 9, maximumCreatedRecords: 1 }) };
+  const refused = lookup(pair, key, limited);
+  assert.equal(refused.kind, "refused");
+  assert.equal(lookup(pair, key, limited).diagnostics[0], refused.diagnostics[0]);
 });
 
 test("a supplied argument retains its outside inferred part and its actual use occurrence", () => {

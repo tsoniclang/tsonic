@@ -1,14 +1,16 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
+import type { BoundProducerId, OpenBoundaryId, OriginsId, PlaceId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
 import type { AppliedOriginsValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
-import type { BodyRoundDeps } from "./contract.js";
+import type { MirPlace } from "../../ir-mir/contract.js";
+import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { orderedRows } from "./source.js";
-import { bodyFrontier } from "./places.js";
+import { admitTupleProjection, bodyFrontier } from "./places.js";
+import type { StorageSlot } from "./places.js";
 import type { CompletionImage, ReadCallBoundary } from "./created-results.js";
 import type { CreatedReturn, CreatedCompletion } from "./created-results.js";
 import { admitCreatedCompletion } from "./created-results.js";
@@ -349,6 +351,45 @@ function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
 export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   const kind = classifyValue(deps, type);
   return kind === "string" ? "reference" : kind;
+}
+
+export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, projections: readonly MirPlace[],
+  held: Pick<ReadonlySet<PlaceId>, "has"> | null):
+  DataflowResult<{ readonly slots: Map<PlaceId, StorageSlot>; readonly includesAbsence: boolean }> {
+  const { account } = deps;
+  const { mir, tir } = input;
+  const start = chargeResultEntries(account, 2);
+  if (start !== null) return start;
+  const slots = new Map<PlaceId, StorageSlot>();
+  let includesAbsence = false;
+  for (let position = 0; position < projections.length; position += 1) {
+    const work = chargeWork(account, 3);
+    if (work !== null) return work;
+    const place = projections[position];
+    const base = place?.base;
+    if (place === undefined || base?.kind !== "place" || base.projection.kind !== "element" || base.tir.body !== tir.body
+      || base.place >= place.id || slots.has(place.id))
+      return bodyFrontier("A tuple projection retains its own occurrence and preceding typed parent.");
+    if (held?.has(place.id) === true) continue;
+    const parent = mir.places[base.place];
+    const binding = parent?.base.kind === "local" ? parent.base.local : slots.get(base.place);
+    const root = typeof binding === "number" ? binding : binding?.root;
+    if (parent?.id !== base.place || root === undefined)
+      return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
+    const slot = admitTupleProjection(deps, parent.storage, base.projection.index, place.storage);
+    if (slot !== null) return slot;
+    const storage = valueKind(deps, place.storage);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+    const kind = storage === "primitive-optional" || storage === "absence" ? "absence"
+      : storage === "primitive" || storage === "primitive-sum" || isOriginFreeProduct(storage) ? "scalar" : null;
+    if (kind === null) return bodyFrontier("A tuple slot containing references requires its selected value origins.");
+    const retain = chargeResultEntries(account, 2);
+    if (retain !== null) return retain;
+    slots.set(place.id, { kind, root });
+    includesAbsence ||= kind === "absence";
+  }
+  return { kind: "complete", value: { slots, includesAbsence } };
 }
 
 export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "string" | null {

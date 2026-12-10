@@ -5,7 +5,7 @@ import { scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
-  ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  ArrayIndexDecision, ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
   NominalViewRequest, StringIterationDecision,
 } from "../ir-infer/contract.js";
@@ -177,8 +177,9 @@ function bound(key: ContributionKey, variable: number, kind: VariableBound["kind
   return { contribution: key, variable, kind, value: value.value, error: value.error };
 }
 
-export function decideIndex(deps: RulesDeps, input: IndexInput): IndexDecision {
-  const selected = selectIndex(deps, input);
+export function decideIndex(deps: RulesDeps, input: IndexInput, work: RuleWork): IndexDecision | Extract<Result<never>, { readonly kind: "refused" }> {
+  const selected = selectIndex(deps, input, work);
+  if (!("carrier" in selected)) return selected;
   if (selectedIndexResult(selected) !== input.result)
     return notDecidedYet("an indexed view other than its selected array storage", input.context.origin);
   return selected;
@@ -189,14 +190,44 @@ function selectedIndexResult(index: IndexDecision): TyId {
   return result ?? callerDefect("a selected native index must reach its element storage", null);
 }
 
-function selectIndex(deps: RulesDeps, input: Omit<IndexInput, "result">): IndexDecision {
-  return selectIndexTypes(deps, input.receiver.type, input.key.type, input.access, input.context.origin);
-}
-
-function selectIndexTypes(deps: RulesDeps, receiverType: TyId, keyType: TyId, access: MemberTypeAccess, origin: Origin | null): IndexDecision {
+function selectIndex(deps: RulesDeps, input: Omit<IndexInput, "result">, work: RuleWork): IndexDecision | Extract<Result<never>, { readonly kind: "refused" }> {
+  const receiverType = input.receiver.type;
+  const keyType = input.key.type;
+  const { access, context: { origin } } = input;
   const receiver = readType(deps.types, receiverType);
+  if (receiver.kind === "tuple") {
+    const admission = admitTypePublicationStep(work.typeWork, 9, 1);
+    if (admission !== null) return refuseTypeConstruction(work.typeWork, admission, origin, work.unit);
+    if (nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, "tuple") !== "in-place")
+      return notDecidedYet("fixed tuple indexing without a selected inline product", origin);
+    const { numeric, component } = input.key;
+    if (numeric?.kind !== "literal" || component.kind !== "body" || numeric.producer.body !== component.value.body
+      || numeric.producer.node !== component.value.node || numeric.authored?.kind !== "number")
+      return notDecidedYet("a tuple index without an evaluated fixed ordinal", origin);
+    const { numerator, denominator } = numeric.authored.value;
+    if (denominator !== 1n || numerator < 0n || numerator >= BigInt(receiver.elements.length))
+      return notDecidedYet("a tuple index outside its fixed slots", origin);
+    const ordinal = Number(numerator);
+    for (let position = 0; position < ordinal; position++) {
+      const step = admitTypePublicationStep(work.typeWork);
+      if (step !== null) return refuseTypeConstruction(work.typeWork, step, origin, work.unit);
+      const prefix = receiver.elements[position];
+      if (prefix?.kind !== "required" && prefix?.kind !== "optional")
+        return notDecidedYet("a tuple index past a variable-length slot", origin);
+    }
+    const slot = receiver.elements[ordinal];
+    if (slot === undefined || (slot.kind !== "required" && slot.kind !== "optional") || (receiver.readonly && access !== "read"))
+      return notDecidedYet("a tuple index without selected fixed slot storage", origin);
+    return { carrier: "tuple", ordinal, receiver: receiverType, key: keyType,
+      read: access === "write" ? null : slot.type, write: access === "read" ? null : slot.type };
+  }
   if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
     return notDecidedYet("the selected indexing law of a non-array receiver", origin);
+  return selectArrayIndex(deps, receiver, receiverType, keyType, access, origin);
+}
+
+function selectArrayIndex(deps: RulesDeps, receiver: Extract<TypeTerm, { readonly kind: "array" | "fixed-array" }>,
+  receiverType: TyId, keyType: TyId, access: MemberTypeAccess, origin: Origin | null): ArrayIndexDecision {
   const key = readType(deps.types, keyType);
   if (key.kind !== "primitive" || !isNativeIntegerPrimitive(key.primitive))
     return notDecidedYet("an array index without a selected native integer", origin);
@@ -236,7 +267,7 @@ export function decideIndexedIteration(deps: RulesDeps, input: IterationInput, w
   if (cursor === undefined) return callerDefect("an indexed iteration must retain its actual native extent carrier", origin);
   const plan = admitTypePublicationStep(work.typeWork, 8, 5);
   if (plan !== null) return refuseTypeConstruction(work.typeWork, plan, origin, work.unit);
-  return ok({ index: selectIndexTypes(deps, receiver, cursor, "read", origin),
+  return ok({ index: selectArrayIndex(deps, carrier, receiver, cursor, "read", origin),
     advance: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: extent },
       operands: [cursor, cursor], result: cursor, execution: { kind: "pure" } } });
 }
@@ -297,7 +328,7 @@ export function indexScheme(deps: RulesDeps): IndexContributionScheme {
       return one({ node: constraint.occurrence, candidate: null, role: { kind: "index" } },
         [...reads].sort((left, right) => left - right), result === null ? [] : [result], reference);
     },
-    evaluate: ({ constraint, evidence, reads, origin, contribution }) => {
+    evaluate: ({ constraint, evidence, reads, origin, contribution }, work) => {
       const operands = positions(deps, evidence, [constraint.receiver, constraint.key, constraint.result], constraint.occurrence);
       const resolve = (value: InferenceValue | undefined): InferenceValue => {
         if (value === undefined) return callerDefect("an index requires both actual operand positions", origin);
@@ -316,7 +347,8 @@ export function indexScheme(deps: RulesDeps): IndexContributionScheme {
         constraint.occurrence, contribution.key, variable));
       const input = { context: { occurrence: contribution.key.node, bindings: constraint.bindings, origin },
         receiver: receiver.value, key: key.value, access: constraint.access };
-      const index = variable === null ? decideIndex(deps, { ...input, result: constraint.result }) : selectIndex(deps, input);
+      const index = variable === null ? decideIndex(deps, { ...input, result: constraint.result }, work) : selectIndex(deps, input, work);
+      if (!("carrier" in index)) return index;
       return ok({ bounds: variable === null ? [] : [bound(contribution.key, variable, "producer", {
         value: resultEvidence(deps, selectedIndexResult(index), constraint.occurrence, []), error: null,
       })], decision: { kind: "index", index }, selectedCandidate: null });

@@ -1,6 +1,6 @@
 import type { SyntaxPhaseCopy } from "../ir-hir/contract.js";
 import type { TyId } from "../ids/contract.js";
-import type { RuleOutcome, NativeCodeValueDecision, IndexDecision } from "../ir-infer/contract.js";
+import type { ArrayIndexDecision, RuleOutcome, NativeCodeValueDecision, IndexDecision } from "../ir-infer/contract.js";
 import type {
   DeclarationNameExpression, TargetAccess, TirClosureFormation, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
   TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
@@ -244,14 +244,25 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
     });
 }
 
+function prepareIndexDecision(scan: ProjectionInventory, value: ArrayIndexDecision): PreparedPhase<ArrayIndexDecision>;
+function prepareIndexDecision(scan: ProjectionInventory, value: IndexDecision): PreparedPhase<IndexDecision>;
 function prepareIndexDecision(scan: ProjectionInventory, value: IndexDecision): PreparedPhase<IndexDecision> {
-  return paidPhase(scan, 8, () => {
-    const { carrier, holding, failure, writeCheck } = value;
-    return withPlan(typePhase(scan, value.receiver), receiver =>
+  return paidPhase<IndexDecision>(scan, 6, () => {
+    const carrier = value.carrier;
+    const extra = carrier === "tuple" ? null : inventoryFields(scan, 2);
+    if (extra !== null) return { kind: "refused", stop: extra };
+    const prepare = (select: (receiver: TyId, key: TyId, read: TyId | null, write: TyId | null) => IndexDecision) =>
+      withPlan(typePhase(scan, value.receiver), receiver =>
       withPlan(typePhase(scan, value.key), key =>
         withPlan(optionalTypePhase(scan, value.read), read =>
-          withPlan(optionalTypePhase(scan, value.write), write => ({ kind: "copied", value: image =>
-            ({ carrier, holding, receiver: receiver(image), key: key(image), read: read(image), write: write(image), failure, writeCheck }) })))));
+          withPlan(optionalTypePhase(scan, value.write), (write): PreparedPhase<IndexDecision> => ({ kind: "copied", value: image =>
+            select(receiver(image), key(image), read(image), write(image)) })))));
+    if (carrier === "tuple") {
+      const ordinal = value.ordinal;
+      return prepare((receiver, key, read, write) => ({ carrier, ordinal, receiver, key, read, write }));
+    }
+    const { holding, failure, writeCheck } = value;
+    return prepare((receiver, key, read, write) => ({ carrier, holding, failure, writeCheck, receiver, key, read, write }));
   });
 }
 

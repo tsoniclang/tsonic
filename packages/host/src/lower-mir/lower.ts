@@ -13,7 +13,7 @@ import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
+import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
@@ -616,7 +616,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       if (!("index" in payload) || payload.role !== "value" || node.questionDotToken !== null)
         return notLoweredYet("an element read without its selected native index", node.origin);
       const storage = rawType(payload);
-      if (payload.index.read !== storage || payload.index.write !== null || payload.index.writeCheck !== null)
+      if (payload.index.read !== storage || payload.index.write !== null || (payload.index.carrier !== "tuple" && payload.index.writeCheck !== null))
         return callerDefect("an indexed read differs from its selected storage", node.origin);
       value(lowering, payload, node);
       return enterIndex(lowering, { kind: "index-receiver", node, decision: payload.index, storage, assignment: null });
@@ -866,7 +866,8 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
   if (target.kind === "ElementAccessExpression" && "index" in selected) {
     if (target.questionDotToken !== null) return notLoweredYet("an element assignment without its selected native index", target.origin);
     const { index } = selected;
-    if (index.write !== payload.storage || index.read !== (selected.access.kind === "write" ? null : read) || index.writeCheck === null)
+    if (index.write !== payload.storage || index.read !== (selected.access.kind === "write" ? null : read)
+      || (index.carrier !== "tuple" && index.writeCheck === null))
       return callerDefect("an index assignment differs from its actual selected access", target.origin);
     return enterIndex(lowering, { kind: "index-receiver", node: target, decision: index, storage: payload.storage, assignment: node });
   }
@@ -1195,22 +1196,22 @@ function emitPlaceCheck(lowering: Lowering, node: NodeHeader, place: PlaceId, se
 
 function enterIndex(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>): boolean {
   const { node, decision } = pending;
-  if (decision.holding === "in-place") {
+  if (decision.carrier === "tuple" || decision.holding === "in-place") {
     const receiver = transparentLocation(node.expression);
     if (receiver?.kind === "Identifier" && receiver.tsonic.role === "value" && receiver.tsonic.resolution.kind === "static") {
       const direct = directStaticValue(receiver);
       if (direct === null || direct.storage !== decision.receiver)
         return notLoweredYet("an in-place index without its actual static place", receiver.origin);
       const base = placeOfStatic(lowering.state, direct.definition, direct.storage, receiver.origin);
-      return base !== null && enterIndexKey(lowering, pending, base);
+      return base !== null && enterIndexKey(lowering, pending, base, null);
     }
   }
   lowering.work.push(pending, { kind: "expression", node: node.expression });
   return true;
 }
 
-function enterIndexKey(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>, base: PlaceId): boolean {
-  lowering.work.push({ ...pending, kind: "index-key", base }, { kind: "expression", node: pending.node.argumentExpression });
+function enterIndexKey(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>, base: PlaceId, source: Evaluated | null): boolean {
+  lowering.work.push({ ...pending, kind: "index-key", base, source }, { kind: "expression", node: pending.node.argumentExpression });
   return true;
 }
 
@@ -1219,28 +1220,45 @@ function indexReceiver(lowering: Lowering, pending: Extract<Work, { readonly kin
   const actual = popOperand(lowering, failure("an index completed without its evaluated receiver", node.origin));
   if (actual.storage !== decision.receiver) return callerDefect("an index receiver differs from its selected storage", node.origin);
   let base: PlaceId | null;
-  if (decision.holding === "by-reference") base = holdReceiver(lowering, actual);
+  if (decision.carrier !== "tuple" && decision.holding === "by-reference") base = holdReceiver(lowering, actual);
   else {
     if (actual.operand.kind !== "place") return callerDefect("an in-place index requires its actual storage", node.origin);
     const storage = lowering.state.places[actual.operand.place]?.base;
-    if (storage?.kind !== "local" && storage?.kind !== "static")
+    if (decision.carrier !== "tuple" && storage?.kind !== "local" && storage?.kind !== "static")
       return notLoweredYet("an in-place index with enclosing projected storage", node.origin);
     base = actual.operand.place;
   }
-  return base !== null && enterIndexKey(lowering, pending, base);
+  return base !== null && enterIndexKey(lowering, pending, base, actual);
 }
 
-function indexKey(lowering: Lowering, { node, decision, assignment, storage, base }: Extract<Work, { readonly kind: "index-key" }>): boolean {
+function indexKey(lowering: Lowering, { node, decision, assignment, storage, base, source }: Extract<Work, { readonly kind: "index-key" }>): boolean {
   const { body, state } = lowering;
   const actual = popOperand(lowering, failure("an index completed without its evaluated key", node.origin));
   if (actual.storage !== decision.key) return callerDefect("an index key differs from its selected operand", node.origin);
+  const site = siteOf(body, node);
+  if (decision.carrier === "tuple") {
+    const place = tupleElementPlace(lowering, base, decision.ordinal, storage, site);
+    if (place === null) return false;
+    const root = source != null && source.kind !== "plain" ? source.root : base;
+    const backing = state.places[root]?.base;
+    const local = source?.kind === "shared-field" || backing?.kind !== "local" ? null : backing.local;
+    if (assignment === null) {
+      const payload = { pendingRead: true, operand: { kind: "place", place } satisfies MirOperand, storage, site };
+      pushOperand(lowering, local === null ? { ...payload, kind: "shared-field", root } : { ...payload, kind: "local-read", root, local });
+      return true;
+    }
+    const payload = assignment.tsonic;
+    if (payload.role !== "assignment" || payload.calculation?.kind === "deferred")
+      return callerDefect("a tuple slot store has no actual selected assignment", assignment.origin);
+    return scheduleAssignment(lowering, assignment, node, place, local, payload, decision.read ?? storage,
+      payload.calculation?.decision ?? null, payload.selection !== null, null, root);
+  }
   let operand: MirOperand = actual.operand;
   if (operand.kind === "place") {
     const held = holdReceiver(lowering, actual);
     if (held === null) return false;
     operand = { kind: "place", place: held };
   }
-  const site = siteOf(body, node);
   const place = newPlace(state, { kind: "checked", place: base, projection: { kind: "index", operand }, tir: site.tir }, storage, node.origin);
   if (place === null) return false;
   if (assignment === null) {
