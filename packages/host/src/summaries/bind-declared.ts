@@ -19,6 +19,11 @@ function validOrdinal(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0);
 }
 
+function declaredSlot(input: DeclaredSummaryInput, physical: boolean): boolean {
+  const { endpoint } = input.execution.request;
+  return endpoint === "api-signature" || physical && endpoint === "api-body" && input.kind === "unknown";
+}
+
 function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, input: DeclaredSummaryInput): DataflowStop | null {
   const start = chargeWork(account, 4);
   if (start !== null) return start;
@@ -62,19 +67,18 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
       throw new TypeError("A declared iterator method uses its applied zero-operand entry.");
     return null;
   }
-  if (transport.kind === "bound-method" || transport.kind === "open-method") {
+  if (transport.kind === "bound-method") {
     const read = chargeWork(account, 3);
     if (read !== null) return read;
     const bindings = input.execution.request.bindings;
     if (signature.kind !== "call" || signature.receiver !== null
-      || (transport.kind === "open-method" ? input.execution.request.endpoint !== "api-body" || input.kind !== "unknown"
-        : input.execution.request.endpoint !== "api-signature")
+      || !declaredSlot(input, true)
       || bindings.kind !== "instantiated" || bindings.bindings.selfBindings.length !== 1 || bindings.bindings.selfBindings[0]?.kind !== "bound")
       throw new TypeError("A bound method requires its actual declared endpoint and lexical receiver.");
   }
   if (transport.kind === "getter" || transport.kind === "setter") {
     const role = transport.kind;
-    if (signature.kind !== "call" || input.execution.request.endpoint !== "api-signature"
+    if (signature.kind !== "call" || !declaredSlot(input, transport.receiver === "physical")
       || transport.receiver === "static" && signature.receiver !== null
       || provided !== (role === "getter" ? 0 : 1) || signature.parameters.length !== provided)
       throw new TypeError("A declared accessor uses its exact selected role and provided arity");

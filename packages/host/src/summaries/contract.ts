@@ -21,7 +21,7 @@ export interface SummaryLimits {
 }
 
 export type DeclaredParameterTransport =
-  | { readonly kind: "ordinary" | "bound-method" | "open-method"; readonly parameters: readonly ParameterMapping[] }
+  | { readonly kind: "ordinary" | "bound-method"; readonly parameters: readonly ParameterMapping[] }
   | { readonly kind: "iterator"; readonly application: AppliedIteratorCall }
   | { readonly kind: "getter"; readonly receiver: "static" | "physical" }
   | { readonly kind: "setter"; readonly receiver: "static" | "physical" };
@@ -64,7 +64,7 @@ export interface DependencyDeps {
     readonly onResult: (position: number, decision: IteratorReadDecision) => DataflowResult<{ readonly role: IteratorReadRole; readonly target: SummaryKey } | null>;
   }>;
   readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>, role: "getter" | "setter",
-    application: TirAccessorApplication) => DataflowResult<SummaryKey>;
+    application: TirAccessorApplication, formalClassOf: (local: LocalRef) => ReachedClass | null) => DataflowResult<SummaryKey>;
   readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication,
     formalClassOf: (local: LocalRef) => ReachedClass | null) =>
     DataflowResult<SummaryKey>;

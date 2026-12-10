@@ -265,11 +265,12 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
   const reached = virtual?.target;
-  if (receiverRole !== null && virtual === null || reached?.kind === "declared" && callee.kind !== "iterator" && callee.kind !== "virtual")
+  if (receiverRole !== null && virtual === null || reached?.kind === "declared"
+    && callee.kind !== "iterator" && callee.kind !== "virtual" && callee.kind !== "accessor")
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
-    : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint
+    : callee.kind === "accessor" && (callee.endpoint.role === "api-signature" || reached?.kind === "declared") ? callee.endpoint
     : callee.kind === "virtual" && reached?.kind === "declared" ? callee.slot.decision.api : null;
   const instance = declaredEndpoint === null && callee.kind !== "indirect" && reached?.kind !== "declared"
     ? reached?.execution.instance ?? callInstance(operation) : null;
@@ -277,11 +278,11 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    declared = callee.kind === "virtual" && reached?.kind === "declared" ? reached : deps.declaredAt(operation.tir, callee.kind === "accessor" ? callee.role : "call");
+    declared = reached?.kind === "declared" ? reached : deps.declaredAt(operation.tir, callee.kind === "accessor" ? callee.role : "call");
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
     if (declared === null || declaredEndpoint.role !== "api-signature"
-      && !(callee.kind === "virtual" && declaredEndpoint.role === "api-body" && declaredEndpoint.body !== null)
+      && !(reached?.kind === "declared" && declaredEndpoint.role === "api-body" && declaredEndpoint.body !== null)
       || declared.execution.request.endpoint !== declaredEndpoint.role
       || declared.execution.request.definition !== declaredEndpoint.declaration)
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");

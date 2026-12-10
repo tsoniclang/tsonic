@@ -7,8 +7,8 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import { checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedMemberKeyOf } from "../ir-hir/index.js";
+import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+import { checkedClassBaseSourceOf, checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
@@ -340,20 +340,32 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
     throw new TypeError("decls: an accessor needs its actual single API endpoint");
   const bindingWork = admit(2);
   if (bindingWork !== null) return stopped(bindingWork);
-  const receiverType = selection.receiver;
-  const carrier = readType(deps.types, receiverType);
+  let receiverType = selection.receiver;
+  let carrier = readType(deps.types, receiverType);
+  const declaring = declaration.tsonic.parent;
+  if (declaring !== null && (carrier.kind === "declared" && carrier.definition !== declaring
+    || carrier.kind === "self" && carrier.owner !== declaring)) {
+    const applied = inheritedPropertyInstance(input, receiverType, declaring, unit, admit, stopped, (instance, term) => {
+      carrier = term;
+      return instance;
+    });
+    if (applied.kind === "refused") return applied;
+    if (typeof applied.value !== "number") return ready(applied.value);
+    receiverType = applied.value;
+  }
   if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self")
     throw new TypeError("decls: an accessor needs its actual nominal receiver application");
   const bound = descriptionBindings(deps, receiverType, carrier, unit);
   if (bound.kind === "refused") return bound;
-  return bindNominalEndpoint(input, endpoint, declaration.parent, declaration.tsonic.parent, receiverType, bound.value, "accessor",
+  return bindNominalEndpoint(input, endpoint, declaration.parent, declaring, receiverType, bound.value, "accessor",
     admit, stopped, (request, qualifiedUnit) =>
       ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
-function inheritedPropertyInstance<Marker>(input: AccessorQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
-  unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>):
-  Result<Extract<TypeTerm, { kind: "declared" }> | { kind: "protected"; marker: Marker }> {
+function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
+  unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>,
+  select: (instance: TyId, term: Extract<DeclaredType, { kind: "declared" }>) => Value):
+  Result<Value | { kind: "protected"; marker: Marker }> {
   const deps = input.declarations;
   const setup = admit(1, 3);
   if (setup !== null) return stopped(setup);
@@ -366,12 +378,13 @@ function inheritedPropertyInstance<Marker>(input: AccessorQualificationDeps<Mark
     const applied = pending[offset];
     if (applied === undefined || seen.has(applied)) continue;
     const type = readType(deps.types, applied);
-    if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null) continue;
-    const lookup = admit(2 + type.definition.length, 1);
+    if (type.kind !== "self" && (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)) continue;
+    const definition = type.kind === "self" ? type.owner : type.definition;
+    const lookup = admit(2 + definition.length, 1);
     if (lookup !== null) return stopped(lookup);
     seen.add(applied);
-    if (type.definition === declaring) return ready(type);
-    const marker = input.protectionOf(type.definition);
+    if (type.kind === "declared" && definition === declaring) return ready(select(applied, type));
+    const marker = input.protectionOf(definition);
     if (marker !== null) {
       if (denied === null) {
         const keep = admit(1, 1);
@@ -380,33 +393,47 @@ function inheritedPropertyInstance<Marker>(input: AccessorQualificationDeps<Mark
       }
       continue;
     }
-    const source = input.declarationSourceOf(type.definition);
+    const source = input.declarationSourceOf(definition);
     const owner = source === null ? null : input.nodeOf(source);
-    if (owner?.kind !== "InterfaceDeclaration" || owner.tsonic.definition !== type.definition
-      || owner.tsonic.parameters.length !== type.arguments.length) continue;
-    const retain = admit(1, 5);
-    if (retain !== null) return stopped(retain);
-    const lexical = classReceiverBindings(deps, receiver, type, index => owner.tsonic.parameters[index]?.declaration, owner.origin, unit);
-    if (lexical.kind === "refused") return lexical;
-    const issues = checkedInterfaceHeritageSourcesOf<Extract<Result<never>, { kind: "refused" }> | TypePublicationStop>(owner, {
-      admit, invalid: () => { throw new TypeError("decls: inherited access requires the checked interface's extends operands"); },
-      visit(_clause, operand) {
-        const phase = operand.tsonic;
-        if (phase.role !== "heritage" || phase.type.kind !== "available") return null;
-        const copy = admit(2, 2);
-        if (copy !== null) return copy;
-        const base = finishTypeTransform(deps, substitute(deps.types, [phase.type.value], lexical.value, deps.typeExpansion, deps.typeWork), operand.origin, unit);
-        if (base.kind === "refused") return base;
-        const parent = base.value[0];
-        if (parent === undefined) throw new TypeError("decls: an applied interface base requires its selected instance");
-        pending.push(parent);
-        return null;
-      },
-    });
+    if (owner?.kind !== "InterfaceDeclaration" && owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression"
+      || owner.tsonic.definition !== definition) continue;
+    let bindings: BindingVector;
+    if (type.kind === "self") {
+      const lexical = descriptionBindings(deps, applied, type, unit);
+      if (lexical.kind === "refused") return lexical;
+      bindings = lexical.value.bindings;
+    } else {
+      if (owner.tsonic.parameters.length !== type.arguments.length) continue;
+      const retain = admit(1, 5);
+      if (retain !== null) return stopped(retain);
+      const lexical = classReceiverBindings(deps, owner.kind === "InterfaceDeclaration" ? receiver : applied, type,
+        index => owner.tsonic.parameters[index]?.declaration, owner.origin, unit);
+      if (lexical.kind === "refused") return lexical;
+      bindings = lexical.value;
+    }
+    type Issue = Extract<Result<never>, { kind: "refused" }> | TypePublicationStop;
+    const visit = (operand: ExpressionWithTypeArguments<CheckedPhase>): Issue | null => {
+      const phase = operand.tsonic;
+      if (phase.role !== "heritage" || phase.type.kind !== "available") return null;
+      const copy = admit(2, 2);
+      if (copy !== null) return copy;
+      const base = finishTypeTransform(deps, substitute(deps.types, [phase.type.value], bindings, deps.typeExpansion, deps.typeWork), operand.origin, unit);
+      if (base.kind === "refused") return base;
+      const parent = base.value[0];
+      if (parent === undefined) throw new TypeError("decls: an applied base requires its selected instance");
+      pending.push(parent);
+      return null;
+    };
+    const invalid = (): never => { throw new TypeError("decls: inherited access requires the checked declaring chain's extends operands"); };
+    const issues = owner.kind === "InterfaceDeclaration"
+      ? checkedInterfaceHeritageSourcesOf<Issue>(owner, { admit, invalid, visit: (_clause, operand) => visit(operand) })
+      : checkedClassBaseSourceOf<Issue | null, TypePublicationStop>(owner, {
+        admit, invalid, check: () => null, root: () => null, base: (_clause, operand) => visit(operand),
+      });
     if (issues !== null) return issues.kind === "refused" ? issues : stopped(issues);
   }
   if (denied !== null) return ready(denied);
-  throw new TypeError("decls: the selected property is not declared by the receiver or its applied base interfaces");
+  throw new TypeError("decls: the selected property is not declared by the receiver or its applied bases");
 }
 
 function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
@@ -441,7 +468,7 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
     const { node } = property;
     let declaring = carrier;
     if (node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
-      const found = inheritedPropertyInstance(input, selection.receiver, node.tsonic.parent, unit, admit, stopped);
+      const found = inheritedPropertyInstance(input, selection.receiver, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
       if (found.kind === "refused") return found;
       if (found.value.kind === "protected") return ready(found.value);
       declaring = found.value;

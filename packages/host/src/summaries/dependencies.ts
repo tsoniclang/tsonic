@@ -2,13 +2,13 @@ import type { DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { BodyId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { CallExpression } from "../ir-hir/contract.js";
+import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { isCalleeWrapper } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, dependencyReasonData, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
 import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
-import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirIndirectApplication, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirAccessorApplication, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirIndirectApplication, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
 import type { BodyEntrySelection, Execution, ReachedClass, ReachedInput } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
@@ -33,9 +33,11 @@ interface FormalRead {
   exposed: boolean;
 }
 
-type PendingFormalDispatch = { readonly at: NodeRef; readonly call: CallExpression<TypedPhase> } & (
-  | { readonly kind: "class"; readonly application: TirVirtualApplication }
-  | { readonly kind: "code"; readonly application: TirIndirectApplication; readonly local: LocalRef }
+type PendingFormalDispatch = { readonly at: NodeRef } & (
+  | { readonly kind: "class"; readonly call: CallExpression<TypedPhase>; readonly application: TirVirtualApplication }
+  | { readonly kind: "code"; readonly call: CallExpression<TypedPhase>; readonly application: TirIndirectApplication; readonly local: LocalRef }
+  | { readonly kind: "accessor"; readonly node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+    readonly role: "getter" | "setter"; readonly application: TirAccessorApplication }
 );
 
 const noFormalClass = (): null => null;
@@ -350,7 +352,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           if (lookup !== null) return lookup;
           const application = member[role];
           if (application === null) throw new TypeError("A reached accessor needs its actual selected role.");
-          const target = deps.accessorAt(at, node, role, application);
+          if (formalReads !== null && member.decision[role]?.role === "api-body") {
+            const keep = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
+            if (keep !== null) return keep;
+            (pendingFormals ??= []).push({ kind: "accessor", at, node, role, application });
+            (formalOperands ??= new Set()).add(node.expression.id);
+            return null;
+          }
+          const target = deps.accessorAt(at, node, role, application, noFormalClass);
           return target.kind === "complete" ? add(at, role, target.value) : target;
         };
         const read = value.role === "value" || value.access.kind === "read-write";
@@ -525,25 +534,27 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       const row = local.body === input.tir.body ? formalReads?.get(local.local) : undefined;
       return row === undefined || row.exposed ? null : row.input;
     };
+    const formalClassOf = (local: LocalRef) => {
+      const actual = stable(local);
+      return actual?.kind === "class" ? actual.reached : null;
+    };
     for (let index = 0; index < pending.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const row = pending[index];
       if (row === undefined) throw new TypeError("Pending contextual dispatch slots are dense.");
-      const { at, call } = row;
+      const { at } = row;
       let ready;
-      if (row.kind === "class") ready = deps.virtualAt(at, call, row.application, local => {
-        const actual = stable(local);
-        return actual?.kind === "class" ? actual.reached : null;
-      });
+      if (row.kind === "class") ready = deps.virtualAt(at, row.call, row.application, formalClassOf);
+      else if (row.kind === "accessor") ready = deps.accessorAt(at, row.node, row.role, row.application, formalClassOf);
       else {
         const actual = stable(row.local);
         if (actual?.kind !== "code") continue;
-        ready = deps.codeAt(at, call, row.application, actual.reached);
+        ready = deps.codeAt(at, row.call, row.application, actual.reached);
       }
       if (ready.kind !== "complete") return ready;
       if (ready.value === null) throw new TypeError("A contextual call retains its admitted entry.");
-      const added = add(at, row.kind === "class" ? "dispatch" : "code", ready.value);
+      const added = add(at, row.kind === "accessor" ? row.role : row.kind === "class" ? "dispatch" : "code", ready.value);
       if (added !== null) return added;
     }
     return null;

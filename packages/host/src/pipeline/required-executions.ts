@@ -301,7 +301,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const previousPlacement = declaredPlacements?.get(placementKey);
     if (previousPlacement !== undefined && (previousPlacement.signature !== actual || previousPlacement.body !== body))
       return fail("A declared request retains one actual completed signature.");
-    const guarantee = kind === "open-method" ? null : source.nativeGuaranteeOf(request.definition);
+    const guarantee = body === null ? source.nativeGuaranteeOf(request.definition) : null;
     if (guarantee !== null && (checked === null || checked.core.provider.kind !== "available"
       || checked.core.provider.value !== guarantee.declaration))
       return fail("A selected native guarantee borrows its actual checked canonical declaration.");
@@ -733,7 +733,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         : { instance, provided };
       return recordDispatch(at, role, { kind: "body", execution }, signature);
     };
-    const accessorAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["accessorAt"] = (at, node, role, application) => {
+    const accessorAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["accessorAt"] = (at, node, role, application, formalClassOf) => {
       const absent = () => fail("A selected accessor requires its actual complete qualified role and endpoint.");
       const reached = chargeWork(account, 1 + at.body.length);
       if (reached !== null) return reached;
@@ -820,8 +820,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const result = resolveAccessorDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,
         receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
         memberInventory: node => memberSelection(current, body, node)?.inventory ?? null },
-      operation.execution, body, at, node, original, role, typed.selection.decision.decision.key, proof, ready.inventory);
+      operation.execution, body, at, node, original, role, typed.selection.decision.decision.key, proof, ready.inventory, formalClassOf);
       if (result.kind !== "complete") return result;
+      if ("request" in result.value) {
+        const slot = result.value;
+        const target = retainDeclared(slot.request, provided, slot.signature, slot.site, slot.scope, slot.checked, role, "physical", endpoint.body);
+        return target === null ? accountFailure(account) ?? absent() : recordDispatch(at, role, target, slot.signature);
+      }
       const { instance, signature: implementation, reachedClass } = result.value;
       return reachedDispatch(at, role, instance, provided, implementation, reachedClass, null);
     };
@@ -891,7 +896,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if ("kind" in provided) return provided;
         if ("request" in selected) {
           const target = retainDeclared(selected.request, provided.count, signature, selected.site, selected.scope, selected.checked,
-            decision.api.body === null ? "bound-method" : "open-method", decision.parameters, decision.api.body);
+            "bound-method", decision.parameters, decision.api.body);
           return target === null ? accountFailure(account) ?? fail("An incoming receiver requires its actual declared method.")
             : recordDispatch(at, "method", target, signature);
         }

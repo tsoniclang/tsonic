@@ -64,7 +64,8 @@ export function retainDispatch(account: DataflowAccount, index: DispatchIndex | 
   if (stop !== null) return stop;
   const site = chargeWork(account, at.body.length);
   if (site !== null) return site;
-  if (dependent.instance.body !== at.body || target.kind !== "body" && (role === "getter" || role === "setter" || role === "code"))
+  if (dependent.instance.body !== at.body || target.kind !== "body" && (role === "code"
+    || (role === "getter" || role === "setter") && target.execution.request.endpoint !== "api-body"))
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch retains its actual caller occurrence." });
   const key = executionKey(dependent);
   const prior = index?.get(key);
@@ -159,13 +160,15 @@ export interface ReachedDispatch {
   readonly reachedClass?: ReachedClass;
 }
 
-type VirtualDispatch = (ReachedDispatch | {
+type SlotDispatch = ReachedDispatch | {
   readonly request: SignatureRequest;
   readonly signature: Signature;
   readonly scope: BindingScope;
   readonly site: SourceNodeRef;
   readonly checked: HirCoreCarrier;
-}) & {
+};
+
+type VirtualDispatch = SlotDispatch & {
   readonly authored: HirApplication;
   readonly decision: ApplicationDecision;
 };
@@ -367,19 +370,58 @@ function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: Clas
     endpoint: implementation.endpoint, placement: { request: placed, signature: signature.value }, scope } } };
 }
 
-function openMethodSlot(account: DataflowAccount, slot: MemberInventory["members"][number],
-  endpoint: HirCallableEndpoint, crossed: () => never, unproved: () => DataflowStop): DataflowStop | null {
-  if (slot.kind !== "method" || slot.optional) return unproved();
-  for (let position = 0; position < slot.readOrigins.length; position += 1) {
+function openMemberSlot(account: DataflowAccount, slot: MemberInventory["members"][number],
+  endpoint: HirCallableEndpoint, role: ClassDispatchRole, crossed: () => never, unproved: () => DataflowStop): DataflowStop | null {
+  if (slot.kind !== (role === "method" ? "method" : "accessor") || slot.optional) return unproved();
+  const origins = role === "setter" ? slot.writeOrigins : slot.readOrigins;
+  for (let position = 0; position < origins.length; position += 1) {
     const paid = chargeWork(account, 1);
     if (paid !== null) return paid;
-    const origin = slot.readOrigins[position];
+    const origin = origins[position];
     if (origin?.kind !== "declared") continue;
     const names = chargeWork(account, origin.declaration.length + endpoint.declaration.length);
     if (names !== null) return names;
     if (origin.declaration === endpoint.declaration) return null;
   }
   return crossed();
+}
+
+type CheckedClass = ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>;
+type ReceiverContext = ReachedClass | LocalRef | undefined;
+
+function withClassSlotOwner<Value>(deps: DispatchDeps, body: TirBody, instance: TyId, klass: CheckedClass, contextual: ReceiverContext,
+  declaringOwner: DefId, implementationBindings: BindingVector, fail: (message: string) => never, unproved: () => DataflowStop,
+  finish: (declaringClass: CheckedClass, declaringInstance: TyId, reachedClass: ReceiverContext) => DataflowResult<Value>): DataflowResult<Value> {
+  const { account, source, sources } = deps;
+  const owner = klass.tsonic.definition;
+  if (declaringOwner === owner) return finish(klass, instance, contextual);
+  const read = (work = 1) => chargeWork(account, work);
+  const lexical = read(4 + declaringOwner.length);
+  if (lexical !== null) return lexical;
+  const applied = implementationBindings.selfBindings;
+  const self = applied[0];
+  if (applied.length !== 1 || self?.kind !== "bound" || self.owner !== declaringOwner) return unproved();
+  const bound = readType(source.types, self.type);
+  if (bound.kind !== "declared" || bound.facet !== "instance" || bound.definition !== declaringOwner || bound.extent !== null)
+    return unproved();
+  const declaration = sources.declarationSourceOf(declaringOwner);
+  const parent = declaration === null ? null : sources.nodeOf(declaration);
+  if (parent?.kind !== "ClassDeclaration" && parent?.kind !== "ClassExpression" || parent.tsonic.definition !== declaringOwner)
+    return unproved();
+  if (contextual === undefined) {
+    const physical = read(2 + owner.length) ?? chargeResultEntries(account, 2);
+    if (physical !== null) return physical;
+    const actual = readType(source.types, instance);
+    if (actual.kind !== "declared" || actual.facet !== "instance" || actual.definition !== owner || actual.extent !== null)
+      return unproved();
+    const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
+      ?? fail("A reached class scope must belong to its actual qualified declaration.");
+    const bindings = prepareClassBindings(body.lexicalBindings, scopeOf,
+      (work, records = 0) => read(work) ?? (records === 0 ? null : chargeResultEntries(account, records)), fail)(instance, owner, actual.arguments);
+    if ("kind" in bindings) return bindings;
+    contextual = { type: instance, bindings };
+  }
+  return finish(parent, self.type, contextual);
 }
 
 export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution, body: TirBody, at: NodeRef, call: CallExpression<TypedPhase>,
@@ -539,7 +581,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
         selectedSelf = applied.value.selfBindings.at(-1);
         if (selectedSelf?.kind !== "bound" || selectedSelf.owner !== owner || selectedSelf.type !== self.type) return unproved();
       }
-      const open = openMethodSlot(account, slot, endpoint, crossed, unproved);
+      const open = openMemberSlot(account, slot, endpoint, "method", crossed, unproved);
       if (open !== null) return open;
       const keep = chargeResultEntries(account, 1);
       return keep ?? { kind: "complete", value: { request, signature, scope, site: methodSource, checked: method.tsonic, authored, decision } };
@@ -555,7 +597,6 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
   return withClassDispatchReceiver<VirtualDispatch, LocalRef>(deps, execution, body, carrier, receiver, typedReceiver,
     local => formalClassOf(local) ?? local, crossed, unproved,
     (instance, klass, contextual) => {
-      const owner = klass.tsonic.definition;
       const slotRead = read(2);
       if (slotRead !== null) return slotRead;
       const { api, advertised } = decision;
@@ -641,99 +682,70 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       const declaringOwner = checkedMethod.parent;
       if (checkedMethod.definition !== api.declaration || declaringOwner === null
         || implementation?.owner !== api.declaration || implementation.root !== method.body) return unproved();
-      let declaringInstance = instance;
-      let reachedClass = contextual;
-      let declaringClass: typeof klass = klass;
-      if (declaringOwner !== owner) {
-        const lexical = read(4 + declaringOwner.length);
-        if (lexical !== null) return lexical;
-        const applied = implementationBindings.selfBindings;
-        const self = applied[0];
-        if (applied.length !== 1 || self?.kind !== "bound" || self.owner !== declaringOwner) return unproved();
-        const bound = readType(source.types, self.type);
-        if (bound.kind !== "declared" || bound.facet !== "instance" || bound.definition !== declaringOwner || bound.extent !== null)
-          return unproved();
-        declaringInstance = self.type;
-        const declaration = sources.declarationSourceOf(declaringOwner);
-        const parent = declaration === null ? null : sources.nodeOf(declaration);
-        if (parent?.kind !== "ClassDeclaration" && parent?.kind !== "ClassExpression" || parent.tsonic.definition !== declaringOwner)
-          return unproved();
-        declaringClass = parent;
-        if (reachedClass === undefined) {
-          const physical = read(2 + owner.length) ?? chargeResultEntries(account, 2);
-          if (physical !== null) return physical;
-          const actual = readType(source.types, instance);
-          if (actual.kind !== "declared" || actual.facet !== "instance" || actual.definition !== owner || actual.extent !== null)
-            return unproved();
-          const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
-            ?? fail("A reached class scope must belong to its actual qualified declaration.");
-          const bindings = prepareClassBindings(body.lexicalBindings, scopeOf,
-            (work, records = 0) => read(work) ?? (records === 0 ? null : chargeResultEntries(account, records)), fail)(instance, owner, actual.arguments);
-          if ("kind" in bindings) return bindings;
-          reachedClass = { type: instance, bindings };
-        }
-      }
-      if (method.parent !== declaringClass.id || method.origin.module !== declaringClass.origin.module) return unproved();
-      let ordinal = 0;
-      let endpoint: HirCallableEndpoint | null = null;
-      const endpoints = checkedMethod.signatures;
-      for (let index = 0; index < endpoints.length; index += 1) {
-        const paid = read();
-        if (paid !== null) return paid;
-        const entry = endpoints[index];
-        if (entry === undefined) return fail("The checked method endpoint inventory must be dense.");
-        if (entry.role !== api.role) continue;
-        const identity = read(entry.declaration.length + (entry.body?.length ?? 0));
-        if (identity !== null) return identity;
-        if (sameEndpoint(entry, api)) { endpoint = entry; break; }
-        ordinal += 1;
-      }
-      if (endpoint === null) return crossed();
-      const inventoryRead = read(1 + caller.length) ?? admitArtifactIdentity(body.bindings, account);
-      if (inventoryRead !== null) return inventoryRead;
-      const inventory = deps.memberInventory(access.id);
-      if (inventory?.receiver !== instance || inventory.completeness.kind !== "complete")
-        return fail("A virtual call requires its actual ready member inventory.");
-      const members = inventory.members;
-      let memberIndex = 0;
-      for (; memberIndex < members.length; memberIndex += 1) {
-        const paid = read();
-        if (paid !== null) return paid;
-        const row = members[memberIndex];
-        if (row === undefined) return fail("Ready method inventory rows must be dense.");
-        let stopped: DataflowStop | null = null;
-        const order = compareAdmittedMemberKeys(member.key, row.key, work => (stopped ??= read(work)) === null);
-        if (stopped !== null) return stopped;
-        if (order === 0) break;
-      }
-      if (memberIndex === members.length) return crossed();
-      const slotReserve = read(2) ?? chargeResultEntries(account, 6);
-      if (slotReserve !== null) return slotReserve;
-      const request: SignatureRequest = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal,
-        bindings: { kind: "instantiated", bindings: implementationBindings } };
-      const placementRead = admitArtifactIdentity(request.bindings, account) ?? read(request.definition.length);
-      if (placementRead !== null) return placementRead;
-      const signature = deps.readDeclared(request);
-      const scope = source.descriptions.get(request.definition)?.generics;
-      if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
-        return fail("A virtual call requires its actual completed placed method signature.");
-      if (nativePlacement !== null && (nativePlacement.request?.ordinal !== ordinal || nativePlacement.signature !== signature)) return unproved();
-      if (reachedClass !== undefined && "local" in reachedClass) {
-        const incoming = reachedClass;
-        const incomingRead = read(3 + incoming.body.length);
-        if (incomingRead !== null) return incomingRead;
-        if (incoming.body !== body.body || body.locals[incoming.local]?.role !== "parameter" || methodRef === null) return unproved();
-        const offered = members[memberIndex];
-        if (offered === undefined) return crossed();
-        const open = openMethodSlot(account, offered, endpoint, crossed, unproved);
-        return open ?? { kind: "complete", value: { request, signature, scope, site: methodRef, checked: checkedMethod, authored, decision } };
-      }
-      const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance, endpoint,
-        placement: { request, signature }, scope };
-      return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
-        slot, "method", "class", reachedClass, fail, unproved, (instance, signature, reachedClass) =>
-          { return { kind: "complete", value: reachedClass === undefined ? { instance, signature, authored, decision }
-            : { instance, signature, authored, decision, reachedClass } }; });
+      return withClassSlotOwner<VirtualDispatch>(deps, body, instance, klass, contextual, declaringOwner, implementationBindings, fail, unproved,
+        (declaringClass, declaringInstance, reachedClass) => {
+          if (method.parent !== declaringClass.id || method.origin.module !== declaringClass.origin.module) return unproved();
+          let ordinal = 0;
+          let endpoint: HirCallableEndpoint | null = null;
+          const endpoints = checkedMethod.signatures;
+          for (let index = 0; index < endpoints.length; index += 1) {
+            const paid = read();
+            if (paid !== null) return paid;
+            const entry = endpoints[index];
+            if (entry === undefined) return fail("The checked method endpoint inventory must be dense.");
+            if (entry.role !== api.role) continue;
+            const identity = read(entry.declaration.length + (entry.body?.length ?? 0));
+            if (identity !== null) return identity;
+            if (sameEndpoint(entry, api)) { endpoint = entry; break; }
+            ordinal += 1;
+          }
+          if (endpoint === null) return crossed();
+          const inventoryRead = read(1 + caller.length) ?? admitArtifactIdentity(body.bindings, account);
+          if (inventoryRead !== null) return inventoryRead;
+          const inventory = deps.memberInventory(access.id);
+          if (inventory?.receiver !== instance || inventory.completeness.kind !== "complete")
+            return fail("A virtual call requires its actual ready member inventory.");
+          const members = inventory.members;
+          let memberIndex = 0;
+          for (; memberIndex < members.length; memberIndex += 1) {
+            const paid = read();
+            if (paid !== null) return paid;
+            const row = members[memberIndex];
+            if (row === undefined) return fail("Ready method inventory rows must be dense.");
+            let stopped: DataflowStop | null = null;
+            const order = compareAdmittedMemberKeys(member.key, row.key, work => (stopped ??= read(work)) === null);
+            if (stopped !== null) return stopped;
+            if (order === 0) break;
+          }
+          if (memberIndex === members.length) return crossed();
+          const slotReserve = read(2) ?? chargeResultEntries(account, 6);
+          if (slotReserve !== null) return slotReserve;
+          const request: SignatureRequest = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal,
+            bindings: { kind: "instantiated", bindings: implementationBindings } };
+          const placementRead = admitArtifactIdentity(request.bindings, account) ?? read(request.definition.length);
+          if (placementRead !== null) return placementRead;
+          const signature = deps.readDeclared(request);
+          const scope = source.descriptions.get(request.definition)?.generics;
+          if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
+            return fail("A virtual call requires its actual completed placed method signature.");
+          if (nativePlacement !== null && (nativePlacement.request?.ordinal !== ordinal || nativePlacement.signature !== signature)) return unproved();
+          if (reachedClass !== undefined && "local" in reachedClass) {
+            const incoming = reachedClass;
+            const incomingRead = read(3 + incoming.body.length);
+            if (incomingRead !== null) return incomingRead;
+            if (incoming.body !== body.body || body.locals[incoming.local]?.role !== "parameter" || methodRef === null) return unproved();
+            const offered = members[memberIndex];
+            if (offered === undefined) return crossed();
+            const open = openMemberSlot(account, offered, endpoint, "method", crossed, unproved);
+            return open ?? { kind: "complete", value: { request, signature, scope, site: methodRef, checked: checkedMethod, authored, decision } };
+          }
+          const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance, endpoint,
+            placement: { request, signature }, scope };
+          return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
+            slot, "method", "class", reachedClass, fail, unproved, (instance, signature, reachedClass) =>
+              { return { kind: "complete", value: reachedClass === undefined ? { instance, signature, authored, decision }
+                : { instance, signature, authored, decision, reachedClass } }; });
+        });
     });
 }
 
@@ -774,7 +786,8 @@ export function withReachedSlot<Value>(deps: DispatchDeps, context: RuleContext,
 export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution, body: TirBody, at: NodeRef,
   node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
   original: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>,
-  role: "getter" | "setter", key: MemberKey, proof: AppliedAccessorArm, inventory: MemberInventory): DataflowResult<ReachedDispatch> {
+  role: "getter" | "setter", key: MemberKey, proof: AppliedAccessorArm, inventory: MemberInventory,
+  formalClassOf: (local: LocalRef) => ReachedClass | null): DataflowResult<SlotDispatch> {
   const { account, sources, source } = deps;
   const read = (work = 1) => chargeWork(account, work);
   const fail = (message: string): never => throwInvariant({ owner: "pipeline", query: null, origin: original.origin, message });
@@ -795,7 +808,8 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
     || sources.nodeOf({ kind: "body", value: at }) !== original || node.expression.id !== original.expression.id
     || proof.receiver !== inventory.receiver || inventory.completeness.kind !== "complete")
     return crossed();
-  return withClassDispatchReceiver<ReachedDispatch>(deps, execution, body, proof.receiver, original.expression, node.expression, null, crossed, unproved,
+  return withClassDispatchReceiver<SlotDispatch, LocalRef>(deps, execution, body, proof.receiver, original.expression, node.expression,
+    local => formalClassOf(local) ?? local, crossed, unproved,
     (instance, klass, contextual) => {
       const { qualified, signatureId } = proof;
       const { endpoint, request } = qualified;
@@ -806,8 +820,8 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
       const selected = reference === null ? null : sources.nodeOf(reference);
       if (selected?.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || endpoint.role !== "api-body"
         || endpoint.body === null || request.definition !== endpoint.declaration || request.endpoint !== endpoint.role || request.ordinal !== 0
-        || selected.tsonic.definition !== endpoint.declaration || selected.tsonic.parent !== owner
-        || selected.parent !== klass.id || selected.origin.module !== klass.origin.module
+        || selected.tsonic.definition !== endpoint.declaration || selected.tsonic.parent === null || reference === null
+        || request.bindings.kind !== "instantiated"
         || selected.body === null || sources.bodies.get(endpoint.body)?.root !== selected.body)
         return unproved();
       const scope = source.descriptions.get(endpoint.declaration)?.generics;
@@ -830,10 +844,23 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
       if (member === inventory.members.length) return crossed();
       const reserve = chargeResultEntries(account, 4);
       if (reserve !== null) return reserve;
-      return withReachedSlot<ReachedDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
-        { inventory, member, declaringInstance: instance, endpoint, placement: { request, signature }, scope },
-        role, "class", contextual, fail, unproved, (instance, signature, reachedClass) =>
-          { return { kind: "complete", value: reachedClass === undefined ? { instance, signature } : { instance, signature, reachedClass } }; });
+      return withClassSlotOwner<SlotDispatch>(deps, body, instance, klass, contextual, selected.tsonic.parent, request.bindings.bindings,
+        fail, unproved, (declaringClass, declaringInstance, reached) => {
+          if (selected.parent !== declaringClass.id || selected.origin.module !== declaringClass.origin.module) return crossed();
+          if (reached !== undefined && "local" in reached) {
+            const paid = read(3 + reached.body.length);
+            if (paid !== null) return paid;
+            if (reached.body !== body.body || body.locals[reached.local]?.role !== "parameter") return unproved();
+            const offered = inventory.members[member];
+            if (offered === undefined) return crossed();
+            const open = openMemberSlot(account, offered, endpoint, role, crossed, unproved);
+            return open ?? { kind: "complete", value: { request, signature, scope, site: reference, checked: selected.tsonic } };
+          }
+          return withReachedSlot<ReachedDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
+            { inventory, member, declaringInstance, endpoint, placement: { request, signature }, scope },
+            role, "class", reached, fail, unproved, (instance, signature, reachedClass) =>
+              ({ kind: "complete", value: reachedClass === undefined ? { instance, signature } : { instance, signature, reachedClass } }));
+        });
     });
 }
 

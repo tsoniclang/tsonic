@@ -1884,6 +1884,73 @@ for (const inherited of [false, true]) test(`an incoming class method retains it
     .map(end => [end.callee.kind, end.callee.slot.decision.api.body]), [["virtual", method.tsonic.body]]);
 });
 
+test("an inherited accessor retains two open roles or the two actual overrides on the same formal", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      get enabled():boolean{return false;}
+      set enabled(value:boolean){}
+    }
+    class Middle extends Base {}
+    class Derived extends Middle {
+      override get enabled():boolean{return true;}
+      override set enabled(value:boolean){throw value;}
+    }
+    export function use(box:Middle,value:boolean):boolean{box.enabled=value; return box.enabled;}
+    export function known():boolean{return use(new Derived(),true);}
+  `, ["use", "known"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const [base, , derived, use] = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.at.body === use.tsonic.body && (edge.reason === "getter" || edge.reason === "setter"));
+  assert.equal(edges.length, 4);
+  for (const [role, index] of [["getter", 0], ["setter", 1]]) {
+    const sameRole = edges.filter(edge => edge.reason === role);
+    const unknown = sameRole.find(edge => edge.target.kind === "declared");
+    const known = sameRole.find(edge => edge.target.kind === "body");
+    assert.equal(unknown.target.execution.request.endpoint, "api-body");
+    assert.equal(unknown.target.execution.request.definition, base.members.nodes[index].tsonic.definition);
+    assert.equal(known.target.execution.instance.body, derived.members.nodes[index].tsonic.body);
+    assert.deepEqual([known.target.execution.provided, unknown.target.execution.provided], [index, index]);
+    const summary = summaries.find(row => summaryKey(row.key) === summaryKey(unknown.target));
+    assert.deepEqual([summary.returns, summary.unwinds], [true, true]);
+    assert.deepEqual(summary.parameters.map(parameter => parameter.slot.kind), index === 0 ? ["receiver"] : ["receiver", "parameter"]);
+  }
+});
+
+test("an inherited getter uses the applied declaring class, not the derived parameter order", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<Left,Right> { stored:Left; get value():Left{return this.stored;} }
+    class Middle<First,Second> extends Base<Second,First> {}
+    class Child<First,Second> extends Middle<First,Second> {}
+    export function flag(box:Child<number,boolean>):boolean{return box.value;}
+    export function count(box:Child<boolean,number>):number{return box.value;}
+  `, ["flag", "count"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const [base, , , flag, count] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const { result, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  for (const [caller, expected] of [[flag, ["bool", "float64"]], [count, ["float64", "bool"]]]) {
+    const edges = inventory.dependencies.filter(edge => edge.at.body === caller.tsonic.body && edge.reason === "getter");
+    assert.equal(edges.length, 1);
+    const target = edges[0].target;
+    assert.equal(target.kind, "declared");
+    assert.equal(target.execution.request.definition, base.members.nodes[1].tsonic.definition);
+    const bindings = target.execution.request.bindings.bindings;
+    assert.deepEqual(bindings.classBindings.map(row => row.parameter), base.tsonic.parameters.map(row => row.declaration));
+    assert.deepEqual(bindings.classBindings.map(row => readType(captured.value.types, row.type).primitive), expected);
+    assert.deepEqual(bindings.selfBindings.map(row => row.owner), [base.tsonic.definition]);
+  }
+});
+
 test("discarding a factory return does not spend its escaping handle's first drive", async () => {
   const fixture = await loadFrontFixture();
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
