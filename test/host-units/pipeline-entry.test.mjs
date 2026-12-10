@@ -176,9 +176,25 @@ test("an explicitly selected inline tuple initializes the authored binding desti
   assert.deepEqual(facts.arena.projections, [], "inline tuple reads do not create shared-reference paths");
   assert.throws(() => analyzeHostProgram(input), /actual Origins reference\/cell producer/);
   assert.throws(() => analyzeHostProgram(withHolding("by-reference")), /actual Origins reference\/cell producer/);
-  const containsReference = analysisInput(fixture, "sdk-minimal",
-    "export function start(pair: [boolean, string]): boolean { const [first, second] = pair; return first; }", ["start"]);
-  assert.throws(() => analyzeHostProgram(withHolding("in-place", containsReference)), /A tuple slot containing references requires its selected value origins/);
+  for (const [resultType, returned] of [["boolean", "first"], ["string", "second"]]) {
+    const strings = analysisInput(fixture, "sdk-minimal",
+      `export function start(pair: [boolean, string]): ${resultType} { const [first, second] = pair; return ${returned}; }`, ["start"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(withHolding("in-place", strings)));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const selected = result.value.modules.find(row => row.module === strings.snapshot.entryPoint).bodies
+      .find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    const second = selected.tir.root.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes[1];
+    const slot = selected.mir.places.find(row => row.base.kind === "place" && row.base.tir.node === second.id
+      && row.base.projection.kind === "element" && row.base.projection.index === 1);
+    assert.ok(slot);
+    const summary = bodySummaries(summaries, selected.instance).find(row => row.key.execution.provided === 1);
+    const sources = summary.arena.origins[summary.result].producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(sources.map(row => [row.kind, row.at, row.place]), returned === "first" ? [] :
+      [["immutable-string-read", { body: selected.instance.body, node: second.id }, slot.id]]);
+  }
+  const mutable = analysisInput(fixture, "sdk-minimal",
+    "export function start(pair: [boolean, boolean[]]): boolean { const [first, second] = pair; return first; }", ["start"]);
+  assert.throws(() => analyzeHostProgram(withHolding("in-place", mutable)), /A tuple slot containing references requires its selected value origins/);
 });
 
 test("an inline product forwards its incoming value without inventing origins for unopened elements", async () => {
