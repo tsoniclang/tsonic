@@ -110,8 +110,10 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
             layoutValues = projected.value;
           }
         }
-        const inheritedMember = tir.classReceiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
-        published.push({ kind: typed.declarationEntriesOf(tir) === null ? "selected" : "declaration",
+        const declaration = typed.declarationCodeOf(tir);
+        const inheritedMember = declaration !== null ? declaration.inheritedMember
+          : tir.classReceiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
+        published.push({ kind: declaration === null ? "selected" : "declaration",
           instance, tir, mir, layoutValues, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
       }
       const placed = typed.placedSignatureByKey(identity);

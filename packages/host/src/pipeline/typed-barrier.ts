@@ -33,7 +33,7 @@ import { pipelineWiring } from "./wiring.js";
 import { analysisStop } from "./analysis-stop.js";
 import { selectExternalEntries, type ExternalEntrySelection } from "./external-entries.js";
 import { prepareRequiredExecutions, type RequiredBody, type RequiredExecutions } from "./required-executions.js";
-import { prepareClassDeclarationCode } from "./class-declaration-code.js";
+import { prepareClassDeclarationCode, type ClassDeclarationCode } from "./class-declaration-code.js";
 import { planModuleInitialization } from "./module-initialization.js";
 
 function fail(message: string): never {
@@ -68,7 +68,7 @@ export interface ReadyTypedSource {
   };
   readonly placedSignatureByKey: (key: string) => PlacedSignature | null;
   readonly constantEntriesOf: (body: TirBody) => readonly number[] | null;
-  readonly declarationEntriesOf: (body: TirBody) => readonly number[] | null;
+  readonly declarationCodeOf: (body: TirBody) => ClassDeclarationCode | null;
   readonly layoutOnly: (body: TirBody) => boolean;
   readonly signatureIdOf: (request: SignatureRequest) => PlacedSignature["signature"]["id"] | null;
   readonly modules: ReadonlyMap<ModuleId, TirModule>;
@@ -901,11 +901,12 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     constantEntries.set(selected.body, [selected.placed.signature.parameters.length]);
   }
   const constantEntriesOf = (body: TirBody): readonly number[] | null => constantEntries?.get(body) ?? null;
-  const declarations = prepareClassDeclarationCode(diagnosed ? null : required.value.openClasses, parametric, source.types, account, admit, requireBody, fail);
+  const declarations = prepareClassDeclarationCode(diagnosed ? null : required.value.openClasses, parametric, source, sources, cuts, unit,
+    account, admit, requireBody, fail);
   if (declarations.kind === "no-result") return refusal();
   if (declarations.kind === "refused") return refusal(declarations);
   if (declarations.kind !== "complete") return verificationStop(declarations);
-  const declarationEntriesOf = (body: TirBody): readonly number[] | null => declarations.value?.get(body) ?? null;
+  const declarationCodeOf = (body: TirBody): ClassDeclarationCode | null => declarations.value?.get(body) ?? null;
   const layoutOnly = ({ body, root }: TirBody): boolean => source.layoutOperands?.has(body) === true ||
     root.kind !== "SourceFile" && root.kind !== "Block" && layoutBindingOf(root) !== null;
   for (let index = 0; index < attachments.length; index += 1) {
@@ -1041,7 +1042,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const staticBindings = pay(1, 1);
   if (staticBindings !== null) return verificationStop(staticBindings);
-  const ready: ReadyTypedSource = { source, modules, checkedBodyOf: body => sources.bodies.get(body) ?? null, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, declarationEntriesOf, layoutOnly, namedInitializerOf,
+  const ready: ReadyTypedSource = { source, modules, checkedBodyOf: body => sources.bodies.get(body) ?? null, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, declarationCodeOf, layoutOnly, namedInitializerOf,
     staticModuleBindingsOf: module => initializes(module) ? empty : null,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
     placedSignatureByKey, signatureIdOf, required: required.value };

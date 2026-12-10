@@ -1,24 +1,34 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { UnitRequest } from "../diag/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { BodyId, DefId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
+import type { CheckedTypingCuts } from "../ir-hir/contract.js";
+import { checkedClassBaseSourceOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { TirBody, TirReadyReadAdmission } from "../ir-tir/contract.js";
-import type { BodyInstance, TypeInterner } from "../ir-types/contract.js";
-import { readSignature } from "../ir-types/index.js";
+import type { BodyInstance } from "../ir-types/contract.js";
+import { readSignature, readType } from "../ir-types/index.js";
+import type { CheckedSourceViews } from "./checked-inputs.js";
+import { inheritedDeclaration } from "./class-member-slot.js";
 import { visitCallableEntries, type RequiredBody, type RequiredExecutions } from "./required-executions.js";
+import type { SourceBarrier } from "./source-barrier.js";
+
+export interface ClassDeclarationCode {
+  readonly provided: readonly number[];
+  readonly inheritedMember?: DefId | null;
+}
 
 export function prepareClassDeclarationCode(classes: RequiredExecutions["openClasses"], parametric: Extract<BodyInstance["bindings"], { kind: "parametric" }>,
-  types: TypeInterner, account: DataflowAccount, admit: TirReadyReadAdmission<DataflowStop>, requireBody: (instance: BodyInstance) => RequiredBody,
-  invalid: (message: string) => never): DataflowResult<ReadonlyMap<TirBody, readonly number[]> | null> | ElaborationNoResult {
-  let declarationEntries: Map<TirBody, number[]> | null = null;
-  const retainDeclaration = (body: TirBody, entries: number[]): void => {
-    (declarationEntries ??= new Map()).set(body, entries);
-  };
+  source: SourceBarrier, sources: CheckedSourceViews, cuts: CheckedTypingCuts, unit: UnitRequest, account: DataflowAccount,
+  admit: TirReadyReadAdmission<DataflowStop>, requireBody: (instance: BodyInstance) => RequiredBody,
+  invalid: (message: string) => never): DataflowResult<ReadonlyMap<TirBody, ClassDeclarationCode> | null> | ElaborationNoResult {
+  let declarationEntries: Map<TirBody, ClassDeclarationCode> | null = null;
+  const pay = (work = 1, rows = 0) => chargeWork(account, work) ?? (rows === 0 ? null : chargeResultEntries(account, rows));
   if (classes !== null) for (const klass of classes) {
     const header = chargeWork(account, 2);
     if (header !== null) return header;
     const members = klass.members.nodes;
+    let baseOwner: DefId | null | undefined;
     for (let position = 0; position < members.length; position++) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
@@ -59,17 +69,47 @@ export function prepareClassDeclarationCode(classes: RequiredExecutions["openCla
       if (demand !== null) return demand;
       const selected = requireBody(instance);
       if (selected.kind !== "ok") return selected;
-      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, declarationEntries === null ? 3 : 2);
+      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, declarationEntries === null ? 4 : 3);
       if (growth !== null) return growth;
       const entries: number[] = [];
-      const signature = readSignature(types, selected.value.signature);
+      const signature = readSignature(source.types, selected.value.signature);
       const stop = visitCallableEntries(signature, account, provided => {
         const hold = chargeResultEntries(account, 1);
         if (hold === null) entries.push(provided);
         return hold;
       });
       if (stop !== null) return stop;
-      retainDeclaration(selected.value, entries);
+      let inheritedMember: DefId | null | undefined;
+      if (member.kind === "MethodDeclaration" || member.kind === "GetAccessor" || member.kind === "SetAccessor") {
+        if (baseOwner === undefined) {
+          const base = checkedClassBaseSourceOf<DefId | null | DataflowStop, DataflowStop>(klass, {
+            admit: pay,
+            check: operand => {
+              const cut = cuts.syntax(operand);
+              return cut === null ? null : { kind: "refused", diagnostics: cut.diagnostics };
+            },
+            invalid: () => invalid("A generic class base belongs to its checked declaration."),
+            root: () => null,
+            base: (_clause, operand) => {
+              const step = pay(2);
+              if (step !== null) return step;
+              const phase = operand.tsonic;
+              if (phase.role !== "heritage" || phase.type.kind !== "available") return null;
+              const term = readType(source.types, phase.type.value);
+              return term.kind === "declared" && term.facet === "instance" && term.extent === null ? term.definition : null;
+            },
+          });
+          if (base !== null && typeof base !== "string") return base;
+          baseOwner = base;
+        }
+        if (baseOwner !== null) {
+          const role = member.kind === "MethodDeclaration" ? "method" : member.kind === "GetAccessor" ? "getter" : "setter";
+          const slot = inheritedDeclaration(source, sources, unit, klass.tsonic.definition, baseOwner, owner, role, pay, invalid);
+          if (slot.kind !== "complete") return slot;
+          if (slot.value !== null) inheritedMember = slot.value === "new" ? null : slot.value.endpoint.declaration;
+        }
+      }
+      (declarationEntries ??= new Map()).set(selected.value, { provided: entries, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
       const full = entries[0];
       const shortest = entries.at(-1);
       if (full === undefined || shortest === undefined) return invalid("A declaration requires its actual admitted entries.");
@@ -87,11 +127,11 @@ export function prepareClassDeclarationCode(classes: RequiredExecutions["openCla
         if (identity !== null) return identity;
         const ready = requireBody(child);
         if (ready.kind !== "ok") return ready;
-        const keep = chargeWork(account, 2) ?? chargeResultEntries(account, 3);
+        const keep = chargeWork(account, 2) ?? chargeResultEntries(account, 4);
         if (keep !== null) return keep;
         if (ready.value.owner !== formal.declaration || ready.value.params.length !== 0)
           return invalid("A declaration default requires the argumentless initializer of its actual formal.");
-        retainDeclaration(ready.value, [0]);
+        declarationEntries.set(ready.value, { provided: [0] });
       }
     }
   }

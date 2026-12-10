@@ -169,7 +169,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     if (entries === undefined)
       return fail("A runtime MIR demand needs the actual independently required execution entries.");
     const body = readyBodyByKey(identity);
-    const lowered = lower(body, identity, typed.declarationEntriesOf(body) ?? entries);
+    const lowered = lower(body, identity, typed.declarationCodeOf(body)?.provided ?? entries);
     if (lowered.kind === "refused") return lowered;
     const growth = chargeResultEntries(account, 1);
     if (growth !== null) return analysisStop(growth, unit);
@@ -188,9 +188,9 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       return { kind: "refused", diagnostics: [first, ...safe.diagnostics.slice(1)] };
     }
     if (typed.constantEntriesOf(body) !== null) continue;
-    const declaration = typed.declarationEntriesOf(body);
+    const declaration = typed.declarationCodeOf(body);
     if (declaration !== null && !typed.required.entriesByInstance.has(identity)) {
-      const lowered = lower(body, identity, declaration);
+      const lowered = lower(body, identity, declaration.provided);
       if (lowered.kind === "refused") return lowered;
       const retain = chargeResultEntries(account, 1);
       if (retain !== null) return analysisStop(retain, unit);

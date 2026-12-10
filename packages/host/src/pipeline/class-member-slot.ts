@@ -96,6 +96,26 @@ export function methodBindings(classBindings: BindingVector, sourceMethods: read
 export type AuthoredMemberSlot = { readonly kind: "new" }
   | { readonly kind: "override"; readonly definition: DefId; readonly body: BodyInstance };
 
+export function inheritedDeclaration(source: SourceBarrier, sources: CheckedSourceViews, unit: UnitRequest, owner: DefId,
+  baseOwner: DefId, member: DefId, role: ClassDispatchRole, admit: Admit, invalid: (message: string) => never):
+  DataflowResult<Implementation | "new" | null> {
+  const missing: DataflowResult<null> = { kind: "complete", value: null };
+  const query = admit(2 + baseOwner.length, 1);
+  if (query !== null) return query;
+  const own = source.classDescriptionOf(owner, "instance");
+  const base = source.classDescriptionOf(baseOwner, "instance");
+  if (own === null || base === null) return missing;
+  const family = role === "method" ? "method" : "accessor";
+  const header = own.recipe.header(unit, role === "setter" ? { access: "write", write: member } : { access: "read", read: member });
+  if (header.kind === "refused") return header;
+  if (header.value?.kind !== family) return missing;
+  const previous = base.recipe.header(unit, header.value.key);
+  if (previous.kind === "refused") return previous;
+  if (previous.value === null) return { kind: "complete", value: "new" };
+  return previous.value.kind === family && !previous.value.optional
+    ? memberImplementation(sources, previous.value, role, admit, invalid) : missing;
+}
+
 export function classDeclarationEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
   heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
   offer: (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null) => DataflowStop | null,
@@ -104,15 +124,20 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
   let openClasses: Set<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null = null;
-  const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>): DataflowStop | null => {
-    if (!source.hasGenericClass) return null;
+  const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, inherited: boolean): DataflowStop | boolean => {
+    if (!source.hasGenericClass) return false;
     const read = admit(2);
     if (read !== null) return read;
-    if (node.tsonic.parameters.length === 0 || openClasses?.has(node)) return null;
+    if (!inherited && node.tsonic.parameters.length === 0) return false;
+    if (openClasses?.has(node)) return true;
     const grow = admit(1, openClasses === null ? 2 : 1);
     if (grow !== null) return grow;
     (openClasses ??= new Set()).add(node);
-    return null;
+    return true;
+  };
+  const rootDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>): DataflowStop | null => {
+    const retained = requireDeclaration(node, false);
+    return typeof retained === "boolean" ? null : retained;
   };
   const include = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, type: TyId, lexical: () => BindingVector): DataflowStop | null => {
     const storage = admit(3, 3);
@@ -140,6 +165,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     const reached = lineage.get(node.tsonic.definition);
     if (reached === undefined || reached.type !== type)
       return invalid("The required class must own its instantiated declaration and member inventory.");
+    let inherited = false;
     for (const definition of lineage.keys()) {
       const read = admit(2 + definition.length);
       if (read !== null) return read;
@@ -147,8 +173,9 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       const klass = at === null ? null : sources.nodeOf(at);
       if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression")
         return invalid("The implemented interface clause belongs to its original declaring class.");
-      const retained = requireDeclaration(klass);
-      if (retained !== null) return retained;
+      const retained = requireDeclaration(klass, inherited);
+      if (typeof retained !== "boolean") return retained;
+      inherited = retained;
       const scan = checkedInterfaceHeritageSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
         visit(_clause, operand) {
           const field = admit(2);
@@ -218,7 +245,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       const node = sources.nodeOf({ kind: "item", value: declaration });
       if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
         return invalid("An authored allocation requires its own class declaration.");
-      if (node.heritageClauses === null) return requireDeclaration(node);
+      if (node.heritageClauses === null) return rootDeclaration(node);
       return include(node, receiver.storage, () => {
         const target = construction.decision.target;
         return target.inherited[0]?.bindings ?? target.bindings;
@@ -233,7 +260,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
           const node = reference === null ? null : sources.nodeOf(reference);
           if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
             return invalid("An exposed class recipe belongs to its original declaration.");
-          return node.heritageClauses === null ? requireDeclaration(node) : include(node, type, () => body.lexicalBindings);
+          return node.heritageClauses === null ? rootDeclaration(node) : include(node, type, () => body.lexicalBindings);
         });
     },
   };
@@ -254,7 +281,6 @@ export function inheritedMemberSlot(source: SourceBarrier, sources: CheckedSourc
     || member.tsonic.body !== body.body || member.tsonic.parent !== classOwner)
     return missing;
   const role = member.kind === "MethodDeclaration" ? "method" : member.kind === "GetAccessor" ? "getter" : "setter";
-  const family = role === "method" ? "method" : "accessor";
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An inherited method slot belongs to an admitted class or method declaration.");
   const classBindings = prepareClassBindings(body.lexicalBindings, scopeOf, admit, invalid);
@@ -294,23 +320,12 @@ export function inheritedMemberSlot(source: SourceBarrier, sources: CheckedSourc
     if (selected !== null) continue;
     const next = readType(source.types, instance);
     if (next.kind !== "declared" || next.facet !== "instance" || next.extent !== null) return missing;
-    const query = admit(2 + next.definition.length, 1);
-    if (query !== null) return query;
-    const own = source.classDescriptionOf(term.definition, "instance");
-    const base = source.classDescriptionOf(next.definition, "instance");
-    if (own === null || base === null) return missing;
-    const header = own.recipe.header(unit, role === "setter" ? { access: "write", write: body.owner } : { access: "read", read: body.owner });
-    if (header.kind === "refused") return header;
-    if (header.value?.kind !== family) return missing;
-    const previous = base.recipe.header(unit, header.value.key);
-    if (previous.kind === "refused") return previous;
-    if (previous.value === null) {
+    const implementation = inheritedDeclaration(source, sources, unit, term.definition, next.definition, body.owner, role, admit, invalid);
+    if (implementation.kind !== "complete") return implementation;
+    if (implementation.value === "new") {
       const retained = admit(0, 1);
       return retained ?? { kind: "complete", value: { kind: "new" } };
     }
-    if (previous.value.kind !== family || previous.value.optional) return missing;
-    const implementation = memberImplementation(sources, previous.value, role, admit, invalid);
-    if (implementation.kind !== "complete") return implementation;
     selected = implementation.value;
     if (selected === null) return missing;
   }

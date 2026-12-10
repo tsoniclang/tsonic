@@ -108,9 +108,9 @@ test("open class member MIR uses its own declaration slots without scheduling ph
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const members = pair.members.nodes;
-  const open = [...typed.value.bodies.values()].filter(body => typed.value.declarationEntriesOf(body) !== null);
+  const open = [...typed.value.bodies.values()].filter(body => typed.value.declarationCodeOf(body) !== null);
   assert.deepEqual(open.map(body => body.owner), members.map(member => member.tsonic.definition));
-  assert.deepEqual(open.map(body => typed.value.declarationEntriesOf(body)), [[2], [0], [0]]);
+  assert.deepEqual(open.map(body => typed.value.declarationCodeOf(body).provided), [[2], [0], [0]]);
   assert.equal(typed.value.required.operationsByBody.has(unused.members.nodes[0].tsonic.body), false);
   const analyzed = analyzeTypedSource(input, typed.value, createAccount(input.limits.dataflow));
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
@@ -120,7 +120,7 @@ test("open class member MIR uses its own declaration slots without scheduling ph
     assert.equal(typed.value.required.operationsByBody.has(body.body), false);
     const mir = analyzed.value.mir.get(identity);
     assert.equal(mir.body, body.body);
-    assert.deepEqual(mir.entries.map(entry => entry.provided), typed.value.declarationEntriesOf(body));
+    assert.deepEqual(mir.entries.map(entry => entry.provided), typed.value.declarationCodeOf(body).provided);
   }
   const [left, right] = open[0].params.map(formal => readType(captured.value.types, formal.tsonic.storage));
   assert.deepEqual([left, right], pair.tsonic.parameters.map(parameter => ({kind:"param", parameter:parameter.declaration})));
@@ -148,14 +148,14 @@ test("omitted formals, instance initializers and virtual self calls keep declara
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
-  const rows = new Map([...typed.value.bodies.values()].filter(body => typed.value.declarationEntriesOf(body) !== null)
+  const rows = new Map([...typed.value.bodies.values()].filter(body => typed.value.declarationCodeOf(body) !== null)
     .map(body => [body.body, body]));
   assert.equal(rows.size, 5);
   for (const [id, provided] of [[field.tsonic.initializer,[0]], [initializer,[0]], [constructor.tsonic.body,[2,1]],
     [helper.tsonic.body,[0]], [read.tsonic.body,[0]]]) {
     const body = rows.get(id);
     assert.ok(body);
-    assert.deepEqual(typed.value.declarationEntriesOf(body), provided);
+    assert.deepEqual(typed.value.declarationCodeOf(body).provided, provided);
     assert.equal(typed.value.required.operationsByBody.has(id), false);
     assert.equal(body.classReceiver.declaration.owner, klass.tsonic.definition);
     const mir = analyzed.value.mir.get(instanceKey({ body: id, bindings: body.bindings }));
@@ -168,6 +168,37 @@ test("omitted formals, instance initializers and virtual self calls keep declara
       assert.equal(calls[0].callee.slot.decision.advertised.declaration, helper.tsonic.definition);
     }
   }
+});
+
+test("an open override uses the declaring ancestor rather than a same-named peer or a new slot", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<T>{read(first:T,second:T):T{return first;}}
+    class Middle<U> extends Base<U>{}
+    class Derived<V> extends Middle<V>{read(first:V,second:V):V{return second;} original(first:V,second:V):V{return super.read(first,second);}}
+    class Peer<W>{read(first:W,second:W):W{return second;}}
+    export function expose(value:Derived<boolean>):Derived<boolean>{return value;}
+  `, ["expose"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [base, , derived, peer] = checked.tree.statements.nodes;
+  const [ancestor] = base.members.nodes;
+  const [override, fresh] = derived.members.nodes;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const declared = new Map();
+  for (const body of typed.value.bodies.values()) {
+    const code = typed.value.declarationCodeOf(body);
+    if (code === null) continue;
+    declared.set(body.owner, code);
+    assert.equal(typed.value.required.operationsByBody.has(body.body), false);
+  }
+  assert.equal(declared.size, 3);
+  assert.deepEqual(declared.get(ancestor.tsonic.definition), { provided: [2] });
+  assert.deepEqual(declared.get(override.tsonic.definition), { provided: [2], inheritedMember: ancestor.tsonic.definition });
+  assert.deepEqual(declared.get(fresh.tsonic.definition), { provided: [2], inheritedMember: null });
+  assert.equal(declared.has(peer.members.nodes[0].tsonic.definition), false);
 });
 
 test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
