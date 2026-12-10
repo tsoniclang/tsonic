@@ -114,6 +114,8 @@ export type Work =
   | { readonly kind: "module"; readonly node: TirModuleRoot; readonly position: number }
   | { readonly kind: "statement"; readonly node: Statement<TypedPhase> }
   | { readonly kind: "expression"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "template-part"; readonly node: Extract<Expression<TypedPhase>, { readonly kind: "TemplateExpression" }>;
+      readonly start: BlockId; readonly selected: TypedOperation; readonly failure: "abort" | "unwind"; readonly position: number }
   | { readonly kind: "short-circuit"; readonly node: BinaryExpression<TypedPhase> }
   | { readonly kind: "short-circuit-end"; readonly node: BinaryExpression<TypedPhase>; readonly exit: BlockId;
       readonly result: { readonly place: PlaceId; readonly guard: { readonly block: BlockId; readonly value: Evaluated } | null } | null }

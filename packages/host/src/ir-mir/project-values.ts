@@ -122,6 +122,14 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
           origin: value.origin, tir: value.tir, kind: "invoke", operation, operands,
           destination: value.destination, next: value.next, unwind: value.unwind, step: value.step,
         }))));
+      case "interpolate": return ops.read<MirTerminator>(() => {
+        switch (value.stage) {
+          case "start": return ops.record(8, () => copied({ kind: "interpolate", stage: "start", origin: value.origin, tir: value.tir,
+            head: constantOf(value.head), destination: null, next: value.next, unwind: value.unwind }));
+          case "part": return ops.record(10, () => then(operand(() => value.operand), part => copied({ kind: "interpolate", stage: "part",
+            origin: value.origin, tir: value.tir, start: value.start, operand: part, tail: constantOf(value.tail), destination: value.destination, next: value.next, unwind: value.unwind })));
+        }
+      });
       case "class-allocate": return ops.record(6, () => copied({
         origin: value.origin, tir: value.tir, kind: "class-allocate", destination: value.destination, next: value.next, unwind: value.unwind,
       }));

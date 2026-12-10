@@ -352,6 +352,7 @@ function execute(machine: Machine): void {
   if (!step(machine, terminator.origin)) return;
   switch (terminator.kind) {
     case "goto": frame.block = terminator.target; frame.statement = 0; return;
+    case "interpolate": return fail("Native runtime formatting is not a constant evaluation operation.", terminator.origin);
     case "array-start": return fail("Evaluate has not implemented staged native array storage.", terminator.origin);
     case "class-allocate": return fail("Evaluate has not implemented native class allocation.", terminator.origin);
     case "return":

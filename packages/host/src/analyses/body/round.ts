@@ -929,8 +929,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const producer = producerId(producers.length);
       const bound = boundProducerId(boundProducers.length);
       const origins = originsId(originRows.length);
-      const formation = term.operation.decision.operation;
-      if (formation.kind === "closure-allocate" && formation.binding === "receiver") {
+      const formation = term.kind === "invoke" ? term.operation.decision.operation : null;
+      if (term.kind === "invoke" && formation?.kind === "closure-allocate" && formation.binding === "receiver") {
         const paid = chargeWork(account, 4) ?? admitRelations(0, 1);
         if (paid !== null) return paid;
         const operand = term.operands[0];
@@ -2545,7 +2545,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
       : (terminator.kind === "throw" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "unwind-propagate"
-        || terminator.kind === "class-allocate" || event)
+        || terminator.kind === "class-allocate" || terminator.kind === "interpolate" || event)
         && terminator.unwind.kind === "escape";
     if (flow !== null && (terminator.kind === "return" || escapesExecution)) {
       const state = flow.value.exit[block.id];
@@ -2589,7 +2589,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const state = cellMustAtExit(deps, boundarySlots, unwound?.value ?? assigned.written, unwindAssigned);
       if (state.kind !== "complete") return state;
       unwindAssigned = state.value;
-      if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "array-start" || terminator.kind === "class-allocate") continue;
+      if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "array-start" || terminator.kind === "class-allocate") continue;
       if (localFields !== null) {
         const thrown = terminator.kind === "unwind-propagate" ? "carried"
           : terminator.kind === "throw" && terminator.operand.kind === "place" ? terminator.operand.place : null;

@@ -10525,6 +10525,28 @@ test("runtime template spans retain their checked operands and cooked fragments,
   assert.deepEqual(decision.operands, expression.templateSpans.nodes.map(span => span.expression.tsonic.convertedType));
   assert.deepEqual([expression.head.text, ...expression.templateSpans.nodes.map(span => span.literal.text)], ["λ", ":{", "}"]);
   assert.equal(decision.result, expression.tsonic.type);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const mir = published.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.tir.params.length === 2).mir;
+  const stages = mir.blocks.filter(block => block.terminator.kind === "interpolate");
+  assert.deepEqual(stages.map(block => block.terminator.stage), ["start", "part", "part"]);
+  const [start, first, second] = stages;
+  assert.deepEqual([start.terminator.next, first.terminator.next], [first.id, second.id]);
+  assert.deepEqual([first, second].map(block => block.terminator.start), [start.id, start.id]);
+  assert.deepEqual([start.terminator.head, first.terminator.tail, second.terminator.tail].map(id => mir.constants[id].value.value.value),
+    ["λ", ":{", "}"]);
+  assert.equal(first.terminator.destination, null);
+  assert.equal(mir.blocks[second.terminator.next].terminator.value.place, second.terminator.destination);
+  const effectInput = analysisInput(fixture, "sdk-minimal", 'export function tail():string {return "end";} export function format(first:number):string {return `${first}:${tail()}`;}', ["format"]);
+  const effect = analyzeHostProgram(effectInput);
+  assert.equal(effect.kind, "ok", effect.diagnostics[0]?.message);
+  const formatted = effect.value.modules.find(row => row.module === effectInput.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.tir.params.length === 1).mir;
+  const append = formatted.blocks.find(block => block.terminator.kind === "interpolate" && block.terminator.stage === "part");
+  const call = formatted.blocks[append.terminator.next].terminator;
+  assert.equal(call.kind, "call");
+  assert.equal(formatted.blocks[call.next].terminator.stage, "part");
   const broken = analyzeHostProgram(run("missing"));
   assert.equal(broken.kind, "refused");
   assert.deepEqual(broken.diagnostics.map(row => [row.code.rendered, row.site.origin.length]), [["TS2304", 7]]);

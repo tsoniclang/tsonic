@@ -331,6 +331,7 @@ export function terminate(state: LowerState, terminator: MirTerminator): void {
       checkedPlaceWrite(state, terminator.destination);
       break;
     case "class-allocate": changeCatchAtPlace(state, terminator.destination); break;
+    case "interpolate": checkedPlaceWrite(state, terminator.destination); break;
     case "array-start": changeCatchAtPlace(state, terminator.place); break;
     default: break;
   }

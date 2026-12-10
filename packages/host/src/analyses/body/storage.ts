@@ -128,7 +128,7 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
           if ((unwind.kind === "carry" || unwind.kind === "handler") && !edge(unwind.target, next)) return outgoing;
         }
       }
-      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
+      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "class-allocate") {
         if (!edge(terminator.next)) return outgoing;
         if (terminator.unwind.kind === "carry" || terminator.unwind.kind === "handler") edge(terminator.unwind.target);
       } else if (terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
@@ -204,6 +204,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       return [terminator.operand];
     case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
+    case "interpolate": return terminator.stage === "part" ? [terminator.operand] : [];
     case "array-start": return terminator.range === null ? [] : [terminator.range.operand];
     case "goto": case "unreachable": case "check": case "indexed-test": case "class-allocate":
     case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
@@ -437,6 +438,8 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
   };
 }
 
+type ImmutableOperation = Extract<MirTerminator, { readonly kind: "invoke" } | { readonly kind: "interpolate"; readonly stage: "part" }>;
+
 export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallSource,
   rest: number | null, order: "immediate" | "after-origins", slots: StorageSlots = null,
   staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
@@ -445,7 +448,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
     readonly nativeAggregateWrites: ReadonlyMap<BlockId, ReadonlySet<LocalId>> | null;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
-    readonly immutableOperations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null;
+    readonly immutableOperations: ReadonlyMap<BlockId, ImmutableOperation> | null;
     readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
   const { account } = deps;
   const entry = chargeWork(account, 1);
@@ -466,8 +469,8 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let hasValueCalls = false;
   let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
-  let immutableOperations: Map<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null = null;
-  const rememberImmutable = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>): DataflowStop | null => {
+  let immutableOperations: Map<BlockId, ImmutableOperation> | null = null;
+  const rememberImmutable = (block: BlockId, term: ImmutableOperation): DataflowStop | null => {
     const read = chargeWork(account, 1);
     if (read !== null || immutableOperations?.has(block)) return read;
     const retain = chargeResultEntries(account, immutableOperations === null ? 2 : 1);
@@ -593,13 +596,17 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         }
         return targets;
       }
-      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
+      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "class-allocate") {
         if (state === null) return [];
         let next = state;
         let failure: { readonly target: BlockId; readonly state: AssignedState } | null = null;
         if (terminator.kind !== "call") {
           if (terminator.kind === "class-allocate") {
             if (order === "immediate" && allocated(block, terminator) !== null) return [];
+            next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
+          }
+          if (terminator.kind === "interpolate" && terminator.destination !== null) {
+            if (order === "immediate" && rememberImmutable(block, terminator) !== null) return [];
             next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
           }
           if (terminator.kind === "invoke") {
@@ -705,6 +712,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
           }
         } else if (term.kind === "array-start" && stage(block, term) !== null
           || term.kind === "class-allocate" && allocated(block, term) !== null
+          || term.kind === "interpolate" && term.destination !== null && rememberImmutable(block, term) !== null
           || term.kind === "invoke" && nativeValueDestination(deps, body, term, block, rememberImmutable).kind !== "complete") return out;
         const retain = (target: BlockId): DataflowStop | null => {
           const keep = chargeResultEntries(borrowed, 1);

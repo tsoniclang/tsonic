@@ -270,6 +270,9 @@ export type MirTerminator = MirSite & (
       readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "invoke"; readonly operation: TypedOperation; readonly operands: readonly MirOperand[];
       readonly destination: PlaceId | null; readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
+  | ({ readonly kind: "interpolate"; readonly next: BlockId; readonly unwind: MirUnwind } & (
+      | { readonly stage: "start"; readonly head: ConstId; readonly destination: null }
+      | { readonly stage: "part"; readonly start: BlockId; readonly operand: MirOperand; readonly tail: ConstId; readonly destination: PlaceId | null }))
   | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
   | { readonly kind: "array-start"; readonly place: PlaceId; readonly fixedCount: number; readonly range: MirArrayRange | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }

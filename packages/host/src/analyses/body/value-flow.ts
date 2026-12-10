@@ -944,7 +944,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
       if (work !== null) return [];
       const outgoing: { readonly target: typeof block; readonly state: ValueState }[] = [];
-      const operations = terminator.kind === "invoke" ? prepared?.immutableOperations : null;
+      const operations = terminator.kind === "invoke" || terminator.kind === "interpolate" && terminator.destination !== null ? prepared?.immutableOperations : null;
       if (operations != null && chargeWork(account, 1) !== null) return outgoing;
       const immutableOrigin = operations?.get(block);
       const retainEdge = (target: typeof block, values: CurrentValues): boolean => {
@@ -1015,13 +1015,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (bound.kind === "complete") edge(moved.target, withCompletion(bound.value, moved.state));
         }
       } else if (terminator.kind === "goto") edge(terminator.target, state);
-      else if (terminator.kind === "class-allocate" || terminator.kind === "invoke" && immutableOrigin !== undefined) {
+      else if (terminator.kind === "class-allocate" || (terminator.kind === "invoke" || terminator.kind === "interpolate") && immutableOrigin !== undefined) {
         if (chargeWork(account, state.origins.length + 1) !== null || chargeResultEntries(account, state.origins.length + 2) !== null)
           return outgoing;
         const destination = terminator.destination;
         if (destination === null) return bodyFrontier("A reference-producing operation must retain its actual normal destination.");
         const local = rootSlot(input.mir, destination, slots);
-        const origins = requirePresent(terminator.kind === "invoke" ? immutableOrigin : classAllocations?.get(block),
+        const origins = requirePresent(terminator.kind === "class-allocate" ? classAllocations?.get(block) : immutableOrigin,
           { owner: "analyses/body", query: null, origin: terminator.origin, message: "A normal value edge retains its qualified producing operation." });
         const written = [...state.origins];
         written[local] = origins;
@@ -1092,8 +1092,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),
           visit: target => retainEdge(target, state) ? null : accountFailure(account) });
       }
-      else if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
-        if (terminator.kind === "invoke" || terminator.kind === "check") {
+      else if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
+        if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check") {
           let next = state;
           let normal = true;
           if (terminator.kind === "check" && fields?.refined != null) {

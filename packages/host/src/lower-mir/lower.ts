@@ -191,6 +191,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "declarations" ? nextDeclaration(lowering, next)
           : next.kind === "pattern-value" ? finishPatternValue(lowering, next.node)
           : next.kind === "tuple-value" ? tupleValue(lowering, next)
+          : next.kind === "template-part" ? formatTemplatePart(lowering, next)
           : next.kind === "native-array" ? nativeArray(lowering, next)
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node, false, next.location)
@@ -543,6 +544,31 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
           position => node.elements.nodes[position], false);
       return tupleValue(lowering, { kind: "tuple-value", node, operation: phase.construction.decision, position: 0 });
     }
+    case "TemplateExpression": {
+      value(lowering, node.tsonic, node);
+      const choice = node.tsonic.operation;
+      if (choice.kind !== "decided") return callerDefect("a runtime template requires its selected operation", node.origin);
+      const selected = choice.decision;
+      const execution = selected.decision.execution;
+      const first = node.templateSpans.nodes[0];
+      if (selected.decision.operation.kind !== "string-interpolation" || execution.kind !== "invocation"
+        || execution.failure !== "unwind" && execution.failure !== "abort" || first === undefined
+        || selected.decision.operands.length !== node.templateSpans.nodes.length)
+        return callerDefect("a runtime template requires the selected formatting of its actual substitutions", node.origin);
+      if (!saveBeforeControl(lowering, false, true)) return false;
+      const head = constantOperand(state, selected.decision.result, { kind: "literal", value: { kind: "string", value: node.head.text } });
+      if (head === null) return false;
+      if (state.current === null) return callerDefect("a runtime template needs its open block", node.origin);
+      const start = state.current.id;
+      const next = newBlock(state, siteOf(body, first.expression));
+      if (next === null) return false;
+      const unwind = execution.failure === "abort" ? { kind: "abort" } satisfies MirUnwind : unwindToHandler(lowering, node);
+      if (unwind === null) return false;
+      terminate(state, { ...siteOf(body, node), kind: "interpolate", stage: "start", head: head.constant, destination: null, next, unwind });
+      enterBlock(state, next);
+      lowering.work.push({ kind: "template-part", node, start, selected, failure: execution.failure, position: 0 }, { kind: "expression", node: first.expression });
+      return true;
+    }
     case "ConditionalExpression": {
       const selection = node.tsonic.selection;
       if (selection.kind !== "conditional" || selection.control !== node.condition.id
@@ -722,6 +748,35 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   }
 }
 
+
+function formatTemplatePart(lowering: Lowering, pending: Extract<Work, { readonly kind: "template-part" }>): boolean {
+  const { body, state } = lowering;
+  const { node, position, start, selected } = pending;
+  const spans = node.templateSpans.nodes;
+  const part = requirePresent(spans[position], failure("a runtime template lost its substitution", node.origin));
+  const evaluated = popOperand(lowering, failure("a runtime template lost its evaluated operand", part.origin));
+  if (evaluated.storage !== selected.decision.operands[position])
+    return callerDefect("a runtime template requires the selected substitution carrier", part.origin);
+  if (!saveBeforeControl(lowering, false, true)) return false;
+  const result = selected.decision.result;
+  const tail = constantOperand(state, result, { kind: "literal", value: { kind: "string", value: part.literal.text } });
+  if (tail === null) return false;
+  const following = spans[position + 1];
+  const site = siteOf(body, node);
+  const destination = following === undefined ? temporary(lowering, result, site) : null;
+  if (following === undefined && destination === null) return false;
+  const resume = following?.expression ?? workNode(requirePresent(lowering.work.at(-1), failure("an interpolation result needs its consumer", node.origin)));
+  const next = newBlock(state, siteOf(body, resume));
+  if (next === null) return false;
+  const unwind = pending.failure === "abort" ? { kind: "abort" } satisfies MirUnwind : unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(state, { ...site, kind: "interpolate", stage: "part", start, operand: evaluated.operand, tail: tail.constant, destination, next, unwind });
+  enterBlock(state, next);
+  if (following !== undefined)
+    lowering.work.push({ ...pending, position: position + 1 }, { kind: "expression", node: following.expression });
+  else if (destination !== null) pushOperand(lowering, held(destination, result, site));
+  return true;
+}
 
 function tupleValue(lowering: Lowering, pending: Extract<Work, { readonly kind: "tuple-value" }>): boolean {
   const { node, position } = pending;

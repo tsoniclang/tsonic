@@ -240,6 +240,11 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       if (!edge(terminator.next, terminator.destination, "continue")) return [];
       unwind(terminator.unwind);
       break;
+    case "interpolate":
+      if (terminator.stage === "part" && !operandReads(analysis, uses, terminator.operand)) return [];
+      if (!edge(terminator.next, terminator.destination, "continue")) return [];
+      unwind(terminator.unwind);
+      break;
     case "invoke":
       for (const operand of terminator.operands)
         if (!work(analysis) || !operandReads(analysis, uses, operand)) return [];
