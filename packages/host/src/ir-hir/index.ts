@@ -24,8 +24,8 @@ import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyO
   checkedCallableBodyOf as callableBody, checkedLocalFreeClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
 import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
-import type { NativeConstructorArgumentsOf, NativeMethodArgumentsOf } from "./contract.js";
-import { nativeMethodArgumentsOf as methodArguments } from "./method-bindings.js";
+import type { NativeConstructorArgumentsOf, NativeCallArgumentsOf } from "./contract.js";
+import { nativeCallArgumentsOf as callArguments } from "./call-bindings.js";
 import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
 import { nativeConstructorArgumentsOf as constructorArguments } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
@@ -108,7 +108,7 @@ export const checkedLocalFreeClosureTemplateOf: CheckedLocalFreeClosureTemplateO
 export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = apiBodyOrdinal;
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = parameterHeaders;
 export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = constructorArguments;
-export const nativeMethodArgumentsOf: NativeMethodArgumentsOf = methodArguments;
+export const nativeCallArgumentsOf: NativeCallArgumentsOf = callArguments;
 export const checkedGroupingFrontierOf: CheckedGroupingFrontierOf = groupingFrontier;
 export const checkedPromiseCompletionOf: CheckedPromiseCompletionOf = promiseCompletion;
 export const checkedExecutionChannelsOf: CheckedExecutionChannelsOf = executionChannels;

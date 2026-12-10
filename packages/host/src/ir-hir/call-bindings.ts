@@ -1,7 +1,7 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { Signature, TypeBinding } from "../ir-types/contract.js";
 import { isNativeIntegerPrimitive } from "../ir-types/index.js";
-import type { NativeMethodArgumentsOf } from "./contract.js";
+import type { NativeCallArgumentsOf } from "./contract.js";
 
 interface BinderInput {
   readonly explicit: boolean;
@@ -9,14 +9,14 @@ interface BinderInput {
   native: TyId | null | undefined;
 }
 
-export const nativeMethodArgumentsOf: NativeMethodArgumentsOf = (input, admit) => {
+export const nativeCallArgumentsOf: NativeCallArgumentsOf = (input, admit) => {
   const entry = admit(6, 1);
   if (entry !== null) return { kind: "resource-stop", stop: entry };
   const { at, call, candidate, original, table, checkedLexicalOf, operandTypeOf } = input;
   const owner = original.owner;
   const bindings = candidate.bindings;
   const unavailable = (): { readonly kind: "complete"; readonly value: null } => ({ kind: "complete", value: null });
-  if (call.kind !== "call" || call.receiver === null || call.resolvedSignature.kind !== "available"
+  if (call.kind !== "call" || call.resolvedSignature.kind !== "available"
     || candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== call.resolvedSignature.value
     || candidate.declaration !== original.declaration || original.kind !== "call" || owner?.kind !== "item"
     || owner.value.owner !== candidate.declaration || bindings.kind !== "available"
@@ -51,7 +51,7 @@ export const nativeMethodArgumentsOf: NativeMethodArgumentsOf = (input, admit) =
     if (fields !== null) return { kind: "resource-stop", stop: fields };
     const { type, role, source, component } = contribution;
     const selector = component.path[0];
-    if (type.kind !== "available" || type.value !== row.erased || source.kind !== "body" || source.value.body !== at.body
+    if (type.kind !== "available" || role !== "argument" && type.value !== row.erased || source.kind !== "body" || source.value.body !== at.body
       || component.root.kind !== "item" || component.root.value.owner !== owner.value.owner || component.root.value.node !== owner.value.node
       || selector?.kind !== "parameter" && selector?.kind !== "result") { row.native = null; continue; }
     if (lexical === null && (selector.signature !== original.id || component.path.length > 1)) {
@@ -93,14 +93,23 @@ export const nativeMethodArgumentsOf: NativeMethodArgumentsOf = (input, admit) =
       binder = originalReturn;
       actual = selectedReturn;
     } else if (component.path.length !== 1) { row.native = null; continue; }
-    const types = admit(3, 0);
+    const types = admit(3 + (type.value === row.erased ? 0 : 1), 0);
     if (types !== null) return { kind: "resource-stop", stop: types };
     const term = table.terms[binder];
     const erased = table.terms[row.erased];
     const selected = table.terms[actual];
-    const proved = term?.kind === "param" && term.parameter === contribution.parameter && (actual === row.erased
-      || erased?.kind === "primitive" && erased.primitive === "float64" && selected?.kind === "primitive"
-      && isNativeIntegerPrimitive(selected.primitive));
+    const offered = type.value === row.erased ? erased : table.terms[type.value];
+    const numericLiteral = erased?.kind === "literal" && erased.value.kind === "number";
+    const baseRead = numericLiteral ? admit(1, 0) : null;
+    if (baseRead !== null) return { kind: "resource-stop", stop: baseRead };
+    const base = numericLiteral ? table.terms[erased.base] : erased;
+    const matches = type.value === row.erased || offered?.kind === "literal" && offered.base === row.erased;
+    const scalar = erased?.kind === "string" || erased?.kind === "primitive" && erased.primitive === "bool";
+    if (scalar && selected?.kind === "literal" && selected.base === row.erased
+      && (type.value === row.erased || type.value === actual)) actual = row.erased;
+    const proved = matches && term?.kind === "param" && term.parameter === contribution.parameter && (actual === row.erased
+      || base?.kind === "primitive" && base.primitive === "float64" && selected?.kind === "primitive"
+      && (selected.primitive === "float64" || isNativeIntegerPrimitive(selected.primitive)));
     row.native = proved && (row.native === undefined || row.native === actual) ? actual : null;
   }
   const output = admit(1 + rows.size, 1 + rows.size);

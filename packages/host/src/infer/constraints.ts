@@ -13,7 +13,7 @@ import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifi
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
-import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
+import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 import { visitBodyCaptureEvidence } from "./captures.js";
@@ -123,7 +123,7 @@ type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readon
   readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
     readonly nativeDefault: "none" | "owned" | "operand" | "fallback" | "signed-fallback" }
-    | { readonly kind: "leave" }
+    | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
 
 type ArrayNode = Extract<HirNode, { readonly kind: "ArrayLiteralExpression" }>;
@@ -492,11 +492,16 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           walk.operators.set(frame.node.id, internType(deps.types,
             { kind: "open", group: group.id, variable: generation.nextVariable - 1 }));
         }
+        const call = node.kind === "CallExpression" && node.tsonic.application.kind === "available" ? node.tsonic.application.value : null;
+        const inferredNumbers = call?.candidates.kind === "available" && call.receiver === null
+          ? inferredNumberInputs(deps, reference, node.id, call, draft.candidates.get(call.candidates.value)) : undefined;
+        if (inferredNumbers !== undefined && "kind" in inferredNumbers)
+          return { kind: "done", value: refuseTypeConstruction(deps.typeWork, inferredNumbers, node.origin, { query: "constraintsOf", key: group.id }) };
         if (node.kind === "ArrayLiteralExpression" && node.tsonic.role !== "layout-quote") {
           const header = prepareArrayHeader(walk, node);
           if (header.kind === "refused") return { kind: "done", value: header };
           pending.push({ ...frame, kind: "array-leave", header });
-        } else pending.push({ ...frame, kind: "leave" });
+        } else pending.push({ ...frame, kind: "leave", ...(inferredNumbers === undefined ? {} : { inferredNumbers }) });
         const children = Array.from(childrenOf(node, frame.statementList));
         const operatorOperand = node.kind === "BinaryExpression" && (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison")
           || node.kind === "PrefixUnaryExpression" && node.operator !== "ExclamationToken" && node.tsonic.role === "value"
@@ -515,7 +520,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
               || node.kind === "ParenthesizedExpression" ? frame.caseSubject : undefined;
           const authoredCallee = index === 0 && (node.kind === "CallExpression" && draft.authored?.(node.id) != null
             || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
-          pending.push({ kind: "enter", node: child, nativeDefault: node.kind === "ElementAccessExpression" && index === 1 ? "owned"
+          pending.push({ kind: "enter", node: child, nativeDefault: inferredNumbers?.has(child.id) ? "owned"
+            : node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
             : node.kind === "ConditionalExpression" && (child === node.whenTrue || child === node.whenFalse) ? frame.nativeDefault
             : sequence && index === 1 && (frame.nativeDefault === "owned" || frame.nativeDefault === "operand") ? frame.nativeDefault : nativeDefault,
@@ -527,7 +533,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         }
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
-          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true, frame.methodCallee);
+          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true, frame.methodCallee, frame.inferredNumbers);
         if (result !== undefined) return { kind: "done", value: result };
       }
     }
@@ -1267,7 +1273,7 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
-  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
+  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
@@ -1717,7 +1723,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (context !== undefined && (context.at.body !== walk.draft.body.body || context.at.node !== node.id
         || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.declaration))
         return callerDefect(PORT, "a contextual callback must retain its actual enclosing call argument");
-      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null });
+      const inferredNumber = inferredNumbers?.get(source.id);
+      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null,
+        ...(inferredNumber === undefined ? {} : { inferredNumber }) });
     }
     const result = present(walk.operators.get(node.id), "the actual application result position");
     const keyword = node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value"
@@ -1781,7 +1789,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       effective += 1;
       const formal = signature.parameters[index];
       const actual = readySlotType(walk.generation, argument.type);
-      if (formal === undefined || formal.kind === "rest" || formal.passing !== "by-value"
+      if (argument.inferredNumber !== undefined || formal === undefined || formal.kind === "rest" || formal.passing !== "by-value"
         || actual === undefined || formal.type === actual) continue;
       const originalType = readType(walk.generation.deps.types, actual);
       if (originalType.kind === "open" || originalType.kind === "error") continue;

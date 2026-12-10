@@ -60,6 +60,23 @@ test("a generic call settles its callback input from the supplied operand, not t
   for (const row of calls) assert.equal(row.instance.bindings.bindings.methodBindings[0].type, row.mir.result);
 });
 
+test("one generic declaration has distinct reached integer and explicitly floating specializations", async () => {
+  const fixture = await loadFrontFixture();
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+    function identity<T>(x:T):T{return x;}
+    export function integral(){return identity(42);}
+    export function explicit(){return identity<number>(42);}
+  `, ["integral", "explicit"]));
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.filter(row => row.kind === "selected" && row.instance.bindings.bindings.methodBindings.length !== 0);
+  assert.equal(selected.length, 2);
+  assert.equal(selected[0].instance.body, selected[1].instance.body);
+  assert.notEqual(selected[0].mir.result, selected[1].mir.result);
+  for (const row of selected) assert.equal(row.instance.bindings.bindings.methodBindings[0].type, row.mir.result);
+});
+
 test("native code delivered to one physical formal invokes only the reached capture-free child", async () => {
   const fixture = await loadFrontFixture();
   const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `

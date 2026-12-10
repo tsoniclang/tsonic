@@ -4053,21 +4053,21 @@ export type NativeConstructorArgumentsOf = <Stop extends object>(input: NativeCo
   | { readonly kind: "refined"; readonly arguments: readonly TyId[] }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export type MethodBindingRead<Value, Stop extends object> = { readonly kind: "complete"; readonly value: Value }
+export type CallBindingRead<Value, Stop extends object> = { readonly kind: "complete"; readonly value: Value }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export interface NativeMethodArgumentInput<Stop extends object> {
+export interface NativeCallArgumentInput<Stop extends object> {
   readonly at: NodeRef;
   readonly call: HirApplication;
   readonly candidate: HirCandidate;
   readonly original: Signature;
   readonly table: TypeTable;
-  readonly checkedLexicalOf: () => MethodBindingRead<Signature | null, Stop>;
+  readonly checkedLexicalOf: () => CallBindingRead<Signature | null, Stop>;
   readonly operandTypeOf: (position: number, node: NodeRef) => TyId | null;
 }
 
-export type NativeMethodArgumentsOf = <Stop extends object>(input: NativeMethodArgumentInput<Stop>,
-  admit: (work: number, records: number) => Stop | null) => MethodBindingRead<readonly TypeBinding[] | null, Stop>;
+export type NativeCallArgumentsOf = <Stop extends object>(input: NativeCallArgumentInput<Stop>,
+  admit: (work: number, records: number) => Stop | null) => CallBindingRead<readonly TypeBinding[] | null, Stop>;
 
 interface HirApplicationFields {
   readonly receiver: NodeId | null;

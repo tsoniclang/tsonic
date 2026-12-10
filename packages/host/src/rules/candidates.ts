@@ -792,6 +792,7 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
     const contextual = callbackParameter(deps, placed, role.argument, role.parameter, origin).type;
     const binding = offered.binding;
     if (binding !== null) {
+      let independent: TyId | undefined;
       const binder = readType(deps.types, parameter.type);
       if (binder.kind !== "param" || binder.parameter !== binding.parameter || contextual !== binding.type)
         return callerDefect("an independently bound callback input belongs to its actual native formal", origin);
@@ -805,9 +806,18 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
         const value = dependency === null ? null : input.reads.find(row => row.variable === dependency);
         if (value === undefined) return callerDefect("a contextual binder needs the final value of its declared read", origin);
         if (value !== null && value.error !== null) return complete(value.value.type, value.error);
-        if ((value === null ? operand.type : value.value.type) !== contextual)
-          return notDecidedYet("a contextual callback input whose independent operand needs native generic binding", origin);
+        const actual = value === null ? operand.type : value.value.type;
+        if (actual !== contextual) {
+          const native = readType(deps.types, actual);
+          if (operand.inferredNumber !== contextual || native.kind !== "primitive"
+            || native.primitive !== "float64" && !isNativeIntegerPrimitive(native.primitive))
+            return notDecidedYet("a contextual callback input without a matching native binder", origin);
+        }
+        if (independent !== undefined && independent !== actual)
+          return noApplicableArgument(origin, "The callback parameter has no single native carrier from its supplied arguments.");
+        independent = actual;
       }
+      if (independent !== undefined) return complete(independent, null);
     }
     return complete(contextual, null);
   }
@@ -1152,14 +1162,23 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const checked = actualCandidate(input.candidates, constraint);
         if (checked.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", input.origin);
         const member = input.nativeMethod;
-        if (member !== null) {
+        let nativeCall = member !== null;
+        if (!nativeCall && receiver === null && checked.bindings.methodBindings.length > typeArguments.length) {
+          for (let position = 0; position < arguments_.length; ++position) {
+            const read = admitTypePublicationStep(typeWork, 2);
+            if (read !== null) return refuseTypeConstruction(typeWork, read, origin, unit);
+            const erased = constraint.application.arguments[position]?.inferredNumber;
+            if (erased !== undefined && erased !== arguments_[position]?.value.type) { nativeCall = true; break; }
+          }
+        }
+        if (nativeCall) {
           const retained = admitTypePublicationStep(typeWork, 3, 2);
           if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
-          if (receiver === null || member.location.kind !== "method" || member.location.call.body !== constraint.occurrence.body
+          if (member !== null && (receiver === null || member.location.kind !== "method" || member.location.call.body !== constraint.occurrence.body
             || member.location.call.node !== constraint.occurrence.node || member.primary !== checked.declaration
-            || member.read !== operands.callee.type || member.write !== null)
+            || member.read !== operands.callee.type || member.write !== null))
             return callerDefect("an applied method must retain its actual native member of this call", origin);
-          return { kind: "native-method-offer", checked, member, operands: arguments_, typeArguments: operands.typeArguments,
+          return { kind: "native-call-offer", checked, member, operands: arguments_, typeArguments: operands.typeArguments,
             select: candidate => complete(candidate, checked) };
         }
         return complete(checked, checked);

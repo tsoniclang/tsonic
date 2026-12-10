@@ -132,6 +132,7 @@ export interface IndexConstraint {
 }
 
 export interface ApplicationArgument {
+  readonly inferredNumber?: TyId;
   readonly occurrence: NodeRef;
   readonly kind: "value" | "spread";
   readonly type: TyId;
@@ -1322,10 +1323,10 @@ export interface CallOfferPressure<Value = ContributionOutcome> {
   readonly exhausted: () => Result<never>;
 }
 
-export interface NativeMethodOfferPressure {
-  readonly kind: "native-method-offer";
+export interface NativeCallOfferPressure {
+  readonly kind: "native-call-offer";
   readonly checked: CandidateEndpoint;
-  readonly member: MemberDecision;
+  readonly member: MemberDecision | null;
   readonly operands: readonly CandidateArgument[];
   readonly typeArguments: readonly TypeEvidence[];
   readonly select: (candidate: CallOfferSelection) => NominalSelection<ContributionOutcome>;
@@ -1337,7 +1338,7 @@ export interface CallContributionScheme {
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & CandidateSource & { readonly origin: Origin;
     readonly authored: AuthoredExecutableOffers | null; readonly nativeMethod: MemberDecision | null;
     readonly scope: BindingScope }) =>
-    NominalSelection<ContributionOutcome> | CallOfferPressure | NativeMethodOfferPressure;
+    NominalSelection<ContributionOutcome> | CallOfferPressure | NativeCallOfferPressure;
 }
 
 export interface ConstructContributionScheme {

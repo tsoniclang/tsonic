@@ -4,7 +4,7 @@ import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, NominalSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, ContextualFormalSlot, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeMethodOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, ContextualFormalSlot, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeCallOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -19,7 +19,7 @@ import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLa
 import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
-import { selectNativeMethod } from "./method-application.js";
+import { selectNativeCall } from "./call-application.js";
 import { completeGroupSelection, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { IteratorCallsOf } from "../ir-infer/contract.js";
@@ -603,7 +603,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
           () => reached.scope, earned, selection, next),
         result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
     }
-    if (evaluated.kind === "native-method-offer") {
+    if (evaluated.kind === "native-call-offer") {
       const reached = item.reached;
       if (reached.kind !== "call") return ruleDefect("a native method offer belongs to its actual invocation");
       const owned = item;
@@ -612,13 +612,13 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       const check = admitTypePublicationStep(deps.typeWork, 1 + occurrence.body.length);
       if (check !== null) return refused(...frame.diagnostics, ...refuseTypeConstruction(deps.typeWork, check, origin, unit).diagnostics);
       const method = frame.nativeMethods?.get(occurrence.body)?.get(occurrence.node);
-      if (method?.member !== evaluated.member || method.placement !== null)
+      if ((method?.member ?? null) !== evaluated.member || method !== undefined && method.placement !== null)
         return ruleDefect("a native method offer must carry its actual selected member once");
-      return selectNativeMethod(deps, occurrence, origin, unit, evaluated, earned, (selection, placement) => {
+      return selectNativeCall(deps, occurrence, origin, unit, evaluated, earned, (selection, placement) => {
         if (selection.kind === "refused")
           return finishContribution(frame, task.index, owned, selection, null) ?? continueSolve(frame, position + 1);
         if (placement === null) return ruleDefect("a native method offer must receive its exact placement");
-        method.placement = placement;
+        if (method !== undefined) method.placement = placement;
         return completeGroupSelection(deps, occurrence, origin, unit, () => reached.scope, earned, evaluated.select(selection.value),
           result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
       });
@@ -1011,7 +1011,7 @@ function nominalFieldBindings<State>(deps: InferDeps<State>, receiverType: TyId,
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
   reads: readonly FinalVariable[]): MemberStep<State> | NominalSelection<ContributionOutcome> | Result<DetectedFlowContribution>
-  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure | NativeMethodOfferPressure {
+  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure | NativeCallOfferPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const settledType = (term: TypeTerm) => term.kind === "open" ? reads.find(variable => variable.variable === term.variable)?.value.type : undefined;

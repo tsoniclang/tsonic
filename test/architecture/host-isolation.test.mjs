@@ -519,7 +519,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "child-slot-storage.ts", "control-slots.ts", "declaration-slots.ts", "documentation-slots.ts", "expression-slots.ts", "header-slots.ts", "jsx-slots.ts", "module-slots.ts", "type-slots.ts",
       "copy-auxiliary.ts", "copy-expressions.ts", "copy-node.ts", "copy-statements.ts", "copy-syntax.ts", "copy-types.ts",
       "binding-data.ts", "bindings.ts", "capture-data.ts", "storage.ts", "storage-inputs.ts", "static-storage.ts", "class-source.ts",
-      "method-bindings.ts", "suspension-channels.ts", "layout.ts"].map(name => `${host}/ir-hir/${name}`),
+      "call-bindings.ts", "suspension-channels.ts", "layout.ts"].map(name => `${host}/ir-hir/${name}`),
     ...["index.ts", "argument-operation.ts", "chapter-syntax.ts", "class-construction.ts", "forwarding-result.ts",
       "operations.ts", "selection-key.ts"].map(name => `${host}/ir-tir/${name}`),
     ...["capture-law.ts", "contribution-order.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "suspension.ts"]
@@ -552,7 +552,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
     ...["embed.ts", "errors.ts", "frontier.ts", "index.ts", "literal-default.ts", "literal-fit.ts", "member-pause.ts", "operators.ts", "schemes.ts", "variables.ts",
       "candidates.ts", "captures.ts", "closure.ts", "closure-contribution.ts", "construction.ts", "dispatch.ts", "sums.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
     ...["authored-call.ts", "callback-context.ts", "constraints.ts", "construction-target.ts", "frontier.ts", "groups.ts", "index.ts", "iterator-selection.ts", "own-signature.ts", "solve-pause.ts", "solve.ts",
-      "candidates.ts", "captures.ts", "method-application.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
+      "candidates.ts", "captures.ts", "call-application.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
     ...["elaborate.ts", "index.ts", "module.ts", "declarations.ts", "imports.ts", "class-construction.ts"].map(name => `${host}/elaborate/${name}`),
     ...["checked-inputs.ts", "driver.ts", "external-entries.ts", "infer-deps-step.ts", "inference-step.ts", "lower-mir-step.ts", "module-initialization.ts", "semantic-queries.ts", "wiring.ts",
       "analysis-barrier.ts", "analysis-stop.ts", "capture-selection.ts", "class-member-slot.ts", "index.ts", "iterator-executions.ts", "layout-queries.ts", "provider-members.ts", "publication.ts", "ready-executions.ts", "receiver-dispatch.ts", "required-executions.ts", "source-barrier.ts", "static-values.ts", "typed-barrier.ts"].map(name => `${host}/pipeline/${name}`),
