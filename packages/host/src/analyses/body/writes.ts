@@ -52,7 +52,8 @@ export function callWrites(deps: BodyRoundDeps,
       const read = chargeWork(deps.account, 1);
       if (read !== null) return read;
       const role = summary.arena.cells[selected.target]?.role;
-      if (role?.kind !== "static" && !(role?.kind === "projected" && role.anchor.kind === "completion" && role.anchor.exit === exit))
+      if (role?.kind !== "static" && !(role?.kind === "projected" && role.anchor.kind === "completion" && role.anchor.exit === exit)
+        && !(role?.kind === "capture" && write.value.callee.length === 0))
         return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
     }
   }

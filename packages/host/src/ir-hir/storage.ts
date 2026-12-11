@@ -2,7 +2,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
@@ -581,6 +581,22 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = (body, local, storage, read) =>
   settleHolding(sourceObjectHolding((holding, _container, presence): "reference" | "reference-optional" | null =>
     holding.receiver !== storage ? null : presence === null ? "reference" : "reference-optional", body, local, read), read);
+
+export const checkedNominalReferenceHoldingOf: CheckedNominalReferenceHoldingOf = (result, read) => {
+  if (!read.admit(1, 0)) return null;
+  const carrier = read.typeOf(result);
+  const optional = carrier?.kind === "optional";
+  if (optional && !read.admit(1, 0)) return null;
+  const present = optional ? read.typeOf(carrier.value) : carrier;
+  if (present?.kind !== "declared" || present.facet !== "instance" || present.extent !== null
+    || !read.admit(2 + present.definition.length, 0)) return null;
+  const owner = read.itemOf(present.definition);
+  if (owner?.kind !== "InterfaceDeclaration" && owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== present.definition)
+    return null;
+  const admitted = owner.kind === "InterfaceDeclaration" ? ordinaryObjectRepresentation(owner.tsonic.core)
+    : checkedReferenceClass(owner, read.admit);
+  return !admitted ? null : optional ? "reference-optional" : "reference";
+};
 
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (declaration, endpoint, result, read) => {
   if (!read.admit(1, 0) || endpoint.role === "advertised") return null;

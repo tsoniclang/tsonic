@@ -599,6 +599,49 @@ test("a checked return holding borrows the actual authored endpoint and annotati
   }
 });
 
+test("nominal reference holding admits the actual result before opening its declaring owner", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    interface Box { readonly flag:boolean }
+    interface Peer { readonly flag:boolean }
+    export function read(value:Box):Box { return value; }
+    export function optional(value:Box|undefined):Box|undefined { return value; }
+    export function structural(value:{ readonly flag:boolean }):{ readonly flag:boolean } { return value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { modules, types } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [box, peer, read, optional, structural] = module.tree.statements.nodes;
+  const typeOf = type => readType(types, type);
+  for (const [owner, expected] of [[read, "reference"], [optional, "reference-optional"]]) {
+    const result = readSignature(types, owner.tsonic.signatures[0].signature).result;
+    const cost = (owner === optional ? 2 : 1) + 2 + box.tsonic.definition.length;
+    for (const cap of [0, cost - 1, cost]) {
+      let work = 0, owners = 0, stopped = false;
+      const holding = product.checkedNominalReferenceHoldingOf(result, {
+        typeOf: type => { assert.equal(stopped, false); return typeOf(type); },
+        itemOf: definition => { assert.equal(stopped, false); assert.equal(definition, box.tsonic.definition); owners++; return box; },
+        admit: count => {
+          if (work + count > cap) { stopped = true; return false; }
+          work += count;
+          return true;
+        },
+      });
+      assert.equal(holding, cap === cost ? expected : null);
+      assert.equal(owners, cap === cost ? 1 : 0);
+    }
+    assert.equal(product.checkedNominalReferenceHoldingOf(result, { typeOf, itemOf: () => peer, admit: () => true }), null);
+  }
+  const sameShape = readSignature(types, structural.tsonic.signatures[0].signature).result;
+  assert.equal(product.checkedNominalReferenceHoldingOf(sameShape, {
+    typeOf, itemOf: () => assert.fail("a shape must not open a nominal owner"), admit: () => true,
+  }), null);
+});
+
 test("readonly reference flows use their own return or placed variable annotation", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2134,7 +2177,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassQualifierOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedInterfaceHeritageSourcesOf", "checkedInterfacePropertyAccess", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedLocalFreeClosureTemplateOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedNativeArgumentStorageOf", "checkedOptionalGuardOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedReferenceConstructionOf", "checkedReferenceFlowOf", "checkedReferenceClass", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassQualifierOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedInterfaceHeritageSourcesOf", "checkedInterfacePropertyAccess", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedLocalFreeClosureTemplateOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedNativeArgumentStorageOf", "checkedNominalReferenceHoldingOf", "checkedOptionalGuardOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedReferenceClass", "checkedReferenceConstructionOf", "checkedReferenceFlowOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isCalleeWrapper", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeCallArgumentsOf", "nativeConstructorArgumentsOf", "orderPragmaArguments", "ordinaryObjectRepresentation", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure",
     "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression",

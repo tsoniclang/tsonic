@@ -35,11 +35,11 @@ import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterati
 import type { CheckedNativeArgumentStorageOf } from "./contract.js";
 import { checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedNominalReferenceHoldingOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedInterfaceHeritageSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
   checkedMemberStorageOf as memberStorage, checkedOptionalGuardOf as optionalGuard, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
-  checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedReferenceFlowOf as referenceFlow, checkedReferenceConstructionOf as referenceConstruction, checkedSourceResultHoldingOf as resultHolding,
+  checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedReferenceFlowOf as referenceFlow, checkedReferenceConstructionOf as referenceConstruction, checkedSourceResultHoldingOf as resultHolding, checkedNominalReferenceHoldingOf as nominalReferenceHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
   sameCheckedMemberTarget as memberTarget, writableRootStorageOf as writableStorage } from "./storage.js";
 import { checkedGroupingFrontierOf as groupingFrontier } from "./grouping-frontier.js";
@@ -99,6 +99,7 @@ export const sameCheckedMemberTarget: SameCheckedMemberTarget = memberTarget;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;
 export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = nativeArgumentStorage;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;
+export const checkedNominalReferenceHoldingOf: CheckedNominalReferenceHoldingOf = nominalReferenceHolding;
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = resultHolding;
 export const checkedReferenceConstructionOf: CheckedReferenceConstructionOf = referenceConstruction;
 export const checkedReferenceFlowOf: CheckedReferenceFlowOf = referenceFlow;

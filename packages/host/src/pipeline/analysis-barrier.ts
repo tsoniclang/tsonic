@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedNominalReferenceHoldingOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import type { ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
@@ -437,6 +437,15 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               const reference = sources.declarationSourceOf(definition);
               return reference === null ? null : sources.nodeOf(reference);
             };
+            if ("structuralRead" in callee) {
+              if (inputs.snapshot.nativeFacts.nominalReferenceView !== "preserve-reference")
+                return { kind: "complete", value: null };
+              const holding = checkedNominalReferenceHoldingOf(callee.structuralRead, { itemOf,
+                typeOf: type => readType(source.types, type),
+                admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+              });
+              return accountFailure(meter) ?? { kind: "complete", value: holding };
+            }
             const resultHolding = (declaration: HirNode | null, api: HirCallableEndpoint, result: TyId): DataflowResult<"reference" | "reference-optional" | null> => {
               const holding = declaration === null ? null : checkedSourceResultHoldingOf(declaration, api, result, {
                 bodyOf: id => sources.bodies.get(id) ?? null, nodeOf: sources.nodeOf, itemOf, bindingOf: source.bindingOf,

@@ -4331,6 +4331,14 @@ export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirC
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;
 
+export interface CheckedNominalReferenceRead {
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly admit: (work: number, records: number) => boolean;
+}
+
+export type CheckedNominalReferenceHoldingOf = (result: TyId, read: CheckedNominalReferenceRead) => "reference" | "reference-optional" | null;
+
 export type CheckedOptionalReferenceReturnOf = (body: HirBody, value: HirNode, annotation: ItemNodeRef,
   from: TyId, to: TyId, read: CheckedSourceObjectRead) => SourceObjectFieldPresence | null;
 

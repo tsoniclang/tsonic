@@ -388,6 +388,21 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
       return { kind: "complete", value: null };
     if (statement.callee.kind !== "direct") {
       const callee = statement.callee;
+      if (callee.kind === "structural-property") {
+        const paid = chargeWork(account, 3);
+        if (paid !== null) return paid;
+        if (callee.role !== "getter" || statement.receiver === null || statement.arguments.length !== 0) return { kind: "complete", value: null };
+        const ready = source();
+        if (ready.kind !== "complete") return ready;
+        const node = ready.value.get(statement.tir.node);
+        const access = (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression")
+          && node.tsonic.role === "value" && "selection" in node.tsonic ? node.tsonic.selection : null;
+        const read = access?.kind === "decided" ? access.decision.decision : null;
+        if (read?.location.kind !== "structural-property" || read.read !== local.storage
+          || read.key.kind !== "text" || read.key.value !== callee.name) return { kind: "complete", value: null };
+        const keep = chargeResultEntries(account, 1);
+        return keep ?? deps.sourceCallResultOf(account, { structuralRead: read.read });
+      }
       if (callee.kind === "accessor" && callee.endpoint.role === "api-signature") {
         const paid = chargeWork(account, 5);
         if (paid !== null) return paid;

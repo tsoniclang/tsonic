@@ -1188,9 +1188,17 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             if (terminator.destination === null) return "scalar";
             const type = selected.kind === "value-call" ? selected.signature.result : selected.result;
             if (type === null) return bodyFrontier("A property setter has no result location.");
-            const kind = valueKind(deps, type);
+            let kind = valueKind(deps, type);
             const stopped = accountFailure(account);
             if (stopped !== null) return stopped;
+            if (kind === null && selected.kind === "property-call" && objectValues !== null) {
+              const admitted = chargeWork(account, 2);
+              if (admitted !== null) return admitted;
+              const place = input.mir.places[terminator.destination];
+              if (place?.base.kind !== "local" || place.storage !== type)
+                return bodyFrontier("An open property result retains its actual selected destination.");
+              kind = objectValues.get(place.base.local) ?? null;
+            }
             if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) return "scalar";
             if (kind === "reference" || kind === "array-reference" || kind === "callable") return "reference";
             if (kind === "reference-optional" || kind === "primitive-optional") return "optional";
