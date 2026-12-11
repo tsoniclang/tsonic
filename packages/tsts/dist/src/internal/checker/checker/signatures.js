@@ -61,7 +61,7 @@ import { Checker_getEffectsSignature, Checker_getFlowTypeOfReference, Checker_ge
 import { FlowFlagsFalseCondition, FlowFlagsStart, FlowFlagsTrueCondition } from "../../ast/flow.js";
 import { Checker_getBaseConstraintOfType, Checker_getConstraintDeclaration, Checker_getTypeAliasInstantiation, Checker_hasNonCircularBaseConstraint, Checker_getInferenceContext, Checker_getInstantiationExpressionType, Checker_widenTypeInferredFromInitializer } from "./inference.js";
 import { Checker_applyToParameterTypes, Checker_applyToReturnTypes, Checker_cloneInferenceContext, Checker_cloneInferredPartOfContext, Checker_createOuterReturnMapper, Checker_getInferredTypes, Checker_inferTypes, Checker_newInferenceContext, Checker_getMapperFromContext, newInferenceInfo, hasInferenceCandidates, hasOverlappingInferences, Checker_mergeInferences } from "../inference.js";
-import { Checker_checkSourceElement, Checker_checkSourceElements, Checker_error, Checker_reportUnused, Checker_shouldCheckErasableSyntax } from "./support.js";
+import { Checker_checkSourceElement, Checker_checkSourceElements, Checker_error, Checker_reportUnused, Checker_shouldCheckErasableSyntax, retainOccurrenceFailure } from "./support.js";
 import { checkInvocationCallee, Checker_checkDeprecatedSignature, Checker_invocationError, Checker_isErrorType, Checker_reportCircularityError, Checker_reportErrorsFromWidening, Checker_resolveErrorCall } from "./diagnostics.js";
 import { Checker_reportCallResolutionErrors } from "./diagnostics.js";
 import { instantiateList, IterationTypeKindReturn } from "./state.js";
@@ -2965,10 +2965,10 @@ export function Checker_isConstructorAccessible(receiver, node, signature) {
             }
         }
         if ((modifiers & ModifierFlagsPrivate) !== 0) {
-            Checker_error(receiver, node, Constructor_of_class_0_is_private_and_only_accessible_within_the_class_declaration, Checker_TypeToString(receiver, declaringClass));
+            retainOccurrenceFailure(receiver, node, Checker_error(receiver, node, Constructor_of_class_0_is_private_and_only_accessible_within_the_class_declaration, Checker_TypeToString(receiver, declaringClass)));
         }
         if ((modifiers & ModifierFlagsProtected) !== 0) {
-            Checker_error(receiver, node, Constructor_of_class_0_is_protected_and_only_accessible_within_the_class_declaration, Checker_TypeToString(receiver, declaringClass));
+            retainOccurrenceFailure(receiver, node, Checker_error(receiver, node, Constructor_of_class_0_is_protected_and_only_accessible_within_the_class_declaration, Checker_TypeToString(receiver, declaringClass)));
         }
         return false;
     }

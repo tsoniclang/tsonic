@@ -3816,6 +3816,24 @@ test("rejected construction reports independent original checker evidence before
   assert.equal(result.diagnostics.every((row, index) => row === original[index]), true);
 });
 
+test("an invocation without a construct signature preserves its checker error before native selection", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  for (const [statement, token, code] of [
+    ["new Promise<void>();", "Promise", "TS2585"],
+    ["new Missing();", "Missing", "TS2304"],
+    ["new flag();", "flag", "TS2351"],
+  ]) {
+    const source = `export function rejected(flag:boolean): boolean { ${statement} return independent; }`;
+    const input = analysisInput(fixture, "es5", source, ["rejected"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused", code);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]), [
+      [code, source.indexOf(`new ${token}`) + 4], ["TS2304", source.indexOf("independent")],
+    ]);
+  }
+});
+
 test("constructor constraints request their own construct endpoint without making the instance result a body operand", () => {
   const program = ready(`
     function control(): boolean { return true; }

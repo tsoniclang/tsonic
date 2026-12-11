@@ -3,7 +3,7 @@ import { SignatureFlagsCallChainFlags } from "../types.js";
 import { Node_Expression, Node_Symbol, Node_Type } from "../../ast/ast.js";
 import { AsTypeOperatorNode } from "../../ast/generated/casts.js";
 import { NodeFlagsOptionalChain, SymbolFlagsOptional, SymbolFlagsProperty, SymbolFlagsTransient } from "../../ast/generated/flags.js";
-import { KindCallExpression, KindIdentifier, KindNonNullExpression, KindParenthesizedExpression, KindParenthesizedType, KindReadonlyKeyword, KindTypeOperator } from "../../ast/generated/kinds.js";
+import { KindCallExpression, KindIdentifier, KindNewExpression, KindNonNullExpression, KindParenthesizedExpression, KindParenthesizedType, KindReadonlyKeyword, KindTypeOperator } from "../../ast/generated/kinds.js";
 import { IsExpressionNode, IsPartOfTypeNode } from "../../ast/utilities.js";
 import { IsConstructorDeclaration, IsPropertySignatureDeclaration } from "../../ast/generated/predicates.js";
 import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
@@ -100,10 +100,13 @@ export function retainHeritageFailure(checker, operand, cause) {
     links.declarationFailure = cause;
     delete links.resolvedTypeSource;
 }
-export function completedCallErrorAnswer(checker, node, admits) {
-    if (node?.Kind !== KindCallExpression)
+export function completedInvocationErrorAnswer(checker, node, admits) {
+    if (node?.Kind !== KindCallExpression && node?.Kind !== KindNewExpression)
         return undefined;
     const retained = LinkStore_TryGet(checker.typeNodeLinks, node);
+    const error = checker.errorType;
+    if (node.Kind === KindNewExpression && retained?.declarationFailure !== undefined && error !== undefined)
+        return withCause(error, admittedCause(retained.declarationFailure, admits));
     if (retained === undefined || retained.resolvedType === undefined || retained.resolvedType !== checker.errorType
         || retained.resolutionFailure === undefined
         || retained.declarationFailure !== undefined || retained.grammarFailure !== undefined)

@@ -9181,7 +9181,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const answer = sourceType(scope, { kind: "expression", node });
       if (scope.meter.refusal !== null) break;
       if (answer === undefined) return throwInvariant(invariant("The checker returned no type at a position that has one."));
-      failedSelection = answer.causes.length !== 0 && (kind === "KindPropertyAccessExpression" || kind === "KindElementAccessExpression" || kind === "KindCallExpression")
+      failedSelection = answer.causes.length !== 0 && (kind === "KindPropertyAccessExpression" || kind === "KindElementAccessExpression"
+        || kind === "KindCallExpression" || kind === "KindNewExpression")
         && scope.shape.isError(answer.type);
       const contextual = sourceType(scope, { kind: "contextual", node });
       if (scope.meter.refusal !== null) break;

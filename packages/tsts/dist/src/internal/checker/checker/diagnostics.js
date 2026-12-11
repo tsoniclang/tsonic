@@ -346,15 +346,12 @@ export function Checker_checkAndReportErrorForUsingTypeAsValue(receiver, errorLo
         if (symbol !== undefined) {
             const allFlags = Checker_getSymbolFlags(receiver, symbol);
             if ((allFlags & SymbolFlagsValue) === 0) {
-                if (isES2015OrLaterConstructorName(name)) {
-                    Checker_error(receiver, errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here_Do_you_need_to_change_your_target_library_Try_changing_the_lib_compiler_option_to_es2015_or_later, name);
-                }
-                else if (Checker_maybeMappedType(receiver, errorLocation, symbol)) {
-                    Checker_error(receiver, errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here_Did_you_mean_to_use_1_in_0, name, IfElse(name === "K", "P", "K"));
-                }
-                else {
-                    Checker_error(receiver, errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here, name);
-                }
+                const diagnostic = isES2015OrLaterConstructorName(name)
+                    ? NewDiagnosticForNode(errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here_Do_you_need_to_change_your_target_library_Try_changing_the_lib_compiler_option_to_es2015_or_later, name)
+                    : Checker_maybeMappedType(receiver, errorLocation, symbol)
+                        ? NewDiagnosticForNode(errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here_Did_you_mean_to_use_1_in_0, name, IfElse(name === "K", "P", "K"))
+                        : NewDiagnosticForNode(errorLocation, X_0_only_refers_to_a_type_but_is_being_used_as_a_value_here, name);
+                retainOccurrenceFailure(c, errorLocation, Checker_addDiagnostic(receiver, diagnostic));
                 return true;
             }
         }
