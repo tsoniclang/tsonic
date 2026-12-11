@@ -17,7 +17,7 @@ import type { StorageSlot } from "./places.js";
 import { selectedOperandPresence, selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
-import { hasStaticProductSlots, projectOrigins, valueKind } from "./values.js";
+import { hasStaticProductSlots, projectOrigins, staticValueKind, valueKind } from "./values.js";
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
@@ -235,14 +235,24 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
 
 type LocalHolding = ReferenceCopy["value"] | "handle" | "opaque-input";
 
-function copySource(input: BodyRoundInput, copy: ReferenceCopy["statement"], local: MirLocal): MirLocal | null {
+function copyPlace(input: BodyRoundInput, copy: ReferenceCopy["statement"], local: MirLocal): MirPlace | null {
   if (copy.tir.body !== input.tir.body || copy.value.kind !== "use" || copy.value.operand.kind !== "place") return null;
   const sink = input.mir.places[copy.place];
   const from = input.mir.places[copy.value.operand.place];
   if (sink?.base.kind !== "local" || sink.base.local !== local.id || sink.storage !== local.storage
-    || from?.base.kind !== "local" || from.storage !== local.storage) return null;
+    || from?.storage !== local.storage) return null;
+  return from;
+}
+
+function copyLocal(input: BodyRoundInput, from: MirPlace | null): MirLocal | null {
+  if (from?.base.kind !== "local") return null;
   const earlier = input.mir.locals[from.base.local];
   return earlier?.id === from.base.local && earlier.storage === from.storage ? earlier : null;
+}
+
+function copyStatic(deps: BodyRoundDeps, from: MirPlace): DataflowResult<LocalHolding | null> {
+  const kind = staticValueKind(deps, from.storage);
+  return accountFailure(deps.account) ?? { kind: "complete", value: kind === "reference" || kind === "reference-optional" ? kind : null };
 }
 
 export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
@@ -256,7 +266,9 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   if (start?.kind === "assign" && start.value.kind === "use") {
     const read = chargeWork(account, 4);
     if (read !== null) return read;
-    const earlier = copySource(input, start, local);
+    const from = copyPlace(input, start, local);
+    if (from?.base.kind === "static") return copyStatic(deps, from);
+    const earlier = copyLocal(input, from);
     if (earlier === null) return { kind: "complete", value: null };
     if (earlier.role.kind !== "temporary" || earlier.mode !== "local" || earlier.source !== null)
       return sourceCopyHolding(deps, input, source, start, earlier);
@@ -304,28 +316,32 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
       includesAbsence = true;
       continue;
     }
-    const earlier = copySource(input, copy, frame.local);
-    if (earlier === null) return { kind: "complete", value: null };
+    const from = copyPlace(input, copy, frame.local);
     let selected: DataflowResult<LocalHolding | null>;
-    if (earlier.role.kind === "temporary" && earlier.mode === "local" && earlier.source === null) {
-      const edge = chargeWork(account, 3);
-      if (edge !== null) return edge;
-      if (active.has(earlier.id)) return { kind: "complete", value: null };
-      if (done.has(earlier.id)) continue;
-      const previous = inventory.get(earlier.id);
-      if (previous?.kind === "copied-inputs" || previous?.kind === "assign" && previous.value.kind === "use") {
-        const grow = chargeResultEntries(account, 3);
-        if (grow !== null) return grow;
-        active.add(earlier.id);
-        pending.push({ local: earlier, inputs: previous, next: 0 });
-        continue;
-      }
-      selected = singleProducerKind(deps, input, source, previous, earlier);
-      if (selected.kind !== "complete") return selected;
-      const keep = chargeResultEntries(account, 1);
-      if (keep !== null) return keep;
-      done.add(earlier.id);
-    } else selected = sourceCopyHolding(deps, input, source, copy, earlier);
+    if (from?.base.kind === "static") selected = copyStatic(deps, from);
+    else {
+      const earlier = copyLocal(input, from);
+      if (earlier === null) return { kind: "complete", value: null };
+      if (earlier.role.kind === "temporary" && earlier.mode === "local" && earlier.source === null) {
+        const edge = chargeWork(account, 3);
+        if (edge !== null) return edge;
+        if (active.has(earlier.id)) return { kind: "complete", value: null };
+        if (done.has(earlier.id)) continue;
+        const previous = inventory.get(earlier.id);
+        if (previous?.kind === "copied-inputs" || previous?.kind === "assign" && previous.value.kind === "use") {
+          const grow = chargeResultEntries(account, 3);
+          if (grow !== null) return grow;
+          active.add(earlier.id);
+          pending.push({ local: earlier, inputs: previous, next: 0 });
+          continue;
+        }
+        selected = singleProducerKind(deps, input, source, previous, earlier);
+        if (selected.kind !== "complete") return selected;
+        const keep = chargeResultEntries(account, 1);
+        if (keep !== null) return keep;
+        done.add(earlier.id);
+      } else selected = sourceCopyHolding(deps, input, source, copy, earlier);
+    }
     if (selected.kind !== "complete") return selected;
     if (selected.value === null || holding !== null && selected.value !== holding) return { kind: "complete", value: null };
     holding = selected.value;

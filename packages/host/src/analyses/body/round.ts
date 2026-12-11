@@ -444,9 +444,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("BodyAnalysis requires the actual selected non-scalar static content and retention producer.");
       if (kind === "primitive-optional" && statics.external.has(place.id))
         return bodyFrontier("An optional static read requires its actual incoming value contents.");
-      hasTrackedStatics ||= kind === "tracked-value";
+      const reference = kind === "reference" || kind === "reference-optional";
+      hasTrackedStatics ||= reference;
       let incoming = false;
-      if (kind === "tracked-value" && statics.external.has(place.id)) {
+      if (reference && statics.external.has(place.id)) {
         if (place.base.kind !== "static") return bodyFrontier("An incoming static cell retains its actual declaration.");
         const selected = staticHasIncomingValue(deps, input, place.base.definition);
         if (typeof selected !== "boolean") return selected;
@@ -459,7 +460,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const slot = rootSlot(mir, place.id, statics.slots);
         staticEntries ??= new Map();
         staticEntries.set(slot, entry);
-        hasAbsence ||= entry === "absence";
+        hasAbsence = true;
       }
     }
   }
@@ -671,9 +672,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
         (additional, storage) => {
           const stop = bounded("maximumRelationalRecordsPerBody",
-            baseRecords + directStatics.length + additional + (hasAbsence || storage === "absence" ? 1 : 0));
+            baseRecords + directStatics.length + additional + (hasAbsence || storage !== "primitive" ? 1 : 0));
           if (stop === null) {
-            hasAbsence ||= storage === "absence";
+            hasAbsence ||= storage !== "primitive";
             hasTrackedStatics ||= storage === "tracked-value";
           }
           return stop;
@@ -727,7 +728,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const origins = originsId(originRows.length);
     producers.push({ id: producer, path: null, kind: "cell-content", cell: locationCaptureCount + position, phase: "entry" });
     boundProducers.push({ id: bound, producer, bindings: mir.bindings.bindings, context: valueContextId(0) });
-    originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
+    originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: true });
     localOrigins.push(origins);
   }
   const staticCell = (slot: number): number | null => slot < mir.locals.length ? null : locationCaptureCount + slot - mir.locals.length;

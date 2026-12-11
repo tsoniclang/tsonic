@@ -84,12 +84,13 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
         const kind = staticValueKind(deps, type);
         const classified = accountFailure(account);
         if (classified !== null) return classified;
-        if (kind !== "primitive" && kind !== "absence" && kind !== "tracked-value")
+        if (kind === null || kind === "primitive-optional")
           return bodyFrontier("An applied static cell needs its actual incoming non-scalar value contents.");
-        const incoming = kind === "tracked-value" ? staticHasIncomingValue(deps, input, declaration.definition) : false;
+        const storage = kind === "primitive" || kind === "absence" ? kind : "tracked-value";
+        const incoming = storage === "tracked-value" ? staticHasIncomingValue(deps, input, declaration.definition) : false;
         if (typeof incoming !== "boolean") return incoming;
         const entry = kind === "absence" ? "absence" : incoming ? "tracked-value" : null;
-        const allocation = admit(additional.length + 1, kind)
+        const allocation = admit(additional.length + 1, storage)
           ?? chargeResultEntries(account, entry === null ? 5 : 6);
         if (allocation !== null) return allocation;
         const position = direct.length + additional.length;

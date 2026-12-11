@@ -1028,13 +1028,21 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     if (holdingRead !== null) return holdingRead;
     const place = objectValues === null ? undefined : input.mir.places[operation.destination];
     const holding = place?.base.kind === "local" && place.storage === signature.result ? objectValues?.get(place.base.local) : undefined;
-    const kind = holding ?? valueKind(deps, signature.result);
+    let kind = holding ?? valueKind(deps, signature.result);
     returnsHolding = holding !== undefined || kind === "callable";
     const classified = accountFailure(deps.account);
     if (classified !== null) return classified;
     if (kind === null) {
       const qualified = chargeWork(deps.account, 4);
       if (qualified !== null) return qualified;
+      const destination = place ?? input.mir.places[operation.destination];
+      if (destination?.base.kind === "static" && destination.storage === signature.result) {
+        const storage = deps.sourceNominalHoldingOf(deps.account, destination.storage);
+        if (storage.kind !== "complete") return storage;
+        kind = storage.value;
+      }
+    }
+    if (kind === null) {
       const returned = summary.arena.origins[summary.result];
       if (returned?.kind !== "complete" || returned.includesAbsence || returned.producers.length === 0)
         return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");

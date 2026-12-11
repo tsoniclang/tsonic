@@ -413,10 +413,17 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
   return { kind: "complete", value: { slots, includesAbsence, includesString } };
 }
 
-export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "tracked-value" | null {
-  const kind = classifyValue(deps, type);
-  if (kind === "string" || kind === "callable") return "tracked-value";
-  return kind === "primitive" || kind === "primitive-optional" || kind === "absence" ? kind : null;
+export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "reference" | "reference-optional" | null {
+  let kind = classifyValue(deps, type);
+  if (kind === null && accountFailure(deps.account) === null) {
+    const nominal = deps.sourceNominalHoldingOf(deps.account, type);
+    if (nominal.kind !== "complete") return null;
+    kind = nominal.value;
+  }
+  if (kind === "string" || kind === "callable" || kind === "array-reference") return "reference";
+  if (kind === "optional-string") return "reference-optional";
+  return kind === "primitive" || kind === "primitive-optional" || kind === "absence"
+    || kind === "reference" || kind === "reference-optional" ? kind : null;
 }
 
 export function joinOrigins(deps: BodyRoundDeps, values: ValueOrigins, left: OriginsId, right: OriginsId,
