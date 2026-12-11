@@ -76,6 +76,13 @@ type DraftConstraint =
   | DraftApplication | DefaultConstraint | ProtocolConstraint
   | Omit<ProtocolConstraint, "protocol" | "subject"> & { readonly protocol: "await"; readonly subject: Slot };
 
+interface DraftEvidence {
+  readonly type: Slot;
+  readonly node: HirNode;
+  readonly component: SourceNodeRef;
+  readonly immutableNumber?: Extract<LiteralValue, { readonly kind: "number" }>;
+}
+
 interface Draft {
   readonly body: HirBody;
   readonly typeOf: Map<NodeId, Slot>;
@@ -85,8 +92,8 @@ interface Draft {
   readonly authored: DiscoveredCandidates["authored"];
   readonly variables: InferenceVariable[];
   readonly constraints: DraftConstraint[];
-  readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef;
-    readonly immutableNumber?: Extract<LiteralValue, { readonly kind: "number" }> }[];
+  readonly evidence: DraftEvidence[];
+  assertionOperands: DraftEvidence[] | null;
 }
 
 interface CarrierDemand {
@@ -365,7 +372,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const scope = deps.bindingScopeOf(body.owner);
     drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
       authored: discovered.authored,
-      typeOf: new Map(), variables: [], constraints: [], evidence: [] });
+      typeOf: new Map(), variables: [], constraints: [], evidence: [], assertionOperands: null });
   }
   if (drafts.length > 1) {
     const before = admitTypePublicationStep(deps.typeWork, 1 + drafts.length, 1 + drafts.length);
@@ -704,7 +711,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         captures: constraint.captures.map(capture => ({ ...capture, type: typeOf(capture.type) })) }
       : constraint);
     const evidence: InferenceValue[] = [];
-    for (const entry of draft.evidence) {
+    for (const entry of draftEvidence(draft)) {
       const part = typeof entry.type === "number" ? undefined : generation.outsideParts.get(inferredPartKey(entry.type.part));
       const error: InferenceValue["error"] = part === undefined || part.error === null
         ? null : { kind: "error", causes: [{ kind: "unit", unit: part.origin }] };
@@ -717,6 +724,11 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   }
   return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts,
     callbackInputsOf: callbackInputs === null ? null : body => callbackInputs.get(body), constraints: sets }, diagnostics: [] } };
+}
+
+function* draftEvidence(draft: Draft): Iterable<DraftEvidence> {
+  yield* draft.evidence;
+  if (draft.assertionOperands !== null) yield* draft.assertionOperands;
 }
 
 function allocate(walk: Walk, variable: Omit<Extract<InferenceVariable, { readonly kind: "signature" }>, "id">
@@ -1508,16 +1520,21 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   else if (node.kind === "NonNullExpression") {
     if (node.tsonic.views.read.kind !== "available")
       return notInferredYet(PORT, "a non-null assertion without its actual checked result", node.origin);
-    walk.typeOf.set(node.id, typeAt(walk, node.expression));
+    const operand = typeAt(walk, node.expression);
+    const retained = retainAssertionOperand(walk, node.expression, operand);
+    if (retained !== undefined) return retained;
+    walk.typeOf.set(node.id, operand);
   }
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
     const result = node.tsonic.views.read;
     if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value)
       return notInferredYet(PORT, "an assertion without the same ready authored target and checked result", node.origin);
+    const operand = typeAt(walk, node.expression);
+    const retained = retainAssertionOperand(walk, node.expression, operand);
+    if (retained !== undefined) return retained;
     let selected: Slot = result.value;
     if (node.kind !== "SatisfiesExpression") {
-      const operand = typeAt(walk, node.expression);
       if (operand !== selected) {
         const { deps, group } = walk.generation;
         const unit = { query: "constraintsOf", key: group.id };
@@ -1525,7 +1542,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         if (destinationRead !== null) return refuseTypeConstruction(deps.typeWork, destinationRead, node.origin, unit);
         const destination = readType(deps.types, selected);
         if (isNominalInstance(destination)) selected = operand;
-        else if (typeof operand === "number" && destination.kind === "primitive"
+        else if (destination.kind === "primitive"
           && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
           const reached = checkedResultLiteralOf(node.expression, "value-result", () => admitTypePublicationStep(deps.typeWork));
           if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
@@ -1534,8 +1551,10 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
           else {
             const paid = admitTypePublicationStep(deps.typeWork);
             if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
-            const source = readType(deps.types, operand);
-            if (source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
+            const actual = readySlotType(walk.generation, operand);
+            const source = actual === undefined ? null : readType(deps.types, actual);
+            if (source?.kind === "error" || source?.kind === "primitive"
+              && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
               selected = operand;
           }
         } else if (typeof operand === "number" && destination.kind === "tuple") {
@@ -2963,6 +2982,15 @@ function retainDestinationLiteral(walk: Walk, node: Expression<CheckedPhase>, de
   walk.draft.evidence.push({ type: destination, node, component: { kind: "body", value: occurrence } },
     { type, node, component: { kind: "body", value: occurrence } });
   return true;
+}
+
+function retainAssertionOperand(walk: Walk, node: Expression<CheckedPhase>, type: Slot): Refusal | undefined {
+  if (walk.draft.body.captures.length === 0) return undefined;
+  const { deps, group } = walk.generation;
+  const paid = admitTypePublicationStep(deps.typeWork, 1, walk.draft.assertionOperands === null ? 2 : 1);
+  if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+  (walk.draft.assertionOperands ??= []).push({ type, node, component: { kind: "body", value: refOf(walk, node) } });
+  return undefined;
 }
 
 function flow(walk: Walk, source: HirNode, from: Slot, to: Slot, role: FlowConstraint["role"], target: SourceNodeRef): void {

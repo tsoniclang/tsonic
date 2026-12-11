@@ -100,6 +100,19 @@ export async function nativeFactsCases(suite, product) {
       const facts = { nativeIntegerWidths: [{ carrier: "native-int", bits }], conversions: [] };
       assert.deepEqual(product.nativeIntegerFlowOf(term("int64"), term("native-int"), facts, () => null), { kind });
     }
+    const signedness = { nativeIntegerWidths: [
+      { carrier: "native-int", bits: { minimum: 32 } }, { carrier: "native-uint", bits: { minimum: 32 } },
+    ], get conversions() { return assert.fail("portable signedness loss cannot select a width-dependent conversion"); } };
+    for (const [source, target] of [["int32", "native-uint"], ["native-int", "uint32"], ["native-int", "native-uint"]]) {
+      let exact = 0;
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), signedness, count => { exact += count; return null; }),
+        { kind: "lossy" });
+      for (let cap = 0; cap < exact; ++cap) {
+        let work = 0;
+        assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), signedness, count => (work += count) > cap ? stop : null),
+          { kind: "resource-stop", stop });
+      }
+    }
   });
   await suite.test("binary floating membership is exact and does not include another numeric representation", () => {
     for (const carrier of ["float16", "float32", "float64"])
@@ -477,8 +490,10 @@ export async function nativeFactsCases(suite, product) {
   await suite.test("closed native facts reject missing fields, unknown laws and malformed rows without fallback", () => {
     assert.deepEqual(product.verifyNativeFacts(undefined), [issue("native-fact-value", "nativeFacts", null)]);
     const facts = nativeFactsFixture();
+    assert.deepEqual(product.verifyNativeFacts({ ...facts, extentMember: "Length" }), []);
     for (const field of Object.keys(facts).filter(field => !Array.isArray(facts[field]) && field !== "geometry")) {
-      assert.deepEqual(product.verifyNativeFacts({ ...facts, [field]: "unknown" }), [issue("native-fact-value", field, null)], field);
+      const invalid = field === "extentMember" ? "" : "unknown";
+      assert.deepEqual(product.verifyNativeFacts({ ...facts, [field]: invalid }), [issue("native-fact-value", field, null)], field);
     }
     const changes = {
       carrierHolding: [{ carrier: "unknown", holding: "in-place" }, { carrier: "bool", holding: "unknown" }],

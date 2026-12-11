@@ -110,15 +110,16 @@ export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit)
   if (source === target || !isNativeIntegerPrimitive(source) || !isNativeIntegerPrimitive(target)) return { kind: "unavailable" };
   let stopped: ReturnType<typeof admit> = null;
   const widthRoom = (work: number) => (stopped = admit(work)) === null;
-  const origin = integerWidthOf(source, facts, "exact", widthRoom);
+  const origin = integerWidthOf(source, facts, "admitted-minimum", widthRoom);
   if (stopped !== null) return { kind: "resource-stop", stop: stopped };
   if (origin.kind !== "width") return { kind: "unavailable" };
   const destination = integerWidthOf(target, facts, "admitted-minimum", widthRoom);
   if (stopped !== null) return { kind: "resource-stop", stop: stopped };
   if (destination.kind !== "width") return { kind: "unavailable" };
-  if ((!origin.signed || destination.signed)
+  const losesNegativeValues = origin.signed && !destination.signed;
+  if (origin.exact && !losesNegativeValues
     && origin.bits - Number(origin.signed) <= destination.bits - Number(destination.signed)) return { kind: "fits" };
-  if (!destination.exact) return { kind: "unavailable" };
+  if (!origin.exact || !destination.exact) return losesNegativeValues ? { kind: "lossy" } : { kind: "unavailable" };
   const header = admit(1);
   if (header !== null) return { kind: "resource-stop", stop: header };
   const rows = facts.conversions;
