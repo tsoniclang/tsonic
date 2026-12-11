@@ -89,6 +89,10 @@ function sameFormal(left: SignatureParameter, right: SignatureParameter): boolea
     && left.acceptsOmission === right.acceptsOmission && left.initializer === right.initializer;
 }
 
+function siteWidth(site: Signature["owner"]): number {
+  return site === null ? 0 : site.kind === "item" ? site.value.owner.length : site.value.body.length;
+}
+
 function checkedBindingCarrier<Stop extends object>(table: TypeTable, erased: TyId, native: TyId,
   admit: (work: number, entries: number) => Stop | null): boolean | Stop {
   let checker = erased;
@@ -220,6 +224,45 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
         || checkedArray.readonly !== term.readonly || nativeArray.readonly !== term.readonly) return false;
       const elements = admit(3, 0);
       return elements ?? slot(term.element, checkedArray.element, nativeArray.element, "operand");
+    }
+    if (role === "formal" && term.kind === "callable" && (authored !== native || erased !== native)) {
+      const pair = admit(2, 0);
+      if (pair !== null) return pair;
+      const checkedCallable = table.terms[erased], nativeCallable = table.terms[native];
+      if (checkedCallable?.kind !== "callable" || nativeCallable?.kind !== "callable"
+        || term.calls.length !== 1 || checkedCallable.calls.length !== 1 || nativeCallable.calls.length !== 1
+        || term.constructs.length !== 0 || checkedCallable.constructs.length !== 0 || nativeCallable.constructs.length !== 0)
+        return false;
+      const rows = admit(6, 0);
+      if (rows !== null) return rows;
+      const templateId = term.calls[0], checkedId = checkedCallable.calls[0], nativeId = nativeCallable.calls[0];
+      if (templateId === undefined || checkedId === undefined || nativeId === undefined) return false;
+      const template = table.signatures[templateId], checkedCall = table.signatures[checkedId], nativeCall = table.signatures[nativeId];
+      if (template?.kind !== "call" || checkedCall?.kind !== "call" || nativeCall?.kind !== "call"
+        || template.receiver !== null || checkedCall.receiver !== null || nativeCall.receiver !== null
+        || template.composition !== null || checkedCall.composition !== null || nativeCall.composition !== null
+        || template.typeParameters.length !== 0 || checkedCall.typeParameters.length !== 0 || nativeCall.typeParameters.length !== 0
+        || template.parameters.length !== checkedCall.parameters.length || template.parameters.length !== nativeCall.parameters.length
+        || template.declaration === null || checkedCall.declaration === null || nativeCall.declaration === null) return false;
+      const origins = admit(template.declaration.length * 2 + checkedCall.declaration.length + nativeCall.declaration.length
+        + siteWidth(template.owner) * 2 + siteWidth(checkedCall.owner) + siteWidth(nativeCall.owner), 0);
+      if (origins !== null) return origins;
+      if (template.declaration !== checkedCall.declaration || template.declaration !== nativeCall.declaration
+        || !sameSignatureSite(template.owner, checkedCall.owner) || !sameSignatureSite(template.owner, nativeCall.owner)) return false;
+      for (let position = 0; position < template.parameters.length; ++position) {
+        const read = admit(3, 0);
+        if (read !== null) return read;
+        const source = template.parameters[position], checker = checkedCall.parameters[position], selected = nativeCall.parameters[position];
+        if (source?.kind !== "required" || source.passing !== "by-value" || source.acceptsOmission || source.initializer !== null
+          || source.declaration === null || checker?.declaration == null || selected?.declaration == null) return false;
+        const identities = admit(source.declaration.length * 2 + checker.declaration.length + selected.declaration.length, 0);
+        if (identities !== null) return identities;
+        if (!sameFormal(source, checker) || !sameFormal(source, selected)) return false;
+        const agreement = slot(source.type, checker.type, selected.type, "operand");
+        if (agreement !== true) return agreement;
+      }
+      const result = admit(3, 0);
+      return result ?? slot(template.result, checkedCall.result, nativeCall.result, "operand");
     }
     if (role !== "operand" && role !== "optional-operand" && term.kind === "declared" && (authored !== native || erased !== native)) {
       const pair = admit(2, 0);

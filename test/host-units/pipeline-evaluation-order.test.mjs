@@ -105,6 +105,54 @@ test("a placed generic fixed array preserves its native binding, full extent and
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
 });
 
+test("a selected generic callback keeps the actual carried slots and declaring signature", async () => {
+  const fixture = await loadFrontFixture();
+  const { chargeResultEntries } = await import("../../packages/host/dist/dataflow/index.js");
+  const base = await nativeInt32Input(fixture, `
+    function apply<T, U>(value: T, fn: (input: T) => U): U { return fn(value); }
+    function peer<T, U>(value: T, fn: (input: T) => U): U { return fn(value); }
+    export function run(value: Native): string { return apply<Native, string>(value, input => \`N=\${input}\`); }
+    export function other(value: Native): string { return peer<Native, string>(value, input => \`P=\${input}\`); }
+  `, true, ["run", "other"]);
+  const nativeFacts = { ...base.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference" };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts } };
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const table = fixture.types.viewTypes(source.value.types);
+  const bodies = [...typed.value.bodies.values()];
+  const rows = ["run", "other"].map(name => {
+    const caller = module.bodies.find(body => body.owner.endsWith(";" + name + "]"));
+    const [candidate] = caller.candidateLists[0].candidates;
+    const selected = bodies.find(body => body.owner === candidate.declaration && body.bindings.kind === "instantiated");
+    const template = bodies.find(body => body.body === selected.body && body.bindings.kind === "parametric");
+    return { original: table.signatures[template.signature], checked: table.signatures[candidate.appliedSignature.value],
+      native: table.signatures[selected.signature], scope: source.value.descriptions.get(candidate.declaration).generics,
+      bindings: candidate.bindings.value };
+  });
+  const callback = signature => table.signatures[table.terms[signature.parameters[1].type].calls[0]];
+  const verify = fixture.types.verifyDirectNativeSignature;
+  for (const row of rows) {
+    assert.equal(table.terms[callback(row.original).parameters[0].type].kind, "param");
+    assert.equal(table.terms[callback(row.checked).parameters[0].type].primitive, "float64");
+    assert.equal(table.terms[callback(row.native).parameters[0].type].primitive, "int32");
+    assert.deepEqual(callback(row.checked).owner, callback(row.native).owner);
+    checkReachedProofCuts(InvocationAccount.stateOf, account => {
+      const result = verify(table, row.original, row.checked, row.native, row.scope, row.bindings,
+        (work, records) => chargeWork(account, work) ?? chargeResultEntries(account, records));
+      return typeof result === "boolean" ? { kind: "complete", value: result } : result;
+    }, true, "selected fixed callback signature");
+  }
+  const [run, peer] = rows;
+  assert.notEqual(callback(run.checked).declaration, callback(peer.checked).declaration);
+  const crossed = { ...run.checked, parameters: [run.checked.parameters[0],
+    { ...run.checked.parameters[1], type: peer.checked.parameters[1].type }] };
+  assert.equal(verify(table, run.original, crossed, run.native, run.scope, run.bindings, () => null), false);
+  assert.equal(verify(table, run.original, run.checked, run.checked, run.scope, run.bindings, () => null), false);
+});
+
 test("a nested inline array borrows only the selected product holdings and never drops a reference element", async () => {
   const fixture = await loadFrontFixture();
   const input = fixedInput(fixture, `
@@ -117,7 +165,7 @@ test("a nested inline array borrows only the selected product holdings and never
   const clauses = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
   const holdings = [...input.snapshot.nativeFacts.carrierHolding.filter(row => row.carrier !== "tuple"), { carrier: "tuple", holding: "in-place" }]
     .sort((left, right) => left.carrier < right.carrier ? -1 : 1);
-  for (const [name, expected] of [["mixed", "scalar-product"], ["textual", null]]) {
+  for (const [name, expected] of [["mixed", "scalar-product"], ["textual", "native-aggregate"]]) {
     const parameter = clauses.find(node => node.kind === "FunctionDeclaration" && node.name.text === name).parameters.nodes[0];
     const type = parameter.type.tsonic.type.value;
     const run = (rows, account) => {
