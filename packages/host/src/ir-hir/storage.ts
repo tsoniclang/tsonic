@@ -116,6 +116,8 @@ function ordinaryObjectAlias<Value>(reference: ObjectAliasReference, definition:
   let alias = first;
   let application = reference;
   let followed: Set<DefId> | null = null;
+  let ordinaryReference: boolean | null = null;
+  let checkedShape = false;
   for (;;) {
     if (alias?.kind !== "TypeAliasDeclaration" || alias.tsonic.definition !== selected || !ordinaryObjectRepresentation(alias.tsonic.core)) return null;
     const annotation = alias.type;
@@ -125,10 +127,21 @@ function ordinaryObjectAlias<Value>(reference: ObjectAliasReference, definition:
     if (declared.kind !== "available" || !applied && declared.value !== type) return null;
     const target = transparentAnnotation(annotation, declared.value, read);
     if (target == null) return target;
-    if (applied && target.kind !== "MappedType" || target.kind === "MappedType" && !ordinaryObjectRepresentation(application.tsonic.core)) return null;
-    if (isObjectAnnotation(target)) return completeObjectAnnotation(target, alias, read, use, carrier, complete);
-    if (!ordinaryObjectRepresentation(target.tsonic.core)) return null;
+    if ((applied || target.kind === "MappedType") && ordinaryReference === null)
+      ordinaryReference = ordinaryObjectRepresentation(reference.tsonic.core);
+    if (isObjectAnnotation(target)) {
+      if (applied && target.kind !== "MappedType" || target.kind === "MappedType" && ordinaryReference !== true) return null;
+      return completeObjectAnnotation(target, alias, read, use, carrier, complete);
+    }
     if (!isObjectAliasReference(target)) return null;
+    if (applied) {
+      if (use !== "storage" || ordinaryReference !== true) return null;
+      if (!checkedShape) {
+        if (!admit(1, 0)) return undefined;
+        if (carrier()?.kind !== "shape") return null;
+        checkedShape = true;
+      }
+    } else if (!ordinaryObjectRepresentation(target.tsonic.core)) return null;
     if (!admit(1, 0)) return undefined;
     const next = use === "storage" ? objectReferenceOwner(target, read) : objectAliasOwner(target, read);
     if (next == null) return next;

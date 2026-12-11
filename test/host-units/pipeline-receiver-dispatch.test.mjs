@@ -356,8 +356,8 @@ test("a constructed class receiver demands the selected method entry, not its lo
 test("ordinary structural parameters return the original reference with an unrelated provider registered", async () => {
   const fixture = await loadFrontFixture();
   const { create } = layoutInput(fixture, { library: fixture.sdk.barebonesLibContent +
-    "\ntype View<T> = { readonly [Key in keyof T]: T[Key] };" });
-  for (const annotation of ["Box", "{ readonly enabled: boolean }", "View<Box>", "Alias", "(View<Box> | undefined)"]) {
+    "\ntype View<T> = { readonly [Key in keyof T]: T[Key] };\ntype Forward<T> = View<T>;" });
+  for (const annotation of ["Box", "{ readonly enabled: boolean }", "View<Box>", "Alias", "Forward<Box>", "(View<Box> | undefined)"]) {
     const raw = create(`type Box = { readonly enabled: boolean };
       type Alias = View<Box>;
       export function keep(first: ${annotation}, second: ${annotation}) { return second; }`);
@@ -372,7 +372,7 @@ test("ordinary structural parameters return the original reference with an unrel
       summary.arena.producers[summary.arena.boundProducers[bound].producer]);
     assert.deepEqual(producers.map(row => [row.kind, row.index, row.path]), [["parameter", 1, null]]);
   }
-  const input = create("export function keep(flag: View<boolean>, pair: readonly [boolean, boolean]): boolean { return flag; }");
+  const input = create("export function keep(flag: Forward<boolean>, pair: readonly [boolean, boolean]): boolean { return flag; }");
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
   const checked = captured.value;
