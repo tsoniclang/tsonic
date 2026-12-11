@@ -228,6 +228,7 @@ const call: Equal<CallResultOrigin["callee"]> = (account, left, right) => {
   switch (left.kind) {
     case "direct": return right.kind === "direct" && fields(account, left, right, "definition");
     case "indirect": return right.kind === "indirect";
+    case "structural-property": return right.kind === left.kind && fields(account, left, right, "role", "block");
     case "accessor": return right.kind === "accessor" && fields(account, left, right, "role", "definition", "block");
     case "iterator": return right.kind === "iterator" && field(account, left, right, "role", iteratorRole) && fields(account, left, right, "definition", "block");
   }

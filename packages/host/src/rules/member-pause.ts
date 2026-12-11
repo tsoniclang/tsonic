@@ -1,6 +1,6 @@
 import type { DefId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { IteratorMemberInput } from "../ir-infer/contract.js";
-import type { MemberInventory } from "../ir-types/contract.js";
+import type { BindingVector, MemberInventory } from "../ir-types/contract.js";
 import type { AccessorArmRequest, AppliedAccessorArm, BoundMemberStorage, BoundMethodCallee, ContributionKey, MemberAccessRole, MemberRuleCompletion, MemberRuleStep } from "../ir-infer/contract.js";
 import type { MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeRequest, TypeEvidence } from "../ir-types/contract.js";
 import { callerDefect } from "./frontier.js";
@@ -25,12 +25,17 @@ export interface MemberAccessOrigins {
   readonly writeOrigins: readonly MemberOrigin[];
 }
 
+interface MappedSlot {
+  readonly mapped: Extract<MemberOrigin, { readonly kind: "mapped" }>;
+  readonly bindings: BindingVector;
+}
+
 export type MemberPhase =
-  | { readonly kind: "inventory"; readonly receiver: TyId; readonly key: MemberKey; readonly declaration: DefId;
+  | { readonly kind: "inventory"; readonly receiver: TyId; readonly key: MemberKey; readonly selection: DefId | MappedSlot;
       readonly access: Exclude<MemberAccessRole, "call">;
       readonly storage: BoundMemberStorage | null; readonly receiverEvidence: TypeEvidence }
   | { readonly kind: "type"; readonly request: MemberTypeRequest; readonly inventory: MemberInventoryEntry;
-      readonly storage: BoundMemberStorage | null }
+      readonly storage: BoundMemberStorage | MappedSlot | null }
   | { readonly kind: "method-inventory"; readonly request: MemberInventoryRequest; readonly key: MemberKey; readonly method: BoundMethodCallee }
   | { readonly kind: "method-type"; readonly request: MemberTypeRequest; readonly inventory: MemberInventoryEntry;
       readonly method: BoundMethodCallee }

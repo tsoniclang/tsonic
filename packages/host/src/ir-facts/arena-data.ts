@@ -37,6 +37,7 @@ export interface CallResultOrigin {
   readonly at: NodeRef;
   readonly exit: "return" | "unwind";
   readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" }
+    | { readonly kind: "structural-property"; readonly role: "getter" | "setter"; readonly block: BlockId }
     | { readonly kind: "accessor"; readonly role: "getter" | "setter"; readonly definition: DefId; readonly block: BlockId }
     | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly definition: DefId; readonly block: BlockId };
 }

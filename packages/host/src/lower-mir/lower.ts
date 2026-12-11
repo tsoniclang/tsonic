@@ -856,7 +856,7 @@ function update(lowering: Lowering, node: NodeHeader, operand: Expression<TypedP
     && payload.operation.kind === "decided") {
     const member = leaf.tsonic.selection.decision;
     const calculation = payload.operation.decision;
-    if (member.decision.location.kind !== "accessor")
+    if (member.decision.location.kind !== "accessor" && member.decision.location.kind !== "structural-property")
       return enterFieldWrite(lowering, leaf, member, payload.storage, payload.storage,
         { operation: "update", node, value: payload, calculation, postfix });
     if (leaf.questionDotToken !== null) return callerDefect("an accessor update cannot have an optional target", leaf.origin);
@@ -930,7 +930,7 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
       return callerDefect("a field assignment requires its actual selected member", target.origin);
     const member = selected.selection.decision;
     const location = member.decision.location;
-    if (location.kind === "accessor" && target.questionDotToken === null) {
+    if ((location.kind === "accessor" || location.kind === "structural-property") && target.questionDotToken === null) {
       value(lowering, payload, node);
       return enterAccessor(lowering, target, member, { kind: "assignment", node, calculation, conditional: selection !== null });
     }
@@ -1076,7 +1076,7 @@ function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<Typ
   if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
   const member = payload.selection.decision;
   const access = member.decision.location;
-  if (access.kind === "accessor") {
+  if (access.kind === "accessor" || access.kind === "structural-property") {
     value(lowering, payload, node);
     return enterAccessor(lowering, node, member, null);
   }
@@ -1162,7 +1162,7 @@ function fieldPlace(lowering: Lowering, node: MemberAccess, member: Extract<Work
 function enterFieldWrite(lowering: Lowering, target: MemberAccess, member: MemberSelection,
   storage: TyId, read: TyId | null, write: FieldWrite): boolean {
   const location = member.decision.location;
-  if (target.questionDotToken !== null || location.kind === "accessor" || location.kind === "method"
+  if (target.questionDotToken !== null || location.kind === "accessor" || location.kind === "structural-property" || location.kind === "method"
     || location.kind === "data" && location.check.kind !== "none" || member.getter !== null || member.setter !== null)
     return notLoweredYet("a field assignment without a selected direct storage location", target.origin);
   if (member.decision.write !== storage || read !== null && member.decision.read !== read)

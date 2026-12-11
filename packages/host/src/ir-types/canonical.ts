@@ -1,5 +1,5 @@
 import type { AdmitMemberKeyEncoding, CompareAdmittedMemberKeys, CompareMemberKeys, FindMemberByKey, FixedTypeTerm, TypeTerm, SignatureInput, Member, IndexSignature, TypeComponent,
-  ComponentSelector, SumFamily, TypeProjection } from "./contract.js";
+  ComponentSelector, SameAdmittedMemberOrigin, SumFamily, TypeProjection } from "./contract.js";
 import type { TyId, SigId } from "../ids/contract.js";
 import { admitIntegerKey } from "../ids/index.js";
 import type { LimitStop } from "./work.js";
@@ -32,6 +32,24 @@ export const compareAdmittedMemberKeys: CompareAdmittedMemberKeys = (left, right
   const paid = left.kind === "text" && right.kind === "text" ? admit(left.value.length + right.value.length)
     : admitMemberKeyEncoding(left, admit) && admitMemberKeyEncoding(right, admit);
   return paid ? compareMemberKeys(left, right) : null;
+};
+
+export const sameAdmittedMemberOrigin: SameAdmittedMemberOrigin = (left, right, admit) => {
+  const sameOwner = (first: string, second: string): boolean => admit(first.length + second.length) && first === second;
+  switch (left.kind) {
+    case "declared": return right.kind === left.kind && sameOwner(left.declaration, right.declaration);
+    case "class-prototype": return right.kind === left.kind && sameOwner(left.owner, right.owner);
+    case "intrinsic": return right.kind === left.kind && left.symbol === right.symbol;
+    case "source-member": return right.kind === left.kind && left.occurrence.node === right.occurrence.node
+      && sameOwner(left.occurrence.body, right.occurrence.body);
+    case "mapped": {
+      if (right.kind !== left.kind || left.owner.value.node !== right.owner.value.node) return false;
+      const owner = left.owner.kind === "body"
+        ? right.owner.kind === "body" && sameOwner(left.owner.value.body, right.owner.value.body)
+        : right.owner.kind === "item" && sameOwner(left.owner.value.owner, right.owner.value.owner);
+      return owner && compareAdmittedMemberKeys(left.key, right.key, admit) === 0;
+    }
+  }
 };
 
 export const findMemberByKey: FindMemberByKey = (members, key, admit) => {

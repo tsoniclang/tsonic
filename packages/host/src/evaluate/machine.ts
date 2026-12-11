@@ -212,6 +212,7 @@ function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { rea
 function call(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "call" }>): void {
   const frame = current(machine);
   const callee = terminator.callee;
+  if (callee.kind === "structural-property") { notConstant(machine, terminator, "external-operation"); return; }
   if (callee.kind === "indirect") return fail("Evaluate needs the actual selected callable value and its environment.", terminator.origin);
   if (callee.kind === "virtual") return fail("Evaluate needs the actual virtual slot implementation of its receiver.", terminator.origin);
   if (callee.kind === "iterator") return fail("Evaluate needs the iterator method reached from its actual receiver.", terminator.origin);

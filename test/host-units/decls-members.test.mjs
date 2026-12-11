@@ -509,6 +509,32 @@ test("memberTypeOf reads only the requested declared structural member, without 
   assert.throws(() => declarations.memberTypeOf(deps, { receiver, member: 0 }), /requires its exact access/);
 });
 
+test("memberTypeOf uses the closed mapped receiver and the requested property arm", async () => {
+  const fixture = await loadFrontFixture();
+  const actual = fixture.checkedModuleOf(`
+    type Slots<Value> = { [Key in "id"]: Value };
+    type View<Value> = { readonly [Key in "id"]: Value };
+    export function accept(first: Slots<boolean>, second: Slots<string>, view: View<string>): void {}
+  `);
+  const routine = actual.checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const deps = { types: actual.interner, typeWork: fixtureTypeWork(types),
+    get modules() { throw new Error("a projected slot has no backing declaration to read"); } };
+  const parameters = routine.parameters.nodes.map(parameter => parameter.type.tsonic.type.value);
+  const selected = parameters.map(receiver => {
+    const member = types.readType(actual.interner, receiver).members[0];
+    assert.equal(member.origins[0].kind, "mapped");
+    const answer = declarations.memberTypeOf(deps, { receiver, member: 0, access: "read-write" }).value;
+    assert.equal(answer.kind, "ok");
+    assert.deepEqual(answer.value, { access: "read-write", read: member.read, write: member.write });
+    return answer.value;
+  });
+  assert.notEqual(selected[0].read, selected[1].read);
+  assert.equal(selected[0].read, selected[0].write);
+  assert.equal(selected[1].read, selected[1].write);
+  assert.equal(selected[2].read, selected[1].read);
+  assert.equal(selected[2].write, null);
+});
+
 test("memberTypeOf does not guess an inference result, unretained association, or missing original error cause", async () => {
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export type Box={flag:boolean;};");

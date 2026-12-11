@@ -30,8 +30,8 @@ import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as a
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility,
   nativeOptionalIntegerLiteralFitOf as optionalIntegerLiteralFit } from "./literal-compatibility.js";
 import { selectorPathKey, typeProductionRequestData as projectTypeProductionRequest } from "./selector-path.js";
-import { admitMemberKeyEncoding as admitKeyEncoding, compareAdmittedMemberKeys as compareAdmittedMembers, compareMemberKeys as compareMembers, findMemberByKey as findMember } from "./canonical.js";
-import type { AdmitMemberKeyEncoding, CompareAdmittedMemberKeys, FindMemberByKey } from "./contract.js";
+import { admitMemberKeyEncoding as admitKeyEncoding, compareAdmittedMemberKeys as compareAdmittedMembers, compareMemberKeys as compareMembers, findMemberByKey as findMember, sameAdmittedMemberOrigin as sameMemberOrigin } from "./canonical.js";
+import type { AdmitMemberKeyEncoding, CompareAdmittedMemberKeys, FindMemberByKey, SameAdmittedMemberOrigin } from "./contract.js";
 import { compareIndexSignatures as compareIndexes, artifactBindingsData as projectArtifactBindings, artifactBindingsKeyOf, bindingVectorData as projectBindingVector,
   bindingVectorKeyOf, readBindingVectorKey as readBindingKey, declaredExecutionKeyOf, executionKeyOf, instanceKeyOf, sameInstanceAs,
   signatureRequestData as projectSignatureRequest, signatureRequestKeyOf, memberTypeRequestData as projectMemberTypeRequest,
@@ -95,6 +95,7 @@ export const compareIndexSignatures: CompareIndexSignatures = compareIndexes;
 export const compareMemberKeys: CompareMemberKeys = compareMembers;
 export const admitMemberKeyEncoding: AdmitMemberKeyEncoding = admitKeyEncoding;
 export const compareAdmittedMemberKeys: CompareAdmittedMemberKeys = compareAdmittedMembers;
+export const sameAdmittedMemberOrigin: SameAdmittedMemberOrigin = sameMemberOrigin;
 export const findMemberByKey: FindMemberByKey = findMember;
 export const verifyBindings: VerifyBindings = verifyBindingVectors;
 export const projectBindingScope: ProjectBindingScope = projectScope;

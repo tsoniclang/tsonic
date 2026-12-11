@@ -7,7 +7,7 @@ import type { Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
-import { callSummary, isCallError, isHandleFormation, isLeastCall, isValueCall } from "./calls.js";
+import { callSummary, isCallError, isHandleFormation, isLeastCall, isOpenCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, rootSlot } from "./places.js";
@@ -519,12 +519,12 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     if (answer.kind !== "complete") return answer;
     const selected = answer.value;
     calls.set(block, selected);
-    if (isValueCall(selected)) hasValueCalls = true;
+    if (isOpenCall(selected)) hasValueCalls = true;
     if (isHandleFormation(selected)) hasHandleCalls = true;
     if (isCallError(selected)) error = selectError(error, selected, account);
     else if (observeCall !== null) {
       const computation = isHandleFormation(selected) ? selected.computation : selected;
-      if (!isLeastCall(computation) && !isValueCall(computation)) {
+      if (!isLeastCall(computation) && !isOpenCall(computation)) {
         const stop = observeCall(computation, term);
         if (stop !== null) return stop;
       }
@@ -637,7 +637,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {
             next = taintUnwritten(state, selected, borrowed);
-          } else if (isValueCall(selected) || isHandleFormation(selected)) {
+          } else if (isOpenCall(selected) || isHandleFormation(selected)) {
             const unwind = terminator.unwind;
             if (unwind.kind === "handler" || unwind.kind === "carry") {
               failure = assignedHandler(body, unwind, state, borrowed, slots);
@@ -706,7 +706,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
           if (answer.kind !== "complete" || isLeastCall(answer.value)) return out;
           const selected = answer.value;
           if (isCallError(selected)) failing = false;
-          else if (!isValueCall(selected) && !isHandleFormation(selected)) {
+          else if (!isOpenCall(selected) && !isHandleFormation(selected)) {
             normal = selected.returns;
             failing = selected.unwinds;
           }

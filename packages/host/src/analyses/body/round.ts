@@ -20,7 +20,7 @@ import type { CallCaptureTransport, CallError, IncomingValue, ReadAppliedValue, 
 import type { CreatedCompletion, CreatedReturn, ImmutableCompletion, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
 import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, completionImage, completionOriginAt, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumentInput, callCaptureBindings, callCellBinding, callReceiverOrigins,
-  capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument, selectedReceiverOrigins } from "./calls.js";
+  capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isOpenCall, scalarArgument, selectedReceiverOrigins } from "./calls.js";
 import { orderedRows, selectedOperandPresence, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
@@ -1063,7 +1063,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, selected] of solved.value.calls) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
-      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || isHandleFormation(selected)) continue;
+      if (isCallError(selected) || isLeastCall(selected) || isOpenCall(selected) || isHandleFormation(selected)) continue;
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call") continue;
       if (hasThrownReference && selected.unwinds) {
@@ -1868,12 +1868,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (contents !== null) return contents;
         }
       }
-      if (isValueCall(selected)) {
-        if (terminator.callee.kind !== "indirect")
-          return bodyFrontier("A callable-value obligation retains the actual MIR callee and operand.");
-        const readTarget = read(selected.operand, terminator.callee.resolution.operand, assigned, point);
+      if (isOpenCall(selected)) {
+        const site = selected.kind === "property-call" ? selected.receiverNode
+          : terminator.callee.kind === "indirect" ? terminator.callee.resolution.operand
+          : bodyFrontier("A callable-value obligation retains the actual MIR callee and operand.");
+        const readTarget = read(selected.operand, site, assigned, point);
         if (readTarget !== null) return readTarget;
-        const actual = sourceTransport(terminator);
+        const actual = selected.kind === "property-call" ? null : sourceTransport(terminator);
         const contextRoom = !effectsReady ? null : admitRelations(0, terminator.arguments.length)
           ?? chargeResultEntries(account, 3 + 2 * terminator.arguments.length);
         if (contextRoom !== null) return contextRoom;
@@ -1882,15 +1883,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const paid = chargeWork(account, 1);
           if (paid !== null) return paid;
           const argument = terminator.arguments[index];
-          const source = actual.arguments[index];
+          const source = actual?.arguments[index];
           if (argument?.kind === "omitted") {
             if (source?.kind !== "omitted") return bodyFrontier("An open callable retains its actual omitted formal.");
             if (effectsReady) argumentOrigins.push({ kind: "omitted" });
             continue;
           }
-          if (argument?.kind !== "value" || source === undefined || source.kind === "omitted")
+          if (argument?.kind !== "value" || argument.passing !== "by-value" || actual !== null && (source === undefined || source.kind === "omitted"))
             return bodyFrontier("An open callable retains its actual evaluated value argument.");
-          const readArgument = read(argument.operand, source.kind === "provided" ? source.expression : terminator.tir.node, assigned, point);
+          const readArgument = read(argument.operand, source?.kind === "provided" ? source.expression : terminator.tir.node, assigned, point);
           if (readArgument !== null) return readArgument;
           if (!effectsReady) continue;
           const value = originsOf(argument.operand);
@@ -1905,9 +1906,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return bodyFrontier("An actual indirect call needs its settled open result and throw Origins.");
         const target = originsOf(selected.operand);
         if (typeof target !== "number") return target;
-        const context: ValueContext = { id: output.context, receiver: null, arguments: argumentOrigins, captures: [] };
+        const context: ValueContext = { id: output.context, receiver: selected.kind === "property-call" ? target : null, arguments: argumentOrigins, captures: [] };
         contexts[context.id] = context;
-        const retained = transport.retainValueCall({ output, subject: target, signature: selected.signature.id,
+        const exchange = selected.kind === "property-call" ? null : transport.recordExchange({ output, subject: target, signature: selected.signature.id,
           provided: selected.provided, at: { kind: "body", execution, point, edge: null }, context, firstLocalBound }, arena,
         callback => {
           const before = recordInitializationPoint(deps, initializationPoints, initializationState,
@@ -1915,7 +1916,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (before !== null) return before;
           callbacks.push(callback);
           return null;
-        }, (origins, boundary) => retainValue(deps, execution, terminator, point, { kind: "external", boundary }, origins,
+        });
+        if (exchange !== null) return exchange;
+        const retained = transport.retainOpenInputs(output, context, arena, (origins, boundary) => retainValue(deps, execution, terminator, point, { kind: "external", boundary }, origins,
           arena, retention, copiedEntries));
         if (retained !== null) return retained;
         if (terminator.unwind.kind === "escape") {
@@ -2020,7 +2023,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         continue;
       }
       const provided = summary.key.execution.provided;
-      const selectedRest = terminator.callee.kind === "body" || terminator.callee.kind === "accessor" || terminator.callee.kind === "iterator" ? null : terminator.callee.kind === "construction"
+      const selectedRest = terminator.callee.kind === "body" || terminator.callee.kind === "accessor" || terminator.callee.kind === "structural-property" || terminator.callee.kind === "iterator" ? null : terminator.callee.kind === "construction"
         ? construction?.parameters.at(-1) : (terminator.callee.kind === "virtual"
           ? terminator.callee.slot.decision : terminator.callee.resolution.decision).parameters.at(-1);
       let contextArguments = provided + (selectedRest?.kind === "array-rest" ? 1 : 0);

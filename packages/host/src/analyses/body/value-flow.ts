@@ -8,7 +8,7 @@ import type { AppliedFieldRetention, CallCaptureTransport, IncomingValue, ReadAp
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
+import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isOpenCall, scalarArgument } from "./calls.js";
 import type { ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, readSlot, rootSlot } from "./places.js";
@@ -1175,12 +1175,14 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => originsId(0));
           return outgoing;
         }
-        if (isValueCall(selected)) {
+        if (isOpenCall(selected)) {
           if (transport === null || openResult === null)
             return bodyFrontier("A callable-value invocation retains its actual open boundary producer.");
-          const result = transport.value(terminator, () => {
+          const result = transport.value(terminator, block, () => {
             if (terminator.destination === null) return "scalar";
-            const kind = valueKind(deps, selected.signature.result);
+            const type = selected.kind === "value-call" ? selected.signature.result : selected.result;
+            if (type === null) return bodyFrontier("A property setter has no result location.");
+            const kind = valueKind(deps, type);
             const stopped = accountFailure(account);
             if (stopped !== null) return stopped;
             if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) return "scalar";

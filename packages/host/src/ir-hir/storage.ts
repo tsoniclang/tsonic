@@ -5,8 +5,8 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
 import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
-import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
+import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
@@ -1575,24 +1575,6 @@ export const checkedMemberStorageOf: CheckedMemberStorageOf = access => {
     : read.kind === "unavailable" && read.reason === "not-provided" ? { read: null, write: write.value } : null;
 };
 
-function sameMemberOrigin(left: MemberOrigin, right: MemberOrigin, admit: (work: number) => boolean): boolean {
-  const sameOwner = (first: string, second: string): boolean => admit(first.length + second.length) && first === second;
-  switch (left.kind) {
-    case "declared": return right.kind === left.kind && sameOwner(left.declaration, right.declaration);
-    case "class-prototype": return right.kind === left.kind && sameOwner(left.owner, right.owner);
-    case "intrinsic": return right.kind === left.kind && left.symbol === right.symbol;
-    case "source-member": return right.kind === left.kind && left.occurrence.node === right.occurrence.node
-      && sameOwner(left.occurrence.body, right.occurrence.body);
-    case "mapped": {
-      if (right.kind !== left.kind || left.owner.value.node !== right.owner.value.node) return false;
-      const owner = left.owner.kind === "body"
-        ? right.owner.kind === "body" && sameOwner(left.owner.value.body, right.owner.value.body)
-        : right.owner.kind === "item" && sameOwner(left.owner.value.owner, right.owner.value.owner);
-      return owner && compareAdmittedMemberKeys(left.key, right.key, admit) === 0;
-    }
-  }
-}
-
 export const sameCheckedMemberTarget: SameCheckedMemberTarget = (receiver, target, access, admit) => {
   if (target === access) return target.base.kind === "receiver" && target.base.node === receiver
     && (target.step?.kind === "member" || target.step?.kind === "index")
@@ -1612,7 +1594,7 @@ export const sameCheckedMemberTarget: SameCheckedMemberTarget = (receiver, targe
     if (!admit(1)) return false;
     const left = step.origins[position];
     const right = actual.origins[position];
-    if (left === undefined || right === undefined || !sameMemberOrigin(left, right, admit)) return false;
+    if (left === undefined || right === undefined || !sameAdmittedMemberOrigin(left, right, admit)) return false;
   }
   return true;
 };

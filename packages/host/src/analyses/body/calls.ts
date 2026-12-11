@@ -6,7 +6,7 @@ import type { AppliedSubject, AppliedSummary, BoundInitializationRow, CaptureBin
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../../ir-mir/index.js";
-import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
+import type { LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProjectionPathId, TyId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, HandleActivation, Signature } from "../../ir-types/contract.js";
 import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
@@ -91,6 +91,13 @@ export interface ValueCall {
   readonly provided: number;
 }
 
+interface PropertyCall {
+  readonly kind: "property-call";
+  readonly operand: MirOperand;
+  readonly receiverNode: NodeId;
+  readonly result: TyId | null;
+}
+
 export interface HandleFormation {
   readonly kind: "handle-formation";
   readonly activation: HandleActivation;
@@ -99,7 +106,7 @@ export interface HandleFormation {
   readonly call: Call;
 }
 
-export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | HandleFormation;
+export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | PropertyCall | HandleFormation;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
 export type ObserveCallOutput = (place: PlaceId, effect: "initialize-on-return" | "native-aggregate-write") => DataflowStop | null;
 
@@ -119,8 +126,8 @@ export function isLeastCall(value: SelectedCall): value is RoundLeast {
   return "kind" in value && value.kind === "least";
 }
 
-export function isValueCall(value: SelectedCall): value is ValueCall {
-  return "kind" in value && value.kind === "value-call";
+export function isOpenCall(value: SelectedCall): value is ValueCall | PropertyCall {
+  return "kind" in value && (value.kind === "value-call" || value.kind === "property-call");
 }
 
 export function isHandleFormation(value: SelectedCall): value is HandleFormation {
@@ -182,7 +189,8 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 
 export function hasPhysicalReceiver(operation: Call): boolean {
   return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "iterator"
-    || (operation.callee.kind === "direct" || operation.callee.kind === "body" || operation.callee.kind === "accessor") && operation.receiver !== null;
+    || (operation.callee.kind === "direct" || operation.callee.kind === "body" || operation.callee.kind === "accessor"
+      || operation.callee.kind === "structural-property") && operation.receiver !== null;
 }
 
 type JoinOrigins = (left: OriginsId, right: OriginsId) => OriginsId | DataflowStop;
@@ -259,6 +267,21 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
+  if (callee.kind === "structural-property") {
+    const paid = chargeWork(deps.account, 5) ?? chargeResultEntries(deps.account, 1);
+    if (paid !== null) return paid;
+    const node = source(operation.tir);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression")
+      || operation.receiver === null || operation.step !== null || operation.arguments.length !== (callee.role === "getter" ? 0 : 1))
+      return frontier(operation, "A structural property invocation needs its original receiver and property operands.");
+    const result = operation.destination === null ? null : body.places[operation.destination]?.storage;
+    if (result === undefined || callee.role === "setter" && result !== null)
+      return frontier(operation, "A property result requires the actual getter destination storage.");
+    return { kind: "complete", value: { kind: "property-call", operand: operation.receiver, receiverNode: node.expression.id,
+      result } };
+  }
   const receiverRole = mirDispatchRoleOf(callee);
   const role = callee.kind === "indirect" ? "code" : receiverRole;
   const dispatch = role === null ? null : deps.dispatchAt(operation.tir, role);
@@ -1043,7 +1066,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
     const omitted = operation.callee.kind === "construction" || operation.callee.kind === "iterator" ? argument?.kind === "omitted"
-      : index >= provided && (operation.callee.kind === "body" || operation.callee.kind === "accessor" || (operation.callee.kind === "virtual"
+      : index >= provided && (operation.callee.kind === "body" || operation.callee.kind === "accessor" || operation.callee.kind === "structural-property" || (operation.callee.kind === "virtual"
         ? operation.callee.slot.decision : operation.callee.resolution.decision).parameters[index]?.kind !== "array-rest");
     if (omitted) {
       arguments_.push({ kind: "omitted" });

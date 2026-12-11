@@ -273,7 +273,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     rows.mapped.set(reference.boundary, id);
     return id;
   }
-  function value(operation: Call, readResult: () => "scalar" | "reference" | "optional" | DataflowStop, empty: OriginsId,
+  function value(operation: Call, block: BlockId, readResult: () => "scalar" | "reference" | "optional" | DataflowStop, empty: OriginsId,
     origins: ResultOrigins): ValueBoundaryRows | DataflowStop {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -282,7 +282,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       if (previous.kind !== "value") return bodyFrontier("A callable-value boundary cannot reuse a selected Summary boundary.");
       return previous;
     }
-    if (operation.callee.kind !== "indirect" || input.mir.bindings.kind !== "instantiated")
+    const invoked = operation.callee;
+    if (invoked.kind !== "indirect" && invoked.kind !== "structural-property" || input.mir.bindings.kind !== "instantiated")
       return bodyFrontier("An opaque callable invocation retains the actual evaluated call and concrete caller bindings.");
     const result = readResult();
     if (typeof result !== "string") return result;
@@ -292,11 +293,13 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const context = reserveContext();
     const id = openBoundaryId(boundaries.length);
     const subject = producerId(producers.length);
-    const callee: CallResultOrigin["callee"] = { kind: "indirect" };
+    const callee: CallResultOrigin["callee"] = invoked.kind === "indirect" ? { kind: "indirect" }
+      : { kind: "structural-property", role: invoked.role, block };
     producers.push({ id: subject, kind: "open-call-result", path: null, at: operation.tir, exit: "unwind", callee });
     boundaries.push({ id, kind: "opaque-invocation", at: { kind: "node", node: { kind: "body", value: operation.tir } },
       subject, owner: null, bindings: input.mir.bindings.bindings, context,
-      detail: "The evaluated callable has no independently completed execution authority." });
+      detail: invoked.kind === "indirect" ? "The evaluated callable has no independently completed execution authority."
+        : "The structural property invokes the implementation supplied by its receiver." });
     const thrown = origins(subject, id, true);
     if (typeof thrown !== "number") return thrown;
     let returned = empty;
@@ -357,18 +360,15 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     }
     return null;
   }
-  function retainValueCall(proof: ReachedValueCall, arena: RelationalArena,
-    append: (callback: Callback) => DataflowStop | null,
+  function retainOpenInputs(output: ValueBoundaryRows, context: ValueContext, arena: RelationalArena,
     retain: (origins: OriginsId, boundary: OpenBoundaryId) => DataflowStop | null): DataflowStop | null {
-    const recorded = recordExchange(proof, arena, append);
-    if (recorded !== null) return recorded;
-    const { output, context } = proof;
-    for (let index = 0; index < context.arguments.length; index += 1) {
+    for (let index = context.receiver === null ? 0 : -1; index < context.arguments.length; index += 1) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
-      const argument = context.arguments[index];
-      if (argument?.kind !== "provided") continue;
-      const value = arena.origins[argument.origins];
+      const argument = index < 0 ? null : context.arguments[index];
+      const reached = index < 0 ? context.receiver : argument?.kind === "provided" ? argument.origins : null;
+      if (reached === null) continue;
+      const value = arena.origins[reached];
       if (value?.kind === "open") return bodyFrontier("An open callable needs the actual reachable footprint of its open argument.");
       if (value === undefined || value.producers.length === 0) continue;
       for (let position = 0; position < value.producers.length; position += 1) {
@@ -383,7 +383,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           if (effect !== null) return effect;
         }
       }
-      const retained = retain(argument.origins, output.boundary);
+      const retained = retain(reached, output.boundary);
       if (retained !== null) return retained;
     }
     return null;
@@ -566,7 +566,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       return keep ?? (reference => read(block, operation, summary, settled, reference));
     },
     value,
-    retainValueCall,
+    recordExchange,
+    retainOpenInputs,
     valueAt: (operation: Call): ValueBoundaryRows | null => {
       const row = calls?.get(operation);
       return row?.kind === "value" ? row : null;

@@ -2,7 +2,7 @@ import { requirePresent } from "../diag/index.js";
 import type { PlaceId } from "../ids/contract.js";
 import type { NodeHeader } from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
-import type { MirCallArgument } from "../ir-mir/contract.js";
+import type { MirCallArgument, MirCallee } from "../ir-mir/contract.js";
 import type { MemberSelection, TypedPhase } from "../ir-tir/contract.js";
 import { unwindToHandler } from "./bindings.js";
 import { enterShortCircuit } from "./control.js";
@@ -16,14 +16,19 @@ function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSele
   continuation: NodeHeader): boolean {
   const application = member[role];
   const endpoint = member.decision[role];
-  if (application === null || endpoint === null) return callerDefect("an accessor requires its actual selected invocation arm", node.origin);
+  const key = member.decision.key;
+  const callee: MirCallee | null = member.decision.location.kind === "structural-property"
+    ? key.kind === "text" && receiver !== null && endpoint === null && application === null
+      ? { kind: "structural-property", role, name: key.value } : null
+    : application !== null && endpoint !== null ? { kind: "accessor", role, endpoint, application } : null;
+  if (callee === null) return callerDefect("an accessor requires its actual selected invocation arm", node.origin);
   if (!saveBeforeControl(lowering, true, true)) return false;
   const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
   if (next === null) return false;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
   terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
-    callee: { kind: "accessor", role, endpoint, application }, receiver: receiver === null ? null : { kind: "place", place: receiver },
+    callee, receiver: receiver === null ? null : { kind: "place", place: receiver },
     arguments: arguments_, destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
   return true;
@@ -31,8 +36,8 @@ function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSele
 
 export function enterAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection, write: AccessorWrite | null): boolean {
   const location = member.decision.location;
-  if (location.kind !== "accessor") return callerDefect("an accessor must retain its reached member decision", node.origin);
-  if (location.receiver !== "static") {
+  if (location.kind !== "accessor" && location.kind !== "structural-property") return callerDefect("an accessor must retain its reached member decision", node.origin);
+  if (location.kind === "structural-property" || location.receiver !== "static") {
     lowering.work.push({ kind: "accessor-receiver", node, member, write }, { kind: "expression", node: node.expression });
     return true;
   }

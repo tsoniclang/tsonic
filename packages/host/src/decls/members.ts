@@ -1022,6 +1022,9 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
   if (member.kind === "accessor") return settle(accessorTypes(deps, member, request.access, unit));
   requireProperty(member);
   for (const origin of member.origins) {
+    if (origin.kind === "mapped" && member.origins.length === 1
+      && (request.access === "write" || member.readOrigins.length === 1 && member.readOrigins[0]?.kind === "mapped")
+      && (request.access === "read" || member.write === null || member.writeOrigins.length === 1 && member.writeOrigins[0]?.kind === "mapped")) continue;
     if (origin.kind !== "declared")
       throw new TypeError("decls: memberTypeOf requires the retained type producer for this member origin");
     const node = declarationNode(deps, origin.declaration, unit);

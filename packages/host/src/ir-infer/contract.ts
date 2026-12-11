@@ -660,6 +660,7 @@ export type AccessorReceiver = { readonly receiver: ReceiverAccess }
   | { readonly receiver: "static"; readonly qualifier: CheckedClassQualifier };
 
 export type AccessLocation =
+  | { readonly kind: "structural-property" }
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
   | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
   | { readonly kind: "method"; readonly call: NodeRef }

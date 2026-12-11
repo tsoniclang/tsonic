@@ -232,6 +232,7 @@ export type MirCallee =
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: TirIndirectCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
   | MirAccessorCallee
+  | { readonly kind: "structural-property"; readonly role: "getter" | "setter"; readonly name: string }
   | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly selection: IteratorCallDecision }
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };

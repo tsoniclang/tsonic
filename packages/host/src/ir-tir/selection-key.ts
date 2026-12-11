@@ -7,7 +7,8 @@ import type { MemberSelectionKey, TirAccessorApplication } from "./contract.js";
 
 const endpointKey = (endpoint: HirCallableEndpoint | null): KeyData => endpoint === null ? null : callableEndpointKey(endpoint);
 
-const locationKey = (location: AccessLocation): KeyData => location.kind === "accessor" ? location.receiver === "static"
+const locationKey = (location: AccessLocation): KeyData => location.kind === "structural-property" ? [location.kind]
+  : location.kind === "accessor" ? location.receiver === "static"
   ? [location.kind, location.receiver, location.qualifier.node, location.qualifier.sequenceTerminal] : [location.kind, location.receiver]
   : location.kind === "static" ? [location.kind, location.field.owner, location.field.node, location.qualifier]
     : location.kind === "method" ? [location.kind, location.call.body, location.call.node]
