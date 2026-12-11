@@ -1661,6 +1661,8 @@ export interface PropertyAssignment<P extends Phase> extends NodeHeader {
   readonly tsonic: P["PropertyAssignment"];
 }
 
+export type ObjectDataProperty<P extends Phase> = PropertyAssignment<P> | ShorthandPropertyAssignment<P>;
+
 export interface ShorthandPropertyAssignment<P extends Phase> extends NodeHeader {
   readonly kind: "ShorthandPropertyAssignment";
   readonly modifiers: ModifierList<P> | null;
@@ -4913,6 +4915,10 @@ export interface CheckedProperty extends HirCoreCarrier {
   readonly origins: CapturedFact<readonly MemberOrigin[]>;
 }
 
+export interface CheckedObjectProperty extends CheckedProperty {
+  readonly objectMember?: CapturedFact<readonly MemberOrigin[]>;
+}
+
 export interface CheckedComputedProperty extends CheckedProperty {
   readonly directGlobalSymbol: boolean;
 }
@@ -5036,8 +5042,8 @@ export interface CheckedPhase extends Phase {
   readonly ArrayLiteralExpression: CheckedAggregate;
   readonly ObjectLiteralExpression: CheckedAggregate;
   readonly SpreadAssignment: { readonly keys: readonly string[] };
-  readonly PropertyAssignment: CheckedProperty & { readonly objectMember?: CapturedFact<readonly MemberOrigin[]> };
-  readonly ShorthandPropertyAssignment: CheckedProperty;
+  readonly PropertyAssignment: CheckedObjectProperty;
+  readonly ShorthandPropertyAssignment: CheckedObjectProperty;
   readonly DeleteExpression: CheckedExpression;
   readonly TypeOfExpression: CheckedExpression;
   readonly VoidExpression: CheckedExpression;

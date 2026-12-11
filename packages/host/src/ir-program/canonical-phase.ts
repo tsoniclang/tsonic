@@ -781,7 +781,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     RestTypeNode: value => prepareTypePhase(scan, value),
     SatisfiesExpression: value => prepareValue(scan, value, at + ".SatisfiesExpression.tsonic"),
     SetAccessorDeclaration: value => prepareCallablePhase(scan, value),
-    ShorthandPropertyAssignment: value => prepareProperty(scan, value, at + ".ShorthandPropertyAssignment.tsonic"),
+    ShorthandPropertyAssignment: value => value === null ? holdPhase(null) : prepareProperty(scan, value, at + ".ShorthandPropertyAssignment.tsonic"),
     SourceFile: value => prepareSourcePhase(scan, value),
     SpreadAssignment: () => holdPhase(null),
     SpreadElement: value => "role" in value ? paidPhase(scan, 1, () => holdPhase({ role: value.role }))

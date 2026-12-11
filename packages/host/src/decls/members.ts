@@ -8,7 +8,7 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode, PropertyAssignment } from "../ir-hir/contract.js";
+import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode, ObjectDataProperty } from "../ir-hir/contract.js";
 import { checkedClassBaseSourceOf, checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedInterfacePropertyAccess, checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { AccessorQualification, AccessorQualificationDeps, DeclaringMemberInstance, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
@@ -510,7 +510,7 @@ function withInstancePropertyBindings<Marker, Value>(input: MemberQualificationD
 }
 
 export const projectObjectFieldStorage: ProjectObjectFieldStorage = <Marker>(input: MemberQualificationDeps<Marker>,
-  receiver: TyId, field: PropertyAssignment<CheckedPhase>, unit: UnitRequest): Result<ObjectFieldStorage<Marker>> => {
+  receiver: TyId, field: ObjectDataProperty<CheckedPhase>, unit: UnitRequest): Result<ObjectFieldStorage<Marker>> => {
   const deps = input.declarations;
   const admit: AccessorAdmission = (work, records) => admitTypePublicationStep(deps.typeWork, work, records);
   const stopped = (stop: TypePublicationStop) => {

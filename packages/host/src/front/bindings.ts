@@ -89,7 +89,7 @@ export function lowerMemberOrigin(deps: LowerDeps, origin: RawMemberOrigin,
   if (origin.kind === "intrinsic") return { kind: "intrinsic", symbol: origin.symbol };
   if (origin.kind === "source-member") {
     const source = sourceOccurrence(deps, origin.occurrence);
-    if ((source?.kind !== "PropertyAssignment" && source?.kind !== "BindingElement") || source.occurrence.kind !== "body")
+    if ((source?.kind !== "PropertyAssignment" && source?.kind !== "ShorthandPropertyAssignment" && source?.kind !== "BindingElement") || source.occurrence.kind !== "body")
       return fail("A source member requires its actual body-qualified property assignment or binding element.");
     return { kind: "source-member", occurrence: source.occurrence.value };
   }

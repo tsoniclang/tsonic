@@ -637,12 +637,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               return callerDefect("a spread must consume its own evaluated source and selected property reads", property.origin);
             continue;
           }
-          if (property?.kind !== "PropertyAssignment" || source?.kind !== "property" || field === undefined || field.kind === "spread" || destination === undefined
+          if ((property?.kind !== "PropertyAssignment" && property?.kind !== "ShorthandPropertyAssignment") || source?.kind !== "property" || field === undefined || field.kind === "spread" || destination === undefined
             || source.occurrence.body !== body.body || source.occurrence.node !== property.id
             || field.source.body !== body.body || field.source.node !== property.id || field.embedding.kind === "refused")
             return callerDefect("a selected object field must belong to its authored initializer", origin);
-          const slot = nodePosition(property.initializer.id);
-          if (slot < 0 || nodes[slot] !== property.initializer || flows[slot] !== undefined)
+          const operand = property.kind === "ShorthandPropertyAssignment" ? property.name : property.initializer;
+          const slot = nodePosition(operand.id);
+          if (slot < 0 || nodes[slot] !== operand || flows[slot] !== undefined)
             return callerDefect("an object field needs its actual initializer conversion", property.origin);
           flows[slot] = { embedding: field.embedding, source: finalType(source.type, property.origin), destination, role: "initialization" };
         }
@@ -2890,6 +2891,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           for (let index = properties.length - 1; index >= 0; index--) {
             const field = properties[index];
             if (field?.kind === "SpreadAssignment") { visit(field.expression); continue; }
+            if (field?.kind === "ShorthandPropertyAssignment" && field.name.kind === "Identifier") { visit(field.name); continue; }
             if (field?.kind !== "PropertyAssignment") return notElaboratedYet("an object member without a selected initializer", node.origin);
             visit(field.initializer);
           }
@@ -2903,8 +2905,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               return callerDefect("a spread must evaluate its selected source object", field.origin);
             return { ...header(field), kind: field.kind, expression: expressionOf(field.expression), tsonic: null };
           }
-          if (field.kind !== "PropertyAssignment" || field.modifiers !== null || field.type !== null || field.postfixToken !== null)
+          if ((field.kind !== "PropertyAssignment" && field.kind !== "ShorthandPropertyAssignment") || field.modifiers !== null || field.type !== null || field.postfixToken !== null)
             return notElaboratedYet("an object field other than an initialized data property", field.origin);
+          if (field.kind === "ShorthandPropertyAssignment") {
+            const name = expressionOf(field.name);
+            if (name.kind !== "Identifier" || field.equalsToken !== null || field.objectAssignmentInitializer !== null
+              || operandType(field.name) !== construction.decision.operands[index])
+              return callerDefect("a shorthand initializer requires its selected identifier value", field.origin);
+            return { ...header(field), kind: field.kind, name, modifiers: null, type: null, postfixToken: null,
+              equalsToken: null, objectAssignmentInitializer: null, tsonic: null };
+          }
           const name = field.name;
           if ((name.kind !== "Identifier" && name.kind !== "StringLiteral" && name.kind !== "NumericLiteral")
             || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")

@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, ReceiverAccess, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyAssignment, PropertyDeclaration, PropertySignatureDeclaration, SyntaxKind } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, ObjectDataProperty, PropertyDeclaration, PropertySignatureDeclaration, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall, MemberTypeAnswer, MemberTypeNeed, ObjectFieldStorage, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -264,7 +264,7 @@ export type QualifyAccessorArm = <Marker>(deps: AccessorQualificationDeps<Marker
   Result<AccessorQualification<Marker>>;
 
 export type ProjectObjectFieldStorage = <Marker>(deps: MemberQualificationDeps<Marker>, receiver: TyId,
-  field: PropertyAssignment<CheckedPhase>, unit: UnitRequest) => Result<ObjectFieldStorage<Marker>>;
+  field: ObjectDataProperty<CheckedPhase>, unit: UnitRequest) => Result<ObjectFieldStorage<Marker>>;
 
 export type IteratorCallQualification<Marker> = { readonly kind: "qualified"; readonly call: QualifiedIteratorCall }
   | { readonly kind: "protected"; readonly marker: Marker }

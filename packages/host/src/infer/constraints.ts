@@ -699,10 +699,10 @@ function isStatementListEntry(parent: HirNode, index: number): boolean {
 }
 
 function* constructionFields(node: Extract<HirNode, { readonly kind: "ObjectLiteralExpression" }>):
-  Generator<Extract<HirNode, { readonly kind: "PropertyAssignment" | "SpreadAssignment" }>, void, undefined> {
+  Generator<Extract<HirNode, { readonly kind: "PropertyAssignment" | "ShorthandPropertyAssignment" | "SpreadAssignment" }>, void, undefined> {
   for (const member of node.properties.nodes) {
     if (member.kind === "MethodDeclaration" && member.name.kind !== "ComputedPropertyName" && member.tsonic.body !== null) continue;
-    if (member.kind !== "PropertyAssignment" && member.kind !== "SpreadAssignment")
+    if (member.kind !== "PropertyAssignment" && member.kind !== "ShorthandPropertyAssignment" && member.kind !== "SpreadAssignment")
       return notInferredYet(PORT, "the initialization effects of this object member", member.origin);
     yield member;
   }
@@ -791,6 +791,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       return;
     case "ArrowFunction": case "FunctionExpression": return;
     case "PropertyAssignment": yield node.initializer; return;
+    case "ShorthandPropertyAssignment": yield node.name; return;
     case "SpreadAssignment": yield node.expression; return;
     case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
@@ -2161,7 +2162,8 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
     if (!property.tsonic.origins.value.some(origin => origin.kind === "source-member"
       && origin.occurrence.body === occurrence.body && origin.occurrence.node === occurrence.node))
       return callerDefect(PORT, "an object construction part retains its actual checked source property");
-    const type = typeAt(walk, property.initializer);
+    const operand = property.kind === "ShorthandPropertyAssignment" ? property.name : property.initializer;
+    const type = typeAt(walk, operand);
     const target = (instance || structural) && contextual.value !== null
       ? deps.objectFieldStorage(contextual.value, property, unit) : null;
     if (target?.kind === "refused") return target;
@@ -2170,7 +2172,7 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
     structural &&= target?.value.kind === "property";
     parts.push({ kind: "property", occurrence, key: property.tsonic.key.value, type,
       destination: target?.value.kind === "field" || target?.value.kind === "property" ? target.value : null });
-    walk.draft.evidence.push({ type, node: property.initializer, component: { kind: "body", value: refOf(walk, property.initializer) } });
+    walk.draft.evidence.push({ type, node: operand, component: { kind: "body", value: refOf(walk, operand) } });
   }
   const component: SourceNodeRef = { kind: "body", value: occurrence };
   if (contextual.value !== null) walk.draft.evidence.push({ type: contextual.value, node, component });

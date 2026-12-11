@@ -70,15 +70,17 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
     lowering.work.push({ ...work, position: position + 1, store: false });
     return true;
   }
-  if (part?.kind !== "PropertyAssignment" || field?.source.node !== part.id || field.kind === "spread")
+  if ((part?.kind !== "PropertyAssignment" && part?.kind !== "ShorthandPropertyAssignment") || field?.source.node !== part.id || field.kind === "spread")
     return callerDefect("an object field initialization requires its actual authored property", node.origin);
+  const operand = part.kind === "PropertyAssignment" ? part.initializer : part.name.kind === "Identifier" ? part.name
+    : callerDefect("a shorthand initializer requires its original value identifier", part.origin);
   if (!work.store) {
-    lowering.work.push({ ...work, store: true }, { kind: "expression", node: part.initializer });
+    lowering.work.push({ ...work, store: true }, { kind: "expression", node: operand });
     return true;
   }
   const value = popOperand(lowering, failure("an object field has no evaluated initializer", part.origin));
   if (value.storage !== decision.operands[position]) return callerDefect("an object field requires its selected storage", part.origin);
-  if (!emitStatement(lowering.state, { ...siteOf(lowering.body, part.initializer), kind: "initialize-property", receiver,
+  if (!emitStatement(lowering.state, { ...siteOf(lowering.body, operand), kind: "initialize-property", receiver,
     slot: field.kind === "property" ? { kind: field.kind, name: field.name } : { kind: field.kind, declaration: field.declaration },
     operand: value.operand })) return false;
   lowering.work.push({ ...work, position: position + 1, store: false });

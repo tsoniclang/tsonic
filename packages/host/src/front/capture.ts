@@ -838,8 +838,12 @@ function capturedInventoryKey(scope: CaptureScope, declaration: Node): RawMember
   return { kind: "private", owner: reference, name: identifier.Text };
 }
 
+function sourcePropertyKind(kind: string): boolean {
+  return kind === "KindPropertyAssignment" || kind === "KindShorthandPropertyAssignment";
+}
+
 function capturedMemberOrigin(kind: string, reference: RawNodeRef, access: "read" | "write"): RawMemberOrigin {
-  return kind === "KindPropertyAssignment" ? { kind: "source-member", occurrence: reference, access }
+  return sourcePropertyKind(kind) ? { kind: "source-member", occurrence: reference, access }
     : { kind: "declaration", declaration: reference, access };
 }
 
@@ -1032,7 +1036,7 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
       const parameterProperty = kind === "KindParameter" ? isParameterProperty(scope, source) : false;
       if (scope.meter.refusal !== null) return null;
       if (kind !== "KindVariableDeclaration" && kind !== "KindFunctionDeclaration" && kind !== "KindModuleDeclaration"
-        && kind !== "KindPropertyDeclaration" && kind !== "KindPropertyAssignment"
+        && kind !== "KindPropertyDeclaration" && !sourcePropertyKind(kind)
         && kind !== "KindPropertySignature" && kind !== "KindMethodDeclaration" && kind !== "KindMethodSignature"
         && kind !== "KindGetAccessor" && kind !== "KindSetAccessor" && !parameterProperty)
         throw new TypeError(`front: property origin transport for the actual ${kind} declaration is not implemented`);
@@ -1507,7 +1511,7 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
         directReceiverRecurrence(scope, receiver, property.type, primary) ? receiver : null;
     if (scope.meter.refusal !== null) return null;
     const step = (declaration: RawNodeRef, access: "read" | "write"): RawComponentStep =>
-      scope.checked.ast.kindName(primary) === "KindPropertyAssignment"
+      sourcePropertyKind(scope.checked.ast.kindName(primary))
         ? { kind: "source-member", occurrence: declaration, access } : { kind: "member", declaration, access };
     const primitive = use === null && header.readKind === "property" ? primitiveFieldSource(scope, property, primary, property.type) : null;
     if (scope.meter.refusal !== null) return null;
@@ -8256,7 +8260,7 @@ interface OverloadBody {
   readonly family: RawModule["callableFamilies"][number];
 }
 
-function objectMemberContract(scope: CaptureScope, element: Node, object: Node, kind: "method" | "property"): RawFact<readonly RawMemberOrigin[]> | null {
+function objectMemberContract(scope: CaptureScope, element: Node, object: Node, kind: "method" | "property" | "shorthand"): RawFact<readonly RawMemberOrigin[]> | null {
   const read = scope.checker.acquireResolvedObjectLiteralElement(element, nativeCaptureAdmission(scope));
   if (read.kind === "refused") {
     if (read.stop !== scope.meter.refusal) return throwInvariant(invariant("Object member acquisition must retain its first refusal."));
@@ -8302,8 +8306,9 @@ function captureObjectMembers(scope: CaptureScope, object: Node, reference: RawN
     if (member === undefined) return throwInvariant(invariant("An object member occurrence cannot be absent."));
     const element = scope.sourceNodes[member.id];
     if (element === undefined) return throwInvariant(invariant("An object member requires its own checker element."));
-    const declarations = member.kind === "PropertyAssignment" || member.kind === "MethodDeclaration"
-      ? objectMemberContract(scope, element, object, member.kind === "PropertyAssignment" ? "property" : "method") : notProvided<readonly RawMemberOrigin[]>();
+    const role = member.kind === "PropertyAssignment" ? "property" : member.kind === "ShorthandPropertyAssignment" ? "shorthand"
+      : member.kind === "MethodDeclaration" ? "method" : null;
+    const declarations = role === null ? notProvided<readonly RawMemberOrigin[]>() : objectMemberContract(scope, element, object, role);
     if (declarations === null || !admit(scope, "facts")) return null;
     slots.push({ element: member.id, declarations });
   }
@@ -9002,6 +9007,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (declarationNameRoot !== null && (parentId === null || parentId === undefined || parentId < declarationNameRoot)) declarationNameRoot = null;
     const declarationName = parent !== undefined && ast.name(parent) === node;
     const identifierParent = kind === "KindIdentifier" && parent !== undefined ? ast.kindName(parent) : null;
+    const shorthandRead = declarationName && identifierParent === "KindShorthandPropertyAssignment";
     const labelName = identifierParent === "KindLabeledStatement" || identifierParent === "KindBreakStatement" || identifierParent === "KindContinueStatement";
     if (declarationNameRoot === null && identifierParent !== null && !labelName && parent !== undefined) {
       let targetSyntax = node;
@@ -9148,7 +9154,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (target === null) break;
         references.push({ occurrence: reference, meaning, target });
       }
-    } else if (expressionKinds.includes(kind.replace(/^Kind/u, "")) && !declarationName && !bindingName && !moduleExpression && !labelName
+    } else if (expressionKinds.includes(kind.replace(/^Kind/u, "")) && (!declarationName || shorthandRead) && !bindingName && !moduleExpression && !labelName
       && !numericAnnotationLiteral && !heritage) {
       const readPosition = component(scope, reference, null);
       if (readPosition === null || !admit(scope, "facts")) break;
@@ -9170,7 +9176,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           : retainTupleLiteral(scope, node, tupleContext.expression, answer.type)) : null;
       if (scope.meter.refusal !== null) break;
       const declaredRead = isDeclaredTupleRead(scope, node, answer);
-      const declarationSymbol = declaredRead ? scope.checker.getSymbolAtLocation(node) : undefined;
+      const declarationSymbol = shorthandRead ? scope.checker.getResolvedSymbol(node) : declaredRead ? scope.checker.getSymbolAtLocation(node) : undefined;
       let sourceRead: TupleValueRead | null = null;
       let spreadView: ProjectedOperandUse | null = null;
       if (kind === "KindSpreadElement") {
@@ -9187,7 +9193,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         && (kind === "KindAsExpression" || kind === "KindTypeAssertionExpression" || kind === "KindParenthesizedExpression"
           || kind === "KindConditionalExpression"))
         sourceRead = valueTupleRead(scope, unparenthesizedTupleValue(scope, node), answer);
-      else if (declarationSymbol !== undefined && admit(scope, "edges"))
+      else if (declaredRead && declarationSymbol !== undefined && admit(scope, "edges"))
         sourceRead = symbolTupleRead(scope, answer.type, declarationSymbol, null);
       const authoredRead = sourceRead !== null && "Kind" in sourceRead ? sourceRead : null;
       const shapedRead = sourceRead !== null && !("Kind" in sourceRead) ? sourceRead : null;
@@ -9288,7 +9294,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const contextualType = contextual === undefined ? null
         : rawType(scope, () => contextual, component(scope, reference, null), contextualSource, tupleContext, null, true);
       if (contextual !== undefined && contextualType === null) break;
-      const symbol = declaredRead ? declarationSymbol : scope.checker.getSymbolAtLocation(node);
+      const symbol = declaredRead || shorthandRead ? declarationSymbol : scope.checker.getSymbolAtLocation(node);
       const symbolId = symbol === undefined ? null : rawSymbol(scope, symbol);
       if (symbol !== undefined && symbolId === null) break;
       if (!admit(scope, "facts")) break;

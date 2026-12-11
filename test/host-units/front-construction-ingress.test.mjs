@@ -23,6 +23,36 @@ test("a checked object spread keeps each evaluated source, not a property from t
   }
 });
 
+test("a shorthand has its own source property, contextual declaration and lexical value", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`
+    interface Left { count:number; }
+    interface Right { count:number; }
+    export function left(count:number):Left { return {count}; }
+    export function right(count:number):Right { return {count}; }
+    const count:number = 9;
+    export function outer<count>():Left { return {count}; }
+  `);
+  const [left, right, first, second, variable, outer] = checked.tree.statements.nodes;
+  const selections = [];
+  for (const [owner, routine] of [[left, first], [right, second]]) {
+    const property = routine.body.statements.nodes[0].expression.properties.nodes[0];
+    assert.equal(property.kind, "ShorthandPropertyAssignment");
+    assert.deepEqual(property.tsonic.key.value, { kind: "text", value: "count" });
+    assert.deepEqual(property.tsonic.origins.value, [{ kind: "source-member", occurrence: { body: routine.tsonic.body, node: property.id } }]);
+    const declared = owner.members.nodes[0].tsonic.declaration.definition;
+    assert.deepEqual(property.tsonic.objectMember.value, [{ kind: "declared", declaration: declared }]);
+    assert.equal(property.name.parent, property.id);
+    assert.deepEqual(property.name.tsonic.resolution.local, routine.parameters.nodes[0].tsonic.declaration.local);
+    selections.push(declared);
+  }
+  assert.notEqual(selections[0], selections[1]);
+  const operand = outer.body.statements.nodes[0].expression.properties.nodes[0].name;
+  const declaration = variable.declarationList.declarations.nodes[0].tsonic.declaration;
+  assert.equal(declaration.kind, "definition");
+  assert.deepEqual(operand.tsonic.resolution, { kind: "declarations", definitions: [declaration.definition] });
+});
+
 test("readonly spread preserves source property order and native types without borrowing readonly result slots", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -77,7 +77,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ArrayType", "TupleType", "NamedTupleMember", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
   "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateExpression", "TemplateSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
-  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment", "SpreadAssignment"];
+  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment", "ShorthandPropertyAssignment", "SpreadAssignment"];
 
 function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
@@ -133,7 +133,9 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<Nod
       return node.awaitModifier !== null ? "asynchronous ForOfStatement"
         : node.initializer.kind === "VariableDeclarationList" || isExpression(node.initializer) && unparenthesizedExpression(node.initializer).kind === "Identifier"
           ? null : "ForOfStatement without a supported selected binding target";
-    case "PropertyAssignment":
+    case "PropertyAssignment": case "ShorthandPropertyAssignment":
+      if (node.kind === "ShorthandPropertyAssignment" && (node.equalsToken !== null || node.objectAssignmentInitializer !== null))
+        return "a shorthand destructuring assignment";
       return node.name.kind !== "Identifier" || node.modifiers !== null || node.postfixToken !== null || node.type !== null
         ? "PropertyAssignment without a plain identifier name and initializer" : null;
     case "ExportDeclaration": return node.attributes !== null ? "ExportDeclaration with attributes"
@@ -2276,6 +2278,8 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
         yield { kind: "expression", node: child.expression, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
         yield { kind: "expression", node: child.initializer, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "ShorthandPropertyAssignment" && child.name.kind === "Identifier")
+        yield { kind: "expression", node: child.name, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "SpreadAssignment")
         yield { kind: "expression", node: child.expression, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "MethodDeclaration") {

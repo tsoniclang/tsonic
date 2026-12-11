@@ -372,11 +372,6 @@ export interface TypedProperty {
   readonly member: RuleOutcome<MemberSelection>;
 }
 
-export interface TypedShorthand {
-  readonly key: MemberKey;
-  readonly member: RuleOutcome<MemberSelection>;
-}
-
 export interface TypedOmission {
   readonly storage: TyId;
 }
@@ -671,7 +666,7 @@ export interface TypedPhase extends Phase {
   readonly ObjectLiteralExpression: TypedConstruction;
   readonly SpreadAssignment: null;
   readonly PropertyAssignment: TypedProperty | null;
-  readonly ShorthandPropertyAssignment: TypedShorthand;
+  readonly ShorthandPropertyAssignment: TypedProperty | null;
   readonly DeleteExpression: TypedUnary;
   readonly TypeOfExpression: TypedUnary;
   readonly VoidExpression: TypedUnary;
