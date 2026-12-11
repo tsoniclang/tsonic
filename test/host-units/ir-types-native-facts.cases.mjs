@@ -73,6 +73,34 @@ export async function nativeFactsCases(suite, product) {
       }
     }
   });
+  await suite.test("a portable integer destination admits known domains without acquiring exact width", () => {
+    const term = primitive => ({ kind: "primitive", primitive });
+    const stop = {};
+    for (let cap = 0; cap <= 5; cap += 1) {
+      const reads = [];
+      const nativeIntegerWidths = [
+        { get carrier() { reads.push("other"); return "native-uint"; }, get bits() { return assert.fail("other carrier"); } },
+        { get carrier() { reads.push("target"); return "native-int"; },
+          bits: { get minimum() { reads.push("minimum"); return 32; } } },
+      ];
+      const facts = { nativeIntegerWidths, get conversions() { return assert.fail("no selected range law"); } };
+      let work = 0;
+      const result = product.nativeIntegerFlowOf(term("int32"), term("native-int"), facts,
+        count => (work += count) > cap ? stop : null);
+      if (cap === 5) assert.deepEqual(result, { kind: "fits" });
+      else assert.equal(result.kind === "resource-stop" && result.stop === stop, true);
+      assert.deepEqual(reads, ["other", "target", "minimum"].slice(0, Math.max(0, cap - 2)));
+      if (cap !== 5) continue;
+      assert.deepEqual(product.nativeIntegerFlowOf(term("int64"), term("native-int"), facts, () => null), { kind: "unavailable" });
+      assert.deepEqual(product.nativeIntegerFlowOf(term("native-int"), term("int64"), facts, () => null), { kind: "unavailable" });
+      assert.deepEqual(product.nativeIntegerGeometryOf("native-int", facts, () => true),
+        { kind: "missing-native-width", carrier: "native-int" });
+    }
+    for (const [bits, kind] of [[32, "lossy"], [64, "fits"]]) {
+      const facts = { nativeIntegerWidths: [{ carrier: "native-int", bits }], conversions: [] };
+      assert.deepEqual(product.nativeIntegerFlowOf(term("int64"), term("native-int"), facts, () => null), { kind });
+    }
+  });
   await suite.test("binary floating membership is exact and does not include another numeric representation", () => {
     for (const carrier of ["float16", "float32", "float64"])
       assert.equal(product.isNativeBinaryFloatPrimitive(carrier), true, carrier);
