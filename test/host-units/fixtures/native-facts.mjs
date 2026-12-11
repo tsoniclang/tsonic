@@ -19,6 +19,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
     arrayConstruction: null,
     stringExtent,
     nativeCallableCreation,
+    nativeCallableEquality: null,
     nativeIntegerWidths: [{ carrier: "native-int", bits: 128 }, { carrier: "native-uint", bits: 64 }],
     floatingFormats: [{ carrier: "float64", interchange: "ieee754-binary64",
       nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true }],

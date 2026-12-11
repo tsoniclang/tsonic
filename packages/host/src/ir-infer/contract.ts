@@ -902,6 +902,7 @@ export type OperationIdentity =
   | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
   | { readonly kind: "absence-test"; readonly negated: boolean }
+  | { readonly kind: "callable-reference-identity"; readonly negated: boolean }
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
@@ -1507,6 +1508,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly constructionIdentity: "available" | "unavailable";
   readonly nominalReferenceView: "preserve-reference" | null;
   readonly nativeCallableCreation: "native-value" | "allocated-reference" | null;
+  readonly nativeCallableEquality: "reference-identity" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;

@@ -130,6 +130,7 @@
       "floatingArithmetic": [],
       "nominalReferenceView": null,
       "nativeCallableCreation": null,
+      "nativeCallableEquality": null,
       "nonOptionalSumConstruction": null,
       "nonOptionalSumProjection": null
     },

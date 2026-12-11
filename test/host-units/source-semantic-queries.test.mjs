@@ -3767,6 +3767,31 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("callable comparison uses the selected reference law independently of callable formation", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `type Callback = (value: string) => string;
+export function same(left: Callback, right: Callback): boolean { return left === right; }`, ["same"]);
+  const run = nativeFacts => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  const original = input.snapshot.nativeFacts;
+  assert.throws(() => run({ ...original, nativeCallableCreation: "allocated-reference" }), /selected native callable equality law/u);
+  assert.equal(verifyNativeFacts({ ...original, nativeCallableEquality: "invocation-list" })
+    .some(finding => finding.site.field === "nativeCallableEquality"), true);
+  const result = run({ ...original, nativeCallableEquality: "reference-identity" });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const selected = result.value.modules.flatMap(module => module.bodies)
+    .find(row => row.kind === "selected" && row.tir.owner.endsWith(";same]"));
+  const [comparison] = selected.mir.blocks.flatMap(block => block.statements)
+    .filter(row => row.kind === "assign" && row.value.kind === "binary");
+  const decision = comparison.value.operation.decision;
+  assert.deepEqual(decision.operation, { kind: "callable-reference-identity", negated: false });
+  assert.deepEqual(decision.execution, { kind: "pure" });
+  assert.equal(decision.operands.length, 2);
+  for (const operand of decision.operands) assert.equal(result.value.index.types.terms[operand].kind, "callable");
+});
+
 test("a static member receiver uses the actual class value facet, not a callable endpoint", () => {
   const actual = ready(`
     export function read(): boolean { return First.flag; }

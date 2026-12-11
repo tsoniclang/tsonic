@@ -132,6 +132,14 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     return { kind: "selected", operation: { kind: "absence-test", negated: operator === "!=" || operator === "!==" },
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
+  if (equality && carrier.kind === "callable" && terms[1]?.kind === "callable") {
+    const read = admitTypePublicationStep(work.typeWork);
+    if (read !== null) return read;
+    if (deps.selectedNativeFacts.nativeCallableEquality !== "reference-identity")
+      return notDecidedYet(`the selected native callable equality law at ${at(occurrence)}`, origin);
+    return { kind: "selected", operation: { kind: "callable-reference-identity", negated: operator === "!=" || operator === "!==" },
+      operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
+  }
   if (equality || operator === "<" || operator === ">" || operator === "<=" || operator === ">=") {
     const table = viewTypes(deps.types);
     let stopped: TypePublicationStop | null = null;
