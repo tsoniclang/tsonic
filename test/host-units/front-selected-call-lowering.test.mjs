@@ -498,6 +498,55 @@ test("a local callable type retains its actual captured lexical scope without ac
   assert.equal([...typed.value.bodies.values()].some(candidate => candidate.owner === binding.declaration), false);
 });
 
+test("array inference keeps the actual argument, contextual result and original element binder", async tester => {
+  const fixture = await loadFrontFixture();
+  const source = `
+function keep<T>(values: readonly T[]): readonly T[] { return values; }
+export function run(values: readonly number[]): readonly number[] { return keep(values); }
+export function peer(values: readonly number[]): readonly number[] { return keep(values); }`;
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const input = analysisInput(fixture, "es5", source, ["run", "peer"]);
+  const original = pipelineWiring.front.captureModules;
+  let raw;
+  let crossed = null;
+  tester.mock.method(pipelineWiring.front, "captureModules", (...args) => {
+    const result = original(...args);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    raw = result.value.find(entry => entry.module === input.snapshot.entryPoint);
+    return crossed === null ? result : { ...result, value: result.value.map(entry => entry === raw ? crossed : entry) };
+  });
+  const sourceBarrier = captureSourceBarrier(input);
+  assert.equal(sourceBarrier.kind, "ok", sourceBarrier.diagnostics[0]?.message);
+  const checked = sourceBarrier.value.modules.find(entry => entry.module.module === input.snapshot.entryPoint).module;
+  const [selected, other] = raw.calls;
+  const selectedOffer = raw.types.candidates[selected.candidates].candidates[0];
+  const otherOffer = raw.types.candidates[other.candidates].candidates[0];
+  const contributions = selectedOffer.inferenceContributions.value;
+  const [argument, context] = contributions;
+  const componentOf = id => raw.types.components[raw.types.types[id].component];
+  assert.deepEqual(contributions.map(row => [row.origin.kind, componentOf(row.source).path.step.kind,
+    componentOf(row.formal).path.step.kind]), [
+    ["argument", "element", "element"], ["contextual-result", "element", "element"],
+  ]);
+  assert.deepEqual(argument.origin.subject, selectedOffer.arguments.value[0].sourceArgument);
+  assert.deepEqual(context.origin.subject, selected.invocation);
+  assert.deepEqual(argument.declaration, context.declaration);
+  const bodies = checked.bodies.flatMap(body => body.candidateLists);
+  for (const list of bodies) {
+    const [candidate] = list.candidates;
+    assert.deepEqual(candidate.contributions.map(row => row.component.path.map(step => step.kind)), [
+      ["parameter", "array-element"], ["result", "array-element"],
+    ]);
+    assert.equal(candidate.contributions[0].type.value, candidate.contributions[1].type.value);
+  }
+  assert.equal(bodies.length, 2);
+  crossed = structuredClone(raw);
+  crossed.types.candidates[selected.candidates].candidates[0].inferenceContributions.value[0].source =
+    otherOffer.inferenceContributions.value[0].source;
+  assert.throws(() => captureSourceBarrier(input), /genuine source and original formal components/u);
+});
+
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {
   const fixture = await loadFrontFixture();
   const source = "function choose<T>(first:T, other:T=first):T { return other; } "

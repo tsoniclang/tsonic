@@ -55,7 +55,7 @@ function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Constructi
   return { kind: "complete", value: undefined };
 }
 
-type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" }>;
+type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" | "array-element" }>;
 
 type ProjectionRoot = { readonly kind: "result"; readonly signature: RawSignatureId }
   | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number };
@@ -72,22 +72,28 @@ function inferenceProjectionPath(conversion: TypeConversion, source: RawComponen
     if (stop !== null) return stop;
     const sourcePath = from.path;
     const formalPath = to.path;
-    if (sourcePath?.step.kind !== "tuple-element" && sourcePath?.step.kind !== "type-argument"
-      || formalPath?.step.kind !== sourcePath.step.kind || formalPath.step.index !== sourcePath.step.index || !Number.isSafeInteger(sourcePath.step.index)
-      || sourcePath.step.index < 0 || Object.is(sourcePath.step.index, -0)
+    const sourceStep = sourcePath?.step;
+    const formalStep = formalPath?.step;
+    if (sourceStep?.kind !== "tuple-element" && sourceStep?.kind !== "type-argument" && sourceStep?.kind !== "element"
+      || formalStep?.kind !== sourceStep.kind
+      || ((sourceStep.kind === "tuple-element" || sourceStep.kind === "type-argument")
+        && (!("index" in formalStep) || formalStep.index !== sourceStep.index
+          || !Number.isSafeInteger(sourceStep.index) || sourceStep.index < 0 || Object.is(sourceStep.index, -0)))
+      || sourcePath === null || formalPath === null
       || (sourcePath.prefix !== null && sourcePath.prefix >= from.id) || formalPath.prefix === null || formalPath.prefix >= to.id)
-      return fail(sourcePath?.step.kind === "tuple-element" ? "a contextual tuple contribution must retain matching ordered source and formal slots"
+      return fail(sourceStep?.kind === "tuple-element" ? "a contextual tuple contribution must retain matching ordered source and formal slots"
         : "a contextual result contribution must retain matching ordered source and formal slots");
     const retain = admitTypePublicationStep(typeWork, sourcePath.prefix === null ? 1 : 2, 1);
     if (retain !== null) return retain;
-    if (sourcePath.step.kind === "type-argument") {
+    if (sourceStep.kind === "type-argument") {
       const paid = admitTypePublicationStep(typeWork, 2);
       if (paid !== null) return paid;
-      if (formalPath.step.kind !== "type-argument" || !sameSource(formalPath.step.declaration, sourcePath.step.declaration))
+      if (formalStep.kind !== "type-argument" || !sameSource(formalStep.declaration, sourceStep.declaration))
         return fail("a contextual class contribution must retain the same actual type parameter on both routes");
-      slots.push({ kind: "type-argument", declaration: deps.definitionOf(sourcePath.step.declaration), index: sourcePath.step.index });
+      slots.push({ kind: "type-argument", declaration: deps.definitionOf(sourceStep.declaration), index: sourceStep.index });
       classSlot = true;
-    } else slots.push({ kind: "tuple-element", index: sourcePath.step.index });
+    } else if (sourceStep.kind === "tuple-element") slots.push({ kind: "tuple-element", index: sourceStep.index });
+    else slots.push({ kind: "array-element" });
     const formalParent = raw.types.components[formalPath.prefix];
     if (formalParent?.id !== formalPath.prefix || !sameSource(formalParent.root, formal.root))
       return fail("a contextual result contribution must retain its actual source and formal roots");
@@ -140,6 +146,37 @@ function verifyInferenceProjectionSlots(conversion: TypeConversion, slots: reado
       }
       sourceType = sourceSlot.type;
       formalType = formalSlot.type;
+      continue;
+    }
+    if (slot.kind === "array-element") {
+      if (source.kind !== "array" || formal.kind !== "array")
+        return fail("an element contribution must retain both actual native arrays");
+      if (classSlot) {
+        const paid = admitTypePublicationStep(typeWork, 4);
+        if (paid !== null) return paid;
+        const captured = rawFormal?.form;
+        let form = captured?.kind === "available" ? captured.value : undefined;
+        if (form?.kind === "merged-interface-backedge") {
+          const opened = admitTypePublicationStep(typeWork, 2);
+          if (opened !== null) return opened;
+          const application = raw.types.types[form.application];
+          const applicationForm = application?.form;
+          const original = applicationForm?.kind === "available" ? applicationForm.value : undefined;
+          if (application?.id !== form.application || original?.kind !== "merged-interface-dependency" || original.group !== form.group)
+            return fail("an array contribution must retain its actual merged application");
+          form = original;
+        }
+        const argument = form?.kind === "declared" && form.nativeArrayReadonly !== null && form.arguments.length === 1
+          ? form.arguments[0]?.argument : undefined;
+        const next = argument?.kind === "available" ? argument.value
+          : form?.kind === "merged-interface-dependency" && form.nativeArrayReadonly !== null && form.arguments.length === 1
+            ? form.arguments[0] : undefined;
+        rawFormal = next === undefined ? undefined : raw.types.types[next];
+        if (rawFormal === undefined || rawFormal.id !== next)
+          return fail("an array contribution must reach its actual original element slot");
+      }
+      sourceType = source.element;
+      formalType = formal.element;
       continue;
     }
     const paid = admitTypePublicationStep(typeWork, 5);

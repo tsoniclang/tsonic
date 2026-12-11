@@ -7280,7 +7280,7 @@ function contextualResultContribution(scope: CaptureScope, contribution: Resolve
   if (contextual?.type !== sourceRootType || contextual.causes.length !== 0 || sourcePath.length === 0
     || sourcePath.length !== formalPath.length) return null;
   if (returned?.original !== formalRootType) {
-    if (!admit(scope, "edges") || formalPath[0]?.kind !== "type-argument") return null;
+    if (!admit(scope, "edges") || formalPath[0]?.kind !== "type-argument" && formalPath[0]?.kind !== "element") return null;
     const checked = sourceType(scope, { kind: "signature-return", signature: original });
     if (checked?.type !== formalRootType || checked.causes.length !== 0) return null;
   }
@@ -7300,11 +7300,24 @@ function matchingInferenceProjection(scope: CaptureScope, contribution: Resolved
     if (formal === null || !admit(scope, "edges", 4)) return null;
     const from = sourcePath[position];
     const to = formalPath[position];
-    if (from?.kind !== "tuple" && from?.kind !== "type-argument" || to?.kind !== from.kind
-      || from.owner !== sourceLeaf || to.owner !== formalLeaf
-      || from.index !== to.index || !Number.isSafeInteger(from.index) || from.index < 0 || Object.is(from.index, -0)) return null;
+    if (from?.kind !== "tuple" && from?.kind !== "type-argument" && from?.kind !== "element" || to?.kind !== from.kind
+      || from.owner !== sourceLeaf || to.owner !== formalLeaf) return null;
     let step: RawComponentStep;
-    if (from.kind === "tuple") {
+    if (from.kind === "element") {
+      const sourceArray = scope.shape.acquireNativeArrayType(sourceLeaf, nativeCaptureAdmission(scope));
+      if (sourceArray.kind === "refused" && sourceArray.stop !== scope.meter.refusal)
+        return throwInvariant(invariant("A native array contribution must retain its original admission refusal."));
+      if (sourceArray.kind !== "complete") return null;
+      const formalArray = scope.shape.acquireNativeArrayType(formalLeaf, nativeCaptureAdmission(scope));
+      if (formalArray.kind === "refused" && formalArray.stop !== scope.meter.refusal)
+        return throwInvariant(invariant("A native array contribution must retain its original admission refusal."));
+      if (formalArray.kind !== "complete") return null;
+      step = { kind: "element" };
+      sourceLeaf = sourceArray.value.element;
+      formalLeaf = formalArray.value.element;
+    } else if (to.kind === "element" || from.index !== to.index || !Number.isSafeInteger(from.index) || from.index < 0 || Object.is(from.index, -0)) {
+      return null;
+    } else if (from.kind === "tuple") {
       const sourceSlot = scope.shape.getTupleInfo(sourceLeaf)?.elements[from.index];
       const formalSlot = scope.shape.getTupleInfo(formalLeaf)?.elements[to.index];
       if (sourceSlot?.elementKind !== "required" || formalSlot?.elementKind !== "required") return null;
@@ -7533,7 +7546,8 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
         return throwInvariant(invariant("An inference contribution must retain its actual selected argument association."));
       if (contribution.sourcePath.length !== 0 && contribution.formalPath.length !== 0) {
         if (!admit(scope, "edges")) return null;
-        if (contribution.sourcePath[0]?.kind === "callable-result") {
+        const first = contribution.sourcePath[0]?.kind;
+        if (first === "callable-result") {
           const projected = callbackArgumentContribution(scope, selected, contribution, original, declared, parameter);
           if (projected === null) {
             if (scope.meter.refusal !== null) return null;
@@ -7542,7 +7556,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
           contributions.push(projected);
           continue;
         }
-        if (contribution.sourcePath[0]?.kind === "type-argument" && contribution.formalPath[0]?.kind === "type-argument") {
+        if ((first === "type-argument" || first === "element") && contribution.formalPath[0]?.kind === first) {
           if (!admit(scope, "edges", 2)) return null;
           const formal = application.signatureShape.parameters[origin.parameterIndex]?.declaration;
           const annotation = formal === undefined ? undefined : ast.typeNode(formal);
@@ -7558,7 +7572,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
           const projected = matchingInferenceProjection(scope, contribution, subject, declaration, prefix);
           if (projected === null) {
             if (scope.meter.refusal !== null) return null;
-            throw new TypeError("front: a projected argument contribution requires its actual declaration and type argument slots");
+            throw new TypeError("front: a projected argument contribution requires its actual declaration and selected component slots");
           }
           contributions.push({ declaration: parameter, origin: { ...origin, subject }, ...projected });
           continue;
