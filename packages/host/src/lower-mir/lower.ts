@@ -3,7 +3,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, Statement } from "../ir-hir/contract.js";
 import { shortCircuitOperatorOf } from "../ir-hir/index.js";
-import type { MirBody, MirLocalRole, MirOperand, MirUnwind } from "../ir-mir/contract.js";
+import type { MirBody, MirLocalRole, MirOperand, MirRvalue, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
@@ -200,6 +200,8 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "hold-call-operand" ? holdCallOperand(lowering, next.node)
         : next.kind === "accessor-receiver" ? finishAccessorReceiver(lowering, next)
         : next.kind === "accessor-apply" ? applyAccessor(lowering, next.node, next.member, next.write, next.receiver)
+        : next.kind === "optional-member-receiver" ? optionalMemberReceiver(lowering, next)
+        : next.kind === "optional-member-end" ? optionalMemberEnd(lowering, next)
         : next.kind === "accessor-set" ? finishAccessorSet(lowering, next)
         : next.kind === "construct" ? finishConstruction(lowering, next)
         : next.kind === "call-rest" ? beginCallRest(lowering, next)
@@ -1077,10 +1079,15 @@ function scheduleFieldKey(lowering: Lowering, access: MemberAccess, pending: Ext
 }
 
 function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<TypedMember, { readonly role: "value" }>): boolean {
-  if (node.questionDotToken !== null) return notLoweredYet("a selected optional field read", node.origin);
   if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
   const member = payload.selection.decision;
   const access = member.decision.location;
+  if (node.questionDotToken !== null) {
+    value(lowering, payload, node);
+    lowering.work.push({ kind: "optional-member-receiver", node, member, result: rawType(payload) },
+      { kind: "expression", node: node.expression });
+    return true;
+  }
   if (access.kind === "accessor" || access.kind === "structural-property") {
     value(lowering, payload, node);
     return enterAccessor(lowering, node, member, null);
@@ -1102,6 +1109,66 @@ function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<Typ
   if (staticRoot !== null && node.kind === "PropertyAccessExpression") return fieldRead(lowering, pending);
   scheduleFieldKey(lowering, node, pending);
   if (staticRoot === null) lowering.work.push({ kind: "expression", node: receiver });
+  return true;
+}
+
+function optionalMemberReceiver(lowering: Lowering, work: Extract<Work, { readonly kind: "optional-member-receiver" }>): boolean {
+  const { node, member, result } = work;
+  const subject = popOperand(lowering, failure("an optional member read has no evaluated receiver", node.origin));
+  const type = lowering.typeOf(subject.storage);
+  const location = member.decision.location;
+  const read = member.decision.read;
+  if (type.kind !== "optional" || read === null || node.kind !== "PropertyAccessExpression"
+    || location.kind !== "accessor" && location.kind !== "structural-property" && location.kind !== "data"
+    || location.kind === "accessor" && location.receiver === "static" || location.kind === "data" && location.check.kind !== "none")
+    return callerDefect("an optional member read retains its optional receiver and selected instance member", node.origin);
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const heldSubject = holdReceiver(lowering, subject);
+  if (heldSubject === null) return false;
+  const site = siteOf(lowering.body, node);
+  const destination = temporary(lowering, result, site);
+  if (destination === null) return false;
+  const absent = newBlock(lowering.state, site);
+  if (absent === null) return false;
+  const present = newBlock(lowering.state, site);
+  if (present === null) return false;
+  const exit = newBlock(lowering.state, site);
+  if (exit === null) return false;
+  terminate(lowering.state, { ...site, kind: "absence-test", operand: { kind: "place", place: heldSubject }, absent, present });
+  enterBlock(lowering.state, absent);
+  if (!initializeAbsence(lowering, node, destination, result)) return false;
+  terminate(lowering.state, { ...site, kind: "goto", target: exit });
+  enterBlock(lowering.state, present);
+  const receiver = newPlace(lowering.state, { kind: "checked", place: heldSubject, projection: { kind: "refined" }, tir: site.tir },
+    type.value, site.origin);
+  if (receiver === null) return false;
+  lowering.work.push({ kind: "optional-member-end", node, result, destination, exit });
+  return location.kind === "data" ? fieldRead(lowering, { kind: "field-read", node, member, storage: read,
+    receiver: location.receiver === "by-reference" ? { kind: "by-reference" } : { kind: "in-place", staticRoot: null } }, receiver)
+    : applyAccessor(lowering, node, member, null, receiver);
+}
+
+function optionalMemberEnd(lowering: Lowering, work: Extract<Work, { readonly kind: "optional-member-end" }>): boolean {
+  const { node, result, destination, exit } = work;
+  const selected = popOperand(lowering, failure("an optional member read has no present value", node.origin));
+  const site = siteOf(lowering.body, node);
+  const from = selected.storage;
+  let assignment: MirRvalue;
+  if (from === result) assignment = { kind: "use", operand: selected.operand };
+  else {
+    const term = lowering.typeOf(result);
+    if (term.kind !== "optional" || term.value !== from)
+      return callerDefect("an optional member result retains the selected present type", node.origin);
+    assignment = { kind: "convert", to: result, operand: selected.operand, operation: {
+      permissionScope: null, decision: { kind: "selected", operands: [from], result, execution: { kind: "pure" },
+        operation: { kind: "conversion", from, to: result, embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" } } },
+      },
+    } };
+  }
+  if (!emitStatement(lowering.state, { ...site, kind: "assign", place: destination, value: assignment, step: null })) return false;
+  terminate(lowering.state, { ...site, kind: "goto", target: exit });
+  enterBlock(lowering.state, exit);
+  pushOperand(lowering, held(destination, result, site));
   return true;
 }
 
@@ -1129,11 +1196,13 @@ function staticRead(lowering: Lowering, node: NodeHeader, definition: DefId, sto
 }
 
 function fieldPlace(lowering: Lowering, node: MemberAccess, member: Extract<Work, { readonly kind: "field-read" }>["member"], storage: TyId,
-  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write" | "read-write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null; readonly deferred: CheckedWrite | null } | null {
+  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write" | "read-write",
+  evaluated: PlaceId | null = null): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null; readonly deferred: CheckedWrite | null } | null {
   const staticRoot = receiver.kind === "in-place" ? receiver.staticRoot : null;
   let source: Evaluated | null = null;
   let base: PlaceId;
-  if (receiver.kind === "by-reference") {
+  if (evaluated !== null) base = evaluated;
+  else if (receiver.kind === "by-reference") {
     const value = popOperand(lowering, failure("a field access was reached without its receiver", node.origin));
     const holder = value.kind === "local-read" && value.local === lowering.receiver
       ? value.root : holdReceiver(lowering, value);
@@ -1229,9 +1298,10 @@ function scheduleFieldWrite(lowering: Lowering, pending: Extract<Work, { readonl
     { kind: "store", node, local, place, result: pending.postfix ? "old" : "new", checked, storageRoot });
 }
 
-function fieldRead(lowering: Lowering, { node, member, storage, receiver }: Extract<Work, { readonly kind: "field-read" }>): boolean {
+function fieldRead(lowering: Lowering, { node, member, storage, receiver }: Extract<Work, { readonly kind: "field-read" }>,
+  evaluated: PlaceId | null = null): boolean {
   if (receiver.kind === "static") return staticRead(lowering, node, receiver.definition, storage);
-  const selected = fieldPlace(lowering, node, member, storage, receiver, "read");
+  const selected = fieldPlace(lowering, node, member, storage, receiver, "read", evaluated);
   if (selected === null) return false;
   const { place, base, source } = selected;
   const result = { operand: { kind: "place", place } satisfies MirOperand, pendingRead: true, storage, site: siteOf(lowering.body, node) };

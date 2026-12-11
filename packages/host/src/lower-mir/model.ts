@@ -147,6 +147,9 @@ export type Work =
   | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
   | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
       readonly receiver: PlaceId | null }
+  | { readonly kind: "optional-member-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly result: TyId }
+  | { readonly kind: "optional-member-end"; readonly node: MemberAccess; readonly result: TyId;
+      readonly destination: PlaceId; readonly exit: BlockId }
   | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: MemberAccess;
       readonly receiver: PlaceId | null; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;

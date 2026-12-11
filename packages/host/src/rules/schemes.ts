@@ -623,6 +623,21 @@ function pauseAccessor(owner: MemberOwner, member: MemberAccessOrigins,
     request: { occurrence, operand, receiver, access, role, key: member.key, origins, origin } }, destination, origin);
 }
 
+function selectedMemberResult(deps: RulesDeps, destination: Extract<MemberDestination, { readonly kind: "contribution" }>,
+  selected: TyId, origin: Origin, work: RuleWork): TyId | TypePublicationStop {
+  if (!destination.optionalChain) return selected;
+  const paid = admitTypePublicationStep(work.typeWork, 2);
+  if (paid !== null) return paid;
+  const term = readType(deps.types, selected);
+  if (term.kind === "optional" || term.kind === "string" || term.kind === "intrinsic" && term.intrinsic === "absence") return selected;
+  const table = viewTypes(deps.types);
+  const result = internTypeGraph({ types: deps.types, work: work.typeWork }, {
+    typeBase: table.terms.length, signatureBase: table.signatures.length,
+    terms: [{ kind: "optional", value: selected }], signatures: [],
+  });
+  return result.kind === "complete" ? result.value.types[0] ?? callerDefect("an optional member result must retain its selected payload", origin) : result;
+}
+
 function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<MemberPhase, { readonly kind: "accessor" }>,
   destination: MemberDestination, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
   const { request } = phase;
@@ -685,7 +700,9 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
   if (bindings.kind !== "instantiated")
     return callerDefect("an accessor must retain its receiver-applied scope", request.origin);
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
-  if (variable === null && (destination.result !== valueType || (request.access === "read-write" && write !== destination.result)))
+  const expressionType = selectedMemberResult(deps, destination, valueType, request.origin, work);
+  if (typeof expressionType !== "number") return { kind: "done", value: refuseTypeConstruction(work.typeWork, expressionType, request.origin, work.unit) };
+  if (variable === null && (destination.result !== expressionType || (request.access === "read-write" && write !== destination.result)))
     return notDecidedYet("an accessor whose selected value type differs from the actual closed access", request.origin);
   const retained = admitTypePublicationStep(work.typeWork, 4, variable === null ? 10 : 16);
   if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, request.origin, work.unit) };
@@ -698,7 +715,7 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
       : { kind: "accessor", receiver: qualified.receiver } };
   return { kind: "done", value: ok({ kind: "accessor", accessors: { getter, setter }, value: {
     bounds: variable === null ? [] : [bound(destination.key, variable, "producer",
-      { value: resultEvidence(deps, valueType, destination.occurrence, []), error: null })],
+      { value: resultEvidence(deps, expressionType, destination.occurrence, []), error: null })],
     decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
   } }) };
 }
@@ -827,7 +844,7 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
           if (storage === null || phase.access === "read" || !member.readonly || !original
             || (phase.access === "write") !== (initialization.read === null))
             return callerDefect("a readonly initialization requires the actual checked constructor write and member", origin);
-          return finishStoredMember(deps, member, storage, phase.access, initialization.read, initialization.write, destination, origin);
+          return finishStoredMember(deps, member, storage, phase.access, initialization.read, initialization.write, destination, origin, work);
         }
         if (phase.access !== "write" && !member.readOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.selection))
           return callerDefect("a member read must retain its original readable declaration", origin);
@@ -891,13 +908,13 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
     if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
     return finishMemberDecision(deps, { key: inventory.key, origins: inventory.origins, selectedDeclarations: [], primary: null,
       bindings: storage.bindings, read, write, getter: null, setter: null, location: { kind: "structural-property" } },
-      access, selected, destination, null);
+      access, selected, destination, null, origin, work);
   }
-  return finishStoredMember(deps, inventory, storage, access, read, write, destination, origin);
+  return finishStoredMember(deps, inventory, storage, access, read, write, destination, origin, work);
 }
 
 function finishStoredMember(deps: RulesDeps, inventory: MemberInventoryEntry, storage: BoundMemberStorage, access: MemberTypeAccess,
-  read: TyId | null, write: TyId | null, destination: MemberDestination, origin: Origin): MemberStep {
+  read: TyId | null, write: TyId | null, destination: MemberDestination, origin: Origin, work: RuleWork): MemberStep {
   const selected = access === "write" ? write : read;
   if (selected === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
@@ -911,16 +928,19 @@ function finishStoredMember(deps: RulesDeps, inventory: MemberInventoryEntry, st
     location: "field" in storage && storage.field.container === "structural" && deps.selectedNativeFacts.declaredStructuralMember === "property" ? { kind: "structural-property" }
       : staticField === null ? { kind: "data", receiver: "nativeField" in storage ? storage.holding : "by-reference", check: { kind: "none" } }
       : { kind: "static", field: staticField.field, qualifier: staticField.qualifier } };
-  return finishMemberDecision(deps, decision, access, selected, destination, "field" in storage ? storage.field.presence : null);
+  return finishMemberDecision(deps, decision, access, selected, destination, "field" in storage ? storage.field.presence : null, origin, work);
 }
 
 function finishMemberDecision(deps: RulesDeps, decision: MemberDecision, access: MemberTypeAccess, selected: TyId,
-  destination: Exclude<MemberDestination, { readonly kind: "iterator-read" }>, presence: SourceObjectFieldPresence | null): MemberStep {
+  destination: Exclude<MemberDestination, { readonly kind: "iterator-read" }>, presence: SourceObjectFieldPresence | null,
+  origin: Origin, work: RuleWork): MemberStep {
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
-  const refinement = access === "read" && destination.checkedRead !== null
+  const refinement = !destination.optionalChain && access === "read" && destination.checkedRead !== null
     ? narrowOptionalRead(deps, selected, destination.checkedRead, presence) : null;
-  const value = resultEvidence(deps, refinement === null ? selected : refinement.result, destination.occurrence, []);
+  const result = selectedMemberResult(deps, destination, refinement === null ? selected : refinement.result, origin, work);
+  if (typeof result !== "number") return { kind: "done", value: refuseTypeConstruction(work.typeWork, result, origin, work.unit) };
+  const value = resultEvidence(deps, result, destination.occurrence, []);
   return { kind: "done", value: ok({ kind: "contribution", value: {
     bounds: variable === null ? [] : [bound(destination.key, variable, "producer", { value, error: null })],
     decision: { kind: "member", member: decision, refinement }, selectedCandidate: null,
@@ -948,22 +968,23 @@ function checkedMemberRequest<Access extends MemberTypeAccess>(receiver: TyId, s
     occurrence: { body: accessBody, node: occurrence.node }, receiver: { body: receiverBody, node: operand.node }, declaration, origin } };
 }
 
-function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
+function decideMember(deps: RulesDeps, owner: MemberOwner, input: Omit<MemberInput, "receiver">, receiver: TyId,
+  receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
   destination: MemberDestination, nativeProperty: boolean, work: RuleWork): MemberStep {
-  const { access, receiver, key, origins, context } = input;
+  const { access, key, origins, context } = input;
   if (access === "call") return notDecidedYet("a member call decision", context.origin);
   const origin = origins[0];
   if (origins.length === 1 && origin?.kind === "mapped") {
     const paid = admitTypePublicationStep(work.typeWork, 4, 5);
     if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
-    if (key.kind !== "text" || readType(deps.types, receiver.type).kind !== "shape" || nativeProperty || storage !== null)
+    if (key.kind !== "text" || readType(deps.types, receiver).kind !== "shape" || nativeProperty || storage !== null)
       return notDecidedYet("the actual representation of the selected mapped receiver", context.origin);
-    return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, selection: { mapped: origin, bindings: context.bindings },
+    return MemberSuspension.pause(owner, { kind: "inventory", receiver, key, selection: { mapped: origin, bindings: context.bindings },
       access, storage, receiverEvidence }, destination, context.origin);
   }
   if (origins.length !== 1 || origin?.kind !== "declared")
     return notDecidedYet("a member access without one original declared member origin", context.origin);
-  const term = readType(deps.types, receiver.type);
+  const term = readType(deps.types, receiver);
   if (term.kind === "open" || term.kind === "error")
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
   if (nativeProperty) {
@@ -974,7 +995,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     const retained = admitTypePublicationStep(work.typeWork, 0, 1);
     if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, context.origin, work.unit) };
     return pauseAccessor(owner, { key, origins, readOrigins: origins, writeOrigins: origins }, context.occurrence, operand.value,
-      receiver.type, access, access === "write" ? "setter" : "getter", context.origin, null, destination, work);
+      receiver, access, access === "write" ? "setter" : "getter", context.origin, null, destination, work);
   }
   const field = storage !== null && "field" in storage ? storage.field : undefined;
   const optional = field !== undefined && term.kind === "optional" && term.value === field.receiver;
@@ -982,7 +1003,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     const paid = admitTypePublicationStep(work.typeWork);
     if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
   }
-  const selectedType = optional ? field.receiver : receiver.type;
+  const selectedType = optional ? field.receiver : receiver;
   const selectedTerm = optional ? readType(deps.types, selectedType) : term;
   const held = selectedTerm.kind === "shape" || selectedTerm.kind === "declared" && selectedTerm.facet === "instance" && selectedTerm.definition === field?.declaration
     || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
@@ -1003,18 +1024,18 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
     return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);
   if (storage !== null && "nativeField" in storage && (term.kind !== "declared" || term.facet !== "instance"
-    || term.extent !== null || storage.receiver !== receiver.type || storage.nativeField !== origin.declaration))
+    || term.extent !== null || storage.receiver !== receiver || storage.nativeField !== origin.declaration))
     return callerDefect("a provider field requires its actual native receiver and selected declaration", context.origin);
   if (storage !== null && "staticField" in storage) {
     const selected = storage.staticField;
     const source = receiverEvidence.component;
     if (term.kind !== "declared" || term.facet !== "value" || selected.field.owner !== origin.declaration
-      || selected.carrier !== receiver.type || selected.occurrence.body !== context.occurrence.body || selected.occurrence.node !== context.occurrence.node
+      || selected.carrier !== receiver || selected.occurrence.body !== context.occurrence.body || selected.occurrence.node !== context.occurrence.node
       || source.kind !== "body" || source.value.body !== selected.receiver.body || source.value.node !== selected.receiver.node)
       return callerDefect("a static field requires its exact checked class access, qualifier and declaration", context.origin);
   }
   if (term.kind === "array") {
-    const request = checkedMemberRequest(receiver.type, receiverEvidence.component, context.occurrence, origin.declaration, access,
+    const request = checkedMemberRequest(receiver, receiverEvidence.component, context.occurrence, origin.declaration, access,
       context.origin, work, 11);
     if ("kind" in request) return { kind: "done", value: refuseTypeConstruction(work.typeWork, request, context.origin, work.unit) };
     return MemberSuspension.pause(owner, { kind: "checked-type", request }, destination, context.origin);
@@ -1064,7 +1085,7 @@ export function memberRules(deps: RulesDeps): Pick<RuleTable<MemberSuspension>, 
   readonly scheme: MemberContributionScheme<MemberSuspension>;
 } {
   const owner: MemberOwner = { kind: "member-rules" };
-  return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver, storage, { kind: "member" }, false, work),
+  return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver.type, input.receiver, storage, { kind: "member" }, false, work),
     iteratorMember: (input, answer, work) => {
       const paid = admitTypePublicationStep(work.typeWork, 4, 4);
       if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit) };
@@ -1109,7 +1130,7 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
           const retain = admitTypePublicationStep(work.typeWork, 1, 1);
           if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
           return finishMethodDesignator(deps, { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key,
-            result: constraint.result, checkedRead: null }, method, constraint, method.designatorRead, readType(deps.types, method.designatorRead), input.origin, work);
+            result: constraint.result, checkedRead: null, optionalChain: false }, method, constraint, method.designatorRead, readType(deps.types, method.designatorRead), input.origin, work);
         }
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);
         if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
@@ -1122,13 +1143,22 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         }
         return MemberSuspension.pause(owner, { kind: "method-inventory", request, key: constraint.key, method },
           { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-            checkedRead: null }, input.origin);
+            checkedRead: null, optionalChain: false }, input.origin);
+      }
+      let subject = selected.value.type;
+      if (constraint.optionalChain) {
+        const paid = admitTypePublicationStep(work.typeWork, 2);
+        if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit) };
+        const type = readType(deps.types, subject);
+        if (type.kind !== "optional" || constraint.access !== "read")
+          return notDecidedYet("an optional member read without the selected optional receiver carrier", input.origin);
+        subject = type.value;
       }
       return decideMember(deps, owner, {
-        context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin }, receiver: selected.value,
-        key: constraint.key, origins: constraint.origins, access: constraint.access }, receiver.value, input.storage,
+        context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin },
+        key: constraint.key, origins: constraint.origins, access: constraint.access }, subject, receiver.value, input.storage,
       { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-        checkedRead: input.checkedRead }, input.nativeProperty, work);
+        checkedRead: input.checkedRead, optionalChain: constraint.optionalChain }, input.nativeProperty, work);
     },
   };
 }

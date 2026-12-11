@@ -11,7 +11,8 @@ export interface MemberOwner {
 
 export type MemberDestination = { readonly kind: "member" } | { readonly kind: "iterator-read"; readonly input: IteratorMemberInput;
   readonly inventory: MemberInventory } | { readonly kind: "contribution";
-  readonly occurrence: NodeRef; readonly key: ContributionKey; readonly result: TyId; readonly checkedRead: TyId | null };
+  readonly occurrence: NodeRef; readonly key: ContributionKey; readonly result: TyId; readonly checkedRead: TyId | null;
+  readonly optionalChain: boolean };
 
 export interface ReachedAccessorGetter {
   readonly arm: AppliedAccessorArm;

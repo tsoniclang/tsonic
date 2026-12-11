@@ -815,6 +815,24 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           continue;
         }
       }
+      if (node?.kind === "PropertyAccessExpression" && node.questionDotToken !== null) {
+        const admitted = chargeWork(account, 3);
+        if (admitted !== null) return admitted;
+        const payload = node.expression.tsonic;
+        if (node.tsonic.role !== "value" || node.tsonic.selection.kind !== "decided"
+          || local?.role.kind !== "temporary" || local.mode !== "local" || temporary?.storage !== local.storage
+          || payload === null || !("convertedType" in payload) || payload.convertedType !== local.storage)
+          return bodyFrontier("An optional member retains its evaluated receiver and selected read.");
+        const storage = deps.typeOf(local.storage);
+        const cut = accountFailure(account);
+        if (cut !== null) return cut;
+        if (storage.kind !== "optional" || storage.value !== view.storage)
+          return bodyFrontier("An optional member retains the present carrier of its evaluated receiver.");
+        const keep = chargeResultEntries(account, 1);
+        if (keep !== null) return keep;
+        refined.set(view.id, local.id);
+        continue;
+      }
       const narrowing = node?.kind === "Identifier" && node.tsonic.role === "value" ? node.tsonic.narrowing
         : (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && "receiverCheck" in node.tsonic
           ? node.tsonic.receiverCheck : null;

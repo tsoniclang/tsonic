@@ -122,6 +122,7 @@ export interface MemberConstraint {
   readonly receiver: TyId;
   readonly key: MemberKey;
   readonly access: MemberAccessRole;
+  readonly optionalChain: boolean;
   readonly result: TyId;
   readonly origins: readonly MemberOrigin[];
   readonly bindings: BindingVector;

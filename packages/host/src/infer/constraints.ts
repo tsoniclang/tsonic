@@ -1169,7 +1169,7 @@ function objectBindingFits(walk: Walk, pattern: BindingPattern<CheckedPhase>, so
       return callerDefect(PORT, "an object binding fit must target its own actual named leaf");
     const occurrence = refOf(walk, element);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: element.origin, method: null });
-    walk.draft.constraints.push({ kind: "member", occurrence, receiver, key, access: "read", result: member.read,
+    walk.draft.constraints.push({ kind: "member", occurrence, receiver, key, access: "read", optionalChain: false, result: member.read,
       origins: member.readOrigins, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: source, component: { kind: "body", value: refOf(walk, source) } },
       { type: member.read, node: element, component: { kind: "body", value: occurrence } });
@@ -1482,7 +1482,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     walk.typeOf.set(node.id, result);
   }
   else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
-    if (node.flags.includes("OptionalChain"))
+    const optionalChain = node.flags.includes("OptionalChain");
+    if (optionalChain && (node.kind !== "PropertyAccessExpression" || node.questionDotToken === null
+      || node.tsonic.role !== "value" || methodCallee !== undefined))
       return notInferredYet(PORT, "the present member read and the absent outcome of its optional chain", node.origin);
     if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent")) {
       const occurrence = refOf(walk, node);
@@ -1518,7 +1520,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin, method: methodCallee ?? null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver,
-      key, access, result, origins: selected.origins.value, bindings: walk.draft.bindings });
+      key, access, optionalChain, result, origins: selected.origins.value, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     walk.typeOf.set(node.id, result);

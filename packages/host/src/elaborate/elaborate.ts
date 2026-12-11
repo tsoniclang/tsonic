@@ -791,7 +791,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         : decision.refinement.result;
       if (decision.refinement !== null && (constraint.access !== "read" || decision.refinement.source !== decision.member.read))
         return callerDefect("a refined field value must retain its selected read storage", origin);
-      if (result === null || result !== finalType(constraint.result, origin))
+      const finalized = finalType(constraint.result, origin);
+      const expressionType = constraint.optionalChain ? deps.typeOf(finalized) : null;
+      if (result === null || result !== finalized && (expressionType?.kind !== "optional" || expressionType.value !== result))
         return callerDefect("a selected member access retains its actual finalized result type", origin);
       const location = decision.member.location;
       if (location.kind === "accessor" && location.receiver === "static") {
@@ -1339,13 +1341,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (paid !== null) return refuse(paid);
       const { qualified, origin, signature } = proof;
       const { selection, request } = qualified;
+      let receiverType = values[nodePosition(receiver)]?.convertedType;
+      if (node.questionDotToken !== null && receiverType !== undefined) {
+        const room = admitTypePublicationStep(deps.typeWork);
+        if (room !== null) return refuse(room);
+        const storage = deps.typeOf(receiverType);
+        if (storage.kind !== "optional") return callerDefect("an optional accessor needs its actual optional receiver", node.origin);
+        receiverType = storage.value;
+      }
       if (qualified.endpoint !== endpoint || selection.role !== role || selection.access !== access
         || selection.occurrence.body !== body.body || selection.occurrence.node !== node.id
         || !("operand" in selection) || selection.operand.body !== body.body || selection.operand.node !== receiver
         || qualified.receiver !== location.receiver
         || (qualified.receiver === "static" && location.receiver === "static"
           ? qualified.qualifier.node !== location.qualifier.node || qualified.qualifier.sequenceTerminal !== location.qualifier.sequenceTerminal
-          : values[nodePosition(receiver)]?.convertedType !== proof.receiver)
+          : receiverType !== proof.receiver)
         || origin.request !== qualified.unit || origin.position.kind !== "result"
         || deps.signatureOf(proof.signatureId) !== signature || signature.declaration !== endpoint.declaration
         || request.bindings.kind !== "instantiated")
@@ -1407,7 +1417,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const checked = node.tsonic;
     let tsonic: TypedMember;
     let receiverCheck: NarrowedRefinement | undefined;
-    if (member.location.kind === "data") {
+    if (member.location.kind === "data" && node.questionDotToken === null) {
       const storage = operandType(node.expression);
       const term = deps.typeOf(storage);
       if (term.kind === "optional") {
@@ -1436,7 +1446,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       tsonic = { role: "assignment-target", selection, access, ...(receiverCheck && { receiverCheck }) };
     } else {
       if (checked.role !== "value" || member.read === null) return callerDefect("a member read requires its actual selected type", node.origin);
-      tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection, ...(receiverCheck && { receiverCheck }) };
+      const type = node.questionDotToken !== null ? variables[position]?.type : refinement === null ? member.read : refinement.result;
+      if (type === undefined) return callerDefect("an optional member read needs its actual solved result", node.origin);
+      tsonic = { role: "value", ...valueOf(position, type, node.origin, refinement), selection, ...(receiverCheck && { receiverCheck }) };
     }
     read.members.add(position);
     return { kind: "ok", value: tsonic, diagnostics: [] };
@@ -2661,15 +2673,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return;
         }
         if (building) {
-          if (node.questionDotToken !== null || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
-            return callerDefect("a property access retains its actual checked nonoptional name", node.origin);
+          if (node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
+            return callerDefect("a property access retains its actual checked name", node.origin);
           const result = memberPayload(node, position);
           if (result.kind === "refused") return result;
           const { member } = members[position] ?? compilerDefect("a property access has no actual selected member decision", node.origin);
           const receiver = declarationReceiver(member.location)
             ? declarationNameExpression(node.expression) : expressionOf(node.expression);
           expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
-            questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
+            questionDotToken: node.questionDotToken === null ? null
+              : { ...header(node.questionDotToken), kind: "QuestionDotToken", tsonic: null },
+            name: { ...header(node.name), kind: "Identifier", text: node.name.text,
               tsonic: { role: "property-name", key: member.key } }, tsonic: result.value };
         } else {
           if (!declarationReceiver(members[position]?.member.location)) visit(node.expression);

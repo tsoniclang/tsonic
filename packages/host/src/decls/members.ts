@@ -164,8 +164,21 @@ function authoredAccessorDefinition<Marker, Value>(input: MemberQualificationDep
   const receiverWork = admit(1, 1);
   if (receiverWork !== null) return receiverWork;
   const receiver = input.nodeOf({ kind: "body", value: operand });
-  if (receiver === null || receiver.id !== operand.node || node.expression !== receiver || node.questionDotToken !== null)
+  if (receiver === null || receiver.id !== operand.node || node.expression !== receiver)
     throw new TypeError("decls: an accessor needs its actual original receiver operand");
+  const question = node.questionDotToken;
+  if (question !== null) {
+    const gate = admit(2);
+    if (gate !== null) return gate;
+    const payload = node.expression.tsonic;
+    const views = payload !== null && "views" in payload ? payload.views
+      : payload !== null && "value" in payload && typeof payload.value === "object" && payload.value !== null
+        && "views" in payload.value ? payload.value.views : null;
+    const actual = views?.read.kind === "available" ? readType(input.declarations.types, views.read.value) : null;
+    if (node.kind !== "PropertyAccessExpression" || question.parent !== node.id || access !== "read"
+      || role !== "getter" || actual?.kind !== "optional" || actual.value !== selection.receiver)
+      throw new TypeError("decls: an optional getter requires the present carrier of its actual checked receiver");
+  }
   const selectorWork = admit(3);
   if (selectorWork !== null) return selectorWork;
   const checked = node.tsonic;
