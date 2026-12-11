@@ -364,6 +364,16 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null);
             return accountFailure(meter) ?? { kind: "complete", value: key };
           },
+          isAuthoredInstanceField: (meter, definition) => {
+            const admit = chargeWork(meter, 1 + definition.length);
+            if (admit !== null) return admit;
+            const reference = sources.declarationSourceOf(definition);
+            const actual = reference?.kind === "item" && reference.value.owner === definition ? sources.nodeOf(reference) : null;
+            const placement = actual?.kind === "PropertyDeclaration" && actual.tsonic.declaration.kind === "definition"
+              && actual.tsonic.declaration.definition === definition
+              ? checkedClassFieldPlacementOf(actual, () => chargeWork(meter, 1) === null) : null;
+            return accountFailure(meter) ?? { kind: "complete", value: placement === "instance" };
+          },
           carrierHoldingOf: (meter, carrier) => {
             const setup = chargeWork(meter, 1);
             if (setup !== null) return setup;
@@ -669,7 +679,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (output !== null) return analysisStop(output, unit);
         binding = { kind: "native", guarantee, execution, associations: [{ kind: "callable", identity, request: placement.request,
           signature, scope, member: null, guarantee: identity }], cells: { execution, origin: identity, cells: [], producers: [], captures: [] },
-          relations: { callbacks: [], completionCells: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
+          relations: { callbacks: [], completionValues: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
             returns: true, unwinds: true, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
               points: [{ kind: "return" }, { kind: "unwind" }], rows: [{ point: 0, cell: null, condition: 0 }, { point: 1, cell: null, condition: 0 }] } } };
       }

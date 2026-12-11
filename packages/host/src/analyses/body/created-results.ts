@@ -37,11 +37,6 @@ export function iteratorCompletion(account: DataflowAccount, callee: Extract<Cal
   return read ?? { kind: "iterator", role: { arm: role.arm, member: role.member }, block, definition };
 }
 
-export interface ProjectedBinding {
-  readonly producer: BoundProducerId;
-  readonly projected: ReadonlyMap<number, number> | null;
-}
-
 export interface CreatedCompletionSource<Exit extends Completion> {
   readonly exit: Exit;
   readonly summary: Summary;

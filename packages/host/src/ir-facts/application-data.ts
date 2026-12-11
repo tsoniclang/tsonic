@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowAccount } from "../dataflow/contract.js";
 import type { BoundProducerId, OriginsId, ValueContextId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type {
-  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryRetention, SummaryCompletionCell,
+  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryRetention, SummaryCompletionCell, SummaryCompletionValue,
 } from "./summary-data.js";
 import type { LogicalCellRef, LogicalCellRow } from "./cells-data.js";
 import type { MirPoint, RelationalOwner, SummaryKey } from "./relations-data.js";
@@ -81,6 +81,11 @@ export interface AppliedWrite<Target = AppliedCell & { readonly kind: "located" 
 
 export type AppliedExitWrite = AppliedWrite<BoundHeldProjection | (AppliedCell & { readonly kind: "located" })>;
 
+export type AppliedCompletionValue =
+  | { readonly kind: "cell"; readonly source: SummaryCompletionCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }
+  | { readonly kind: "class-default"; readonly source: Extract<SummaryCompletionValue, { readonly kind: "class-default" }>;
+      readonly baseline: "absent" | AppliedOriginsValue };
+
 export interface AppliedContext {
   readonly receiver: AppliedOriginsValue | null;
   readonly arguments: readonly ({ readonly kind: "provided"; readonly origins: AppliedOriginsValue } | { readonly kind: "omitted" })[];
@@ -121,5 +126,5 @@ export interface AppliedSummary {
     readonly into: EscapeTarget }[];
   readonly callbacks: readonly AppliedCallback[];
   readonly initialization: readonly BoundInitializationRow[];
-  readonly completionCells: readonly { readonly source: SummaryCompletionCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }[];
+  readonly completionValues: readonly AppliedCompletionValue[];
 }

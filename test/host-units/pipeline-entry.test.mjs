@@ -8019,7 +8019,7 @@ test("a discarded class completion preserves its value and existing-storage effe
   const callee = resultSummaries.find(row => row.key.kind === "body"
     && sameInstance(row.key.execution.instance, call.callee.resolution.activation));
   assert.equal(callee.contentsOnReturn.some(row => callee.arena.cells[row.target].role.kind === "static"), true);
-  assert.deepEqual(callee.completionCells.map(row => row.exit), ["return"]);
+  assert.deepEqual(callee.completionValues.filter(row => row.kind === "cell").map(row => row.exit), ["return"]);
 });
 
 test("a carried class payload returns the nominal reference written through its alias during cleanup", async () => {
@@ -8102,8 +8102,9 @@ test("one selected call retains distinct created return and unwind references th
   assert.equal(analysis.kind, "ok");
   const callee = summaries.find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === call.callee.resolution.activation.body);
-  assert.deepEqual(callee.completionCells.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
-  for (const completion of callee.completionCells) {
+  const stored = callee.completionValues.filter(row => row.kind === "cell");
+  assert.deepEqual(stored.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
+  for (const completion of stored) {
     const source = callee.arena.cells[completion.cell];
     assert.deepEqual(source.role.anchor, { kind: "completion", exit: completion.exit, value: completion.value });
     const writes = completion.exit === "return" ? callee.contentsOnReturn : callee.contentsOnUnwind;

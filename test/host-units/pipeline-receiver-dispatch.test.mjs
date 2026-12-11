@@ -1110,7 +1110,7 @@ test("a returned field joins the reference values from both actual finite exits"
   const summaries = resultSummaries;
   const summary = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected(name).instance.body);
   const factory = summary("make");
-  const textCell = factory.completionCells.find(row => factory.arena.projections[row.path].projection.member.decision.key.value === "text");
+  const textCell = factory.completionValues.find(row => row.kind === "cell" && factory.arena.projections[row.path].projection.member.decision.key.value === "text");
   assert.deepEqual(actualFormals(factory, factory.contentsOnReturn.find(row => row.target === textCell.cell).value), [1, 2]);
   const reader = summary("run");
   assert.deepEqual(actualFormals(reader, reader.result), [1, 2]);
@@ -1659,7 +1659,8 @@ test("S-7 selects the native constructor and static initialization orders on the
       .map(row => row.callee.execution.instance.body);
     assert.deepEqual(construction, [field.tsonic.initializer, seen.tsonic.initializer, constructor.tsonic.body]);
     const created = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === allocation.instance.body);
-    const stored = created.completionCells.find(row => created.arena.projections[row.path].projection.member.decision.primary === field.tsonic.declaration.definition);
+    const stored = created.completionValues.find(row => row.kind === "cell"
+      && created.arena.projections[row.path].projection.member.decision.primary === field.tsonic.declaration.definition);
     const storeSource = created.arena.cells[stored.cell].occurrence.source;
     assert.equal(storeSource.kind, "initializer");
     assert.equal(storeSource.summary.execution.instance.body, field.tsonic.initializer);

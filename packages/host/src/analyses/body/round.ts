@@ -30,14 +30,14 @@ import { bodyFrontier, inlineSlotOf, isFieldInitialization, staticCells, readSlo
 import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
-import type { IncomingFieldExits, InitializedFields, ProjectedState, ProjectedStore } from "./projected-fields.js";
+import type { CompletedFields, IncomingFieldExits, ProjectedState, ProjectedStore } from "./projected-fields.js";
 import { formedInputs } from "./formed-fields.js";
 import { exposedLocals } from "./held-aliases.js";
 import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory, staticHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { absenceValueOrigins, appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./created-results.js";
 import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
@@ -998,6 +998,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const endScalarArrays = producers.length;
   const completedAllocations = solved.value.allocations;
+  let classAllocation = false;
   let referenceAllocations: Map<BlockId, OriginsId> | null = null;
   if (completedAllocations !== null && effectsReady) {
     const setup = chargeResultEntries(account, 1);
@@ -1006,6 +1007,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, allocation] of completedAllocations) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
+      classAllocation ||= allocation.formation === "class";
       const origins = allocationAt(allocation.tir);
       if (typeof origins !== "number") return origins;
       referenceAllocations.set(block, origins);
@@ -1018,11 +1020,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (appliesCompletionFields) return null;
     const open = chargeWork(account, 1);
     if (open !== null) return open;
-    for (let index = 0; index < summary.completionCells.length; index += 1) {
+    for (let index = 0; index < summary.completionValues.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
-      const entry = summary.completionCells[index];
-      if (entry?.exit === exit && entry.path !== null) {
+      const entry = summary.completionValues[index];
+      if (entry?.exit === exit && (entry.kind === "class-default" || entry.path !== null)) {
         appliesCompletionFields = true;
         break;
       }
@@ -1124,11 +1126,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const admitDepth = (depth: number) => bounded("maximumProjectionDepth", depth);
   const callBindings = { lexical: tir.lexicalBindings, scopeOf: deps.bindingScopeOf };
-  if (appliesCompletionFields && !referenceInput && !ownedProjection) {
+  if ((classAllocation || appliesCompletionFields) && !referenceInput && !ownedProjection) {
     const setup = chargeResultEntries(account, 3);
     if (setup !== null) return setup;
   }
-  let projectionEffects = !appliesCompletionFields && !referenceInput && !ownedProjection && (arrays === null || projections === null) ? null
+  let projectionEffects = !classAllocation && !appliesCompletionFields && !referenceInput && !ownedProjection && (arrays === null || projections === null) ? null
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
@@ -1143,7 +1145,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       written.source.kind === "write" ? written.source.place : null);
     return typeof entry === "number" ? joinContents(entry, written.value) : entry;
   };
-  const fieldFlow = localEffects === null || incomingReceiver === null && incomingFormals === null && incomingCaptures === null && !appliesCompletionFields && !hasFieldPlacements && (projections === null && !tracksAppliedFields && !hasHeldCalls
+  const fieldFlow = localEffects === null || incomingReceiver === null && incomingFormals === null && incomingCaptures === null && !classAllocation && !appliesCompletionFields && !hasFieldPlacements && (projections === null && !tracksAppliedFields && !hasHeldCalls
     || referenceAllocations === null && (createdReturns === null || objectValues === null) && projections?.caught !== true) ? null
     : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
       const kind = fieldHolding(valueKind(deps, storage));
@@ -1166,7 +1168,24 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const kind = fieldHolding(valueKind(deps, storage));
       const stopped = accountFailure(account);
       return stopped ?? (kind === "reference" || kind === "reference-optional");
-    });
+    }, path => {
+      const read = chargeWork(account, 3);
+      if (read !== null) return read;
+      const field = arena.projections[path];
+      if (field?.id !== path || field.parent !== null || field.projection.kind !== "field") return null;
+      const decision = field.projection.member.decision;
+      if (decision.primary === null || decision.location.kind !== "data" || decision.location.receiver !== "by-reference") return null;
+      const storage = decision.write ?? decision.read;
+      if (storage === null) return null;
+      const stopped = chargeWork(account, 1);
+      if (stopped !== null) return stopped;
+      const term = deps.typeOf(storage);
+      if (term.kind !== "optional" && !(term.kind === "intrinsic" && term.intrinsic === "absence")) return null;
+      const owned = deps.isAuthoredInstanceField(account, decision.primary);
+      if (owned.kind !== "complete") return owned;
+      if (!owned.value) return null;
+      return "absent";
+    }, absentFieldValue);
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
   const localFields = fieldFlow?.value ?? null;
   const finiteIncomingWrites = incomingReceiver !== null || projections?.writtenHolding != null || hasHeldCalls;
@@ -1179,6 +1198,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     signature, capturedEntries) : null;
   const values = valueOrigins(deps, originRows);
   if (values.kind !== "complete") return values;
+  let fieldAbsence: OriginsId | null = hasAbsence ? absent : null;
+  function absentFieldValue(): OriginsId | DataflowStop {
+    if (fieldAbsence !== null) return fieldAbsence;
+    if (values.kind !== "complete") return values;
+    const value = absenceValueOrigins(deps, values.value, admitUnion);
+    if (typeof value === "number") fieldAbsence = value;
+    return value;
+  }
   const firstLocalProducer = producers.length;
   const firstLocalBound = boundProducers.length;
   const callLocations = prepareCallCaptures(deps, input, arena, source.value, solved.value.entry, solved.value.reachable,
@@ -1273,8 +1300,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const unwindContents = new Map<number, OriginsId>();
   let resultOrigins = empty;
   let thrownOrigins = empty;
-  let returnedFields: InitializedFields | null | undefined;
-  let thrownFields: InitializedFields | null | undefined;
+  let returnedFields: CompletedFields | null | undefined;
+  let thrownFields: CompletedFields | null | undefined;
   let incomingExits: Map<BoundProducerId, IncomingFieldExits> | null = null;
   let sawReturnedFields = false;
   let sawUnwoundFields = false;
@@ -1363,6 +1390,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const loaded = localFields.content(fields, projection);
       if (loaded.kind !== "complete") return loaded;
       if (typeof loaded.value === "number") return loaded.value;
+      if (loaded.value === "absent") return absentFieldValue();
       if (loaded.value === "uninitialized") return empty;
       if (loaded.value === "unknown") return bodyFrontier("A held reference field needs its actual completed projected contents.");
       if (typeof loaded.value === "object") opened = loaded.value.value;
@@ -1388,6 +1416,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const loaded = localFields.contentAt(fields, place, saved === null ? null : "callable-receiver", identify);
         if (loaded.kind !== "complete") return loaded;
         if (typeof loaded.value === "number") return loaded.value;
+        if (loaded.value === "absent") return absentFieldValue();
         if (loaded.value === "uninitialized") return empty;
         if (loaded.value === "unknown") return bodyFrontier("An applied field read needs its actual completed projected contents.");
         if (typeof loaded.value === "object") opened = loaded.value.value;
@@ -2334,7 +2363,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       const captureRetention = (summary.arena.boundaries.length === 0 ? null : transport?.retainEffects(applied.value, arena, boundary))
         ?? retainCallCaptures(deps, input, terminator, point, applied.value, capturedLocals,
-          arena, retention, copiedEntries, boundary);
+          arena, retention, copiedEntries, boundary, value => appliedRetentionValue(deps, values.value, applied.value,
+            value, createdReturn, createdUnwind, admitUnion));
       if (captureRetention !== null) return captureRetention;
       if (summary.unwinds && terminator.unwind.kind === "escape") {
         const joinRoom = joinedPlacement ? chargeResultEntries(account, 1) : null;
@@ -2357,8 +2387,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const receiverExit = retainIncomingExit("unwind", fields === null ? currentFields : fields.value);
         if (receiverExit !== null) return receiverExit;
         if (localFields !== null) {
-          let projected: InitializedFields | null = null;
-          if (createdUnwind !== null && createdUnwind.projected !== null) {
+          let projected: CompletedFields | null = null;
+          if (createdUnwind?.presentCreated === true && applied.value.completionValues.length !== 0) {
             const opened = localFields.rebind(null, "carried", "unknown");
             if (opened.kind !== "complete") return opened;
             const appliedFields = localFields.apply(opened.value, "carried", createdUnwind, applied.value, arena, "unwind",
@@ -2369,7 +2399,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (payload.kind !== "complete") return payload;
             projected = payload.value;
           }
-          const merged = joinCompletionFields(account, thrownFields, projected, joinContents, null);
+          const merged = localFields.mergeCompleted(thrownFields, projected, joinContents);
           if (merged.kind !== "complete") return merged;
           thrownFields = merged.value;
         }
@@ -2657,7 +2687,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const returned = terminator.value?.kind === "place"
           ? localFields.completed(flow?.value.exit[block.id]?.projected ?? null, terminator.value.place) : null;
         if (returned !== null && returned.kind !== "complete") return returned;
-        const merged = joinCompletionFields(account, returnedFields, returned?.value ?? null, joinContents, null);
+        const merged = localFields.mergeCompleted(returnedFields, returned?.value ?? null, joinContents);
         if (merged.kind !== "complete") return merged;
         returnedFields = merged.value;
       }
@@ -2685,7 +2715,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           : terminator.kind === "throw" && terminator.operand.kind === "place" ? terminator.operand.place : null;
         const fields = thrown === null ? null : localFields.completed(currentFields, thrown);
         if (fields !== null && fields.kind !== "complete") return fields;
-        const merged = joinCompletionFields(account, thrownFields, fields?.value ?? null, joinContents, null);
+        const merged = localFields.mergeCompleted(thrownFields, fields?.value ?? null, joinContents);
         if (merged.kind !== "complete") return merged;
         thrownFields = merged.value;
       }
@@ -2773,7 +2803,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     returns, unwinds: unwindAssigned !== null,
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
-    completionCells: projectedCells?.results ?? [], suspends, bindingDependent: tir.dependence === "binding-dependent" };
+    completionValues: projectedCells?.results ?? [], suspends, bindingDependent: tir.dependence === "binding-dependent" };
   const completed = formedHandles === null && receivedHandles === null ? null
     : recordHandleCompletions(deps, mir, summary, formedHandles, receivedHandles, localSubjects, initializationPoints, initializationState, boundarySlots, calledSlot,
       local => capturedLocals.get(local)?.cell ?? staticCell(local),

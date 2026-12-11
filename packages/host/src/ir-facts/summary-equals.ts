@@ -356,15 +356,17 @@ const parameterEffects: Equal<readonly Summary["parameters"][number][]> = (accou
 const captureEffectValue: Equal<Summary["captures"][number]> = (account, left, right) =>
   fields(account, left, right, "index") && field(account, left, right, "reads", effects) && field(account, left, right, "writes", effects);
 const captureEffects: Equal<readonly Summary["captures"][number][]> = (account, left, right) => compareRows(account, left, right, captureEffectValue);
-const completionValue: Equal<Summary["completionCells"][number]> = (account, left, right) => fields(account, left, right, "exit", "value", "cell", "path");
-const completions: Equal<readonly Summary["completionCells"][number][]> = (account, left, right) => compareRows(account, left, right, completionValue);
+const completionValue: Equal<Summary["completionValues"][number]> = (account, left, right) => fields(account, left, right, "exit", "value")
+  && admit(account) && (left.kind === "cell" ? right.kind === "cell" && fields(account, left, right, "cell", "path")
+    : right.kind === "class-default" && fields(account, left, right, "baseline"));
+const completions: Equal<Summary["completionValues"]> = (account, left, right) => compareRows(account, left, right, completionValue);
 const summary: Equal<Summary> = (account, left, right) => field(account, left, right, "key", key) && fields(account, left, right, "signature")
   && field(account, left, right, "arena", arena) && field(account, left, right, "parameters", parameterEffects) && field(account, left, right, "captures", captureEffects)
   && fields(account, left, right, "result", "thrown") && field(account, left, right, "writes", writes) && field(account, left, right, "retention", retention)
   && field(account, left, right, "callbacks", callbacks) && fields(account, left, right, "suspends", "bindingDependent")
   && field(account, left, right, "concurrentWrites", writes) && field(account, left, right, "contentsOnReturn", writes)
   && field(account, left, right, "contentsOnUnwind", writes) && fields(account, left, right, "returns", "unwinds")
-  && field(account, left, right, "initialization", initialization) && field(account, left, right, "completionCells", completions);
+  && field(account, left, right, "initialization", initialization) && field(account, left, right, "completionValues", completions);
 
 export function summaryEquals(left: Summary, right: Summary, account: DataflowAccount): DataflowResult<boolean> {
   const stop = chargeWork(account, 1);

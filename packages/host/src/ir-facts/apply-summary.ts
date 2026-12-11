@@ -297,13 +297,25 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     if (stop !== null) return stop;
     retention.push({ source: row, value: pick(values.value.subjects, row.source), into: row.into });
   }
-  const completionCells: AppliedSummary["completionCells"][number][] = [];
-  for (const row of source.completionCells) {
+  const completionValues: AppliedSummary["completionValues"][number][] = [];
+  let normalBaseline = false;
+  let unwindBaseline = false;
+  for (const row of source.completionValues) {
     const stop = grow(limits);
     if (stop !== null) return stop;
+    if (row.kind === "class-default") {
+      if (row.exit === "return" ? normalBaseline || !source.returns || row.value !== source.result
+        : unwindBaseline || !source.unwinds || row.value !== source.thrown)
+        throw new TypeError("A class field baseline names its actual completion value");
+      if (row.exit === "return") normalBaseline = true;
+      else unwindBaseline = true;
+      const baseline = row.baseline === "absent" ? "absent" : pick(values.value.origins, row.baseline);
+      completionValues.push({ kind: "class-default", source: row, baseline });
+      continue;
+    }
     const cell = pick(cells, row.cell);
     if (cell.kind === "discarded-completion" && cell.exit === row.exit) continue;
-    completionCells.push({ source: row, value: pick(values.value.origins, row.value), cell: located(cell) });
+    completionValues.push({ kind: "cell", source: row, value: pick(values.value.origins, row.value), cell: located(cell) });
   }
   const initialized: BoundInitializationCell[] = [];
   for (const cell of source.initialization.cells) {
@@ -326,5 +338,5 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     events: input.events, contexts,
     result: pick(values.value.origins, source.result), thrown: pick(values.value.origins, source.thrown), writes: history.value,
     concurrentWrites: concurrent.value, contentsOnReturn: returned.value, contentsOnUnwind: unwound.value,
-    parameters, captures, callbacks, retention, completionCells, initialization: initialization.value } };
+    parameters, captures, callbacks, retention, completionValues, initialization: initialization.value } };
 }

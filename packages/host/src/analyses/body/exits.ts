@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, LocalId, OriginsId } from "../../ids/contract.js";
-import type { AppliedSummary, CaptureLocation, EscapeTarget, MirPoint, RelationalArena, SummaryRetention } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, CaptureLocation, EscapeTarget, MirPoint, RelationalArena, SummaryRetention } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, escapeTargetKey, summaryPositionKey } from "../../ir-facts/index.js";
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -57,7 +57,7 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, applied: AppliedSummary,
   captured: ReadonlyMap<number, CaptureLocation>, arena: RelationalArena,
   retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null,
-  readBoundary: ReadCallBoundary): DataflowStop | null {
+  readBoundary: ReadCallBoundary, retainCompleted: (subject: AppliedSubject) => OriginsId | DataflowStop | null): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
   for (const row of applied.retention) {
@@ -76,6 +76,7 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
       continue;
     }
     if (row.into.kind === "external") {
+      let retained: OriginsId | null;
       if (row.value.kind === "callee") {
         const qualify = chargeWork(deps.account, 6);
         if (qualify !== null) return qualify;
@@ -90,18 +91,27 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
         const body = key.execution.instance.body;
         const allocated = original?.kind === "allocation" && original.path === null && original.at.kind === "node"
           && original.at.node.kind === "body" && original.at.node.value.body === body;
-        if (!allocated && completionOriginAt(body, original) !== "immutable-call-result")
-          return bodyFrontier("An externally retained callee value needs its actual allocation or immutable producer.");
-      } else if (row.value.value.owner.kind !== "body" || row.value.value.owner.execution !== input.execution)
-        return bodyFrontier("An external retain requires the actual caller value it transports.");
+        const origin = completionOriginAt(body, original);
+        if (allocated || origin === "immutable-call-result") retained = null;
+        else {
+          const completed = origin === "created-call-result" ? retainCompleted(row.value) : null;
+          if (completed === null) return bodyFrontier("An externally retained callee value needs its actual allocation, immutable producer or created completion.");
+          if (typeof completed !== "number") return completed;
+          retained = completed;
+        }
+      } else {
+        if (row.value.value.owner.kind !== "body" || row.value.value.owner.execution !== input.execution)
+          return bodyFrontier("An external retain requires the actual caller value it transports.");
+        retained = row.value.value.origins;
+      }
       const reserve = chargeResultEntries(deps.account, 3);
       if (reserve !== null) return reserve;
       const boundary = readBoundary({ owner: { kind: "summary", key: applied.source.key }, boundary: row.into.boundary });
       if (typeof boundary !== "number") return boundary;
-      if (row.value.kind === "callee") continue;
-      const retained = retainValue(deps, input.execution, operation, point, { kind: "external", boundary }, row.value.value.origins,
+      if (retained === null) continue;
+      const stopped = retainValue(deps, input.execution, operation, point, { kind: "external", boundary }, retained,
         arena, retention, copiedEntries);
-      if (retained !== null) return retained;
+      if (stopped !== null) return stopped;
       continue;
     }
     if (row.into.kind !== "capture" || row.into.path !== null) continue;

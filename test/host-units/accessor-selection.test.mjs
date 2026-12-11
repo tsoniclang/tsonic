@@ -539,7 +539,7 @@ test("a native string call can return its held argument or an immutable literal 
   assert.equal(choices.includesAbsence, false);
   const kinds = choices.producers.map(id => returned.arena.producers[returned.arena.boundProducers[id].producer].kind).sort();
   assert.deepEqual(kinds, ["immutable-call-result", "parameter"]);
-  assert.equal(returned.completionCells.length, 0);
+  assert.equal(returned.completionValues.length, 0);
 });
 
 test("a named bracket accessor evaluates the actual key once between its receiver and getter", () => {

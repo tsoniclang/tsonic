@@ -617,10 +617,14 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   const opaque = (state: CurrentValues, boundary: OpenBoundaryId, nativeWrites: ReadonlySet<number> | null): DataflowResult<CurrentValues> => {
     let present: OriginsId | null = null;
     let optional: OriginsId | null = null;
-    const openContents = (): OriginsId | DataflowStop => {
-      if (present !== null) return present;
-      const retained = unknownValueOrigins(deps, values, boundary, false, admit);
-      if (typeof retained === "number") present = retained;
+    const openContents = (includesAbsence: boolean): OriginsId | DataflowStop => {
+      const previous = includesAbsence ? optional : present;
+      if (previous !== null) return previous;
+      const retained = unknownValueOrigins(deps, values, boundary, includesAbsence, admit);
+      if (typeof retained === "number") {
+        if (includesAbsence) optional = retained;
+        else present = retained;
+      }
       return retained;
     };
     const widen = (storage: TyId, previous: OriginsId): OriginsId | DataflowStop => {
@@ -629,16 +633,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const term = deps.typeOf(storage);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      if (term?.kind !== "optional") {
-        const value = openContents();
-        return typeof value === "number" ? join(previous, value) : value;
-      }
-      if (optional === null) {
-        const retained = unknownValueOrigins(deps, values, boundary, true, admit);
-        if (typeof retained !== "number") return retained;
-        optional = retained;
-      }
-      return join(previous, optional);
+      const value = openContents(term?.kind === "optional");
+      return typeof value === "number" ? join(previous, value) : value;
     };
     const changed = projected?.invalidate(state.projected ?? null, openContents, join, (path, previous) => {
       const read = chargeWork(account, 2);
@@ -843,7 +839,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       }
       const bound = projected.rebind(state.projected ?? null, destination, selected);
       if (bound.kind !== "complete") return bound;
-      if (created !== null && application !== null && created.projected !== null)
+      if (created !== null && application !== null && (created.projected !== null
+        || !isFieldInitialization(input.mir, destination) && created.presentCreated && application.completionValues.length !== 0))
         return projected.apply(bound.value, destination, created, application, arena, "return",
           value => appliedStoredOrigins(deps, operation, application, value, values, admit, boundary, prepared?.storedValue,
             created, prepared?.unwinds?.get(block) ?? null));
@@ -1057,7 +1054,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const receiver = state.projected != null && formation?.kind === "closure-allocate" && formation.binding === "receiver"
           && terminator.kind === "invoke" ? terminator.operands[0] : null;
         const projection = receiver?.kind === "place" ? saveReceiver(state.projected ?? null, destination, receiver.place)
-          : projected?.rebind(state.projected ?? null, destination, terminator.kind === "allocate-reference" && terminator.formation === "class" ? "empty" : null);
+          : projected?.rebind(state.projected ?? null, destination, terminator.kind === "allocate-reference" && terminator.formation === "class" ? "class" : null);
         if (projection !== undefined && projection.kind !== "complete") return outgoing;
         const drives = state.drives === undefined ? null : forgetHeld(account, state.drives, local);
         if (drives !== null && drives.kind !== "complete") return outgoing;
@@ -1343,7 +1340,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const fields = updated.value;
             const held = unwind.kind === "carry" ? "carried" : place;
             let projection: DataflowResult<ProjectedState> | undefined;
-            if (projected !== null && held !== null && createdUnwind !== null && createdUnwind.projected !== null) {
+            if (projected !== null && held !== null && createdUnwind !== null && (createdUnwind.projected !== null
+              || createdUnwind.presentCreated && result.value.value.completionValues.length !== 0)) {
               const opened = projected.rebind(fields, held, createdUnwind.presentCreated ? "empty" : "unknown");
               if (opened.kind !== "complete") return outgoing;
               projection = projected.apply(opened.value, held, createdUnwind, result.value.value, arena, "unwind",

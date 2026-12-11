@@ -150,6 +150,10 @@ export function exactValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, pro
   return retained ?? internValue(deps, values, [producer], includesAbsence, [], admit);
 }
 
+export function absenceValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, admit: AdmitOrigins): OriginsId | DataflowStop {
+  return internValue(deps, values, [], true, [], admit);
+}
+
 export function appliedRetentionValue(deps: BodyRoundDeps, values: ValueOrigins, application: AppliedSummary,
   subject: AppliedSubject, returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null,
   admit: AdmitOrigins): OriginsId | null | DataflowStop {

@@ -22,7 +22,7 @@ export async function applyValueCases(suite) {
     parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [],
     concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false,
     initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
-      points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [],
+      points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionValues: [],
     suspends: false, bindingDependent: false });
   const input = () => { const value = summary(); return { summary: value, callee: structuredClone(value.key),
     at: position(), context: 0, caller: arena(), entries: [] }; };

@@ -20,7 +20,7 @@ export async function applySummaryCases(suite) {
   const simple = () => {
     const summary = { key: { kind: "body", execution: execution("callee") }, signature: 0, arena: arena(), parameters: [], captures: [],
       result: 0, thrown: 0, writes: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
-      returns: true, unwinds: false, retention: [], callbacks: [], completionCells: [], suspends: false, bindingDependent: false,
+      returns: true, unwinds: false, retention: [], callbacks: [], completionValues: [], suspends: false, bindingDependent: false,
       initialization: { cells: [], events: [], conditions: [no(), yes()], points: [{ kind: "return" }],
         rows: [{ point: 0, cell: null, condition: 0 }] } };
     return { summary, callee: structuredClone(summary.key), at: { execution: execution("caller"), point: { block: 0, statement: 0 } },
@@ -56,7 +56,7 @@ export async function applySummaryCases(suite) {
       result: 4, thrown: 0, handle: reference(source, 3), timing: "deferred", shared: [{ target: 0, value: 6 }] },
     { kind: "unknown", subject: reference(source, 1), boundary: { owner: { kind: "summary", key: source.key }, boundary: 0 },
       signatures: [0], constraint: null, invocationOnly: false }];
-    source.completionCells = [{ exit: "return", value: 4, cell: 3, path: null }];
+    source.completionValues = [{ kind: "cell", exit: "return", value: 4, cell: 3, path: null }];
     source.initialization = { cells: [0, 1], events: [{ kind: "callback", subject: reference(source, 0), exit: "return" }],
       conditions: [no(), yes(), { alternatives: [[0]] }], points: [
         { kind: "need", at, cell: 1, witness: { read: { kind: "body", value: { body: body("callee"), node: 5 } }, via: [] } },
@@ -121,7 +121,7 @@ export async function applySummaryCases(suite) {
     assert.equal(applied.callbacks[0].application.handle.kind, "callee");
     assert.equal(applied.callbacks[1].application, null);
     assert.equal(applied.callbacks[1].source.constraint, null);
-    assert.equal(applied.completionCells[0].cell.same.cell, 3);
+    assert.equal(applied.completionValues[0].cell.same.cell, 3);
     assert.equal(applied.retention[0].value.value.origins, 3);
     assert.equal(applied.retention[0].source.at, input.summary.retention[0].at);
     assert.deepEqual(input, before);
@@ -153,7 +153,7 @@ export async function applySummaryCases(suite) {
     assert.deepEqual(complete(applySummary(unused, limits())).parameters[0].values, []);
     verificationStops(account => applySummary(uncertain, { ...limits(), account }));
     const repeated = populated(); repeated.cells[3] = { kind: "fresh", index: 4 };
-    assert.equal(complete(applySummary(repeated, limits())).completionCells[0].cell.same.cell, 4,
+    assert.equal(complete(applySummary(repeated, limits())).completionValues[0].cell.same.cell, 4,
       "identical creator/context syntax does not select a previous activation's cell");
   });
 
@@ -173,7 +173,7 @@ export async function applySummaryCases(suite) {
         value.summary.callbacks[0].subject.owner.key.execution.provided = 0; },
       value => { value.summary.callbacks[0].subject.producer = 50; },
       value => { value.summary.callbacks[0].handle.producer = 50; },
-      value => { value.summary.completionCells[0].cell = 50; },
+      value => { value.summary.completionValues[0].cell = 50; },
       value => { value.summary.contentsOnReturn[0].value = 50; },
       value => { value.summary.captures.push({ index: 1, reads: { kind: "complete", paths: [] }, writes: { kind: "complete", paths: [] } }); },
       value => { value.summary.parameters.push({ slot: { kind: "parameter", index: 5 }, reads: { kind: "complete", paths: [0] }, writes: { kind: "complete", paths: [] } }); },
@@ -215,7 +215,7 @@ export async function applySummaryCases(suite) {
       value => { value.initialization.conditions[2].alternatives = [[0], [1]]; },
       value => { value.initialization.points[0].witness.read.value.node = 6; },
       value => { value.initialization.rows[0].condition = 1; },
-      value => { value.completionCells[0].cell = 2; },
+      value => { value.completionValues[0].cell = 2; },
       value => { value.returns = false; }, value => { value.unwinds = false; },
       value => { value.suspends = true; }, value => { value.bindingDependent = true; },
     ]) {

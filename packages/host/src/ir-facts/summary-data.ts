@@ -62,11 +62,21 @@ export type CallbackExchange = { readonly subject: BoundProducerRef } & (
 );
 
 export interface SummaryCompletionCell {
+  readonly kind: "cell";
   readonly exit: "return" | "unwind";
   readonly value: OriginsId;
   readonly cell: number;
   readonly path: ProjectionPathId | null;
 }
+
+export type ClassFieldDefault = "absent" | OriginsId;
+
+export type SummaryCompletionValue = SummaryCompletionCell | {
+  readonly kind: "class-default";
+  readonly exit: "return" | "unwind";
+  readonly value: OriginsId;
+  readonly baseline: ClassFieldDefault;
+};
 
 export interface SummaryRetention {
   readonly source: BoundProducerId;
@@ -77,7 +87,7 @@ export interface SummaryRetention {
 
 export interface SummaryRelations extends SummaryCompletion {
   readonly callbacks: readonly CallbackExchange[];
-  readonly completionCells: readonly SummaryCompletionCell[];
+  readonly completionValues: readonly SummaryCompletionValue[];
 }
 
 export interface Summary extends SummaryRelations {

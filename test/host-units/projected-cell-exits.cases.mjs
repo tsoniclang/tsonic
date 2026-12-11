@@ -18,8 +18,8 @@ function succeed(result) {
 }
 
 function factoryOf(summaries) {
-  const selected = summaries.find(summary => summary.completionCells.some(result =>
-    summary.arena.cells[result.cell]?.occurrence.source?.kind === "write"));
+  const selected = summaries.find(summary => summary.completionValues.some(result => result.kind === "cell"
+    && summary.arena.cells[result.cell]?.occurrence.source?.kind === "write"));
   assert.equal(selected !== undefined, true, "the actual factory publishes a result-relative cell");
   return selected;
 }
@@ -47,7 +47,7 @@ export async function checkReceiverFieldExits() {
     assert.equal(occurrence.source.kind, "write");
     assert.equal(selected.arena.projections[role.path].projection.member.decision.key.value, "flag");
     assert.deepEqual(selected.contentsOnUnwind, writesBeforeEveryExit ? selected.contentsOnReturn : []);
-    assert.deepEqual(selected.completionCells, []);
+    assert.deepEqual(selected.completionValues, []);
     const program = succeed(publishHostProgram(input, typed, actual, account));
     const caller = program.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
     const call = caller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "construction").terminator;
@@ -66,7 +66,7 @@ export async function checkReturningField() {
     const input = await specimen("if (choice) item.flag = true; else item.flag = false;", binding);
     const { typed, account, actual, summaries } = await stage(input);
     const factory = factoryOf(summaries);
-    const { cell, value, path } = factory.completionCells[0];
+    const { cell, value, path } = factory.completionValues.find(row => row.kind === "cell");
     const projected = factory.arena.cells[cell];
     assert.equal(projected.role.path, path);
     assert.equal(projected.occurrence.source.kind, "write");
@@ -96,10 +96,10 @@ export async function checkReturnedConstructionField() {
   `, ["run"]);
   const { actual, summaries } = await stage(input);
   const summary = summaries.find(value =>
-    value.completionCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
+    value.completionValues.some(result => result.kind === "cell" && value.arena.cells[result.cell].occurrence.source?.kind === "application"));
   const decoded = structuredClone(summary);
   const candidate = decoded;
-  const [result] = candidate.completionCells;
+  const result = candidate.completionValues.find(row => row.kind === "cell");
   const cell = candidate.arena.cells[result.cell];
   assert.equal(cell.role.anchor.kind, "completion");
   assert.equal(cell.role.anchor.exit, "return");
@@ -136,7 +136,7 @@ export async function checkCrossedReferent() {
   assert.equal(peer === undefined, false);
   assert.equal(returned.producers.length, 1);
   assert.notDeepEqual(returned.producers, peer.producers);
-  const [cell] = candidate.completionCells;
+  const cell = candidate.completionValues.find(row => row.kind === "cell");
   assert.equal(cell.value, returned.id);
   assert.notEqual(cell.value, peer.id);
 }
@@ -229,7 +229,7 @@ export async function checkNullableNominalReturn() {
   assert.equal(origins.kind, "complete");
   assert.equal(origins.includesAbsence, true);
   assert.deepEqual(origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), ["allocation"]);
-  assert.deepEqual(summary.completionCells, []);
+  assert.deepEqual(summary.completionValues, []);
 
 }
 
@@ -252,5 +252,31 @@ export function checkProducedNullableReturn(kind) {
   assert.equal(value.kind, "complete");
   assert.equal(value.includesAbsence, true);
   assert.deepEqual(value.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), [kind]);
-  assert.deepEqual(summary.completionCells, []);
+  assert.deepEqual(summary.completionValues, []);
+}
+
+export function checkClassCompletionDefaults() {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { value?: string; }
+    function create(fail: boolean): Box {
+      if (fail) throw new Box();
+      return new Box();
+    }
+    export function read(fail: boolean): string | undefined {
+      try { const value = create(fail); return value.value; } catch (error) { throw error; }
+    }
+  `, ["read"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  succeed(result);
+  const chosen = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";create];function;0]"));
+  assert.ok(chosen);
+  assert.deepEqual(chosen.completionValues, [
+    { kind: "class-default", exit: "return", value: chosen.result, baseline: "absent" },
+    { kind: "class-default", exit: "unwind", value: chosen.thrown, baseline: "absent" },
+  ]);
+  assert.notEqual(chosen.result, chosen.thrown);
+  const placed = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";read/value];initializer;0]"));
+  assert.ok(placed);
+  assert.deepEqual(placed.completionValues.filter(row => row.kind === "class-default").map(row => [row.exit, row.value, row.baseline]),
+    [["return", placed.result, "absent"], ["unwind", placed.thrown, "absent"]]);
 }

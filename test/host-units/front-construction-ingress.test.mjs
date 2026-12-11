@@ -592,7 +592,7 @@ test("instance field placement uses the exact ready result and selected base ord
     }
     assert.equal(block.terminator.kind, "return");
     const returned = resultSummaries.find(row => row.key.kind === "body" && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
-    const returnedFields = returned.completionCells.map(row => {
+    const returnedFields = returned.completionValues.filter(row => row.kind === "cell").map(row => {
       const member = returned.arena.projections[row.path].projection.member;
       const source = returned.arena.cells[row.cell].occurrence.source;
       assert.equal(source.kind, "application");

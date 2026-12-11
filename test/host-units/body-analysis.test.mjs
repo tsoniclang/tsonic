@@ -466,7 +466,7 @@ const unexpectedExpandedApplication = () => assert.fail("An ordinary fixed argum
 test("projected cells retain their actual producer and finite exit", async suite => {
   const { checkReturningField, checkCrossedReferent, checkReceiverFieldExits,
     checkCrossedProvided, checkMissingWrite, checkProjectedRoundCuts, checkNullableNominalReturn,
-    checkProducedNullableReturn } = await import("./projected-cell-exits.cases.mjs");
+    checkProducedNullableReturn, checkClassCompletionDefaults } = await import("./projected-cell-exits.cases.mjs");
   await suite.test("a direct or placed factory result transports its actual scalar field only on a complete returning edge", checkReturningField);
   await suite.test("an actual constructor receiver-field transfer separates the normal and unwind exits", checkReceiverFieldExits);
   await suite.test("the returned field cannot use a different allocated referent at the same Origins ordinal", checkCrossedReferent);
@@ -476,6 +476,7 @@ test("projected cells retain their actual producer and finite exit", async suite
   await suite.test("a nullable nominal return preserves the actual allocation and one native absence without a definite result cell", checkNullableNominalReturn);
   await suite.test("a direct returned allocation does not need an intermediate source local", () => checkProducedNullableReturn("allocation"));
   await suite.test("a direct returned call keeps the actual callee-produced reference", () => checkProducedNullableReturn("created-call-result"));
+  await suite.test("a created class baseline follows its distinct placed normal and unwind values", checkClassCompletionDefaults);
 });
 
 before(async () => {
@@ -545,6 +546,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
   const selectedNativeFacts = program.nativeFacts ?? nativeFactsFixture();
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, nativeNominalHoldingOf: null,
+    isAuthoredInstanceField: () => assert.fail("this synthetic source has no authored class field projection"),
     sourceObjectHolding: () => ({ kind: "complete", value: null }),
     sourceCallResultOf: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
@@ -4305,13 +4307,14 @@ test("complete retained targets and positions are paid, distinct, canonically or
   const call = { ...write.statement, kind: "call", callee: { kind: "body", captures: [{ place: 0 }], completion: "immediate" } };
   const invalid = { into: { kind: "capture", index: 0, path: null }, value: { kind: "caller", value: { origins: source } } };
   const invoke = (operation, row, captured = new Map()) => retainCallCaptures({ ...child.deps, account: createAccount(limits) }, child.input,
-    operation, write.point, { retention: [row] }, captured, selected.arena, [], null);
+    operation, write.point, { retention: [row] }, captured, selected.arena, [], null, null,
+    () => assert.fail("A capture target does not read an external completion."));
   for (const operation of [call, { ...call, callee: { kind: "direct" } }])
     assert.throws(() => invoke(operation, { ...invalid, value: { kind: "callee" } }), /actual immediate capture target and value binding/);
   const stopped = createAccount(limits);
   const original = refuseAccount(stopped, { kind: "refused", diagnostics: [] });
   const unread = new Proxy({}, { get() { assert.fail("No retained-value input after its original stop."); } });
-  assert.equal(retainCallCaptures({ ...child.deps, account: stopped }, unread, unread, unread, unread, unread, unread, unread, unread), original);
+  assert.equal(retainCallCaptures({ ...child.deps, account: stopped }, unread, unread, unread, unread, unread, unread, unread, unread, unread, unread), original);
 });
 
 test("actual placed calls keep both finite exits, sibling needs and normal/unwind-only captured writes distinct", () => {
@@ -4766,7 +4769,7 @@ test("actual string entries retain formal value Origins through reads, returns a
     assert.equal(bound.context, arena.contexts[0].id);
     assert.equal(arena.contexts[0].arguments[0].origins, pair.result);
     assert.deepEqual(arena.cells, [], "a formal value producer asserts no physical holding, logical cell or singleton");
-    assert.deepEqual(pair.completionCells, []);
+    assert.deepEqual(pair.completionValues, []);
     const returnedAt = current.input.mir.blocks.find(block => block.terminator.kind === "return");
     assert.deepEqual(pair.retention, [{ source: bound.id, at: { kind: "body", execution: current.execution,
       point: { block: returnedAt.id, statement: null }, edge: null }, into: { kind: "return" } }]);

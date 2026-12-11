@@ -725,10 +725,11 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const effects = value.events.length + value.concurrentWrites.length;
   if (effects !== 0)
     return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
-  for (let index = 0; index < value.completionCells.length; index += 1) {
+  for (let index = 0; index < value.completionValues.length; index += 1) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    const result = value.completionCells[index];
+    const result = value.completionValues[index];
+    if (result?.kind === "class-default") continue;
     const completed = result?.source.exit === "return" ? createdReturn : createdUnwind;
     if (result?.cell.kind !== "located" || result.cell.same === null
       || completed?.projected?.get(result.source.cell) !== result.cell.same.cell)
