@@ -1,4 +1,4 @@
-import type { NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import type { NodeId, RawComponentId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
@@ -57,7 +57,7 @@ function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Constructi
 
 type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" | "array-element" }>;
 
-type ProjectionRoot = { readonly kind: "result"; readonly signature: RawSignatureId }
+type ProjectionRoot = { readonly kind: "result"; readonly signature: RawSignatureId; readonly source: RawComponentId }
   | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number };
 
 function inferenceProjectionPath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
@@ -98,10 +98,14 @@ function inferenceProjectionPath(conversion: TypeConversion, source: RawComponen
     if (formalParent?.id !== formalPath.prefix || !sameSource(formalParent.root, formal.root))
       return fail("a contextual result contribution must retain its actual source and formal roots");
     to = formalParent;
-    if (sourcePath.prefix === null) break;
+    if (sourcePath.prefix === null) {
+      if (root.kind === "result") return fail("a contextual result path must start at its actual selected inference source");
+      break;
+    }
     const sourceParent = raw.types.components[sourcePath.prefix];
     if (sourceParent?.id !== sourcePath.prefix || !sameSource(sourceParent.root, source.root))
       return fail("a contextual result contribution must retain its actual source and formal roots");
+    if (root.kind === "result" && sourceParent.id === root.source) break;
     from = sourceParent;
   }
   const step = to.path?.step;
@@ -744,6 +748,9 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         return fail("an inference contribution must retain its genuine source and original formal components");
       const qualifiedSource = sourceOccurrence(deps, origin.subject);
       if (qualifiedSource === null) return fail("an inference contribution requires its actual qualified source");
+      const contextualSource = contribution.contextualSource;
+      if (contextualSource !== null && (origin.kind !== "contextual-result" || sourceComponent.path === null))
+        return fail("only a projected contextual result carries a selected contextual source root");
       if (sourceComponent.path !== null) {
         if (origin.kind === "argument") {
           if (sourceComponent.id !== source.component || originalSignature === undefined)
@@ -756,12 +763,21 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
             component: { root: qualifiedFormal, path: projected.value.path }, type: projected.value.type });
           continue;
         }
-        if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation)
+        if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation) || contextualSource === null
           || contextual.kind !== "available" || contextual.value === null || originalSignature === undefined)
           return fail("a projected inference contribution requires its actual contextual result");
-        const path = inferenceProjectionPath(conversion, sourceComponent, formalComponent, { kind: "result", signature: originalId });
+        const paidRoot = admitTypePublicationStep(deps.typeWork, 2);
+        if (paidRoot !== null) return paidRoot;
+        const root = raw.types.types[contextualSource];
+        const component = root === undefined ? undefined : raw.types.components[root.component];
+        if (root?.id !== contextualSource || component?.id !== root.component || !sameSource(component.root, invocation)
+          || component.path?.prefix !== null || component.path.step.kind !== "inference-context" || component.path.step.signature !== originalId)
+          return fail("a projected contextual result requires its actual selected inference source root");
+        const selectedRoot = typeOf(conversion, contextualSource);
+        if (selectedRoot.kind !== "complete") return selectedRoot;
+        const path = inferenceProjectionPath(conversion, sourceComponent, formalComponent, { kind: "result", signature: originalId, source: component.id });
         if (path.kind !== "complete") return path;
-        const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, contextual.value, originalSignature.result,
+        const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, selectedRoot.value, originalSignature.result,
           () => declared.result.kind === "available" ? declared.result.value : null);
         if (leaves.kind !== "complete") return leaves;
         const stop = admitTypePublicationStep(deps.typeWork);

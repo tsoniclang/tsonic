@@ -137,6 +137,7 @@ export type RawComponentStep =
       readonly key: RawMemberKey; readonly access: "read" | "write" }
   | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number }
   | { readonly kind: "receiver" | "result"; readonly signature: RawSignatureId }
+  | { readonly kind: "inference-context"; readonly signature: RawSignatureId }
   | { readonly kind: "type-argument"; readonly declaration: RawNodeRef; readonly index: number }
   | { readonly kind: "projection-argument" | "template-span"; readonly index: number }
   | { readonly kind: "union-member" | "intersection-member" | "tuple-element" | "argument-place" | "parameter-place"; readonly index: number }
@@ -375,6 +376,7 @@ export interface RawInferenceContribution {
     | { readonly kind: "receiver" | "contextual-result"; readonly subject: RawNodeRef };
   readonly source: RawTypeId;
   readonly formal: RawTypeId;
+  readonly contextualSource: RawTypeId | null;
 }
 
 interface RawApplicationFields {

@@ -532,6 +532,11 @@ export function peer(values: readonly number[]): readonly number[] { return keep
   assert.deepEqual(argument.origin.subject, selectedOffer.arguments.value[0].sourceArgument);
   assert.deepEqual(context.origin.subject, selected.invocation);
   assert.deepEqual(argument.declaration, context.declaration);
+  assert.equal(argument.contextualSource, null);
+  const contextualRoot = componentOf(context.contextualSource);
+  assert.deepEqual(contextualRoot.root, selected.invocation);
+  assert.equal(contextualRoot.path.step.kind, "inference-context");
+  assert.equal(componentOf(context.source).path.prefix, contextualRoot.id);
   const bodies = checked.bodies.flatMap(body => body.candidateLists);
   for (const list of bodies) {
     const [candidate] = list.candidates;
@@ -545,6 +550,10 @@ export function peer(values: readonly number[]): readonly number[] { return keep
   crossed.types.candidates[selected.candidates].candidates[0].inferenceContributions.value[0].source =
     otherOffer.inferenceContributions.value[0].source;
   assert.throws(() => captureSourceBarrier(input), /genuine source and original formal components/u);
+  crossed = structuredClone(raw);
+  crossed.types.candidates[selected.candidates].candidates[0].inferenceContributions.value[1].contextualSource =
+    otherOffer.inferenceContributions.value[1].contextualSource;
+  assert.throws(() => captureSourceBarrier(input), /actual selected inference source root/u);
 });
 
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {

@@ -7241,7 +7241,7 @@ function callbackArgumentContribution(scope: CaptureScope, selected: ResolvedChe
   const to = capturedCallbackResult(scope, formalStep, formalRootType, declared, formal);
   if (to?.type !== typeParameter) return null;
   return { declaration: parameter, origin: { kind: "argument", subject, effectiveArgumentIndex: origin.effectiveArgumentIndex,
-    parameterIndex: origin.parameterIndex }, source: from.row, formal: to.row };
+    parameterIndex: origin.parameterIndex }, source: from.row, formal: to.row, contextualSource: null };
 }
 
 function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedCallCandidateEvidence["application"],
@@ -7275,24 +7275,29 @@ function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedC
 
 function contextualResultContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
   caller: RawNodeRef, callee: RawNodeRef, signature: RawSignatureId, original: Signature, contextual: ResolvedSourceTypeInfo | undefined,
-  returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId } | null {
-  const { sourcePath, formalPath, sourceRootType, formalRootType } = contribution;
-  if (contextual?.type !== sourceRootType || contextual.causes.length !== 0 || sourcePath.length === 0
+  returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId; readonly contextualSource: RawTypeId } | null {
+  const { sourcePath, formalPath, formalRootType } = contribution;
+  if (contextual === undefined || contextual.causes.length !== 0 || sourcePath.length === 0
     || sourcePath.length !== formalPath.length) return null;
   if (returned?.original !== formalRootType) {
     if (!admit(scope, "edges") || formalPath[0]?.kind !== "type-argument" && formalPath[0]?.kind !== "element") return null;
     const checked = sourceType(scope, { kind: "signature-return", signature: original });
     if (checked?.type !== formalRootType || checked.causes.length !== 0) return null;
   }
-  return matchingInferenceProjection(scope, contribution, caller, callee, component(scope, callee, { kind: "result", signature }));
+  const selected = component(scope, caller, { kind: "inference-context", signature });
+  if (selected === null) return null;
+  const projected = matchingInferenceProjection(scope, contribution, caller, callee, selected, component(scope, callee, { kind: "result", signature }));
+  if (projected === null) return null;
+  const contextualSource = rawType(scope, () => withoutTypeCause(contribution.sourceRootType), selected, null);
+  return contextualSource === null ? null : { ...projected, contextualSource };
 }
 
 function matchingInferenceProjection(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
-  caller: RawNodeRef, callee: RawNodeRef, formalRoot: RawComponentId | null):
+  caller: RawNodeRef, callee: RawNodeRef, sourceRoot: RawComponentId | null, formalRoot: RawComponentId | null):
   { readonly source: RawTypeId; readonly formal: RawTypeId } | null {
   const { sourcePath, formalPath, sourceRootType, formalRootType, typeParameter } = contribution;
   if (sourcePath.length === 0 || sourcePath.length !== formalPath.length) return null;
-  let source: RawComponentId | null = null;
+  let source = sourceRoot;
   let formal = formalRoot;
   let sourceLeaf = sourceRootType;
   let formalLeaf = formalRootType;
@@ -7569,12 +7574,12 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
           const declaration = requiredCallReference(scope, declared);
           if (subject === null || declaration === null) return null;
           const prefix = component(scope, declaration, { kind: "parameter", signature: original, index: origin.parameterIndex });
-          const projected = matchingInferenceProjection(scope, contribution, subject, declaration, prefix);
+          const projected = matchingInferenceProjection(scope, contribution, subject, declaration, null, prefix);
           if (projected === null) {
             if (scope.meter.refusal !== null) return null;
             throw new TypeError("front: a projected argument contribution requires its actual declaration and selected component slots");
           }
-          contributions.push({ declaration: parameter, origin: { ...origin, subject }, ...projected });
+          contributions.push({ declaration: parameter, origin: { ...origin, subject }, ...projected, contextualSource: null });
           continue;
         }
       }
@@ -7610,7 +7615,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     const position = armIndex === null ? selector : component(scope, declaration, { kind: "union-member", index: armIndex }, selector);
     const formal = rawType(scope, () => withoutTypeCause(arm === null ? contribution.formalRootType : arm.member), position, null);
     if (formal === null) return null;
-    contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal });
+    contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal, contextualSource: null });
   }
   return { arguments: arguments_, classOwner, declaringApplication, classArguments,
     contributions: availableContributions === null ? notProvided() : available(contributions) };
