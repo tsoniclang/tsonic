@@ -11726,7 +11726,7 @@ test("checked dependency diagnostics follow exact required executions, not packa
   }
 });
 
-test("one dependency body publishes both selected generic binding vectors and converts the literal at the actual formal", async () => {
+test("one dependency body publishes both selected generic binding vectors and the exact literal at the actual formal", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const root = "/project/node_modules/dependency";
@@ -11771,14 +11771,23 @@ test("one dependency body publishes both selected generic binding vectors and co
   assert.deepEqual([...primitives.keys()].sort(), ["bool", "float64"]);
   assert.equal(primitives.get("bool").parameter, primitives.get("float64").parameter);
   const caller = modules.find(row => row.module === input.snapshot.entryPoint);
-  const selectedCaller = caller.bodies.filter(row => row.kind === "selected");
-  const conversions = selectedCaller.flatMap(row => row.mir.blocks.flatMap(block => block.statements))
-    .filter(row => row.kind === "assign" && row.value.kind === "convert");
-  assert.equal(conversions.some(row => {
-    const operation = row.value.operation.decision.operation;
-    return operation.kind === "conversion" && operation.to === primitives.get("float64").type
-      && operation.embedding.kind === "conversion" && operation.embedding.conversion === "literal-fit";
-  }), true);
+  const floating = primitives.get("float64").type;
+  const calls = caller.bodies.filter(row => row.kind === "selected").flatMap(row => row.mir.blocks.flatMap(({ terminator }) => {
+    if (terminator.kind !== "call" || terminator.callee.kind !== "direct") return [];
+    const { activation, decision } = terminator.callee.resolution;
+    if (activation?.body !== selected[0].instance.body || decision.result !== floating) return [];
+    return [{ constants: row.mir.constants, call: terminator, signature: index.types.signatures[decision.completion.signature] }];
+  }));
+  assert.equal(calls.length, 1);
+  const [{ call, constants, signature }] = calls;
+  assert.equal(signature.parameters[0].type, floating);
+  const [argument] = call.arguments;
+  assert.equal(argument.kind, "value");
+  assert.equal(argument.operand.kind, "constant");
+  const constant = constants[argument.operand.constant];
+  const value = { kind: "number", value: { numerator: 1n, denominator: 1n, negativeZero: false } };
+  assert.deepEqual(index.types.terms[constant.type], { kind: "literal", base: floating, value });
+  assert.deepEqual(constant.value, { kind: "literal", value: { ...value, token: "1" } });
 });
 
 test("an unresolved eager link reports only when its owning dependency initializer is required", async () => {

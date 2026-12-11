@@ -33,6 +33,7 @@ export async function checkHeldFieldBinding() {
   const fieldOf = (declaration, position) => declaration.type.members.nodes[position].name.tsonic.declaration.definition;
   const actualField = fieldOf(child, 0);
   const oppositeField = fieldOf(decoy, 0);
+  const declaringType = child.tsonic.definition;
   assert.notEqual(actualField, oppositeField);
   const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
@@ -57,7 +58,8 @@ export async function checkHeldFieldBinding() {
       return accountFailure(account) ?? { kind: "complete", value: proof === null ? null
         : [proof.occurrence.node, proof.field, proof.declaration, proof.parent?.occurrence.node, proof.parent?.field] };
     };
-    checkReachedProofCuts(InvocationAccount.stateOf, prove, [element.id, actualField, sourceField, receiver.id, sourceField],
+    assert.notEqual(declaringType, sourceField);
+    checkReachedProofCuts(InvocationAccount.stateOf, prove, [element.id, actualField, declaringType, receiver.id, sourceField],
       guardedCase ? "guarded held field binding" : "required held field binding");
     for (const crossed of [oppositeField, fieldOf(child, 1)]) {
       assert.deepEqual(prove(createAccount(input.limits.dataflow), crossed), { kind: "complete", value: null });
