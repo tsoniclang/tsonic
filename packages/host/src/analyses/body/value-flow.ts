@@ -14,7 +14,7 @@ import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots, StringSlot } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
-import { referenceViewKind } from "./projection-effects.js";
+import { referenceTransferKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState, RetentionEdge } from "./projected-fields.js";
 import { assignHeld, driveHeld, forgetHeld, forgetWrites, formHeld, joinDrives, returnHeld, sameDrives } from "./drive-holdings.js";
 import type { DriveHoldings } from "./drive-holdings.js";
@@ -484,8 +484,8 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         message: "An executing assignment retains its selected place storage." });
       const value = statement.value;
       if (value.kind === "convert") {
-        const view = referenceViewKind(value, storage.storage);
-        if (view !== null) {
+        const view = referenceTransferKind(value, storage.storage);
+        if (view !== null && view !== "union-injection") {
           const admitted = chargeWork(deps.account, view === "callable" ? 2 : 1);
           if (admitted !== null) return admitted;
           const operand = value.operand;
@@ -839,7 +839,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const work = chargeWork(deps.account, 2);
         if (work !== null) return work;
         const base = input.mir.places[destination]?.base;
-        if (base?.kind === "local" && objectValues.get(base.local) === "reference") selected = "empty";
+        if (base?.kind === "local" && objectValues.has(base.local)) selected = "empty";
       }
       const bound = projected.rebind(state.projected ?? null, destination, selected);
       if (bound.kind !== "complete") return bound;

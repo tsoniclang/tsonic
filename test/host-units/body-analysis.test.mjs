@@ -2621,6 +2621,31 @@ test("the actual optional field write transfers its selected absence at the orig
   }
 });
 
+test("a field requirement binds a maybe-present formal but not a supplied absence", async () => {
+  const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
+  const { result, summaries } = await analyzeOptionalSource(`
+    class Payload { constructor(public flag:boolean) {} }
+    function read(value:Payload|undefined):boolean { return value?.flag ?? false; }
+    export function missing():boolean { return read(undefined); }
+    export function forwarded(value:Payload|undefined):boolean { return read(value); }
+  `, {}, ["missing", "forwarded"]);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const bodies = result.value.modules.flatMap(module => module.bodies);
+  const owner = name => result.value.index.initialization.external.find(row => row.name === name).definitions[0];
+  const selected = name => bodies.find(row => row.kind === "selected" && row.tir.owner === owner(name));
+  const missing = selected("missing");
+  const forwarded = selected("forwarded");
+  const call = body => body.mir.blocks.map(block => block.terminator).find(row => row.kind === "call");
+  const actual = call(missing);
+  assert.equal(actual.callee.kind, "direct");
+  assert.deepEqual(actual.arguments.map(argument => argument.kind), ["value"]);
+  assert.equal(call(forwarded).callee.resolution.activation.body, actual.callee.resolution.activation.body);
+  const summary = body => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body);
+  assert.equal(summary(actual.callee.resolution.activation.body).parameters[0].reads.paths.length, 1);
+  assert.equal(summary(missing.instance.body).initialization.points.some(point => point.kind === "field-need"), false);
+  assert.equal(summary(forwarded.instance.body).initialization.points.some(point => point.kind === "field-need"), true);
+});
+
 test("zero and every smaller supplied account refuse without partial successful facts or a second allowance", () => {
   const unread = new Proxy({}, { get() { throw new Error("no source input read without entry admission"); } });
   const sourceAccount = createAccount({ ...limits, maximumWork: 0 });

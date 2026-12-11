@@ -1325,11 +1325,14 @@ export interface QualifiedReferencePresence {
   readonly presence: SourceObjectFieldPresence;
 }
 
-export type QualifiedOptionalDestination =
-  | ({ readonly kind: "write" } & QualifiedReferencePresence)
-  | { readonly kind: "return"; readonly at: ItemNodeRef; readonly operand: NodeRef; readonly presence: SourceObjectFieldPresence };
+export interface QualifiedOptionalReturn {
+  readonly kind: "return";
+  readonly at: ItemNodeRef;
+  readonly operand: NodeRef;
+  readonly presence: SourceObjectFieldPresence;
+}
 
-export type FlowQualification = QualifiedOptionalDestination
+export type FlowQualification = QualifiedOptionalReturn
   | { readonly kind: "reference"; readonly role: "return" | "initialization"; readonly at: ItemNodeRef; readonly operand: NodeRef;
       readonly from: TyId; readonly to: TyId };
 

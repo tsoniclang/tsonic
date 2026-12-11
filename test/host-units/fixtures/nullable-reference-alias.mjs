@@ -113,7 +113,7 @@ async function checkQualifiedAliasArms(branching) {
       typeOf: id => readType(source.types, id),
       admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
     });
-    const value = fields.presence(operand, "read");
+    const value = fields.presence(operand);
     return accountFailure(account) ?? { kind: "complete", value };
   };
   checkReachedProofCuts(InvocationAccount.stateOf, read, { storage: selected.tsonic.type.value, present: box.tsonic.type.value },

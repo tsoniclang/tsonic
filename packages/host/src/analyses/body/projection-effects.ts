@@ -154,8 +154,8 @@ interface CopiedInputs {
 }
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
-export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
-  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "readonly" | "callable" | null {
+export function referenceTransferKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
+  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "readonly" | "callable" | "union-injection" | null {
   if (value.to !== to) return null;
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
@@ -163,12 +163,13 @@ export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["val
   if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
     || operation.embedding.check.kind !== "none") return null;
   const { conversion } = operation.embedding;
-  return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view" || conversion === "readonly" || conversion === "callable" ? conversion : null;
+  return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view"
+    || conversion === "readonly" || conversion === "callable" || conversion === "union-injection" ? conversion : null;
 }
 
 export function objectReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
   if (value.kind !== "convert") return null;
-  const kind = referenceViewKind(value, to);
+  const kind = referenceTransferKind(value, to);
   return kind === "string-reference-view" || kind === "nominal-reference-view" || kind === "readonly" || kind === "optional-reference-view" ? value.operand : null;
 }
 
@@ -997,7 +998,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         }
         const phase = site?.tsonic;
         const conversion = phase !== undefined && phase !== null && "conversion" in phase ? phase.conversion : null;
-        if (!absent && (conversion?.kind !== "convert" || conversion.role !== "return")) continue;
+        if (!absent && conversion?.kind !== "convert") continue;
         const checked = conversion?.kind === "convert" ? conversion.operation.decision.operation : null;
         const from = deps.typeOf(operation.from);
         const stop = accountFailure(account);

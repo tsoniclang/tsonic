@@ -1,7 +1,7 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalReturn, RuleWork } from "../ir-infer/contract.js";
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
@@ -90,7 +90,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
   }
 }
 
-export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
+export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null):
   "identity" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
@@ -106,6 +106,10 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     if (base !== null && base !== "resource-stop" && (source.kind === "literal" ? base === source.base : base === to)) return "string-reference-view";
   }
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
+  if (target.kind === "optional") {
+    if (absent) return "absence";
+    if (from === target.value) return "union-injection";
+  }
   if ((absent || source.kind === "optional" && source.value === to) && (target.kind === "array" || target.kind === "fixed-array")) {
     const header = admitTypePublicationStep(work.typeWork);
     if (header !== null) return header;
@@ -118,7 +122,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (absent && (target.kind === "string" || target.kind === "pointer" || target.kind === "callable")) return "optional-reference-view";
   if ((absent || source.kind === "optional") && target.kind === "primitive") return "incompatible-domain";
   if (source.kind === "optional" && target.kind !== "optional") {
-    if (optionalTarget?.kind === "return" && optionalTarget.presence.storage === from && optionalTarget.presence.present === to
+    if (optionalReturn?.presence.storage === from && optionalReturn.presence.present === to
       && source.value === to) return "optional-reference-view";
     let stop: TypePublicationStop | null = null;
     const domain = optionalValueDomainOf(source, type =>
@@ -158,10 +162,6 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
       || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
   }
-  if (target.kind === "optional" && optionalTarget?.presence.storage === to && optionalTarget.presence.present === target.value) {
-    if (absent) return "absence";
-    if (optionalTarget.kind === "return" && from === target.value) return "union-injection";
-  }
   const boolean = source.kind === "primitive" && source.primitive === "bool" ? from
     : source.kind === "literal" && source.value.kind === "boolean" ? source.base : null;
   const numericLiteral = source.kind === "literal" && source.value.kind === "number" ? source.value.value : null;
@@ -169,17 +169,14 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     : source.kind === "literal" && numericLiteral !== null ? source.base : null;
   const text = source.kind === "string" ? from
     : source.kind === "literal" && source.value.kind === "string" ? source.base : null;
-  const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) ? from : null;
   const integerLiteral = source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
-  if (!absent && source.kind !== "pointer" && boolean === null && number === null && text === null && integer === null && !integerLiteral) return null;
+  if (boolean === null && number === null && text === null && !integerLiteral) return null;
   if (target.kind !== "optional") return null;
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
-  if (absent) return "absence";
   if (domain.payload === "callable") return null;
-  if (domain.payload === "pointer") return source.kind === "pointer" && from === domain.present ? "union-injection" : null;
+  if (domain.payload === "pointer") return null;
   if (isNativeIntegerPrimitive(domain.payload)) {
-    if (integer === domain.present) return "union-injection";
     if (!integerLiteral) return null;
     let stop: TypePublicationStop | null = null;
     const fit = nativeOptionalIntegerLiteralFitOf(viewTypes(deps.types), from, to, deps.selectedNativeFacts,
@@ -233,26 +230,22 @@ export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvi
       if (narrowed) return { kind: "ok", diagnostics: [], value: { kind: "conversion", conversion: "readonly", check: { kind: "none" } } };
     }
   }
-  const optionalTarget = qualification?.kind === "reference" ? null : qualification;
-  if (optionalTarget !== null) {
-    if (optionalTarget.kind === "write" && (role !== "assignment" && role !== "member-write" || to.component.kind !== "body"
-      || optionalTarget.at.body !== to.component.value.body || optionalTarget.at.node !== to.component.value.node
-      || optionalTarget.presence.storage !== to.type || occurrence.body !== optionalTarget.at.body))
-      return callerDefect("an optional reference write requires its actual checked destination", origin);
-    if (optionalTarget.kind === "return" && (role !== "return" || to.component.kind !== "item"
-      || optionalTarget.at.owner !== to.component.value.owner || optionalTarget.at.node !== to.component.value.node
-      || (optionalTarget.presence.storage !== to.type && (optionalTarget.presence.storage !== from.type || optionalTarget.presence.present !== to.type))
-      || optionalTarget.operand.body !== occurrence.body
-      || optionalTarget.operand.node !== occurrence.node || from.component.kind !== "body"
-      || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node))
+  const optionalReturn = qualification?.kind === "return" ? qualification : null;
+  if (optionalReturn !== null) {
+    if (role !== "return" || to.component.kind !== "item"
+      || optionalReturn.at.owner !== to.component.value.owner || optionalReturn.at.node !== to.component.value.node
+      || optionalReturn.presence.storage !== from.type || optionalReturn.presence.present !== to.type
+      || optionalReturn.operand.body !== occurrence.body
+      || optionalReturn.operand.node !== occurrence.node || from.component.kind !== "body"
+      || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node)
       return callerDefect("an optional reference return requires its actual checked operand and annotation", origin);
   }
-  return decideComponentEmbedding(deps, from.type, to.type, role, occurrence, origin, work, optionalTarget);
+  return decideComponentEmbedding(deps, from.type, to.type, role, occurrence, origin, work, optionalReturn);
 }
 
 export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
-  role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> {
-  const selected = componentEmbedding(deps, from, to, origin, work, optionalTarget);
+  role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null): Result<EmbeddingDecision> {
+  const selected = componentEmbedding(deps, from, to, origin, work, optionalReturn);
   if (selected !== null) return selected;
   if (role === "return" && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
     const request = admitTypePublicationStep(work.typeWork, 1, 1);
@@ -271,8 +264,8 @@ export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
 }
 
 export function componentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
-  origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> | null {
-  const form = embeddingForm(deps, from, to, work, optionalTarget);
+  origin: Origin, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null): Result<EmbeddingDecision> | null {
+  const form = embeddingForm(deps, from, to, work, optionalReturn);
   const ok = (value: EmbeddingDecision): Result<EmbeddingDecision> => ({ kind: "ok", value, diagnostics: [] });
   if (form === "identity") return ok({ kind: "identity" });
   if (form === "incompatible-domain" || form === "lossy-numeric") return ok({ kind: "refused", reason: form });

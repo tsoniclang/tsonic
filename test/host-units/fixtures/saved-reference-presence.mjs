@@ -165,7 +165,7 @@ export async function checkSavedReferenceQualification() {
       typeOf: type => readType(captured.value.types, type),
       admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
     });
-    const value = fields.presence(operand, "read");
+    const value = fields.presence(operand);
     return accountFailure(account) ?? { kind: "complete", value };
   };
   const savedType = checked.locals.find(local => local.name === "saved").checkerSlot.value;

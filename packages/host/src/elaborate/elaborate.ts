@@ -94,10 +94,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   const callableView = embedding.conversion === "callable" && source.kind === "callable"
     && (destination.kind === "callable" || destination.kind === "optional" && readType(types, destination.value).kind === "callable");
-  const injection = embedding.conversion === "union-injection"
-    && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
-      || role === "return" && destination.kind === "optional" && destination.value === from
-      && (source.kind === "declared" || source.kind === "shape"));
+  const injection = embedding.conversion === "union-injection" && destination.kind === "optional"
+    && (destination.value === from || optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value");
   const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
     && isNominalInstance(source) && isNominalInstance(destination);
   const readonlyView = embedding.conversion === "readonly" && source.kind === "shape" && destination.kind === "shape";
@@ -1210,7 +1208,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const presence = checkedSourceObjectFieldsOf(body, {
       bodyOf: deps.bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
       admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
-    }).presence(node, "read");
+    }).presence(node);
     const stopped = admitTypePublicationStep(deps.typeWork, 0);
     return stopped ?? (presence?.storage === storage && presence.present === present ? presence : null);
   };

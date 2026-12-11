@@ -1285,7 +1285,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
             }
             if ((field.kind === "PropertyAccessExpression" || field.kind === "Identifier") && field.tsonic.role === "value"
               && (field.kind === "PropertyAccessExpression" || field.tsonic.resolution.kind === "local")) {
-              const presence = deps.sourceFields(item.set.body)?.presence(field, "read");
+              const presence = deps.sourceFields(item.set.body)?.presence(field);
               const stop = admitTypePublicationStep(deps.typeWork, 0);
               if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
               if (presence != null) qualification = { kind: "absence", operand, at: selected.value, presence };
@@ -1307,23 +1307,6 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const evidence = reached.evidence[1]?.value;
       const destination = evidence?.component;
       let qualification: FlowQualification | null = null;
-      if ((constraint.role === "assignment" || constraint.role === "member-write") && destination?.kind === "body"
-        && destination.value.body === item.set.body) {
-        const stopped = admitTypePublicationStep(deps.typeWork, 0);
-        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, source.origin, unit);
-        const incoming = resolved(constraint.from);
-        if (incoming.kind === "intrinsic" && incoming.intrinsic === "absence" && resolved(constraint.to).kind === "optional") {
-          const before = admitTypePublicationStep(deps.typeWork);
-          if (before !== null) return refuseTypeConstruction(deps.typeWork, before, source.origin, unit);
-          const target = deps.checkedNodeOf(destination);
-          if ((target?.kind === "PropertyAccessExpression" || target?.kind === "Identifier") && target.tsonic.role === "assignment-target") {
-            const presence = deps.sourceFields(item.set.body)?.presence(target, "write");
-            if (presence != null) qualification = { kind: "write", at: destination.value, presence };
-          }
-          const stop = admitTypePublicationStep(deps.typeWork, 0);
-          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
-        }
-      }
       if ((constraint.role === "return" || constraint.role === "initialization" && constraint.from !== constraint.to)
         && destination?.kind === "item" && evidence?.category.kind === "dynamic") {
         const stopped = admitTypePublicationStep(deps.typeWork, 0);
@@ -1343,9 +1326,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
           if (selected) qualification = { kind: "reference", role: constraint.role, at: destination.value,
             operand: constraint.occurrence, from, to: constraint.to };
-        } else if (constraint.role === "return" && (target.kind === "optional" && (incoming.kind === "declared" || incoming.kind === "shape"
-          || incoming.kind === "intrinsic" && incoming.intrinsic === "absence") || incoming.kind === "optional"
-          && (target.kind === "shape" || target.kind === "declared") && incoming.value === constraint.to)) {
+        } else if (constraint.role === "return" && incoming.kind === "optional"
+          && (target.kind === "shape" || target.kind === "declared") && incoming.value === constraint.to) {
           const paid = admitTypePublicationStep(deps.typeWork, 1 + item.set.body.length, 1);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, unit);
           const presence = checkedOptionalReferenceReturnOf(deps.hirBody(item.set.body), source, destination.value,

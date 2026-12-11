@@ -694,12 +694,13 @@ test("nullable nominal result holding qualifies the actual authored present decl
     export function direct(value: Box): Box { return value; }
     export function optional(value: Box, choice: boolean): Box | null { if (choice) return value; return null; }
     export function foreign(value: Peer): Peer | undefined { return value; }
+    export function asserted(value: Box | undefined): Box { return value!; }
   `);
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const { checked, modules, types, bindingOf } = captured.value;
   const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
-  const [box, peer, direct, optional, foreign] = module.tree.statements.nodes;
+  const [box, peer, direct, optional, foreign, asserted] = module.tree.statements.nodes;
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
   const holder = (account, declaration, lookup = itemOf) => {
     const [endpoint] = declaration.tsonic.signatures;
@@ -720,38 +721,34 @@ test("nullable nominal result holding qualifies the actual authored present decl
   const boxIdentity = box.tsonic.definition;
   assert.deepEqual(holder(account(), optional, definition => definition === boxIdentity ? peer : itemOf(definition)),
     { kind: "complete", value: null });
-  const body = checked.bodies.get(optional.tsonic.body);
-  const [condition, absence] = body.root.statements.nodes;
-  const present = condition.thenStatement.expression;
-  const absent = absence.expression;
-  const [endpoint] = optional.tsonic.signatures;
-  const { result } = readSignature(types, endpoint.signature);
-  const reference = { owner: optional.tsonic.definition, node: optional.type.id };
-  const prove = (meter, value, from, at = reference, owner = body) => {
-    const proof = product.checkedOptionalReferenceReturnOf(owner, value, at, from, result, {
+  const body = checked.bodies.get(asserted.tsonic.body);
+  const value = body.root.statements.nodes[0].expression;
+  const [endpoint] = asserted.tsonic.signatures;
+  const signature = readSignature(types, endpoint.signature);
+  const storage = signature.parameters[0].type;
+  const present = signature.result;
+  const reference = { owner: asserted.tsonic.definition, node: asserted.type.id };
+  const prove = (meter, operand, from, at = reference, owner = body) => {
+    const proof = product.checkedOptionalReferenceReturnOf(owner, operand, at, from, present, {
       bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf, bindingOf,
       typeOf: type => readType(types, type),
       admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
     });
     return accountFailure(meter) ?? { kind: "complete", value: proof };
   };
-  const presentType = present.tsonic.value.views.read.value;
-  const absentType = absent.tsonic.value.views.read.value;
-  const expected = { storage: result, present: presentType };
+  const expected = { storage, present };
   const stopped = createAccount({ ...input.limits.dataflow, maximumWork: 0 });
   const unreadBody = new Proxy(body, { get() { return assert.fail("The first cut must not open the body identity."); } });
-  assert.equal(prove(stopped, present, presentType, reference, unreadBody) === accountFailure(stopped), true);
-  assert.equal(prove(stopped, present, presentType, reference, unreadBody) === accountFailure(stopped), true);
+  assert.equal(prove(stopped, value, storage, reference, unreadBody) === accountFailure(stopped), true);
+  assert.equal(prove(stopped, value, storage, reference, unreadBody) === accountFailure(stopped), true);
   const unpaid = createAccount({ ...input.limits.dataflow, maximumWork: 1 });
   const unreadReturn = { get parent() { return assert.fail("The unpaid body key cannot open the return parent."); } };
-  assert.equal(prove(unpaid, unreadReturn, presentType) === accountFailure(unpaid), true);
-  checkReachedProofCuts(InvocationAccount.stateOf, meter => prove(meter, present, presentType), expected, "present return");
-  checkReachedProofCuts(InvocationAccount.stateOf, meter => prove(meter, absent, absentType), expected, "absent return");
-  for (const [node, type] of [[present, absentType], [absent, presentType]])
-    assert.deepEqual(prove(account(), node, type), { kind: "complete", value: null });
-  const copied = { ...present, get tsonic() { return assert.fail("A different expression cannot lend a return proof."); } };
-  assert.deepEqual(prove(account(), copied, presentType), { kind: "complete", value: null });
-  assert.deepEqual(prove(account(), present, presentType, { owner: foreign.tsonic.definition, node: foreign.type.id }),
+  assert.equal(prove(unpaid, unreadReturn, storage) === accountFailure(unpaid), true);
+  checkReachedProofCuts(InvocationAccount.stateOf, meter => prove(meter, value, storage), expected, "asserted optional return");
+  assert.deepEqual(prove(account(), value, present), { kind: "complete", value: null });
+  const copied = { ...value, get tsonic() { return assert.fail("A different expression cannot lend a return proof."); } };
+  assert.deepEqual(prove(account(), copied, storage), { kind: "complete", value: null });
+  assert.deepEqual(prove(account(), value, storage, { owner: foreign.tsonic.definition, node: foreign.type.id }),
     { kind: "complete", value: null });
 });
 

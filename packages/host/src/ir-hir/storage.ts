@@ -721,33 +721,15 @@ export const checkedReferenceFlowOf: CheckedReferenceFlowOf = (body, value, role
 
 export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf = (body, value, annotation, from, to, read) => {
   const declared = flowAnnotation(body, value, "return", annotation, to, read);
-  if (declared === null) return null;
-  const storage = referenceResultStorage(declared, to, read);
-  if (storage == null || !read.admit(1, 0)) return null;
+  if (declared === null || referenceResultStorage(declared, to, read) !== "reference" || !read.admit(1, 0)) return null;
   let operand = admittedOperand(value, read.admit);
-  if (storage === "reference") {
-    while (operand?.kind === "NonNullExpression") {
-      if (!read.admit(1, 0)) return null;
-      operand = admittedOperand(operand.expression, read.admit);
-    }
-    if (operand === null || !read.admit(1, 3)) return null;
-    const presence = checkedSourceObjectFieldsOf(body, read).presence(operand, "read");
-    return presence?.storage === from && presence.present === to ? presence : null;
+  while (operand?.kind === "NonNullExpression") {
+    if (!read.admit(1, 0)) return null;
+    operand = admittedOperand(operand.expression, read.admit);
   }
-  if (from !== storage.present) {
-    if (operand?.kind !== "NullKeyword" && operand?.kind !== "Identifier" || operand.tsonic.role !== "value"
-      || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
-    const source = read.typeOf(from);
-    return source?.kind === "intrinsic" && source.intrinsic === "absence" ? storage : null;
-  }
-  if (operand?.kind === "NewExpression") return qualifySourceAllocation(operand, from, read, () => true) ? storage : null;
-  if (operand?.kind === "CallExpression") {
-    const annotation = checkedCallResultAnnotation(operand, body, from, read);
-    return referenceResultStorage(annotation, from, read) === "reference" ? storage : null;
-  }
-  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local"
-    || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
-  return checkedSourceObjectHoldingOf(body, operand.tsonic.resolution.local, from, read) === "reference" ? storage : null;
+  if (operand === null || !read.admit(1, 3)) return null;
+  const presence = checkedSourceObjectFieldsOf(body, read).presence(operand);
+  return presence?.storage === from && presence.present === to ? presence : null;
 };
 
 type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" }>;
@@ -1154,21 +1136,18 @@ function settleHolding<Proof extends object | "reference" | "reference-optional"
 export const checkedSourceObjectFieldsOf: CheckedSourceObjectFieldsOf = (body, read) => {
   const source = sourceObjectFields(body, read);
   const field: CheckedSourceObjectFieldReader = access => settleHolding(source.field(access, null, null), read)?.proof ?? null;
-  const presence = (sourceOperand: HirNode, access: "read" | "write"): SourceObjectFieldPresence | null => {
+  const presence = (sourceOperand: HirNode): SourceObjectFieldPresence | null => {
     const operand = admittedOperand(sourceOperand, read.admit);
     if (operand === null) return null;
     if (operand.kind === "PropertyAccessExpression")
-      return settleHolding(source.field(operand, null, access === "read" ? "value" : "assignment-target"), read)?.proof.presence ?? null;
+      return settleHolding(source.field(operand, null, "value"), read)?.proof.presence ?? null;
     if (operand.kind !== "Identifier" || !read.admit(1, 0) ||
       read.nodeOf({ kind: "body", value: { body: body.body, node: operand.id } }) !== operand) return null;
     const payload = operand.tsonic;
-    if ((payload.role !== "value" && payload.role !== "assignment-target") || payload.resolution.kind !== "local") return null;
-    const actual = access === "read"
-      ? payload.role === "value" && payload.value.views.read.kind === "available" ? payload.value.views.read.value : null
-      : payload.role === "assignment-target" && payload.access === "write" ? writableRootStorageOf(payload.place, payload.resolution) : null;
-    if (actual === null) return null;
+    if (payload.role !== "value" || payload.resolution.kind !== "local" || payload.value.views.read.kind !== "available") return null;
+    const actual = payload.value.views.read.value;
     return settleHolding(sourceObjectHolding((_holding, _container, value) =>
-      value !== null && (value.storage === actual || access === "read" && value.present === actual) ? value : null,
+      value !== null && (value.storage === actual || value.present === actual) ? value : null,
     body, payload.resolution.local, read), read);
   };
   return { field, presence, ready: source.ready };

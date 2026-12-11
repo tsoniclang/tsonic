@@ -308,7 +308,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           referenceFormals ??= new Map();
           referenceFormals.set(local.role.index, "field");
           hasFieldFormals = true;
-        } else {
+        }
+        if (local.role.kind !== "parameter"
+          || local.role.index >= execution.provided && formal.value === "reference-optional") {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           objectValues ??= new Map();
@@ -1632,8 +1634,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }, [], assigned.written);
     });
   };
+  const absentFieldInput = (arguments_: readonly ValueArgument[] | null, index: number): boolean | DataflowStop => {
+    if (arguments_ === null) return false;
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const slot = arguments_[index];
+    return slot?.kind === "provided" && slot.origins === absent;
+  };
   const callNeeds = (summary: Summary, rows: readonly BoundInitializationRow[], operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator, driven: DrivenInput | null): DataflowStop | null => {
+    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator, driven: DrivenInput | null,
+    possiblyAbsent: readonly ValueArgument[] | null): DataflowStop | null => {
     let witnessRows: Map<InitializationPoint, number> | null = null;
     const sourceRow = (point: InitializationPoint): DataflowResult<number> => {
       if (witnessRows === null) {
@@ -1663,6 +1673,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const paid = chargeWork(account, 2);
         if (paid !== null) return paid;
         const incoming = row.point.subject;
+        if (incoming.kind === "parameter") {
+          const absentInput = absentFieldInput(possiblyAbsent, incoming.index);
+          if (typeof absentInput !== "boolean") return absentInput;
+          if (absentInput) continue;
+        }
         const lexical = driven === null && incoming.kind === "capture" ? capturedFieldInput(deps, operation, incoming.index) : null;
         if (lexical !== null && lexical.kind !== "complete") return lexical;
         const actual = driven === null && incoming.kind === "parameter" ? scalarArgument(deps, operation, incoming.index) : null;
@@ -1719,7 +1734,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const boundCallNeeds = (summary: Summary, operation: Extract<MirTerminator, { readonly kind: "call" }>,
     bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator, driven: DrivenInput | null): DataflowStop | null => {
     const bound = bindCallInitialization(deps, operation, summary, arena, bindings);
-    return bound.kind === "complete" ? callNeeds(summary, bound.value, operation, bindings, assigned, point, site, driven) : bound;
+    return bound.kind === "complete" ? callNeeds(summary, bound.value, operation, bindings, assigned, point, site, driven, null) : bound;
   };
   for (const block of mir.blocks) {
     const blockWork = chargeWork(account, 1);
@@ -2050,6 +2065,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
       if (growth !== null) return growth;
       const arguments_: ValueArgument[] = [];
+      let suppliedAbsence = false;
+      const retainArgument = (origins: OriginsId): void => {
+        suppliedAbsence ||= hasAbsence && origins === absent;
+        arguments_.push({ kind: "provided", origins });
+      };
       const entryBindings: ValueEntryBinding[] = [];
       const captureOrigins = (place: PlaceId) => originsOf({ kind: "place", place });
       const parameterOrigins = (index: number, resolve: ResolveIncoming) => {
@@ -2096,7 +2116,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (!effectsReady) break;
             const origins = originsOf(value.value);
             if (typeof origins !== "number") return origins;
-            arguments_.push({ kind: "provided", origins });
+            retainArgument(origins);
             continue;
           }
           if (index >= provided) {
@@ -2116,7 +2136,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
             const origins = argument === null ? empty : originsOf(argument);
             if (typeof origins !== "number") return origins;
-            arguments_.push({ kind: "provided", origins });
+            retainArgument(origins);
             return null;
           });
           if (readResult !== null) return readResult;
@@ -2131,7 +2151,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (typeof actual !== "number") return actual;
         const retained = chargeResultEntries(account, 1);
         if (retained !== null) return retained;
-        arguments_.push({ kind: "provided", origins: actual });
+        retainArgument(actual);
       }
       if (!effectsReady) {
         if (formed?.activation === "when-first-driven") continue;
@@ -2158,8 +2178,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const receivedProof = hasFactorySubject ? prepareReceived(block.id, summary) : null;
       if (receivedProof !== null && receivedProof.kind !== "complete") return receivedProof;
       const received = receivedProof?.value ?? null;
+      const possiblyAbsent = suppliedAbsence ? arguments_ : null;
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
         (access, parameter) => {
+          if ("slot" in parameter.source && parameter.source.slot.kind === "parameter") {
+            const absentInput = absentFieldInput(possiblyAbsent, parameter.source.slot.index);
+            if (typeof absentInput !== "boolean") return absentInput;
+            if (absentInput) return null;
+          }
           const receiver = terminator.callee.kind === "indirect" ? terminator.callee.operand : hasPhysicalReceiver(terminator) ? terminator.receiver : null;
           if (receiver?.kind === "place"
             && "slot" in parameter.source && parameter.source.slot.kind === "receiver" && localFields !== null) {
@@ -2247,7 +2273,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (applied.kind !== "complete") return applied;
       const boundary = transport?.forCall(block.id, terminator, summary, context) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;
-      const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point, terminator, null);
+      const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point, terminator, null, possiblyAbsent);
       if (unmet !== null) return unmet;
       if (!effectsReady) continue;
       if (applied.outcomes !== undefined) {

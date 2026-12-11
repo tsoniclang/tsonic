@@ -2409,7 +2409,7 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
         const witness = checkedSourceObjectFieldsOf(walk.draft.body, {
           bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
           typeOf: type => readType(deps.types, type), admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
-        }).presence(node, "read");
+        }).presence(node);
         const stop = admitTypePublicationStep(deps.typeWork, 0);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
         if (witness?.storage === sourceSlot.value && witness.present === type.value) return type.value;
