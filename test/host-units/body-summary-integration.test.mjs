@@ -37,7 +37,7 @@ function prepared(name) {
 test("real LowerMir output is discovered, scheduled and analyzed in one runtime and account", () => {
   const current = prepared("integrated.scalar.add");
   const account = createAccount(flowLimits);
-  const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, allocatedClass: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
+  const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, allocatedClass: unexpected, literalMethodAt: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
     virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, iteratorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected },
   { execution: current.execution, tir: current.program.tir });
   assert.equal(required.kind, "complete");

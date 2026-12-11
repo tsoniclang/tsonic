@@ -35,7 +35,7 @@ export type MirLocalRole =
   | { readonly kind: "user" | "temporary" | "returned-location" | "return" | "exception" | "completion" };
 
 // A formal-backed receiver or parameter names the source local of its actual formal. A class receiver is an
-// incoming object reference, qualified by the body's classReceiver and not by an invented source local or formal.
+// incoming object reference, qualified by the body's receiver and not by an invented source local or formal.
 // Whether a local is the body's own slot or the caller's storage is read from its selected mode (graph laws 3 and 8).
 export type MirLocalStorageMode = "local" | PassingMode | LogicalCapture | null;
 export interface MirLocal {

@@ -1,7 +1,7 @@
 import type { DeclsModule } from "../decls/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, ModuleId, NodeId, SourceNodeRef } from "../ids/contract.js";
-import type { CheckedTypingCut, CheckedTypingCuts, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { CheckedObjectLiteralOfMethod, CheckedTypingCut, CheckedTypingCuts, HirBody, HirNode } from "../ir-hir/contract.js";
 import { checkedParameterHeadersOf, childrenOfSyntax } from "../ir-hir/index.js";
 import type { StructuralTypingCuts } from "../infer/contract.js";
 import type { FormDiagnosticSite, FormsScope } from "../validate/contract.js";
@@ -13,6 +13,7 @@ export interface CheckedSourceViews {
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
   readonly localDeclarationOf: (local: LocalRef) => SourceNodeRef | null;
   readonly parentOf: (node: HirNode) => HirNode | null;
+  readonly objectLiteralOfMethod: CheckedObjectLiteralOfMethod;
   readonly itemOf: (node: HirNode) => ItemNodeRef | null;
   readonly cuts: CheckedTypingCuts;
   readonly structuralCuts: StructuralTypingCuts;
@@ -217,6 +218,16 @@ export function checkedSourceViews(modules: readonly DeclsModule[],
     parentOf: node => {
       const namespace = namespaces.get(node.origin.module);
       return namespace?.module.nodes[node.id] === node && node.parent !== null ? namespace.module.nodes[node.parent] ?? null : null;
+    },
+    objectLiteralOfMethod: (body, accept) => {
+      if (bodies.get(body.body) !== body || body.root.parent === null) return null;
+      const namespace = bodyNamespaces.get(body.body);
+      const method = namespace?.module.nodes[body.root.parent];
+      if (method?.kind !== "MethodDeclaration" || method.body !== body.root || method.parent === null) return null;
+      const literal = namespace?.module.nodes[method.parent];
+      if (literal?.kind !== "ObjectLiteralExpression") return null;
+      const owner = namespace?.bodies[literal.id];
+      return owner == null ? null : accept(literal, method, owner);
     },
     itemOf: node => {
       const namespace = namespaces.get(node.origin.module);

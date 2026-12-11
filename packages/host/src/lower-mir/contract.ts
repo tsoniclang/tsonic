@@ -3,7 +3,7 @@ import type { DefId, LibraryExportIdentity, SigId, TyId } from "../ids/contract.
 import type { BodyCaptureRow } from "../ir-infer/contract.js";
 import type { BodyInstance, SignatureOf, TypeOf } from "../ir-types/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
-import type { TirBody, TirClassReceiver } from "../ir-tir/contract.js";
+import type { TirBody, TirReceiver } from "../ir-tir/contract.js";
 
 export interface LowerMirDefs {
   readonly completionSelector: TyId;
@@ -32,7 +32,7 @@ export interface InternalBodyInput {
   readonly captures: readonly BodyCaptureRow[];
   readonly signature: SigId;
   readonly asynchronous: boolean;
-  readonly classReceiver?: TirClassReceiver;
+  readonly receiver?: TirReceiver;
 }
 
 export type LowerToMir = (

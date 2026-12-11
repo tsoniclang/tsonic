@@ -243,7 +243,7 @@ function elaborateEnum<State>(deps: ElaborateDeps<State>, node: EnumDeclaration<
 type ClassCallable = ConstructorDeclaration<CheckedPhase> | MethodDeclaration<CheckedPhase>
   | GetAccessorDeclaration<CheckedPhase> | SetAccessorDeclaration<CheckedPhase>;
 
-function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody,
+export function readyMemberCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody,
   selectedName: PropertyName<TypedPhase> | null): Result<ClassElement<TypedPhase>> {
   const selected = node.tsonic;
   const signature = deps.signatureOf(body.signature);
@@ -380,7 +380,7 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
         else {
           const name = member.kind === "Constructor" ? null : completeName(member.name);
           if (name === null && member.kind !== "Constructor") continue;
-          result = readyClassCallable(deps, member, body, name);
+          result = readyMemberCallable(deps, member, body, name);
         }
         if (result.kind === "refused") return result;
         members.push(result.value);

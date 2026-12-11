@@ -89,7 +89,7 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
     return callerDefect("a module initializer has callable parameters", root.origin);
   if (body.captures.length > state.limits.maximumRecords - state.records) return false;
   const capturedLocals = body.captures.length === 0 ? null : captureIndex(body, root);
-  const classReceiver = body.classReceiver;
+  const classReceiver = body.receiver;
   if (classReceiver !== undefined) {
     if (root.kind === "SourceFile" || lowering.signatureOf(body.signature).receiver !== null)
       return callerDefect("a class receiver belongs to a body without an authored receiver formal", root.origin);
@@ -519,8 +519,8 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
           return callerDefect("an allocated closure must retain its actual native body and carrier", node.origin);
         value(lowering, phase, node);
         if (operation.decision.operation.binding === "receiver") {
-          if (lowering.receiver === null || body.classReceiver === undefined || operation.decision.operands.length !== 1
-            || operation.decision.operands[0] !== body.classReceiver.storage)
+          if (lowering.receiver === null || body.receiver === undefined || operation.decision.operands.length !== 1
+            || operation.decision.operands[0] !== body.receiver.storage)
             return callerDefect("a receiver-bound callable requires its actual lexical class receiver", node.origin);
           const place = placeOfLocal(state, lowering.receiver);
           return place !== null && writeInvocation(lowering, node, operation, [{ kind: "place", place }], null);

@@ -115,8 +115,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     if ("kind" in qualifier) {
       if (qualifier.kind === "lexical-base") {
         const subject = callee.expression;
-        const lexical = lowering.body.classReceiver;
-        if (subject.kind !== "SuperKeyword" || subject.tsonic.role !== "super" || lexical === undefined || lowering.receiver === null
+        const lexical = lowering.body.receiver;
+        if (subject.kind !== "SuperKeyword" || subject.tsonic.role !== "super" || lexical === undefined || lexical.role === "object-method" || lowering.receiver === null
           || subject.tsonic.owner !== lexical.declaration.owner || subject.tsonic.base !== qualifier.carrier
           || subject.tsonic.type !== lexical.storage || application.callee.activation === null)
           return callerDefect("a base method call must use the lexical receiver and the selected implementation", node.origin);

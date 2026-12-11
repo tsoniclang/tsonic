@@ -298,8 +298,8 @@ test("authored allocation and both super branches retain exact construction plac
     const superCalls = [branch.thenStatement, branch.elseStatement].map(block => block.statements.nodes[0].expression);
     for (const [provided, node] of superCalls.entries()) {
       const plan = node.tsonic.classConstruction;
-      assert.equal(plan.receiver.storage, ctor.classReceiver.storage);
-      assert.deepEqual(plan.receiver.declaration, ctor.classReceiver.declaration);
+      assert.equal(plan.receiver.storage, ctor.receiver.storage);
+      assert.deepEqual(plan.receiver.declaration, ctor.receiver.declaration);
       assert.equal(node.expression.tsonic.role, "super");
       assert.equal(plan.decision.execution.kind, "base-initialization");
       assert.deepEqual(roles(plan), ordered(checked(writtenField, writtenField), provided));
@@ -628,7 +628,7 @@ test("a caller can use two independent bindings of the same instance field initi
     const typed = selected.find(row => instanceKey(row.instance) === instanceKey(call.callee.execution.instance)).tir;
     const place = caller.mir.places[call.destination];
     assert.equal(place.storage, typed.completion);
-    assert.equal(caller.mir.places[call.receiver.place].storage, typed.classReceiver.storage);
+    assert.equal(caller.mir.places[call.receiver.place].storage, typed.receiver.storage);
     return place;
   });
   assert.equal(slots[0].storage, slots[1].storage);
@@ -663,12 +663,12 @@ test("specialized field access borrows only its own independently projected memb
   const selection = body => body.root.tsonic.selection.decision.decision;
   const original = selection(template);
   const types = fixture.types.viewTypes(captured.value.types);
-  assert.equal(types.terms[template.classReceiver.storage].kind, "self");
-  assert.notEqual(bound[0].classReceiver.storage, bound[1].classReceiver.storage);
+  assert.equal(types.terms[template.receiver.storage].kind, "self");
+  assert.notEqual(bound[0].receiver.storage, bound[1].receiver.storage);
   for (const body of bound) {
     const selected = selection(body);
     assert.equal(selected.primary, original.primary);
-    assert.equal(selected.bindings.selfBindings.at(-1).type, body.classReceiver.storage);
+    assert.equal(selected.bindings.selfBindings.at(-1).type, body.receiver.storage);
   }
 
 });
@@ -910,8 +910,8 @@ test("placed local initializers use the actual enclosing class receiver", async 
     return checked.bodies.get(declaration.tsonic.initializer);
   });
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
-  const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, constructor.classReceiver.declaration.owner, itemOf, admit);
-  assert.equal(ownerOf(placed[0]).owner === itemOf(constructor.classReceiver.declaration.owner), true);
+  const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, constructor.receiver.declaration.owner, itemOf, admit);
+  assert.equal(ownerOf(placed[0]).owner === itemOf(constructor.receiver.declaration.owner), true);
   assert.equal(ownerOf(placed[0]).role, "local-initializer");
   assert.equal(ownerOf(placed[0]).member, constructor.owner);
   assert.equal(ownerOf({ ...placed[0], root: placed[1].root }), false);
@@ -919,10 +919,10 @@ test("placed local initializers use the actual enclosing class receiver", async 
   const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;
   const internal = placed.map(source => {
     const body = selected.find(row => row.body === source.body);
-    assert.deepEqual(body.classReceiver, { ...constructor.classReceiver, role: "local-initializer", member: constructor.owner });
+    assert.deepEqual(body.receiver, { ...constructor.receiver, role: "local-initializer", member: constructor.owner });
     assert.equal(body.params.length, 0);
     return { instance: { body: body.body, bindings: body.bindings }, captures: body.captures,
-      signature: body.signature, classReceiver: body.classReceiver };
+      signature: body.signature, receiver: body.receiver };
   });
   const completionSelector = types.terms.findIndex(term => term.kind === "primitive" && term.primitive === "int32");
   const exceptionStorage = types.terms.findIndex(term => term.kind === "intrinsic" && term.intrinsic === "unknown");
@@ -977,10 +977,10 @@ test("a specialized class body lowers its physical receiver without an authored 
     const id = member.tsonic.template.body;
     const source = module.bodies.find(row => row.kind === "template" && row.tir.body === id).tir;
     const admitted = reader.bodies.find(row => row.body === id && row.bindings.kind === "parametric");
-    assert.deepEqual(source.classReceiver, admitted.classReceiver);
-    assert.notEqual(source.classReceiver.declaration.owner, other.tsonic.definition);
-    assert.deepEqual(source.classReceiver.declaration, declaration);
-    assert.deepEqual(index.types.terms[source.classReceiver.storage], { kind: "self", owner: declaration.owner });
+    assert.deepEqual(source.receiver, admitted.receiver);
+    assert.notEqual(source.receiver.declaration.owner, other.tsonic.definition);
+    assert.deepEqual(source.receiver.declaration, declaration);
+    assert.deepEqual(index.types.terms[source.receiver.storage], { kind: "self", owner: declaration.owner });
     assert.equal(index.types.signatures[source.signature].receiver, null);
     if (member.kind === "Constructor") {
       assert.deepEqual(index.types.terms[source.completion], { kind: "intrinsic", intrinsic: "void" });

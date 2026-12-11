@@ -37,27 +37,30 @@ export function beginObject(lowering: Lowering, node: ObjectField["node"]): bool
   if (!saveBeforeControl(lowering, false, true)) return false;
   const receiver = allocateReference(lowering, node, "literal", decision.result, decision.operation.allocationFailure);
   if (receiver === null) return false;
-  return objectField(lowering, { kind: "object-field", node, receiver, position: 0, store: false });
+  return objectField(lowering, { kind: "object-field", node, receiver, position: 0, field: 0, store: false });
 }
 
 export function objectField(lowering: Lowering, work: ObjectField): boolean {
-  const { node, receiver, position } = work;
+  const { node, receiver } = work;
   if (node.tsonic.role !== "value" || node.tsonic.construction.kind !== "decided") return callerDefect("an object field has no selected construction", node.origin);
   const { decision } = node.tsonic.construction.decision;
   if (decision.operation.kind !== "object-construction") return callerDefect("an object field must belong to its construction", node.origin);
+  let position = work.position;
+  while (node.properties.nodes[position]?.kind === "MethodDeclaration") ++position;
   if (position === node.properties.nodes.length) {
+    if (work.field !== decision.operation.fields.length) return callerDefect("an object retains its selected data fields", node.origin);
     pushOperand(lowering, held(receiver, decision.result, siteOf(lowering.body, node)));
     return true;
   }
   const part = node.properties.nodes[position];
-  const field = decision.operation.fields[position];
+  const field = decision.operation.fields[work.field];
   if (part?.kind === "SpreadAssignment" && field?.kind === "spread" && field.source.node === part.id) {
     if (!work.store) {
-      lowering.work.push({ ...work, store: true }, { kind: "expression", node: part.expression });
+      lowering.work.push({ ...work, position, store: true }, { kind: "expression", node: part.expression });
       return true;
     }
     const value = popOperand(lowering, failure("a property spread has no evaluated source", part.origin));
-    if (value.storage !== decision.operands[position]) return callerDefect("a spread needs its original source storage", part.origin);
+    if (value.storage !== decision.operands[work.field]) return callerDefect("a spread needs its original source storage", part.origin);
     const source = holdReceiver(lowering, value);
     if (source === null) return false;
     const site = siteOf(lowering.body, part);
@@ -67,7 +70,7 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
         || !emitStatement(lowering.state, { ...site, kind: "initialize-property", receiver, slot: { kind: "property", name: property.name, directPart: null },
           operand: { kind: "place", place: result } })) return false;
     }
-    lowering.work.push({ ...work, position: position + 1, store: false });
+    lowering.work.push({ ...work, position: position + 1, field: work.field + 1, store: false });
     return true;
   }
   if ((part?.kind !== "PropertyAssignment" && part?.kind !== "ShorthandPropertyAssignment") || field?.source.node !== part.id || field.kind === "spread")
@@ -75,15 +78,15 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
   const operand = part.kind === "PropertyAssignment" ? part.initializer : part.name.kind === "Identifier" ? part.name
     : callerDefect("a shorthand initializer requires its original value identifier", part.origin);
   if (!work.store) {
-    lowering.work.push({ ...work, store: true }, { kind: "expression", node: operand });
+    lowering.work.push({ ...work, position, store: true }, { kind: "expression", node: operand });
     return true;
   }
   const value = popOperand(lowering, failure("an object field has no evaluated initializer", part.origin));
-  if (value.storage !== decision.operands[position]) return callerDefect("an object field requires its selected storage", part.origin);
+  if (value.storage !== decision.operands[work.field]) return callerDefect("an object field requires its selected storage", part.origin);
   if (!emitStatement(lowering.state, { ...siteOf(lowering.body, operand), kind: "initialize-property", receiver,
     slot: field.kind === "property" ? { kind: field.kind, name: field.name, directPart: position } : { kind: field.kind, declaration: field.declaration },
     operand: value.operand })) return false;
-  lowering.work.push({ ...work, position: position + 1, store: false });
+  lowering.work.push({ ...work, position: position + 1, field: work.field + 1, store: false });
   return true;
 }
 
@@ -121,9 +124,9 @@ export function beginConstruction(lowering: Lowering, node: NewExpression<TypedP
       || qualifier.tsonic.resolution.definition !== selection.targetClass.owner)
       return notLoweredYet("allocation with an evaluated class expression", node.origin);
   } else {
-    const physical = lowering.body.classReceiver;
+    const physical = lowering.body.receiver;
     if (execution.kind !== "base-initialization" || node.expression.kind !== "SuperKeyword" || lowering.receiver === null
-      || physical?.storage !== plan.receiver.storage || physical.declaration.owner !== plan.receiver.declaration.owner
+      || physical?.storage !== plan.receiver.storage || physical.role === "object-method" || physical.declaration.owner !== plan.receiver.declaration.owner
       || physical.declaration.node !== plan.receiver.declaration.node)
       return callerDefect("a base initializer must use the executing body's physical receiver", node.origin);
   }
@@ -167,7 +170,7 @@ export function finishConstruction(lowering: Lowering, { node, plan, selected }:
       const ready = field.value;
       const signature = lowering.signatureOf(ready.signature);
       if (ready.owner !== step.declaration.owner || !sameInstance({ body: ready.body, bindings: ready.bindings }, step.initializer)
-        || ready.classReceiver === undefined || ready.captures.length !== 0 || ready.params.length !== 0
+        || ready.receiver === undefined || ready.captures.length !== 0 || ready.params.length !== 0
         || signature.receiver !== null || signature.result !== ready.completion)
         return callerDefect("an instance field initializer requires its actual selected storage and lexical class receiver", node.origin);
       destination = newPlace(state, { kind: "place", place: receiver, tir: site.tir,

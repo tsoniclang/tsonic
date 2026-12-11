@@ -11,12 +11,12 @@ import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, ch
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
-import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
+import type { ForwardedFormalResult, TirBoundReceiver, TirDeclaredReceiver, TirEnumResolution, TirLiteralReceiver } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
-import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
-import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
+import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement, readyMemberCallable } from "./module.js";
+import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType, propertyName as typedPropertyName } from "./declarations.js";
 import { inheritedFieldOf, prepareClassConstruction } from "./class-construction.js";
 
 const failure = (kind: string, what: string, origin: Origin | null): InvariantFailure =>
@@ -387,7 +387,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
   const executionUnit = { query: "elaborateBody", key: body.body };
-  let classReceiver: TirBody["classReceiver"];
+  let classReceiver: TirDeclaredReceiver | undefined;
+  let literalReceiver: TirLiteralReceiver | undefined;
   let constructorClass: Extract<HirNode, { readonly kind: "ClassDeclaration" }> | null = null;
   const lexicalClass = scope.selfOwners.at(-1);
   if (lexicalClass !== undefined) {
@@ -414,6 +415,26 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
         failure("compiler defect", "the actual receiver type was not retained", rootOrigin)) };
     }
+  }
+  if (classReceiver === undefined && root.kind === "Block") {
+    const receiver = deps.objectLiteralOfMethod(body, (literal, method, owner): TirLiteralReceiver
+      | { readonly kind: "refused"; readonly stop: TypePublicationStop } => {
+      const paid = admitTypePublicationStep(deps.typeWork, 8 + owner.length, 2);
+      if (paid !== null) return { kind: "refused", stop: paid };
+      const selected = method.tsonic;
+      if (selected.definition !== body.owner || selected.body !== body.body)
+        return callerDefect("a literal receiver must belong to its actual checked method body", rootOrigin);
+      const payload = literal.tsonic;
+      const context = payload.role === "value" ? payload.value.views.contextual : null;
+      const contract = selected.objectMember;
+      const member = contract?.kind === "available" && contract.value.length === 1 ? contract.value[0] : undefined;
+      if (context?.kind !== "available" || context.value === null || member?.kind !== "declared"
+        || deps.signatureOf(typing.signature).receiver !== null)
+        return notElaboratedYet("a literal method without its selected contextual receiver", rootOrigin);
+      return { role: "object-method", literal: { body: owner, node: literal.id }, member: member.declaration, storage: context.value } satisfies TirLiteralReceiver;
+    });
+    if (receiver !== null && "kind" in receiver) return refuseTypeConstruction(deps.typeWork, receiver.stop, rootOrigin, executionUnit);
+    literalReceiver = receiver ?? undefined;
   }
   const moduleStatements = root.kind === "SourceFile" ? root.statements.nodes : null;
   if (moduleStatements !== null && (input.initializers.length !== 0 || body.params.length !== 0
@@ -619,17 +640,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (node?.kind === "ObjectLiteralExpression") {
         if (operation.kind !== "object-construction" || decision.operation.execution.kind !== "object-initialization")
           return callerDefect("an object literal requires its selected allocation and initialization", origin);
-        if (operation.fields.length !== node.properties.nodes.length)
-          return notElaboratedYet("object construction with members other than selected initializers", origin);
         if (operands.length !== operation.fields.length || constraint.parts.length !== operation.fields.length)
           return callerDefect("an object literal requires one destination for each initializer", origin);
-        for (let index = 0; index < operands.length; index++) {
+        let fieldIndex = 0;
+        for (const property of node.properties.nodes) {
+          if (property.kind === "MethodDeclaration") continue;
           const paid = admitTypePublicationStep(deps.typeWork, 4, 1);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
-          const source = constraint.parts[index];
-          const field = operation.fields[index];
-          const property = node.properties.nodes[index];
-          const destination = operands[index];
+          const source = constraint.parts[fieldIndex];
+          const field = operation.fields[fieldIndex];
+          const destination = operands[fieldIndex++];
           if (property?.kind === "SpreadAssignment") {
             if (source?.kind !== "property-spread" || field?.kind !== "spread" || field.source.body !== body.body
               || field.source.node !== property.id || source.occurrence.node !== property.id || source.occurrence.body !== body.body
@@ -647,6 +667,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             return callerDefect("an object field needs its actual initializer conversion", property.origin);
           flows[slot] = { embedding: field.embedding, source: finalType(source.type, property.origin), destination, role: "initialization" };
         }
+        if (fieldIndex !== operands.length) return callerDefect("an object construction retains its complete data initializer sequence", origin);
         operations[position] = { decision: decision.operation, permissionScope: null };
         continue;
       }
@@ -2138,9 +2159,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               return notElaboratedYet("an allocated callable without its actual closed native body", node.origin);
             const signature = deps.signatureOf(child.signature);
             const bound = decision.binding === "receiver";
-            if (bound && (classReceiver === undefined || child.classReceiver?.role !== "bound-closure"
-              || child.classReceiver.declaration.owner !== classReceiver.declaration.owner)
-              || !bound && child.classReceiver !== undefined)
+            if (bound && (classReceiver === undefined || child.receiver?.role !== "bound-closure"
+              || child.receiver.declaration.owner !== classReceiver.declaration.owner)
+              || !bound && child.receiver !== undefined)
               return notElaboratedYet("a callable with a different native receiver environment", node.origin);
             const kept = admitTypePublicationStep(deps.typeWork, bound ? 2 : 1, 6);
             if (kept !== null) return refuseTypeConstruction(deps.typeWork, kept, node.origin, executionUnit);
@@ -2953,6 +2974,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (!building) {
           for (let index = properties.length - 1; index >= 0; index--) {
             const field = properties[index];
+            if (field?.kind === "MethodDeclaration") continue;
             if (field?.kind === "SpreadAssignment") { visit(field.expression); continue; }
             if (field?.kind === "ShorthandPropertyAssignment" && field.name.kind === "Identifier") { visit(field.name); continue; }
             if (field?.kind !== "PropertyAssignment") return notElaboratedYet("an object member without a selected initializer", node.origin);
@@ -2962,11 +2984,29 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         }
         const retained = admitTypePublicationStep(deps.typeWork, 2 + properties.length * 3, 3 + properties.length * 2);
         if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, node.origin, executionUnit);
-        const fields = properties.map((field, index) => {
+        const fields: Extract<Expression<TypedPhase>, { readonly kind: "ObjectLiteralExpression" }>["properties"]["nodes"][number][] = [];
+        let fieldIndex = 0;
+        for (const field of properties) {
+          if (field.kind === "MethodDeclaration") {
+            if (field.name.kind === "ComputedPropertyName" || field.tsonic.body === null)
+              return notElaboratedYet("a literal method without its selected body and static name", field.origin);
+            const child = children.get(field.tsonic.body);
+            const receiver = child?.receiver;
+            if (child === undefined || receiver?.role !== "object-method" || receiver.literal.body !== body.body
+              || receiver.literal.node !== node.id || receiver.storage !== construction.decision.result)
+              return callerDefect("a literal method retains the selected allocating occurrence and storage", field.origin);
+            const result = readyMemberCallable(deps, field, child, typedPropertyName(field.name));
+            if (result.kind === "refused") return result;
+            if (result.value.kind !== "MethodDeclaration") return callerDefect("a literal method retains its actual typed role", field.origin);
+            fields.push(result.value);
+            continue;
+          }
+          const index = fieldIndex++;
           if (field.kind === "SpreadAssignment") {
             if (operandType(field.expression) !== construction.decision.operands[index])
               return callerDefect("a spread must evaluate its selected source object", field.origin);
-            return { ...header(field), kind: field.kind, expression: expressionOf(field.expression), tsonic: null };
+            fields.push({ ...header(field), kind: field.kind, expression: expressionOf(field.expression), tsonic: null });
+            continue;
           }
           if ((field.kind !== "PropertyAssignment" && field.kind !== "ShorthandPropertyAssignment") || field.modifiers !== null || field.type !== null || field.postfixToken !== null)
             return notElaboratedYet("an object field other than an initialized data property", field.origin);
@@ -2975,8 +3015,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             if (name.kind !== "Identifier" || field.equalsToken !== null || field.objectAssignmentInitializer !== null
               || operandType(field.name) !== construction.decision.operands[index])
               return callerDefect("a shorthand initializer requires its selected identifier value", field.origin);
-            return { ...header(field), kind: field.kind, name, modifiers: null, type: null, postfixToken: null,
-              equalsToken: null, objectAssignmentInitializer: null, tsonic: null };
+            fields.push({ ...header(field), kind: field.kind, name, modifiers: null, type: null, postfixToken: null,
+              equalsToken: null, objectAssignmentInitializer: null, tsonic: null });
+            continue;
           }
           const name = field.name;
           if ((name.kind !== "Identifier" && name.kind !== "StringLiteral" && name.kind !== "NumericLiteral")
@@ -2988,9 +3029,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const propertyName: PropertyName<TypedPhase> = name.kind === "Identifier"
             ? { ...header(name), kind: name.kind, text: name.text, tsonic }
             : { ...header(name), kind: name.kind, text: name.text, tokenFlags: name.tokenFlags, tsonic };
-          return { ...header(field), kind: field.kind, name: propertyName, modifiers: null, type: null, postfixToken: null,
-            initializer: expressionOf(field.initializer), tsonic: null };
-        });
+          fields.push({ ...header(field), kind: field.kind, name: propertyName, modifiers: null, type: null, postfixToken: null,
+            initializer: expressionOf(field.initializer), tsonic: null });
+        }
         read.operations.add(position);
         expressions[position] = { ...header(node), kind: node.kind, multiLine: node.multiLine,
           properties: { loc: node.properties.loc, nodes: fields }, tsonic: { role: "value",
@@ -3043,6 +3084,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
         const read = node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
         if (read?.kind !== "available") return callerDefect("a receiver occurrence requires its actual checked type", node.origin);
+        if (literalReceiver !== undefined && read.value === literalReceiver.storage) {
+          expressions[position] = { ...header(node), kind: "ThisKeyword",
+            tsonic: { role: "receiver", owner: body.owner, ...valueOf(position, read.value, node.origin) } };
+          return;
+        }
         const selected = readType(deps.types, read.value);
         if (selected.kind !== "self") return notElaboratedYet("a receiver outside a polymorphic instance scope", node.origin);
         const owner = admitTypePublicationStep(deps.typeWork, scope.selfOwners.length);
@@ -3182,7 +3228,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       body: body.body, owner: body.owner, bindings: instance.bindings,
       lexicalBindings,
       dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
-      ...(classReceiver === undefined ? {} : { classReceiver }),
+      ...(classReceiver !== undefined ? { receiver: classReceiver } : literalReceiver === undefined ? {} : { receiver: literalReceiver }),
       params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
       asynchronous: body.suspension !== null && body.suspension.kind !== "generator",
       reachesEnd: body.reachesEnd, generator: body.suspension?.kind === "generator" || body.suspension?.kind === "async-generator" } };

@@ -289,8 +289,8 @@ export function inheritedMemberSlot(source: SourceBarrier, sources: CheckedSourc
   unit: UnitRequest, heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
   invalid: (message: string) => never): DataflowResult<AuthoredMemberSlot | null> {
   const missing: DataflowResult<null> = { kind: "complete", value: null };
-  const receiver = body.classReceiver;
-  if (receiver === undefined) return missing;
+  const receiver = body.receiver;
+  if (receiver === undefined || receiver.role === "object-method") return missing;
   const admit: Admit = (work = 1, records = 0) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records));
   const start = admit(2 + body.owner.length + classOwner.length);
   if (start !== null) return start;

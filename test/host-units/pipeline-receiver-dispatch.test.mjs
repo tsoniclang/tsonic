@@ -132,7 +132,7 @@ test("a re-exported class selects its own declaration bodies, not executions or 
   assert.equal(fixture.ids.decodeDefId(entry.definitions[0]).value.module, library);
   const declarations = modules.flatMap(chapter => chapter.bodies.filter(row => row.kind === "declaration"));
   assert.equal(declarations.length, 1);
-  assert.equal(declarations[0].tir.classReceiver.declaration.owner, entry.definitions[0]);
+  assert.equal(declarations[0].tir.receiver.declaration.owner, entry.definitions[0]);
   assert.equal(index.initialization.entries.some(row => row.instance.body === declarations[0].instance.body), false);
   assert.throws(() => run({ ...files, "main.ts": files["main.ts"].replace("export { Cell as PublicCell", "export type { Cell as PublicCell") }),
     /type-only export cannot expose a runtime entry/u);
@@ -193,7 +193,7 @@ test("open local initializer code retains its declaring method, receiver and cap
     const initializer = method.body.statements.nodes[0].declarationList.declarations.nodes[0].tsonic.initializer;
     const local = open.get(initializer);
     const enclosing = open.get(method.tsonic.body);
-    assert.deepEqual(local.classReceiver, { ...enclosing.classReceiver, role: "local-initializer", member: method.tsonic.definition });
+    assert.deepEqual(local.receiver, { ...enclosing.receiver, role: "local-initializer", member: method.tsonic.definition });
     assert.deepEqual(local.bindings, enclosing.bindings);
     assert.equal(local.captures.length, position === 0 ? 1 : 0);
     assert.equal(typed.value.required.operationsByBody.has(initializer), false);
@@ -237,14 +237,14 @@ test("omitted formals, instance initializers and virtual self calls keep declara
     assert.ok(body);
     assert.deepEqual(typed.value.declarationCodeOf(body).provided, provided);
     assert.equal(typed.value.required.operationsByBody.has(id), false);
-    assert.equal(body.classReceiver.declaration.owner, klass.tsonic.definition);
+    assert.equal(body.receiver.declaration.owner, klass.tsonic.definition);
     const mir = analyzed.value.mir.get(instanceKey({ body: id, bindings: body.bindings }));
     assert.deepEqual(mir.entries.map(entry => entry.provided).sort((left, right) => right-left), provided);
     if (id === read.tsonic.body) {
       const calls = mir.blocks.map(block => block.terminator).filter(transfer => transfer.kind === "call");
       assert.equal(calls.length, 1);
       assert.equal(calls[0].callee.kind, "virtual");
-      assert.equal(calls[0].callee.slot.carrier, body.classReceiver.storage);
+      assert.equal(calls[0].callee.slot.carrier, body.receiver.storage);
       assert.equal(calls[0].callee.slot.decision.advertised.declaration, helper.tsonic.definition);
     }
   }

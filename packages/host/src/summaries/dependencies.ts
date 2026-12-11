@@ -235,7 +235,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return null;
   };
   let selectedTarget = false;
-  const visit = (node: TirNode, accountedTarget: boolean): DataflowStop | null => {
+  const visit = (node: TirNode, accountedTarget: boolean, literalMember: boolean): DataflowStop | null => {
     const at: NodeRef = { body: input.tir.body, node: node.id };
     switch (node.kind) {
       case "Identifier": case "PrivateIdentifier": case "QualifiedName": {
@@ -330,6 +330,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         return null;
       }
       case "Decorator": return application(at, selected(node.tsonic.application), "call", null);
+      case "MethodDeclaration": {
+        if (!literalMember) return null;
+        const ready = deps.literalMethodAt(at, node);
+        return ready.kind !== "complete" ? ready : ready.value === null ? null : add(at, "formation", ready.value);
+      }
       case "ArrowFunction": case "FunctionExpression": {
         const closure = node.tsonic.closure;
         if (closure.kind === "allocated-reference") {
@@ -497,9 +502,10 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       throw new TypeError("Execution headers retain every reached formal input.");
   }
   const stack: { readonly children: Iterator<TirChapterSyntaxSlot>; readonly callable: boolean; readonly placed: boolean;
-    readonly target: boolean; readonly targetField: string }[] = [];
+    readonly target: boolean; readonly targetField: string; readonly literal: boolean }[] = [];
   let subject: TirTypedSyntax | null = tirBodySyntaxOf(input.tir.root);
   let accountedTarget = false;
+  let literalMember = false;
   while (subject !== null || stack.length !== 0) {
     if (subject !== null) {
       const admission = chargeWork(account, 1);
@@ -512,13 +518,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       }
       const growth = chargeResultEntries(account, 4);
       if (growth !== null) return growth;
-      const stop = node === null ? null : visit(node, accountedTarget);
+      const stop = node === null ? null : visit(node, accountedTarget, literalMember);
       if (stop !== null) return stop;
       const placed = subject.kind === "formal" || (node?.kind === "VariableDeclaration" || node?.kind === "PropertyDeclaration" || node?.kind === "BindingElement")
         && "initializer" in node.tsonic && node.tsonic.initializer !== null;
       stack.push({ children: chapterSyntaxSlots(subject)[Symbol.iterator](),
         callable: node !== null && (node.kind === "ClassStaticBlockDeclaration" || callableSyntax(node)),
         placed, target: node !== null && isCalleeWrapper<TypedPhase>(node) ? accountedTarget : selectedTarget,
+        literal: node?.kind === "ObjectLiteralExpression",
         targetField: node?.kind === "TaggedTemplateExpression" ? "tag" : "expression" });
       subject = null;
     }
@@ -534,6 +541,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       const next = readChapterSyntaxSlot(child.value);
       if (next === null || next.kind === "checked" || next.kind === "ready-callable") continue;
       accountedTarget = field === frame.targetField && frame.target;
+      literalMember = frame.literal && field === "properties";
       subject = next;
     }
   }

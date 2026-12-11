@@ -211,10 +211,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     } else if (localOwnershipOfMir(local.mode) !== "body")
       return bodyFrontier("BodyAnalysis requires the actual caller-cell binding of this external storage mode.");
     let kind: ReturnType<typeof valueKind>;
-    if (local.role.kind === "receiver" && tir.classReceiver !== undefined) {
+    if (local.role.kind === "receiver" && tir.receiver !== undefined) {
       const admit = chargeWork(account, 1);
       if (admit !== null) return admit;
-      if (local.storage !== tir.classReceiver.storage || local.mode !== "by-value" || local.source !== null)
+      if (local.storage !== tir.receiver.storage || local.mode !== "by-value" || local.source !== null)
         return bodyFrontier("An incoming class receiver retains its actual reference storage, not an authored local.");
       referenceReceiver = true;
       receiverLocal = local.id;
@@ -517,7 +517,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const signature = deps.signatureOf(tir.signature);
   const signatureStop = accountFailure(account);
   if (signatureStop !== null) return signatureStop;
-  const hasReceiver = tir.classReceiver !== undefined || signature.receiver !== null;
+  const hasReceiver = tir.receiver !== undefined || signature.receiver !== null;
   const fixed = fixedFormalCount(signature);
   const rest = fixed === signature.parameters.length ? null : fixed;
   if (rest !== null) {
@@ -1116,7 +1116,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
-  const incomingReceiver = tir.classReceiver !== undefined
+  const incomingReceiver = tir.receiver !== undefined
     && (projections !== null || hasHeldCalls || hasFieldPlacements || hasIncomingFieldCalls) ? receiverLocal : null;
   const incomingFormals = hasFieldFormals && (projections?.needsReferenceEffects === true || capturesFields) ? referenceFormals : null;
   const incomingCaptures = projections?.needsReferenceEffects === true || capturesFields ? referenceCaptures : null;

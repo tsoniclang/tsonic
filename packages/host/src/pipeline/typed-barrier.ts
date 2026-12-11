@@ -308,7 +308,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return readType(source.types, placed.signature.result).kind !== "error" ? placed.signature.result : null;
   };
   const elaboration = { cuts, types: source.types, typeWork: source.typeWork, rules: inference.rules, nodeOf: sources.nodeOf,
-    bodyOf: (body: BodyId) => sources.bodies.get(body) ?? null, itemOf,
+    bodyOf: (body: BodyId) => sources.bodies.get(body) ?? null, itemOf, objectLiteralOfMethod: sources.objectLiteralOfMethod,
     memberSelectionOf: ({ body, node }: NodeRef) => {
       const ready = groupOf.get(body)?.result;
       return ready === undefined || "kind" in ready ? null : ready.memberInventories.get(body)?.get(node) ?? null;

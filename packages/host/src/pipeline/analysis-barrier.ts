@@ -144,7 +144,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       if (growth !== null) return growth;
       included.add(child);
       internal.push({ instance, signature: selected.signature, captures: selected.captures, asynchronous: selected.asynchronous,
-        ...(selected.classReceiver === undefined ? {} : { classReceiver: selected.classReceiver }) });
+        ...(selected.receiver === undefined ? {} : { receiver: selected.receiver }) });
       return null;
     };
     for (const child of body.nestedBodies) {

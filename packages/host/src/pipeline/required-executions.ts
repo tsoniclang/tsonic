@@ -515,8 +515,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       continue;
     }
     const body = required.value;
-    if (body.classReceiver !== undefined) {
-      const receiver = body.classReceiver;
+    if (body.receiver !== undefined && body.receiver.role !== "object-method") {
+      const receiver = body.receiver;
       const lookup = chargeWork(account, 2 + receiver.declaration.owner.length);
       if (lookup !== null) return analysisStop(lookup, unit);
       const klass = sources.nodeOf({ kind: "item", value: receiver.declaration });
@@ -683,8 +683,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           const carrier = readType(source.types, applied.carrier);
           if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory?.receiver !== applied.carrier) return null;
           if (applied.kind === "lexical-base") {
-            const lexical = body.classReceiver;
-            if (access.expression.kind !== "SuperKeyword" || lexical === undefined || carrier.kind !== "declared" || carrier.facet !== "instance") return null;
+            const lexical = body.receiver;
+            if (access.expression.kind !== "SuperKeyword" || lexical === undefined || lexical.role === "object-method"
+              || carrier.kind !== "declared" || carrier.facet !== "instance") return null;
             baseReceiver = operation.execution.environment?.receiver ?? null;
             if (baseReceiver === null) {
               const paid = chargeWork(account, 3 + lexical.declaration.owner.length);
@@ -931,6 +932,29 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       return ready;
     };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt, allocatedClass: classEntries.allocated,
+      literalMethodAt: (at, method) => {
+        const open = chargeWork(account, 1 + at.body.length);
+        if (open !== null) return open;
+        const original = sources.nodeOf({ kind: "body", value: at });
+        if (original?.kind !== "MethodDeclaration" || original.tsonic.definition !== method.tsonic.definition)
+          return fail("A selected method has its actual qualified checked declaration.");
+        if (original.tsonic.objectMember === undefined) return { kind: "complete", value: null };
+        const child = method.tsonic.template?.body;
+        if (child === undefined || child !== original.tsonic.body || original.parent === null)
+          return fail("A constructed method retains its own selected body and literal.");
+        const bindings = operation.execution.instance.bindings;
+        const paid = chargeWork(account, 2 + child.length) ?? admitArtifactIdentity(bindings, account) ?? chargeResultEntries(account, 4);
+        if (paid !== null) return paid;
+        const instance = { body: child, bindings };
+        const ready = dispatchQueries.readyBodyOf(instance);
+        if (ready?.receiver?.role !== "object-method" || ready.receiver.literal.body !== at.body
+          || ready.receiver.literal.node !== original.parent || ready.owner !== original.tsonic.definition)
+          return fail("A constructed method cannot borrow a peer implementation.");
+        const signature = readSignature(source.types, ready.signature);
+        const arity = chargeWork(account, 1 + signature.parameters.length);
+        if (arity !== null) return arity;
+        return { kind: "complete", value: { kind: "body", execution: { instance, provided: fixedFormalCount(signature) } } };
+      },
       signatureOf: signature => readSignature(source.types, signature),
       capturesOf: bodyId => sources.bodies.get(bodyId)?.captures ?? null,
       calleeAt: (at, callee, call) => selectCallee(at, callee, "occurrence", call), accessorAt, initializerAt,

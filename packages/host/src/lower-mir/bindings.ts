@@ -556,11 +556,11 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
       return callerDefect("a placed static block requires void completion without a destination", node.origin);
   } else if (signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== storage)
     return callerDefect("an initializer signature differs from its selected destination", node.origin);
-  const receiver = input.classReceiver;
+  const receiver = input.receiver;
   let receiverPlace = null;
   if (receiver !== undefined) {
-    const physical = lowering.body.classReceiver;
-    if (lowering.receiver === null || physical?.storage !== receiver.storage
+    const physical = lowering.body.receiver;
+    if (lowering.receiver === null || physical?.storage !== receiver.storage || physical.role === "object-method" || receiver.role === "object-method"
       || physical.declaration.owner !== receiver.declaration.owner || physical.declaration.node !== receiver.declaration.node)
       return callerDefect("a placed initializer uses its actual enclosing class receiver", node.origin);
     receiverPlace = placeOfLocal(lowering.state, lowering.receiver);

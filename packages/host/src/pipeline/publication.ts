@@ -112,7 +112,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         }
         const declaration = typed.declarationCodeOf(tir);
         const inheritedMember = declaration !== null ? declaration.inheritedMember
-          : tir.classReceiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
+          : tir.receiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
         published.push({ kind: declaration === null ? "selected" : "declaration",
           instance, tir, mir, layoutValues, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
       }

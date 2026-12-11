@@ -10,7 +10,7 @@ import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchS
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
 import type { BindingScope, BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
-import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
+import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, nativeSignatureAbiFlow, prepareClassBindings, projectBindingValues, readSignature, readType, viewTypes } from "../ir-types/index.js";
 import { memberImplementation, methodBindings } from "./class-member-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
@@ -172,6 +172,57 @@ type VirtualDispatch = SlotDispatch & {
   readonly authored: HirApplication;
   readonly decision: ApplicationDecision;
 };
+
+function literalDispatch(deps: DispatchDeps, body: TirBody, receiver: Extract<Expression<CheckedPhase>, { kind: "Identifier" }>,
+  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, endpoint: HirCallableEndpoint,
+  signature: Signature, crossed: () => never): DataflowResult<ReachedDispatch | null> {
+  const { account, sources, source, queries } = deps;
+  return localDispatchValue(sources, account, queries.readyBodyOf, body, receiver, typedReceiver, "literal", null, crossed,
+    (_body, original, typed, _view, initializer) => {
+      if (original.kind !== "ObjectLiteralExpression" || typed.kind !== "ObjectLiteralExpression") return { kind: "complete", value: null };
+      const open = chargeWork(account, 3);
+      if (open !== null) return open;
+      const payload = typed.tsonic;
+      if (payload.role !== "value" || payload.construction.kind !== "decided") return { kind: "complete", value: null };
+      const type = payload.construction.decision.decision.result;
+      const properties = original.properties.nodes;
+      for (let position = 0; position < properties.length; ++position) {
+        const row = chargeWork(account, 1);
+        if (row !== null) return row;
+        const property = properties[position];
+        if (property?.kind !== "MethodDeclaration") continue;
+        const method = property.tsonic;
+        const child = method.body;
+        const checked = method.objectMember;
+        if (child === null) continue;
+        if (checked?.kind !== "available") continue;
+        const contracts = checked.value;
+        for (let ordinal = 0; ordinal < contracts.length; ++ordinal) {
+          const admission = chargeWork(account, 1);
+          if (admission !== null) return admission;
+          const contract = contracts[ordinal];
+          if (contract?.kind !== "declared") continue;
+          const key = chargeWork(account, contract.declaration.length + endpoint.declaration.length);
+          if (key !== null) return key;
+          if (contract.declaration !== endpoint.declaration) continue;
+          const setup = chargeWork(account, 4 + child.length + initializer.body.length)
+            ?? admitArtifactIdentity(initializer.bindings, account) ?? chargeResultEntries(account, 2);
+          if (setup !== null) return setup;
+          const instance = { body: child, bindings: initializer.bindings };
+          const implementation = queries.readyBodyOf(instance);
+          const selected = implementation?.receiver;
+          if (implementation === null || implementation.owner !== method.definition || selected?.role !== "object-method"
+            || selected.literal.body !== initializer.body || selected.literal.node !== original.id
+            || selected.member !== endpoint.declaration || selected.storage !== type) return crossed();
+          const placed = readSignature(source.types, implementation.signature);
+          const fits = nativeSignatureAbiFlow(viewTypes(source.types), placed, signature, work => chargeWork(account, work));
+          return fits === true ? { kind: "complete", value: { instance, signature: placed } }
+            : fits === false ? { kind: "complete", value: null } : fits;
+        }
+      }
+      return { kind: "complete", value: null };
+    });
+}
 
 const sameEndpoint = (left: HirCallableEndpoint, right: HirCallableEndpoint): boolean =>
   left.role === right.role && left.signature === right.signature && left.declaration === right.declaration && left.body === right.body;
@@ -568,6 +619,17 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       if (lookup !== null) return lookup;
       const incoming = body.locals[typedLocal.local.local];
       const slot = inventory.members[memberIndex];
+      if (incoming?.role === "binding") {
+        if (slot === undefined) return crossed();
+        const open = openMemberSlot(account, slot, endpoint, "method", crossed, unproved);
+        if (open !== null) return open;
+        const selected = literalDispatch(deps, body, receiver, typedReceiver, endpoint, signature, crossed);
+        if (selected.kind !== "complete") return selected;
+        if (selected.value !== null) {
+          const keep = chargeResultEntries(account, 1);
+          return keep ?? { kind: "complete", value: { ...selected.value, authored, decision } };
+        }
+      }
       if (incoming?.role !== "parameter" || incoming.storage !== carrier || methodSource === null
         || slot?.kind !== "method" || slot.optional) return unproved();
       const candidateRead = read(4 + owner.length);
@@ -883,7 +945,7 @@ function reachedView<Open extends LocalRef = never>(source: SourceBarrier, sourc
 
 export function localDispatchValue<Value>(sources: CheckedSourceViews, account: DataflowAccount,
   readyBodyOf: DispatchQueries["readyBodyOf"], body: TirBody, receiver: Extract<Expression<CheckedPhase>, { kind: "Identifier" }>,
-  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, family: "class" | "code",
+  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, family: "class" | "code" | "literal",
   formalOf: ((local: LocalRef, view: TyId) => DataflowResult<Value | null>) | null, crossed: () => never,
   finish: (body: TirBody, original: Expression<CheckedPhase>, value: Expression<TypedPhase>, view: TyId | null,
     initializer: TirBody, declaration: NodeId) =>
@@ -943,6 +1005,7 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
     const initializer = declared.tsonic.initializer;
     const root = declared.initializer;
     if (initializer === null || root === null || root.kind !== "Identifier" && (family === "class" ? root.kind !== "NewExpression"
+      : family === "literal" ? root.kind !== "ObjectLiteralExpression"
       : root.kind !== "ArrowFunction" && root.kind !== "FunctionExpression" && root.kind !== "CallExpression")) return { kind: "complete", value: null };
     const rootWork = read(3 + initializer.length) ?? admitArtifactIdentity(body.bindings, account);
     if (rootWork !== null) return rootWork;
@@ -950,7 +1013,7 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
     const typed = readyBodyOf({ body: initializer, bindings: body.bindings });
     if (checked?.root !== root || typed === null || typed.root.id !== root.id) return { kind: "complete", value: null };
     const value = typed.root;
-    if (value.kind !== "NewExpression" && value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression" && value.kind !== "CallExpression"
+    if (value.kind !== "ObjectLiteralExpression" && value.kind !== "NewExpression" && value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression" && value.kind !== "CallExpression"
       && (value.kind !== "Identifier" || value.tsonic.role !== "value")) return { kind: "complete", value: null };
     if (value.kind !== root.kind) return crossed();
     const inspect = read(3);
@@ -963,7 +1026,7 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
       const applied = phase.conversion.kind === "convert" && phase.conversion.role === "initialization"
         ? phase.conversion.operation.decision : null;
       if (applied?.operation.kind !== "conversion" || applied.operation.embedding.kind !== "conversion"
-        || applied.operation.embedding.conversion !== (family === "class" ? "nominal-reference-view" : "callable") || applied.operation.from !== phase.type
+        || applied.operation.embedding.conversion !== (family === "code" ? "callable" : "nominal-reference-view") || applied.operation.from !== phase.type
         || applied.operation.to !== local.storage || applied.execution.kind !== "pure") return { kind: "complete", value: null };
       view ??= local.storage;
     } else if (phase.type !== local.storage) return { kind: "complete", value: null };
@@ -1023,9 +1086,10 @@ export function withClassDispatchReceiver<Value, Open extends LocalRef = never>(
   if (receiver.kind === "ThisKeyword" && typedReceiver.kind === "ThisKeyword") {
     const receiverRead = read(3);
     if (receiverRead !== null) return receiverRead;
-    const lexical = body.classReceiver;
+    const lexical = body.receiver;
     const checkedValue = receiver.tsonic;
     const typedValue = typedReceiver.tsonic;
+    if (lexical?.role === "object-method") return unproved();
     if (lexical === undefined || checkedValue.role !== "value" || typedValue.role !== "receiver"
       || checkedValue.value.views.read.kind !== "available") return crossed();
     const owner = lexical.declaration.owner;

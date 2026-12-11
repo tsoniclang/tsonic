@@ -553,7 +553,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const { tsonic: formal, name } = node;
       if (formal.receiverField === undefined || name.kind !== "Identifier"
         || field.node !== node.id || field.owner !== formal.declaration || formal.storage !== place.storage
-        || holder?.role.kind !== "receiver" || tir.classReceiver?.storage !== parent?.storage || tir.bindings.kind !== "instantiated")
+        || holder?.role.kind !== "receiver" || tir.receiver?.storage !== parent?.storage || tir.bindings.kind !== "instantiated")
         return bodyFrontier("A parameter field store retains its actual formal and selected physical constructor receiver.");
       let value = fieldHolding(valueKind(deps, place.storage));
       const stop = accountFailure(account);
@@ -739,7 +739,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const paid = chargeWork(account, 3);
       if (paid !== null) return paid;
       if (member === null || receiver?.kind !== "ThisKeyword" || !("role" in receiver.tsonic) || receiver.tsonic.role !== "receiver"
-        || holder.mode !== "by-value" || holder.source !== null || holder.storage !== tir.classReceiver?.storage
+        || holder.mode !== "by-value" || holder.source !== null || holder.storage !== tir.receiver?.storage
         || holder.storage !== receiver.tsonic.type)
         return bodyFrontier("A lexical field place requires its actual class receiver.");
       const retained = chargeResultEntries(account, 3);

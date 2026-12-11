@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, ClassDescriptionOf, NominalDefinition, ReceiverAccess, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedClassQualifier, CheckedLayoutAlias, CheckedOptionalPropertyStorageOf, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassQualifier, CheckedLayoutAlias, CheckedObjectLiteralOfMethod, CheckedOptionalPropertyStorageOf, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ConstraintSet, FlowRole, NarrowedRefinement, OverloadResultInput, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
 import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirBoundReceiver, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
@@ -18,6 +18,7 @@ export interface ElaborateDeps<State> extends HirBindingViews {
   readonly memberSelectionOf: (reference: NodeRef) => ReadyMemberSelection | null;
   readonly bodyOf: (body: BodyId) => HirBody | null;
   readonly itemOf: (definition: DefId) => HirNode;
+  readonly objectLiteralOfMethod: CheckedObjectLiteralOfMethod;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;

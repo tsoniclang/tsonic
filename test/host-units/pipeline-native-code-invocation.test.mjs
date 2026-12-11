@@ -236,7 +236,7 @@ test("a returned arrow reads the selected generic receiver field in each actual 
     const program = analyzeHostProgram(input);
     assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
     const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
-    const closures = chapter.bodies.filter(row => row.kind === "selected" && row.tir.classReceiver?.role === "bound-closure");
+    const closures = chapter.bodies.filter(row => row.kind === "selected" && row.tir.receiver?.role === "bound-closure");
     assert.equal(closures.length, 2);
     assert.equal(closures[0].instance.body, closures[1].instance.body);
     assert.notEqual(closures[0].mir.result, closures[1].mir.result);

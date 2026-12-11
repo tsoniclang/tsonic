@@ -127,8 +127,8 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
       if (reserve !== null) return reserve;
       const template = requireBody({ body, bindings: parametric });
       if (template.kind !== "ok") return template;
-      if (template.value.classReceiver === undefined) continue;
-      if (template.value.owner !== owner || template.value.classReceiver.declaration.owner !== klass.tsonic.definition)
+      if (template.value.receiver === undefined) continue;
+      if (template.value.owner !== owner || template.value.receiver.role === "object-method" || template.value.receiver.declaration.owner !== klass.tsonic.definition)
         return invalid("An open member belongs to its actual checked class declaration.");
       const operands = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
       if (operands !== null) return operands;
@@ -199,7 +199,7 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
         if (keep !== null) return keep;
         if (ready.value.owner !== declaration || ready.value.params.length !== 0)
           return invalid("A declaration initializer requires the argumentless body of its actual binding.");
-        if (local && (ready.value.classReceiver?.role !== "local-initializer" || ready.value.classReceiver.member !== owner))
+        if (local && (ready.value.receiver?.role !== "local-initializer" || ready.value.receiver.member !== owner))
           return invalid("A local initializer belongs to the lexical member that declares its binding.");
         declarations.set(ready.value, { provided: [0] });
         return null;

@@ -6336,7 +6336,7 @@ test("a constructor applies the optional primitive field write at both provided 
     export function supplied(flag:boolean):Cell {return new Cell(flag);}`, ["empty","supplied"]);
   const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
-  const constructor = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.classReceiver !== undefined);
+  const constructor = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.receiver !== undefined);
   const [formal] = constructor.tir.params;
   const rows = bodySummaries(summaries, constructor.instance);
   assert.deepEqual(rows.map(row => row.key.execution.provided).sort(), [0, 1]);

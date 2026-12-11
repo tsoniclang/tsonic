@@ -5212,6 +5212,8 @@ export interface HirBody {
 }
 
 export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
+export type CheckedObjectLiteralOfMethod = <Value>(body: HirBody,
+  accept: (literal: ObjectLiteralExpression<CheckedPhase>, method: MethodDeclaration<CheckedPhase>, owner: BodyId) => Value) => Value | null;
 export type CheckedLocalFreeClosureTemplateOf = (owner: HirNode, body: HirBody, scope: BindingScope) => boolean;
 export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
   number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";

@@ -39,6 +39,7 @@ function fixture(provided = 0, count = 1) {
     virtualAt: () => assert.fail("No virtual call in this body."), codeAt: () => assert.fail("No code call in this body."), accessorAt: () => assert.fail("No accessor in this body."),
     iteratorAt: () => assert.fail("No iterator in this body."),
     allocatedClass: () => assert.fail("No class allocation in this body."),
+    literalMethodAt: () => assert.fail("No literal method in this body."),
     operationEntriesAt: () => assert.fail("No selected operation in this body."),
     initializerAt: (at, initializer) => {
       const header = params.find(parameter => parameter.id === at.node);

@@ -862,6 +862,18 @@ export interface TirClassReceiver {
   readonly storage: TyId;
 }
 
+export type TirDeclaredReceiver = TirClassReceiver & ({ readonly role: "member" | "bound-closure" }
+  | { readonly role: "local-initializer"; readonly member: DefId });
+
+export interface TirLiteralReceiver {
+  readonly role: "object-method";
+  readonly literal: NodeRef;
+  readonly member: DefId;
+  readonly storage: TyId;
+}
+
+export type TirReceiver = TirDeclaredReceiver | TirLiteralReceiver;
+
 export interface TirBody {
   readonly body: BodyId;
   readonly owner: DefId;
@@ -872,8 +884,7 @@ export interface TirBody {
   readonly completion: TyId;
   readonly yielded: TyId | null;
   readonly sent: TyId | null;
-  readonly classReceiver?: TirClassReceiver & ({ readonly role: "member" | "bound-closure" }
-    | { readonly role: "local-initializer"; readonly member: DefId });
+  readonly receiver?: TirReceiver;
   readonly params: readonly TirFormal[];
   readonly locals: readonly TirLocal[];
   readonly root: TirBodyRoot;
