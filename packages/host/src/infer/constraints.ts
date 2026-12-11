@@ -1555,10 +1555,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         if (isNominalInstance(destination)) selected = operand;
         else if (destination.kind === "primitive"
           && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
-          const reached = checkedResultLiteralOf(node.expression, "value-result", () => admitTypePublicationStep(deps.typeWork));
+          const reached = checkedResultLiteralOf(node.expression, "assertion-value", () => admitTypePublicationStep(deps.typeWork));
           if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
           const literal = reached.value;
-          if (literal !== null) flow(walk, literal, typeAt(walk, literal), selected, "initialization", { kind: "body", value: refOf(walk, node.type) });
+          if (reached.site?.kind === "PrefixUnaryExpression") {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+            const type = typeAt(walk, reached.site);
+            if (typeof type !== "number" || readType(deps.types, type).kind !== "open")
+              return callerDefect(PORT, "a signed assertion requires its actual literal type variable");
+            const fit = retainDestinationLiteral(walk, reached.site, selected, type);
+            if (fit !== true) return fit;
+          } else if (literal !== null) flow(walk, literal, typeAt(walk, literal), selected, "initialization", { kind: "body", value: refOf(walk, node.type) });
           else {
             const paid = admitTypePublicationStep(deps.typeWork);
             if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);

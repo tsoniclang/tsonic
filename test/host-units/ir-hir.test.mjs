@@ -1764,6 +1764,44 @@ test("HIR assignment literal selection follows only the result of each authored 
   assert.equal(product.checkedResultLiteralOf(comma, "coalescing-fallback", () => null).value, null);
 });
 
+test("HIR assertion literal selection keeps the authored bigint sign and sequence result", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { accountFailure, chargeWork, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    "function before():void {} export function run():bigint { return (before(), (-2n)) as bigint; }");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const outer = module.tree.statements.nodes[1].body.statements.nodes[0].expression.expression;
+  const sequence = outer.expression;
+  const inner = sequence.right;
+  const sign = inner.expression;
+  const token = sign.operand;
+  assert.equal(token.text, "2n");
+  const reads = [];
+  const observedSign = { ...sign, get operand() { reads.push("token"); return token; } };
+  const observedInner = { ...inner, get expression() { reads.push("sign"); return observedSign; } };
+  const observedSequence = { ...sequence, get left() { assert.fail("only the value position is read"); },
+    get right() { reads.push("result"); return observedInner; } };
+  const observed = { ...outer, get expression() { reads.push("sequence"); return observedSequence; } };
+  for (let maximumWork = 0; maximumWork <= 5; maximumWork++) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const select = () => product.checkedResultLiteralOf(observed, "assertion-value", () => chargeWork(account, 1));
+    const result = select();
+    if (maximumWork === 5) assert.equal(result.kind === "complete" && result.site === observedSign && result.value === token, true);
+    else {
+      assert.equal(result.kind === "resource-stop" && result.stop === accountFailure(account), true);
+      assert.equal(select().stop === result.stop, true);
+    }
+    assert.deepEqual(reads, ["sequence", "result", "sign", "token"].slice(0, maximumWork));
+  }
+  assert.equal(product.checkedResultLiteralOf(outer, "value-result", () => null).value, null);
+  assert.equal(product.checkedResultLiteralOf({ ...sequence, right: token }, "assertion-value", () => null).value, null);
+});
+
 test("HIR coalescing fallback borrows only its actual transparent edges and one authored sign", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
