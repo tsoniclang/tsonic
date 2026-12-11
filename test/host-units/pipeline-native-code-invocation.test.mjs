@@ -422,13 +422,13 @@ test("the result of a bound field reader is the value written after formation", 
   }), [["parameter", 1, null]]);
 });
 
-test("a saved factory result invokes the closure it returned, not another return of the same ABI", async () => {
+test("placed and immediate factory results invoke their own closures, not another return of the same ABI", async () => {
   const fixture = await loadFrontFixture();
   const source = `
     function identity():(v:boolean)=>boolean {return (v:boolean):boolean=>v;}
     function invert():(v:boolean)=>boolean {return (v:boolean):boolean=>!v;}
     export function run(flag:boolean):boolean {
-      const left=identity(); const right=invert(); return left(flag) && right(false);
+      const left=identity(); return left(flag) && (invert())(false);
     }`;
   for (const law of ["native-value", "allocated-reference"]) {
     const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]), law);

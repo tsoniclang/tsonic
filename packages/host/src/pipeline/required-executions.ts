@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
+import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCoreCarrier, Identifier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedImmutableInitializerOf, checkedLocalFreeClosureTemplateOf,
   isCalleeWrapper, resolveAdmittedModuleBinding } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
@@ -102,6 +102,28 @@ function staticCodeFormation(source: SourceBarrier, sources: CheckedSourceViews,
     || (typed.kind !== "ArrowFunction" && typed.kind !== "FunctionExpression") || checked.id !== typed.id)
     return { kind: "complete", value: null };
   return codeFormation(source, sources, account, checked, typed, typed.tsonic.type, to, undefined);
+}
+
+function staticCodeReference(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  readyBodyOf: DispatchQueries["readyBodyOf"], original: Expression<CheckedPhase>, operand: Identifier<TypedPhase>, to: TyId):
+  DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
+  const name = operand.tsonic;
+  if (name.role !== "value" || name.resolution.kind !== "static") return { kind: "complete", value: null };
+  const declaration = name.resolution.declaration;
+  const read = chargeWork(account, 1 + declaration.owner.length);
+  if (read !== null) return read;
+  if (original.kind !== "Identifier" || original.id !== operand.id || original.tsonic.role !== "value")
+    return fail("A reached static callable retains its actual Checked occurrence.");
+  const reference = original.tsonic.resolution;
+  const binding = reference.kind !== "binding" ? reference
+    : resolveAdmittedModuleBinding<DataflowStop>(source, reference.occurrence, "value",
+      (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)));
+  if (binding.kind === "resource-stop") return binding.stop;
+  const selected = binding.kind === "complete" ? binding.value.target : { kind: "available", value: binding };
+  const definition = selected.kind === "available" && selected.value.kind === "declarations"
+    && selected.value.definitions.length === 1 ? selected.value.definitions[0] : undefined;
+  if (definition !== declaration.owner) return fail("A reached static callable retains its actual Checked value binding.");
+  return staticCodeFormation(source, sources, account, readyBodyOf, declaration, to);
 }
 
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
@@ -963,9 +985,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           other = other.expression;
           if (operand.id !== other.id) return fail("A reached native code call retains the same wrapped operand.");
         }
-        if (operand.kind !== "Identifier" || other.kind !== "Identifier" || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
-          return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
-        const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
         const invoke = (reached: ReachedCode): DataflowResult<BodyOperation> => {
           const decision = application.callee.decision;
           const signatures = chargeWork(account, 2);
@@ -981,20 +1000,72 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if ("kind" in provided) return provided;
           return reachedDispatch(at, "code", reached.instance, provided.count, child, reached.receiver ?? undefined, null);
         };
+        const queueReturn = (producer: CallExpression<TypedPhase>, view: TyId | null,
+          placement: { readonly initializer: TirBody; readonly declaration: NodeId } | null): DataflowResult<null> => {
+          const step = chargeWork(account, 4);
+          if (step !== null) return step;
+          const phase = producer.tsonic;
+          if (!("type" in phase)) return { kind: "complete", value: null };
+          const storage = view ?? phase.type;
+          const applied = "application" in phase ? phase.application : null;
+          if (applied?.kind !== "decided") return { kind: "complete", value: null };
+          const reason = "kind" in applied.decision ? applied.decision.kind === "virtual" ? "dispatch" : "code" : "call";
+          const keep = chargeResultEntries(account, returnedCode === null ? 5 : 4);
+          if (keep !== null) return keep;
+          const finish = (factory: BodyOperation): DataflowStop | null => {
+            const read = chargeWork(account, 3) ?? admitArtifactIdentity(factory.execution.instance.bindings, account);
+            if (read !== null) return read;
+            const typed = dispatchQueries.readyBodyOf(factory.execution.instance);
+            if (typed === null) return null;
+            const result = withReturnedExpression(account, sources, factory, typed.owner, "code", (original, statement) => {
+              const slots = chargeWork(account, 4);
+              if (slots !== null) return slots;
+              if (typed.root.kind !== "Block" || typed.root.statements.nodes.length !== 1) return { kind: "complete", value: null };
+              const last = typed.root.statements.nodes[0];
+              if (last?.kind !== "ReturnStatement" || last.id !== statement) return { kind: "complete", value: null };
+              let value = last.expression;
+              while (value?.kind === "ParenthesizedExpression") {
+                const paid = chargeWork(account, 1);
+                if (paid !== null) return paid;
+                value = value.expression;
+              }
+              if ((value?.kind !== "ArrowFunction" && value?.kind !== "FunctionExpression" && value?.kind !== "Identifier")
+                || value.id !== original.id || !("convertedType" in value.tsonic) || value.tsonic.convertedType !== typed.completion)
+                return { kind: "complete", value: null };
+              const formation = value.kind === "Identifier"
+                ? staticCodeReference(source, sources, account, dispatchQueries.readyBodyOf, original, value, storage)
+                : codeFormation(source, sources, account, original, value, value.tsonic.type, storage, factory.execution.environment);
+              if (formation.kind !== "complete") return formation;
+              return formation.value === null ? { kind: "complete", value: null } : invoke(formation.value.reached);
+            });
+            if (result.kind !== "complete") return result;
+            if (result.value === null) return null;
+            const stop = add(result.value) ?? chargeResultEntries(account, 2);
+            if (stop !== null) return stop;
+            dependencies.push({ dependent: operation.execution, at, reason: "code", target: result.value });
+            return null;
+          };
+          if (placement === null) {
+            (returnedCode ??= []).push({ kind: "inline", caller: operation, producer: producer.id, reason, invoke: finish });
+          } else {
+            const { initializer, declaration } = placement;
+            (returnedCode ??= []).push({ kind: "placed", caller: operation, declaration, producer: producer.id, reason, invoke: finish,
+              placed: placed => {
+                const read = chargeWork(account, 2) ?? admitArtifactIdentity(placed.execution.instance.bindings, account);
+                return read ?? { kind: "complete", value: placed.execution.provided === 0
+                  && dispatchQueries.readyBodyOf(placed.execution.instance) === initializer };
+              } });
+          }
+          return { kind: "complete", value: null };
+        };
+        if (operand.kind === "CallExpression" && other.kind === "CallExpression" && operand.id === other.id && code === null)
+          return queueReturn(operand, null, null);
+        if (operand.kind !== "Identifier" || other.kind !== "Identifier" || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
+          return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
+        const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
         if (local.kind === "static") {
-          const declaration = local.declaration;
-          const scope = chargeWork(account, 1 + declaration.owner.length);
-          if (scope !== null) return scope;
-          const binding = checkedLocal.kind !== "binding" ? checkedLocal
-            : resolveAdmittedModuleBinding<DataflowStop>(source, checkedLocal.occurrence, "value",
-              (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)));
-          if (binding.kind === "resource-stop") return binding.stop;
-          const selected = binding.kind === "complete" ? binding.value.target : { kind: "available", value: binding };
-          const definition = selected.kind === "available" && selected.value.kind === "declarations"
-            && selected.value.definitions.length === 1 ? selected.value.definitions[0] : undefined;
-          if (code !== null || definition !== declaration.owner)
-            return fail("A reached static callable retains its actual Checked value binding.");
-          const formation = staticCodeFormation(source, sources, account, dispatchQueries.readyBodyOf, declaration, operand.tsonic.type);
+          if (code !== null) return fail("A reached static callable cannot use a formal's code selection.");
+          const formation = staticCodeReference(source, sources, account, dispatchQueries.readyBodyOf, other, operand, operand.tsonic.type);
           if (formation.kind !== "complete") return formation;
           return formation.value === null ? { kind: "complete", value: null } : invoke(formation.value.reached);
         }
@@ -1004,55 +1075,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (code === null) {
           const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
             () => fail("A saved native code value requires its actual immutable local and initializer."), (owner, root, formed, view, initializer, declaration) => {
-              if (root.kind === "CallExpression" && formed.kind === "CallExpression" && owner === body) {
-                const step = chargeWork(account, 4);
-                if (step !== null) return step;
-                const phase = formed.tsonic;
-                if (!("type" in phase)) return { kind: "complete", value: null };
-                const storage = view ?? phase.type;
-                const applied = "application" in phase ? phase.application : null;
-                if (applied?.kind !== "decided") return { kind: "complete", value: null };
-                const reason = "kind" in applied.decision ? applied.decision.kind === "virtual" ? "dispatch" : "code" : "call";
-                const keep = chargeResultEntries(account, returnedCode === null ? 5 : 4);
-                if (keep !== null) return keep;
-                (returnedCode ??= []).push({ caller: operation, declaration, producer: formed.id, reason,
-                  placed: placement => {
-                    const read = chargeWork(account, 2) ?? admitArtifactIdentity(placement.execution.instance.bindings, account);
-                    return read ?? { kind: "complete", value: placement.execution.provided === 0
-                      && dispatchQueries.readyBodyOf(placement.execution.instance) === initializer };
-                  },
-                  invoke: factory => {
-                    const read = chargeWork(account, 3) ?? admitArtifactIdentity(factory.execution.instance.bindings, account);
-                    if (read !== null) return read;
-                    const typed = dispatchQueries.readyBodyOf(factory.execution.instance);
-                    if (typed === null) return null;
-                    const result = withReturnedExpression(account, sources, factory, typed.owner, "code", (original, statement) => {
-                      const slots = chargeWork(account, 4);
-                      if (slots !== null) return slots;
-                      if (typed.root.kind !== "Block" || typed.root.statements.nodes.length !== 1) return { kind: "complete", value: null };
-                      const last = typed.root.statements.nodes[0];
-                      if (last?.kind !== "ReturnStatement" || last.id !== statement) return { kind: "complete", value: null };
-                      let value = last.expression;
-                      while (value?.kind === "ParenthesizedExpression") {
-                        const paid = chargeWork(account, 1);
-                        if (paid !== null) return paid;
-                        value = value.expression;
-                      }
-                      if (value?.kind !== "ArrowFunction" && value?.kind !== "FunctionExpression" || value.id !== original.id
-                        || value.tsonic.convertedType !== typed.completion) return { kind: "complete", value: null };
-                      const code = codeFormation(source, sources, account, original, value, value.tsonic.type, storage, factory.execution.environment);
-                      if (code.kind !== "complete" || code.value === null) return code.kind === "complete" ? { kind: "complete", value: null } : code;
-                      return invoke(code.value.reached);
-                    });
-                    if (result.kind !== "complete") return result;
-                    if (result.value === null) return null;
-                    const stop = add(result.value) ?? chargeResultEntries(account, 2);
-                    if (stop !== null) return stop;
-                    dependencies.push({ dependent: operation.execution, at, reason: "code", target: result.value });
-                    return null;
-                  } });
-                return { kind: "complete", value: null };
-              }
+              if (root.kind === "CallExpression" && formed.kind === "CallExpression" && owner === body)
+                return queueReturn(formed, view, { initializer, declaration });
               if (formed.kind !== "ArrowFunction" && formed.kind !== "FunctionExpression") return { kind: "complete", value: null };
               const read = chargeWork(account, 4);
               return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type,

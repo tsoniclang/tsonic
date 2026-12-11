@@ -294,7 +294,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
             if (child !== null) return child;
             target = target.expression;
           }
-          if (target.kind === "Identifier" && target.tsonic.role === "value") {
+          if (target.kind === "CallExpression") {
+            const ready = deps.codeAt(at, node, applied, null);
+            if (ready.kind !== "complete") return ready;
+            if (ready.value !== null) return add(at, "code", ready.value);
+          } else if (target.kind === "Identifier" && target.tsonic.role === "value") {
             const resolution = target.tsonic.resolution;
             if (resolution.kind === "static") {
               const ready = deps.codeAt(at, node, applied, null);

@@ -7,14 +7,15 @@ import type { NodeId } from "../ids/contract.js";
 
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
 
-export interface ReturnedCodeUse {
+export type ReturnedCodeUse = {
   readonly caller: BodyOperation;
-  readonly declaration: NodeId;
   readonly producer: NodeId;
   readonly reason: "call" | "dispatch" | "code";
-  readonly placed: (initializer: BodyOperation) => DataflowResult<boolean>;
   readonly invoke: (factory: BodyOperation) => DataflowStop | null;
-}
+} & (
+  | { readonly kind: "inline" }
+  | { readonly kind: "placed"; readonly declaration: NodeId; readonly placed: (initializer: BodyOperation) => DataflowResult<boolean> }
+);
 
 interface SelectedEdge {
   caller: string;
@@ -77,17 +78,27 @@ export function settleReturnedCode(account: DataflowAccount, dependencies: reado
     if (use === undefined) return fail("Saved callable uses are dense.");
     const retain = admitSummaryIdentity(use.caller, account) ?? chargeResultEntries(account, 2);
     if (retain !== null) return retain;
-    const row: SelectedEdge = { caller: summaryKey(use.caller), reason: "initializer", use, target: null, ambiguous: false };
+    const row: SelectedEdge = { caller: summaryKey(use.caller), reason: use.kind === "placed" ? "initializer" : use.reason,
+      use, target: null, ambiguous: false };
     ordered.push(row);
-    const stop = want(use.declaration, row);
-    if (stop !== null) return stop;
+    if (use.kind === "placed") {
+      const stop = want(use.declaration, row);
+      if (stop !== null) return stop;
+    }
   }
-  const placed = match();
-  if (placed !== null) return placed;
-  index.clear();
+  if (index.size !== 0) {
+    const placed = match();
+    if (placed !== null) return placed;
+    index.clear();
+  }
   for (const row of ordered) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
+    if (row.use.kind === "inline") {
+      const stop = want(row.use.producer, row);
+      if (stop !== null) return stop;
+      continue;
+    }
     if (row.target === null || row.ambiguous) continue;
     const initializer = row.target;
     row.target = null;

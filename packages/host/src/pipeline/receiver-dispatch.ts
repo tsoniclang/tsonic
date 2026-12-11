@@ -263,7 +263,8 @@ export function withReturnedExpression<Value>(account: DataflowAccount, sources:
     if (wrapper !== null) return wrapper;
     value = value.expression;
   }
-  if (selected === "construction" ? value.kind !== "NewExpression" : value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression")
+  if (selected === "construction" ? value.kind !== "NewExpression"
+    : value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression" && value.kind !== "Identifier")
     return { kind: "complete", value: null };
   const read = chargeWork(account, 3 + body.length);
   if (read !== null) return read;
