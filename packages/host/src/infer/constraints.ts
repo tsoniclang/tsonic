@@ -46,9 +46,10 @@ type DraftLiteralPart = DraftProperty
   | (Omit<Extract<LiteralPart, { readonly kind: "property-spread" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "element" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
-type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type" | "closure"> & {
+type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type" | "closure" | "flowTarget"> & {
   readonly type: Slot;
   readonly closure: BodyId | null;
+  flowTarget: TyId | null;
 };
 type DraftCapture = Omit<ClosureCapture, "type"> & { readonly type: Slot };
 type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
@@ -1755,7 +1756,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (argument.kind === "spread") {
         if (argument.tuple.kind !== "available" || argument.tuple.value === null && applied?.parameters.at(-1)?.kind !== "rest")
           return notInferredYet(PORT, "the selected protocol of a nonfinite application spread", source.origin);
-        arguments_.push({ occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null });
+        arguments_.push({ occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null, flowTarget: null });
         continue;
       }
       const quote = layoutQuotation(source);
@@ -1792,7 +1793,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.declaration))
         return callerDefect(PORT, "a contextual callback must retain its actual enclosing call argument");
       const inferredNumber = inferredNumbers?.get(source.id);
-      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null,
+      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null, flowTarget: null,
         ...(inferredNumber === undefined ? {} : { inferredNumber }) });
     }
     const result = present(walk.operators.get(node.id), "the actual application result position");
@@ -1845,7 +1846,14 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     let declaredSignature: Signature | undefined;
     let effective = 0;
     const fixed = signature === null ? 0 : fixedFormalCount(signature);
-    if (receiverNode === null && endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null && signature.typeParameters.length === 0)
+    const scope = walk.draft.scope;
+    const bindings = candidate?.bindings.kind === "available" ? candidate.bindings.value : null;
+    if (!pointer && bindings !== null && bindings.classBindings.length + bindings.methodBindings.length
+      + bindings.capturedBindings.length + bindings.selfBindings.length === 0
+      && captured.value.kind === "call" && (captured.value.authoredOffers?.declarations.length ?? 0) < 2
+      && scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length === 0
+      && receiverNode === null && endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null
+      && signature.typeParameters.length === 0)
       for (const [authored, argument] of arguments_.entries()) {
       const index = effective;
       if (index >= fixed) break;
@@ -1858,16 +1866,17 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const formal = signature.parameters[index];
       const actual = readySlotType(walk.generation, argument.type);
       if (argument.inferredNumber !== undefined || formal === undefined || formal.kind === "rest" || formal.passing !== "by-value"
-        || actual === undefined || formal.type === actual) continue;
-      const originalType = readType(walk.generation.deps.types, actual);
-      if (originalType.kind === "open" || originalType.kind === "error") continue;
-      const nominal = originalType.kind === "declared" && isNominalInstance(originalType);
-      if (nominal || originalType.kind === "shape" && endpoints.api.body !== null) {
+        || formal.type === actual) continue;
+      const originalType = actual === undefined ? null : readType(walk.generation.deps.types, actual);
+      if (originalType?.kind === "error") continue;
+      const pending = originalType === null || originalType.kind === "open";
+      const nominal = originalType?.kind === "declared" && isNominalInstance(originalType);
+      if (pending || nominal || originalType?.kind === "shape" && endpoints.api.body !== null) {
         const { deps, group } = walk.generation;
         const stop = admitTypePublicationStep(deps.typeWork);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
         const destination = readType(deps.types, formal.type);
-        if (nominal ? isNominalInstance(destination) : destination.kind === "shape") continue;
+        if (pending ? destination.kind !== "optional" : nominal ? isNominalInstance(destination) : destination.kind === "shape") continue;
       }
       const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;
@@ -1877,6 +1886,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         if (parameter.kind !== "Parameter" || parameter.tsonic.declaration.kind !== "definition"
           || parameter.tsonic.declaration.definition !== formal.declaration)
           return callerDefect(PORT, "a callable value's argument conversion requires its selected parameter declaration");
+        argument.flowTarget = formal.type;
         flow(walk, source, argument.type, formal.type, "argument", { kind: "item", value: { owner: formal.declaration, node: parameter.id } });
         continue;
       }
@@ -1896,6 +1906,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         const slot = body.locals[row.local]?.checkerSlot;
         if (slot?.kind !== "available" || slot.value !== declared.type)
           return callerDefect(PORT, "an optional formal component requires its actual selected checked parameter type");
+        argument.flowTarget = formal.type;
         flow(walk, source, argument.type, formal.type, "argument", { kind: "item", value: { owner: formal.declaration, node: declaration.id } });
         continue;
       }
@@ -1903,6 +1914,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (declaration.kind !== "Parameter" || declaration.type === null || declaration.type.tsonic.type.kind !== "available"
         || declaration.type.tsonic.type.value !== declared.type)
         return notInferredYet(PORT, "the actual selected argument's formal type component", source.origin);
+      argument.flowTarget = formal.type;
       flow(walk, source, argument.type, formal.type, "argument", annotationComponent(formal.declaration, declaration.type));
     }
     walk.typeOf.set(node.id, result);

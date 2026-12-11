@@ -382,14 +382,19 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
           return notDecidedYet("the native applicability of the selected overload header", origin);
       }
     }
-    const referenceShape = argument.component === null && endpoint.body !== null
+    const checked = checkedArguments?.[argument.index];
+    const operandFlow = checked !== undefined && checked.flowTarget !== null;
+    if (operandFlow && (transport !== "inferred" || checked.kind !== "value" || argument.component !== null
+      || checked.occurrence.body !== argument.occurrence.body || checked.occurrence.node !== argument.occurrence.node
+      || checked.flowTarget !== parameter.type))
+      return callerDefect("an authored argument flow must reach its actual selected native formal", origin);
+    const referenceShape = !operandFlow && argument.component === null && endpoint.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
-    const nominalView = argument.component === null && possibleNominalView(deps, argument.value.type, parameter.type, work);
+    const nominalView = !operandFlow && argument.component === null && possibleNominalView(deps, argument.value.type, parameter.type, work);
     if (typeof nominalView !== "boolean") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
     let needsReferenceProof = false;
     let needsInferredValue = false;
-    if (checkedArguments !== null && argument.value.type !== parameter.type) {
-      const checked = checkedArguments[argument.index];
+    if (!operandFlow && checkedArguments !== null && argument.value.type !== parameter.type) {
       if (checked === undefined) return notDecidedYet("the actual inferred argument embedding contribution", origin);
       if (readType(deps.types, checked.type).kind === "open") {
         if (checked.occurrence.body !== argument.occurrence.body || checked.occurrence.node !== argument.occurrence.node)
@@ -457,7 +462,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if (form !== "identity" && (form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred")) {
+    if (!operandFlow && form !== "identity" && (form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred")) {
       const retained = admitTypePublicationStep(work.typeWork, 1, form === "callable" || form === "optional-reference-view" ? 2 : 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,

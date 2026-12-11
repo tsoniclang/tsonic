@@ -145,6 +145,7 @@ export interface ApplicationArgument {
   readonly type: TyId;
   readonly tuple: readonly TyId[] | null;
   readonly closure: ApplicationClosure | null;
+  readonly flowTarget: TyId | null;
 }
 
 export interface ContextualFormalSlot {

@@ -1187,7 +1187,7 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
         return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },
           [...new Set(reads)].sort((left, right) => left - right), [], input.reference);
       }
-      if (from !== null && to === null) {
+      if (from !== null && to === null && value.role !== "argument") {
         const variable = input.variables[from];
         if (variable === undefined || variable.id !== from)
           return callerDefect("a flow requires its actual qualified source variable", null);

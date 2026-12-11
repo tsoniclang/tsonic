@@ -1553,7 +1553,7 @@ test("a genuine good signature final and an errored demand retain distinct final
   const rootError = { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] };
   const error = { kind: "error", causes: [{ kind: "unit", unit: diagnosticUnit }] };
   const demand = { ...original, occurrence: { body: body.body, node: body.root.statements.nodes[0].id },
-    from: original.to, to: errorType, role: "argument" };
+    from: original.to, to: errorType };
   const dynamic = { type: errorType, component: { kind: "body", value: demand.occurrence },
     category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null };
   const constraints = { ...generated, constraints: [{ ...system, constraints: [...system.constraints, demand],
