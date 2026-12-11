@@ -4680,6 +4680,54 @@ interface PendingMappedMember {
   field: PrimitiveFieldSource | null;
 }
 
+function capturedNamespaceCallUse(scope: CaptureScope, occurrence: RawNodeRef, receiver: RawNodeRef, info: CheckedMemberAccess,
+  viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null):
+  Extract<RawMemberUse, { readonly kind: "namespace-call" }> | null {
+  if ("argument" in info || !info.callCallee || info.optionalChain || info.accessMode !== "read"
+    || info.selectedDeclaration === undefined || info.sourceReadType === undefined) return null;
+  const ast = scope.checked.ast;
+  if (ast.kindName(info.receiver.expression) !== "KindIdentifier" || ast.kindName(info.selectedDeclaration) !== "KindFunctionDeclaration")
+    return null;
+  if (!admit(scope, "edges", 4)) return null;
+  const access = scope.syntaxOf(occurrence.node);
+  const invocation = access?.parent == null ? undefined : scope.syntaxOf(access.parent);
+  if (access?.kind !== "PropertyAccessExpression" || invocation?.kind !== "CallExpression"
+    || invocation.questionDotToken !== null || invocation.expression.id !== access.id) return null;
+  const qualifier = scope.checker.getSymbolAtLocation(info.receiver.expression);
+  const namespace = scope.checker.getTypeSymbol(info.receiver.type);
+  if (qualifier === undefined || namespace === undefined || scope.checker.getAliasStep(qualifier)?.kind !== "symbol"
+    || scope.checker.getAliasedSymbol(qualifier) !== namespace
+    || ast.kindName(scope.checker.getSymbolValueDeclaration(namespace)) !== "KindSourceFile") return null;
+  const property = info.property;
+  if (property === null || property.symbol !== info.sourceSymbol)
+    return throwInvariant(invariant("A namespace call requires its actual exported checker member."));
+  const terminal = scope.checker.getAliasStep(property.symbol)?.kind === "symbol"
+    ? scope.checker.getAliasedSymbol(property.symbol) : property.symbol;
+  if (terminal !== info.selectedSymbol) return throwInvariant(invariant("A namespace export must retain its actual selected callable symbol."));
+  if (!admit(scope, "facts", 2)) return null;
+  const declarations: RawNodeRef[] = [];
+  const sources = scope.checker.getSymbolDeclarations(terminal);
+  let selected = false;
+  for (let position = 0; position < sources.length; position += 1) {
+    if (!admit(scope, "edges")) return null;
+    const source = sources[position];
+    if (source === undefined)
+      return throwInvariant(invariant("A namespace callable export retains its actual declaration group."));
+    if (ast.kindName(source) !== "KindFunctionDeclaration") continue;
+    if (!admit(scope, "facts")) return null;
+    const declaration = referenceTo(scope, scope.program, source);
+    if (scope.meter.refusal !== null) return null;
+    if (declaration === null) return throwInvariant(invariant("A namespace callable belongs to the captured module graph."));
+    declarations.push(declaration);
+    selected ||= source === info.selectedDeclaration;
+  }
+  if (!selected) return throwInvariant(invariant("A namespace call retains the selected declaration in its actual export group."));
+  const read = rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType),
+    viewRead?.position ?? component(scope, occurrence, null), null);
+  return read === null || !admit(scope, "facts") ? null
+    : { kind: "namespace-call", occurrence, receiver, name: property.name, declarations, read };
+}
+
 function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMemberAccess,
   viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null): RawMemberUse | null {
   const selector = scope.fieldSelectors?.get(occurrence.node);
@@ -4699,6 +4747,8 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   const receiver = referenceTo(scope, scope.program, info.receiver.expression);
   if (scope.meter.refusal !== null) return null;
   if (receiver === null) return throwInvariant(invariant("A selected member receiver requires its actual source occurrence."));
+  const namespace = capturedNamespaceCallUse(scope, occurrence, receiver, info, viewRead);
+  if (scope.meter.refusal !== null || namespace !== null) return namespace;
   let key: RawNodeRef | null = null;
   if ("argument" in info) {
     if (!admit(scope, "edges")) return null;
@@ -9139,18 +9189,26 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const heritage = authoredHeritage(ast, node);
     const heritageName = kind === "KindIdentifier" && authoredHeritage(ast, parent) &&
       ast.as.AsExpressionWithTypeArguments(parent)?.Expression === node;
-    if (isEnumQualifier(reference.node)) {
+    const member = identifierParent === "KindPropertyAccessExpression" ? memberUses.at(-1) : undefined;
+    const namespaceQualifier = member?.kind === "namespace-call" && member.occurrence.node === parentId
+      && member.receiver.module === reference.module && member.receiver.node === reference.node;
+    if (isEnumQualifier(reference.node) || namespaceQualifier) {
       if (!admit(scope, "facts") || !admit(scope, "edges")) break;
       const symbol = scope.checker.getSymbolAtLocation(node);
       if (kind !== "KindIdentifier" || symbol === undefined)
-        return throwInvariant(invariant("An enum qualifier must retain its actual checked declaration reference."));
+        return throwInvariant(invariant("A declaration qualifier must retain its actual checked declaration reference."));
       const symbolId = rawSymbol(scope, symbol);
       if (symbolId === null) break;
       const captured = scope.tables.symbols[symbolId];
-      if (captured === undefined) return throwInvariant(invariant("An enum qualifier requires its captured symbol."));
+      if (captured === undefined) return throwInvariant(invariant("A declaration qualifier requires its captured symbol."));
       const target = selectedSymbolTarget(scope, captured.target, "value");
       if (target === null) break;
       references.push({ occurrence: reference, meaning: "value", target });
+      if (namespaceQualifier) {
+        if (!admit(scope, "facts", 3)) break;
+        const unread: RawFact<never> = { kind: "unavailable", reason: "not-provided", causes: [] };
+        views.push({ node: reference, read: unread, declared: unread, contextual: unread, symbol: available(symbolId), inferredStorageAlias: null });
+      }
     } else if (heritageName || annotationName(ast, node, parent)) {
       if (!admit(scope, "edges")) break;
       const selected = scope.checker.getSymbolAtLocation(node);

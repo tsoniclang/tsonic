@@ -396,6 +396,28 @@ test("actual imports retain their qualified B1 bindings without inventing declar
   }
 });
 
+test("a namespace dot call captures the written export and its actual declaration without opening receiver storage", () => {
+  const fixture = checkedModulesOf({
+    "main.ts": 'import * as Tools from "./store.js"; export function run(): boolean { return Tools.choose(); }',
+    "store.ts": 'function actual(): boolean { return true; } export { actual as choose };',
+  });
+  const [main, store] = fixture.modules;
+  const [raw] = fixture.captured;
+  const declaration = store.tree.statements.nodes[0];
+  const invocation = main.tree.statements.nodes[1].body.statements.nodes[0].expression;
+  const callee = invocation.expression;
+  const namespace = raw.raw.memberUses.find(row => row.occurrence.node === callee.id);
+  assert.ok(namespace);
+  assert.equal(namespace.kind, "namespace-call");
+  assert.equal(namespace.name, "choose");
+  assert.deepEqual(namespace.receiver, { module: main.module, node: callee.expression.id });
+  assert.deepEqual(namespace.declarations, [{ module: store.module, node: declaration.id }]);
+  assert.deepEqual(callee.expression.tsonic.value.views.read, { kind: "unavailable", reason: "not-provided", causes: [] });
+  assert.equal(callee.expression.tsonic.resolution.kind, "binding");
+  assert.equal(invocation.tsonic.application.value.receiver, null);
+  assert.deepEqual(callee.tsonic.origins.value, [{ kind: "declared", declaration: declaration.tsonic.definition }]);
+});
+
 test("import lowering preserves an unavailable captured link and rejects unwritten or inconsistent forms", async () => {
   const { lowerImportDeclaration } = await import("../../packages/host/dist/front/lower-imports.js");
   const { indexSyntaxTree } = await import("../../packages/host/dist/ir-hir/index.js");

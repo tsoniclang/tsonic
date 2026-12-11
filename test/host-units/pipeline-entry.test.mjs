@@ -5740,7 +5740,7 @@ export function bare(value: boolean): boolean { return choose(value); }
 export class Tool { choose(value: boolean): boolean { return value; } }
 export function method(tool: Tool, value: boolean): boolean { return tool.choose(value); }`,
     "left.ts": "export function choose(value: boolean): boolean { return value; }",
-    "right.ts": "export function choose(value: boolean): boolean { return !value; }",
+    "right.ts": "export function accept(value: boolean): boolean { return !value; } export { accept as choose };",
     "relay.ts": 'export * as Right from "./right.js";',
   };
   input.snapshot = fixture.projectSnapshot({ sourceFiles,
@@ -5759,7 +5759,7 @@ export function method(tool: Tool, value: boolean): boolean { return tool.choose
     const call = entry.mir.blocks.find(block => block.terminator.kind === "call").terminator;
     assert.equal(call.callee.kind, "direct");
     assert.equal(call.receiver, null);
-    const definition = definitionOf(target, "choose");
+    const definition = definitionOf(target, target === "right" ? "accept" : "choose");
     assert.equal(call.callee.resolution.decision.api.declaration, definition);
     if (qualifier === null) {
       assert.equal(callee.kind, "Identifier");

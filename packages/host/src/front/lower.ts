@@ -1114,6 +1114,30 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
     return { kind: "complete", value: checkedProperty(lowering, node, value, access,
       { key: missing, origins: missing, accessor: missing, place: missing, extent: null, staticFamilyQualifier: null }) };
   }
+  if (selected.kind === "namespace-call") {
+    if (node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null || node.name.kind !== "Identifier"
+      || node.name.text !== selected.name || access !== "read" || node.expression.kind !== "Identifier"
+      || !sameSource(selected.receiver, { module: lowering.raw.module, node: node.expression.id }))
+      return throwInvariant(invariant("A namespace call must retain its own dot export and actual qualifier."));
+    const room = admitTypePublicationStep(lowering.typeWork, 4 + selected.name.length, 5);
+    if (room !== null) return room;
+    const origins: MemberOrigin[] = [];
+    for (let index = 0; index < selected.declarations.length; index += 1) {
+      const row = admitTypePublicationStep(lowering.typeWork, 1, 1);
+      if (row !== null) return row;
+      const declaration = selected.declarations[index];
+      if (declaration === undefined || sourceOccurrence(lowering.deps, declaration)?.kind !== "FunctionDeclaration")
+        return throwInvariant(invariant("A namespace call retains every actual source export declaration."));
+      origins.push({ kind: "declared", declaration: lowering.deps.definitionOf(declaration) });
+    }
+    if (origins.length === 0 || readFact.kind !== "available")
+      return throwInvariant(invariant("A namespace export has an actual callable read and declaration group."));
+    lowering.memberUses.delete(node.id);
+    return { kind: "complete", value: checkedProperty(lowering, node, value, access, {
+      key: { kind: "available", value: { kind: "text", value: selected.name } }, origins: { kind: "available", value: origins },
+      accessor: { kind: "available", value: null }, place: missing, extent: null, staticFamilyQualifier: null,
+    }) };
+  }
   if (selected.kind !== "property") return throwInvariant(invariant("An enum member is not a structural property use."));
   if (selected.receiver.module !== lowering.raw.module || selected.receiver.node !== node.expression.id
     || selected.access !== access || selected.optionalChain !== node.flags.includes("OptionalChain")

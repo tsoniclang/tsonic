@@ -641,7 +641,16 @@ export interface RawEnumUse {
   readonly owner: RawNodeRef;
 }
 
-export type RawMemberUse = RawPropertyUse | RawEnumUse;
+export interface RawNamespaceCallUse {
+  readonly kind: "namespace-call";
+  readonly occurrence: RawNodeRef;
+  readonly receiver: RawNodeRef;
+  readonly name: string;
+  readonly declarations: readonly RawNodeRef[];
+  readonly read: RawTypeId;
+}
+
+export type RawMemberUse = RawPropertyUse | RawEnumUse | RawNamespaceCallUse;
 
 export interface RawIteratorWitness {
   readonly declarations: readonly RawNodeRef[];
