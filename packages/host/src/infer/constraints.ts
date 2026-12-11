@@ -208,7 +208,7 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     const initializer = authoredInitializerOf(body, owner);
     if (initializer !== null && initializer.kind !== "EnumMember") {
       if (body.initializerDiagnostics !== undefined) {
-        const stopped = collectWriteDiagnostics(deps, body.initializerDiagnostics, originalDiagnostics);
+        const stopped = collectDemandedDiagnostics(deps, body.initializerDiagnostics, originalDiagnostics);
         if (stopped !== null) return stopInspection(stopped, initializer.origin);
       }
       const read = admitTypePublicationStep(deps.typeWork, 1);
@@ -929,11 +929,11 @@ function valueSignatureRequest(deps: InferenceInputs, endpoint: HirCallableEndpo
     ? { kind: "instantiated", bindings: TEMPLATE } : { kind: "parametric" });
 }
 
-function collectWriteDiagnostics(deps: InferenceInputs, roots: readonly CheckerDiagnosticRef[], diagnostics: Set<Diagnostic>): TypePublicationStop | null {
+function collectDemandedDiagnostics(deps: InferenceInputs, roots: readonly CheckerDiagnosticRef[], diagnostics: Set<Diagnostic>): TypePublicationStop | null {
   for (let index = 0; index < roots.length; ++index) {
     const paid = admitTypePublicationStep(deps.typeWork);
     if (paid !== null) return paid;
-    const diagnostic = originalDiagnostic(deps, present(roots[index], "the rejected write's original diagnostic"));
+    const diagnostic = originalDiagnostic(deps, present(roots[index], "the demanded source occurrence's original diagnostic"));
     if (!diagnostics.has(diagnostic)) {
       const retain = admitTypePublicationStep(deps.typeWork, 1, 1);
       if (retain !== null) return retain;
@@ -984,8 +984,9 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     }
     if (!inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
-    if (current.kind === "ReturnStatement" && current.tsonic !== null) {
-      const stopped = collectWriteDiagnostics(deps, current.tsonic, diagnostics);
+    const roots = current.kind === "ReturnStatement" ? current.tsonic : current.kind === "BinaryExpression" ? current.tsonic.operatorDiagnostics : null;
+    if (roots != null) {
+      const stopped = collectDemandedDiagnostics(deps, roots, diagnostics);
       if (stopped !== null) return stopped;
     }
     collectOriginalDiagnostics(deps, body, current, diagnostics);

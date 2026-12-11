@@ -368,6 +368,12 @@ interface StorageDraft {
   readonly bound: { readonly type: TyId; readonly owner: DefId; sources: Hir.InferredStorageBound["sources"] };
 }
 
+interface RejectedOperator {
+  readonly left: NodeId;
+  readonly right: NodeId;
+  readonly roots: CheckerDiagnosticRef[];
+}
+
 interface Lowering extends SuspensionConversion {
   readonly checkedBindings: Hir.HirBindingViews;
   readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
@@ -398,6 +404,7 @@ interface Lowering extends SuspensionConversion {
   readonly calls: ReadonlyMap<NodeId, RawCallSelection>;
   readonly protocols: ReadonlyMap<NodeId, RawProtocolCapture> | null;
   readonly writeDiagnostics: ReadonlyMap<NodeId, readonly CheckerDiagnosticRef[]> | null;
+  readonly operatorDiagnostics: ReadonlyMap<NodeId, RejectedOperator> | null;
   readonly candidateLists: Map<BodyId, Hir.HirCandidateList[]>;
   readonly expressions: Map<NodeId, Hir.Expression<Checked>>;
   readonly statements: Map<NodeId, Hir.Statement<Checked>>;
@@ -1625,6 +1632,14 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         whenTrue: expression(lowering, node.whenTrue), colonToken: token(node.colonToken),
         whenFalse: expression(lowering, node.whenFalse), tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
     case "BinaryExpression": {
+      const rejected = lowering.operatorDiagnostics?.get(node.id);
+      if (rejected !== undefined) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 3, 1);
+        if (paid !== null) return paid;
+        if (rejected.left !== node.left.id || rejected.right !== node.right.id)
+          return throwInvariant(invariant("A rejected operator requires its actual ordered operands."));
+      }
+      const diagnostics = rejected === undefined ? undefined : { operatorDiagnostics: rejected.roots };
       if (node.operatorToken.kind === "EqualsToken" || writtenCompoundAssignmentKinds.includes(node.operatorToken.kind)) {
         const left = expression(lowering, node.left);
         const leaf = unparenthesizedExpression<Checked>(left);
@@ -1633,7 +1648,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           throw new TypeError("front: an assignment requires its actual selected storage target");
         return { kind: "complete", value: { ...headerOf(node), kind: "BinaryExpression", modifiers: null, left, type: null,
           operatorToken: token(node.operatorToken), right: expression(lowering, node.right),
-          tsonic: { core: coreOf(lowering, node.id), role: "assignment", value: value.value, target: leaf.tsonic.place } } };
+          tsonic: { core: coreOf(lowering, node.id), role: "assignment", value: value.value, target: leaf.tsonic.place, ...diagnostics } } };
       }
       const operator = binaryOperatorOf(node.operatorToken.kind);
       const logical = shortCircuitOperatorOf(node.operatorToken.kind, "short-circuit");
@@ -1645,7 +1660,8 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         return throwInvariant(invariant("A binary operator of an unwritten kind passed the written-kinds check."));
       return { kind: "complete", value: { ...headerOf(node), kind: "BinaryExpression", modifiers: null, left: expression(lowering, node.left), type: null,
         operatorToken: token(node.operatorToken), right: expression(lowering, node.right),
-        tsonic: { core: coreOf(lowering, node.id), role: sequence ? "sequence" : logical !== null ? "short-circuit" : arithmetic ? "arithmetic" : "comparison", value: value.value } } };
+        tsonic: { core: coreOf(lowering, node.id), role: sequence ? "sequence" : logical !== null ? "short-circuit" : arithmetic ? "arithmetic" : "comparison",
+          value: value.value, ...diagnostics } } };
     }
     case "CallExpression": case "NewExpression": {
       let application: Hir.HirApplication | null = null;
@@ -2842,12 +2858,41 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     }
   }
   let writeDiagnostics: Map<NodeId, CheckerDiagnosticRef[]> | null = null;
+  let operatorDiagnostics: Map<NodeId, RejectedOperator> | null = null;
   for (let index = 0; index < raw.diagnosticCoverage.length; index += 1) {
     const read = admitTypePublicationStep(deps.typeWork, 1);
     if (read !== null) return publicationRefusal(raw, read);
     const row = raw.diagnosticCoverage[index];
     if (row === undefined) return throwInvariant(invariant("A checked diagnostic requires its coverage row."));
     const purpose = row.purpose;
+    if (row.kind === "complete" && purpose?.kind === "other" && row.obligations.length === 1) {
+      const inspect = admitTypePublicationStep(deps.typeWork, 1);
+      if (inspect !== null) return publicationRefusal(raw, inspect);
+      const edge = row.obligations[0];
+      if (edge?.kind !== "operator") continue;
+      const authenticate = admitTypePublicationStep(deps.typeWork, 12);
+      if (authenticate !== null) return publicationRefusal(raw, authenticate);
+      const left = raw.types.components[edge.left];
+      const right = raw.types.components[edge.right];
+      const operation = edge.operation.node;
+      if (row.root.module !== raw.module || row.root.index !== index || raw.checkerDiagnostics[index]?.severity !== "error"
+        || edge.site.module !== raw.module || edge.operation.module !== raw.module || edge.application !== null
+        || edge.diagnostic.module !== raw.module || edge.diagnostic.index !== index || edge.root.module !== raw.module || edge.root.index !== index
+        || left?.id !== edge.left || left.path !== null || left.root.module !== raw.module
+        || right?.id !== edge.right || right.path !== null || right.root.module !== raw.module
+        || edge.site.node !== operation && edge.site.node !== left.root.node && edge.site.node !== right.root.node)
+        return throwInvariant(invariant("A rejected operator requires its actual local root and direct operand components."));
+      const previous = operatorDiagnostics?.get(operation);
+      const retain = admitTypePublicationStep(deps.typeWork, 2, operatorDiagnostics === null ? 5 : previous === undefined ? 4 : 1);
+      if (retain !== null) return publicationRefusal(raw, retain);
+      if (previous === undefined) (operatorDiagnostics ??= new Map()).set(operation, { left: left.root.node, right: right.root.node, roots: [row.root] });
+      else {
+        if (previous.left !== left.root.node || previous.right !== right.root.node)
+          return throwInvariant(invariant("One rejected operator cannot borrow another operand pair."));
+        previous.roots.push(row.root);
+      }
+      continue;
+    }
     if (purpose?.kind !== "return" && purpose?.kind !== "initializer") continue;
     const site = purpose.kind === "return" ? purpose.statement : purpose.expression;
     if (row.root.module !== raw.module || row.root.index !== index)
@@ -2875,7 +2920,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls, protocols, writeDiagnostics, candidateLists: new Map(),
+    calls, protocols, writeDiagnostics, operatorDiagnostics, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
     authoredTypes: annotations.selected, nativeArrayReferences: null, nativeArraySelections: null,
   };

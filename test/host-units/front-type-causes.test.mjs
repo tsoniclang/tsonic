@@ -472,3 +472,23 @@ test("a rejected return retains its exact diagnostic without poisoning another r
   assert.equal(lowered.value.checkerDiagnostics[reference.index] === returned, true);
   assert.equal(accepted.tsonic, null);
 });
+
+test("a rejected comparison keeps its original report and the independent checked result type", async () => {
+  const source = `export function compare(left: string, right: number): boolean { return left < right; }
+export function healthy(left: string, right: string): boolean { return left < right; }`;
+  const rejected = await captured(source);
+  const lowered = rejected.lower();
+  assert.equal(lowered.kind, "ok");
+  const [failed, healthy] = lowered.value.tree.statements.nodes.map(row => row.body.statements.nodes[0].expression);
+  const [coverage] = rejected.raw.diagnosticCoverage;
+  assert.equal(failed.tsonic.value.views.read.kind, "available");
+  assert.equal(failed.tsonic.operatorDiagnostics[0] === coverage.root, true);
+  assert.equal(lowered.value.checkerDiagnostics[coverage.root.index] === rejected.raw.checkerDiagnostics[0], true);
+  assert.equal(healthy.tsonic.operatorDiagnostics, undefined);
+
+  const crossed = await captured(source);
+  const obligations = crossed.raw.diagnosticCoverage[0].obligations;
+  const [edge] = obligations;
+  obligations[0] = { ...edge, left: edge.right, right: edge.left };
+  assert.throws(() => crossed.lower(), /rejected operator requires its actual ordered operands/u);
+});

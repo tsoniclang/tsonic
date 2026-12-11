@@ -4727,7 +4727,7 @@ export type CheckedName = HirCoreCarrier & (
       readonly key: CapturedFact<MemberKey> }
 );
 
-export type CheckedBinary = HirCoreCarrier & (
+export type CheckedBinary = HirCoreCarrier & { readonly operatorDiagnostics?: readonly CheckerDiagnosticRef[] } & (
   | { readonly role: "arithmetic" | "comparison" | "short-circuit" | "sequence"; readonly value: CheckedValue }
   | { readonly role: "assignment"; readonly value: CheckedValue; readonly target: CapturedFact<HirStoragePlace> }
 );

@@ -3992,6 +3992,30 @@ test("real public Host analysis preserves exact native string equality and inequ
   }
 });
 
+test("demanded rejected operators publish their original reports before Rules", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  for (const [annotation, operation, result, codes] of [["number", "<", "boolean", [2365]], ["string", "*", "number", [2362, 2363]]]) {
+    const source = `export function bad(left: string, right: ${annotation}): ${result} { return left ${operation} right; }
+export function good(left: string, right: string): boolean { return left < right; }`;
+    const invocation = analysisInput(fixture, "sdk-minimal", source, ["bad"]);
+    const captured = captureSourceBarrier(invocation);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === invocation.snapshot.entryPoint).module;
+    assert.deepEqual(module.checkerDiagnostics.map(row => row.code.number), codes);
+    const typed = typeSourceBarrier(invocation, captured.value, createTypedAccount(invocation));
+    assert.equal(typed.kind, "refused");
+    assert.equal(typed.diagnostics.length, codes.length);
+    assert.equal(typed.diagnostics.every((row, index) => row === module.checkerDiagnostics[index]), true);
+    const repaired = source.replace(`): ${result} { return left ${operation} right; }`, '): boolean { return left === ""; }');
+    const healthy = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", repaired, ["good"]));
+    assert.equal(healthy.kind, "ok");
+    assert.deepEqual(healthy.diagnostics, []);
+  }
+});
+
 test("real public Host analysis returns a string parameter with its actual entry origins", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
