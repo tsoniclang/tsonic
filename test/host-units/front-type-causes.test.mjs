@@ -380,7 +380,7 @@ test("backing capture pays the SDK read and the complete evidence before publish
         source: { ...fit.source, root: { ...fit.source.root, type }, type } }];
     } } };
   } };
-  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
+  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   const callableEndWork = 9;
   const returnRoleEdges = 2 + 2;
   for (const [dimension, beforeRead, exact] of [
@@ -436,7 +436,7 @@ test("an original direct write with unavailable coverage retains its purpose but
       } } };
     } };
     const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program),
-      OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
+      OpenedProgram.sourceProfile(opened.program));
     return captureSingleModule(fixture.front, opened.deps, program, raw.module);
   };
   for (const mode of ["direct", "crossed-site", "duplicate"]) {

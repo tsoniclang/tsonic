@@ -113,6 +113,8 @@
       "arrayConstruction": null,
       "stringExtent": null,
       "arrayExtents": [],
+      "extentMember": "length",
+      "nativeReferenceEquality": null,
       "handleActivation": {
         "async": "at-creation",
         "generator": "at-creation",

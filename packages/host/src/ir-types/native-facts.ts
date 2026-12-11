@@ -385,6 +385,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && (row.holding === "in-place" || row.holding === "by-reference"));
   rows(value.arrayExtents, "arrayExtents", 2, row => row.carrier,
     row => (row.carrier === "array" || row.carrier === "fixed-array") && isNativeIntegerPrimitive(row.result));
+  scalar(typeof value.extentMember === "string" && value.extentMember.length !== 0, "extentMember");
   scalar(value.arrayIteration === "checked" || value.arrayIteration === "indexed", "arrayIteration");
   scalar(value.declaredStructuralMember === "field" || value.declaredStructuralMember === "property", "declaredStructuralMember");
   scalar(value.stringIteration === "checked" || value.stringIteration === "utf16-code-points", "stringIteration");

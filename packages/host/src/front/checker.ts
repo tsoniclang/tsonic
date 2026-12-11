@@ -218,7 +218,7 @@ export const openProgram: OpenCheckedProgram = (deps, snapshot) => {
   const checked = session.checkSource();
   const actualPath = (path: string): string => inputs.useCaseSensitiveFileNames ? path : session.host.FS().Realpath(path);
   const program = OpenedProgram.create(checked, deps.extensions, programFiles(checked, deps.extensions, inputs, actualPath, snapshot.nativeFacts.geometry),
-    snapshot.source.input.packages.libraryData, snapshot.contributions, snapshot.nativeFacts.arrayIteration, snapshot.nativeFacts.stringIteration);
+    snapshot.source.input.packages.libraryData, snapshot.contributions, snapshot.nativeFacts);
   const diagnostics = captureSessionDiagnostics(program);
   return diagnostics === null ? { kind: "ok", value: program, diagnostics: [] } : { kind: "refused", diagnostics };
 };

@@ -186,7 +186,7 @@ test("finite raw graph capture returns the original limit before a later actual 
       }) } };
     } }, OpenedProgram.table(opened.program), OpenedProgram.modules(opened.program).modules.map(origin =>
       OpenedProgram.file(opened.program, origin.kind === "snapshot" ? origin.module : origin.document.module)),
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
     return captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedFactsPerModule: maximum } }, guarded, module);
   };

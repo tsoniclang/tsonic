@@ -1263,7 +1263,7 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   if (selected.nativeExtent !== null) {
     if (access !== "read" || selected.callCallee
       || readFact.kind !== "available" && (readFact.reason !== "checker-error" || readFact.causes.length === 0)
-      || key.value.kind !== "text" || key.value.value !== "length"
+      || key.value.kind !== "text"
       || primary === null || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
       return throwInvariant(invariant("A native extent retains its actual selected read declaration."));
     if (selected.nativeExtent === "array-extent") {

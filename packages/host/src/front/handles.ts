@@ -52,6 +52,8 @@ export interface SessionInputs {
   readonly packageNames: ReadonlyMap<PackageId, string | null>;
 }
 
+type NativeSourceProfile = Pick<ProjectSnapshot["nativeFacts"], "arrayIteration" | "stringIteration" | "extentMember">;
+
 interface PreparationState {
   readonly inputs: SessionInputs;
   readonly report: SourceImportPreparation;
@@ -109,13 +111,11 @@ export class OpenedProgram {
   private readonly moduleRows: ProgramModuleSet;
   private readonly roleRows: readonly PackageLibraryData[];
   private readonly contributionRows: ProjectSnapshot["contributions"];
-  private readonly nativeArrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"];
-  private readonly nativeStringIteration: ProjectSnapshot["nativeFacts"]["stringIteration"];
+  private readonly nativeSourceProfile: NativeSourceProfile;
   private readonly syntaxRows = new Map<string, FileSyntaxEntry>();
 
   private constructor(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"], arrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"],
-    stringIteration: ProjectSnapshot["nativeFacts"]["stringIteration"]) {
+    contributions: ProjectSnapshot["contributions"], sourceProfile: NativeSourceProfile) {
     this.checkedProgram = checked;
     this.extensionTable = table;
     for (const entry of files) {
@@ -131,17 +131,14 @@ export class OpenedProgram {
     this.moduleRows = { modules: files.map(entry => entry.origin) };
     this.roleRows = libraryData;
     this.contributionRows = contributions;
-    this.nativeArrayIteration = arrayIteration;
-    this.nativeStringIteration = stringIteration;
+    this.nativeSourceProfile = sourceProfile;
   }
 
   static create(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"], arrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"],
-    stringIteration: ProjectSnapshot["nativeFacts"]["stringIteration"]): OpenedProgram {
-    return new OpenedProgram(checked, table, files, libraryData, contributions, arrayIteration, stringIteration);
+    contributions: ProjectSnapshot["contributions"], sourceProfile: NativeSourceProfile): OpenedProgram {
+    return new OpenedProgram(checked, table, files, libraryData, contributions, sourceProfile);
   }
-  static arrayIteration(program: OpenedProgram): ProjectSnapshot["nativeFacts"]["arrayIteration"] { return program.nativeArrayIteration; }
-  static stringIteration(program: OpenedProgram): ProjectSnapshot["nativeFacts"]["stringIteration"] { return program.nativeStringIteration; }
+  static sourceProfile(program: OpenedProgram): NativeSourceProfile { return program.nativeSourceProfile; }
   /** The snapshot's library data: the closed inventory of library roles of the packages it captured. */
   static libraryData(program: OpenedProgram): readonly PackageLibraryData[] { return program.roleRows; }
   /** The snapshot's source contributions (safety providers, semantics modules, declaration providers). */

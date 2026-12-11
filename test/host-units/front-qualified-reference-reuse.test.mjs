@@ -36,7 +36,7 @@ test("one capture reuses completed source references without conflating identica
     return ast.getSourceFile(node);
   } } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const capture = () => captureSingleModule(fixture.front, deps, observed, snapshot.entryPoint);
   const first = capture();
   assert.equal(first.kind, "ok");

@@ -1,6 +1,7 @@
 import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { readyDefaultRoot, readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
+import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { createAccount as createDataflowAccount } from "../../packages/host/dist/dataflow/index.js";
 import { sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { test } from "node:test";
@@ -14,7 +15,7 @@ import { checkCompoundStaticAssignment, checkStaticUpdates, checkQualifiedStatic
 import { checkInterruptedModuleInitialization, checkSelectedStaticExposure } from "./fixtures/program-static-exposure.mjs";
 import { checkCallShapedComputedDeclarationName, checkComputedDeclarationNames, checkNestedComputedDeclarationNames, checkParenthesizedComputedDeclarationNames } from "./fixtures/computed-declaration-name.mjs";
 import { checkCommaSequence, checkCoalescingAssignment, checkOptionalEmbedding, checkLabelledTransfers, checkVoidOperand } from "./fixtures/typed-occurrence-witnesses.mjs";
-import { configurationCost } from "./fixtures/configuration-cost.mjs";
+import { captureSelection, configurationCost } from "./fixtures/configuration-cost.mjs";
 
 const createTypedAccount = input => createDataflowAccount(input.limits.dataflow);
 
@@ -36,6 +37,35 @@ test("analysis validates the captured native selection before opening a source b
   assert.deepEqual(result.diagnostics.map(({ code, message }) => [code.name, message]),
     [["TSONIC_PROJECT_SNAPSHOT_INVALID", "Invalid project snapshot: native-facts-valid."]]);
   assert.deepEqual([snapshots, selections], [1, 1]);
+});
+
+test("selection admits the native extent name once before the following profile option", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal");
+  const original = input.snapshot.nativeFacts;
+  const name = original.extentMember;
+  function run(maximumWork) {
+    const account = createDataflowAccount({ ...input.limits.dataflow, maximumWork });
+    const reads = [];
+    const nativeFacts = { ...original,
+      get extentMember() { reads.push(["name", InvocationAccount.stateOf(account).work]); return name; },
+      get arrayIteration() { reads.push(["iteration", InvocationAccount.stateOf(account).work]); return original.arrayIteration; },
+    };
+    const capture = captureSelection(account, { ...input.snapshot, nativeFacts });
+    return { capture, reads };
+  }
+  const complete = run(input.limits.dataflow.maximumWork);
+  assert.equal(complete.capture.kind, "complete");
+  assert.deepEqual(complete.reads.map(([field]) => field), ["name", "iteration"]);
+  const [, nameRead] = complete.reads[0];
+  assert.deepEqual(complete.reads[1], ["iteration", nameRead + name.length + 1]);
+  for (const [limit, expected] of [[nameRead - 1, []], [nameRead, [["name", nameRead]]],
+    [nameRead + name.length, [["name", nameRead]]]]) {
+    const { capture, reads } = run(limit);
+    assert.deepEqual(capture, { kind: "resource-limit", dimension: "work", maximum: limit });
+    assert.equal("value" in capture, false);
+    assert.deepEqual(reads, expected);
+  }
 });
 
 test("analysis stops before acquiring the snapshot when target selection has no admission", async () => {

@@ -600,7 +600,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
         } } };
     } }, OpenedProgram.table(session.program), OpenedProgram.modules(session.program).modules.map(entry =>
       fileEntry(entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(session.program), OpenedProgram.contributions(session.program), OpenedProgram.arrayIteration(session.program), OpenedProgram.stringIteration(session.program));
+    OpenedProgram.libraryData(session.program), OpenedProgram.contributions(session.program), OpenedProgram.sourceProfile(session.program));
     return captureSingleModule(fixture.front, { ...session.deps, navigationCapture }, program, module);
   };
   const fieldCall = ast.as.AsPropertyAssignment(properties[1]).Initializer;

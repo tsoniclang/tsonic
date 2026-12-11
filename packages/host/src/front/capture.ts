@@ -4590,7 +4590,7 @@ function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRe
 }
 
 function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node, key: RawMemberKey): Extract<RawMemberUse, { readonly kind: "property" }>["nativeExtent"] {
-  if (key.kind !== "text" || key.value !== "length" || info.accessMode !== "read" || info.callCallee
+  if (key.kind !== "text" || key.value !== OpenedProgram.sourceProfile(scope.program).extentMember || info.accessMode !== "read" || info.callCallee
     || info.selectedDeclaration !== primary || info.selectedReadDeclaration !== primary || info.sourceReadType === undefined)
     return null;
   if (!admit(scope, "edges")) return null;
@@ -8996,7 +8996,7 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   if (!admit(scope, "edges", 2)) return null;
   const selectedSource = selected.sourceIterableType;
   const sameSourceType = selectedSource === checked;
-  const stringLaw = OpenedProgram.stringIteration(scope.program) === "utf16-code-points";
+  const stringLaw = OpenedProgram.sourceProfile(scope.program).stringIteration === "utf16-code-points";
   const sameLiteral = !sameSourceType && stringLaw && sameIterationStringLiteral(scope, checked, selectedSource);
   if (scope.meter.refusal !== null) return null;
   if (!sameSourceType && !sameLiteral) return unavailableLoopSelection(occurrence, operand, "for-of");
@@ -9020,7 +9020,7 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   if (!sameSourceType && !nativeString) return unavailableLoopSelection(occurrence, operand, "for-of");
   let nativeIndex = false;
   if (!nativeString && route.kind === "synchronous-iterator-protocol" && (sameRoute ?? route.sourceIterableType === checked)
-    && OpenedProgram.arrayIteration(scope.program) === "indexed") {
+    && OpenedProgram.sourceProfile(scope.program).arrayIteration === "indexed") {
     const array = scope.shape.acquireNativeArrayType(checked, nativeCaptureAdmission(scope));
     if (array.kind === "refused") {
       if (array.stop !== scope.meter.refusal) return throwInvariant(invariant("Native array acquisition must preserve its first capture refusal."));

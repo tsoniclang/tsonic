@@ -135,6 +135,7 @@ export interface SelectedStringExtentFacts {
 export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, SelectedStringExtentFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
+  readonly extentMember: string;
   readonly arrayIteration: "checked" | "indexed";
   readonly declaredStructuralMember: "field" | "property";
   readonly stringIteration: "checked" | "utf16-code-points";

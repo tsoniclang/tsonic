@@ -241,6 +241,7 @@ export function selectionCapture(account: DataflowAccount) {
         arrayExtents: yield* list(() => input.arrayExtents, function* (row) { return yield* record(function* () { return {
           carrier: yield* scalar(() => row.carrier), result: yield* scalar(() => row.result),
         }; }); }),
+        extentMember: yield* scalar(() => input.extentMember),
         arrayIteration: yield* scalar(() => input.arrayIteration),
         declaredStructuralMember: yield* scalar(() => input.declaredStructuralMember),
         stringIteration: yield* scalar(() => input.stringIteration),
