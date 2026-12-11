@@ -629,7 +629,7 @@ function selectedMemberResult(deps: RulesDeps, destination: Extract<MemberDestin
   const paid = admitTypePublicationStep(work.typeWork, 2);
   if (paid !== null) return paid;
   const term = readType(deps.types, selected);
-  if (term.kind === "optional" || term.kind === "string" || term.kind === "intrinsic" && term.intrinsic === "absence") return selected;
+  if (term.kind === "optional" || term.kind === "intrinsic" && term.intrinsic === "absence") return selected;
   const table = viewTypes(deps.types);
   const result = internTypeGraph({ types: deps.types, work: work.typeWork }, {
     typeBase: table.terms.length, signatureBase: table.signatures.length,
