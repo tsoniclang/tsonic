@@ -411,8 +411,6 @@ function stringOperation(
   machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "string-operator" }>,
   result: ConstValue["type"], site: MirSite,
 ): void {
-  if (operation.operator !== "+" && operation.operator !== "==" && operation.operator !== "!=" && operation.operator !== "===" && operation.operator !== "!==")
-    return fail("Evaluate needs the actual selected native string operation law.", site.origin);
   const values = current(machine).values;
   const left = values[0];
   const right = values[1];
@@ -428,9 +426,16 @@ function stringOperation(
     put(machine, { kind: "string", type: result, value: left.value + right.value }, site);
     return;
   }
-  const equal = left.value === right.value;
-  put(machine, { kind: "boolean", type: result,
-    value: operation.operator === "==" || operation.operator === "===" ? equal : !equal }, site);
+  let comparison: boolean;
+  switch (operation.operator) {
+    case "==": case "===": comparison = left.value === right.value; break;
+    case "!=": case "!==": comparison = left.value !== right.value; break;
+    case "<": comparison = left.value < right.value; break;
+    case "<=": comparison = left.value <= right.value; break;
+    case ">": comparison = left.value > right.value; break;
+    case ">=": comparison = left.value >= right.value; break;
+  }
+  put(machine, { kind: "boolean", type: result, value: comparison }, site);
 }
 
 

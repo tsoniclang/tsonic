@@ -2,7 +2,7 @@ import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
-import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
+import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
   nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -177,14 +177,13 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return { kind: "selected", operation: { kind: "mixed-integer-comparison", operator, left: pair.left, right: pair.right },
         operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
-    if (equality) {
-      const kind = leftCarrier.kind === "primitive" && leftCarrier.primitive === "bool"
-        && rightCarrier.kind === "primitive" && rightCarrier.primitive === "bool" ? "boolean-operator"
-        : leftCarrier.kind === "needs-selected-association" && table.terms[leftCarrier.type]?.kind === "string"
-          && rightCarrier.kind === "needs-selected-association" && table.terms[rightCarrier.type]?.kind === "string" ? "string-operator" : null;
-      if (kind !== null) return { kind: "selected", operation: { kind, operator }, operands: [left.type, right.type],
+    const comparison: OperationIdentity | null = equality && leftCarrier.kind === "primitive" && leftCarrier.primitive === "bool"
+      && rightCarrier.kind === "primitive" && rightCarrier.primitive === "bool" ? { kind: "boolean-operator", operator }
+      : leftCarrier.kind === "needs-selected-association" && table.terms[leftCarrier.type]?.kind === "string"
+        && rightCarrier.kind === "needs-selected-association" && table.terms[rightCarrier.type]?.kind === "string" ? { kind: "string-operator", operator } : null;
+    if (comparison !== null)
+      return { kind: "selected", operation: comparison, operands: [left.type, right.type],
         result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
-    }
   }
   const neighbor = terms[1];
   if (operator === "+" && (carrier.kind === "string" || carrier.kind === "literal" && carrier.value.kind === "string"

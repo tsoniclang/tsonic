@@ -532,34 +532,35 @@ test("native boolean operands retain their canonical literal base and malformed 
     : value.deps.typeOf(type) }), /actual selected native boolean carrier association/u);
 });
 
-test("selected exact string equality preserves payloads and charges both operands before comparison", () => {
-  for (const [index, [left, right]] of [["", ""], ["λ", "λ"], ["\u0000\n", "\u0000\n"], ["e\u0301", "é"], ["a", "b"]].entries()) {
-    for (const operator of ["==", "===", "!=", "!=="]) {
+test("selected string comparisons preserve UTF-16 order and charge both operands before comparison", () => {
+  const operators = [["==", "EqualsEqualsToken", order => order === 0], ["===", "EqualsEqualsEqualsToken", order => order === 0],
+    ["!=", "ExclamationEqualsToken", order => order !== 0], ["!==", "ExclamationEqualsEqualsToken", order => order !== 0],
+    ["<", "LessThanToken", order => order < 0], ["<=", "LessThanEqualsToken", order => order <= 0],
+    [">", "GreaterThanToken", order => order > 0], [">=", "GreaterThanEqualsToken", order => order >= 0]];
+  const pairs = [["", "", 0], ["λ", "λ", 0], ["\u0000\n", "\u0000\n", 0], ["e\u0301", "é", -1], ["a", "ab", -1],
+    ["\uE000", "\u{10000}", 1]];
+  for (const [index, [left, right, order]] of pairs.entries()) {
+    for (const [operator, token, expected] of operators) {
       const decision = selected({ kind: "string-operator", operator }, [T.string, T.string], T.bool);
       const value = fixture(`evaluate-string-${index}-${operator}`, T.bool, builder => {
         const text = value => ({ kind: "StringLiteral", text: value, tokenFlags: [],
           tsonic: { type: T.string, convertedType: T.string, conversion: { kind: "identity" }, narrowing: null,
             evidenceIndex: null, demand: { kind: "always" }, role: "value", value } });
-        return builder.block(builder.returns(builder.comparison(text(left), "EqualsEqualsEqualsToken", text(right), decision)));
+        return builder.block(builder.returns(builder.comparison(text(left), token, text(right), decision)));
       });
       const required = left.length + right.length + 1;
       for (let maximum = 0; maximum <= required; maximum += 1) {
         const result = value.start({ ...limits, maximumArithmeticWork: maximum });
         assert.equal(result.value.kind, maximum < required ? "refused" : "ok");
         if (maximum === required) same(result.value.value, { kind: "value", value: { kind: "boolean", type: T.bool,
-          value: operator === "==" || operator === "===" ? left === right : left !== right } }, "no normalization or host numeric conversion");
+          value: expected(order) } }, "no normalization or host numeric conversion");
       }
-      const assign = value.body.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign" && statement.value.kind === "binary");
-      const original = assign.value.operation.decision.operation;
       if (left.length === 0 && right.length === 0) {
         const refused = value.start({ ...limits, maximumIntermediateBits: 0 });
         assert.equal(refused.value.kind, "refused");
         same(refused.value.diagnostics[0].arguments,
           [{ kind: "text", value: "evaluation.maximumIntermediateBits" }, { kind: "number", value: 0 }], "the boolean output is admitted before comparison");
       }
-      assign.value.operation.decision.operation = { ...original, operator: "<" };
-      assert.throws(() => value.start(), /actual selected native string operation law/u);
-      assign.value.operation.decision.operation = original;
     }
   }
   const decision = selected({ kind: "string-operator", operator: "===" }, [T.bool, T.bool], T.bool);

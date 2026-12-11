@@ -286,6 +286,7 @@ test("direct backing evidence retains exactly the published roots, operand occur
     ["export function convert(input: string): boolean { const output: boolean = input; return output; }", "write-fit", [2322], ["input", "boolean"], "initializer"],
     ["export function convert(input: string): boolean { let output = false; output = input; return output; }", "write-fit", [2322], ["input", "output"]],
     ["export function compute(left: string, right: string): number { return left * right; }", "operator", [2362, 2363], ["left", "right"]],
+    ["export function compare(left: string, right: number): boolean { return left < right; }", "operator", [2365], ["left", "right"]],
     ["export function find(data: { [name: string]: boolean }, key: boolean): boolean { return data[key]; }", "index", [2538], ["data", "key"]],
   ]) {
     const { raw, fixture } = await captured(text);
