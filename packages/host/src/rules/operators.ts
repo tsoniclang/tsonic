@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -133,11 +133,11 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
   const nominal = qualification?.kind === "nominal-reference-equality" ? qualification : null;
-  const rightCarrier = terms[1];
-  if (nominal !== null || equality && carrier.kind === "callable" && rightCarrier?.kind === "callable") {
+  const rightTerm = terms[1];
+  if (nominal !== null || equality && carrier.kind === "callable" && rightTerm?.kind === "callable") {
     const read = admitTypePublicationStep(work.typeWork);
     if (read !== null) return read;
-    if (nominal !== null && (!equality || carrier !== nominal.left || rightCarrier !== nominal.right
+    if (nominal !== null && (!equality || carrier !== nominal.left || rightTerm !== nominal.right
       || nominal.left.facet !== "instance" || nominal.right.facet !== "instance" || nominal.left.extent !== null || nominal.right.extent !== null))
       return callerDefect("a nominal reference comparison requires its actual declared instances", origin);
     const family = nominal === null ? "callable" : "nominal";
@@ -156,6 +156,37 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       stopped = admitTypePublicationStep(work.typeWork, 1);
       return stopped === null ? table.terms[type] : null;
     };
+    if (equality && (carrier.kind === "optional" || rightTerm?.kind === "optional")) {
+      const present = (type: TyId, term: TypeTerm | undefined): TyId | null => {
+        if (term?.kind !== "optional") return type;
+        const domain = optionalValueDomainOf(term, id => read(id) ?? null);
+        return domain.kind === "optional-value" && domain.payload !== "pointer" && domain.payload !== "callable" ? domain.present : null;
+      };
+      const leftType = present(left.type, carrier);
+      if (stopped !== null) return stopped;
+      const rightType = present(right.type, rightTerm);
+      if (stopped !== null) return stopped;
+      if (leftType !== null && rightType !== null) {
+        const first = nativeCarrierOf(table, leftType, read);
+        if (stopped !== null) return stopped;
+        const second = nativeCarrierOf(table, rightType, read);
+        if (stopped !== null) return stopped;
+        const scalars = first.kind === "primitive" && second.kind === "primitive" && first.type === second.type
+          && (first.primitive === "bool" || isNativeIntegerPrimitive(first.primitive) || isNativeBinaryFloatPrimitive(first.primitive))
+          ? first.primitive : first.kind === "needs-selected-association" && second.kind === "needs-selected-association"
+            && table.terms[first.type]?.kind === "string" && table.terms[second.type]?.kind === "string" ? "string" : null;
+        if (scalars !== null) {
+          if (scalars !== "string" && isNativeBinaryFloatPrimitive(scalars)
+            && !deps.selectedNativeFacts.floatingFormats.some(format => format.carrier === scalars))
+            return notDecidedYet(`the actual selected native floating format for comparison over ${named} at ${at(occurrence)}`, origin);
+          const retained = admitTypePublicationStep(work.typeWork, 1, 4);
+          if (retained !== null) return retained;
+          return { kind: "selected", operation: { kind: "optional-scalar-equality", carrier: scalars, negated: operator === "!=" || operator === "!==" },
+            operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
+        }
+      }
+      return notDecidedYet(`the common native optional equality carrier over ${named} at ${at(occurrence)}`, origin);
+    }
     const leftCarrier = nativeCarrierOf(table, left.type, read);
     if (stopped !== null) return stopped;
     const rightCarrier = nativeCarrierOf(table, right.type, read);

@@ -64,7 +64,7 @@ export type RuleIdentity = "embed" | "domain-fit" | "memory-equivalent" | "membe
 export interface EqualityConstraint {
   readonly kind: "eq";
   readonly occurrence: NodeRef;
-  readonly sourceView: "direct" | "optional-present";
+  readonly sourceView: "direct" | "optional-present" | "scalar-equality";
   readonly left: TyId;
   readonly right: TyId;
 }
@@ -901,6 +901,7 @@ export type OperationIdentity =
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
+  | { readonly kind: "optional-scalar-equality"; readonly carrier: "bool" | "string" | NativeIntegerPrimitive | NativeBinaryFloatPrimitive; readonly negated: boolean }
   | { readonly kind: "absence-test"; readonly negated: boolean }
   | { readonly kind: "reference-identity"; readonly negated: boolean }
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }

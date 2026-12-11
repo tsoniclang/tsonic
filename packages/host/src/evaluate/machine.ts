@@ -409,9 +409,8 @@ function execute(machine: Machine): void {
 
 function stringOperation(
   machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "string-operator" }>,
-  result: ConstValue["type"], site: MirSite,
+  result: ConstValue["type"], site: MirSite, values: readonly ConstValue[],
 ): void {
-  const values = current(machine).values;
   const left = values[0];
   const right = values[1];
   if (values.length !== 2 || left?.kind !== "string" || right?.kind !== "string")
@@ -436,6 +435,47 @@ function stringOperation(
     case ">=": comparison = left.value >= right.value; break;
   }
   put(machine, { kind: "boolean", type: result, value: comparison }, site);
+}
+
+function optionalScalarEquality(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "optional-scalar-equality" }>,
+  result: ConstValue["type"], site: MirSite, values: readonly ConstValue[]): void {
+  const left = values[0];
+  const right = values[1];
+  if (values.length !== 2 || left === undefined || right === undefined)
+    return fail("Optional scalar equality requires both actual operands.", site.origin);
+  if (machine.deps.limits.maximumIntermediateBits < 1) { limit(machine, "maximumIntermediateBits", site.origin); return; }
+  const carrier = operation.carrier === "bool" ? "boolean" : operation.carrier;
+  let optional = false;
+  const present = (input: ConstValue): ConstValue | null => {
+    const domain = selectedOptionalDomain(machine, input.type, site.origin);
+    if (domain.kind === "resource-stop") return null;
+    if (domain.kind === "not-optional-value") {
+      if (input.kind === "absence") return fail("An absent scalar operand must retain its selected optional type.", site.origin);
+      return input;
+    }
+    if (domain.payload !== carrier) return fail("Optional scalar equality requires its actual selected present carrier.", site.origin);
+    optional = true;
+    return input.kind === "absence" ? input : { ...input, type: domain.present };
+  };
+  const first = present(left);
+  if (first === null) return;
+  const second = present(right);
+  if (second === null) return;
+  if (!optional) return fail("Optional scalar equality requires an actual optional operand.", site.origin);
+  if (first.kind === "absence" || second.kind === "absence") {
+    if (arithmetic(machine, 1, site.origin))
+      put(machine, { kind: "boolean", type: result, value: (first.kind === second.kind) !== operation.negated }, site);
+  } else if (operation.carrier === "string") {
+    stringOperation(machine, { kind: "string-operator", operator: operation.negated ? "!==" : "===" }, result, site, [first, second]);
+  } else if (operation.carrier === "bool") {
+    if (first.kind !== "boolean" || second.kind !== "boolean") return fail("A lifted Boolean comparison requires both actual Boolean payloads.", site.origin);
+    if (arithmetic(machine, 2, site.origin))
+      put(machine, { kind: "boolean", type: result, value: (first.value === second.value) !== operation.negated }, site);
+  } else {
+    const value = nativeNumericOperation(machine, { kind: "native-operator", carrier: operation.carrier, operator: operation.negated ? "!==" : "===" },
+      result, site, null, [first, second]);
+    if (value !== null) put(machine, value, site);
+  }
 }
 
 
@@ -487,7 +527,11 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     return;
   }
   if (operation.kind === "string-operator") {
-    stringOperation(machine, operation, selected.decision.result, site);
+    stringOperation(machine, operation, selected.decision.result, site, current(machine).values);
+    return;
+  }
+  if (operation.kind === "optional-scalar-equality") {
+    optionalScalarEquality(machine, operation, selected.decision.result, site, current(machine).values);
     return;
   }
   if (operation.kind === "string-extent") {

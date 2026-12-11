@@ -709,7 +709,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
       if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause"
-        || decision.kind !== "eq" || constraint.sourceView === "direct" && !decision.equivalent)
+        || decision.kind !== "eq" || constraint.sourceView !== "optional-present" && !decision.equivalent)
         return callerDefect("a carrier equality requires its actual operand roles", origin);
       const leftType = finalType(constraint.left, origin);
       const rightType = finalType(constraint.right, origin);
@@ -737,8 +737,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a coalescing carrier demand must retain the left operand's present type", origin);
         continue;
       }
-      if (leftType !== rightType)
-        return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
+      if (leftType !== rightType) {
+        if (constraint.sourceView !== "scalar-equality")
+          return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
+        let stop: TypePublicationStop | null = null;
+        const read = (type: TyId) => (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null;
+        const source = read(leftType);
+        const present = source === null ? null : optionalValueDomainOf(source, read);
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
+        if (present?.kind !== "optional-value" || present.present !== rightType)
+          return callerDefect("a scalar equality demand must retain the actual optional peer's present carrier", origin);
+      }
       if (node.kind === "CaseClause" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
@@ -781,10 +790,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
           || operation.operator !== writtenOperator
           || operation.operator === "in" || operation.operator === "instanceof"
+          || constraint.sourceView === "scalar-equality" && operation.operator !== "==" && operation.operator !== "==="
+            && operation.operator !== "!=" && operation.operator !== "!=="
           || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
           || operation.operands[literal === left ? 1 : 0] !== constraint.left)
           return callerDefect("an operator carrier equality must name its actual literal and peer operands", origin);
-      } else if (node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
+      } else if (constraint.sourceView !== "direct" || node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
         return callerDefect("a storage carrier equality requires its actual compound assignment", origin);
       }
     } else if (constraint.kind === "flow") {

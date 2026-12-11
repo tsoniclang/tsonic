@@ -1384,7 +1384,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const occurrence = refOf(walk, node);
     const subjectType = typeAt(walk, subject);
     const labelType = typeAt(walk, node.expression);
-    const literal = constrainOperatorLiteral(walk, node, subject, node.expression, subjectType, labelType);
+    const literal = constrainOperatorLiteral(walk, node, subject, node.expression, subjectType, labelType, "scalar-equality");
     if (literal !== undefined) return literal;
     const result = internType(deps.types, { kind: "primitive", primitive: "bool" });
     walk.draft.constraints.push({ kind: "op", occurrence, operator: "===", operands: [subjectType, labelType], result, permissionScope: null });
@@ -1693,7 +1693,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const right = typeAt(walk, node.right);
     const occurrence = refOf(walk, node);
     if (operator !== "in" && operator !== "instanceof") {
-      const literal = constrainOperatorLiteral(walk, node, node.left, node.right, left, right);
+      const literal = constrainOperatorLiteral(walk, node, node.left, node.right, left, right,
+        operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ? "scalar-equality" : "direct");
       if (literal !== undefined) return literal;
     }
     walk.draft.constraints.push({ kind: "op", occurrence, operator,
@@ -2692,7 +2693,7 @@ function returnComponent(walk: Walk, type: Slot): SourceNodeRef | Refusal {
 }
 
 function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expression<CheckedPhase>, rightOperand: Expression<CheckedPhase>,
-  left: Slot, right: Slot): Refusal | undefined {
+  left: Slot, right: Slot, sourceView: "direct" | "scalar-equality"): Refusal | undefined {
   const { deps, group } = walk.generation;
   const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
     let leaf = source;
@@ -2717,7 +2718,7 @@ function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expres
   const source = leftLiteral ? right : left;
   const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
   if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
-  walk.draft.constraints.push({ kind: "eq", occurrence: refOf(walk, node), sourceView: "direct", left: source, right: target });
+  walk.draft.constraints.push({ kind: "eq", occurrence: refOf(walk, node), sourceView, left: source, right: target });
   walk.draft.evidence.push({ type: source, node: peer, component: { kind: "body", value: refOf(walk, peer) } },
     { type: target, node: leaf, component: { kind: "body", value: refOf(walk, leaf) } });
   return undefined;

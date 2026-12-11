@@ -101,11 +101,13 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
       if (error !== null)
         return { kind: "ok", diagnostics: [], value: { bounds: [], selectedCandidate: null, decision: { kind: "error", error } } };
       let selected = source.value;
+      let stopped: TypePublicationStop | null = constraint.sourceView === "optional-present" ? admitTypePublicationStep(work.typeWork) : null;
+      if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
+      const offered = readType(deps.types, selected.type);
+      const usePresent = constraint.sourceView === "optional-present" || constraint.sourceView === "scalar-equality" && offered.kind === "optional";
       let native: boolean;
-      if (constraint.sourceView === "optional-present") {
-        let stopped: TypePublicationStop | null = admitTypePublicationStep(work.typeWork);
-        if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
-        const domain = optionalValueDomainOf(readType(deps.types, selected.type), type =>
+      if (usePresent) {
+        const domain = optionalValueDomainOf(offered, type =>
           (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
         if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
         native = domain.kind === "optional-value" && domain.payload !== "pointer" && domain.payload !== "callable"
@@ -117,7 +119,6 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
             numeric: null, nominal: null, sum: null, pointer: null };
         }
       } else {
-        const offered = readType(deps.types, selected.type);
         native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64");
       }
       const bounds: readonly VariableBound[] = native && destination === null
@@ -125,7 +126,7 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
         : [];
       return { kind: "ok", diagnostics: [], value: { bounds, selectedCandidate: null,
         decision: { kind: "eq", equivalent: destination === null ? native
-          : (constraint.sourceView === "direct" || native) && selected.type === destination.value.type } } };
+          : (!usePresent || native) && selected.type === destination.value.type } } };
     },
   };
 }

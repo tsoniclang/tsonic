@@ -351,7 +351,7 @@ function prepareClosureAllocation(scan: ProjectionInventory, value: NativeClosur
 function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIdentity, at: string): PreparedPhase<OperationIdentity> {
   switch (value.kind) {
     case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator":
-    case "absence-test": case "reference-identity": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
+    case "optional-scalar-equality": case "absence-test": case "reference-identity": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
     case "string-interpolation": case "type-query": case "discard": case "unsafe-context": return borrowPhase(scan, 1, value);
     case "utf16-string-iteration": return paidPhase(scan, 2, () => {
       const step = value.step;

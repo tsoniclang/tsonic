@@ -579,6 +579,49 @@ test("selected string comparisons preserve UTF-16 order and charge both operands
   assert.throws(() => missingRight.start(), /two actual string operands/u);
 });
 
+test("Evaluate consumes the actual selected optional scalar equality without inventing a present value", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const fixture = await loadFrontFixture();
+  const absent = { kind: "absence" };
+  const negativeZero = { kind: "floating", bits: 0x8000000000000000n };
+  const positiveZero = { kind: "floating", bits: 0n };
+  const nan = { kind: "floating", bits: 0x7ff8000000000001n };
+  const minimum = { kind: "number", value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } };
+  const maximum = { kind: "number", value: { numerator: 2147483647n, denominator: 1n, negativeZero: false } };
+  for (const [sourceType, carrier, cases] of [
+    ["boolean", "bool", [[{ kind: "boolean", value: false }, absent, false],
+      [{ kind: "boolean", value: false }, { kind: "boolean", value: false }, true]]],
+    ["string", "string", [[{ kind: "string", value: "" }, absent, false],
+      [{ kind: "string", value: "e\u0301" }, { kind: "string", value: "é" }, false],
+      [{ kind: "string", value: "é" }, { kind: "string", value: "é" }, true]]],
+    ["number", "float64", [[positiveZero, absent, false], [negativeZero, positiveZero, true], [nan, nan, false]]],
+    ["Native", "int32", [[minimum, absent, false], [minimum, maximum, false], [minimum, minimum, true]]],
+  ]) for (const operator of ["===", "!=="]) {
+    const source = `export function compare(left: ${sourceType}|undefined, right: ${sourceType}|undefined): boolean { return left ${operator} right; }`;
+    const input = sourceType === "Native" ? await nativeInt32Input(fixture, source, true, ["compare"])
+      : analysisInput(fixture, "sdk-minimal", source, ["compare"]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const module = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
+    const decision = body.mir.blocks.flatMap(block => block.statements).find(row => row.kind === "assign" && row.value.kind === "binary").value.operation.decision;
+    assert.deepEqual(decision.operation, { kind: "optional-scalar-equality", carrier, negated: operator === "!==" });
+    const types = published.value.index.types;
+    for (const [left, right, equal] of [[absent, absent, true], ...cases]) {
+      const operands = [left, right].map((value, index) => ({ ...value, type: decision.operands[index] }));
+      const result = product.evaluate({ types, typeOf: type => types.terms[type], signatureOf: signature => types.signatures[signature],
+        selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, operands,
+      "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+      assert.equal(result.kind, "done");
+      assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+      assert.deepEqual(result.value.value, { kind: "value", value: { kind: "boolean", type: decision.result, value: equal !== (operator === "!==") } });
+    }
+  }
+});
+
 test("selected string concatenation admits represented output and actual operand work before creating the value", () => {
   for (const [index, [left, right, expected]] of [["", "", ""], ["λ", "\u0000\n", "λ\u0000\n"],
     ["e", "\u0301", "e\u0301"]].entries()) {
