@@ -589,6 +589,33 @@ test("the actual receiverless callable supplies its callback formal without assu
     && row.at.node.kind === "body" && row.at.node.value.node === sourceCall.id), true);
 });
 
+test("a callback formal follows the actual immutable argument and leaves the external entry open", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    export function invoke(next: () => string): string { return next(); }
+    export function run(): string { const next = (): string => "ready"; return invoke(next); }
+    export function other(): string { const next = (): string => "other"; const saved = next; return invoke(saved); }
+  `;
+  for (const creation of ["native-value", "allocated-reference"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["invoke", "run", "other"]), creation);
+    const { captured, inventory } = stages(input);
+    const checked = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [invoke, run, other] = checked.tree.statements.nodes;
+    const bodies = [run, other].map(row => row.body.statements.nodes[0].declarationList.declarations.nodes[0].initializer.tsonic.body);
+    const edges = inventory.dependencies.filter(edge => edge.reason === "code" && edge.at.body === invoke.tsonic.body);
+    assert.deepEqual(edges.map(edge => edge.target.execution.instance.body).sort(), bodies.sort(), creation);
+    assert.equal(edges.every(edge => edge.dependent.environment?.formals[0]?.reached.instance.body === edge.target.execution.instance.body
+      && edge.dependent.environment.formals[0].formal === 0), true, creation);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.instance.body === invoke.tsonic.body);
+    assert.deepEqual(body.mir.blocks.filter(row => row.terminator.kind === "call").map(row => row.terminator.callee.kind), ["indirect"]);
+    const open = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === invoke.tsonic.body
+      && row.key.execution.environment === undefined);
+    assert.equal(open?.arena.boundaries.some(row => row.kind === "opaque-invocation"), true, creation);
+  }
+});
+
 test("a helper relays the actual external callback and argument, not a same-signature peer", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

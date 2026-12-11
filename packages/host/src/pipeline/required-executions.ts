@@ -39,7 +39,8 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   const chosen = actual.tsonic;
   const template = chosen.callable.template;
   const formation = chosen.closure;
-  if (formation.kind === "deferred" || chosen.type !== from || checked.captures.length !== 0 || template?.dependence !== "parametric"
+  if (checked.captures.length !== 0) return { kind: "complete", value: null };
+  if (formation.kind === "deferred" || chosen.type !== from || template?.dependence !== "parametric"
     || template.body !== checked.body || chosen.callable.definition !== checked.definition)
     return fail("A supplied native code value retains its actual selected capture-free template.");
   if (formation.kind === "decided" && (formation.decision.carrier !== from || formation.decision.captures.length !== 0))
@@ -70,6 +71,14 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   return keep ?? { kind: "complete", value: { kind: "code", reached: {
     instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature, receiver: null,
   } } };
+}
+
+function placedCodeFormation(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  original: Expression<CheckedPhase>, value: Expression<TypedPhase>, destination: TyId | null, environment: Execution["environment"]):
+  DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
+  if (value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression") return { kind: "complete", value: null };
+  const read = chargeWork(account, 4);
+  return read ?? codeFormation(source, sources, account, original, value, value.tsonic.type, destination ?? value.tsonic.type, environment);
 }
 
 function staticCodeFormation(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
@@ -175,7 +184,7 @@ export function visitCallableEntries(signature: Signature, account: DataflowAcco
 }
 
 type FormalArgument = Extract<ParameterMapping, { readonly kind: "argument" | "converted-argument" }>;
-type FormalInputRead = (at: NodeId, mapping: FormalArgument) => DataflowResult<ReachedInput | null>;
+type FormalInputRead = (at: NodeId, mapping: FormalArgument, role: ReachedInput["kind"]) => DataflowResult<ReachedInput | null>;
 interface RequiredProvided {
   readonly count: number;
   readonly formals: readonly ReachedFormal[] | null;
@@ -272,21 +281,22 @@ function providedAt(account: DataflowAccount, types: SourceBarrier["types"], cap
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;
-      let classInput = false;
-      if (formalInput !== null && mapping.kind === "argument" && mapping.passing === "by-value" && formal !== undefined) {
-        const paid = chargeWork(account, 1);
-        if (paid !== null) return paid;
-        const term = readType(types, formal.type);
-        classInput = term.kind === "declared" && term.facet === "instance" && term.extent === null;
-      }
-      if (formalInput !== null && (mapping.kind === "argument" && classInput || mapping.kind === "converted-argument"
-        && (mapping.conversion.kind === "nominal-reference-view" || mapping.conversion.kind === "callable"))) {
-        const selected = formalInput(original.expression, mapping);
-        if (selected.kind !== "complete") return selected;
-        if (selected.value !== null) {
-          const retained = chargeResultEntries(account, formals === null ? 3 : 2);
-          if (retained !== null) return retained;
-          (formals ??= []).push({ formal: parameter, ...selected.value });
+      if (formalInput !== null && mapping.passing === "by-value" && (mapping.kind === "argument" || mapping.kind === "converted-argument")) {
+        let role: ReachedInput["kind"] | null;
+        if (mapping.kind === "argument") {
+          const paid = chargeWork(account, 1);
+          if (paid !== null) return paid;
+          const term = readType(types, formal.type);
+          role = term.kind === "callable" ? "code" : term.kind === "declared" && term.facet === "instance" && term.extent === null ? "class" : null;
+        } else role = mapping.conversion.kind === "nominal-reference-view" ? "class" : mapping.conversion.kind === "callable" ? "code" : null;
+        if (role !== null) {
+          const selected = formalInput(original.expression, mapping, role);
+          if (selected.kind !== "complete") return selected;
+          if (selected.value !== null) {
+            const retained = chargeResultEntries(account, formals === null ? 3 : 2);
+            if (retained !== null) return retained;
+            (formals ??= []).push({ formal: parameter, ...selected.value });
+          }
         }
       }
       authored += 1;
@@ -598,7 +608,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       return { kind: "body", execution: { instance, provided: 0 } };
     };
     const formalInputAt = (at: NodeRef, original: CallExpression<CheckedPhase>, typedCall: CallExpression<TypedPhase>,
-      expected: TirApplication | ResolvedCallee, signature: Signature): FormalInputRead => (node, mapping) => {
+      expected: TirApplication | ResolvedCallee, signature: Signature): FormalInputRead => (node, mapping, role) => {
       const read = chargeWork(account, 4 + at.body.length);
       if (read !== null) return read;
       const phase = typedCall.tsonic;
@@ -619,17 +629,24 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const sourceArgument = original.arguments?.nodes[mapping.argument];
       if (sourceArgument === undefined || sourceArgument !== sourceNode)
         return fail("A contextual argument belongs to the actual authored argument slot.");
-      if (mapping.kind === "argument" || mapping.conversion.kind === "nominal-reference-view") {
+      if (role === "class") {
         const selected = constructedFormalClass(source, sources, account, dispatchQueries.readyBodyOf, body, sourceArgument, actual,
           mapping.kind === "argument" ? formal.type : mapping.conversion.from);
         return selected.kind !== "complete" ? selected : { kind: "complete", value: selected.value === null ? null
           : { kind: "class", reached: selected.value } };
       }
-      const conversion = mapping.conversion;
       const admitted = chargeWork(account, 4);
       if (admitted !== null) return admitted;
-      if (conversion.kind !== "callable") return fail("A native callable argument requires its selected callable view.");
-      return codeFormation(source, sources, account, sourceArgument, actual, conversion.from, conversion.to, operation.execution.environment);
+      if (actual.kind === "Identifier" && sourceArgument.kind === "Identifier" && actual.tsonic.role === "value") {
+        if (actual.tsonic.resolution.kind === "static")
+          return staticCodeReference(source, sources, account, dispatchQueries.readyBodyOf, sourceArgument, actual, formal.type);
+        return localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, sourceArgument, actual, "code", null,
+          () => fail("A saved callable argument requires its actual immutable local and initializer."),
+          (owner, root, value) => placedCodeFormation(source, sources, account, root, value, formal.type,
+            owner === body ? operation.execution.environment : undefined));
+      }
+      return codeFormation(source, sources, account, sourceArgument, actual,
+        mapping.kind === "argument" ? formal.type : mapping.conversion.from, formal.type, operation.execution.environment);
     };
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
@@ -947,13 +964,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const arguments_ = application.arguments;
         if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
           return fail("A virtual entry requires its actual placed fixed-argument transport.");
-        const provided = providedAt(account, source.types, authored, decision, signature, "request" in selected ? null : (node, mapping) => {
+        const provided = providedAt(account, source.types, authored, decision, signature, "request" in selected ? null : (node, mapping, role) => {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
           const original = sources.nodeOf({ kind: "body", value: at });
           if (original?.kind !== "CallExpression")
             return fail("A virtual argument belongs to its actual Checked call.");
-          return formalInputAt(at, original, call, application, signature)(node, mapping);
+          return formalInputAt(at, original, call, application, signature)(node, mapping, role);
         }, { arguments: arguments_, bindings: "request" in selected ? selected.request.bindings : selected.instance.bindings });
         if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
         if ("kind" in provided) return provided;
@@ -1077,9 +1094,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
             () => fail("A saved native code value requires its actual immutable local and initializer."), (owner, root, formed, view, initializer, declaration) => {
               if (root.kind === "CallExpression" && formed.kind === "CallExpression" && owner === body)
                 return queueReturn(formed, view, { initializer, declaration });
-              if (formed.kind !== "ArrowFunction" && formed.kind !== "FunctionExpression") return { kind: "complete", value: null };
-              const read = chargeWork(account, 4);
-              return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type,
+              return placedCodeFormation(source, sources, account, root, formed, view,
                 owner === body ? operation.execution.environment : undefined);
             });
           if (selected.kind !== "complete") return selected;
