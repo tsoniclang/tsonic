@@ -50,7 +50,9 @@ export const tirOperationsOf: TirOperationsOf = (body, source) => {
     if ("construction" in phase) operation(phase.construction, node);
     if ("protocol" in phase) protocol(phase.protocol, node);
     if ((node.kind === "ForOfStatement" || node.kind === "ForInStatement") && node.tsonic.role !== "protocol") {
-      if (node.tsonic.role === "indexed") pending.push({ kind: "operation", value: node.tsonic.advance, node });
+      if (node.tsonic.role === "indexed" || node.tsonic.role === "property-keys")
+        pending.push({ kind: "operation", value: node.tsonic.advance, node });
+      if (node.tsonic.role === "property-keys") pending.push({ kind: "operation", value: node.tsonic.keys, node });
       if (node.tsonic.role === "string") pending.push({ kind: "operation", value: node.tsonic.advance, node },
         { kind: "operation", value: node.tsonic.value, node }, { kind: "operation", value: node.tsonic.width, node },
         { kind: "operation", value: node.tsonic.test, node });

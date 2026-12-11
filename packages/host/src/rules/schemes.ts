@@ -7,7 +7,7 @@ import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayIndexDecision, ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
-  ConstraintDecision, NominalViewRequest, StringIterationDecision,
+  ConstraintDecision, NominalViewRequest, PropertyKeyIterationDecision, StringIterationDecision,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -253,6 +253,11 @@ export function decideIndexedIteration(deps: RulesDeps, input: IterationInput, w
   const carrier = readType(deps.types, receiver);
   if (carrier.kind !== "array" && carrier.kind !== "fixed-array" || carrier.element !== checked.element)
     return notDecidedYet("a selected indexed iteration without its actual native array carrier and element", origin);
+  return indexedTraversal(deps, receiver, carrier, origin, work);
+}
+
+function indexedTraversal(deps: RulesDeps, receiver: TyId, carrier: Extract<TypeTerm, { readonly kind: "array" | "fixed-array" }>,
+  origin: Origin, work: RuleWork): Result<IndexedIterationDecision> {
   const facts = deps.selectedNativeFacts;
   const laws = admitTypePublicationStep(work.typeWork, facts.arrayExtents.length + facts.carrierHolding.length + 5, 1);
   if (laws !== null) return refuseTypeConstruction(work.typeWork, laws, origin, work.unit);
@@ -270,6 +275,37 @@ export function decideIndexedIteration(deps: RulesDeps, input: IterationInput, w
   return ok({ index: selectArrayIndex(deps, carrier, receiver, cursor, "read", origin),
     advance: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: extent },
       operands: [cursor, cursor], result: cursor, execution: { kind: "pure" } } });
+}
+
+export function decidePropertyKeyIteration(deps: RulesDeps, input: IterationInput, work: RuleWork): Result<PropertyKeyIterationDecision> {
+  const { occurrence, origin, subject, checked, receiver } = input;
+  const header = admitTypePublicationStep(work.typeWork, 11);
+  if (header !== null) return refuseTypeConstruction(work.typeWork, header, origin, work.unit);
+  if (subject.body !== occurrence.body || subject.node !== checked.subject || receiver !== checked.iterable
+    || checked.mechanism.kind !== "property-key-enumeration")
+    return callerDefect("a property-key traversal requires its actual checked receiver and key selection", origin);
+  const storage = readType(deps.types, receiver);
+  if (storage.kind !== "shape" || storage.calls.length !== 0 || storage.constructs.length !== 0 || storage.indexes.length !== 0
+    || readType(deps.types, checked.element).kind !== "string")
+    return notDecidedYet("property-key enumeration without a closed structural receiver and a string key", origin);
+  const shape = admitTypePublicationStep(work.typeWork, deps.selectedNativeFacts.carrierHolding.length + 3, 3);
+  if (shape !== null) return refuseTypeConstruction(work.typeWork, shape, origin, work.unit);
+  if (nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, "array") !== "by-reference")
+    return notDecidedYet("a selected reference-backed key sequence", origin);
+  const table = viewTypes(deps.types);
+  const carrier: Extract<TypeTerm, { readonly kind: "array" }> = { kind: "array", element: checked.element, readonly: true };
+  const array = internTypeGraph({ types: deps.types, work: work.typeWork }, {
+    typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [carrier], signatures: [],
+  });
+  if (array.kind !== "complete") return refuseTypeConstruction(work.typeWork, array, origin, work.unit);
+  const sequence = array.value.types[0];
+  if (sequence === undefined) return callerDefect("a property-key traversal retains its selected key sequence type", origin);
+  const traversal = indexedTraversal(deps, sequence, carrier, origin, work);
+  if (traversal.kind === "refused") return traversal;
+  const decision = admitTypePublicationStep(work.typeWork, 5, 5);
+  if (decision !== null) return refuseTypeConstruction(work.typeWork, decision, origin, work.unit);
+  return ok({ ...traversal.value, keys: { kind: "selected", operation: { kind: "property-key-view" },
+    operands: [receiver], result: sequence, execution: { kind: "pure" } } });
 }
 
 export function decideStringIteration(deps: RulesDeps, input: IterationInput, work: RuleWork): Result<StringIterationDecision> {

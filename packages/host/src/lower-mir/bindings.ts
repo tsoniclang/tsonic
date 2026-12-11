@@ -270,13 +270,13 @@ export function prepareFunctionLocals(lowering: Lowering): boolean {
         pending.push(node.thenStatement);
         break;
       case "LabeledStatement": case "WhileStatement": case "DoStatement": pending.push(node.statement); break;
-      case "ForStatement": case "ForInStatement":
+      case "ForStatement":
         if (node.initializer?.kind === "VariableDeclarationList"
           && !prepareList(node.initializer, "binding")) return false;
         pending.push(node.statement);
         break;
-      case "ForOfStatement":
-        if (node.tsonic.role !== "indexed") break;
+      case "ForInStatement": case "ForOfStatement":
+        if (node.tsonic.role !== "indexed" && node.tsonic.role !== "property-keys") break;
         if (node.initializer.kind === "VariableDeclarationList" && !prepareList(node.initializer, "iteration")) return false;
         pending.push(node.statement);
         break;

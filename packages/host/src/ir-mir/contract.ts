@@ -168,6 +168,10 @@ export interface MirStepRef {
   readonly step: number;
 }
 
+export type MirObjectInitializationSlot =
+  | Extract<ObjectInitializationSlot, { readonly kind: "field" }>
+  | (Extract<ObjectInitializationSlot, { readonly kind: "property" }> & { readonly directPart: number | null });
+
 // What a statement executes (graph law 2). The decision of an operation says whether it is pure. A statement
 // executes only a pure operation: a `unary`, `binary` or `convert` value carries its decision, and an `aggregate`
 // executes the construction its node selected. An operation whose decision is an invocation is an `invoke`
@@ -185,7 +189,7 @@ export interface MirStepRef {
 //
 export type MirStatement = MirSite & (
   | { readonly kind: "assign"; readonly place: PlaceId; readonly value: MirRvalue; readonly step: MirStepRef | null }
-  | { readonly kind: "initialize-property"; readonly receiver: PlaceId; readonly slot: ObjectInitializationSlot; readonly operand: MirOperand }
+  | { readonly kind: "initialize-property"; readonly receiver: PlaceId; readonly slot: MirObjectInitializationSlot; readonly operand: MirOperand }
   | { readonly kind: "array-element"; readonly start: BlockId; readonly part: number; readonly operand: MirOperand }
   | { readonly kind: "array-range"; readonly start: BlockId; readonly part: number }
   | { readonly kind: "array-finish"; readonly start: BlockId }

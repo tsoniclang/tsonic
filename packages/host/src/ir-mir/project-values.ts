@@ -74,9 +74,11 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
       const { receiver, origin, tir } = value;
       return ops.record(2, () => {
         const original = value.slot;
-        const slot: typeof original = original.kind === "property"
-          ? { kind: "property", name: original.name } : { kind: "field", declaration: original.declaration };
-        return then(operand(() => value.operand), operand => copied({ origin, tir, kind: "initialize-property", receiver, slot, operand }));
+        const kind = original.kind;
+        const finish = (slot: typeof original) => then(operand(() => value.operand), operand =>
+          copied<MirStatement>({ origin, tir, kind: "initialize-property", receiver, slot, operand }));
+        return kind === "property" ? ops.read(() => finish({ kind, name: original.name, directPart: original.directPart }))
+          : finish({ kind, declaration: original.declaration });
       });
     });
     if (value.kind === "array-element") return ops.record(6, () => then(operand(() => value.operand), operand =>

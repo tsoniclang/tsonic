@@ -383,7 +383,9 @@ export type TypedIteration =
   | { readonly role: "string"; readonly test: TypedOperation; readonly width: TypedOperation; readonly value: TypedOperation;
       readonly advance: TypedOperation; readonly storage: TyId; readonly conversion: ConversionDecision }
   | { readonly role: "indexed"; readonly index: ArrayIndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
-      readonly conversion: ConversionDecision };
+      readonly conversion: ConversionDecision }
+  | { readonly role: "property-keys"; readonly keys: TypedOperation; readonly index: ArrayIndexDecision; readonly advance: TypedOperation;
+      readonly storage: TyId; readonly conversion: ConversionDecision };
 
 export interface TypedControlTransfer {
   readonly target: NodeRef;

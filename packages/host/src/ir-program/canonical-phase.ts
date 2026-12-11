@@ -426,11 +426,16 @@ function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: 
             withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion => ({ kind: "copied", value: image =>
               ({ role, test: test(image), width: width(image), value: element(image), advance: advance(image), storage: storage(image),
                 conversion: conversion(image) }) }))))))));
-  return paidPhase(scan, 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
-    withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
-      withPlan(typePhase(scan, value.storage), storage =>
+  return paidPhase(scan, role === "property-keys" ? 5 : 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
+    withPlan(role === "property-keys" ? prepareTypedOperation(scan, value.keys, at + ".keys") : holdPhase(null), keys =>
+      withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
+        withPlan(typePhase(scan, value.storage), storage =>
       withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion =>
-        ({ kind: "copied", value: image => ({ role, index: index(image), advance: advance(image), storage: storage(image), conversion: conversion(image) }) }))))));
+        ({ kind: "copied", value: image => {
+          const fields = { index: index(image), advance: advance(image), storage: storage(image), conversion: conversion(image) };
+          const lookup = keys(image);
+          return lookup === null ? { role: "indexed", ...fields } : { role: "property-keys", keys: lookup, ...fields };
+        } })))))));
 }
 
 function prepareClassValue(scan: ProjectionInventory, value: TypedClassValue, at: string): PreparedPhase<TypedClassValue> {

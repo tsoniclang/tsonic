@@ -2317,10 +2317,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         }
         return;
       }
-      case "ForOfStatement": {
+      case "ForInStatement": case "ForOfStatement": {
         const initializer = node.initializer;
         if (node.awaitModifier !== null || initializer.kind !== "VariableDeclarationList")
-          return notElaboratedYet("a synchronous for-of without its actual local declaration", node.origin);
+          return notElaboratedYet("a synchronous iteration without its actual local declaration", node.origin);
         if (!building) {
           visit(node.statement, node.id, node.id);
           visit(node.expression);
@@ -2332,12 +2332,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const checked = node.tsonic.iteration;
         const fit = flows[position];
         if (checked.kind !== "available")
-          return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
+          return notElaboratedYet("the actual selected iteration", node.origin);
         if (fit === undefined || fit.source !== checked.value.element || fit.role !== "initialization")
-          return callerDefect("a for-of must retain its exact solved element binding", node.origin);
+          return callerDefect("an iteration must retain its exact solved element binding", node.origin);
         const receiver = operandType(node.expression);
         const mechanism = checked.value.mechanism;
-        const indexed = mechanism.kind === "array-like-index" || mechanism.kind === "string-code-points" ? {
+        if ((node.kind === "ForInStatement") !== (mechanism.kind === "property-key-enumeration"))
+          return callerDefect("a property-key iteration must retain its own for-in", node.origin);
+        const indexed = mechanism.kind === "array-like-index" || mechanism.kind === "string-code-points" || mechanism.kind === "property-key-enumeration" ? {
           occurrence: { body: body.body, node: node.id }, origin: node.origin,
           subject: { body: body.body, node: node.expression.id }, checked: checked.value, receiver,
         } : null;
@@ -2347,6 +2349,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const string = indexed !== null && mechanism.kind === "string-code-points"
           ? deps.rules.stringIteration(indexed, { typeWork: deps.typeWork, unit }) : null;
         if (string?.kind === "refused") return string;
+        const keys = indexed !== null && mechanism.kind === "property-key-enumeration"
+          ? deps.rules.propertyKeyIteration(indexed, { typeWork: deps.typeWork, unit }) : null;
+        if (keys?.kind === "refused") return keys;
         const calls = indexed === null ? iterations?.get(position) : undefined;
         if (indexed === null && (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected" || calls === undefined))
           return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
@@ -2357,7 +2362,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const conversion = fit.embedding.kind === "deferred" ? fit.embedding
           : elaborateSelectedConversion(deps, fit.embedding, fit.source, fit.destination, fit.role, node.origin);
         let plan: TypedIteration;
-        if (index !== null) {
+        if (keys !== null) {
+          const operations = admitTypePublicationStep(deps.typeWork, 2, 2);
+          if (operations !== null) return refuseTypeConstruction(deps.typeWork, operations, node.origin, unit);
+          plan = { role: "property-keys", keys: { permissionScope: null, decision: keys.value.keys },
+            index: keys.value.index, advance: { permissionScope: null, decision: keys.value.advance }, storage: fit.destination, conversion };
+        } else if (index !== null) {
           const advanceRecord = admitTypePublicationStep(deps.typeWork, 1, 1);
           if (advanceRecord !== null) return refuseTypeConstruction(deps.typeWork, advanceRecord, node.origin, unit);
           plan = { role: "indexed", index: index.value.index, advance: { permissionScope: null, decision: index.value.advance },
@@ -2378,7 +2388,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           plan = { role: "iterator", calls, results: mechanism.execution.resultArms, storage: fit.destination, conversion };
         }
         read.flows.add(position);
-        statements[position] = { ...header(node), kind: "ForOfStatement", awaitModifier: null,
+        statements[position] = { ...header(node), kind: node.kind, awaitModifier: null,
           initializer: variables.value, expression: expressionOf(node.expression), statement: statementOf(node.statement),
           tsonic: plan };
         return;

@@ -401,13 +401,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       parameterOrigins[local.role.index] = origins;
     } else if (local.role.kind === "receiver") receiverOrigins = origins;
   }
-  let localViewSlots: Map<PlaceId, StorageSlot> | null = null;
-  let hasStringSlots = false;
+  let localViewSlots: Map<PlaceId, StorageSlot> | null = projections?.keySlots ?? null;
+  let hasStringSlots = localViewSlots !== null;
   if (inlinePlaces !== null) {
-    const slots = inlineTupleSlots(deps, input, inlinePlaces, projections?.places ?? null);
+    const slots = inlineTupleSlots(deps, input, inlinePlaces, projections?.places ?? null, localViewSlots);
     if (slots.kind !== "complete") return slots;
     localViewSlots = slots.value.slots;
-    hasStringSlots = slots.value.includesString;
+    hasStringSlots ||= slots.value.includesString;
     hasAbsence ||= slots.value.includesAbsence;
   }
   let statics: StaticCells | null = null;
@@ -2395,7 +2395,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const operandCheck = place.base.projection.kind === "refined" && syntax !== undefined ? selectedOperandPresence(syntax) : undefined;
       let stopped: DataflowStop | null;
       if (terminator.kind === "indexed-test") {
-        if (place.base.projection.kind !== "index" || syntax?.kind !== "ForOfStatement" || syntax.tsonic.role !== "indexed")
+        if (place.base.projection.kind !== "index" || !(syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "indexed"
+          || syntax?.kind === "ForInStatement" && syntax.tsonic.role === "property-keys"))
           return bodyFrontier("An indexed iteration test requires its actual admitted receiver and cursor.");
         stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
           ?? read(place.base.projection.operand, syntax, assigned, point);

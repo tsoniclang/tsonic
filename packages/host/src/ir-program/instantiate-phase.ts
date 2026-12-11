@@ -357,6 +357,9 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const step = value.step;
       return { kind: "copied", value: () => ({ kind: "utf16-string-iteration", step }) };
     });
+    case "property-key-view": return paidPhase(scan, 1, () => ({
+      kind: "copied", value: () => ({ kind: "property-key-view" }),
+    }));
     case "closure-allocate": return prepareClosureAllocation(scan, value);
     case "class-test": return paidPhase(scan, 3, () =>
       paidPhase(scan, 2, () => {

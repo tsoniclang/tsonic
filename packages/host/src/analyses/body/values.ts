@@ -360,13 +360,13 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
 }
 
 export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, projections: readonly MirPlace[],
-  held: Pick<ReadonlySet<PlaceId>, "has"> | null):
+  held: Pick<ReadonlySet<PlaceId>, "has"> | null, prepared: Map<PlaceId, StorageSlot> | null):
   DataflowResult<{ readonly slots: Map<PlaceId, StorageSlot>; readonly includesAbsence: boolean; readonly includesString: boolean }> {
   const { account } = deps;
   const { mir, tir } = input;
-  const start = chargeResultEntries(account, 2);
+  const start = chargeResultEntries(account, prepared === null ? 2 : 1);
   if (start !== null) return start;
-  const slots = new Map<PlaceId, StorageSlot>();
+  const slots = prepared ?? new Map<PlaceId, StorageSlot>();
   let includesAbsence = false;
   let includesString = false;
   for (let position = 0; position < projections.length; position += 1) {

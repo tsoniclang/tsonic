@@ -533,6 +533,10 @@ export interface IndexedIterationDecision {
   readonly advance: OperationDecision;
 }
 
+export interface PropertyKeyIterationDecision extends IndexedIterationDecision {
+  readonly keys: OperationDecision;
+}
+
 export interface StringIterationDecision {
   readonly test: OperationDecision;
   readonly width: OperationDecision;
@@ -897,6 +901,7 @@ export type OperationIdentity =
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
   | { readonly kind: "utf16-string-iteration"; readonly step: "test" | "width" | "value" }
+  | { readonly kind: "property-key-view" }
   | { readonly kind: "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
   | { readonly kind: "object-construction"; readonly allocationFailure: CheckFailure; readonly fields: readonly ObjectFieldInitialization[] }
   | NativeArrayConstructionOperation
@@ -1432,6 +1437,7 @@ export interface RuleTable<State> {
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput, work: RuleWork) => Result<RuleOutcome<IndexDecision>>;
   readonly indexedIteration: (input: IterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
+  readonly propertyKeyIteration: (input: IterationInput, work: RuleWork) => Result<PropertyKeyIterationDecision>;
   readonly stringIteration: (input: IterationInput, work: RuleWork) => Result<StringIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, source: CandidateSource, work: RuleWork) => NominalSelection<RuleOutcome<ApplicationDecision>>;

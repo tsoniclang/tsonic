@@ -2,7 +2,7 @@ import type { BlockId, ConstId, PlaceId, TyId } from "../ids/contract.js";
 import type { CaseClause, DefaultClause, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import type { IteratorCallDecision } from "../ir-infer/contract.js";
 import type { IteratorExecutionRole, Signature } from "../ir-types/contract.js";
-import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
+import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForInOrOfStatement, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
 import type { MirCallArgument, MirOperand, MirRvalue, MirStatement, MirUnwind } from "../ir-mir/contract.js";
 import type { ConversionDecision, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { rawValueTypeOf as rawType } from "../ir-tir/index.js";
@@ -668,7 +668,7 @@ export function enterFor(lowering: Lowering, { node, headerScope }: Extract<Work
   return true;
 }
 
-export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>): boolean {
+export function enterIteration(lowering: Lowering, node: ForInOrOfStatement<TypedPhase>): boolean {
   const { state, body } = lowering;
   const plan = node.tsonic;
   const initializer = node.initializer;
@@ -677,19 +677,33 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   const declaration = initializer.declarations.nodes[0];
   if (initializer.declarations.nodes.length !== 1 || declaration === undefined || initializer.tsonic.role !== "ordinary")
     return callerDefect("a for-of must retain one actual iteration binding", node.origin);
-  if (plan.role === "iterator") return enterProtocolLoop(lowering, node, initializer, declaration);
+  if ((node.kind === "ForInStatement") !== (plan.role === "property-keys"))
+    return callerDefect("property-key traversal belongs to its own for-in", node.origin);
+  if (plan.role === "iterator") {
+    if (node.kind !== "ForOfStatement") return callerDefect("a value iterator belongs to a for-of", node.origin);
+    return enterProtocolLoop(lowering, node, initializer, declaration);
+  }
   const element = plan.role === "string" ? plan.value.decision.result : plan.index.read;
   const cursorType = plan.role === "string" ? plan.advance.decision.result : plan.index.key;
-  const receiverType = plan.role === "string" ? plan.test.decision.operands[0] : plan.index.receiver;
+  const receiverType = plan.role === "string" ? plan.test.decision.operands[0]
+    : plan.role === "property-keys" ? plan.keys.decision.operands[0] : plan.index.receiver;
   const byReference = plan.role === "string" || plan.index.holding === "by-reference";
   const value = popOperand(lowering, failure("an indexed for-of has no evaluated receiver", node.origin));
-  if (element === null || value.storage !== receiverType || plan.role === "indexed" && plan.index.write !== null)
+  if (element === null || value.storage !== receiverType || plan.role !== "string" && plan.index.write !== null)
     return callerDefect("an indexed for-of must retain its actual receiver and read-only element", node.origin);
   const scope = beginLocalScope(lowering);
-  const receiver = byReference ? holdReceiver(lowering, value)
+  const site = siteOf(body, node);
+  let receiver: PlaceId | null;
+  if (plan.role === "property-keys") {
+    const lookup = plan.keys.decision;
+    if (!byReference || lookup.result !== plan.index.receiver || lookup.operation.kind !== "property-key-view" || lookup.execution.kind !== "pure")
+      return callerDefect("a key traversal requires its selected reference-backed sequence", node.origin);
+    receiver = temporary(lowering, lookup.result, site);
+    if (receiver === null || !emitStatement(state, { ...site, kind: "assign", place: receiver,
+      value: { kind: "unary", operation: plan.keys, operand: value.operand }, step: null })) return false;
+  } else receiver = byReference ? holdReceiver(lowering, value)
     : value.operand.kind === "place" ? value.operand.place : callerDefect("an in-place for-of must retain the actual array location", node.origin);
   if (receiver === null) return false;
-  const site = siteOf(body, node);
   const cursor = temporary(lowering, cursorType, site);
   if (cursor === null) return false;
   const cursorBase = state.places[cursor]?.base;
@@ -707,7 +721,7 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   const one = plan.role === "string" ? null : constantOperand(state, cursorType, { kind: "literal", value: {
     kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false },
   } });
-  if (zero === null || plan.role === "indexed" && one === null || !emitStatement(state, { ...site, kind: "assign", place: cursor,
+  if (zero === null || plan.role !== "string" && one === null || !emitStatement(state, { ...site, kind: "assign", place: cursor,
     value: { kind: "use", operand: zero }, step: null })) return false;
   const head = newBlock(state, site);
   if (head === null) return false;
@@ -716,8 +730,8 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   const done = newBlock(state, site);
   if (done === null) return false;
   const operand: MirOperand = { kind: "place", place: cursor };
-  const indexed = plan.role === "indexed" ? newPlace(state, { kind: "checked", place: receiver, projection: { kind: "index", operand }, tir: site.tir }, element, site.origin) : null;
-  if (plan.role === "indexed" && indexed === null) return false;
+  const indexed = plan.role !== "string" ? newPlace(state, { kind: "checked", place: receiver, projection: { kind: "index", operand }, tir: site.tir }, element, site.origin) : null;
+  if (plan.role !== "string" && indexed === null) return false;
   terminate(state, { ...site, kind: "goto", target: head });
   enterBlock(state, head);
   const collection: MirOperand = { kind: "place", place: receiver };
@@ -754,7 +768,7 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   return true;
 }
 
-function bindIterationValue(lowering: Lowering, node: ForOfStatement<TypedPhase>, initializer: VariableDeclarationList<TypedPhase>,
+function bindIterationValue(lowering: Lowering, node: ForInOrOfStatement<TypedPhase>, initializer: VariableDeclarationList<TypedPhase>,
   declaration: VariableDeclaration<TypedPhase>, bodyScope: LocalScope, element: TyId, place: PlaceId, storage: TyId, conversion: ConversionDecision): boolean {
   const lexical = initializer.flags.includes("Let") || initializer.flags.includes("Const");
   if ("role" in declaration.tsonic) {
@@ -920,7 +934,7 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
   return true;
 }
 
-function placeLoop(lowering: Lowering, node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>, continuation: LoopContinuation):
+function placeLoop(lowering: Lowering, node: ForStatement<TypedPhase> | ForInOrOfStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>, continuation: LoopContinuation):
   { readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined } {
   let child: NodeHeader = node;
   for (let position = lowering.work.length - 1; position >= 0; position -= 1) {

@@ -64,7 +64,7 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
     for (const property of field.properties) {
       const result = temporary(lowering, property.storage, site);
       if (result === null || !readStructuralProperty(lowering, part, property.name, source, result)
-        || !emitStatement(lowering.state, { ...site, kind: "initialize-property", receiver, slot: { kind: "property", name: property.name },
+        || !emitStatement(lowering.state, { ...site, kind: "initialize-property", receiver, slot: { kind: "property", name: property.name, directPart: null },
           operand: { kind: "place", place: result } })) return false;
     }
     lowering.work.push({ ...work, position: position + 1, store: false });
@@ -81,7 +81,7 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
   const value = popOperand(lowering, failure("an object field has no evaluated initializer", part.origin));
   if (value.storage !== decision.operands[position]) return callerDefect("an object field requires its selected storage", part.origin);
   if (!emitStatement(lowering.state, { ...siteOf(lowering.body, operand), kind: "initialize-property", receiver,
-    slot: field.kind === "property" ? { kind: field.kind, name: field.name } : { kind: field.kind, declaration: field.declaration },
+    slot: field.kind === "property" ? { kind: field.kind, name: field.name, directPart: position } : { kind: field.kind, declaration: field.declaration },
     operand: value.operand })) return false;
   lowering.work.push({ ...work, position: position + 1, store: false });
   return true;

@@ -548,6 +548,12 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       }
       if (kind === "reference" || kind === "array-reference") {
         const value = statement.value;
+        if (kind === "array-reference" && value.kind === "unary" && value.operation.decision.operation.kind === "property-key-view"
+          && value.operation.decision.result === storage.storage && storage.base.kind === "local"
+          && input.mir.locals[storage.base.local]?.role.kind === "temporary") {
+          next[local] = originsId(0);
+          return { kind: "complete", value: next };
+        }
         if (kind !== "reference" || value.kind !== "convert" || value.to !== storage.storage
           || value.operation.decision.kind !== "selected" || value.operation.decision.execution.kind !== "pure")
           return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");

@@ -12,6 +12,7 @@ import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/co
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { admitTupleProjection, bodyFrontier } from "./places.js";
+import type { StorageSlot } from "./places.js";
 import { selectedOperandPresence, selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -75,6 +76,7 @@ export interface HeldProjections {
   readonly references: ReadonlySet<LocalId>;
   readonly resultOf: ((local: LocalId) => NodeId | null) | null;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
+  readonly keySlots: Map<PlaceId, StorageSlot> | null;
   readonly includesAbsence: boolean;
   readonly optionalValues: ReadonlyMap<LocalId, OptionalValue> | null;
   readonly refined: ReadonlyMap<PlaceId, LocalId> | null;
@@ -481,6 +483,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   const { mir, tir } = input;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
   if (start !== null) return start;
+  let keySlots: Map<PlaceId, StorageSlot> | null = null;
   const places = new Map<PlaceId, HeldProjection>();
   const holders = new Map<LocalId, ReceiverProducer>();
   const references = new Set<LocalId>();
@@ -579,12 +582,22 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const prepared = chargeWork(account, 3);
       if (prepared !== null) return prepared;
       const payload = node?.kind === "ElementAccessExpression" ? node.tsonic : null;
-      const iteration = node?.kind === "ForOfStatement" && node.tsonic.role === "indexed" ? node.tsonic : null;
+      const keys = node?.kind === "ForInStatement" && node.tsonic.role === "property-keys" ? node.tsonic : null;
+      const iteration = keys ?? (node?.kind === "ForOfStatement" && node.tsonic.role === "indexed" ? node.tsonic : null);
       const selected = iteration?.index ?? (payload !== null && "index" in payload ? payload.index : null);
       inline = selected?.carrier === "fixed-array" && selected.holding === "in-place";
       if (selected == null || selected.carrier === "tuple" || !inline && selected.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
         || mir.places[base.place]?.storage !== selected.receiver)
         return bodyFrontier("An element access requires its actual selected storage, holding and checked array.");
+      if (keys !== null) {
+        const retained = chargeWork(account, 2) ?? chargeResultEntries(account, keySlots === null ? 3 : 2);
+        if (retained !== null) return retained;
+        const receiver = mir.places[base.place]?.base;
+        if (receiver?.kind !== "local" || mir.locals[receiver.local]?.role.kind !== "temporary")
+          return bodyFrontier("A property-key projection uses its private immutable sequence.");
+        (keySlots ??= new Map()).set(place.id, { kind: "string", root: receiver.local, at: base.tir, optional: false, origins: null });
+        continue;
+      }
       const value = index.kind === "constant" ? mir.constants[index.constant]?.value : undefined;
       const literal = value?.kind === "literal" ? value.value : undefined;
       if (literal?.kind === "bigint") constant = literal.value;
@@ -730,7 +743,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     references.add(holder.id);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
-    return { kind: "complete", value: { needsReferenceEffects: false, writtenHolding: null, references, resultOf: null, places, includesAbsence: false,
+    return { kind: "complete", value: { needsReferenceEffects: false, writtenHolding: null, references, resultOf: null, places, keySlots, includesAbsence: false,
       optionalValues: null, refined: null, saved: null, copies: null, caught: false } };
   if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
     const paid = chargeWork(account, 1);
@@ -1038,7 +1051,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const actual = holders.get(local);
     return typeof actual === "number" ? actual : actual !== undefined && "kind" in actual
       && (actual.kind === "ForOfStatement" || actual.kind === "NewExpression") ? actual.id : null;
-  } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
+  } : null, places, keySlots, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
     const read = chargeWork(account, 4);
     if (read !== null) return read;
     const original = mir.places[place];

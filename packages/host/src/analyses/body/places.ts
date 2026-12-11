@@ -54,6 +54,10 @@ export function rootSlot(body: MirBody, place: PlaceId, slots: StorageSlots): nu
 
 export function readSlot(body: MirBody, place: PlaceId, slots: StorageSlots): StorageSlot {
   const base = body.places[place]?.base;
+  if (base?.kind === "checked" && base.projection.kind === "index") {
+    const selected = slots?.get(place);
+    if (typeof selected === "object" && selected.kind === "string") return selected;
+  }
   if (base?.kind === "place" && base.projection.kind === "element") {
     const root = slots?.get(place);
     if (root === undefined) return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
