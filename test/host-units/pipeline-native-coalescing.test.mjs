@@ -153,30 +153,34 @@ test("coalescing a text singleton tests its native reference, not its asserted p
   }
 });
 
-test("an optional integer conversion widens the actual present carrier and preserves absence", async () => {
+test("an optional integer destination widens the actual present carrier and preserves absence", async () => {
   const fixture = await loadFrontFixture();
   const input = await nativeIntegerPairInput(fixture, `
     import type { int64 as Wide } from "native-fixture";
     export function widen(value: Native | null): Wide | null { return value; }
-  `, ["widen"]);
+    export function inject(value: Native): Wide | null { return value; }
+  `, ["widen", "inject"]);
   const output = analyzeHostProgram(input);
   assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
-  const { instance, mir } = readyBody(fixture, output.value, input.snapshot.entryPoint, "widen");
   const { types } = output.value.index;
-  const storage = mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 0).storage;
-  const converted = mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "convert").value;
-  assert.equal(converted.operation.decision.operation.from, storage);
-  assert.equal(converted.to, mir.result);
-  assert.deepEqual(converted.operation.decision.operation.embedding, { kind: "conversion", conversion: "numeric", check: { kind: "none" } });
-  assert.equal(mir.blocks.some(row => row.terminator.kind === "absence-test" || row.terminator.kind === "check"), false);
   const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
     selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
-  for (const operand of [{ kind: "absence", type: storage },
-    { kind: "number", type: storage, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } }]) {
-    const result = evaluate(deps, instance, mir, [operand], "compile-time", { query: "constValue", key: ["widen"] });
-    assert.equal(result.kind, "done");
-    assert.equal(result.value.kind, "ok");
-    assert.deepEqual(result.value.value, { kind: "value", value: { ...operand, type: mir.result } });
+  for (const name of ["widen", "inject"]) {
+    const { instance, mir } = readyBody(fixture, output.value, input.snapshot.entryPoint, name);
+    const storage = mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 0).storage;
+    const converted = mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "convert").value;
+    assert.equal(converted.operation.decision.operation.from, storage);
+    assert.equal(converted.to, mir.result);
+    assert.deepEqual(converted.operation.decision.operation.embedding, { kind: "conversion", conversion: "numeric", check: { kind: "none" } });
+    assert.equal(mir.blocks.some(row => row.terminator.kind === "absence-test" || row.terminator.kind === "check"), false);
+    const operands = [-2147483648n, 0n].map(numerator => ({ kind: "number", type: storage, value: { numerator, denominator: 1n, negativeZero: false } }));
+    if (name === "widen") operands.push({ kind: "absence", type: storage });
+    for (const operand of operands) {
+      const result = evaluate(deps, instance, mir, [operand], "compile-time", { query: "constValue", key: [name] });
+      assert.equal(result.kind, "done");
+      assert.equal(result.value.kind, "ok");
+      assert.deepEqual(result.value.value, { kind: "value", value: { ...operand, type: mir.result } });
+    }
   }
 });
 

@@ -54,11 +54,13 @@ export function integerTransfer(machine: Machine, value: ConstValue, to: TyId, c
   let source = machine.deps.typeOf(value.type);
   if (!arithmetic(machine, 1, site.origin)) return null;
   let target = machine.deps.typeOf(to);
-  const lifted = source?.kind === "optional" && target?.kind === "optional";
-  if (source?.kind === "optional" && target?.kind === "optional") {
-    if (check.kind !== "none") return fail("A lifted integer conversion must be lossless when present.", site.origin);
-    if (!arithmetic(machine, 1, site.origin)) return null;
-    source = machine.deps.typeOf(source.value);
+  const lifted = source?.kind === "optional";
+  if (target?.kind === "optional") {
+    if (check.kind !== "none") return fail("An integer conversion into optional storage must be lossless when present.", site.origin);
+    if (source?.kind === "optional") {
+      if (!arithmetic(machine, 1, site.origin)) return null;
+      source = machine.deps.typeOf(source.value);
+    }
     if (!arithmetic(machine, 1, site.origin)) return null;
     target = machine.deps.typeOf(target.value);
   }

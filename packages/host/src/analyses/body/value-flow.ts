@@ -589,7 +589,8 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
           const source = deps.typeOf(operation.from);
           const stop = accountFailure(deps.account);
           if (stop !== null) return stop;
-          if (source.kind !== "optional") return bodyFrontier("A lifted numeric conversion preserves the actual optional source's presence.");
+          if (source.kind !== "optional" && source.kind !== "primitive")
+            return bodyFrontier("A numeric conversion into optional storage preserves its actual operand's presence.");
         }
         operand = value.operand;
       }
