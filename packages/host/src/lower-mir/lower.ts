@@ -1122,7 +1122,7 @@ function optionalMemberReceiver(lowering: Lowering, work: Extract<Work, { readon
   const type = lowering.typeOf(subject.storage);
   const location = member.decision.location;
   const read = member.decision.read;
-  if (type.kind !== "optional" || read === null || node.kind !== "PropertyAccessExpression"
+  if (type.kind !== "optional" && type.kind !== "shape" || read === null || node.kind !== "PropertyAccessExpression"
     || location.kind !== "accessor" && location.kind !== "structural-property" && location.kind !== "data"
     || location.kind === "accessor" && location.receiver === "static" || location.kind === "data" && location.check.kind !== "none")
     return callerDefect("an optional member read retains its optional receiver and selected instance member", node.origin);
@@ -1143,8 +1143,9 @@ function optionalMemberReceiver(lowering: Lowering, work: Extract<Work, { readon
   if (!initializeAbsence(lowering, node, destination, result)) return false;
   terminate(lowering.state, { ...site, kind: "goto", target: exit });
   enterBlock(lowering.state, present);
-  const receiver = newPlace(lowering.state, { kind: "checked", place: heldSubject, projection: { kind: "refined" }, tir: site.tir },
-    type.value, site.origin);
+  const receiver = type.kind === "optional"
+    ? newPlace(lowering.state, { kind: "checked", place: heldSubject, projection: { kind: "refined" }, tir: site.tir }, type.value, site.origin)
+    : heldSubject;
   if (receiver === null) return false;
   lowering.work.push({ kind: "optional-member-end", node, result, destination, exit });
   return location.kind === "data" ? fieldRead(lowering, { kind: "field-read", node, member, storage: read,

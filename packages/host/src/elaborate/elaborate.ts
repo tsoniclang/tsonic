@@ -103,6 +103,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (source.kind === "optional" && source.value === to || source.kind === "intrinsic" && source.intrinsic === "absence")
     && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
       || destination.kind === "array" || destination.kind === "fixed-array"
+      || source.kind === "optional" && destination.kind === "literal" && destination.value.kind === "string"
+        && optionalValueDomainOf(source, value => readType(types, value)).kind === "optional-value"
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
   if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric" && embedding.conversion !== "exact-integer-to-float")

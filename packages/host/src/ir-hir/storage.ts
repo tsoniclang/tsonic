@@ -1174,7 +1174,7 @@ function localObjectOperand<Proof extends object>(body: HirBody, operand: HirNod
   if (resolution.kind !== "local" || retainField && !read.admit(0, 1)) return null;
   return sourceObjectHolding((holding, container, presence) => {
     if (container.kind === "MappedType") return null;
-    if (presence === null) return optional || asserted !== null ? null : select(holding, container);
+    if (presence === null) return asserted !== null || optional && container.kind !== "TypeLiteral" ? null : select(holding, container);
     const actual = payload.value.views.read;
     if (actual.kind !== "available") return null;
     if (asserted === null) {

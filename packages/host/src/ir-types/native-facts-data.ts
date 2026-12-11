@@ -42,7 +42,7 @@ export type NativeConversionResult =
   | { readonly kind: "fail"; readonly failure: CheckFailure };
 
 export type NativeArrayCarrier = "array" | "fixed-array";
-export type NativeHoldingCarrier = NativePrimitive | NativeArrayCarrier | "tuple";
+export type NativeHoldingCarrier = NativePrimitive | NativeArrayCarrier | "shape" | "tuple";
 
 export interface NativeCarrierHolding {
   readonly carrier: NativeHoldingCarrier;

@@ -270,7 +270,7 @@ function conversion(value: NativeConversionResult): boolean {
   }
 }
 
-const MAX_CARRIER_HOLDINGS = 21;
+const MAX_CARRIER_HOLDINGS = 22;
 const MAX_FLOATING_ARITHMETIC_LAWS = 15;
 
 export const nativeCarrierHoldingOf: NativeCarrierHoldingOf = (facts, carrier) => {
@@ -378,7 +378,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
     }
   };
   rows(value.carrierHolding, "carrierHolding", MAX_CARRIER_HOLDINGS, row => row.carrier,
-    row => (row.carrier === "array" || row.carrier === "fixed-array" || row.carrier === "tuple" || isNativePrimitive(row.carrier))
+    row => (row.carrier === "array" || row.carrier === "fixed-array" || row.carrier === "shape" || row.carrier === "tuple" || isNativePrimitive(row.carrier))
       && (row.holding === "in-place" || row.holding === "by-reference"));
   rows(value.arrayExtents, "arrayExtents", 2, row => row.carrier,
     row => (row.carrier === "array" || row.carrier === "fixed-array") && isNativeIntegerPrimitive(row.result));

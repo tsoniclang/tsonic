@@ -3320,9 +3320,28 @@ test("public Host analysis retains authored optional dots in declaration-only ke
   assert.equal(selected.mir.blocks.every(block => block.statements.length === 0 && block.terminator.kind !== "call"), true);
   const template = module.bodies.find(body => body.kind === "template");
   assert.equal(template.instance.body, selected.instance.body);
+});
+test("an executing optional dot needs native reference holding even on a required structural receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const executing = analysisInput(fixture, "sdk-minimal",
-    'export function field(keys: { readonly key: "chosen" }): "chosen" { return keys?.key; }');
-  assert.throws(() => analyzeHostProgram(executing), /selected optional or index-backed property transport is not implemented/);
+    'export function field(keys: { readonly key: "chosen" }): "chosen" { return keys?.key; }', ["field"]);
+  assert.throws(() => analyzeHostProgram(executing), /without the selected optional receiver carrier/);
+  const native = executing.snapshot.nativeFacts;
+  const result = analyzeHostProgram({ ...executing, snapshot: { ...executing.snapshot, nativeFacts: {
+    ...native, declaredStructuralMember: "property", carrierHolding: [...native.carrierHolding, { carrier: "shape", holding: "by-reference" }],
+  } } });
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const owner = result.value.index.initialization.external.find(row => row.name === "field").definitions[0];
+  const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.owner === owner);
+  const branch = body.mir.blocks.find(row => row.terminator.kind === "absence-test").terminator;
+  assert.equal(branch.operand.kind, "place");
+  const terms = result.value.index.types.terms;
+  assert.equal(terms[body.mir.places[branch.operand.place].storage].kind, "shape");
+  const absent = body.mir.constants.find(row => row.value.kind === "literal" && row.value.value.kind === "absence");
+  assert.equal(terms[absent.type].kind, "optional");
+  assert.deepEqual(terms[terms[absent.type].value].value, { kind: "string", value: "chosen" });
+  assert.equal(body.mir.blocks.some(row => row.terminator.kind === "check"), false);
 });
 test("declaration-only non-null syntax retains the authored wrapper without a runtime proof", async () => {
   const fixture = await loadFrontFixture();

@@ -440,6 +440,12 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
     return { kind: "optional-value", payload: "pointer", present: term.value, category: { kind: "dynamic" } };
   if (payload.kind === "string")
     return { kind: "optional-value", payload: "string", present: term.value, category: stringOrAbsence };
+  if (payload.kind === "literal" && payload.value.kind === "string") {
+    const base = typeOf(payload.base);
+    if (base === null) return { kind: "resource-stop" };
+    if (base.kind === "string")
+      return { kind: "optional-value", payload: "string", present: term.value, category: stringOrAbsence };
+  }
   if (payload.kind === "callable")
     return { kind: "optional-value", payload: "callable", present: term.value, category: callableOrAbsence };
   if (payload.kind === "primitive" && payload.primitive === "bool")
