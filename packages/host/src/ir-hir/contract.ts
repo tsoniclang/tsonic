@@ -5323,7 +5323,9 @@ export type IndexSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
 
 export type UnparenthesizedExpression = <P extends Phase>(node: Expression<P>) => Expression<P>;
 export type CheckedResultLiteralOf = <Stop extends object>(expression: Expression<CheckedPhase>, role: "coalescing-fallback" | "value-result", admit: () => Stop | null) =>
-  { readonly kind: "complete"; readonly value: NumericLiteral<CheckedPhase> | null }
+  { readonly kind: "complete"; readonly value: null; readonly site: null }
+  | { readonly kind: "complete"; readonly value: NumericLiteral<CheckedPhase>;
+      readonly site: NumericLiteral<CheckedPhase> | PrefixUnaryExpression<CheckedPhase> }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type CheckedContextualTupleAssertionOf = <Stop extends object>(

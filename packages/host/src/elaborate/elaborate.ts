@@ -2,7 +2,7 @@ import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js"
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { intrinsicAwaitRouteOf, scalarEmbeddingOf } from "../ir-infer/index.js";
-import { decodeBodyId, encodeBodyId } from "../ids/index.js";
+import { decodeBodyId, encodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
@@ -525,6 +525,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     readonly disposition: "left" | "right" | "dynamic" }> | null = null;
   const flows: (Flow | undefined)[] = [];
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
+    | { readonly kind: "signed-literal"; readonly type: TyId; readonly literal: Extract<LiteralValue, { readonly kind: "number" }> }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: ((RuleOutcome<ApplicationDecision> & { readonly forwarding?: ForwardedFormalResult }) | undefined)[] = [];
   let classQualifiers: Map<number, Exclude<NonNullable<TirOrdinaryApplication["receiver"]>, TirBoundReceiver>> | null = null;
@@ -724,7 +725,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
         const literal = checkedResultLiteralOf(node.right, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
         if (literal.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, literal.stop, origin, unit);
-        const selected = literal.value === null ? undefined : variables[nodePosition(literal.value.id)];
+        const selected = literal.site === null ? undefined : variables[nodePosition(literal.site.id)];
         const target = deps.typeOf(constraint.right);
         const operation = constraints.constraints[solved.constraint.index + 1];
         if (selected?.kind !== "literal-decision" || target.kind !== "open" || target.group !== solution.group || selected.id !== target.variable
@@ -758,7 +759,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a signed carrier demand requires its actual checked sign", origin);
         const literal = checkedResultLiteralOf(node, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
         if (literal.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, literal.stop, origin, { query: "elaborateBody", key: body.body });
-        const selected = literal.value === null ? undefined : variables[nodePosition(literal.value.id)];
+        const selected = literal.site === node ? variables[position] : undefined;
         const type = deps.typeOf(constraint.right);
         if (selected?.kind !== "literal-decision" || type.kind !== "open" || type.group !== solution.group || selected.id !== type.variable)
           return callerDefect("a signed carrier demand requires its actual solved literal operand", origin);
@@ -798,8 +799,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
           right = right.expression;
         }
-        const leftLiteral = left.kind === "NumericLiteral" || left.kind === "BigIntLiteral";
-        const rightLiteral = right.kind === "NumericLiteral" || right.kind === "BigIntLiteral";
+        const isLiteral = (operand: Expression<CheckedPhase>) =>
+          operand.kind === "NumericLiteral" || operand.kind === "BigIntLiteral" || operand.kind === "PrefixUnaryExpression"
+            && variables[nodePosition(operand.id)]?.kind === "literal-decision";
+        const leftLiteral = isLiteral(left);
+        const rightLiteral = isLiteral(right);
         const literal = leftLiteral === rightLiteral ? null : leftLiteral ? left : right;
         const selected = literal === null ? undefined : variables[nodePosition(literal.id)];
         const target = deps.typeOf(constraint.right);
@@ -1017,7 +1021,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const checkedDefault = node?.kind === "BigIntLiteral" && node.tsonic.role === "value"
         && node.tsonic.value.views.read.kind === "available" ? node.tsonic.value.views.read.value : null;
       if (constraint.rule !== "literal-native-default" || decision.kind !== "default" || constraint.type !== checkedDefault
-        || decision.type !== finals[constraint.variable] || node?.kind !== "NumericLiteral" && checkedDefault === null || variables[position] !== undefined)
+        || decision.type !== finals[constraint.variable] || node?.kind !== "NumericLiteral" && node?.kind !== "PrefixUnaryExpression" && checkedDefault === null
+        || variables[position] !== undefined)
         return callerDefect("a literal default must retain the selected type of its actual solved occurrence", origin);
       variables[position] = { kind: "literal-decision", id: constraint.variable, type: decision.type };
     } else if (constraint.kind === "literal") {
@@ -1082,7 +1087,42 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (variable.kind === "literal") {
       const node = nodes[position];
       const selected = variables[position];
-      if (selected?.kind !== "literal-decision" || selected.id !== variable.id || !matchesNumericLiteral(node, variable.value))
+      if (selected?.kind !== "literal-decision" || selected.id !== variable.id)
+        return callerDefect("a native literal decision requires its actual variable", origin);
+      if (node?.kind === "PrefixUnaryExpression" && variable.value.kind === "number") {
+        const unit = { query: "elaborateBody", key: body.body };
+        const admit = (steps = 1) => admitTypePublicationStep(deps.typeWork, steps);
+        const source = checkedResultLiteralOf(node, "coalescing-fallback", admit);
+        if (source.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, source.stop, origin, unit);
+        const beforeValue = admit();
+        if (beforeValue !== null) return refuseTypeConstruction(deps.typeWork, beforeValue, origin, unit);
+        const authored = source.site === node && source.value?.tsonic.role === "value" ? source.value.tsonic.literal : null;
+        if (authored?.kind !== "number") return callerDefect("a signed literal requires its actual numeric operand", origin);
+        const literal = variable.value;
+        const minus = node.operator === "MinusToken";
+        const beforeCompare = admit(1 + authored.token.length + literal.token.length);
+        if (beforeCompare !== null) return refuseTypeConstruction(deps.typeWork, beforeCompare, origin, unit);
+        const numerator = authored.value.numerator;
+        if (minus) {
+          const paid = withAdmittedIntegerWidth(numerator, admit, admit);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        }
+        if (literal.token[0] !== (minus ? "-" : "+") || !literal.token.startsWith(authored.token, 1)
+          || literal.token.length !== authored.token.length + 1
+          || literal.value.numerator !== (minus ? -numerator : numerator) || literal.value.denominator !== authored.value.denominator
+          || literal.value.negativeZero !== (minus ? numerator === 0n : authored.value.negativeZero))
+          return callerDefect("a signed literal must retain its exact authored token and value", origin);
+        const beforeType = admit();
+        if (beforeType !== null) return refuseTypeConstruction(deps.typeWork, beforeType, origin, unit);
+        const carrier = deps.typeOf(selected.type);
+        const integerZero = literal.value.negativeZero && carrier.kind === "primitive" && isNativeIntegerPrimitive(carrier.primitive);
+        const keep = admitTypePublicationStep(deps.typeWork, 1, integerZero ? 3 : 1);
+        if (keep !== null) return refuseTypeConstruction(deps.typeWork, keep, origin, unit);
+        variables[position] = { kind: "signed-literal", type: selected.type,
+          literal: integerZero ? { ...literal, value: { ...literal.value, negativeZero: false } } : literal };
+        continue;
+      }
+      if (!matchesNumericLiteral(node, variable.value))
         return callerDefect("a native literal decision requires the actual variable, exact payload and syntax", origin);
       variables[position] = { ...selected, kind: "literal" };
       continue;
@@ -2594,6 +2634,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       }
       case "PrefixUnaryExpression": case "PostfixUnaryExpression": {
+        const signed = variables[position];
+        if (node.kind === "PrefixUnaryExpression" && signed?.kind === "signed-literal") {
+          if (!building) visit(node.operand);
+          else expressions[position] = { ...header(node), kind: node.kind, operator: node.operator, operand: expressionOf(node.operand),
+            tsonic: { ...valueOf(position, signed.type, node.origin), role: "signed-literal", literal: signed.literal } };
+          return;
+        }
         const operator = prefixOperatorOf(node.operator);
         const update = operator === "++" || operator === "--";
         if (update) {

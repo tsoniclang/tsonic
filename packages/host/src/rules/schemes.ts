@@ -1206,7 +1206,7 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
         const variable = input.variables[from];
         if (variable === undefined || variable.id !== from)
           return callerDefect("a flow requires its actual qualified source variable", null);
-        if (variable.kind !== "local" || variable.local !== null)
+        if (variable.kind !== "literal" && (variable.kind !== "local" || variable.local !== null))
           return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } }, [], [from], input.reference);
       }
       return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },

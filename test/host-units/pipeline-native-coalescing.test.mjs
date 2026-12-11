@@ -99,7 +99,9 @@ test("a native coalescing expression selects and reads the actual present carrie
   const type = node.tsonic.type;
   assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int32" });
   assert.deepEqual(types.terms[storage], { kind: "optional", value: type });
-  assert.equal(node.right.tsonic.operation.decision.decision.operation.carrier, "int32");
+  assert.equal(node.right.tsonic.role, "signed-literal");
+  assert.equal(node.right.tsonic.type, type);
+  assert.equal(node.right.tsonic.literal.value.numerator, -1n);
   const split = body.mir.blocks.find(row => row.terminator.kind === "absence-test").terminator;
   const present = body.mir.blocks[split.present];
   const fallback = body.mir.blocks[split.absent];
@@ -110,8 +112,13 @@ test("a native coalescing expression selects and reads the actual present carrie
   assert.equal(view.storage, type);
   assert.equal(present.statements.some(row => row.kind === "assign" && row.value.kind === "use"
     && row.value.operand.kind === "place" && row.value.operand.place === view.id), true);
-  assert.equal(fallback.statements.some(row => row.kind === "assign" && row.value.kind === "unary"), true);
-  assert.equal(present.statements.some(row => row.kind === "assign" && row.value.kind === "unary"), false);
+  const usesSignedLiteral = row => {
+    if (row.kind !== "assign" || row.value.kind !== "use" || row.value.operand.kind !== "constant") return false;
+    const constant = body.mir.constants[row.value.operand.constant].value;
+    return constant.kind === "literal" && constant.value.kind === "number" && constant.value.value.numerator === -1n;
+  };
+  assert.equal(fallback.statements.some(usesSignedLiteral), true);
+  assert.equal(present.statements.some(usesSignedLiteral), false);
   const number = (as, numerator) => ({ kind: "number", type: as, value: { numerator, denominator: 1n, negativeZero: false } });
   const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
     selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
@@ -208,8 +215,8 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   }
   const capture = configurationCost(input);
   const suppliedFormalReads = providedCounts.reduce((sum, provided) => sum + provided, 0);
-  const work = 37554 + suppliedFormalReads + capture.work;
-  const entries = 10445 + capture.entries;
+  const work = 37277 + suppliedFormalReads + capture.work;
+  const entries = 10219 + capture.entries;
   const limits = { maximumWork: work, maximumResultEntries: entries };
   const run = dataflow => analyzeHostProgram({ ...input, limits: { ...input.limits, dataflow } });
   const exact = run(limits);
@@ -228,12 +235,12 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
 
 test("MIR coalescing saves its chosen carrier and only computes the fallback on absence", async () => {
   const input = await inputOf(await loadFrontFixture(), `
-    export function select(value: Native | null, peer: Native | null): Native {
+    export function select(value: Native | null, peer: Native | null, other: Native): Native {
       const absent: boolean = peer === null;
-      return value ?? -1;
+      return value ?? -other;
     }
   `, ["select"]);
-  const { mir, body } = sourceMir(input, "select", 2);
+  const { mir, body } = sourceMir(input, "select", 3);
   const expression = body.root.statements.nodes.at(-1).expression;
   const split = mir.blocks.find(row => row.terminator.kind === "absence-test" && row.terminator.tir.node === expression.id);
   const retained = split.statements.find(row => row.kind === "assign" && row.place === split.terminator.operand.place);

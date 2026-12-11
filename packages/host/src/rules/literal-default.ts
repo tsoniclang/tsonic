@@ -37,7 +37,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
           numeric: null, nominal: null, sum: null, pointer: null,
         } } };
       }
-      const integral = /^(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)$/u.test(authored.token);
+      const integral = !authored.value.negativeZero && /^[+-]?(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)$/u.test(authored.token);
       if (integral) {
         const geometry = nativeIntegerGeometryOf("int64", deps.selectedNativeFacts, () => true);
         if (geometry.kind !== "integer") return callerDefect("the signed integral literal default requires the actual int64 domain", null);
@@ -68,7 +68,14 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       const type = readType(deps.types, input.final.value.type);
       if (type.kind !== "primitive")
         return callerDefect("a literal storage demand names its selected numeric carrier", origin);
-      const fit = nativeNumericLiteralFit(deps, input.variable.value, input.final.value.type, work);
+      let literal = input.variable.value;
+      if (literal.kind === "number" && literal.value.negativeZero && literal.value.numerator === 0n
+        && isNativeIntegerPrimitive(type.primitive)) {
+        const admitted = admitTypePublicationStep(work.typeWork, 1, 2);
+        if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
+        literal = { ...literal, value: { ...literal.value, negativeZero: false } };
+      }
+      const fit = nativeNumericLiteralFit(deps, literal, input.final.value.type, work);
       if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
       if (fit !== "literal-fit")
         return storageRefusal(origin, "inexact-literal");

@@ -195,6 +195,10 @@ function prepareUnary(scan: ProjectionInventory, value: TypedUnary, at: string):
 function preparePrefix(scan: ProjectionInventory, value: TypedPrefix, at: string): PreparedPhase<TypedPrefix> {
   switch (value.role) {
     case "type-literal": return prepareLiteralType(scan, value);
+    case "signed-literal": return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common => {
+      const literal = value.literal;
+      return { kind: "copied", value: image => ({ ...common(image), role: "signed-literal", literal }) };
+    }));
     case "value": return paidPhase(scan, 8, () => withPlan(prepareUnary(scan, value, at), unary =>
       ({ kind: "copied", value: image => ({ ...unary(image), role: "value" }) })));
     case "update": return paidPhase(scan, 9, () => withPlan(prepareUnary(scan, value, at), unary =>

@@ -5,7 +5,7 @@ import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, En
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
-import { decodeBodyId } from "../ids/index.js";
+import { decodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
@@ -128,7 +128,7 @@ interface Walk {
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
   readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
-    readonly nativeDefault: "none" | "owned" | "operand" | "fallback" | "signed-fallback" }
+    readonly nativeDefault: "none" | "owned" | "operand" | "fallback" }
     | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
 
@@ -454,8 +454,37 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
             { query: "constraintsOf", key: group.id }) };
         }
-        if ((node.kind === "NumericLiteral" || node.kind === "BigIntLiteral") && node.tsonic.role === "value"
-          && (node.kind === "NumericLiteral" && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback" || frame.nativeDefault === "signed-fallback")
+        let authoredLiteral: LiteralValue | null = null;
+        let checkedDefault: TyId | null = null;
+        if (node.kind === "PrefixUnaryExpression" && node.tsonic.role === "value"
+          && (node.operator === "PlusToken" || node.operator === "MinusToken")) {
+          const admit = () => admitTypePublicationStep(deps.typeWork);
+          const source = checkedResultLiteralOf(node, "coalescing-fallback", admit);
+          const failed = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, node.origin,
+            { query: "constraintsOf", key: group.id });
+          if (source.kind === "resource-stop") return { kind: "done", value: failed(source.stop) };
+          if (source.site === node && source.value !== null) {
+            const beforeValue = admit();
+            if (beforeValue !== null) return { kind: "done", value: failed(beforeValue) };
+            const literal = source.value.tsonic;
+            if (literal.role !== "value" || literal.literal.kind !== "number")
+              return callerDefect(PORT, "a signed number must retain its actual authored token and value");
+            const { token, value } = literal.literal;
+            const minus = node.operator === "MinusToken";
+            const keep = admitTypePublicationStep(deps.typeWork, 1 + token.length, minus ? 2 : 1);
+            if (keep !== null) return { kind: "done", value: failed(keep) };
+            let numerator = value.numerator;
+            if (minus) {
+              const reached = withAdmittedIntegerWidth(numerator, width => admitTypePublicationStep(deps.typeWork, width),
+                width => admitTypePublicationStep(deps.typeWork, width));
+              if (reached !== null) return { kind: "done", value: failed(reached) };
+              numerator = -numerator;
+            }
+            authoredLiteral = { kind: "number", token: (minus ? "-" : "+") + token,
+              value: minus ? { numerator, denominator: value.denominator, negativeZero: numerator === 0n } : value };
+          }
+        } else if ((node.kind === "NumericLiteral" || node.kind === "BigIntLiteral") && node.tsonic.role === "value"
+          && (node.kind === "NumericLiteral" && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback")
             || frame.nativeDefault === "operand" && node.tsonic.value.views.contextual.kind === "available" && node.tsonic.value.views.contextual.value === null)) {
           const casePeer = frame.caseSubject;
           let keepChecked = casePeer !== undefined && deps.cuts.syntax(casePeer) !== null;
@@ -472,7 +501,6 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             }
           }
           if (!keepChecked) {
-            let checkedDefault: TyId | null = null;
             if (node.kind === "BigIntLiteral") {
               const stopped = admitTypePublicationStep(deps.typeWork);
               if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
@@ -481,27 +509,31 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
               if (checked.kind !== "available") return callerDefect(PORT, "an authored bigint operand must retain its original checked literal type");
               checkedDefault = checked.value;
             }
-            const occurrence = refOf(walk, node);
-            const variable = generation.nextVariable;
-            const diagnostic = allocate(walk, { kind: "literal", value: node.tsonic.literal, occurrence });
-            if (diagnostic !== null) return refused(diagnostic);
-            draft.constraints.push({ kind: "default", occurrence, variable, rule: "literal-native-default", type: checkedDefault });
-            const type = internType(deps.types, { kind: "open", group: group.id, variable });
-            walk.typeOf.set(node.id, type);
-            if (frame.nativeDefault === "owned" && group.bodies.length > 1 && owned.some(part => part.part.kind === "variable")) {
-              const stopped = admitTypePublicationStep(deps.typeWork, 1, 2);
-              if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
-                { query: "constraintsOf", key: group.id }) };
-              generation.directLiterals.set(reference, { node: node.id, type });
-            }
+            authoredLiteral = node.tsonic.literal;
           }
         }
+        if (authoredLiteral !== null) {
+          const occurrence = refOf(walk, node);
+          const variable = generation.nextVariable;
+          const diagnostic = allocate(walk, { kind: "literal", value: authoredLiteral, occurrence });
+          if (diagnostic !== null) return refused(diagnostic);
+          draft.constraints.push({ kind: "default", occurrence, variable, rule: "literal-native-default", type: checkedDefault });
+          const type = internType(deps.types, { kind: "open", group: group.id, variable });
+          walk.typeOf.set(node.id, type);
+          if (frame.nativeDefault === "owned" && group.bodies.length > 1 && owned.some(part => part.part.kind === "variable")) {
+            const stopped = admitTypePublicationStep(deps.typeWork, 1, 2);
+            if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
+              { query: "constraintsOf", key: group.id }) };
+            generation.directLiterals.set(reference, { node: node.id, type });
+          }
+        }
+        const signedImmediate = node.kind === "PrefixUnaryExpression" && authoredLiteral !== null;
         const compound = node.kind === "BinaryExpression" && compoundAssignmentOperatorOf(node.operatorToken.kind) !== null;
         const logical = node.kind === "BinaryExpression" && shortCircuitOperatorOf(node.operatorToken.kind, "assignment") !== null;
         const coalesce = node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken";
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || coalesce || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
-          || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
+          || frame.node.kind === "PrefixUnaryExpression" && !signedImmediate || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
           || frame.node.kind === "ConditionalExpression" || frame.node.kind === "AwaitExpression"
           || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
           || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
@@ -529,8 +561,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           || node.kind === "CaseClause";
         const nativeDefault = node.kind === "ReturnStatement" ? inferReturn ? "owned" : "none"
           : node.kind === "ParenthesizedExpression" ? frame.nativeDefault
-          : frame.nativeDefault === "fallback" && node.kind === "PrefixUnaryExpression" && node.tsonic.role === "value"
-            && (node.operator === "PlusToken" || node.operator === "MinusToken") ? "signed-fallback" : operatorOperand ? "operand" : "none";
+          : operatorOperand && !signedImmediate ? "operand" : "none";
         const readWriteTarget = node.kind === "ParenthesizedExpression" && frame.readWriteTarget
           || (node.kind === "PostfixUnaryExpression" || node.kind === "PrefixUnaryExpression")
             && (node.operator === "PlusPlusToken" || node.operator === "MinusMinusToken");
@@ -1559,6 +1590,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   }
   else if (node.kind === "VoidExpression") unaryConstraint(walk, node, node.expression, "void");
   else if (node.kind === "PrefixUnaryExpression" || node.kind === "PostfixUnaryExpression") {
+    if (node.kind === "PrefixUnaryExpression" && walk.typeOf.has(node.id)) return;
     const operator = prefixOperatorOf(node.operator);
     if (operator === "++" || operator === "--") {
       const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
@@ -1604,7 +1636,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         const right = typeAt(walk, node.right);
         const fallback = checkedResultLiteralOf(node.right, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
         if (fallback.kind === "resource-stop") return failed(fallback.stop);
-        const literal = fallback.value;
+        const literal = fallback.site;
         if (literal !== null) {
           const selected = typeAt(walk, literal);
           if (typeof selected !== "number" || readType(deps.types, selected).kind !== "open")
@@ -2729,27 +2761,32 @@ function returnComponent(walk: Walk, type: Slot): SourceNodeRef | Refusal {
 function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expression<CheckedPhase>, rightOperand: Expression<CheckedPhase>,
   left: Slot, right: Slot, sourceView: "direct" | "scalar-equality"): Refusal | undefined {
   const { deps, group } = walk.generation;
-  const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
+  const literalOperand = (source: Expression<CheckedPhase>): Extract<HirNode, { readonly kind: "NumericLiteral" | "BigIntLiteral" | "PrefixUnaryExpression" }>
+    | TypePublicationStop | null => {
     let leaf = source;
     while (leaf.kind === "ParenthesizedExpression") {
       const stopped = admitTypePublicationStep(deps.typeWork);
       if (stopped !== null) return stopped;
       leaf = leaf.expression;
     }
-    return leaf;
+    if (leaf.kind === "NumericLiteral" || leaf.kind === "BigIntLiteral") return leaf;
+    if (leaf.kind !== "PrefixUnaryExpression" || (leaf.operator !== "PlusToken" && leaf.operator !== "MinusToken")) return null;
+    const signed = checkedResultLiteralOf(leaf, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
+    return signed.kind === "resource-stop" ? signed.stop : signed.site === leaf ? leaf : null;
   };
   const leftLeaf = literalOperand(leftOperand);
-  if (!("id" in leftLeaf)) return refuseTypeConstruction(deps.typeWork, leftLeaf, node.origin, { query: "constraintsOf", key: group.id });
+  if (leftLeaf !== null && !("id" in leftLeaf))
+    return refuseTypeConstruction(deps.typeWork, leftLeaf, node.origin, { query: "constraintsOf", key: group.id });
   const rightLeaf = literalOperand(rightOperand);
-  if (!("id" in rightLeaf)) return refuseTypeConstruction(deps.typeWork, rightLeaf, node.origin, { query: "constraintsOf", key: group.id });
-  const leftLiteral = leftLeaf.kind === "NumericLiteral" || leftLeaf.kind === "BigIntLiteral";
-  const rightLiteral = rightLeaf.kind === "NumericLiteral" || rightLeaf.kind === "BigIntLiteral";
-  if (leftLiteral === rightLiteral) return;
-  const target = leftLiteral ? left : right;
+  if (rightLeaf !== null && !("id" in rightLeaf))
+    return refuseTypeConstruction(deps.typeWork, rightLeaf, node.origin, { query: "constraintsOf", key: group.id });
+  if ((leftLeaf === null) === (rightLeaf === null)) return;
+  const leaf = leftLeaf ?? rightLeaf;
+  if (leaf === null) return callerDefect(PORT, "a literal carrier demand requires its actual numeric operand");
+  const target = leftLeaf !== null ? left : right;
   if (typeof target !== "number" || readType(deps.types, target).kind !== "open") return;
-  const leaf = leftLiteral ? leftLeaf : rightLeaf;
-  const peer = leftLiteral ? rightOperand : leftOperand;
-  const source = leftLiteral ? right : left;
+  const peer = leftLeaf !== null ? rightOperand : leftOperand;
+  const source = leftLeaf !== null ? right : left;
   const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
   if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
   walk.draft.constraints.push({ kind: "eq", occurrence: refOf(walk, node), sourceView, left: source, right: target });
@@ -2775,9 +2812,8 @@ function constrainSignedOperand(walk: Walk, expression: Expression<CheckedPhase>
   if (sign.kind !== "PrefixUnaryExpression" || (sign.operator !== "PlusToken" && sign.operator !== "MinusToken")) return false;
   const reached = checkedResultLiteralOf(sign, "coalescing-fallback", admit);
   if (reached.kind === "resource-stop") return failed(reached.stop);
-  const literal = reached.value;
-  if (literal === null) return false;
-  const target = typeAt(walk, literal);
+  if (reached.site !== sign) return false;
+  const target = typeAt(walk, sign);
   const paid = admitTypePublicationStep(deps.typeWork, 2);
   if (paid !== null) return failed(paid);
   if (typeof target !== "number" || readType(deps.types, target).kind !== "open") return false;
@@ -2793,7 +2829,7 @@ function constrainSignedOperand(walk: Walk, expression: Expression<CheckedPhase>
   const occurrence = refOf(walk, sign);
   walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "signed-operand", left: destination, right: target });
   walk.draft.evidence.push({ type: destination, node: sign, component: { kind: "body", value: occurrence } },
-    { type: target, node: literal, component: { kind: "body", value: refOf(walk, literal) } });
+    { type: target, node: sign, component: { kind: "body", value: occurrence } });
   return true;
 }
 

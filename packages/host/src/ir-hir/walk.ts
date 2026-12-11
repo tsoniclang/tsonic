@@ -46,21 +46,22 @@ export const checkedUnsafeScopeOf: CheckedUnsafeScopeOf = (body, operation, node
 
 export const checkedResultLiteralOf: CheckedResultLiteralOf = (expression, role, admit) => {
   let operand = expression;
-  let sign = false;
+  let sign: Extract<typeof expression, { readonly kind: "PrefixUnaryExpression" }> | null = null;
   let parent: NodeId | null = null;
   for (;;) {
     const stopped = admit();
     if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-    if (parent !== null && operand.parent !== parent) return { kind: "complete", value: null };
+    if (parent !== null && operand.parent !== parent) return { kind: "complete", value: null, site: null };
     parent = operand.id;
     if (operand.kind === "ParenthesizedExpression") operand = operand.expression;
     else if (role === "value-result" && operand.kind === "BinaryExpression" && operand.tsonic.role === "sequence"
       && operand.operatorToken.kind === "CommaToken") operand = operand.right;
-    else if (role === "coalescing-fallback" && !sign && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
+    else if (role === "coalescing-fallback" && sign === null && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
       && (operand.operator === "PlusToken" || operand.operator === "MinusToken")) {
-      sign = true;
+      sign = operand;
       operand = operand.operand;
-    } else return { kind: "complete", value: operand.kind === "NumericLiteral" && operand.tsonic.role === "value" ? operand : null };
+    } else return operand.kind === "NumericLiteral" && operand.tsonic.role === "value"
+      ? { kind: "complete", value: operand, site: sign ?? operand } : { kind: "complete", value: null, site: null };
   }
 };
 

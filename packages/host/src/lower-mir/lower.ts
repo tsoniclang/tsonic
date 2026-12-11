@@ -726,6 +726,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "PrefixUnaryExpression": {
       const payload = node.tsonic;
       if (payload.role === "update") return update(lowering, node, node.operand, payload, false);
+      if (payload.role === "signed-literal") return literal(lowering, node, payload, payload.literal);
       if (payload.role !== "value") return notLoweredYet(`a prefix expression of role ${payload.role}`, node.origin);
       return unary(lowering, node, node.operand, payload);
     }

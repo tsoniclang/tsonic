@@ -7522,24 +7522,31 @@ test("authored literal operands select native defaults before the real operator"
   for (const [ordinal, tokens, expected] of [
     [0, ["9_007_199_254_740_993", "2"], 9007199254740995n],
     [1, ["9_007_199_254_740_992", "9_007_199_254_740_993"], true],
-    [2, ["0x20_0000_0000_0001"], 9007199254740993n],
+    [2, ["+0x20_0000_0000_0001"], 9007199254740993n],
   ]) {
     const statement = readyModuleStatements(readyModuleRoot(module.tree))[ordinal];
     const initializer = statement.declarationList.declarations.nodes[0].tsonic.initializer;
     const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === initializer);
     assert.equal(body.mir.constants.length, tokens.length);
     const computed = body.mir.blocks.flatMap(block => block.statements).find(row => row.kind === "assign"
-      && (row.value.kind === "unary" || row.value.kind === "binary")).value;
-    const operands = computed.kind === "binary" ? [computed.left, computed.right] : [computed.operand];
+      && (row.value.kind === "unary" || row.value.kind === "binary"))?.value;
+    const returned = body.mir.blocks.find(block => block.terminator.kind === "return")?.terminator.value;
+    const operands = computed?.kind === "binary" ? [computed.left, computed.right] : [returned];
     assert.deepEqual(operands.map(operand => {
       assert.equal(operand.kind, "constant");
       const constant = body.mir.constants[operand.constant];
       assert.equal(constant.value.kind, "literal");
       return [constant.type, constant.value.value.token];
     }), tokens.map(token => [int64, token]));
-    const operation = computed.operation.decision;
-    assert.deepEqual(operation.operands, tokens.map(() => int64));
-    assert.equal(operation.operation.carrier, "int64");
+    if (tokens.length === 1) {
+      assert.equal(computed, undefined);
+      assert.equal(body.tir.root.tsonic.role, "signed-literal");
+    } else {
+      assert.equal(computed?.kind, "binary");
+      const operation = computed.operation.decision;
+      assert.deepEqual(operation.operands, tokens.map(() => int64));
+      assert.equal(operation.operation.carrier, "int64");
+    }
     const type = body.tir.completion;
     const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
       selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, [],

@@ -442,7 +442,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         return binary.role === "assignment" && binary.calculation !== null ? operation(at, selected(binary.calculation)) : null;
       }
       case "PrefixUnaryExpression":
-        return node.tsonic.role === "type-literal" ? null : operation(at, selected(node.tsonic.operation));
+        return node.tsonic.role === "value" || node.tsonic.role === "update" ? operation(at, selected(node.tsonic.operation)) : null;
       case "PostfixUnaryExpression": case "DeleteExpression": case "TypeOfExpression": case "VoidExpression":
         return operation(at, selected(node.tsonic.operation));
       case "TemplateExpression": return operation(at, selected(node.tsonic.operation));

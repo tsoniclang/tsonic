@@ -1690,7 +1690,7 @@ test("HIR coalescing fallback borrows only its actual transparent edges and one 
     const account = createAccount({ maximumWork, maximumResultEntries: 0 });
     const read = () => product.checkedResultLiteralOf(observed, "coalescing-fallback", () => chargeWork(account, 1));
     const answer = read();
-    if (maximumWork === 3) assert.equal(answer.kind === "complete" && answer.value === literal, true);
+    if (maximumWork === 3) assert.equal(answer.kind === "complete" && answer.value === literal && answer.site === observed, true);
     else {
       assert.equal(answer.kind === "resource-stop" && answer.stop === accountFailure(account), true);
       const retried = read();
