@@ -133,6 +133,8 @@ export type Work =
       readonly statics: readonly ClassStaticStep[] }
   | { readonly kind: "declarations"; readonly node: VariableDeclarationList<TypedPhase>; readonly lexical: boolean; readonly position: number }
   | { readonly kind: "pattern-value"; readonly node: BindingPattern<TypedPhase> }
+  | { readonly kind: "object-field"; readonly node: Extract<Expression<TypedPhase>, { readonly kind: "ObjectLiteralExpression" }>;
+      readonly receiver: PlaceId; readonly position: number; readonly store: boolean }
   | { readonly kind: "tuple-value"; readonly node: ArrayLiteralExpression<TypedPhase>; readonly operation: TypedOperation; readonly position: number }
   | NativeArrayWork
   | { readonly kind: "call-rest"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;

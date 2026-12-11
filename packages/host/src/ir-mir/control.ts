@@ -41,7 +41,7 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
       if (stop !== null) return stop;
       return visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
     }
-    case "check": case "call": case "invoke": case "interpolate": case "class-allocate": {
+    case "check": case "call": case "invoke": case "interpolate": case "allocate-reference": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
       return visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator)

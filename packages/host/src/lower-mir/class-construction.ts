@@ -1,5 +1,6 @@
 import { requirePresent } from "../diag/index.js";
-import type { CallExpression, NewExpression } from "../ir-hir/contract.js";
+import type { CallExpression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
+import type { TyId } from "../ids/contract.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirUnwind } from "../ir-mir/contract.js";
@@ -9,8 +10,61 @@ import { unwindToHandler } from "./bindings.js";
 import { collectCallArguments, scheduleCallArguments } from "./calls.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
-import { held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { held, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
+
+function allocateReference(lowering: Lowering, node: NodeHeader, formation: "class" | "literal", storage: TyId, failure: "unwind" | "abort") {
+  const site = siteOf(lowering.body, node);
+  const receiver = temporary(lowering, storage, site);
+  if (receiver === null) return null;
+  const next = newBlock(lowering.state, site);
+  if (next === null) return null;
+  const unwind: MirUnwind | null = failure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
+  if (unwind === null) return null;
+  terminate(lowering.state, { ...site, kind: "allocate-reference", formation, destination: receiver, next, unwind });
+  enterBlock(lowering.state, next);
+  return receiver;
+}
+
+type ObjectField = Extract<Work, { readonly kind: "object-field" }>;
+
+export function beginObject(lowering: Lowering, node: ObjectField["node"]): boolean {
+  const value = node.tsonic;
+  if (value.role !== "value" || value.construction.kind !== "decided") return callerDefect("an object requires its allocation decision", node.origin);
+  const { decision } = value.construction.decision;
+  if (decision.operation.kind !== "object-construction" || decision.execution.kind !== "object-initialization")
+    return callerDefect("an object initializer requires its selected allocation failure and field order", node.origin);
+  if (!saveBeforeControl(lowering, false, true)) return false;
+  const receiver = allocateReference(lowering, node, "literal", decision.result, decision.operation.allocationFailure);
+  if (receiver === null) return false;
+  return objectField(lowering, { kind: "object-field", node, receiver, position: 0, store: false });
+}
+
+export function objectField(lowering: Lowering, work: ObjectField): boolean {
+  const { node, receiver, position } = work;
+  if (node.tsonic.role !== "value" || node.tsonic.construction.kind !== "decided") return callerDefect("an object field has no selected construction", node.origin);
+  const { decision } = node.tsonic.construction.decision;
+  if (decision.operation.kind !== "object-construction") return callerDefect("an object field must belong to its construction", node.origin);
+  if (position === node.properties.nodes.length) {
+    pushOperand(lowering, held(receiver, decision.result, siteOf(lowering.body, node)));
+    return true;
+  }
+  const part = node.properties.nodes[position];
+  const field = decision.operation.fields[position];
+  if (part?.kind !== "PropertyAssignment" || field?.source.node !== part.id)
+    return callerDefect("an object field initialization requires its actual authored property", node.origin);
+  if (!work.store) {
+    lowering.work.push({ ...work, store: true }, { kind: "expression", node: part.initializer });
+    return true;
+  }
+  const value = popOperand(lowering, failure("an object field has no evaluated initializer", part.origin));
+  if (value.storage !== decision.operands[position]) return callerDefect("an object field requires its selected storage", part.origin);
+  if (!emitStatement(lowering.state, { ...siteOf(lowering.body, part.initializer), kind: "initialize-property", receiver,
+    slot: field.kind === "property" ? { kind: field.kind, name: field.name } : { kind: field.kind, declaration: field.declaration },
+    operand: value.operand })) return false;
+  lowering.work.push({ ...work, position: position + 1, store: false });
+  return true;
+}
 
 export function initializeReceiverParameters(lowering: Lowering, phase: ParameterPropertyPlacement): boolean {
   const { state, body, receiver, receiverFields } = lowering;
@@ -75,14 +129,8 @@ export function finishConstruction(lowering: Lowering, { node, plan, selected }:
   const arguments_ = selected === null ? [] : collectCallArguments(lowering, node, selected);
   let receiver;
   if (execution.kind === "allocation") {
-    receiver = temporary(lowering, plan.receiver.storage, site);
+    receiver = allocateReference(lowering, node, "class", plan.receiver.storage, execution.failure);
     if (receiver === null) return false;
-    const next = newBlock(state, site);
-    if (next === null) return false;
-    const unwind: MirUnwind | null = execution.failure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
-    if (unwind === null) return false;
-    terminate(state, { ...site, kind: "class-allocate", destination: receiver, next, unwind });
-    enterBlock(state, next);
   } else {
     const local = requirePresent(lowering.receiver ?? undefined, failure("base initialization has no physical receiver", node.origin));
     receiver = placeOfLocal(state, local);

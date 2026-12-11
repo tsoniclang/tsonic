@@ -111,6 +111,52 @@ test("an object literal keeps the native arguments of its own written destinatio
   }
 });
 
+test("a fresh structural object allocates before either initializer and stores only after each normal call", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    type Pair = {early:number; late:boolean};
+    function first():boolean {return true;}
+    function second():number {return 1.5;}
+    export function make():Pair {return {late:first(), early:second()};}
+  `, ["make"]);
+  for (const allocationFailure of ["abort", "observable"]) {
+    const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, allocationFailure } } };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";make]"));
+    const object = body.tir.root.statements.nodes[0].expression;
+    const initializers = object.properties.nodes.map(field => field.initializer.id);
+    const operations = [];
+    let receiver;
+    let current = body.mir.entries[0].block;
+    const visited = new Set();
+    for (;;) {
+      assert.ok(!visited.has(current));
+      visited.add(current);
+      const block = body.mir.blocks[current];
+      for (const statement of block.statements) if (statement.kind === "initialize-property") {
+        assert.equal(statement.receiver, receiver);
+        assert.equal(statement.slot.kind, "property");
+        operations.push(["store", statement.slot.name, statement.tir.node]);
+      }
+      const end = block.terminator;
+      if (end.kind === "return") break;
+      if (end.kind === "allocate-reference") {
+        assert.equal(end.formation, "literal");
+        assert.equal(end.unwind.kind, allocationFailure === "abort" ? "abort" : "escape");
+        receiver = end.destination;
+        operations.push(["allocate", end.tir.node]);
+      } else if (end.kind === "call") operations.push(["call", end.tir.node]);
+      else assert.equal(end.kind, "goto");
+      current = end.kind === "goto" ? end.target : end.next;
+    }
+    assert.deepEqual(operations, [["allocate", object.id], ["call", initializers[0]], ["store", "late", initializers[0]],
+      ["call", initializers[1]], ["store", "early", initializers[1]]]);
+  }
+});
+
 test("authored allocation and both super branches retain exact construction placements and receiver", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -265,7 +311,7 @@ test("public implicit construction allocates one reference with its exact native
     const plan = expression.tsonic.classConstruction;
     assert.equal(plan.steps.length, 0);
     assert.equal(expression.arguments, null);
-    const allocations = selected.mir.blocks.map(block => block.terminator).filter(row => row.kind === "class-allocate");
+    const allocations = selected.mir.blocks.map(block => block.terminator).filter(row => row.kind === "allocate-reference");
     assert.equal(allocations.length, 1);
     const [allocation] = allocations;
     assert.deepEqual(allocation.tir, { body: selected.instance.body, node: expression.id });
@@ -323,8 +369,8 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
       const initializer = selected.find(row => instanceKey(row.instance) === instanceKey(call.callee.instance));
       assert.ok(initializer, name);
       assert.equal(initializer.tir.root.kind, name === "fresh" ? "NewExpression" : name === "borrowed" ? "Identifier" : "CallExpression");
-      assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "class-allocate"), false);
-      assert.equal(initializer.mir.blocks.filter(row => row.terminator.kind === "class-allocate").length, name === "fresh" ? 1 : 0);
+      assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "allocate-reference"), false);
+      assert.equal(initializer.mir.blocks.filter(row => row.terminator.kind === "allocate-reference").length, name === "fresh" ? 1 : 0);
       const projected = (arena, origins) => arena.origins[origins].producers
         .map(bound => arena.producers[arena.boundProducers[bound].producer]);
       assert.notEqual(call.destination, null);
@@ -380,7 +426,7 @@ test("written construction and super apply the exact provided entry on one physi
   for (const [provided, row] of [omitted, supplied].entries()) {
     const expression = row.tir.root.statements.nodes[0].expression;
     const verified = checkCall(row, expression, provided);
-    const [allocation] = row.mir.blocks.filter(block => block.terminator.kind === "class-allocate");
+    const [allocation] = row.mir.blocks.filter(block => block.terminator.kind === "allocate-reference");
     assert.equal(allocation.terminator.destination, verified.call.receiver.place);
     assert.equal(allocation.terminator.next, verified.block.id);
     assert.deepEqual(row.mir.blocks[verified.call.next].terminator.value, verified.call.receiver);
@@ -399,7 +445,7 @@ test("written construction and super apply the exact provided entry on one physi
     } else {
       const base = verified.target.tir.root.statements.nodes[0].expression;
       const initialized = checkCall(verified.target, base, 1);
-      assert.equal(verified.target.mir.blocks.some(block => block.terminator.kind === "class-allocate"), false);
+      assert.equal(verified.target.mir.blocks.some(block => block.terminator.kind === "allocate-reference"), false);
       assert.equal(verified.target.mir.locals[verified.target.mir.places[initialized.call.receiver.place].base.local].role.kind, "receiver");
       assert.deepEqual(initialized.target.instance, bodyOf(checkCall(omitted,
         omitted.tir.root.statements.nodes[0].expression, 0).call.callee.execution.instance).instance);
@@ -430,7 +476,7 @@ test("instance field placement uses the exact ready result and selected base ord
     const derived = bodyOf(outer.callee.execution.instance);
     const [baseClass, derivedClass] = module.tree.root.statements.nodes.map(row => row.node);
     const order = derivedFieldInitialization === "before-base" ? [derivedClass, baseClass, null] : [baseClass, null, derivedClass];
-    assert.equal(derived.mir.blocks.some(block => block.terminator.kind === "class-allocate"), false);
+    assert.equal(derived.mir.blocks.some(block => block.terminator.kind === "allocate-reference"), false);
     const baseCall = derived.tir.root.statements.nodes[0].expression;
     const [facts] = bodySummaries(resultSummaries, derived.instance);
     let block = derived.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "construction"
@@ -491,7 +537,7 @@ test("a caller can use two independent bindings of the same instance field initi
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = module.bodies.filter(row => row.kind === "selected");
-  const caller = selected.find(row => row.mir.blocks.filter(block => block.terminator.kind === "class-allocate").length === 2);
+  const caller = selected.find(row => row.mir.blocks.filter(block => block.terminator.kind === "allocate-reference").length === 2);
   const calls = caller.mir.blocks.map(block => block.terminator).filter(call => call.kind === "call" && call.callee.kind === "construction");
   assert.equal(calls.length, 2);
   const [first, second] = calls.map(call => call.callee.execution.instance);

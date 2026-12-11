@@ -330,7 +330,7 @@ export function terminate(state: LowerState, terminator: MirTerminator): void {
         terminator.operation.decision.execution.writesStorage) checks.epoch += 1;
       checkedPlaceWrite(state, terminator.destination);
       break;
-    case "class-allocate": changeCatchAtPlace(state, terminator.destination); break;
+    case "allocate-reference": changeCatchAtPlace(state, terminator.destination); break;
     case "interpolate": checkedPlaceWrite(state, terminator.destination); break;
     case "array-start": changeCatchAtPlace(state, terminator.place); break;
     default: break;

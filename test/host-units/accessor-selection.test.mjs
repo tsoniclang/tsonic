@@ -424,7 +424,7 @@ test("actual class accessor occurrences demand their own reached execution and p
     assert.equal(new Set(calls.map(row => row.receiver.place)).size, 1);
     assert.equal(new Set(calls.map(row => row.tir.node)).size, 1);
     const [first] = calls;
-    const allocations = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "class-allocate");
+    const allocations = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "allocate-reference");
     const allocation = allocations.at(-1);
     if (owner === "run") assert.deepEqual(first.receiver, { kind: "place", place: allocation.destination });
     else {

@@ -351,7 +351,8 @@ function execute(machine: Machine): void {
           break;
         default: return fail("Evaluate has not implemented this selected rvalue.", statement.origin);
       }
-    } else return fail("Evaluate has not implemented staged native array storage.", statement.origin);
+    } else return fail(statement.kind === "initialize-property" ? "Evaluate has not implemented native reference initialization."
+      : "Evaluate has not implemented staged native array storage.", statement.origin);
     return;
   }
   const terminator = block.terminator;
@@ -360,7 +361,7 @@ function execute(machine: Machine): void {
     case "goto": frame.block = terminator.target; frame.statement = 0; return;
     case "interpolate": return fail("Native runtime formatting is not a constant evaluation operation.", terminator.origin);
     case "array-start": return fail("Evaluate has not implemented staged native array storage.", terminator.origin);
-    case "class-allocate": return fail("Evaluate has not implemented native class allocation.", terminator.origin);
+    case "allocate-reference": return fail("Evaluate has not implemented native reference allocation.", terminator.origin);
     case "return":
       if (terminator.value === null) returnValue(machine, null, terminator);
       else frame.work.push({ kind: "return", site: terminator }, { kind: "read", operand: terminator.value, site: terminator });

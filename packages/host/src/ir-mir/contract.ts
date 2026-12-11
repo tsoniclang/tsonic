@@ -16,7 +16,7 @@ import type {
 import type {
   ArtifactBindings, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode,
 } from "../ir-types/contract.js";
-import type { IteratorCallDecision, LogicalCapture } from "../ir-infer/contract.js";
+import type { IteratorCallDecision, LogicalCapture, ObjectInitializationSlot } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { FailureKind } from "../ir-infer/contract.js";
@@ -185,6 +185,7 @@ export interface MirStepRef {
 //
 export type MirStatement = MirSite & (
   | { readonly kind: "assign"; readonly place: PlaceId; readonly value: MirRvalue; readonly step: MirStepRef | null }
+  | { readonly kind: "initialize-property"; readonly receiver: PlaceId; readonly slot: ObjectInitializationSlot; readonly operand: MirOperand }
   | { readonly kind: "array-element"; readonly start: BlockId; readonly part: number; readonly operand: MirOperand }
   | { readonly kind: "array-range"; readonly start: BlockId; readonly part: number }
   | { readonly kind: "array-finish"; readonly start: BlockId }
@@ -275,7 +276,7 @@ export type MirTerminator = MirSite & (
   | ({ readonly kind: "interpolate"; readonly next: BlockId; readonly unwind: MirUnwind } & (
       | { readonly stage: "start"; readonly head: ConstId; readonly destination: null }
       | { readonly stage: "part"; readonly start: BlockId; readonly operand: MirOperand; readonly tail: ConstId; readonly destination: PlaceId | null }))
-  | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
+  | { readonly kind: "allocate-reference"; readonly formation: "class" | "literal"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
   | { readonly kind: "array-start"; readonly place: PlaceId; readonly fixedCount: number; readonly range: MirArrayRange | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
   | { readonly kind: "await"; readonly route: MirAwaitRoute; readonly operand: MirOperand; readonly destination: PlaceId | null;

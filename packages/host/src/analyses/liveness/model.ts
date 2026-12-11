@@ -160,6 +160,7 @@ export function writeEffect(analysis: Analysis, state: Bits, place: number): boo
   return true;
 }
 export function statementReads(analysis: Analysis, statement: MirStatement, uses: Bits): boolean {
+  if (statement.kind === "initialize-property") return readPlace(analysis, uses, statement.receiver) && operandReads(analysis, uses, statement.operand);
   if (statement.kind === "array-element") return operandReads(analysis, uses, statement.operand);
   return statement.kind !== "assign"
     || readPlace(analysis, uses, statement.place, true) && rvalueReads(analysis, uses, statement.value);
@@ -218,7 +219,7 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(analysis.account, 1),
         visit: target => { edges.push({ target, writes: null, role: null }); return null; } });
       break;
-    case "class-allocate":
+    case "allocate-reference":
       if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);
       break;
     case "array-start":

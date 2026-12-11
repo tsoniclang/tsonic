@@ -23,7 +23,7 @@ import { emitPlaceCheck, writeInvocation, writeOperation } from "./operations.js
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
-import { beginConstruction, finishConstruction, initializeReceiverParameters } from "./class-construction.js";
+import { beginConstruction, beginObject, finishConstruction, initializeReceiverParameters, objectField } from "./class-construction.js";
 
 // The lowering of one typed body into its MIR graph.
 //
@@ -190,6 +190,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "declarations" ? nextDeclaration(lowering, next)
           : next.kind === "pattern-value" ? finishPatternValue(lowering, next.node)
           : next.kind === "tuple-value" ? tupleValue(lowering, next)
+          : next.kind === "object-field" ? objectField(lowering, next)
           : next.kind === "template-part" ? formatTemplatePart(lowering, next)
           : next.kind === "native-array" ? nativeArray(lowering, next)
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
@@ -533,6 +534,10 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       pushOperand(lowering, held(place, decision.carrier, site));
       return true;
     }
+    case "ObjectLiteralExpression":
+      if (node.tsonic.role !== "value") return notLoweredYet("an object assignment pattern", node.origin);
+      value(lowering, node.tsonic, node);
+      return beginObject(lowering, node);
     case "ArrayLiteralExpression": {
       const phase = node.tsonic;
       if (phase.role !== "value" || phase.construction.kind !== "decided")

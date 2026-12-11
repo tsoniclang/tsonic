@@ -70,6 +70,15 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
   });
   const statement = (read: () => MirStatement, at: string) => ops.read<MirStatement>(() => {
     const value = read();
+    if (value.kind === "initialize-property") return ops.record(6, () => {
+      const { receiver, origin, tir } = value;
+      return ops.record(2, () => {
+        const original = value.slot;
+        const slot: typeof original = original.kind === "property"
+          ? { kind: "property", name: original.name } : { kind: "field", declaration: original.declaration };
+        return then(operand(() => value.operand), operand => copied({ origin, tir, kind: "initialize-property", receiver, slot, operand }));
+      });
+    });
     if (value.kind === "array-element") return ops.record(6, () => then(operand(() => value.operand), operand =>
       copied({ origin: value.origin, tir: value.tir, kind: "array-element", start: value.start, part: value.part, operand })));
     if (value.kind !== "assign") return copied(value);
@@ -134,8 +143,8 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
             origin: value.origin, tir: value.tir, start: value.start, operand: part, tail: constantOf(value.tail), destination: value.destination, next: value.next, unwind: value.unwind })));
         }
       });
-      case "class-allocate": return ops.record(6, () => copied({
-        origin: value.origin, tir: value.tir, kind: "class-allocate", destination: value.destination, next: value.next, unwind: value.unwind,
+      case "allocate-reference": return ops.record(7, () => copied({
+        origin: value.origin, tir: value.tir, kind: "allocate-reference", formation: value.formation, destination: value.destination, next: value.next, unwind: value.unwind,
       }));
       case "array-start": return ops.record(9, () => ops.read(() => {
         const range = value.range;

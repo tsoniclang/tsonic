@@ -288,7 +288,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const producer = localReferenceProducerKind(deps, input, readySource, offered, local, referenceProducers);
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
-        if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "class-allocate"
+        if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "allocate-reference"
           || offered?.kind === "assign" && objectReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
@@ -781,7 +781,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     || referenceReceiver && (projections !== null || hasHeldCalls || hasFieldPlacements || hasIncomingFieldCalls);
   const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds || receivedFieldNeeds;
   const ownedProjection = (projections !== null || tracksAppliedFields || hasFieldPlacements || hasHeldCalls)
-    && (solved.value.classes !== null || objectValues !== null || projections?.caught === true);
+    && (solved.value.allocations !== null || objectValues !== null || projections?.caught === true);
   if (projections?.needsReferenceEffects === true && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
@@ -978,18 +978,18 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   const endScalarArrays = producers.length;
-  const completedClasses = solved.value.classes;
-  let classAllocations: Map<BlockId, OriginsId> | null = null;
-  if (completedClasses !== null && effectsReady) {
+  const completedAllocations = solved.value.allocations;
+  let referenceAllocations: Map<BlockId, OriginsId> | null = null;
+  if (completedAllocations !== null && effectsReady) {
     const setup = chargeResultEntries(account, 1);
     if (setup !== null) return setup;
-    classAllocations = new Map();
-    for (const [block, allocation] of completedClasses) {
+    referenceAllocations = new Map();
+    for (const [block, allocation] of completedAllocations) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
       const origins = allocationAt(allocation.tir);
       if (typeof origins !== "number") return origins;
-      classAllocations.set(block, origins);
+      referenceAllocations.set(block, origins);
     }
   }
   let createdReturns: Map<BlockId, CreatedReturn> | null = null;
@@ -1125,7 +1125,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return typeof entry === "number" ? joinContents(entry, written.value) : entry;
   };
   const fieldFlow = localEffects === null || incomingReceiver === null && incomingFormals === null && incomingCaptures === null && !appliesCompletionFields && !hasFieldPlacements && (projections === null && !tracksAppliedFields && !hasHeldCalls
-    || classAllocations === null && (createdReturns === null || objectValues === null) && projections?.caught !== true) ? null
+    || referenceAllocations === null && (createdReturns === null || objectValues === null) && projections?.caught !== true) ? null
     : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
       const kind = fieldHolding(valueKind(deps, storage));
       const stopped = accountFailure(account);
@@ -1397,7 +1397,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const flow = effectsReady && (hasReference || hasOptional || hasThrownReference || suspensions !== null || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
-    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, prepareReceived, referenceRead, projectAppliedValue, codeValue, classAllocations,
+    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, prepareReceived, referenceRead, projectAppliedValue, codeValue, referenceAllocations,
     localFields, inputFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
       const room = admitRelations(1, 2) ?? chargeResultEntries(account, 2);
       if (room !== null) return room;
@@ -1740,7 +1740,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       let index = 0;
       for (const operand of operands) {
         const site = source.value.get(statement.tir.node);
-        const result = read(operand, statement.kind === "array-element" ? site : operandSite(site, index, false), assigned,
+        const result = read(operand, statement.kind === "array-element" || statement.kind === "initialize-property" ? site : operandSite(site, index, false), assigned,
           { block: block.id, statement: position });
         if (result !== null) return result;
         index += 1;
@@ -2569,7 +2569,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
       : (terminator.kind === "throw" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "unwind-propagate"
-        || terminator.kind === "class-allocate" || terminator.kind === "interpolate" || event)
+        || terminator.kind === "allocate-reference" || terminator.kind === "interpolate" || event)
         && terminator.unwind.kind === "escape";
     if (flow !== null && (terminator.kind === "return" || escapesExecution)) {
       const state = flow.value.exit[block.id];
@@ -2613,7 +2613,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const state = cellMustAtExit(deps, boundarySlots, unwound?.value ?? assigned.written, unwindAssigned);
       if (state.kind !== "complete") return state;
       unwindAssigned = state.value;
-      if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "array-start" || terminator.kind === "class-allocate") continue;
+      if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "array-start" || terminator.kind === "allocate-reference") continue;
       if (localFields !== null) {
         const thrown = terminator.kind === "unwind-propagate" ? "carried"
           : terminator.kind === "throw" && terminator.operand.kind === "place" ? terminator.operand.place : null;

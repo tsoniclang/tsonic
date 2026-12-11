@@ -434,7 +434,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
   const step = chargeWork(deps.account, 1);
   if (step !== null) return step;
   const inline = statement.kind === "assign" ? inlineSlotOf(slots, statement.place) : null;
-  if (statement.kind === "array-element" || statement.kind === "array-range"
+  if (statement.kind === "initialize-property" || statement.kind === "array-element" || statement.kind === "array-range"
     || statement.kind === "assign" && (fields?.places.has(statement.place) === true || inline !== null && inline.kind !== "string"))
     return { kind: "complete", value: state };
   if (inline?.kind === "string" && statement.kind === "assign") {
@@ -602,7 +602,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   codeValue: ReadCodeValue,
   slots: StorageSlots = null, staticCallees: StaticCalleeCells | null = null, cellSlots: readonly number[] = [], fields: HeldProjections | null = null,
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
-  classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null,
+  referenceAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null,
   openResult: ResultOrigins | null = null): ForwardProblem<ValueState> {
   const { account } = deps;
   const join = (before: OriginsId, after: OriginsId) => joinOrigins(deps, values, before, after, admit);
@@ -1035,13 +1035,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (bound.kind === "complete") edge(moved.target, withCompletion(bound.value, moved.state));
         }
       } else if (terminator.kind === "goto") edge(terminator.target, state);
-      else if (terminator.kind === "class-allocate" || (terminator.kind === "invoke" || terminator.kind === "interpolate") && immutableOrigin !== undefined) {
+      else if (terminator.kind === "allocate-reference" || (terminator.kind === "invoke" || terminator.kind === "interpolate") && immutableOrigin !== undefined) {
         if (chargeWork(account, state.origins.length + 1) !== null || chargeResultEntries(account, state.origins.length + 2) !== null)
           return outgoing;
         const destination = terminator.destination;
         if (destination === null) return bodyFrontier("A reference-producing operation must retain its actual normal destination.");
         const local = rootSlot(input.mir, destination, slots);
-        const origins = requirePresent(terminator.kind === "class-allocate" ? classAllocations?.get(block) : immutableOrigin,
+        const origins = requirePresent(terminator.kind === "allocate-reference" ? referenceAllocations?.get(block) : immutableOrigin,
           { owner: "analyses/body", query: null, origin: terminator.origin, message: "A normal value edge retains its qualified producing operation." });
         const written = [...state.origins];
         written[local] = origins;
@@ -1051,7 +1051,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const receiver = state.projected != null && formation?.kind === "closure-allocate" && formation.binding === "receiver"
           && terminator.kind === "invoke" ? terminator.operands[0] : null;
         const projection = receiver?.kind === "place" ? saveReceiver(state.projected ?? null, destination, receiver.place)
-          : projected?.rebind(state.projected ?? null, destination, terminator.kind === "class-allocate" ? "empty" : null);
+          : projected?.rebind(state.projected ?? null, destination, terminator.kind === "allocate-reference" && terminator.formation === "class" ? "empty" : null);
         if (projection !== undefined && projection.kind !== "complete") return outgoing;
         const drives = state.drives === undefined ? null : forgetHeld(account, state.drives, local);
         if (drives !== null && drives.kind !== "complete") return outgoing;
@@ -1370,7 +1370,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   slots: StorageSlots, staticCallees: StaticCalleeCells | null, fields: HeldProjections | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, receive: ReceiveHandles, reference: ReferenceRead | null,
   project: ReadAppliedValue<ProjectedState>, codeValue: ReadCodeValue,
-  classAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
+  referenceAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
   incomingFields: ProjectedState, openResult: ResultOrigins | null = null): DataflowResult<FlowSolution<ValueState>> {
   const work = chargeWork(deps.account, 1 + cells.length) ?? chargeResultEntries(deps.account, 4 + cells.length);
   if (work !== null) return work;
@@ -1380,6 +1380,6 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   const problem = valueProblem(deps, input, arena, values, constants, initial, { origins: boundary, contents: new Set(),
     ...(incomingFields === null ? {} : { projected: incomingFields }) },
     reachable, admit, captures, tracked, calls, transport, prepared, immutable, receive, project, codeValue, slots, staticCallees, cells, fields, objectValues, reference,
-    classAllocations, projected, openResult);
+    referenceAllocations, projected, openResult);
   return solve(input.mir, input.execution.provided, problem, deps.account);
 }

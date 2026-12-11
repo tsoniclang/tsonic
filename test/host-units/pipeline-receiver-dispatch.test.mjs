@@ -665,7 +665,7 @@ test("a constructed receiver applies the exact selected virtual execution and pu
     edge.at.body === caller.tir.body && edge.at.node === call.id);
   assert.deepEqual(related.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
     [["dispatch", callee.tir.body, 1]]);
-  const allocations = caller.mir.blocks.filter(row => row.terminator.kind === "class-allocate");
+  const allocations = caller.mir.blocks.filter(row => row.terminator.kind === "allocate-reference");
   assert.equal(allocations.length, 2);
   assert.equal(block.terminator.receiver.place, allocations[1].terminator.destination);
   assert.notEqual(block.terminator.receiver.place, allocations[0].terminator.destination);
@@ -778,7 +778,7 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   () => assert.fail("An owned allocation does not reclassify an incoming receiver field."));
   assert.equal(projections.kind, "complete");
   const field = projections.value;
-  const receiverPlace = caller.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator.destination;
+  const receiverPlace = caller.mir.blocks.find(row => row.terminator.kind === "allocate-reference").terminator.destination;
   assert.equal(receiverPlace, next.receiver.place);
   const before = field.rebind(null, receiverPlace, "empty");
   assert.equal(before.kind, "complete");
@@ -968,7 +968,7 @@ test("virtual writes use the receiver allocated directly or returned by its actu
       summary.arena.cells[row.target]));
     assert.equal(contents.some(cell => cell.role.kind === "projected" && cell.occurrence.source.kind === "write"), true);
     const created = body.mir.blocks.map(row => row.terminator).find(row => receiver === "make()"
-      ? row.kind === "call" && row.callee.kind === "direct" : row.kind === "class-allocate");
+      ? row.kind === "call" && row.callee.kind === "direct" : row.kind === "allocate-reference");
     assert.deepEqual(call.terminator.receiver, { kind: "place", place: created.destination });
   }
 });
@@ -1653,7 +1653,7 @@ test("S-7 selects the native constructor and static initialization orders on the
     const selected = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
     const read = selected.initialization.points.find(row => row.kind === "field-need");
     assert.deepEqual(read.witness.read, { kind: "body", value: { body: init.tsonic.body, node: expectedRead.id } });
-    const allocation = chapter.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "class-allocate"));
+    const allocation = chapter.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "allocate-reference"));
     const construction = allocation.mir.blocks.map(block => block.terminator)
       .filter(row => row.kind === "call" && row.callee.kind === "construction")
       .map(row => row.callee.execution.instance.body);
@@ -1821,7 +1821,7 @@ for (const route of ["base formal", "direct override"]) test(`a concrete virtual
   assert.deepEqual(calls.filter(edge => edge.reason === "dispatch").map(edge => edge.target.execution.instance.body), [override]);
   const answer = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tsonic.body);
   const allocations = selected.find(row => row.instance.body === caller.tsonic.body).mir.blocks
-    .map(block => block.terminator).filter(end => end.kind === "class-allocate").map(end => end.unwind.kind);
+    .map(block => block.terminator).filter(end => end.kind === "allocate-reference").map(end => end.unwind.kind);
   assert.deepEqual(allocations, route === "direct override" ? ["escape"] : []);
   assert.deepEqual([answer.returns, answer.unwinds], [true, route === "direct override"]);
 });

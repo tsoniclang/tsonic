@@ -7647,7 +7647,7 @@ test("S-3 native throw retains the actual allocated class in the selected throwi
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const risky = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";risky]"));
-  const allocation = risky.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator;
+  const allocation = risky.mir.blocks.find(row => row.terminator.kind === "allocate-reference").terminator;
   const thrown = risky.mir.blocks.find(row => row.terminator.kind === "throw").terminator;
   assert.equal(thrown.unwind.kind, "escape");
   const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === risky.instance.body);

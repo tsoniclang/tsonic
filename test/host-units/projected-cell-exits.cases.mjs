@@ -56,7 +56,7 @@ export async function checkReceiverFieldExits() {
     assert.equal(read.callee.kind, "virtual");
     assert.deepEqual(call.receiver, read.receiver);
     assert.equal(call.callee.execution.instance.body, selected.key.execution.instance.body);
-    const allocated = caller.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator;
+    const allocated = caller.mir.blocks.find(row => row.terminator.kind === "allocate-reference").terminator;
     assert.deepEqual(read.receiver, { kind: "place", place: allocated.destination });
   }
 }

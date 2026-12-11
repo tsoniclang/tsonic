@@ -2567,7 +2567,7 @@ test("selected constructor applications use the actual construct endpoint, argum
     assert.equal(expression.kind, "NewExpression");
     assert.equal(expression.arguments === null, name === "absent");
     const plan = expression.tsonic.classConstruction;
-    const [allocation] = controlPoints(mir).filter(point => point.kind === "class-allocate");
+    const [allocation] = controlPoints(mir).filter(point => point.kind === "allocate-reference");
     const calls = controlPoints(mir).filter(point => point.kind === "call");
     assert.equal(allocation.node, expression.id);
     if (name === "supplied") {
@@ -5259,8 +5259,8 @@ for (const order of ["before-base", "after-base"]) {
     assert.equal(plan.decision.derivedFieldInitialization, order);
     const walked = walk(mir);
     assert.equal(walked.end, "return");
-    const sequence = walked.events.filter(point => point.kind === "class-allocate" || point.kind === "call");
-    assert.deepEqual(sequence.map(point => point.kind), ["class-allocate", "call", "call", "call"]);
+    const sequence = walked.events.filter(point => point.kind === "allocate-reference" || point.kind === "call");
+    assert.deepEqual(sequence.map(point => point.kind), ["allocate-reference", "call", "call", "call"]);
     const [allocation, ...steps] = sequence;
     const receiver = { kind: "place", place: allocation.record.destination };
     const fields = [];
@@ -5739,7 +5739,7 @@ test("S-3 risky: the thrown value is constructed, then thrown out of the body", 
   const onThrow = effectsOn(thrown).filter(point => point.node === source.expression.id || point.node === source.id);
   const [allocated, constructed, escaped] = onThrow;
   assert.deepEqual(onThrow.map(point => [point.kind, point.node]),
-    [["class-allocate", source.expression.id], ["call", source.expression.id], ["throw", source.id]]);
+    [["allocate-reference", source.expression.id], ["call", source.expression.id], ["throw", source.id]]);
   assert.equal(constructed.record.callee.kind, "construction");
   const object = { kind: "place", place: allocated.record.destination };
   assert.deepEqual(constructed.record.receiver, object);

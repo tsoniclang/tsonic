@@ -38,7 +38,7 @@ function viewStatements(body) {
 function assertDeliveredAllocations(program, module) {
   const chapter = program.modules.find(row => row.module === module);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-  const allocations = caller.mir.blocks.map(row => row.terminator).filter(term => term.kind === "class-allocate");
+  const allocations = caller.mir.blocks.map(row => row.terminator).filter(term => term.kind === "allocate-reference");
   const views = viewStatements(caller.mir);
   const selected = caller.mir.blocks.map(row => row.terminator).find(term => term.kind === "call" && term.arguments.length === 2);
   assert.equal(views.length, 2);
@@ -99,7 +99,7 @@ test("a nominal return carries its selected reference to the actual result slot"
     const operation = views[0].value.operation.decision.operation;
     assert.ok(result.index.types.terms[operation.to].definition.endsWith(";Shape]"));
     assert.equal(operation.embedding.check.kind, "none");
-    assert.equal(body.mir.blocks.filter(row => row.terminator.kind === "class-allocate").length, expression === "saved" ? 0 : 1);
+    assert.equal(body.mir.blocks.filter(row => row.terminator.kind === "allocate-reference").length, expression === "saved" ? 0 : 1);
   }
   const peer = await inputFor(source + "export function run():Shape {return new Peer();}");
   assert.throws(() => analyzeHostProgram(peer), /embedding of declared into declared \(return\)/u);

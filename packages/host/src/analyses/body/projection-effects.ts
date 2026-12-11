@@ -19,7 +19,7 @@ import { hasStaticProductSlots, projectOrigins, valueKind } from "./values.js";
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
-type ClassAllocation = Extract<MirTerminator, { readonly kind: "class-allocate" }>;
+type ReferenceAllocation = Extract<MirTerminator, { readonly kind: "allocate-reference" }>;
 type Yield = Extract<MirTerminator, { readonly kind: "yield" }>;
 interface YieldInput {
   readonly kind: "yield-input";
@@ -83,7 +83,7 @@ export interface HeldProjections {
   readonly caught: boolean;
 }
 
-type ReferenceDestination = MirStatement | Call | ClassAllocation | Yield | "control" | "exposure";
+type ReferenceDestination = MirStatement | Call | ReferenceAllocation | Yield | "control" | "exposure";
 
 function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
   visit: (local: LocalId, destination: ReferenceDestination, place: PlaceId, channel: YieldInput["channel"] | null) => DataflowStop | null): DataflowStop | null {
@@ -122,7 +122,7 @@ function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
         if (destination === null) return null;
         if (terminator.kind === "yield" && (role === "resume" || role === "suspension-return"))
           return observe(destination, terminator, role === "resume" ? "sent" : "return");
-        return observe(destination, role === "normal" && (terminator.kind === "call" || terminator.kind === "class-allocate")
+        return observe(destination, role === "normal" && (terminator.kind === "call" || terminator.kind === "allocate-reference")
           && terminator.destination === destination ? terminator : "control");
       },
     });
@@ -139,13 +139,13 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
     const copy = copies.get(local);
     if (copy === undefined || destination === copy.statement) return null;
     if (destination === "exposure") return bodyFrontier("A saved projected value cannot lend its temporary storage.");
-    if (destination === "control" || destination.kind === "call" || destination.kind === "class-allocate" || destination.kind === "yield")
+    if (destination === "control" || destination.kind === "call" || destination.kind === "allocate-reference" || destination.kind === "yield")
       return bodyFrontier("A control result cannot replace a saved projected value.");
     return bodyFrontier("A saved projected value has only its actual copy as producer.");
   });
 }
 
-type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation | YieldInput;
+type ReferenceProducer = ReferenceCopy["statement"] | Call | ReferenceAllocation | YieldInput;
 interface CopiedInputs {
   readonly kind: "copied-inputs";
   readonly copies: ReferenceCopy["statement"][];
@@ -218,7 +218,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
         return null;
       }
     }
-    const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
+    const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "allocate-reference"
       || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
         || objectReferenceOperand(destination.value, local.storage)?.kind === "place"))
       ? destination : null;
@@ -348,7 +348,7 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
     return { kind: "complete", value: "opaque-input" };
   }
   if (statement == null || statement.tir.body !== input.tir.body) return { kind: "complete", value: null };
-  if (statement.kind === "class-allocate") {
+  if (statement.kind === "allocate-reference") {
     const fields = chargeWork(account, 4);
     if (fields !== null) return fields;
     const place = input.mir.places[statement.destination];
@@ -357,7 +357,11 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
     const ready = source();
     if (ready.kind !== "complete") return ready;
     const node = ready.value.get(statement.tir.node);
-    const plan = node?.kind === "NewExpression" && "classConstruction" in node.tsonic ? node.tsonic.classConstruction : null;
+    if (statement.formation === "literal" && node?.kind === "ObjectLiteralExpression" && node.tsonic.role === "value" && node.tsonic.construction.kind === "decided") {
+      const { decision } = node.tsonic.construction.decision;
+      return { kind: "complete", value: decision.execution.kind === "object-initialization" && decision.result === local.storage ? "reference" : null };
+    }
+    const plan = statement.formation === "class" && node?.kind === "NewExpression" && "classConstruction" in node.tsonic ? node.tsonic.classConstruction : null;
     return { kind: "complete", value: plan?.decision.execution.kind === "allocation" && plan.receiver.storage === local.storage
       ? "reference" : null };
   }
@@ -1010,7 +1014,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (typeof expected !== "number" && "kind" in expected && expected.kind === "NewExpression") {
       const read = chargeWork(account, 3);
       if (read !== null) return read;
-      if (terminator.kind !== "class-allocate" || terminator.tir.node !== expected.id ||
+      if (terminator.kind !== "allocate-reference" || terminator.formation !== "class" || terminator.tir.node !== expected.id ||
         !("classConstruction" in expected.tsonic) || expected.tsonic.classConstruction.receiver.storage !== mir.locals[destination.local]?.storage)
         return bodyFrontier("A held allocation retains its selected instance in its actual destination.");
     } else if (terminator.kind !== "call" || (typeof expected === "number" ? terminator.tir.node !== expected
