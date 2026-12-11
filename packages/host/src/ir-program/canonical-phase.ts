@@ -706,6 +706,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     CallExpression: value => "role" in value ? holdPhase(value) : "classConstruction" in value
       ? prepareTypedClassConstruction(scan, value, at + ".CallExpression.tsonic", selected)
       : "stringSearch" in value ? prepareTypedStringSearch(scan, value, at + ".CallExpression.tsonic")
+        : "nativeDefault" in value ? paidPhase(scan, 1, () => withPlan(prepareValue(scan, value, at + ".CallExpression.tsonic"), common =>
+          withPlan(prepareTypedOperation(scan, value.nativeDefault, at + ".CallExpression.tsonic.nativeDefault"), nativeDefault =>
+            ({ kind: "copied", value: image => ({ ...common(image), nativeDefault: nativeDefault(image) }) }))))
         : "argumentPlacement" in value ? paidPhase(scan, 1, () => {
           const { argumentPlacement } = value;
           return withPlan(prepareValue(scan, value, at + ".CallExpression.tsonic"), common =>

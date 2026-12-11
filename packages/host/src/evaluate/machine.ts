@@ -120,6 +120,30 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
       else if (selected.value.kind === "bigint") put(machine, { kind: "bigint", value: selected.value.value, type: constant.type }, site);
       else put(machine, { ...selected.value, type: constant.type }, site);
       return;
+    case "native-default": {
+      const type = constant.type;
+      const carrier = nativeCarrierOf(machine.deps.types, type, id =>
+        arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(id) : null);
+      if (carrier.kind === "resource-stop") return;
+      if (carrier.kind === "primitive") {
+        if (carrier.primitive === "bool") put(machine, { kind: "boolean", value: false, type }, site);
+        else if (carrier.primitive === "char") put(machine, { kind: "string", value: "\0", type }, site);
+        else if (isNativeIntegerPrimitive(carrier.primitive))
+          putNumber(machine, { numerator: 0n, denominator: 1n, negativeZero: false }, type, site, "authored");
+        else if (isNativeBinaryFloatPrimitive(carrier.primitive)) {
+          if (selectedFloatingFormat(machine, carrier.primitive, site.origin) !== null)
+            put(machine, { kind: "floating", bits: 0n, type }, site);
+        } else notConstant(machine, site, "external-operation");
+        return;
+      }
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const storage = machine.deps.typeOf(carrier.type);
+      if (storage.kind === "optional" || storage.kind === "string" || storage.kind === "callable"
+        || storage.kind === "intrinsic" && storage.intrinsic === "absence") put(machine, { kind: "absence", type }, site);
+      else if (storage.kind === "intrinsic" && storage.intrinsic === "bigint") put(machine, { kind: "bigint", value: 0n, type }, site);
+      else notConstant(machine, site, "external-operation");
+      return;
+    }
     case "constant":
       machine.pending = { request: { kind: "const-value", reference: selected.reference }, type: constant.type, site, call: null };
       return;

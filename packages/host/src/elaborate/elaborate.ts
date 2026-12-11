@@ -878,6 +878,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a call must retain its one selected application decision", origin);
       const node = nodes[position];
       if (node?.kind !== "CallExpression") return callerDefect("a call decision must name its actual call syntax", origin);
+      if (decision.kind === "op" && decision.operation.operation.kind === "native-default") {
+        if (operations[position] !== undefined || decision.operation.execution.kind !== "pure"
+          || decision.operation.operands.length !== 0 || decision.operation.result !== finalType(constraint.application.result, origin))
+          return callerDefect("a native default retains its actual selected type and no runtime operands", origin);
+        operations[position] = { decision: decision.operation, permissionScope: null };
+        continue;
+      }
       if (decision.kind === "call") {
         if (decision.operation !== null) {
           if (decision.operation.kind !== "decided" || operations[position] !== undefined
@@ -2808,6 +2815,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       case "NewExpression":
       case "CallExpression": {
+        const nativeDefault = operations[position];
+        if (node.kind === "CallExpression" && nativeDefault?.decision.operation.kind === "native-default") {
+          if (!building) return;
+          const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+          const type = buildTypeArguments(node.typeArguments);
+          if (type.kind === "refused") return type;
+          if (node.arguments.nodes.length !== 0 || node.questionDotToken !== null || type.value?.nodes.length !== 1)
+            return callerDefect("a native default requires its actual type operand and no runtime argument", node.origin);
+          read.operations.add(position);
+          expressions[position] = { ...header(node), kind: "CallExpression", expression: declarationNameExpression(node.expression),
+            questionDotToken: null, typeArguments: type.value, arguments: { loc: node.arguments.loc, nodes: [] },
+            tsonic: { ...valueOf(position, nativeDefault.decision.result, node.origin), nativeDefault } };
+          return;
+        }
         const placement = checkedArgumentPlacementOf(node);
         if (node.kind === "CallExpression" && placement !== null) {
           const paid = admitTypePublicationStep(deps.typeWork, 1, building ? 3 : 0);

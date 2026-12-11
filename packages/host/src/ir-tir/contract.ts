@@ -332,8 +332,12 @@ export interface TypedArgumentPlacement extends TypedValue {
   readonly argumentPlacement: NativeArgumentPassing;
 }
 
+export interface TypedNativeDefault extends TypedValue {
+  readonly nativeDefault: TypedOperation;
+}
+
 export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | TypedStringSearch
-  | TypedArgumentPlacement | DeclarationNameExpression;
+  | TypedArgumentPlacement | TypedNativeDefault | DeclarationNameExpression;
 
 export interface TirLayoutOperand {
   readonly source: NodeRef;

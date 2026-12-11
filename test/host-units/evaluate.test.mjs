@@ -76,6 +76,52 @@ test("real lowered and verified literal returns the exact typed value", () => {
     diagnostics: [], positions: [{ position: { kind: "result" }, error: null }], emissions: [] } }, "exact native boolean and semantic result position");
 });
 
+test("native defaults evaluate from their admitted carriers, not a runtime call or a guessed payload", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const name = "native-defaults";
+  const root = `/project/node_modules/${name}`;
+  const reference = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "default" };
+  const source = `
+    import { zero } from "native-defaults";
+    export function flag(): boolean { return zero<boolean>(); }
+    export function numeric(): number { return zero<number>(); }
+    export function absent(): string | undefined { return zero<string>(); }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["flag", "numeric", "absent"]);
+  const snapshot = fixture.projectSnapshot({
+    sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: input.snapshot.contributions.externalEntries,
+    providerPackages: [{ root: "/semantics", name: "semantics" }],
+    semanticModules: [reference],
+    otherPackages: [{ root, name, modules: { "index.d.ts": ["declaration", "export declare function zero<T>(): T;", true] } }],
+    extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.d.ts" }) },
+  });
+  const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["call-marker"],
+    exports: [{ kind: "call-marker", exportName: "zero", marker: "default-value" }] };
+  const extensions = fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: manifest }] }]);
+  const selected = analyzeHostProgram({ ...input, snapshot, extensions });
+  assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+  const { index, modules } = selected.value;
+  const bodies = modules.find(module => module.module === snapshot.entryPoint).bodies;
+  for (const [entry, value] of [["flag", { kind: "boolean", value: false }], ["numeric", { kind: "floating", bits: 0n }],
+    ["absent", { kind: "absence" }]]) {
+    const external = index.initialization.external.find(row => row.name === entry);
+    const body = bodies.find(row => row.kind === "selected" && row.tir.owner === external.definitions[0]);
+    assert.equal(body.mir.constants.some(constant => constant.value.kind === "native-default"), true);
+    const evaluate = (maximumArithmeticWork, typeOf) => product.evaluate({ types: index.types,
+      typeOf, signatureOf: id => index.types.signatures[id], selectedNativeFacts: snapshot.nativeFacts,
+      limits: { ...limits, maximumArithmeticWork } }, body.instance, body.mir, [], "compile-time",
+    { query: "constValue", key: [body.instance.body, "compile-time"] });
+    const failed = evaluate(0, () => assert.fail("A refused native default did not read its carrier."));
+    assert.equal(failed.value.kind, "refused");
+    const actual = evaluate(10000, id => index.types.terms[id]);
+    assert.equal(actual.value.kind, "ok", actual.value.diagnostics[0]?.message);
+    assert.deepEqual(actual.value.value, { kind: "value", value: { ...value, type: body.mir.result } });
+  }
+});
+
 test("a verified native Float64 literal materializes its exact direct-return bits within the original account", () => {
   const value = fixture("evaluate-native-float-literal", T.float64, builder => {
     const literal = builder.num("0", T.float64);

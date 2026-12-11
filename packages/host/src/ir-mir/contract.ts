@@ -55,6 +55,7 @@ export interface MirConstant {
 
 export type MirConstantValue =
   | { readonly kind: "literal"; readonly value: LiteralValue }
+  | { readonly kind: "native-default" }
   | { readonly kind: "definition"; readonly definition: DefId; readonly bindings: ArtifactBindings }
   | { readonly kind: "metadata"; readonly definition: DefId; readonly bindings: ArtifactBindings }
   | { readonly kind: "observation"; readonly at: NodeRef }

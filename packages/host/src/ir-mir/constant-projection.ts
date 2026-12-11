@@ -36,6 +36,7 @@ export const constantKey: ConstantKeyOfMir = (type, value) => {
 function constantValueKey(value: MirConstantValue): KeyData | null {
   switch (value.kind) {
     case "literal": return { kind: "record", fields: [["kind", value.kind], ["value", literalKey(value.value)]] };
+    case "native-default": return { kind: "record", fields: [["kind", value.kind]] };
     case "definition": case "metadata": {
       return !bindingsPresent(value.bindings) ? null : { kind: "record", fields: [["kind", value.kind],
         ["definition", value.definition], ["bindings", artifactBindingsData(value.bindings)]] };

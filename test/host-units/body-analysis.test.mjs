@@ -548,6 +548,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, nativeNominalHoldingOf: null,
     isAuthoredInstanceField: () => assert.fail("this synthetic source has no authored class field projection"),
     sourceObjectHolding: () => ({ kind: "complete", value: null }),
+    sourceNominalHoldingOf: () => ({ kind: "complete", value: null }),
     sourceCallResultOf: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
     carrierHoldingOf: (meter, carrier) => accountFailure(meter) ?? { kind: "complete",

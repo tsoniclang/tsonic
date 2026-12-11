@@ -1118,6 +1118,25 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const prepared = originalCandidate(deps, operands, candidate, constraint.occurrence, origin, input, input);
         if ("kind" in prepared) return prepared;
         const type = prepared.advertised.result;
+        const markers = constraint.application.captured.markers;
+        const selectedDefault = markers.kind === "available" ? markers.value.application : null;
+        if (selectedDefault?.kind === "available" && selectedDefault.value?.role === "default-value") {
+          const paid = admitTypePublicationStep(typeWork, 5, 5);
+          if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+          const mark = selectedDefault.value;
+          const annotation = markers.kind === "available" ? markers.value.defaultValue : null;
+          const authoredType = operands.typeArguments[0];
+          if (mark.occurrence.body !== constraint.occurrence.body || mark.occurrence.node !== constraint.occurrence.node
+            || mark.declaration !== candidate.api.declaration || candidate.api.body !== null || operands.receiver !== null
+            || operands.arguments.length !== 0 || prepared.advertised.parameters.length !== 0
+            || operands.typeArguments.length !== 1 || authoredType?.component.kind !== "body"
+            || annotation?.typeNode.kind !== "body" || annotation.typeNode.value.body !== authoredType.component.value.body
+            || annotation.typeNode.value.node !== authoredType.component.value.node
+            || annotation.type.kind !== "available" || annotation.type.value !== type || authoredType.type !== type)
+            return callerDefect("a native default retains its actual selected result and authored type operand", origin);
+          return publish(type, { kind: "op", operation: { kind: "selected", operation: { kind: "native-default" },
+            operands: [], result: type, execution: { kind: "pure" } } });
+        }
         let dependent = false;
         if (scoped && authored === null) {
           const roots = [type, operands.callee.type, ...operands.typeArguments.map(value => value.type),

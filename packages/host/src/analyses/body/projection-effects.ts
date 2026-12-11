@@ -403,7 +403,7 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
         if (read?.location.kind !== "structural-property" || read.read !== local.storage
           || read.key.kind !== "text" || read.key.value !== callee.name) return { kind: "complete", value: null };
         const keep = chargeResultEntries(account, 1);
-        return keep ?? deps.sourceCallResultOf(account, { structuralRead: read.read });
+        return keep ?? deps.sourceNominalHoldingOf(account, read.read);
       }
       if (callee.kind === "accessor" && callee.endpoint.role === "api-signature") {
         const paid = chargeWork(account, 5);

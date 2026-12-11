@@ -238,6 +238,10 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
             if (!held(operation.from, value, source)) return null;
           }
           break;
+        case "absence":
+          if (value.type !== domain.present || (domain.payload !== "string" && domain.payload !== "callable" && domain.payload !== "pointer"))
+            return fail("An absent reference embedding requires its actual selected native reference carrier.", site.origin);
+          break;
         default: return fail("Evaluate requires the actual selected representation transformation for this conversion.", site.origin);
       }
     }

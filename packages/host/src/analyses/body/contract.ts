@@ -13,10 +13,6 @@ export interface DispatchedCallResult {
   readonly result: TyId;
 }
 
-export interface StructuralReadResult {
-  readonly structuralRead: TyId;
-}
-
 export interface BodyRoundEnvironment {
   readonly types: TypeTable;
   readonly nativeFacts: SelectedNativeFacts;
@@ -32,7 +28,8 @@ export interface BodyRoundEnvironment {
   readonly carrierHoldingOf: (account: DataflowAccount, carrier: NativeHoldingCarrier) => DataflowResult<ReceiverAccess | null>;
   readonly nativeNominalHoldingOf: ((account: DataflowAccount, definition: DefId) => DataflowResult<ReceiverAccess | null>) | null;
   readonly sourceObjectHolding: (account: DataflowAccount, instance: BodyInstance, local: LocalRef, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
-  readonly sourceCallResultOf: (account: DataflowAccount, callee: ResolvedCallee | DispatchedCallResult | StructuralReadResult) => DataflowResult<"reference" | "reference-optional" | "handle" | null>;
+  readonly sourceNominalHoldingOf: (account: DataflowAccount, type: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
+  readonly sourceCallResultOf: (account: DataflowAccount, callee: ResolvedCallee | DispatchedCallResult) => DataflowResult<"reference" | "reference-optional" | "handle" | null>;
   readonly sourceObjectFields: (account: DataflowAccount, body: BodyId) => DataflowResult<(node: NodeId) => DataflowResult<SourceObjectField | null>>;
   readonly observationOf: (account: DataflowAccount, instance: BodyInstance, at: NodeRef) => DataflowResult<ObservationFact | null>;
   readonly enumValueOf: ReadyEnumValueOf;

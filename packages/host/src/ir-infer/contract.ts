@@ -930,6 +930,7 @@ export type OperationIdentity =
   | { readonly kind: "native-sum-projection"; readonly from: TyId; readonly to: TyId }
   | { readonly kind: "library" | "core"; readonly declaration: DefId; readonly bindings: BindingVector }
   | { readonly kind: "pointer-address" | "pointer-read" | "pointer-write" | "pointer-offset" }
+  | { readonly kind: "native-default" }
   | { readonly kind: "type-query" | "discard" | "unsafe-context" };
 
 export interface OperationDecision {

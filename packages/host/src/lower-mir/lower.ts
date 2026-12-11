@@ -3,7 +3,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, Statement } from "../ir-hir/contract.js";
 import { shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
-import type { MirBody, MirLocalRole, MirOperand, MirRvalue, MirUnwind } from "../ir-mir/contract.js";
+import type { MirBody, MirConstantValue, MirLocalRole, MirOperand, MirRvalue, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
@@ -442,11 +442,7 @@ function enumOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, 
 
 function namedConstantOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, reference: ConstantReference): boolean {
   value(lowering, payload, node);
-  const storage = rawType(payload);
-  const operand = constantOperand(lowering.state, storage, { kind: "constant", reference });
-  if (operand === null) return false;
-  pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site: siteOf(lowering.body, node) });
-  return true;
+  return pushConstant(lowering, node, rawType(payload), { kind: "constant", reference });
 }
 
 function layoutOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue): boolean {
@@ -489,7 +485,11 @@ function literal(lowering: Lowering, node: NodeHeader, payload: TypedValue, sele
 }
 
 function pushLiteral(lowering: Lowering, node: NodeHeader, storage: TyId, selected: LiteralValue): boolean {
-  const operand = constantOperand(lowering.state, storage, { kind: "literal", value: selected });
+  return pushConstant(lowering, node, storage, { kind: "literal", value: selected });
+}
+
+function pushConstant(lowering: Lowering, node: NodeHeader, storage: TyId, selected: MirConstantValue): boolean {
+  const operand = constantOperand(lowering.state, storage, selected);
   if (operand === null) return false;
   pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site: siteOf(lowering.body, node) });
   return true;
@@ -741,6 +741,15 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     }
     case "CallExpression": {
       const selected = node.tsonic;
+      if ("nativeDefault" in selected) {
+        const { decision, permissionScope } = selected.nativeDefault;
+        if (decision.operation.kind !== "native-default" || decision.execution.kind !== "pure" || decision.operands.length !== 0
+          || permissionScope !== null || decision.result !== rawType(selected) || "kind" in node.arguments || node.arguments.nodes.length !== 0)
+          return callerDefect("a native default retains one selected carrier and no runtime operands", node.origin);
+        value(lowering, selected, node);
+        if (lowering.work.at(-1)?.kind === "discard") { lowering.work.pop(); return true; }
+        return pushConstant(lowering, node, decision.result, { kind: "native-default" });
+      }
       if ("classConstruction" in selected) {
         value(lowering, selected, node);
         return beginConstruction(lowering, node, selected.classConstruction);

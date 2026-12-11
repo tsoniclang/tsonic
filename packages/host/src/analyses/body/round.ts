@@ -308,7 +308,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       local.source.body === tir.body && (local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"))) {
       const formal = deps.sourceObjectHolding(account, input.execution.instance, local.source, local.storage);
       if (formal.kind !== "complete") return formal;
-      if (formal.value !== null) {
+      let holding = formal.value;
+      if (holding === null && local.role.kind === "user") {
+        const nominal = deps.sourceNominalHoldingOf(account, local.storage);
+        if (nominal.kind !== "complete") return nominal;
+        holding = nominal.value;
+      }
+      if (holding !== null) {
         if (local.role.kind === "parameter") {
           const retained = chargeResultEntries(account, referenceFormals === null ? 2 : 1);
           if (retained !== null) return retained;
@@ -317,11 +323,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           hasFieldFormals = true;
         }
         if (local.role.kind !== "parameter"
-          || local.role.index >= execution.provided && formal.value === "reference-optional") {
+          || local.role.index >= execution.provided && holding === "reference-optional") {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           objectValues ??= new Map();
-          objectValues.set(local.id, formal.value);
+          objectValues.set(local.id, holding);
           if (local.role.kind === "capture") {
             const retained = chargeResultEntries(account, referenceCaptures === null ? 2 : 1);
             if (retained !== null) return retained;
@@ -329,7 +335,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             referenceCaptures.add(local.role.index);
           }
         }
-        kind = formal.value;
+        kind = holding;
       } else if (local.role.kind === "user") {
         const read = chargeWork(account, 3);
         if (read !== null) return read;
@@ -465,6 +471,19 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
     const materialized = constant.value;
+    if (materialized.kind === "native-default") {
+      const nominal = kind === null ? deps.sourceNominalHoldingOf(account, constant.type) : null;
+      if (nominal !== null && nominal.kind !== "complete") return nominal;
+      const holding = kind ?? nominal?.value ?? null;
+      if (holding === null || holding === "primitive-sum" || holding === "reference-sum")
+        return bodyFrontier("A native default requires its actual defaultable storage and value relation.");
+      const missing = holding === "absence" || holding === "primitive-optional" || holding === "reference-optional"
+        || holding === "reference" || holding === "array-reference" || holding === "callable";
+      hasAbsence ||= missing;
+      hasOptional ||= missing;
+      constantOrigins.push(missing ? absent : empty);
+      continue;
+    }
     if (materialized.kind === "constant" && materialized.reference.context === "enum-member") {
       const stopped = accountFailure(account) ?? chargeWork(account, 1);
       if (stopped !== null) return stopped;
