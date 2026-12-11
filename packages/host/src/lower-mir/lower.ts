@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, Statement } from "../ir-hir/contract.js";
-import { shortCircuitOperatorOf } from "../ir-hir/index.js";
+import { shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirBody, MirLocalRole, MirOperand, MirRvalue, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
@@ -745,6 +745,32 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         value(lowering, selected, node);
         return beginConstruction(lowering, node, selected.classConstruction);
       }
+      if ("stringSearch" in selected) {
+        const operation = selected.stringSearch;
+        const search = operation.decision.operation;
+        const callee = unparenthesizedExpression<TypedPhase>(node.expression);
+        const arguments_ = node.arguments;
+        if (search.kind !== "string-search" || callee.kind !== "PropertyAccessExpression" || callee.questionDotToken !== null
+          || callee.tsonic.role !== "value" || callee.tsonic.selection.kind !== "decided"
+          || callee.tsonic.selection.decision.decision.primary !== search.declaration.owner || node.questionDotToken !== null
+          || "kind" in arguments_ || arguments_.nodes.length < 1 || arguments_.nodes.length > 2
+          || operation.decision.operands.length !== 1 + arguments_.nodes.length)
+          return callerDefect("a string search requires its actual typed method and operands", node.origin);
+        value(lowering, selected, node);
+        lowering.work.push({ kind: "operation", node, operation, form: "invoke" });
+        for (let position = arguments_.nodes.length - 1; position >= 0; --position) {
+          const operand = arguments_.nodes[position];
+          if (operand === undefined || operand.kind === "SpreadElement")
+            return callerDefect("a string search has only its actual value arguments", node.origin);
+          if (position === 1) lowering.work.push({ kind: "hold-call-operand", node: operand });
+          lowering.work.push({ kind: "expression", node: operand });
+        }
+        if (selected.receiverCheck !== undefined) lowering.work.push({ kind: "narrow", node, narrowing: selected.receiverCheck });
+        if (selected.receiverCheck !== undefined || arguments_.nodes.length === 2)
+          lowering.work.push({ kind: "hold-call-operand", node: callee.expression });
+        lowering.work.push({ kind: "expression", node: callee.expression });
+        return true;
+      }
       if (!("application" in selected)) return callerDefect("a nonexecuting declaration name in an executable call", node.origin);
       if ("layout" in selected) {
         const observation = layoutObservationOf(node);
@@ -1025,6 +1051,16 @@ function store(lowering: Lowering, pending: Extract<Work, { readonly kind: "stor
 
 function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonly kind: "operation" }>): boolean {
   const { node, operation: selected } = pendingOperation;
+  if (pendingOperation.form === "invoke") {
+    const types = selected.decision.operands;
+    const operands: MirOperand[] = [];
+    for (let position = types.length - 1; position >= 0; --position) {
+      const actual = popOperand(lowering, failure("a selected invocation lacks its actual evaluated operand", node.origin));
+      if (actual.storage !== types[position]) return callerDefect("a selected invocation has a different operand carrier", node.origin);
+      operands.push(actual.operand);
+    }
+    return writeInvocation(lowering, node, selected, operands.reverse(), null);
+  }
   const right = popOperand(lowering, failure("an operation was reached without its final operand", node.origin));
   const left = pendingOperation.form === "binary" ? popOperand(lowering, failure("an operation was reached without its left operand", node.origin)) : null;
   return writeOperation(lowering, node, selected, right.operand, left?.operand ?? null, pendingOperation.form === "convert" ? pendingOperation.to : null, null);

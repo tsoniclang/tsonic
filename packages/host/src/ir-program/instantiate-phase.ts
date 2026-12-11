@@ -374,9 +374,10 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const holding = value.holding;
       return { kind: "copied", value: () => ({ kind: "array-extent", declaration: { owner, node }, holding }) };
     });
-    case "string-extent": return paidPhase(scan, 3, () => {
+    case "string-extent": case "string-search": return paidPhase(scan, 3, () => {
+      const kind = value.kind;
       const { owner, node } = value.declaration;
-      return { kind: "copied", value: () => ({ kind: "string-extent", declaration: { owner, node } }) };
+      return { kind: "copied", value: () => ({ kind, declaration: { owner, node } }) };
     });
     case "mixed-integer-comparison": return paidPhase(scan, 4, () => {
       const { operator, left, right } = value;

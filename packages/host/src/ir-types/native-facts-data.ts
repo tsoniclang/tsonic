@@ -136,6 +136,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly extentMember: string;
+  readonly stringSearch: "ordinal-utf16" | null;
   readonly arrayIteration: "checked" | "indexed";
   readonly declaredStructuralMember: "field" | "property";
   readonly stringIteration: "checked" | "utf16-code-points";

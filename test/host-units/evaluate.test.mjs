@@ -11,6 +11,8 @@ import { parseSources } from "../architecture/host/import-graph.mjs";
 import { T, TABLE, EMPTY_BINDINGS, declareType as addFixtureType, selected, offeredEntries, application, SIG } from "./fixtures/lower-mir/typed.mjs";
 import { shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "machine", "integer", "integer-transfer", "comparison", "conversions", "budget", "pause", "execution"].map(name => resolve(repository, `packages/host/dist/evaluate/${name}.js`));
@@ -530,6 +532,47 @@ test("native boolean operands retain their canonical literal base and malformed 
   assert.throws(() => invoke(value.deps, changed), /actual selected native boolean carrier association/u);
   assert.throws(() => invoke({ ...value.deps, typeOf: type => type === literal ? { kind: "shape", members: [], indexes: [], calls: [], constructs: [] }
     : value.deps.typeOf(type) }), /actual selected native boolean carrier association/u);
+});
+
+test("the actual lowered ordinal string search evaluates the same optional floating positions", async () => {
+  const front = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const original = analysisInput(front, "es5", `
+    export function matches(position: number | undefined): boolean {
+      return "a😀b".indexOf("b", position) === 3;
+    }
+  `, ["matches"]);
+  const facts = { ...original.snapshot.nativeFacts, stringSearch: "ordinal-utf16",
+    stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 2147483647 } };
+  const program = analyzeHostProgram({ ...original, snapshot: { ...original.snapshot, nativeFacts: facts } });
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const selected = program.value.modules.flatMap(module => module.bodies).find(body => body.kind === "selected"
+    && body.mir.blocks.some(block => block.terminator.kind === "invoke" && block.terminator.operation.decision.operation.kind === "string-search"));
+  assert.ok(selected);
+  const table = program.value.index.types;
+  const body = selected.mir;
+  const storage = body.locals.find(row => row.role.kind === "parameter").storage;
+  assert.equal(table.terms[storage].kind, "optional");
+  const unit = { query: "constValue", key: [body.body, "string-search"] };
+  let lawReads = 0;
+  const watched = { ...facts, get stringSearch() { lawReads += 1; return facts.stringSearch; } };
+  const run = (argument, maximumArithmeticWork) => product.evaluate({ types: table, typeOf: type => table.terms[type],
+    signatureOf: signature => table.signatures[signature], selectedNativeFacts: watched,
+    limits: { ...limits, maximumArithmeticWork } }, selected.instance, body, [argument], "compile-time", unit);
+  const positions = [[null, true], [0x400c000000000000n, true], [0x4012000000000000n, false],
+    [0x7ff8000000000001n, true], [0x7ff0000000000000n, false], [0xfff0000000000000n, true]];
+  const stopped = run({ kind: "absence", type: storage }, 0);
+  assert.equal(stopped.value.kind, "refused");
+  assert.equal(stopped.value.diagnostics[0].arguments[0].value, "evaluation.maximumArithmeticWork");
+  assert.equal(lawReads, 0);
+  for (const [bits, expected] of positions) {
+    const argument = bits === null ? { kind: "absence", type: storage } : { kind: "floating", type: storage, bits };
+    const actual = run(argument, 20000);
+    assert.equal(actual.kind, "done");
+    assert.equal(actual.value.kind, "ok", actual.value.diagnostics?.[0]?.message);
+    same(actual.value.value, { kind: "value", value: { kind: "boolean", type: body.result, value: expected } }, "ordinal search position");
+  }
+  assert.equal(lawReads, positions.length);
 });
 
 test("selected string comparisons preserve UTF-16 order and charge both operands before comparison", () => {

@@ -323,7 +323,12 @@ export interface TypedClassConstruction extends TypedValue {
   readonly classConstruction: TirClassConstruction;
 }
 
-export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | DeclarationNameExpression;
+export interface TypedStringSearch extends TypedValue {
+  readonly stringSearch: TypedOperation;
+  readonly receiverCheck?: NarrowedRefinement;
+}
+
+export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | TypedStringSearch | DeclarationNameExpression;
 
 export interface TirLayoutOperand {
   readonly source: NodeRef;

@@ -16,6 +16,12 @@ export function floatingSignBit(width: 16 | 32 | 64): bigint {
   return width === 16 ? 0x8000n : width === 32 ? 0x80000000n : 0x8000000000000000n;
 }
 
+export function nativeFloatingParts(encoded: bigint, sign: bigint, leading: bigint, fractionBits: number) {
+  const fraction = encoded & (leading - 1n);
+  const exponent = Number((encoded & (sign - 1n)) >> BigInt(fractionBits));
+  return { negative: (encoded & sign) !== 0n, fraction, exponent, magnitude: exponent === 0 ? fraction : fraction | leading };
+}
+
 export function admittedBits(machine: Machine, bits: number, origin: Origin): boolean {
   return bits <= machine.deps.limits.maximumIntermediateBits
     ? arithmetic(machine, bits, origin) : limit(machine, "maximumIntermediateBits", origin);

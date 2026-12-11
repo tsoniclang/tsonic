@@ -426,6 +426,7 @@ export type RawCallSelection =
   | { readonly kind: "applicable"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly candidates: RawCandidateListId;
       readonly declarationOrdinal: number; readonly result: RawTypeId; readonly parameters: readonly RawParameter[];
+      readonly stringSearch: RawNodeRef | null;
       readonly lexicalCallee: RawLexicalCallee | null;
       readonly moduleCallee: RawNodeRef | null }
   | { readonly kind: "conditional-candidates"; readonly invocation: RawNodeRef;

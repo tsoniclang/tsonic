@@ -6,15 +6,15 @@ import type { MirBody, MirOperand, MirSite, MirTerminator, MirUnwind } from "../
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { BodyInstance, ConstValue, ExactRational } from "../ir-types/contract.js";
-import { isNativeIntegerPrimitive, nativeCarrierOf, sameInstance } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeCarrierOf, nativeFloatingGeometryOf, sameInstance } from "../ir-types/index.js";
 import type { Evaluate, EvaluateDeps, EvaluationStep, ResumeEvaluate } from "./contract.js";
 import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task, UnwindSignal } from "./pause.js";
-import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
+import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedFloatingWidth, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
 import { current, enterUnwind, finish, notConstant, takeCarriedFailure, transferCleanup } from "./execution.js";
 import { EvaluationSuspension } from "./pause.js";
 import { integerDivision, nativeNumericOperation } from "./integer.js";
 import { binaryFloating } from "./comparison.js";
-import { packFloat64Literal, selectedConversion } from "./conversions.js";
+import { floatingSignBit, nativeFloatingParts, packFloat64Literal, selectedConversion } from "./conversions.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 
@@ -490,6 +490,66 @@ function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): bool
   return true;
 }
 
+function searchPosition(machine: Machine, value: ConstValue | undefined, length: number, site: MirSite): number | null {
+  if (!arithmetic(machine, 1, site.origin)) return null;
+  if (value === undefined || value.kind === "absence") return 0;
+  const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  const storage = read(value.type);
+  if (storage === null) return null;
+  const selected = nativeCarrierOf(machine.deps.types, storage.kind === "optional" ? storage.value : value.type, read);
+  if (selected.kind === "resource-stop") return null;
+  if (selected.kind !== "primitive") return fail("A search position requires its actual native numeric carrier.", site.origin);
+  if (isNativeIntegerPrimitive(selected.primitive)) {
+    if (!arithmetic(machine, 128, site.origin)) return null;
+    const integer = value.kind === "bigint" ? value.value : value.kind === "number" && value.value.denominator === 1n ? value.value.numerator : null;
+    if (integer === null) return fail("A verified integer search position requires its actual integer payload.", site.origin);
+    return integer <= 0n ? 0 : integer >= BigInt(length) ? length : Number(integer);
+  }
+  if (!isNativeBinaryFloatPrimitive(selected.primitive)) return fail("A search position requires its native binary floating carrier.", site.origin);
+  const floating = value.kind === "floating" ? value : value.kind === "number" && selected.primitive === "float64"
+    ? materializeFloat64(machine, value.value, selected.type, site, machine.pendingNumericLiterals?.get(value)?.source ?? "observation")
+    : fail("A floating search position requires its actual numeric payload.", site.origin);
+  if (floating === null) return null;
+  if (floating.kind !== "floating") return fail("A selected floating search position requires its encoded bits.", site.origin);
+  const width = selectedFloatingWidth(machine, selected.primitive, floating.bits, site.origin);
+  if (width === null || !arithmetic(machine, width * 4, site.origin)) return null;
+  const { fraction, bias } = nativeFloatingGeometryOf(width);
+  const selectedValue = nativeFloatingParts(floating.bits, floatingSignBit(width), 1n << BigInt(fraction), fraction);
+  const { negative, exponent, fraction: tail, magnitude } = selectedValue;
+  if (negative) return 0;
+  if (exponent === 2 * bias + 1) return tail === 0n ? length : 0;
+  const shift = exponent - bias;
+  if (shift < 0) return 0;
+  if (shift >= 31) return length;
+  return Math.min(length, Math.trunc(Number(magnitude) * 2 ** (shift - fraction)));
+}
+
+function stringSearch(machine: Machine, result: TyId, site: MirSite, unwind: MirUnwind | null): void {
+  if (!arithmetic(machine, 3, site.origin)) return;
+  const values = current(machine).values;
+  const [receiver, needle, position] = values;
+  const extent = machine.deps.selectedNativeFacts.stringExtent;
+  if (unwind === null || values.length < 2 || values.length > 3 || needle?.kind !== "string" || extent === null
+    || machine.deps.selectedNativeFacts.stringSearch !== "ordinal-utf16")
+    return fail("Evaluate needs the selected ordinal search and its actual string operands.", site.origin);
+  if (receiver?.kind === "absence") {
+    unwindValue(machine, unwind, { kind: "native", site, description: "An absent native string receiver was used." });
+    return;
+  }
+  if (receiver?.kind !== "string" || receiver.value.length > extent.maximumCodeUnits)
+    return fail("A selected search requires its actual native UTF-16 receiver.", site.origin);
+  const length = receiver.value.length;
+  const start = searchPosition(machine, position, length, site);
+  if (start === null) return;
+  const size = needle.value.length;
+  const attempts = Math.max(0, length - start - size + 1);
+  const remaining = machine.deps.limits.maximumArithmeticWork - machine.arithmetic;
+  if (size !== 0 && attempts > Math.floor(remaining / size)) { limit(machine, "maximumArithmeticWork", site.origin); return; }
+  if (!arithmetic(machine, attempts * size, site.origin)) return;
+  const found = receiver.value.indexOf(needle.value, start);
+  putNumber(machine, { numerator: BigInt(found), denominator: 1n, negativeZero: false }, result, site, "observation");
+}
+
 function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply" }>["operation"], site: MirSite, unwind: MirUnwind | null): void {
   const operation = selected.decision.operation;
   if (operation.kind === "library" || operation.kind === "core" || operation.kind === "utf16-string-iteration") {
@@ -530,6 +590,7 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     stringOperation(machine, operation, selected.decision.result, site, current(machine).values);
     return;
   }
+  if (operation.kind === "string-search") { stringSearch(machine, selected.decision.result, site, unwind); return; }
   if (operation.kind === "optional-scalar-equality") {
     optionalScalarEquality(machine, operation, selected.decision.result, site, current(machine).values);
     return;

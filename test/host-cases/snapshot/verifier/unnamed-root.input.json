@@ -114,6 +114,7 @@
       "stringExtent": null,
       "arrayExtents": [],
       "extentMember": "length",
+      "stringSearch": null,
       "nativeReferenceEquality": null,
       "handleActivation": {
         "async": "at-creation",

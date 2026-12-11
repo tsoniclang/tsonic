@@ -2800,6 +2800,39 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       case "NewExpression":
       case "CallExpression":
+        if (node.kind === "CallExpression" && node.tsonic.application.kind === "available"
+          && node.tsonic.application.value.kind === "call" && node.tsonic.application.value.stringSearch !== null) {
+          if (!building) { visitCall(node); return; }
+          const checked = node.tsonic.application.value;
+          const declaration = checked.stringSearch;
+          const operation = operations[position];
+          const identity = operation?.decision.operation;
+          const access = unparenthesizedExpression<CheckedPhase>(node.expression);
+          if (declaration === null || operation === undefined || identity?.kind !== "string-search"
+            || identity.declaration.owner !== declaration.owner || identity.declaration.node !== declaration.node
+            || access.kind !== "PropertyAccessExpression" || access.expression.id !== checked.receiver
+            || operation.decision.operands.length !== 1 + node.arguments.nodes.length || node.questionDotToken !== null)
+            return callerDefect("a typed string search must retain its own checked method and operands", node.origin);
+          const paid = admitTypePublicationStep(deps.typeWork, 2, 3);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+          const source = operandType(access.expression);
+          const present = operation.decision.operands[0];
+          if (present === undefined) return callerDefect("a string search requires its selected receiver", node.origin);
+          let receiverCheck: NarrowedRefinement | undefined;
+          if (source !== present) {
+            const selected = refinementOf(node, source, present, null);
+            if (selected.kind === "refused") return selected;
+            if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
+              return callerDefect("a string search requires its actual present receiver", node.origin);
+            receiverCheck = selected.value.decision;
+          }
+          read.operations.add(position);
+          expressions[position] = { ...header(node), kind: "CallExpression", expression: expressionOf(node.expression),
+            questionDotToken: null, typeArguments: null, arguments: buildArguments(node, node.arguments, undefined, false),
+            tsonic: { ...valueOf(position, operation.decision.result, node.origin), stringSearch: operation,
+              ...(receiverCheck === undefined ? {} : { receiverCheck }) } };
+          return;
+        }
         if (!building && node.kind === "CallExpression" && instance.bindings.kind === "instantiated") {
           const selected = applications[position];
           if (selected?.kind === "deferred" && selected.deferred.invocation.rule === "overload-result") {

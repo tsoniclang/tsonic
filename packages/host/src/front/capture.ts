@@ -7194,6 +7194,48 @@ function requiredCallReference(scope: CaptureScope, node: Node): RawNodeRef | nu
 type SelectedCall = Extract<ResolvedCallSelectionEvidence, { readonly kind: "applicable" }>["selection"];
 type CallbackResult = Extract<ResolvedCallInferenceContribution["sourcePath"][number], { readonly kind: "callable-result" }>;
 
+function nativeStringSearchOf(scope: CaptureScope, info: Extract<ResolvedSourceCallInfo, { readonly kind: "applicable" }>,
+  declaration: RawNodeRef | null | undefined): RawNodeRef | null {
+  if (OpenedProgram.sourceProfile(scope.program).stringSearch !== "ordinal-utf16" || declaration == null
+    || OpenedProgram.file(scope.program, declaration.module)?.bundledLibrary !== true || info.optionalChain) return null;
+  if (!admit(scope, "edges", 4)) return null;
+  const { ast } = scope.checked;
+  const { application, calleeAccess, sourceArguments, arguments: arguments_, parameters } = info.selection;
+  const subject = application.receiver;
+  const method = admittedTypeUse(scope, declaration);
+  if (method === undefined || subject === undefined || application.kind !== "call" || calleeAccess?.kind !== "property"
+    || calleeAccess.expression !== application.callee.expression || calleeAccess.receiver.expression !== subject.expression
+    || method !== application.signatureShape.declaration || method !== application.callee.selectedDeclaration
+    || method !== calleeAccess.selectedDeclaration || ast.kindName(method) !== "KindMethodSignature") return null;
+  if (!admit(scope, "edges", 4)) return null;
+  const access = ast.as.AsPropertyAccessExpression(calleeAccess.expression);
+  const owner = ast.parent(method);
+  const name = ast.name(owner);
+  const member = capturedPropertyKey(scope, ast.name(method));
+  if (access?.Expression !== subject.expression || owner === undefined || ast.kindName(owner) !== "KindInterfaceDeclaration"
+    || name === undefined || member?.kind !== "text" || member.value !== "indexOf") return null;
+  const source = sourceType(scope, { kind: "expression", node: subject.expression });
+  if (source === undefined || source.causes.length !== 0 || !admit(scope, "edges", 4) || !scope.shape.isStringLike(source.type)) return null;
+  const ownerSymbol = scope.checker.getSymbolAtLocation(name);
+  if (ownerSymbol === undefined || ownerSymbol !== scope.checker.getTypeSymbol(subject.type)
+    || ownerSymbol !== scope.checker.getTypeSymbol(scope.shape.getApparentType(source.type))
+    || !scope.shape.isNumberLike(info.resultType)) return null;
+  if (!admit(scope, "edges", 3)) return null;
+  const [needle, start] = parameters;
+  if (parameters.length !== 2 || needle?.parameterIndex !== 0 || start?.parameterIndex !== 1
+    || needle.rest || start.rest || needle.acceptsOmission || !start.acceptsOmission
+    || needle.selectedType === undefined || start.selectedType === undefined
+    || !scope.shape.isStringLike(needle.selectedType) || !scope.shape.isNumberLike(scope.shape.getNonNullableType(start.selectedType) ?? start.selectedType)
+    || sourceArguments.length < 1 || sourceArguments.length > 2 || arguments_.values.length !== sourceArguments.length) return null;
+  for (let index = 0; index < sourceArguments.length; ++index) {
+    if (!admit(scope, "edges")) return null;
+    const argument = arguments_.values[index];
+    if (argument?.sourceForm !== "value" || argument.sourceArgument !== sourceArguments[index]
+      || argument.parameterForm !== "parameter" || argument.parameterIndex !== index) return null;
+  }
+  return admit(scope, "facts") ? declaration : null;
+}
+
 function capturedCallbackResult(scope: CaptureScope, step: CallbackResult, type: Type, root: RawNodeRef,
   prefix: RawComponentId | null): { readonly type: Type; readonly row: RawTypeId } | null {
   if (!admit(scope, "edges", 2) || step.owner !== type || step.signatureKind !== "call") return null;
@@ -8389,8 +8431,10 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (scope.meter.refusal !== null) return null;
   const moduleCallee = moduleCalleeOf(scope, application);
   if (scope.meter.refusal !== null) return null;
+  const stringSearch = nativeStringSearchOf(scope, info, scope.tables.signatures[original]?.declaration);
+  if (scope.meter.refusal !== null) return null;
   return { kind: "applicable", invocation, declarationOrder: available(declared.order),
-    candidates, declarationOrdinal, result, parameters: completed.parameters, lexicalCallee, moduleCallee };
+    candidates, declarationOrdinal, result, parameters: completed.parameters, stringSearch, lexicalCallee, moduleCallee };
 }
 
 interface OverloadBody {

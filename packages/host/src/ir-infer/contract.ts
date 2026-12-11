@@ -103,6 +103,12 @@ export interface ExtentConstraint extends OperatorConstraintInputs {
   readonly permissionScope: null;
 }
 
+export interface StringSearchConstraint extends OperatorConstraintInputs {
+  readonly operator: "string-search";
+  readonly declaration: ItemNodeRef;
+  readonly permissionScope: null;
+}
+
 export interface ExpressionOperatorConstraint extends OperatorConstraintInputs {
   readonly operator: "coalesce" | "interpolate";
   readonly permissionScope: null;
@@ -114,7 +120,7 @@ export interface ConditionalConstraint extends OperatorConstraintInputs {
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ExpressionOperatorConstraint | ConditionalConstraint;
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | StringSearchConstraint | ExpressionOperatorConstraint | ConditionalConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -907,6 +913,7 @@ export type OperationIdentity =
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
+  | { readonly kind: "string-search"; readonly declaration: ItemNodeRef }
   | { readonly kind: "utf16-string-iteration"; readonly step: "test" | "width" | "value" }
   | { readonly kind: "property-key-view" }
   | { readonly kind: "array-construction"; readonly parts: readonly ConstructionPartDecision[] }

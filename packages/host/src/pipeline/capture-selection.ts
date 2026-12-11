@@ -243,6 +243,7 @@ export function selectionCapture(account: DataflowAccount) {
         }; }); }),
         extentMember: yield* scalar(() => input.extentMember),
         arrayIteration: yield* scalar(() => input.arrayIteration),
+        stringSearch: yield* scalar(() => input.stringSearch),
         declaredStructuralMember: yield* scalar(() => input.declaredStructuralMember),
         stringIteration: yield* scalar(() => input.stringIteration),
         nativeIntegerWidths: yield* list(() => input.nativeIntegerWidths, function* (row) { return yield* record(function* () {

@@ -1,6 +1,6 @@
 import type { CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedValueCallOperandOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
@@ -1857,7 +1857,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let candidates: readonly Hir.HirCandidate[];
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
-  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null; readonly valueOperand: NodeId | null }
+  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null; readonly valueOperand: NodeId | null;
+      readonly stringSearch: ItemNodeRef | null }
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
@@ -1902,7 +1903,18 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
       const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
         : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null, storedName);
       if (stopped !== null) return stopped;
-      application = { kind: "call", authoredOffers: selected.value.authoredOffers, valueOperand };
+      const search = call.stringSearch;
+      let stringSearch: ItemNodeRef | null = null;
+      if (search !== null) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 4, 1);
+        if (paid !== null) return paid;
+        const access = unparenthesizedExpression<Checked>(callee);
+        if (access.kind !== "PropertyAccessExpression" || access.questionDotToken !== null || access.expression.id !== receiver
+          || !sameSource(search, selected.value.declaration) || valueOperand !== null)
+          return throwInvariant(invariant("A selected string search must retain its own method and receiver."));
+        stringSearch = { owner: lowering.deps.definitionOf(search), node: search.node };
+      }
+      application = { kind: "call", authoredOffers: selected.value.authoredOffers, valueOperand, stringSearch };
     } else application = { kind: selected.value.kind, selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
@@ -1913,7 +1925,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     resolvedSignature = rejected.value.failure;
     receiver = rejected.value.receiver;
     const mode = constructionMode(node);
-    application = mode === "call" ? { kind: mode, authoredOffers: null, valueOperand: null } : { kind: mode, selection: null };
+    application = mode === "call" ? { kind: mode, authoredOffers: null, valueOperand: null, stringSearch: null } : { kind: mode, selection: null };
     declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];

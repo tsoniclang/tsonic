@@ -3,6 +3,7 @@ import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef
 import type { BindingScope, BindingVector, CategoryEvidence, LiteralValue, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForInOrOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { StringSearchConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
@@ -66,6 +67,7 @@ type DraftConstraint =
   | Omit<WrittenOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | (Omit<ExpressionOperatorConstraint, "operands" | "result"> | Omit<ConditionalConstraint, "operands" | "result">) & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<ExtentConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
+  | Omit<StringSearchConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<MemberConstraint, "receiver" | "result"> & { readonly receiver: Slot; readonly result: Slot }
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
   | Omit<LiteralConstraint, "destination"> & { readonly destination: Slot }
@@ -1353,7 +1355,16 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
   if (item.tsonic.definition !== candidate.declaration)
     return callerDefect(PORT, "a method callee must retain its own checked method declaration");
   let designatorRead: TyId | null = null;
-  if (item.kind === "MethodDeclaration" && item.body === null && item.tsonic.core.provider.kind === "available"
+  if (application.stringSearch !== null) {
+    const paid = admitTypePublicationStep(deps.typeWork, 4);
+    if (paid !== null) return paid;
+    const supplied = callee.tsonic.value.views.read;
+    if (item.kind !== "MethodSignature" || item.id !== application.stringSearch.node
+      || candidate.declaration !== application.stringSearch.owner || supplied.kind !== "available"
+      || readType(deps.types, supplied.value).kind !== "callable")
+      return callerDefect(PORT, "a string search must retain its closed checked method designator");
+    designatorRead = supplied.value;
+  } else if (item.kind === "MethodDeclaration" && item.body === null && item.tsonic.core.provider.kind === "available"
     && item.tsonic.core.provider.value !== null) {
     let stop: TypePublicationStop | null = null;
     const qualifier = checkedClassCallQualifierOf(refOf(walk, node), candidate.declaration, {
@@ -1372,6 +1383,40 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
   }
   const retain = admitTypePublicationStep(deps.typeWork, 4, 2);
   return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, offer: candidate.endpoints, bindings: candidate.bindings.value, designatorRead };
+}
+
+function stringSearchConstraint(walk: Walk, node: CallExpression<CheckedPhase>, application: Extract<HirApplication, { readonly kind: "call" }>,
+  receiver: Expression<CheckedPhase>): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const stopped = admitTypePublicationStep(deps.typeWork, 3, 5);
+  const unit = { query: "constraintsOf", key: group.id };
+  if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, unit);
+  const declaration = application.stringSearch;
+  const arguments_ = node.arguments?.nodes ?? [];
+  if (declaration === null || node.questionDotToken !== null || application.valueOperand !== null
+    || application.typeArguments.length !== 0 || arguments_.length < 1 || arguments_.length > 2
+    || application.arguments.length !== arguments_.length)
+    return callerDefect(PORT, "a string search requires its selected receiver, needle and optional position");
+  const occurrence = refOf(walk, node);
+  const result = present(walk.operators.get(node.id), "the actual string search result position");
+  const receiverType = typeAt(walk, receiver);
+  const operands = [receiverType];
+  walk.draft.evidence.push({ type: receiverType, node: receiver, component: { kind: "body", value: refOf(walk, receiver) } });
+  for (let position = 0; position < arguments_.length; ++position) {
+    const paid = admitTypePublicationStep(deps.typeWork, 2, 2);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+    const checked = application.arguments[position];
+    const operand = arguments_[position];
+    if (checked?.kind !== "value" || operand === undefined || operand.kind === "SpreadElement" || checked.expression !== operand.id)
+      return callerDefect(PORT, "a string search must use the actual ordered checked arguments");
+    const type = typeAt(walk, operand);
+    operands.push(type);
+    walk.draft.evidence.push({ type, node: operand, component: { kind: "body", value: refOf(walk, operand) } });
+  }
+  walk.draft.constraints.push({ kind: "op", occurrence, operator: "string-search", operands, result, declaration, permissionScope: null });
+  walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
+  walk.typeOf.set(node.id, result);
+  return undefined;
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
@@ -1787,6 +1832,11 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const retain = admitTypePublicationStep(deps.typeWork, 2, 5);
       if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, node.origin, { query: "constraintsOf", key: group.id });
       receiverNode = callee.expression;
+    }
+    if (captured.value.kind === "call" && captured.value.stringSearch !== null) {
+      if (node.kind !== "CallExpression" || receiverNode === null)
+        return callerDefect(PORT, "a string search needs its actual checked receiver occurrence");
+      return stringSearchConstraint(walk, node, captured.value, receiverNode);
     }
     const authoredTypes = node.typeArguments?.nodes ?? [];
     const authoredArguments = node.arguments?.nodes ?? [];

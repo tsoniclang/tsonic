@@ -403,6 +403,9 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && typeof row.nanSignObservable === "boolean" && typeof row.nanPayloadObservable === "boolean"
       && typeof row.signalingNaNObservable === "boolean");
   const stringExtent = value.stringExtent;
+  const stringSearch = value.stringSearch;
+  scalar(stringSearch === null || stringSearch === "ordinal-utf16" && stringExtent != null
+    && stringExtent.maximumCodeUnits <= 0x7fffffff, "stringSearch");
   scalar(stringExtent === null || stringExtent !== undefined && stringExtent.unit === "utf16-code-unit"
     && stringExtent.result === "float64" && Number.isSafeInteger(stringExtent.maximumCodeUnits)
     && stringExtent.maximumCodeUnits >= 0 && !Object.is(stringExtent.maximumCodeUnits, -0)

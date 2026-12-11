@@ -6,7 +6,7 @@ import type { ConstValue, LiteralTypeValue, NativeBinaryFloatPrimitive, NativeFl
 import { floatingBitsFit, floatingFormatWidth, isNativeIntegerPrimitive, literalTypeValuesEqual, nativeCarrierOf, nativeFloatingArithmeticOf,
   nativeFloatingGeometryOf, nativeIntegerFloatingFitOf } from "../ir-types/index.js";
 import { arithmetic, selectedFloatingFormat, selectedFloatingWidth } from "./budget.js";
-import { admittedBits, floatingSignBit, packFloat64Literal, roundNativeFloat, widenedIntegerBits } from "./conversions.js";
+import { admittedBits, floatingSignBit, nativeFloatingParts, packFloat64Literal, roundNativeFloat, widenedIntegerBits } from "./conversions.js";
 import { notConstant } from "./execution.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
@@ -261,20 +261,13 @@ export function binaryFloating(machine: Machine, selection: Extract<OperationIde
   }
   const sign = floatingSignBit(width);
   const leading = 1n << BigInt(shape.fraction);
-  const fractionMask = leading - 1n;
   const infinite = BigInt(shape.bias * 2 + 1) << BigInt(shape.fraction);
   const quiet = leading >> 1n;
   const finish = (bits: bigint): ConstValue => ({ kind: "floating", type: result, bits });
-  const parts = (encoded: bigint) => {
-    const fraction = encoded & fractionMask;
-    const exponent = Number((encoded & (sign - 1n)) >> BigInt(shape.fraction));
-    const magnitude = exponent === 0 ? fraction : fraction | leading;
-    return { negative: (encoded & sign) !== 0n, fraction, exponent, magnitude };
-  };
   if (!arithmetic(machine, width, origin)) return null;
-  const first = parts(bits[0]);
+  const first = nativeFloatingParts(bits[0], sign, leading, shape.fraction);
   if (!arithmetic(machine, width, origin)) return null;
-  const second = parts(bits[1]);
+  const second = nativeFloatingParts(bits[1], sign, leading, shape.fraction);
   const nonfinite = shape.bias * 2 + 1;
   if (first.exponent === nonfinite && first.fraction !== 0n) return finish(bits[0] | quiet);
   if (second.exponent === nonfinite && second.fraction !== 0n) return finish(bits[1] | quiet);

@@ -14,6 +14,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
       { carrier: "int64", holding: "in-place" }, { carrier: "native-int", holding: "in-place" }],
     arrayExtents: [{ carrier: "array", result: arrayExtent }, { carrier: "fixed-array", result: fixedArrayExtent }],
     extentMember: "length",
+    stringSearch: null,
     arrayIteration: "checked",
     declaredStructuralMember: "field",
     stringIteration: "checked",

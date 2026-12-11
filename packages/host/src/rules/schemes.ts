@@ -7,11 +7,11 @@ import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayIndexDecision, ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
-  ConstraintDecision, NominalViewRequest, PropertyKeyIterationDecision, StringIterationDecision,
+  ConstraintDecision, NominalViewRequest, PropertyKeyIterationDecision, StringIterationDecision, StringSearchConstraint,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeStringUnionBaseOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, sameAdmittedMemberOrigin, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow, pauseNominalView, possibleNominalView } from "./embed.js";
@@ -470,6 +470,43 @@ function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: r
     operands: [present], result: internType(deps.types, { kind: "primitive", primitive: result }), execution: { kind: "pure" } };
 }
 
+function selectStringSearch(deps: RulesDeps, constraint: StringSearchConstraint, operands: readonly TypeEvidence[],
+  work: RuleWork, origin: () => Origin): OperationDecision | TypePublicationStop | Extract<Result<never>, { readonly kind: "refused" }> {
+  const paid = admitTypePublicationStep(work.typeWork, 2 + operands.length, 3);
+  if (paid !== null) return paid;
+  const [receiver, needle, start] = operands;
+  if (receiver === undefined || needle === undefined || operands.length > 3
+    || deps.selectedNativeFacts.stringSearch !== "ordinal-utf16")
+    return callerDefect("a string search requires the selected native law and actual operands", origin());
+  let stopped: TypePublicationStop | null = null;
+  const read = (type: TyId): TypeTerm | null => (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null;
+  const table = viewTypes(deps.types);
+  const isString = (type: TyId): boolean => {
+    const selected = nativeCarrierOf(table, type, read);
+    return selected.kind === "needs-selected-association" && read(selected.type)?.kind === "string";
+  };
+  const storage = read(receiver.type);
+  if (stopped !== null) return stopped;
+  const present = storage?.kind === "optional" ? storage.value : receiver.type;
+  if (!isString(present) || !isString(needle.type))
+    return stopped ?? notDecidedYet("ordinal search on an actual native string with a native string needle", origin());
+  const types = [present, needle.type];
+  if (start !== undefined) {
+    const storage = read(start.type);
+    if (stopped !== null) return stopped;
+    if (storage?.kind !== "intrinsic" || storage.intrinsic !== "absence") {
+      const selected = nativeCarrierOf(table, storage?.kind === "optional" ? storage.value : start.type, read);
+      if (stopped !== null) return stopped;
+      if (selected.kind !== "primitive" || !isNativeIntegerPrimitive(selected.primitive) && !isNativeBinaryFloatPrimitive(selected.primitive))
+        return notDecidedYet("the actual native numeric or absent position of ordinal string search", origin());
+    }
+    types.push(start.type);
+  }
+  return { kind: "selected", operation: { kind: "string-search", declaration: constraint.declaration }, operands: types,
+    result: internType(deps.types, { kind: "primitive", primitive: "int32" }),
+    execution: { kind: "invocation", writesStorage: false, failure: deps.selectedNativeFacts.absentAccessFailure } };
+}
+
 export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
   return {
     enumerate: input => {
@@ -564,6 +601,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
         } })], decision, selectedCandidate: null });
       }
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
+        : value.operator === "string-search" ? selectStringSearch(deps, value, evidence, work, input.origin)
         : value.operator === "interpolate" ? selectInterpolation(deps, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
       if (operation.kind === "refused") return operation;

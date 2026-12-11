@@ -12,6 +12,7 @@ export function selectedSourceApplication(syntax: TirSyntaxOccurrence | undefine
 
 export function selectedOperandPresence(syntax: TirSyntaxOccurrence): TirIndirectCallee["presence"] {
   if (syntax.kind === "CallExpression") {
+    if ("stringSearch" in syntax.tsonic) return syntax.tsonic.receiverCheck;
     const application = selectedSourceApplication(syntax);
     return application !== null && "kind" in application && application.kind === "indirect"
       && application.callee.operand === syntax.expression.id ? application.callee.presence : undefined;

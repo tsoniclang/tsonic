@@ -52,7 +52,7 @@ export interface SessionInputs {
   readonly packageNames: ReadonlyMap<PackageId, string | null>;
 }
 
-type NativeSourceProfile = Pick<ProjectSnapshot["nativeFacts"], "arrayIteration" | "stringIteration" | "extentMember">;
+type NativeSourceProfile = Pick<ProjectSnapshot["nativeFacts"], "arrayIteration" | "stringIteration" | "extentMember" | "stringSearch">;
 
 interface PreparationState {
   readonly inputs: SessionInputs;

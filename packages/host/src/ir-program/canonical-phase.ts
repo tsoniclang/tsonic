@@ -9,6 +9,7 @@ import type {
   TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyAccess, TypedPropertyKey, TypedProtocolValue,
   TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedString, TypedType, TypedTypeParameter, TypedUnary, TypedUpdate,
   TypedValue, TypedValueOccurrence, TypedVariableList, TypedOperation,
+  TypedStringSearch,
 } from "../ir-tir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
@@ -296,6 +297,16 @@ function prepareTypedApplication(scan: ProjectionInventory, value: TypedApplicat
         return withPlan(withOptionalPlan(value.operation, operation => operationOutcome(scan, operation, at + ".operation")), operation =>
           ({ kind: "copied", value: image => ({ ...common(image), application: application(image), operation: operation(image) }) }));
       })));
+}
+
+function prepareTypedStringSearch(scan: ProjectionInventory, value: TypedStringSearch, at: string): PreparedPhase<TypedStringSearch> {
+  return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
+    withPlan(prepareTypedOperation(scan, value.stringSearch, at + ".stringSearch"), (operation): PreparedPhase<TypedStringSearch> => {
+      const check = value.receiverCheck;
+      if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), stringSearch: operation(image) }) };
+      return withPlan(preparePresenceCheck(scan, check), ready => ({ kind: "copied", value: image =>
+        ({ ...common(image), stringSearch: operation(image), receiverCheck: ready(image) }) }));
+    })));
 }
 
 function prepareProtocolValue(scan: ProjectionInventory, value: TypedProtocolValue, at: string): PreparedPhase<TypedProtocolValue> {
@@ -694,7 +705,8 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     BindingPattern: value => prepareOmissionPhase(scan, value),
     CallExpression: value => "role" in value ? holdPhase(value) : "classConstruction" in value
       ? prepareTypedClassConstruction(scan, value, at + ".CallExpression.tsonic", selected)
-      : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
+      : "stringSearch" in value ? prepareTypedStringSearch(scan, value, at + ".CallExpression.tsonic")
+        : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
     CallSignatureDeclaration: value => prepareCallablePhase(scan, value),
     CaseClause: value => paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.operation, at + ".CaseClause.tsonic.operation"),
       operation => ({ kind: "copied", value: image => ({ operation: operation(image) }) }))),

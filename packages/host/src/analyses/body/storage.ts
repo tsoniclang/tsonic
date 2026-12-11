@@ -262,6 +262,10 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   const { operation, execution, result } = selected.decision;
   const destination = invoke.destination;
   const failure = mirInvocationFailureOf(selected);
+  const search = operation.kind === "string-search";
+  if (search && (deps.nativeFacts.stringSearch !== "ordinal-utf16" || failure !== deps.nativeFacts.absentAccessFailure
+    || selected.permissionScope !== null || invoke.operands.length < 2 || invoke.operands.length > 3))
+    return bodyFrontier("A string search needs its selected native access law and operands.");
   const memory = operation.kind === "pointer-read" || operation.kind === "pointer-write";
   if (memory) {
     const write = operation.kind === "pointer-write";
@@ -276,7 +280,7 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
       return { kind: "complete", value: null };
     }
   }
-  const primitive = (operation.kind === "native-operator" || operation.kind === "integer-division" || operation.kind === "integer-shift")
+  const primitive = (search || operation.kind === "native-operator" || operation.kind === "integer-division" || operation.kind === "integer-shift")
     && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
   const text = (operation.kind === "string-operator" && operation.operator === "+"

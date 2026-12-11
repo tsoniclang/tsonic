@@ -4084,7 +4084,8 @@ interface HirApplicationFields {
 export type HirApplication = HirApplicationFields &
   ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
     | { readonly kind: "base-initialization"; readonly selection: HirConstructSelection | null }
-    | { readonly kind: "call"; readonly authoredOffers: HirAuthoredOffers | null; readonly valueOperand: NodeId | null }
+    | { readonly kind: "call"; readonly authoredOffers: HirAuthoredOffers | null; readonly valueOperand: NodeId | null;
+        readonly stringSearch: ItemNodeRef | null }
     | { readonly kind: "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {

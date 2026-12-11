@@ -817,10 +817,12 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       if (node?.kind === "CallExpression") {
         const read = chargeWork(account, 5);
         if (read !== null) return read;
+        const search = "stringSearch" in node.tsonic;
         const check = selectedOperandPresence(node);
         if (check === undefined || local?.role.kind !== "temporary" || local.mode !== "local"
           || local.storage !== check.source || temporary?.storage !== check.source || view.storage !== check.result)
-          return bodyFrontier("An indirect invocation checks the evaluated optional callable held for that call.");
+          return bodyFrontier(search ? "A native string search checks its evaluated optional receiver."
+            : "An indirect invocation checks the evaluated optional callable held for that call.");
         const keep = chargeResultEntries(account, 1);
         if (keep !== null) return keep;
         refined.set(view.id, local.id);

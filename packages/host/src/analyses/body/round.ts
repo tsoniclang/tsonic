@@ -1,6 +1,7 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../../dataflow/index.js";
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
+import { unparenthesizedExpression } from "../../ir-hir/index.js";
 import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
 import type { BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding } from "../../ir-facts/contract.js";
@@ -12,7 +13,7 @@ import type { CallbackExchange, FieldInputSubject } from "../../ir-facts/contrac
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../../ir-mir/index.js";
-import type { MemberSelection, TirArgument, TirSelectedArguments, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
+import type { MemberSelection, TirArgument, TirSelectedArguments, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult } from "./contract.js";
@@ -77,6 +78,11 @@ function operandSite(node: TirSyntaxOccurrence | undefined, position: number, di
   }
   if (node?.kind === "PrefixUnaryExpression" || node?.kind === "PostfixUnaryExpression") return node.operand;
   if (node?.kind === "PropertyAccessExpression" && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent")) return node.expression;
+  if (node?.kind === "CallExpression" && "stringSearch" in node.tsonic) {
+    if (position !== 0 && !("kind" in node.arguments)) return node.arguments.nodes[position - 1];
+    const callee = unparenthesizedExpression<TypedPhase>(node.expression);
+    return callee.kind === "PropertyAccessExpression" ? callee.expression : node;
+  }
   if (node?.kind === "ReturnStatement" && node.expression !== null) return node.expression;
   if (node?.kind === "ArrayLiteralExpression") return node.elements.nodes[position];
   if (node?.kind === "ThrowStatement") return node.expression;
@@ -2513,7 +2519,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (cut !== null) return cut;
           if (carrier !== "primitive") return bodyFrontier("A checked reference requires its actual held reference producer.");
         }
-        stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point);
+        const subject = syntax.kind === "CallExpression" && "stringSearch" in syntax.tsonic ? operandSite(syntax, 0, false) : syntax.expression;
+        stopped = read({ kind: "place", place: place.base.place }, subject, assigned, point);
       } else if (place.base.projection.kind === "refined" &&
         (syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "Identifier" && projections?.refined?.has(place.id) === true)
         && syntax.tsonic.role === "value"

@@ -3,6 +3,51 @@ import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
 
+test("a native ordinal search belongs to the selected bundled string method", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const source = `
+    class Other { indexOf(needle: string): number { return needle.length; } }
+    export function literal(): number { return "a😀b".indexOf("b"); }
+    export function from(value: string, start: number | undefined): number { return value.indexOf("b", start); }
+    export function peer(value: Other): number { return value.indexOf("b"); }
+  `;
+  const original = analysisInput(fixture, "es5", source, ["literal", "from", "peer"]);
+  const invalid = { ...original.snapshot, nativeFacts: { ...original.snapshot.nativeFacts, stringSearch: "ordinal-utf16", stringExtent: null } };
+  const refused = analyzeHostProgram({ ...original, snapshot: invalid });
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused.diagnostics[0].code.name, "TSONIC_PROJECT_SNAPSHOT_INVALID");
+  for (const stringSearch of [null, "ordinal-utf16"]) {
+    const snapshot = { ...original.snapshot, nativeFacts: { ...original.snapshot.nativeFacts, stringSearch,
+      stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 2147483647 } } };
+    const captured = captureSourceBarrier({ ...original, snapshot });
+    assert.equal(captured.kind, "ok", captured.diagnostics?.[0]?.message);
+    const checked = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+    const calls = fixture.hir.indexSyntaxTree(checked.tree).filter(node => node.kind === "CallExpression");
+    const applications = calls.map(node => node.tsonic.application.value);
+    assert.equal(applications.length, 3);
+    assert.deepEqual(applications.map(row => row.arguments.length), [1, 2, 1]);
+    for (const [position, application] of applications.entries()) {
+      const call = calls[position];
+      assert.equal(application.kind, "call");
+      assert.equal(application.receiver, call.expression.expression.id);
+      assert.equal(application.valueOperand, null);
+      const search = application.stringSearch;
+      if (stringSearch === null || position === 2) {
+        assert.equal(search, null);
+      } else {
+        const module = fixture.ids.decodeDefId(search.owner).value.module;
+        const library = captured.value.modules.find(row => row.module.module === module).module;
+        const method = fixture.hir.indexSyntaxTree(library.tree).find(node => node.id === search.node);
+        assert.equal(method.kind, "MethodSignature");
+        assert.equal(method.tsonic.definition, search.owner);
+        assert.equal(method.name.text, "indexOf");
+      }
+    }
+  }
+});
+
 test("receiver capture propagates through nested arrows but not across an ordinary callable", async () => {
   const fixture = await loadFrontFixture();
   const { checked } = fixture.checkedModuleOf(`class Box {
