@@ -876,6 +876,21 @@ test("coalescence selects only the actual native domain and stops before the nex
   assert.deepEqual(choose(fallback, other, type => type === string ? null : type === fallback ? readType(arena, type) : assert.fail("unreached fallback")), { kind: "resource-stop" });
   assert.deepEqual(choose(optionalText, fallback), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "right" });
   assert.deepEqual(choose(optionalText, wrong), { kind: "unavailable" });
+  const optionalSingleton = put({ kind: "optional", value: other });
+  assert.deepEqual(choose(optionalSingleton, other), { kind: "selected", result: other, disposition: "dynamic" });
+  assert.deepEqual(choose(optionalSingleton, string), { kind: "selected", result: string, disposition: "dynamic" });
+  assert.deepEqual(choose(optionalSingleton, fallback), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "right" });
+  assert.deepEqual(choose(optionalSingleton, wrong), { kind: "unavailable" });
+  for (let limit = 0; limit <= 4; ++limit) {
+    const order = [optionalSingleton, other, string, fallback];
+    let index = 0;
+    const result = choose(optionalSingleton, fallback, type => {
+      assert.equal(type, order[index]);
+      return index++ === limit ? null : readType(arena, type);
+    });
+    assert.equal(index, Math.min(limit + 1, order.length));
+    assert.equal(result.kind, limit < order.length ? "resource-stop" : "literal-fit");
+  }
   assert.deepEqual(choose(absence, fallback), { kind: "selected", result: fallback, disposition: "right" });
   assert.deepEqual(choose(optionalText, fallback, type => type === fallback ? null : readType(arena, type)), { kind: "resource-stop" });
   assert.deepEqual(choose(optional, integer, type => type === optional ? readType(arena, type) : undefined), { kind: "unavailable" });
@@ -919,7 +934,7 @@ test("optional domain evidence keeps the selected numeric or string carrier and 
   const rejected = { kind: "not-optional-value" };
   const referenceOptional = { kind: "optional", value: reference };
   assert.deepEqual(optionalValueDomainOf(referenceOptional, value => readType(arena, value)),
-    { kind: "optional-value", payload: "string", present: reference, category: { kind: "choice", alternatives: [
+    { kind: "optional-value", payload: "string", present: reference, storage: reference, category: { kind: "choice", alternatives: [
       { kind: "known", category: "string" }, { kind: "known", category: "absence" },
     ] } });
   assert.deepEqual(optionalValueDomainOf(referenceOptional, value => { assert.equal(value, reference); return null; }),

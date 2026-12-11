@@ -134,12 +134,12 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
   if (selected.disposition === "right") return takeRight();
   if (selected.disposition === "left") return keepLeft(lowering, node, left);
   let constant: ConstId | null = null;
+  const coalesced = selected.kind === "coalesce" ? lowering.typeOf(left.storage) : null;
   const rightOnMatch = selected.kind === "and";
-  if (selected.kind === "coalesce") {
-    const type = lowering.typeOf(left.storage);
-    if (type.kind === "intrinsic" && type.intrinsic === "absence")
+  if (coalesced !== null) {
+    if (coalesced.kind === "intrinsic" && coalesced.intrinsic === "absence")
       return takeRight();
-    if (type.kind !== "optional" && type.kind !== "string" && !(type.kind === "literal" && type.value.kind === "string" && lowering.typeOf(type.base).kind === "string"))
+    if (coalesced.kind !== "optional" && coalesced.kind !== "string" && !(coalesced.kind === "literal" && coalesced.value.kind === "string" && lowering.typeOf(coalesced.base).kind === "string"))
       return notLoweredYet("a coalescing selector without its selected absence carrier", node.origin);
   } else {
     const control = booleanControl(lowering, left, node.left);
@@ -177,8 +177,19 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
     if (saved === null) {
       if (!assignSelected(lowering, node, place, left)) return false;
     } else {
-      const view = newPlace(lowering.state, { kind: "checked", place: saved, projection: { kind: "refined" }, tir: site.tir }, resultType, site.origin);
-      if (view === null || !assignSelected(lowering, node, place, held(view, resultType, site))) return false;
+      const payloadType = coalesced?.kind === "optional" ? coalesced.value : resultType;
+      const payloadTerm = payloadType === resultType ? null : lowering.typeOf(payloadType);
+      const textView = payloadTerm?.kind === "literal" && payloadTerm.value.kind === "string" && payloadTerm.base === resultType;
+      const storage = textView ? payloadType : resultType;
+      const view = newPlace(lowering.state, { kind: "checked", place: saved, projection: { kind: "refined" }, tir: site.tir }, storage, site.origin);
+      if (view === null) return false;
+      if (textView) {
+        if (!emitStatement(lowering.state, { ...site, kind: "assign", place, step: null, value: {
+          kind: "convert", operand: { kind: "place", place: view }, to: resultType,
+          operation: { permissionScope: null, decision: { kind: "selected", operands: [storage], result: resultType, execution: { kind: "pure" },
+            operation: { kind: "conversion", from: storage, to: resultType, embedding: { kind: "conversion", conversion: "string-reference-view", check: { kind: "none" } } } } },
+        } })) return false;
+      } else if (!assignSelected(lowering, node, place, held(view, storage, site))) return false;
     }
     terminate(lowering.state, { ...site, kind: "goto", target: exit });
   }

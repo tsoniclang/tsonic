@@ -439,12 +439,12 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
   if (payload.kind === "pointer")
     return { kind: "optional-value", payload: "pointer", present: term.value, category: { kind: "dynamic" } };
   if (payload.kind === "string")
-    return { kind: "optional-value", payload: "string", present: term.value, category: stringOrAbsence };
+    return { kind: "optional-value", payload: "string", present: term.value, storage: term.value, category: stringOrAbsence };
   if (payload.kind === "literal" && payload.value.kind === "string") {
     const base = typeOf(payload.base);
     if (base === null) return { kind: "resource-stop" };
     if (base.kind === "string")
-      return { kind: "optional-value", payload: "string", present: term.value, category: stringOrAbsence };
+      return { kind: "optional-value", payload: "string", present: term.value, storage: payload.base, category: stringOrAbsence };
   }
   if (payload.kind === "callable")
     return { kind: "optional-value", payload: "callable", present: term.value, category: callableOrAbsence };
@@ -474,6 +474,7 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
     && (selected.primitive === "bool" || isNativeBinaryFloatPrimitive(selected.primitive) || isNativeIntegerPrimitive(selected.primitive)))
     return { kind: "selected", result: left, disposition: "left" };
   let present = left;
+  let textStorage: TyId | null = null;
   let literal: "string" | "boolean" | null = "string";
   const leftLiteral = selected?.kind === "literal";
   if (leftLiteral) {
@@ -492,16 +493,19 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
     if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
     if (domain.kind !== "optional-value") return { kind: "unavailable" };
     present = domain.present;
+    if (domain.payload === "string") textStorage = domain.storage;
     literal = domain.payload === "string" || domain.payload === "boolean" ? domain.payload : null;
   }
   if (right === left) return { kind: "selected", result: right, disposition: "dynamic" };
   if (right === present) return leftLiteral ? { kind: "literal-fit", result: present, disposition: "dynamic", inputs: "left" }
     : { kind: "selected", result: right, disposition: "dynamic" };
+  if (right === textStorage) return { kind: "selected", result: right, disposition: "dynamic" };
   if (literal === null) return { kind: "unavailable" };
   const fallback = typeOf(right);
   if (fallback === null) return { kind: "resource-stop" };
-  return fallback?.kind === "literal" && fallback.base === present && fallback.value.kind === literal
-    ? { kind: "literal-fit", result: present, disposition: "dynamic", inputs: leftLiteral ? "both" : "right" } : { kind: "unavailable" };
+  const storage = textStorage ?? present;
+  return fallback?.kind === "literal" && fallback.base === storage && fallback.value.kind === literal
+    ? { kind: "literal-fit", result: storage, disposition: "dynamic", inputs: leftLiteral ? "both" : "right" } : { kind: "unavailable" };
 };
 
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent) => {

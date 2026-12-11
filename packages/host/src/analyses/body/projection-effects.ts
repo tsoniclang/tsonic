@@ -832,8 +832,11 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         if (short.role === "short-circuit" && short.selection.kind === "coalesce") {
           const carrier = chargeWork(account, 3);
           if (carrier !== null) return carrier;
-          if (short.selection.disposition !== "dynamic" || short.selection.control !== node.left.id || short.selection.right !== node.right.id
-            || short.type !== view.storage || local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== temporary?.storage)
+          const left = node.left;
+          const payload = left.tsonic;
+          if (short.selection.disposition !== "dynamic" || short.selection.control !== left.id || short.selection.right !== node.right.id
+            || local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== temporary?.storage
+            || payload === null || !("convertedType" in payload) || payload.convertedType !== local.storage)
             return bodyFrontier("A coalesced reference retains the actual selected operands and saved optional cell.");
           const storage = deps.typeOf(local.storage);
           const cut = accountFailure(account);
