@@ -35,7 +35,8 @@ function ready(source) {
   const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
     bindingScopeOf: definition => scopes.bindingScopeOf(definition) ?? assert.fail("actual checked scope required") };
   const deps = pipeline.inferDepsOf({ declarations: inputs, declarationSourceOf: domain.sources.declarationSourceOf,
-    structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf, typeWork,
+    structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
+    checkedParentOf: domain.sources.parentOf, typeWork,
     nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: inputs.bindingScopeOf,

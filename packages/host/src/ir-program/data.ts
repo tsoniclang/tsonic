@@ -75,6 +75,7 @@ export interface ProgramIndex {
   readonly types: TypeTable;
   readonly signatures: readonly SignatureRecord[];
   readonly nativeNominals: readonly NativeNominalRecord[];
+  readonly nativeStaticOutputs?: readonly DefId[];
   readonly metadata: readonly MetadataRecord[];
   readonly constants: readonly ConstantRecord[];
   readonly initialization: ProgramInitialization;

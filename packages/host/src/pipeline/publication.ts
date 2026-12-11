@@ -113,8 +113,10 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         const declaration = typed.declarationCodeOf(tir);
         const inheritedMember = declaration !== null ? declaration.inheritedMember
           : tir.receiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
+        const inferredResultMayBeAbsent = analysis.referenceOutputs?.inferredResults.has(identity) === true;
         published.push({ kind: declaration === null ? "selected" : "declaration",
-          instance, tir, mir, layoutValues, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
+          instance, tir, mir, layoutValues, ...(inheritedMember === undefined ? {} : { inheritedMember }),
+          ...(inferredResultMayBeAbsent ? { inferredResultMayBeAbsent: true } : {}) });
       }
       const placed = typed.placedSignatureByKey(identity);
       if (placed === null) return fail("Each published TIR body needs its actual placed signature answer.");
@@ -217,6 +219,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
   const index: ProgramIndex = {
     rootPackage: sourcePackages.rootPackage, packages, modules: records, types: viewTypes(source.types), signatures: [...signatures.values()],
     nativeNominals: nominals === null ? [] : [...nominals.values()],
+    ...(analysis.referenceOutputs === null ? {} : { nativeStaticOutputs: analysis.referenceOutputs.statics }),
     metadata: analysis.metadata, constants: analysis.constants,
     initialization: analysis.initialization,
   };

@@ -4201,6 +4201,11 @@ export interface CheckedNativeArgumentRead extends CheckedSourceOccurrenceRead {
   readonly returnedLocationOf?: (body: BodyId, producer: NodeId) => NativeResultLocation | null;
 }
 
+export interface CheckedNativeArgumentStorageRead extends CheckedNativeArgumentRead {
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly parentOf: (node: HirNode) => HirNode | null;
+}
+
 export interface CheckedSourceStorageRead extends CheckedSourceRead, CheckedNativeArgumentRead {}
 
 export interface CheckedSourceTypeRead extends CheckedSourceRead, CheckedGuardRead {}
@@ -4364,7 +4369,7 @@ export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
 export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
 export type CheckedArgumentPlacementOf = (node: HirNode) => CheckedArgumentPlacement | null;
 export type CheckedArgumentOperandOf = (node: CallExpression<CheckedPhase>, placement: CheckedArgumentPlacement, body: BodyId) => Expression<CheckedPhase> | null;
-export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentRead) => "mutable" | "readonly" | NativeResultLocation | null;
+export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentStorageRead) => "mutable" | "readonly" | NativeResultLocation | null;
 
 export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
 export interface CheckedSourceObjectFields {

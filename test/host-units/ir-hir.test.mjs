@@ -952,7 +952,8 @@ test("native argument storage reads the actual local binding and stops before an
   const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
   const [entry, peer] = module.tree.statements.nodes;
   const body = checked.bodies.get(entry.tsonic.body);
-  const read = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null };
+  const read = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null, parentOf: checked.parentOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)) };
   const source = index => ({ body: body.body, node: body.root.statements.nodes[index].expression.id });
   for (const [index, access] of [[2, "mutable"], [3, "readonly"], [4, "mutable"]]) {
     let work = 0;
@@ -963,6 +964,7 @@ test("native argument storage reads the actual local binding and stops before an
       let remaining = cap;
       let refused = false;
       assert.equal(product.checkedNativeArgumentStorageOf(source(index), {
+        ...read,
         nodeOf: at => { assert.equal(refused, false); return read.nodeOf(at); },
         bodyOf: id => { assert.equal(refused, false); return read.bodyOf(id); },
         admit: units => {
@@ -977,6 +979,54 @@ test("native argument storage reads the actual local binding and stops before an
   }
   assert.equal(product.checkedNativeArgumentStorageOf(source(2), {
     ...read, bodyOf: () => checked.bodies.get(peer.tsonic.body), admit: () => true,
+  }), null);
+});
+
+test("a native location reads mutability from the exact owned module declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    let writable: boolean = true;
+    const stable: boolean = false;
+    export function entry(): boolean { writable; stable; return writable; }
+  `, ["entry"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const { checked, modules } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [writable, stable, entry] = module.tree.statements.nodes;
+  const body = checked.bodies.get(entry.tsonic.body);
+  const read = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null, parentOf: checked.parentOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)) };
+  const argument = index => ({ body: body.body, node: body.root.statements.nodes[index].expression.id });
+  assert.equal(product.checkedNativeArgumentStorageOf(argument(1), { ...read, admit: () => true }), "readonly");
+  let total = 0;
+  assert.equal(product.checkedNativeArgumentStorageOf(argument(0), {
+    ...read, admit: work => { total += work; return true; },
+  }), "mutable");
+  for (let remaining = 0; remaining < total; remaining += 1) {
+    let work = remaining;
+    let refused = false;
+    assert.equal(product.checkedNativeArgumentStorageOf(argument(0), {
+      ...read,
+      nodeOf: at => { assert.equal(refused, false); return read.nodeOf(at); },
+      itemOf: definition => { assert.equal(refused, false); return read.itemOf(definition); },
+      parentOf: node => { assert.equal(refused, false); return read.parentOf(node); },
+      admit: units => {
+        assert.equal(refused, false);
+        refused = units > work;
+        if (!refused) work -= units;
+        return !refused;
+      },
+    }), null);
+    assert.equal(refused, true);
+  }
+  assert.equal(product.checkedNativeArgumentStorageOf(argument(0), {
+    ...read, itemOf: () => stable.declarationList.declarations.nodes[0], admit: () => true,
+  }), null);
+  assert.equal(product.checkedNativeArgumentStorageOf(argument(0), {
+    ...read, parentOf: () => writable.declarationList, admit: () => true,
   }), null);
 });
 
@@ -1019,7 +1069,8 @@ test("an explicit native placement retains its own checked storage occurrence an
   assert.equal(marked.mode, "byref-writeonly-must-init");
   assert.equal(product.checkedArgumentOperandOf(writable, marked, body.body) === writable.arguments.nodes[0], true);
   assert.equal(product.checkedArgumentOperandOf(readonly, marked, body.body), null);
-  const bindings = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null };
+  const bindings = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null, parentOf: checked.parentOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)) };
   const point = node => ({ body: body.body, node: node.id });
   assert.equal(product.checkedNativeArgumentStorageOf(point(writable), { ...bindings, admit: () => true }), "mutable");
   assert.equal(product.checkedNativeArgumentStorageOf(point(readonly), { ...bindings, admit: () => true }), "readonly");

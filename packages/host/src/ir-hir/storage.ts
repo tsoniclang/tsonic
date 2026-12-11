@@ -1508,8 +1508,27 @@ export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = (a
   }
   if (operand?.kind === "CallExpression" && read.returnedLocationOf !== undefined)
     return read.admit(1, 0) ? read.returnedLocationOf(argument.body, operand.id) : null;
-  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local") return null;
-  const selected = operand.tsonic.resolution.local;
+  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value") return null;
+  const resolution = operand.tsonic.resolution;
+  if (resolution.kind === "declarations") {
+    if (!read.admit(1, 0) || resolution.definitions.length !== 1) return null;
+    const definition = resolution.definitions[0];
+    if (definition === undefined || !read.admit(4 + definition.length, 0)) return null;
+    const declaration = read.itemOf(definition);
+    if (declaration?.kind !== "VariableDeclaration" || !("declaration" in declaration.tsonic)
+      || declaration.tsonic.declaration.kind !== "definition" || declaration.tsonic.declaration.definition !== definition) return null;
+    if (!read.admit(2 + declaration.origin.module.length + operand.origin.module.length, 0)
+      || declaration.origin.module !== operand.origin.module || declaration.flags.includes("Ambient")) return null;
+    const list = read.parentOf(declaration);
+    if (list?.kind !== "VariableDeclarationList" || list.id !== declaration.parent || !read.admit(2, 0)) return null;
+    const statement = read.parentOf(list);
+    if (statement?.kind !== "VariableStatement" || statement.id !== list.parent || statement.declarationList !== list || !read.admit(2, 0)) return null;
+    const root = read.parentOf(statement);
+    if (root?.kind !== "SourceFile" || root.id !== statement.parent) return null;
+    return list.flags.includes("Const") ? "readonly" : "mutable";
+  }
+  if (resolution.kind !== "local") return null;
+  const selected = resolution.local;
   if (!read.admit(2 + selected.body.length, 0)) return null;
   const body = read.bodyOf(selected.body);
   if (body?.body !== selected.body) return null;

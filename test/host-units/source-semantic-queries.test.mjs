@@ -3246,7 +3246,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescr
   const rulesDeps = { types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, declarations, declarationSourceOf: sources.declarationSourceOf,
-    structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
+    structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, checkedParentOf: sources.parentOf, rules: rulesDeps,
     nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf,

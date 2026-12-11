@@ -1,7 +1,7 @@
 import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { CheckedNativeArgumentStorageRead, HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, NominalSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
@@ -39,7 +39,8 @@ function fail(message: string): never {
 
 export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: DataflowAccount, checked: HirBody, instance: BodyInstance,
   declaredSignature: (request: SignatureRequest) => Result<Signature>, unit: UnitRequest,
-  bodyOf: (body: BodyId) => HirBody | null, offerDeps: ClassSelectionDeps, refuseDeclaration: (definition: DefId) => Extract<Result<never>, { kind: "refused" }>,
+  source: Pick<CheckedNativeArgumentStorageRead, "bodyOf" | "parentOf">, offerDeps: ClassSelectionDeps,
+  refuseDeclaration: (definition: DefId) => Extract<Result<never>, { kind: "refused" }>,
   selectClass: (request: Exclude<ClassSelectionSolveRequest, { kind: "form-cut" }>) => Result<ClassSelectionSolveAnswer>): ReplayTirCandidate {
   return (invocation, result) => {
     const header = chargeWork(account, 1);
@@ -60,12 +61,13 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     const authored = call.tsonic.application.value;
     if (authored.arguments.length !== input.arguments.length || authored.kind !== "call")
       return fail("A binding-dependent call must retain its actual checked arguments.");
+    const { bodyOf, parentOf } = source;
     const referenceArgument: ReadReferenceArgument = request => checkedReferenceArgumentViewOf({ ...request, body: checked }, {
       bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
       admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
     const nativeArgumentStorage = (argument: NodeRef) => checkedNativeArgumentStorageOf(argument, {
-      bodyOf, nodeOf: deps.nodeOf, admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+      bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, parentOf, admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
     const candidateSource = { referenceArgument, nativeArgumentStorage, checkedBodyOf: bodyOf,
       staticQualifier: (occurrence: NodeRef, declaration: DefId, receiver: TyId, admit: (work: number, records: number) => boolean) =>

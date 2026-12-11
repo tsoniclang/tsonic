@@ -422,13 +422,14 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       const place = body.places[argument.place];
       if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" && selected?.kind !== "returned-location"
         || selected.component !== null
-        || selected.parameter !== index || selected.passing !== argument.passing || place?.base.kind !== "local"
+        || selected.parameter !== index || selected.passing !== argument.passing
+        || place?.base.kind !== "local" && place?.base.kind !== "static"
         || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite" && argument.passing !== "byref-writeonly-must-init")
         return frontier(operation, "BodyAnalysis requires the actual selected by-reference transport for this call.");
       if (selected.kind === "returned-location") {
         const paid = chargeWork(deps.account, 2);
         if (paid !== null) return paid;
-        const local = body.locals[place.base.local];
+        const local = place.base.kind === "local" ? body.locals[place.base.local] : undefined;
         if (local?.role.kind !== "returned-location" || local.mode !== selected.location)
           return frontier(operation, "A native by-reference argument must retain its actual returned location.");
       }
@@ -443,7 +444,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       const reference = kind === "reference" || kind === "reference-optional" || kind === "array-reference" || kind === "callable";
       if (kind !== "primitive" && kind !== "native-aggregate" && !reference)
         return frontier(operation, "A native by-reference call requires its actual selected storage carrier.");
-      if ((kind === "native-aggregate" || reference) && argument.passing !== "byref-readonly") {
+      if (place.base.kind === "local" && (kind === "native-aggregate" || reference) && argument.passing !== "byref-readonly") {
         const tracked = observeOutput(argument.place, reference ? "native-reference-write" : "native-aggregate-write");
         if (tracked !== null) return tracked;
       }

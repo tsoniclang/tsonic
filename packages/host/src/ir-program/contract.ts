@@ -29,6 +29,7 @@ export type PublishedBody = {
   | (({ readonly kind: "selected" } | { readonly kind: "declaration" }) & {
     readonly mir: MirBody;
     readonly inheritedMember?: DefId | null;
+    readonly inferredResultMayBeAbsent?: true;
     readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null;
   })
 );

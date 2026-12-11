@@ -28,6 +28,8 @@ import { produceStaticValues } from "./static-values.js";
 import type { ObservationDemand } from "./layout-queries.js";
 import { bindExternalStorage } from "./external-entries.js";
 import { lowerMirDeps } from "./lower-mir-step.js";
+import type { NativeReferenceOutputs } from "./reference-outputs.js";
+import { referenceOutputsOf } from "./reference-outputs.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -40,6 +42,7 @@ export interface AnalysisBarrier {
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly initialization: ProgramInitialization;
+  readonly referenceOutputs: NativeReferenceOutputs | null;
 }
 
 export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: DiagnosedTypedSource, account: DataflowAccount): QueryRefusal;
@@ -67,10 +70,15 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     if (existing === undefined) observationRanges.set(body, [range]);
     else existing.push(range);
   });
+  const itemOf = (definition: DefId) => {
+    const reference = sources.declarationSourceOf(definition);
+    return reference === null ? null : sources.nodeOf(reference);
+  };
   const table = viewTypes(source.types);
   const mir = new Map<string, MirBody>();
   const observations = new Map<string, ObservationFact[]>();
   let observationDemands: ObservationDemand[] | null = null;
+  let nativeOutputDemanded = false;
   const summaries = new Map<string, SummaryAnswer>();
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
   const safety: Query<SourceSemanticInputs, BodyInstance, ErrorValue | null, SourceSemanticWitness, DeclaredSignatureErrorData> = {
@@ -100,10 +108,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     const internal: InternalBodyInput[] = [];
     const included = new Set<BodyId>();
     const originalRoot = body.root.kind === "SourceFile" ? sources.bodies.get(body.body)?.root : undefined;
-    const itemOf = (definition: DefId) => {
-      const reference = sources.declarationSourceOf(definition);
-      return reference === null ? null : sources.nodeOf(reference);
-    };
     const include = (child: BodyId): DataflowStop | null => {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
@@ -661,6 +665,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (read !== null) return analysisStop(read, unit);
         const mapping = selected.kind === "iterator" ? signature.parameters[index] : selected.parameters[index];
         if (mapping === undefined) return fail("A selected declared call retains ordered actual parameter mappings.");
+        if (mapping.kind === "argument" && mapping.passing === "byref-writeonly-must-init") nativeOutputDemanded = true;
         if (mapping.kind !== "argument" && mapping.kind !== "returned-location" && mapping.kind !== "reference-argument"
           && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument" && mapping.kind !== "rest") continue;
         const formal = "type" in mapping ? mapping : signature.parameters[index];
@@ -794,7 +799,13 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   if (planGrowth !== null) return analysisStop(planGrowth, unit);
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
+  let referenceOutputs: NativeReferenceOutputs | null = null;
+  if (nativeOutputDemanded) {
+    const projected = referenceOutputsOf(account, mir, typed.bodies, summaries, itemOf);
+    if (projected.kind !== "complete") return analysisStop(projected, unit);
+    referenceOutputs = projected.value;
+  }
   return { kind: "ok", diagnostics, value: { mir,
     observations: staticValues.value.rows.length === 0 ? null : observations,
-    constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization } };
+    constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization, referenceOutputs } };
 }

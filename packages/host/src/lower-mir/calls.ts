@@ -9,7 +9,7 @@ import type { NativeResultLocation, PassingMode, Signature } from "../ir-types/c
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
-import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
+import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
 import { checkVoidConsumer, emitPlaceCheck, finishVoidConsumer, writeOperation } from "./operations.js";
@@ -326,6 +326,10 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
   return true;
 }
 
+function nativeLocation(passing: PassingMode | undefined): boolean {
+  return passing === "byref-readonly" || passing === "byref-readwrite" || passing === "byref-writeonly-must-init";
+}
+
 export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean, location?: NativeResultLocation,
   passing?: PassingMode): boolean {
   let target = node;
@@ -360,6 +364,15 @@ export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, 
   if (target.kind === "Identifier") {
     if (target.tsonic.role !== "value") return callerDefect("a place argument without its selected value", target.origin);
     selected = target.tsonic;
+    const resolution = target.tsonic.resolution;
+    if (resolution.kind === "static" && !receiver && nativeLocation(passing) && resolution.aliases.length === 0) {
+      if (selected.conversion.kind !== "identity" || selected.narrowing !== null)
+        return callerDefect("a static place argument has a value conversion or narrowing", target.origin);
+      const place = placeOfStatic(lowering.state, resolution.declaration.owner, selected.convertedType, target.origin);
+      if (place === null) return false;
+      pushOperand(lowering, held(place, selected.convertedType, siteOf(lowering.body, node)));
+      return true;
+    }
     if (target.tsonic.resolution.kind !== "local") return notLoweredYet(`a place argument resolved to a ${target.tsonic.resolution.kind}`, target.origin);
     local = localFromSource(lowering, target.tsonic.resolution.local);
   } else if (target.kind === "ThisKeyword") {
@@ -404,10 +417,12 @@ export function collectCallArguments(lowering: Lowering, node: NodeHeader, trans
     else {
       if (value.operand.kind !== "place") return callerDefect("a place argument completed without a place", node.origin);
       const place = requirePresent(lowering.state.places[value.operand.place], failure("a place argument has no allocated storage", node.origin));
-      if (place.base.kind !== "local") return callerDefect("a local place argument has a projected place", node.origin);
-      if (mapping.kind === "returned-location" && lowering.state.locals[place.base.local]?.mode !== mapping.location)
-        return callerDefect("a returned location argument must keep its actual access mode", node.origin);
-      if (mapping.passing !== "byref-readonly" && mapping.passing !== "borrow-shared") exposeLocal(lowering, place.base.local);
+      if (place.base.kind === "local") {
+        if (mapping.kind === "returned-location" && lowering.state.locals[place.base.local]?.mode !== mapping.location)
+          return callerDefect("a returned location argument must keep its actual access mode", node.origin);
+        if (mapping.passing !== "byref-readonly" && mapping.passing !== "borrow-shared") exposeLocal(lowering, place.base.local);
+      } else if (place.base.kind !== "static" || mapping.kind === "returned-location" || !nativeLocation(mapping.passing))
+        return callerDefect("a place argument requires its actual local or selected native static storage", node.origin);
       arguments_.push({ kind: "place", passing: mapping.passing, place: value.operand.place });
     }
   }

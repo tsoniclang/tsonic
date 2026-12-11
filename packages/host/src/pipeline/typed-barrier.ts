@@ -203,7 +203,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const inference = inferDepsOf({ declarations: base.declarations, declarationSourceOf: sources.declarationSourceOf,
     rules: { types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
-    checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
+    checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, checkedParentOf: sources.parentOf,
+    callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts, nativeResultLocationOf: source.nativeResultLocationOf,
     nativeNominalHoldingOf: definition => source.nativeNominals?.get(definition)?.holding ?? null,
@@ -691,7 +692,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         const specialized = specializeTir(template.body, instance, placement, elaboration.types, specializationWork, {
           members: template.members,
           replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit,
-            body => sources.bodies.get(body) ?? null, inference, definition => {
+            { bodyOf: body => sources.bodies.get(body) ?? null, parentOf: sources.parentOf }, inference, definition => {
               const site = sources.formOfDeclaration(definition);
               if (site === null) return fail("An ordered replay refusal needs its actual Forms detector.");
               const blocked = reports.get(site) ?? settleReport(site);

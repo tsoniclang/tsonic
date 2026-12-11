@@ -1418,7 +1418,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       };
       const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument,
         nativeArgumentStorage: (occurrence: NodeRef) => checkedNativeArgumentStorageOf(occurrence, {
-          bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf,
+          bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, parentOf: deps.checkedParentOf,
           ...(frame.returnedLocations === null ? {} : { returnedLocationOf: (body: BodyId, producer: NodeId) => {
             if (admitTypePublicationStep(deps.typeWork, body.length) !== null) return null;
             return frame.returnedLocations?.get(body)?.get(producer) ?? null;

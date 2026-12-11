@@ -16,6 +16,7 @@ export interface InferenceRun extends HirBindingViews {
   readonly structuralCuts: StructuralTypingCuts;
   readonly cuts: CheckedTypingCuts;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly checkedParentOf: InferDeps<never>["checkedParentOf"];
   readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly nativeResultLocationOf?: InferDeps<never>["nativeResultLocationOf"];
   readonly nativeNominalHoldingOf: InferDeps<never>["nativeNominalHoldingOf"];
@@ -62,7 +63,8 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     fields.set(occurrence.node, selected);
     return selected;
   };
-  return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, callableFamilyOf: run.callableFamilyOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
+  return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, checkedParentOf: run.checkedParentOf,
+    callableFamilyOf: run.callableFamilyOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
     sourceFields, readySourceField: occurrence => readers?.get(occurrence.body)?.ready(occurrence.node) ?? null,
     staticField, readyStaticField: occurrence => statics?.get(occurrence.body)?.get(occurrence.node) ?? null,
     bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,

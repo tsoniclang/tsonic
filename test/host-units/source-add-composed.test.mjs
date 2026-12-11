@@ -684,7 +684,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required") };
   const deps = pipeline.inferDepsOf({ typeWork, declarations: inputs, declarationSourceOf: domain.sources.declarationSourceOf,
-    structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
+    structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf, checkedParentOf: domain.sources.parentOf,
     nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
