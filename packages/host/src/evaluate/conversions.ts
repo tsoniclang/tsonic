@@ -153,6 +153,22 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
     const bits = widenedIntegerBits(machine, nativeFloatingGeometryOf(proof.width), proof, value, site.origin);
     return bits === null ? null : { kind: "floating", type: result, bits };
   }
+  if (embedding.conversion === "exact-integer-to-float") {
+    const source = read(operation.from);
+    if (source === null) return null;
+    const target = read(operation.to);
+    if (target === null) return null;
+    if (source.kind !== "primitive" || !isNativeIntegerPrimitive(source.primitive)
+      || target.kind !== "primitive" || target.primitive !== "float64")
+      return fail("An exact integer conversion requires its selected native integer and Float64 storage.", site.origin);
+    const format = selectedFloatingFormat(machine, "float64", site.origin);
+    if (format === null) return null;
+    const exact = value.kind === "bigint" ? { numerator: value.value, denominator: 1n, negativeZero: false }
+      : value.kind === "number" && value.value.denominator === 1n && !value.value.negativeZero ? value.value : null;
+    if (exact === null) return fail("An exact integer conversion reads its actual fixed integer value.", site.origin);
+    const bits = packFloat64Literal(machine, exact, exact, site, format, "observation");
+    return bits === null ? null : { kind: "floating", type: result, bits };
+  }
   if (embedding.conversion === "optional-integer-literal") {
     const proof = nativeOptionalIntegerLiteralFitOf(machine.deps.types, operation.from, operation.to,
       machine.deps.selectedNativeFacts, machine.deps.typeOf, (work, entries) => arithmetic(machine, work + entries, site.origin));

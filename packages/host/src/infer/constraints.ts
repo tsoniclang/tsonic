@@ -1,6 +1,6 @@
 import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, CategoryEvidence, LiteralValue, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForInOrOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
@@ -15,7 +15,7 @@ import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checked
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
-import { compoundStorageInitializer } from "./storage-carrier.js";
+import { compoundStorageInitializer, immutableStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 import { visitBodyCaptureEvidence } from "./captures.js";
 import { callCallbackContext } from "./callback-context.js";
@@ -81,7 +81,8 @@ interface Draft {
   readonly authored: DiscoveredCandidates["authored"];
   readonly variables: InferenceVariable[];
   readonly constraints: DraftConstraint[];
-  readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef }[];
+  readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef;
+    readonly immutableNumber?: Extract<LiteralValue, { readonly kind: "number" }> }[];
 }
 
 interface CarrierDemand {
@@ -2172,7 +2173,25 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
     structural &&= target?.value.kind === "property";
     parts.push({ kind: "property", occurrence, key: property.tsonic.key.value, type,
       destination: target?.value.kind === "field" || target?.value.kind === "property" ? target.value : null });
-    walk.draft.evidence.push({ type, node: operand, component: { kind: "body", value: refOf(walk, operand) } });
+    let immutableNumber: Extract<LiteralValue, { readonly kind: "number" }> | undefined;
+    if ((target?.value.kind === "field" || target?.value.kind === "property") && operand.kind === "Identifier") {
+      const charged = admitTypePublicationStep(deps.typeWork);
+      if (charged !== null) return refuseTypeConstruction(deps.typeWork, charged, operand.origin, unit);
+      const destination = readType(deps.types, target.value.storage);
+      if (destination.kind === "primitive" && destination.primitive === "float64") {
+        let stopped: TypePublicationStop | null = null;
+        const initializer = immutableStorageInitializer(deps, operand, () => (stopped ??= admitTypePublicationStep(deps.typeWork)) === null);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, operand.origin, unit);
+        if (initializer !== null) {
+          const retain = admitTypePublicationStep(deps.typeWork);
+          if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, operand.origin, unit);
+          const checked = initializer.literal.tsonic;
+          if (checked.role === "value" && checked.literal.kind === "number") immutableNumber = checked.literal;
+        }
+      }
+    }
+    walk.draft.evidence.push({ type, node: operand, component: { kind: "body", value: refOf(walk, operand) },
+      ...(immutableNumber === undefined ? {} : { immutableNumber }) });
   }
   const component: SourceNodeRef = { kind: "body", value: occurrence };
   if (contextual.value !== null) walk.draft.evidence.push({ type: contextual.value, node, component });
@@ -2743,6 +2762,12 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, en
   if (term.kind !== "primitive" || !isNativeBinaryFloatPrimitive(term.primitive) && !isNativeIntegerPrimitive(term.primitive))
     return notInferredYet(PORT, `evidence of a ${term.kind} type in group ${group.id}`, node.origin);
   const category: CategoryEvidence = { kind: "known", category: "number" };
+  if (entry.immutableNumber !== undefined && isNativeIntegerPrimitive(term.primitive) && component.kind === "body") {
+    const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
+    if (retained !== null) return retained;
+    return { value: { type, component, category, numeric: { producer: component.value, kind: "immutable-read", category, authored: entry.immutableNumber },
+      sum: null, nominal: null, pointer: null }, error: null };
+  }
   return { value: { type, component, category, numeric: component.kind === "body"
     ? { producer: component.value, kind: "declared", category, authored: null } : null,
     sum: null, nominal: null, pointer: null }, error: null };

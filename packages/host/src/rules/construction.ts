@@ -4,9 +4,9 @@ import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
   NativeArrayConstructionPart, NativeArrayPlan, ObjectFieldInitialization, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
 import type { TypeComponent, TypeEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { componentEmbedding, decideComponentEmbedding } from "./embed.js";
+import { componentEmbedding, decideComponentEmbedding, nativeNumericLiteralFit } from "./embed.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
@@ -172,7 +172,26 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
         || (part.destination.kind === "property") !== (input.construction === "structural"))
         return callerDefect("an object initializer needs its actual selected field", origin);
       const { storage } = part.destination;
-      const fit = decideComponentEmbedding(deps, part.value.type, storage, "initialization", part.occurrence, origin, work, null);
+      const numeric = part.value.numeric;
+      let fit: ReturnType<typeof decideComponentEmbedding> | null = null;
+      if (numeric?.kind === "immutable-read" && numeric.authored?.kind === "number" && part.value.component.kind === "body"
+        && numeric.producer.body === part.value.component.value.body && numeric.producer.node === part.value.component.value.node) {
+        const admitted = admitTypePublicationStep(typeWork, 2);
+        if (admitted !== null) return refuseTypeConstruction(typeWork, admitted, origin, unit);
+        const actualType = readType(deps.types, part.value.type);
+        const destination = readType(deps.types, storage);
+        if (actualType.kind === "primitive" && isNativeIntegerPrimitive(actualType.primitive)
+          && destination.kind === "primitive" && destination.primitive === "float64") {
+          const actual = nativeNumericLiteralFit(deps, numeric.authored, part.value.type, work);
+          if (actual !== null && typeof actual !== "string") return refuseTypeConstruction(typeWork, actual, origin, unit);
+          if (actual === "literal-fit") {
+            const exact = nativeNumericLiteralFit(deps, numeric.authored, storage, work);
+            if (exact !== null && typeof exact !== "string") return refuseTypeConstruction(typeWork, exact, origin, unit);
+            if (exact === "literal-fit") fit = ok({ kind: "conversion", conversion: "exact-integer-to-float", check: { kind: "none" } });
+          }
+        }
+      }
+      fit ??= decideComponentEmbedding(deps, part.value.type, storage, "initialization", part.occurrence, origin, work, null);
       if (fit.kind === "refused") return fit;
       if (fit.value.kind === "refused") return partFitFailure(origin, "An object initializer does not fit its selected field.");
       operands.push(storage);

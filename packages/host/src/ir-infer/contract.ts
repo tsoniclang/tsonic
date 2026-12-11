@@ -719,7 +719,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 

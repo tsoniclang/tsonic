@@ -327,7 +327,7 @@ export type CategoryEvidence =
 
 export interface NumericEvidence {
   readonly producer: NodeRef;
-  readonly kind: "literal" | "declared" | "operation" | "application";
+  readonly kind: "literal" | "declared" | "operation" | "application" | "immutable-read";
   readonly category: CategoryEvidence;
   readonly authored: LiteralValue | null;
 }
