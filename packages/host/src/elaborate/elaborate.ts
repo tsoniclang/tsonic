@@ -525,7 +525,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     readonly disposition: "left" | "right" | "dynamic" }> | null = null;
   const flows: (Flow | undefined)[] = [];
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
-    | { readonly kind: "signed-literal"; readonly type: TyId; readonly literal: Extract<LiteralValue, { readonly kind: "number" }> }
+    | { readonly kind: "signed-literal"; readonly type: TyId; readonly literal: Extract<LiteralValue, { readonly kind: "number" | "bigint" }> }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: ((RuleOutcome<ApplicationDecision> & { readonly forwarding?: ForwardedFormalResult }) | undefined)[] = [];
   let classQualifiers: Map<number, Exclude<NonNullable<TirOrdinaryApplication["receiver"]>, TirBoundReceiver>> | null = null;
@@ -754,9 +754,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a literal carrier demand must retain the actual optional peer's present carrier", origin);
       }
       if (constraint.sourceView === "destination-literal") {
-        let literal = node?.kind === "NumericLiteral";
+        let literal = node?.kind === "NumericLiteral" || node?.kind === "BigIntLiteral";
         if (node?.kind === "PrefixUnaryExpression" && (node.operator === "PlusToken" || node.operator === "MinusToken")) {
-          const checked = checkedResultLiteralOf(node, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
+          const checked = checkedResultLiteralOf(node, "signed-token", () => admitTypePublicationStep(deps.typeWork));
           if (checked.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, checked.stop, origin, { query: "elaborateBody", key: body.body });
           literal = checked.site === node;
         }
@@ -1020,8 +1020,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         continue;
       }
       const node = nodes[position];
-      const checkedDefault = node?.kind === "BigIntLiteral" && node.tsonic.role === "value"
-        && node.tsonic.value.views.read.kind === "available" ? node.tsonic.value.views.read.value : null;
+      const original = (node?.kind === "BigIntLiteral" || constraint.type !== null && node?.kind === "PrefixUnaryExpression")
+        && node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
+      const checkedDefault = original?.kind === "available" ? original.value : null;
       if (constraint.rule !== "literal-native-default" || decision.kind !== "default" || constraint.type !== checkedDefault
         || decision.type !== finals[constraint.variable] || node?.kind !== "NumericLiteral" && node?.kind !== "PrefixUnaryExpression" && checkedDefault === null
         || variables[position] !== undefined)
@@ -1091,33 +1092,38 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const selected = variables[position];
       if (selected?.kind !== "literal-decision" || selected.id !== variable.id)
         return callerDefect("a native literal decision requires its actual variable", origin);
-      if (node?.kind === "PrefixUnaryExpression" && variable.value.kind === "number") {
+      if (node?.kind === "PrefixUnaryExpression" && (variable.value.kind === "number" || variable.value.kind === "bigint")) {
         const unit = { query: "elaborateBody", key: body.body };
         const admit = (steps = 1) => admitTypePublicationStep(deps.typeWork, steps);
-        const source = checkedResultLiteralOf(node, "coalescing-fallback", admit);
+        const source = checkedResultLiteralOf(node, "signed-token", admit);
         if (source.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, source.stop, origin, unit);
         const beforeValue = admit();
         if (beforeValue !== null) return refuseTypeConstruction(deps.typeWork, beforeValue, origin, unit);
-        const authored = source.site === node && source.value?.tsonic.role === "value" ? source.value.tsonic.literal : null;
-        if (authored?.kind !== "number") return callerDefect("a signed literal requires its actual numeric operand", origin);
+        const slot = source.site === node ? source.value.tsonic : null;
+        const authored = slot?.role === "value" ? slot.literal : null;
         const literal = variable.value;
+        if (authored === null || authored.kind !== literal.kind) return callerDefect("a signed literal requires its actual numeric operand", origin);
         const minus = node.operator === "MinusToken";
-        const beforeCompare = admit(1 + authored.token.length + literal.token.length);
+        const originalToken = authored.token;
+        const beforeCompare = admit(1 + originalToken.length + literal.token.length);
         if (beforeCompare !== null) return refuseTypeConstruction(deps.typeWork, beforeCompare, origin, unit);
-        const numerator = authored.value.numerator;
+        const numerator = authored.kind === "bigint" ? authored.value : authored.value.numerator;
         if (minus) {
           const paid = withAdmittedIntegerWidth(numerator, admit, admit);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
         }
-        if (literal.token[0] !== (minus ? "-" : "+") || !literal.token.startsWith(authored.token, 1)
-          || literal.token.length !== authored.token.length + 1
-          || literal.value.numerator !== (minus ? -numerator : numerator) || literal.value.denominator !== authored.value.denominator
-          || literal.value.negativeZero !== (minus ? numerator === 0n : authored.value.negativeZero))
+        if (literal.token[0] !== (minus ? "-" : "+") || !literal.token.startsWith(originalToken, 1)
+          || literal.token.length !== originalToken.length + 1
+          || (literal.kind === "bigint" ? literal.value !== -numerator
+            : authored.kind !== "number" || literal.value.numerator !== (minus ? -numerator : numerator)
+              || literal.value.denominator !== authored.value.denominator
+              || literal.value.negativeZero !== (minus ? numerator === 0n : authored.value.negativeZero)))
           return callerDefect("a signed literal must retain its exact authored token and value", origin);
         const beforeType = admit();
         if (beforeType !== null) return refuseTypeConstruction(deps.typeWork, beforeType, origin, unit);
         const carrier = deps.typeOf(selected.type);
-        const integerZero = literal.value.negativeZero && carrier.kind === "primitive" && isNativeIntegerPrimitive(carrier.primitive);
+        const integerZero = literal.kind === "number" && literal.value.negativeZero
+          && carrier.kind === "primitive" && isNativeIntegerPrimitive(carrier.primitive);
         const keep = admitTypePublicationStep(deps.typeWork, 1, integerZero ? 3 : 1);
         if (keep !== null) return refuseTypeConstruction(deps.typeWork, keep, origin, unit);
         variables[position] = { kind: "signed-literal", type: selected.type,

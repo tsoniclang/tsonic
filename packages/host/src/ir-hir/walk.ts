@@ -56,12 +56,15 @@ export const checkedResultLiteralOf: CheckedResultLiteralOf = (expression, role,
     if (operand.kind === "ParenthesizedExpression") operand = operand.expression;
     else if (role === "value-result" && operand.kind === "BinaryExpression" && operand.tsonic.role === "sequence"
       && operand.operatorToken.kind === "CommaToken") operand = operand.right;
-    else if (role === "coalescing-fallback" && sign === null && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
+    else if (role !== "value-result" && sign === null && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
       && (operand.operator === "PlusToken" || operand.operator === "MinusToken")) {
       sign = operand;
       operand = operand.operand;
-    } else return operand.kind === "NumericLiteral" && operand.tsonic.role === "value"
-      ? { kind: "complete", value: operand, site: sign ?? operand } : { kind: "complete", value: null, site: null };
+    } else if (operand.kind === "NumericLiteral" && operand.tsonic.role === "value" && (role !== "signed-token" || sign !== null)) {
+      return { kind: "complete", value: operand, site: sign ?? operand };
+    } else if (role === "signed-token" && sign?.operator === "MinusToken" && operand.kind === "BigIntLiteral" && operand.tsonic.role === "value") {
+      return { kind: "complete", value: operand, site: sign };
+    } else return { kind: "complete", value: null, site: null };
   }
 };
 

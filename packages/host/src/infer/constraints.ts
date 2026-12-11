@@ -461,29 +461,41 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (node.kind === "PrefixUnaryExpression" && node.tsonic.role === "value"
           && (node.operator === "PlusToken" || node.operator === "MinusToken")) {
           const admit = () => admitTypePublicationStep(deps.typeWork);
-          const source = checkedResultLiteralOf(node, "coalescing-fallback", admit);
+          const source = checkedResultLiteralOf(node, "signed-token", admit);
           const failed = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, node.origin,
             { query: "constraintsOf", key: group.id });
           if (source.kind === "resource-stop") return { kind: "done", value: failed(source.stop) };
           if (source.site === node && source.value !== null) {
             const beforeValue = admit();
             if (beforeValue !== null) return { kind: "done", value: failed(beforeValue) };
-            const literal = source.value.tsonic;
-            if (literal.role !== "value" || literal.literal.kind !== "number")
+            const slot = source.value.tsonic;
+            const literal = slot.role === "value" ? slot.literal : null;
+            if (literal === null || literal.kind !== "number" && literal.kind !== "bigint")
               return callerDefect(PORT, "a signed number must retain its actual authored token and value");
-            const { token, value } = literal.literal;
+            const { token, value } = literal;
             const minus = node.operator === "MinusToken";
-            const keep = admitTypePublicationStep(deps.typeWork, 1 + token.length, minus ? 2 : 1);
+            const integer = typeof value === "bigint";
+            const keep = admitTypePublicationStep(deps.typeWork, 1 + token.length, minus && !integer ? 2 : 1);
             if (keep !== null) return { kind: "done", value: failed(keep) };
-            let numerator = value.numerator;
+            let numerator = integer ? value : value.numerator;
             if (minus) {
               const reached = withAdmittedIntegerWidth(numerator, width => admitTypePublicationStep(deps.typeWork, width),
                 width => admitTypePublicationStep(deps.typeWork, width));
               if (reached !== null) return { kind: "done", value: failed(reached) };
               numerator = -numerator;
             }
-            authoredLiteral = { kind: "number", token: (minus ? "-" : "+") + token,
-              value: minus ? { numerator, denominator: value.denominator, negativeZero: numerator === 0n } : value };
+            const signed = (minus ? "-" : "+") + token;
+            if (integer) {
+              const beforeDefault = admit();
+              if (beforeDefault !== null) return { kind: "done", value: failed(beforeDefault) };
+              const checked = node.tsonic.value.views.read;
+              if (checked.kind !== "available") return callerDefect(PORT, "a signed bigint operand retains its actual checked type");
+              checkedDefault = checked.value;
+              authoredLiteral = { kind: "bigint", token: signed, value: numerator };
+            } else {
+              authoredLiteral = { kind: "number", token: signed,
+                value: minus ? { numerator, denominator: value.denominator, negativeZero: numerator === 0n } : value };
+            }
           }
         } else if ((node.kind === "NumericLiteral" || node.kind === "BigIntLiteral") && node.tsonic.role === "value"
           && (node.kind === "NumericLiteral" && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback")
@@ -2821,7 +2833,7 @@ function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expres
     }
     if (leaf.kind === "NumericLiteral" || leaf.kind === "BigIntLiteral") return leaf;
     if (leaf.kind !== "PrefixUnaryExpression" || (leaf.operator !== "PlusToken" && leaf.operator !== "MinusToken")) return null;
-    const signed = checkedResultLiteralOf(leaf, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
+    const signed = checkedResultLiteralOf(leaf, "signed-token", () => admitTypePublicationStep(deps.typeWork));
     return signed.kind === "resource-stop" ? signed.stop : signed.site === leaf ? leaf : null;
   };
   const leftLeaf = literalOperand(leftOperand);
@@ -2859,9 +2871,9 @@ function constrainNumericOperand(walk: Walk, expression: Expression<CheckedPhase
     if (child.parent !== sign.id) return callerDefect(PORT, "a numeric operand must retain its actual expression path");
     sign = child;
   }
-  if (sign.kind === "BinaryExpression") return constrainWordOperands(walk, sign, destination);
+  if (sign.kind === "BinaryExpression") return constrainLexicalOperands(walk, sign, destination);
   if (sign.kind !== "PrefixUnaryExpression" || (sign.operator !== "PlusToken" && sign.operator !== "MinusToken")) return false;
-  const reached = checkedResultLiteralOf(sign, "coalescing-fallback", admit);
+  const reached = checkedResultLiteralOf(sign, "signed-token", admit);
   if (reached.kind === "resource-stop") return failed(reached.stop);
   if (reached.site !== sign) return false;
   const target = typeAt(walk, sign);
@@ -2878,18 +2890,20 @@ function constrainNumericOperand(walk: Walk, expression: Expression<CheckedPhase
   return retainDestinationLiteral(walk, sign, destination, target);
 }
 
-function nativeWordArithmetic(node: Expression<CheckedPhase>): node is Extract<HirNode, { readonly kind: "BinaryExpression" }> {
-  return node.kind === "BinaryExpression" && node.tsonic.role === "arithmetic"
-    && (node.operatorToken.kind === "PlusToken" || node.operatorToken.kind === "MinusToken" || node.operatorToken.kind === "AsteriskToken");
+function lexicalArithmetic(node: Expression<CheckedPhase>, division: boolean): node is Extract<HirNode, { readonly kind: "BinaryExpression" }> {
+  if (node.kind !== "BinaryExpression" || node.tsonic.role !== "arithmetic") return false;
+  const operator = node.operatorToken.kind;
+  return operator === "PlusToken" || operator === "MinusToken" || operator === "AsteriskToken"
+    || division && (operator === "SlashToken" || operator === "PercentToken");
 }
 
-function constrainWordOperands(walk: Walk, expression: Extract<HirNode, { readonly kind: "BinaryExpression" }>, destination: TyId): boolean | Refusal {
+function constrainLexicalOperands(walk: Walk, expression: Extract<HirNode, { readonly kind: "BinaryExpression" }>, destination: TyId): boolean | Refusal {
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
   const failed = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, expression.origin, unit);
   const before = admitTypePublicationStep(deps.typeWork);
   if (before !== null) return failed(before);
-  if (!nativeWordArithmetic(expression)) return false;
+  if (!lexicalArithmetic(expression, true)) return false;
   const carrierRead = admitTypePublicationStep(deps.typeWork);
   if (carrierRead !== null) return failed(carrierRead);
   let carrier = destination;
@@ -2900,7 +2914,10 @@ function constrainWordOperands(walk: Walk, expression: Extract<HirNode, { readon
     carrier = selected.value;
     selected = readType(deps.types, carrier);
   }
-  if (selected.kind !== "primitive" || selected.primitive !== "native-int" && selected.primitive !== "native-uint") return false;
+  if (selected.kind !== "primitive" || !isNativeIntegerPrimitive(selected.primitive)) return false;
+  const nativeWord = selected.primitive === "native-int" || selected.primitive === "native-uint";
+  if (nativeWord && !lexicalArithmetic(expression, false)) return false;
+  const token = nativeWord ? "NumericLiteral" : "BigIntLiteral";
   const setup = admitTypePublicationStep(deps.typeWork, 1, 2);
   if (setup !== null) return failed(setup);
   const pending: Expression<CheckedPhase>[] = [expression];
@@ -2911,13 +2928,18 @@ function constrainWordOperands(walk: Walk, expression: Extract<HirNode, { readon
     if (deps.cuts.syntax(node) !== null) return false;
     if (node.kind === "ParenthesizedExpression") {
       pending.push(node.expression);
-    } else if (nativeWordArithmetic(node)) {
+    } else if (lexicalArithmetic(node, !nativeWord)) {
       const other = admitTypePublicationStep(deps.typeWork);
       if (other !== null) return failed(other);
-      pending.push(node.right, node.left);
+      const left = node.left;
+      pending.push(node.right, left);
     } else {
-      if (node.kind !== "NumericLiteral" && (node.kind !== "PrefixUnaryExpression"
-        || node.operator !== "PlusToken" && node.operator !== "MinusToken" || walk.operators.has(node.id))) return false;
+      if (node.kind !== token) {
+        if (node.kind !== "PrefixUnaryExpression" || walk.operators.has(node.id)) return false;
+        const signed = checkedResultLiteralOf(node, "signed-token", () => admitTypePublicationStep(deps.typeWork));
+        if (signed.kind === "resource-stop") return failed(signed.stop);
+        if (signed.site !== node || signed.value.kind !== token) return false;
+      }
       const type = typeAt(walk, node);
       if (typeof type !== "number" || readType(deps.types, type).kind !== "open") return false;
       const keep = admitTypePublicationStep(deps.typeWork, 1, 1);

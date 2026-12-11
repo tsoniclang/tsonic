@@ -272,7 +272,7 @@ export interface TypedUnary extends TypedValue {
 
 export type TypedPrefix =
   | (TypedValue & { readonly role: "value"; readonly operation: RuleOutcome<TypedOperation> })
-  | (TypedValue & { readonly role: "signed-literal"; readonly literal: Extract<LiteralValue, { readonly kind: "number" }> })
+  | (TypedValue & { readonly role: "signed-literal"; readonly literal: Extract<LiteralValue, { readonly kind: "number" | "bigint" }> })
   | (TypedValue & { readonly role: "update"; readonly storage: TyId; readonly operation: RuleOutcome<TypedOperation> })
   | { readonly role: "type-literal"; readonly type: TyId };
 
