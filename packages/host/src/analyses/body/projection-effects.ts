@@ -153,7 +153,7 @@ interface CopiedInputs {
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
 export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
-  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "callable" | null {
+  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "readonly" | "callable" | null {
   if (value.to !== to) return null;
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
@@ -161,13 +161,13 @@ export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["val
   if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
     || operation.embedding.check.kind !== "none") return null;
   const { conversion } = operation.embedding;
-  return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view" || conversion === "callable" ? conversion : null;
+  return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view" || conversion === "readonly" || conversion === "callable" ? conversion : null;
 }
 
 export function objectReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
   if (value.kind !== "convert") return null;
   const kind = referenceViewKind(value, to);
-  return kind === "string-reference-view" || kind === "nominal-reference-view" || kind === "optional-reference-view" ? value.operand : null;
+  return kind === "string-reference-view" || kind === "nominal-reference-view" || kind === "readonly" || kind === "optional-reference-view" ? value.operand : null;
 }
 
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
@@ -410,7 +410,7 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
       || operation?.kind !== "conversion" || operand.storage !== operation.from
       || place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };
-    if (operation.embedding.kind === "conversion" && operation.embedding.conversion === "string-reference-view")
+    if (operation.embedding.kind === "conversion" && (operation.embedding.conversion === "string-reference-view" || operation.embedding.conversion === "readonly"))
       return { kind: "complete", value: "reference" };
     if (operation.embedding.kind === "conversion" && operation.embedding.conversion === "optional-reference-view") {
       const paid = chargeWork(account, 1);

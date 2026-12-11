@@ -100,12 +100,13 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
       && (source.kind === "declared" || source.kind === "shape"));
   const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
     && isNominalInstance(source) && isNominalInstance(destination);
+  const readonlyView = embedding.conversion === "readonly" && source.kind === "shape" && destination.kind === "shape";
   const optionalView = embedding.conversion === "optional-reference-view"
     && (source.kind === "optional" && source.value === to || source.kind === "intrinsic" && source.intrinsic === "absence")
     && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
       || destination.kind === "array" || destination.kind === "fixed-array"
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
-  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {

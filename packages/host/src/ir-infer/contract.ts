@@ -1305,7 +1305,7 @@ export interface FlowContributionScheme {
   readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
     readonly scopeOf: () => BindingScope;
-    readonly optionalTarget: QualifiedOptionalDestination | null }, work: RuleWork) => NominalSelection<ContributionOutcome | DetectedFlowContribution>;
+    readonly qualification: FlowQualification | null }, work: RuleWork) => NominalSelection<ContributionOutcome | DetectedFlowContribution>;
 }
 
 export interface DetectedFlowContribution extends ContributionOutcome {
@@ -1321,6 +1321,10 @@ export interface QualifiedReferencePresence {
 export type QualifiedOptionalDestination =
   | ({ readonly kind: "write" } & QualifiedReferencePresence)
   | { readonly kind: "return"; readonly at: ItemNodeRef; readonly operand: NodeRef; readonly presence: SourceObjectFieldPresence };
+
+export type FlowQualification = QualifiedOptionalDestination
+  | { readonly kind: "reference"; readonly role: "return" | "initialization"; readonly at: ItemNodeRef; readonly operand: NodeRef;
+      readonly from: TyId; readonly to: TyId };
 
 export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
   readonly kind: "absence";

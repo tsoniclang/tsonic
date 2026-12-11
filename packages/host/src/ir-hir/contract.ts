@@ -4331,6 +4331,9 @@ export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirC
 export type CheckedOptionalReferenceReturnOf = (body: HirBody, value: HirNode, annotation: ItemNodeRef,
   from: TyId, to: TyId, read: CheckedSourceObjectRead) => SourceObjectFieldPresence | null;
 
+export type CheckedReferenceFlowOf = (body: HirBody, value: HirNode, role: "initialization" | "return",
+  annotation: ItemNodeRef, from: TyId, to: TyId, read: CheckedSourceObjectRead) => boolean;
+
 export interface ReferenceArgumentRequest {
   readonly argument: NodeRef;
   readonly caller: TyId;

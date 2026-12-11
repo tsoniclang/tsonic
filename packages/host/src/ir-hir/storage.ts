@@ -1,9 +1,9 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
-import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
@@ -588,18 +588,41 @@ function referenceResultStorage(annotation: TypeNode<CheckedPhase> | null, resul
   });
 }
 
-export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf = (body, value, annotation, from, to, read) => {
+function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",
+  annotation: ItemNodeRef, to: TyId, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
   if (!read.admit(1, 0)) return null;
   const { body: bodyId, owner } = body;
   const offered = annotation.owner;
   if (!read.admit(3 + bodyId.length + owner.length + offered.length, 0) || offered !== owner) return null;
   const parent = value.parent;
   if (parent === null || !read.admit(1, 0)) return null;
+  if (role === "initialization") {
+    const declaration = read.itemOf(owner);
+    if (declaration?.kind !== "VariableDeclaration" || declaration.id !== parent || declaration.initializer !== value
+      || body.root !== value || !("declaration" in declaration.tsonic) || declaration.tsonic.initializer !== bodyId
+      || checkedVariableStorageOf(declaration) !== to) return null;
+    const type = declaration.type;
+    return type?.id === annotation.node && type.parent === parent ? type : null;
+  }
   const statement = read.nodeOf({ kind: "body", value: { body: bodyId, node: parent } });
   if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
   const declaration = read.itemOf(owner);
   const declared = authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
-  if (declared?.id !== annotation.node) return null;
+  return declared?.id === annotation.node ? declared : null;
+}
+
+export const checkedReferenceFlowOf: CheckedReferenceFlowOf = (body, value, role, annotation, from, to, read) => {
+  const declared = flowAnnotation(body, value, role, annotation, to, read);
+  if (declared === null || referenceResultStorage(declared, to, read) !== "reference" || !read.admit(1, 0)) return false;
+  const operand = admittedOperand(value, read.admit);
+  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local"
+    || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return false;
+  return checkedSourceObjectHoldingOf(body, operand.tsonic.resolution.local, from, read) === "reference";
+};
+
+export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf = (body, value, annotation, from, to, read) => {
+  const declared = flowAnnotation(body, value, "return", annotation, to, read);
+  if (declared === null) return null;
   const storage = referenceResultStorage(declared, to, read);
   if (storage == null || !read.admit(1, 0)) return null;
   let operand = admittedOperand(value, read.admit);

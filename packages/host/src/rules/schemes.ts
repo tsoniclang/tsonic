@@ -1161,8 +1161,8 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
         const support = hasLexicalTypeDependency(deps.types, [fromType, toType], input.scopeOf(), work.typeWork);
         if (support.kind !== "complete") return refuseTypeConstruction(work.typeWork, support, input.origin, work.unit);
         if (support.value) {
-          if (input.optionalTarget !== null)
-            return notDecidedYet("a binding-dependent optional reference destination", input.origin);
+          if (input.qualification !== null)
+            return notDecidedYet("a binding-dependent reference destination", input.origin);
           const retained = admitTypePublicationStep(work.typeWork, 3, 10);
           if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, input.origin, work.unit);
           return ok({ bounds: [], selectedCandidate: null, decision: { kind: "deferred", deferred: { result: toType,
@@ -1176,7 +1176,7 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       }
       const ordinary = (): Result<ContributionOutcome | DetectedFlowContribution> => {
         const embedding = decideEmbedding(deps, { ...source.value, component: fromEvidence.value.component },
-          { ...destination.value, component: toEvidence.value.component }, value.role, value.occurrence, input.origin, work, input.optionalTarget);
+          { ...destination.value, component: toEvidence.value.component }, value.role, value.occurrence, input.origin, work, input.qualification);
         if (embedding.kind === "refused") return embedding;
         if (embedding.value.kind === "refused")
           return detectedFlow(deps, value, fromType, toType, input.origin, embedding.value.reason, work);

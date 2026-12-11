@@ -1,10 +1,10 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
+import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -197,8 +197,43 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
 }
 
 export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvidence, role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork,
-  optionalTarget: QualifiedOptionalDestination | null)
+  qualification: FlowQualification | null)
   : Result<EmbeddingDecision> {
+  if (qualification?.kind === "reference") {
+    if (qualification.role !== role || qualification.from !== from.type || qualification.to !== to.type
+      || qualification.operand.body !== occurrence.body || qualification.operand.node !== occurrence.node
+      || from.component.kind !== "body" || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node
+      || to.component.kind !== "item" || qualification.at.owner !== to.component.value.owner || qualification.at.node !== to.component.value.node)
+      return callerDefect("a reference view requires its own checked operand and destination annotation", origin);
+    const paid = admitTypePublicationStep(work.typeWork, 2);
+    if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+    const source = readType(deps.types, from.type);
+    const target = readType(deps.types, to.type);
+    if (source.kind === "shape" && target.kind === "shape" && source.members.length === target.members.length
+      && source.indexes.length === 0 && target.indexes.length === 0 && source.calls.length === 0 && target.calls.length === 0
+      && source.constructs.length === 0 && target.constructs.length === 0) {
+      let narrowed = false;
+      for (let index = 0; index < source.members.length; index++) {
+        const row = admitTypePublicationStep(work.typeWork, 2);
+        if (row !== null) return refuseTypeConstruction(work.typeWork, row, origin, work.unit);
+        const supplied = source.members[index];
+        const required = target.members[index];
+        if (supplied === undefined || required === undefined || supplied.kind !== "property" || required.kind !== "property"
+          || !required.readonly || required.write !== null || required.read === null || supplied.read !== required.read
+          || supplied.optional !== required.optional || supplied.write !== (supplied.readonly ? null : supplied.read)
+          || supplied.key.kind !== "text" || required.key.kind !== "text"
+          || compareAdmittedMemberKeys(supplied.key, required.key, count => admitTypePublicationStep(work.typeWork, count) === null) !== 0) {
+          narrowed = false;
+          break;
+        }
+        if (!supplied.readonly) narrowed = true;
+      }
+      const retained = admitTypePublicationStep(work.typeWork, narrowed ? 1 : 0, narrowed ? 2 : 0);
+      if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+      if (narrowed) return { kind: "ok", diagnostics: [], value: { kind: "conversion", conversion: "readonly", check: { kind: "none" } } };
+    }
+  }
+  const optionalTarget = qualification?.kind === "reference" ? null : qualification;
   if (optionalTarget !== null) {
     if (optionalTarget.kind === "write" && (role !== "assignment" && role !== "member-write" || to.component.kind !== "body"
       || optionalTarget.at.body !== to.component.value.body || optionalTarget.at.node !== to.component.value.node
