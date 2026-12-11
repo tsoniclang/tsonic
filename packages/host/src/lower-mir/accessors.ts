@@ -22,6 +22,15 @@ function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSele
       ? { kind: "structural-property", role, name: key.value } : null
     : application !== null && endpoint !== null ? { kind: "accessor", role, endpoint, application } : null;
   if (callee === null) return callerDefect("an accessor requires its actual selected invocation arm", node.origin);
+  return emitMemberCall(lowering, node, callee, receiver, arguments_, destination, continuation);
+}
+
+export function readStructuralProperty(lowering: Lowering, node: NodeHeader, name: string, receiver: PlaceId, destination: PlaceId): boolean {
+  return emitMemberCall(lowering, node, { kind: "structural-property", role: "getter", name }, receiver, [], destination, node);
+}
+
+function emitMemberCall(lowering: Lowering, node: NodeHeader, callee: MirCallee, receiver: PlaceId | null,
+  arguments_: readonly MirCallArgument[], destination: PlaceId | null, continuation: NodeHeader): boolean {
   if (!saveBeforeControl(lowering, true, true)) return false;
   const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
   if (next === null) return false;

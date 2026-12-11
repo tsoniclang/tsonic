@@ -134,6 +134,7 @@ export type MemberOrigin =
   | { readonly kind: "class-prototype"; readonly owner: DefId }
   | { readonly kind: "intrinsic"; readonly symbol: IntrinsicMemberOrigin }
   | { readonly kind: "source-member"; readonly occurrence: NodeRef }
+  | { readonly kind: "spread"; readonly owner: SourceNodeRef; readonly key: MemberKey }
   | { readonly kind: "mapped"; readonly owner: SourceNodeRef; readonly key: MemberKey };
 
 export interface MemberStorageSelection {

@@ -4,7 +4,7 @@ import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
   NativeArrayConstructionPart, NativeArrayPlan, ObjectFieldInitialization, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
 import type { TypeComponent, TypeEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { componentEmbedding, decideComponentEmbedding } from "./embed.js";
 import { mergeErrors, validateValue } from "./errors.js";
@@ -56,7 +56,7 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
     const reached = admitTypePublicationStep(typeWork, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = operandsAt[position];
-    if (part === undefined || part.kind === "property" || part.occurrence.body !== occurrence.body)
+    if (part === undefined || part.kind === "property" || part.kind === "property-spread" || part.occurrence.body !== occurrence.body)
       return callerDefect("a native array requires an actual ordered element or spread of this body", origin);
     const type = readType(deps.types, part.value.type);
     if (part.kind === "spread") {
@@ -84,7 +84,7 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
     const reached = admitTypePublicationStep(typeWork, 2, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = operandsAt[position];
-    if (part === undefined || part.kind === "property") return callerDefect("a native array requires its complete parts", origin);
+    if (part === undefined || part.kind === "property" || part.kind === "property-spread") return callerDefect("a native array requires its complete parts", origin);
     if (part.kind === "spread") {
       operands.push(part.value.type);
       parts.push({ kind: "spread", source: part.occurrence });
@@ -136,6 +136,38 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
       const paid = admitTypePublicationStep(typeWork, 3, 1);
       if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
       const part = input.parts[position];
+      if (part?.kind === "property-spread") {
+        const operand = readType(deps.types, part.value.type);
+        if (operand.kind !== "shape" || product.kind !== "shape" || operand.members.length !== part.keys.length
+          || operand.calls.length !== 0 || operand.constructs.length !== 0 || operand.indexes.length !== 0
+          || part.occurrence.body !== occurrence.body)
+          return notDecidedYet("a spread without the checked finite property surface of its evaluated source", origin);
+        const setup = admitTypePublicationStep(typeWork, 1, 1);
+        if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
+        const properties: { name: string; storage: TyId }[] = [];
+        const admit = (count: number) => admitTypePublicationStep(typeWork, count) === null;
+        for (let index = 0; index < part.keys.length; ++index) {
+          const paid = admitTypePublicationStep(typeWork, 4, 1);
+          if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+          const name = part.keys[index];
+          if (name === undefined) return callerDefect("a spread needs each of its original property keys", origin);
+          const key: { kind: "text"; value: string } = { kind: "text", value: name };
+          const from = findMemberByKey(operand.members, key, admit);
+          const to = from === null ? null : findMemberByKey(product.members, key, admit);
+          if (from === null || to === null) {
+            const stop = admitTypePublicationStep(typeWork, 0);
+            if (stop !== null) return refuseTypeConstruction(typeWork, stop, origin, unit);
+            return notDecidedYet("a spread property without its own selected result storage", origin);
+          }
+          if (from.kind !== "property" || to.kind !== "property" || from.read === null || from.read !== to.read
+            || to.write !== null && to.write !== to.read)
+            return notDecidedYet("a spread property requiring a different native storage or an accessor declaration", origin);
+          properties.push({ name, storage: from.read });
+        }
+        operands.push(part.value.type);
+        fields.push({ kind: "spread", source: part.occurrence, properties });
+        continue;
+      }
       if (part?.kind !== "property" || part.destination === null || part.occurrence.body !== occurrence.body
         || (part.destination.kind === "property") !== (input.construction === "structural"))
         return callerDefect("an object initializer needs its actual selected field", origin);
@@ -244,6 +276,7 @@ export function constructionScheme(deps: RulesDeps): ConstructionContributionSch
         values.push(actual);
         if (part.kind === "property") selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value, key: part.key,
           destination: part.destination });
+        else if (part.kind === "property-spread") selected.push({ kind: part.kind, occurrence: part.occurrence, keys: part.keys, value: actual.value });
         else selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value });
       }
       values.push(result);

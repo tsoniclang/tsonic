@@ -273,7 +273,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const node = source(operation.tir);
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
-    if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression")
+    if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression"
+      && !(node?.kind === "SpreadAssignment" && callee.role === "getter"))
       || operation.receiver === null || operation.step !== null || operation.arguments.length !== (callee.role === "getter" ? 0 : 1))
       return frontier(operation, "A structural property invocation needs its original receiver and property operands.");
     const result = operation.destination === null ? null : body.places[operation.destination]?.storage;

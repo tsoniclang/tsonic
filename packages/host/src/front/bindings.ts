@@ -83,7 +83,7 @@ export function lowerMemberKey(context: MemberKeyLowering, key: RawMemberKey): L
 }
 
 export function lowerMemberOrigin(deps: LowerDeps, origin: RawMemberOrigin,
-  mapped?: { readonly component: RawComponentId; readonly key: MemberKey }): MemberOrigin {
+  slot?: { readonly component: RawComponentId; readonly key: MemberKey }): MemberOrigin {
   if (origin.kind === "declaration") return { kind: "declared", declaration: deps.definitionOf(origin.declaration) };
   if (origin.kind === "class-prototype") return { kind: "class-prototype", owner: deps.definitionOf(origin.declaration) };
   if (origin.kind === "intrinsic") return { kind: "intrinsic", symbol: origin.symbol };
@@ -93,12 +93,17 @@ export function lowerMemberOrigin(deps: LowerDeps, origin: RawMemberOrigin,
       return fail("A source member requires its actual body-qualified property assignment or binding element.");
     return { kind: "source-member", occurrence: source.occurrence.value };
   }
-  if (mapped === undefined) throw new TypeError("front: mapped binding-member origin conversion is not implemented");
-  if (origin.source !== mapped.component) throw new TypeError("front: a mapped member requires its actual captured containing component");
+  if (slot === undefined || origin.source !== slot.component)
+    throw new TypeError("front: a " + origin.kind + " member requires its actual captured containing component");
   const source = sourceOccurrence(deps, origin.declaration);
+  if (origin.kind === "spread") {
+    if (source?.kind !== "ObjectLiteralExpression" || source.occurrence.kind !== "body")
+      return fail("A copied property must belong to its actual body-qualified object literal.");
+    return { kind: origin.kind, owner: source.occurrence, key: slot.key };
+  }
   if (source?.kind !== "MappedType" || source.occurrence.kind !== "item")
     return fail("A mapped member must retain its actual declaration-qualified MappedType.");
-  return { kind: "mapped", owner: source.occurrence, key: mapped.key };
+  return { kind: "mapped", owner: source.occurrence, key: slot.key };
 }
 
 export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindingTarget): LiteralResult<HirBindingTarget> {

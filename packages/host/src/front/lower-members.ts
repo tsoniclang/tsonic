@@ -3,7 +3,7 @@ import { encodeKey } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { Member, MemberInventoryEntry, MemberOrigin, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareMemberKeys, encodeSelectorPath } from "../ir-types/index.js";
-import type { RawFact, RawMember, RawMemberHeader } from "./contract.js";
+import type { RawFact, RawMember, RawMemberHeader, RawTypeTable } from "./contract.js";
 import { lowerMemberKey, lowerMemberOrigin } from "./bindings.js";
 import type { MemberKeyLowering } from "./bindings.js";
 import type { LiteralStop } from "./literals.js";
@@ -43,24 +43,24 @@ export function lowerMemberHeader(context: MemberKeyLowering, member: RawMemberH
       if (member.readKind === "mapped" && origin.kind !== "mapped")
         throw new TypeError("front: checked member conversion requires its actual selected member kind");
       if (origin.kind !== "declaration" && origin.kind !== "intrinsic" && origin.kind !== "source-member" &&
-        (origin.kind !== "mapped" || member.readKind !== "mapped"))
+        (origin.kind !== "mapped" || member.readKind !== "mapped") && (origin.kind !== "spread" || member.readKind !== "property"))
         throw new TypeError("front: checked member conversion requires its actual read/write origin association");
-      let mapped: MemberOrigin | null = null;
-      if (origin.kind === "mapped") {
+      let keyed: MemberOrigin | null = null;
+      if (origin.kind === "mapped" || origin.kind === "spread") {
         const stop = admitTypePublicationStep(work);
         if (stop !== null) return stop;
         const rawKey = origin.key;
         const originKey = rawKey === member.key ? selected : lowerMemberKey(context, rawKey);
         if (originKey.kind !== "complete") return originKey;
-        mapped = lowerMemberOrigin(deps, origin, { component, key: originKey.value });
+        keyed = lowerMemberOrigin(deps, origin, { component, key: originKey.value });
       }
-      if (mapped?.kind === "mapped" && compareMemberKeys(mapped.key, memberKey) !== 0)
-        throw new TypeError("front: a mapped origin requires its actual selected member key");
-      const key = mapped !== null ? encodeKey(encodeSelectorPath([{ kind: "member", origin: mapped }]))
+      if ((keyed?.kind === "mapped" || keyed?.kind === "spread") && compareMemberKeys(keyed.key, memberKey) !== 0)
+        throw new TypeError("front: a " + keyed.kind + " origin requires its actual selected member key");
+      const key = keyed !== null ? encodeKey(encodeSelectorPath([{ kind: "member", origin: keyed }]))
         : origin.kind === "intrinsic" ? encodeKey([origin.kind, origin.symbol])
         : origin.kind === "source-member" ? encodeKey([origin.kind, origin.occurrence.module, origin.occurrence.node])
         : encodeKey([origin.kind, origin.declaration.module, origin.declaration.node]);
-      const value = origins.get(key) ?? mapped ?? lowerMemberOrigin(deps, origin);
+      const value = origins.get(key) ?? keyed ?? lowerMemberOrigin(deps, origin);
       origins.set(key, value);
       (origin.access === "read" ? readOrigins : writeOrigins).set(key, value);
     }
@@ -70,8 +70,31 @@ export function lowerMemberHeader(context: MemberKeyLowering, member: RawMemberH
       kind, optional: member.optional, readonly: member.readonly };
 }
 
+export function spreadPropertyKeys(table: RawTypeTable, read: RawFact<RawTypeId> | undefined, work: TypePublicationWork):
+  { readonly keys: readonly string[] } | TypePublicationStop {
+  const entered = admitTypePublicationStep(work, 3, 2);
+  if (entered !== null) return entered;
+  const type = read?.kind === "available" ? table.types[read.value] : undefined;
+  const form = type?.form;
+  const inventory = form?.kind === "available" && form.value.kind === "structure" ? table.members[form.value.inventory] : undefined;
+  if (inventory === undefined || inventory.calls.length !== 0 || inventory.constructs.length !== 0 || inventory.indexes.length !== 0)
+    throw new TypeError("front: object spread requires a finite property surface on its checked operand");
+  const keys: string[] = [];
+  for (let position = 0; position < inventory.members.length; ++position) {
+    const stop = admitTypePublicationStep(work, 2, 1);
+    if (stop !== null) return stop;
+    const property = inventory.members[position];
+    if (property === undefined || property.key.kind !== "text" || property.read.kind !== "available" || property.read.value === null
+      || property.readKind !== "property" && property.readKind !== "mapped")
+      throw new TypeError("front: object spread requires the readable property of its checked operand");
+    keys.push(property.key.value);
+  }
+  return { keys };
+}
+
 export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.SyntaxPhase>, body: BodyId, members: readonly Member[],
   coreOf: (node: NodeId) => Hir.HirCoreCapture, valueOf: (node: Hir.Expression<Hir.SyntaxPhase>) => Hir.Expression<Hir.CheckedPhase>,
+  spreadOf: (node: NodeId) => Hir.CheckedPhase["SpreadAssignment"] | TypePublicationStop,
   work: TypePublicationWork, contractOf: (index: number, node: NodeId) => Hir.CapturedFact<readonly MemberOrigin[]> | TypePublicationStop | null,
   definitionOf: (node: NodeId) => DefId,
   methodOf: (node: Hir.MethodDeclaration<Hir.SyntaxPhase>, definition: DefId, contract: Hir.CapturedFact<readonly MemberOrigin[]> | null) =>
@@ -115,6 +138,12 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
     if (read !== null) return read;
     const property = source[index];
     if (property === undefined) throw new TypeError("front: an object property cannot be absent");
+    if (property.kind === "SpreadAssignment") {
+      const tsonic = spreadOf(property.expression.id);
+      if ("kind" in tsonic) return tsonic;
+      nodes.push({ ...property, expression: valueOf(property.expression), tsonic });
+      continue;
+    }
     if (property.kind === "MethodDeclaration") {
       const slot = admitTypePublicationStep(work, 2);
       if (slot !== null) return slot;

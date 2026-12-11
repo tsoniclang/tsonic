@@ -5,6 +5,57 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { captureSingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
+test("a checked object spread keeps each evaluated source, not a property from the merged result", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`
+    type Item = {count:number; label:string};
+    export function copy(first:Item, second:Item):Item { return {...second, ...first}; }
+  `);
+  const routine = checked.tree.statements.nodes[1];
+  const parts = routine.body.statements.nodes[0].expression.properties.nodes;
+  assert.deepEqual(parts.map(part => [part.kind, part.expression.text]), [["SpreadAssignment", "second"], ["SpreadAssignment", "first"]]);
+  for (const [position, formal] of [1, 0].entries()) {
+    const part = parts[position];
+    assert.equal(part.expression.parent, part.id);
+    assert.deepEqual(part.tsonic.keys, ["count", "label"]);
+    assert.deepEqual(part.expression.tsonic.resolution.local, routine.parameters.nodes[formal].tsonic.declaration.local);
+    assert.equal(part.expression.tsonic.value.views.read.kind, "available");
+  }
+});
+
+test("readonly spread preserves source property order and native types without borrowing readonly result slots", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    type Item = { z:Native; a:number };
+    type View<T> = { readonly [K in keyof T]:T[K] };
+    export function first(value:View<Item>):Item { return {...value}; }
+    export function second(value:View<Item>):Item { return {...value}; }
+  `, true, ["first", "second"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [first, second] = module.tree.statements.nodes.slice(-2);
+  assert.notEqual(first.tsonic.body, second.tsonic.body);
+  const typeOf = type => fixture.types.readType(captured.value.types, type);
+  for (const routine of [first, second]) {
+    const literal = routine.body.statements.nodes[0].expression;
+    const [spread] = literal.properties.nodes;
+    assert.deepEqual(spread.tsonic.keys, ["z", "a"]);
+    const source = typeOf(spread.expression.tsonic.value.views.read.value);
+    const result = typeOf(literal.tsonic.value.views.read.value);
+    for (const [key, primitive] of [["a","float64"], ["z","int32"]]) {
+      const before = source.members.find(member => member.key.value === key);
+      const after = result.members.find(member => member.key.value === key);
+      assert.equal(before.write, null);
+      assert.equal(typeOf(before.read).primitive, primitive);
+      assert.equal(typeOf(after.read).primitive, primitive);
+      assert.equal(after.write, after.read);
+      assert.deepEqual(after.origins, [{ kind:"spread", owner:{ kind:"body", value:{ body:routine.tsonic.body, node:literal.id } }, key:after.key }]);
+    }
+  }
+});
+
 test("object methods retain their own body and the checked contextual declaration, not a same-signature peer", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

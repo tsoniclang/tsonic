@@ -37,7 +37,7 @@ import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory, staticStringHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./created-results.js";
 import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
@@ -1399,6 +1399,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
     storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, prepareReceived, referenceRead, projectAppliedValue, codeValue, referenceAllocations,
     localFields, inputFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
+      if (producer === null) return unknownValueOrigins(deps, values.value, boundary, includesAbsence, admitUnion);
       const room = admitRelations(1, 2) ?? chargeResultEntries(account, 2);
       if (room !== null) return room;
       const bound = boundProducerId(boundProducers.length);

@@ -23,7 +23,7 @@ import { lowerAwaitRoute, lowerDirectYield, lowerSuspension } from "./lower-susp
 import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
-import { lowerMemberHeader, lowerObjectProperties } from "./lower-members.js";
+import { lowerMemberHeader, lowerObjectProperties, spreadPropertyKeys } from "./lower-members.js";
 import { convertRawType, createTypeConversion, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, ConversionStop } from "./type-conversion.js";
 import { memberDescriptionRecipe } from "./member-description.js";
@@ -77,7 +77,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ArrayType", "TupleType", "NamedTupleMember", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
   "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateExpression", "TemplateSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
-  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
+  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment", "SpreadAssignment"];
 
 function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
@@ -1665,7 +1665,8 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       if (slots !== null && (quote !== undefined || slots.length !== node.properties.nodes.length))
         return throwInvariant(invariant("A contextual object literal must retain the slots of its actual runtime elements."));
       const properties = lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property),
-        child => expression(lowering, child), lowering.typeWork, (index, element) => {
+        child => expression(lowering, child), id => spreadPropertyKeys(lowering.raw.types, lowering.views.get(id)?.read, lowering.typeWork),
+        lowering.typeWork, (index, element) => {
           if (slots === null) return null;
           const admitted = admitTypePublicationStep(lowering.typeWork, 3);
           if (admitted !== null) return admitted;
@@ -2275,6 +2276,8 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
         yield { kind: "expression", node: child.expression, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
         yield { kind: "expression", node: child.initializer, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "SpreadAssignment")
+        yield { kind: "expression", node: child.expression, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "MethodDeclaration") {
         const methodOwner = ownerOf(child.id);
         if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };

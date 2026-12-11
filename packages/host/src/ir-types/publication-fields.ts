@@ -67,7 +67,7 @@ export function publicationWork(selected: PublicationRecord): number | undefined
       }
       return undefined;
     case "member-key": return 2;
-    case "origin": return selected.value.kind === "mapped" ? 3 : 2;
+    case "origin": return selected.value.kind === "mapped" || selected.value.kind === "spread" ? 3 : 2;
     case "source": case "node": case "item-node": case "local": case "construction":
     case "component": case "extent": case "composition": return 2;
     case "template-span": return 2;
@@ -207,7 +207,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
         case "class-prototype": return { children: [] };
         case "intrinsic": return { children: [] };
         case "source-member": return { children: [{ kind: "node", value: value.occurrence }] };
-        case "mapped": return { children: [{ kind: "source", value: value.owner }, { kind: "member-key", value: value.key }] };
+        case "spread": case "mapped": return { children: [{ kind: "source", value: value.owner }, { kind: "member-key", value: value.key }] };
       }
       return undefined;
     }

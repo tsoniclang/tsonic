@@ -125,7 +125,7 @@ const memberOriginValue: Equal<MemberOrigin> = (account, left, right) => {
     case "class-prototype": return right.kind === "class-prototype" && fields(account, left, right, "owner");
     case "intrinsic": return right.kind === "intrinsic" && fields(account, left, right, "symbol");
     case "source-member": return right.kind === "source-member" && field(account, left, right, "occurrence", node);
-    case "mapped": return right.kind === "mapped" && field(account, left, right, "owner", source) && field(account, left, right, "key", memberKey);
+    case "spread": case "mapped": return right.kind === left.kind && field(account, left, right, "owner", source) && field(account, left, right, "key", memberKey);
   }
 };
 const memberOrigins: Equal<readonly MemberOrigin[]> = (account, left, right) => compareRows(account, left, right, memberOriginValue);

@@ -7,10 +7,11 @@ import type { MirUnwind } from "../ir-mir/contract.js";
 import type { TirClassConstruction, TypedPhase } from "../ir-tir/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import { unwindToHandler } from "./bindings.js";
+import { readStructuralProperty } from "./accessors.js";
 import { collectCallArguments, scheduleCallArguments } from "./calls.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
-import { held, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
 
 function allocateReference(lowering: Lowering, node: NodeHeader, formation: "class" | "literal", storage: TyId, failure: "unwind" | "abort") {
@@ -51,7 +52,26 @@ export function objectField(lowering: Lowering, work: ObjectField): boolean {
   }
   const part = node.properties.nodes[position];
   const field = decision.operation.fields[position];
-  if (part?.kind !== "PropertyAssignment" || field?.source.node !== part.id)
+  if (part?.kind === "SpreadAssignment" && field?.kind === "spread" && field.source.node === part.id) {
+    if (!work.store) {
+      lowering.work.push({ ...work, store: true }, { kind: "expression", node: part.expression });
+      return true;
+    }
+    const value = popOperand(lowering, failure("a property spread has no evaluated source", part.origin));
+    if (value.storage !== decision.operands[position]) return callerDefect("a spread needs its original source storage", part.origin);
+    const source = holdReceiver(lowering, value);
+    if (source === null) return false;
+    const site = siteOf(lowering.body, part);
+    for (const property of field.properties) {
+      const result = temporary(lowering, property.storage, site);
+      if (result === null || !readStructuralProperty(lowering, part, property.name, source, result)
+        || !emitStatement(lowering.state, { ...site, kind: "initialize-property", receiver, slot: { kind: "property", name: property.name },
+          operand: { kind: "place", place: result } })) return false;
+    }
+    lowering.work.push({ ...work, position: position + 1, store: false });
+    return true;
+  }
+  if (part?.kind !== "PropertyAssignment" || field?.source.node !== part.id || field.kind === "spread")
     return callerDefect("an object field initialization requires its actual authored property", node.origin);
   if (!work.store) {
     lowering.work.push({ ...work, store: true }, { kind: "expression", node: part.initializer });

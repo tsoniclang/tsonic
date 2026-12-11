@@ -30,7 +30,7 @@ interface ValueBoundaryRows {
   readonly thrown: OriginsId;
 }
 
-export type ResultOrigins = (producer: ProducerId, boundary: OpenBoundaryId, includesAbsence: boolean) => OriginsId | DataflowStop;
+export type ResultOrigins = (producer: ProducerId | null, boundary: OpenBoundaryId, includesAbsence: boolean) => OriginsId | DataflowStop;
 
 type Access = "read" | "write";
 type Formal = "receiver" | "parameter" | "capture";
@@ -287,8 +287,10 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       return bodyFrontier("An opaque callable invocation retains the actual evaluated call and concrete caller bindings.");
     const result = readResult();
     if (typeof result !== "string") return result;
-    const room = chargeWork(account, 2) ?? admit(result === "scalar" ? 3 : 4, 1)
-      ?? chargeResultEntries(account, (result === "scalar" ? 11 : 14) + (calls === null ? 1 : 0));
+    const exchange = invoked.kind === "indirect";
+    const returnSubject = result !== "scalar" && exchange;
+    const room = chargeWork(account, 2) ?? admit(returnSubject ? 4 : 3, 1)
+      ?? chargeResultEntries(account, (returnSubject ? 14 : 11) + (calls === null ? 1 : 0));
     if (room !== null) return room;
     const context = reserveContext();
     const id = openBoundaryId(boundaries.length);
@@ -300,12 +302,12 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       subject, owner: null, bindings: input.mir.bindings.bindings, context,
       detail: invoked.kind === "indirect" ? "The evaluated callable has no independently completed execution authority."
         : "The structural property invokes the implementation supplied by its receiver." });
-    const thrown = origins(subject, id, true);
+    const thrown = origins(exchange ? subject : null, id, true);
     if (typeof thrown !== "number") return thrown;
     let returned = empty;
     if (result !== "scalar") {
-      const completed = producerId(producers.length);
-      producers.push({ id: completed, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
+      const completed = returnSubject ? producerId(producers.length) : null;
+      if (completed !== null) producers.push({ id: completed, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
       const origin = origins(completed, id, result === "optional");
       if (typeof origin !== "number") return origin;
       returned = origin;

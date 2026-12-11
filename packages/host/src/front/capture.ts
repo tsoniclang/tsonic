@@ -1296,7 +1296,55 @@ function primitiveBindingSource(scope: CaptureScope, element: Node, pattern: Nod
   }
 }
 
-function capturedMembers(scope: CaptureScope, type: Type, properties: TypePropertyInventory<Diagnostic>,
+function spreadLiteralOwner(scope: CaptureScope, literal: Node): RawNodeRef | null {
+  if (!admit(scope, "edges")) return null;
+  const elements = scope.checked.ast.as.AsObjectLiteralExpression(literal)?.Properties?.Nodes;
+  if (elements === undefined) return null;
+  for (let index = 0; index < elements.length; ++index) {
+    if (!admit(scope, "edges")) return null;
+    const element = elements[index];
+    if (element !== undefined && scope.checked.ast.kindName(element) === "KindSpreadAssignment")
+      return referenceTo(scope, scope.program, literal);
+  }
+  return null;
+}
+
+function capturedSpreadMember(scope: CaptureScope, property: TypePropertyInfo, owner: RawNodeRef, component: RawComponentId,
+  readType: (type: Type, step: RawComponentStep, use?: BindingUse | null, source?: Node) => RawTypeId | null): RawMember | null {
+  if (!admit(scope, "edges")) return null;
+  const roots = property.rootSymbols;
+  const root = roots.length === 1 ? roots[0] : undefined;
+  const declaration = root === undefined ? undefined : scope.checker.getSymbolValueDeclaration(root);
+  const key = declaration === undefined ? null : capturedInventoryKey(scope, declaration);
+  if (scope.meter.refusal !== null) return null;
+  if (key?.kind !== "text" || !admit(scope, "edges", key.value.length + property.name.length)) {
+    if (scope.meter.refusal !== null) return null;
+    throw new TypeError("front: a spread result needs its selected property key and source storage");
+  }
+  if (key.value !== property.name || declaration === undefined)
+    throw new TypeError("front: a spread result key must match its selected source property");
+  const annotation = scope.checked.ast.typeNode(declaration);
+  const native = !scope.sourcePrimitiveFacts || annotation === undefined ? null
+    : captureFieldSource(primitiveFieldAnnotation(scope, annotation, property.type, property.optional), property.type);
+  if (scope.meter.refusal !== null || !admit(scope, "facts", 2)) return null;
+  const readOrigin: Extract<RawMemberOrigin, { readonly kind: "spread" }> =
+    { kind: "spread", declaration: owner, key, source: component, access: "read" };
+  const origins: RawMemberOrigin[] = [readOrigin];
+  const read = readType(property.type, readOrigin, native?.arm, native?.annotation ?? undefined);
+  if (read === null) return null;
+  let write: RawTypeId | null = null;
+  if (!property.readonly) {
+    if (!admit(scope, "facts")) return null;
+    const writeOrigin: Extract<RawMemberOrigin, { readonly kind: "spread" }> = { ...readOrigin, access: "write" };
+    write = readType(property.type, writeOrigin, native?.arm, native?.annotation ?? undefined);
+    if (write === null) return null;
+    origins.push(writeOrigin);
+  }
+  return { name: property.name, key, origins, declarations: [], getters: [], setters: [], readKind: "property",
+    optional: property.optional, readonly: property.readonly, read: available(read), write: available(write) };
+}
+
+function capturedMembers(scope: CaptureScope, type: Type, properties: TypePropertyInventory<Diagnostic>, literal: Node | undefined,
   task: TypeCapture, receiver: ReceiverUse | null, classSlots: ReadonlyMap<Type, ClassSlotUse> | null,
   selection: PendingMappedMember | undefined): readonly RawMember[] | null {
   const { position } = task;
@@ -1304,6 +1352,7 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
   if (parent === undefined) return throwInvariant(invariant("A member inventory requires its actual captured source component."));
   const members: RawMember[] = [];
   let mapped: MappedOwner | null = null;
+  let copiedOwner: RawNodeRef | null | undefined;
   let mappedUse: Node | undefined;
   while (true) {
     const selected = properties.next();
@@ -1319,6 +1368,20 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
     const readType = (type: Type, step: RawComponentStep, use: BindingUse | null = null, typeSource?: Node,
       authored: OriginalTypeUse | null = null): RawTypeId | null =>
       rawType(scope, () => withoutTypeCause(type, typeSource), appendComponent(scope, parent, step), authored, use);
+    if (literal !== undefined) {
+      if (!admit(scope, "edges")) return null;
+      const declaration = scope.checker.getSymbolValueDeclaration(property.symbol);
+      if (declaration === undefined || scope.checked.ast.parent(declaration) !== literal) {
+        if (copiedOwner === undefined) copiedOwner = spreadLiteralOwner(scope, literal);
+        if (scope.meter.refusal !== null) return null;
+        if (copiedOwner !== null) {
+          const member = capturedSpreadMember(scope, property, copiedOwner, position, readType);
+          if (member === null) return null;
+          members.push(member);
+          continue;
+        }
+      }
+    }
     if (property.mapped !== undefined) {
       if (mapped === null) {
         mapped = mappedOwner(scope, type, property.mapped.declaration);
@@ -4399,7 +4462,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (value === null) return null;
       indexes.push({ origin, key, value, readonly: selected.readonly });
     }
-    const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null, classSlots, selection);
+    const members = capturedMembers(scope, type, properties, syntaxKind === "KindObjectLiteralExpression" ? original : undefined,
+      task, bindingUse?.kind === "receiver" ? bindingUse : null, classSlots, selection);
     if (members === null) return null;
     if (!hasInventory && !authoredObject && members.length === 0 && !preparing && nominalClass === null)
       throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);

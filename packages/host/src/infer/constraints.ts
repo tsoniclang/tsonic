@@ -43,6 +43,7 @@ interface ParameterPosition {
 type ParameterIndex = Map<BodyId, ReadonlyMap<LocalId, ParameterPosition>>;
 type DraftProperty = Omit<Extract<LiteralPart, { readonly kind: "property" }>, "type"> & { readonly type: Slot };
 type DraftLiteralPart = DraftProperty
+  | (Omit<Extract<LiteralPart, { readonly kind: "property-spread" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "element" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
 type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type" | "closure"> & {
@@ -698,10 +699,10 @@ function isStatementListEntry(parent: HirNode, index: number): boolean {
 }
 
 function* constructionFields(node: Extract<HirNode, { readonly kind: "ObjectLiteralExpression" }>):
-  Generator<Extract<HirNode, { readonly kind: "PropertyAssignment" }>, void, undefined> {
+  Generator<Extract<HirNode, { readonly kind: "PropertyAssignment" | "SpreadAssignment" }>, void, undefined> {
   for (const member of node.properties.nodes) {
     if (member.kind === "MethodDeclaration" && member.name.kind !== "ComputedPropertyName" && member.tsonic.body !== null) continue;
-    if (member.kind !== "PropertyAssignment")
+    if (member.kind !== "PropertyAssignment" && member.kind !== "SpreadAssignment")
       return notInferredYet(PORT, "the initialization effects of this object member", member.origin);
     yield member;
   }
@@ -790,6 +791,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       return;
     case "ArrowFunction": case "FunctionExpression": return;
     case "PropertyAssignment": yield node.initializer; return;
+    case "SpreadAssignment": yield node.expression; return;
     case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
     case "Identifier": case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
@@ -2110,7 +2112,7 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
   const { read, contextual } = node.tsonic.value.views;
   if (read.kind !== "available" || contextual.kind !== "available")
     return notInferredYet(PORT, "the actual object construction's checked result and contextual destination", node.origin);
-  const parts: DraftProperty[] = [];
+  const parts: DraftLiteralPart[] = [];
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
   const header = contextual.value === null ? null : admitTypePublicationStep(deps.typeWork);
@@ -2146,6 +2148,13 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
     }
   }
   for (const property of constructionFields(node)) {
+    if (property.kind === "SpreadAssignment") {
+      if (!structural) return notInferredYet(PORT, "a spread into an object without selected structural storage", property.origin);
+      const type = typeAt(walk, property.expression);
+      parts.push({ kind: "property-spread", occurrence: refOf(walk, property), type, keys: property.tsonic.keys });
+      walk.draft.evidence.push({ type, node: property.expression, component: { kind: "body", value: refOf(walk, property.expression) } });
+      continue;
+    }
     if (property.tsonic.key.kind !== "available" || property.tsonic.origins.kind !== "available")
       return notInferredYet(PORT, "the actual checked data-property construction part", property.origin);
     const occurrence = refOf(walk, property);

@@ -411,7 +411,16 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const { allocationFailure } = value;
       const fields = prepareProjectionRows<ObjectFieldInitialization, ObjectFieldInitialization>(scan, value.fields, read => paidPhase<ObjectFieldInitialization>(scan, 4, () => {
         const field = read();
-        const { source, embedding, kind } = field;
+        const { source, kind } = field;
+        if (kind === "spread") {
+          const properties = prepareProjectionRows(scan, field.properties, readProperty => paidPhase(scan, 2, () => {
+            const { name, storage } = readProperty();
+            const stop = inventoryType(scan, storage);
+            return stop === null ? { kind: "copied", value: image => ({ name, storage: image.type(storage) }) } : { kind: "refused", stop };
+          }));
+          return { kind: "copied", value: image => ({ kind, source, properties: properties(image) }) };
+        }
+        const embedding = field.embedding;
         if (kind === "property") {
           const name = field.name;
           return withPlan(prepareEmbedding(scan, embedding), fit => ({ kind: "copied", value: image => ({ kind, source, name, embedding: fit(image) }) }));
@@ -669,10 +678,18 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
       const parts = prepareProjectionRows<LiteralConstructionPart, LiteralConstructionPart>(scan, input.parts,
         read => paidPhase(scan, 0, () => {
           const part = read();
-          const remaining = inventoryFields(scan, part.kind === "property" ? 5 : 3);
+          const kind = part.kind;
+          const remaining = inventoryFields(scan, kind === "property" ? 5 : kind === "property-spread" ? 4 : 3);
           if (remaining !== null) return { kind: "refused", stop: remaining };
           return withPlan(evidence(() => part.value), (value): PreparedPhase<LiteralConstructionPart> => {
-            const { kind, occurrence } = part;
+            const occurrence = part.occurrence;
+            if (kind === "property-spread") {
+              const keys = prepareProjectionRows(scan, part.keys, readKey => {
+                const stop = chargeInstantiationWork(scan.meter);
+                return stop === null ? holdPhase(readKey()) : { kind: "refused", stop };
+              });
+              return { kind: "copied", value: image => ({ kind, occurrence, value: value(image), keys: keys(image) }) };
+            }
             if (kind === "property") {
               const { key, destination } = part;
               if (destination === null) return { kind: "copied", value: image => ({ kind, occurrence, key, value: value(image), destination: null }) };

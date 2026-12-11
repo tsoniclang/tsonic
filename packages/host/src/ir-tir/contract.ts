@@ -355,10 +355,6 @@ export type TypedSpread = TypedProtocolValue
   | { readonly role: "finite-call-argument" }
   | { readonly role: "native-array-range" };
 
-export interface TypedObjectSpread {
-  readonly construction: RuleOutcome<TypedOperation>;
-}
-
 export type TypedConstruction =
   | (TypedValue & { readonly role: "value"; readonly construction: RuleOutcome<TypedOperation> })
   | { readonly role: "assignment-pattern"; readonly storage: TyId; readonly parts: readonly ConstructionPartDecision[] };
@@ -673,7 +669,7 @@ export interface TypedPhase extends Phase {
   readonly ParenthesizedExpression: TypedValueOccurrence;
   readonly ArrayLiteralExpression: TypedConstruction;
   readonly ObjectLiteralExpression: TypedConstruction;
-  readonly SpreadAssignment: TypedObjectSpread;
+  readonly SpreadAssignment: null;
   readonly PropertyAssignment: TypedProperty | null;
   readonly ShorthandPropertyAssignment: TypedShorthand;
   readonly DeleteExpression: TypedUnary;

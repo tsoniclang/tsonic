@@ -340,6 +340,7 @@ export type ObjectFieldStorage<Marker> = ObjectFieldDestination
   | { readonly kind: "protected"; readonly marker: Marker } | { readonly kind: "unavailable" };
 
 export type LiteralPart =
+  | { readonly kind: "property-spread"; readonly occurrence: NodeRef; readonly type: TyId; readonly keys: readonly string[] }
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly type: TyId }
   | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly type: TyId;
       readonly destination: ObjectFieldDestination | null }
@@ -540,6 +541,7 @@ export interface StringIterationDecision {
 }
 
 export type LiteralConstructionPart =
+  | { readonly kind: "property-spread"; readonly occurrence: NodeRef; readonly value: TypeEvidence; readonly keys: readonly string[] }
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly value: TypeEvidence }
   | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly value: TypeEvidence;
       readonly destination: ObjectFieldDestination | null }
@@ -848,10 +850,10 @@ export interface NativeArrayConstructionOperation {
   readonly parts: readonly NativeArrayConstructionPart[];
 }
 
-export type ObjectFieldInitialization = ObjectInitializationSlot & {
+export type ObjectFieldInitialization = (ObjectInitializationSlot & {
   readonly source: NodeRef;
   readonly embedding: EmbeddingDecision;
-};
+}) | { readonly kind: "spread"; readonly source: NodeRef; readonly properties: readonly { readonly name: string; readonly storage: TyId }[] };
 
 export interface NativeClosureAllocation {
   readonly kind: "closure-allocate";

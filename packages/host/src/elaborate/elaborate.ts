@@ -630,7 +630,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const field = operation.fields[index];
           const property = node.properties.nodes[index];
           const destination = operands[index];
-          if (property?.kind !== "PropertyAssignment" || source?.kind !== "property" || field === undefined || destination === undefined
+          if (property?.kind === "SpreadAssignment") {
+            if (source?.kind !== "property-spread" || field?.kind !== "spread" || field.source.body !== body.body
+              || field.source.node !== property.id || source.occurrence.node !== property.id || source.occurrence.body !== body.body
+              || destination !== finalType(source.type, property.origin))
+              return callerDefect("a spread must consume its own evaluated source and selected property reads", property.origin);
+            continue;
+          }
+          if (property?.kind !== "PropertyAssignment" || source?.kind !== "property" || field === undefined || field.kind === "spread" || destination === undefined
             || source.occurrence.body !== body.body || source.occurrence.node !== property.id
             || field.source.body !== body.body || field.source.node !== property.id || field.embedding.kind === "refused")
             return callerDefect("a selected object field must belong to its authored initializer", origin);
@@ -2882,6 +2889,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (!building) {
           for (let index = properties.length - 1; index >= 0; index--) {
             const field = properties[index];
+            if (field?.kind === "SpreadAssignment") { visit(field.expression); continue; }
             if (field?.kind !== "PropertyAssignment") return notElaboratedYet("an object member without a selected initializer", node.origin);
             visit(field.initializer);
           }
@@ -2890,6 +2898,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const retained = admitTypePublicationStep(deps.typeWork, 2 + properties.length * 3, 3 + properties.length * 2);
         if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, node.origin, executionUnit);
         const fields = properties.map((field, index) => {
+          if (field.kind === "SpreadAssignment") {
+            if (operandType(field.expression) !== construction.decision.operands[index])
+              return callerDefect("a spread must evaluate its selected source object", field.origin);
+            return { ...header(field), kind: field.kind, expression: expressionOf(field.expression), tsonic: null };
+          }
           if (field.kind !== "PropertyAssignment" || field.modifiers !== null || field.type !== null || field.postfixToken !== null)
             return notElaboratedYet("an object field other than an initialized data property", field.origin);
           const name = field.name;

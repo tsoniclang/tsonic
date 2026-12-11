@@ -140,7 +140,10 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     }
     for (const entry of captured.exports) if (entry.typeOnlyStar !== null) request(entry.typeOnlyStar);
     for (const table of captured.types.members) for (const member of table.members) {
-      for (const origin of member.origins) if (origin.kind === "source-member") request(origin.occurrence);
+      for (const origin of member.origins) {
+        if (origin.kind === "source-member") request(origin.occurrence);
+        else if (origin.kind === "spread") request(origin.declaration);
+      }
     }
   }
   const identified = front.lowerModuleDefinitions({ componentRootsOf: module => componentRoots.get(module) ?? [] }, [...raw.values()]);

@@ -69,7 +69,7 @@ function origin(value: MemberOrigin): IdentityRecord {
     case "class-prototype": return record(value.kind, value, ["owner", reference("def", value.owner)]);
     case "intrinsic": return record(value.kind, value, ["symbol", value.symbol]);
     case "source-member": return record(value.kind, value, ["occurrence", node(value.occurrence)]);
-    case "mapped": return record(value.kind, value, ["owner", source(value.owner)], ["key", memberKey(value.key)]);
+    case "spread": case "mapped": return record(value.kind, value, ["owner", source(value.owner)], ["key", memberKey(value.key)]);
   }
 }
 

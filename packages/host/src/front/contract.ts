@@ -130,6 +130,7 @@ export type RawComponentStep =
       | "projection-extends" | "projection-when-true" | "projection-when-false" | "projection-constraint" }
   | { readonly kind: "member"; readonly declaration: RawNodeRef; readonly access: "read" | "write" }
   | Extract<RawMemberOrigin, { readonly kind: "source-member" }>
+  | Extract<RawMemberOrigin, { readonly kind: "spread" }>
   | { readonly kind: "intrinsic-member"; readonly symbol: IntrinsicMemberOrigin; readonly access: "read" | "write" }
   | { readonly kind: "class-prototype"; readonly declaration: RawNodeRef }
   | { readonly kind: "mapped-member"; readonly declaration: RawNodeRef; readonly source: RawComponentId;
@@ -183,6 +184,8 @@ export interface RawSignature {
 export type RawMemberOrigin =
   | { readonly kind: "declaration"; readonly declaration: RawNodeRef; readonly access: "read" | "write" }
   | { readonly kind: "source-member"; readonly occurrence: RawNodeRef; readonly access: "read" | "write" }
+  | { readonly kind: "spread"; readonly declaration: RawNodeRef; readonly source: RawComponentId;
+      readonly key: RawMemberKey; readonly access: "read" | "write" }
   | { readonly kind: "intrinsic"; readonly symbol: IntrinsicMemberOrigin; readonly access: "read" | "write" }
   | { readonly kind: "class-prototype"; readonly declaration: RawNodeRef; readonly facet: "value" }
   | { readonly kind: "mapped"; readonly declaration: RawNodeRef; readonly source: RawComponentId;

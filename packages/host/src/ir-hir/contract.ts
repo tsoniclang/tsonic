@@ -5035,7 +5035,7 @@ export interface CheckedPhase extends Phase {
   readonly ParenthesizedExpression: CheckedExpression;
   readonly ArrayLiteralExpression: CheckedAggregate;
   readonly ObjectLiteralExpression: CheckedAggregate;
-  readonly SpreadAssignment: null;
+  readonly SpreadAssignment: { readonly keys: readonly string[] };
   readonly PropertyAssignment: CheckedProperty & { readonly objectMember?: CapturedFact<readonly MemberOrigin[]> };
   readonly ShorthandPropertyAssignment: CheckedProperty;
   readonly DeleteExpression: CheckedExpression;

@@ -5,7 +5,7 @@ import type {
   DeclarationNameExpression, TargetAccess, TirClosureFormation, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
   TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
   TypedConstruction, TypedDecorator, TypedElement, TypedEnum, TypedExportAssignment, TypedHeritage, TypedIndexDeclaration, TypedInstantiation,
-  TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber, TypedObjectSpread,
+  TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber,
   TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue,
   TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedString, TypedType, TypedTypeParameter, TypedUnary, TypedUpdate,
   TypedValue, TypedValueOccurrence, TypedVariableList, TypedOperation,
@@ -404,11 +404,6 @@ function prepareConditional(scan: ProjectionInventory, value: TypedConditional, 
   }));
 }
 
-function prepareObjectSpread(scan: ProjectionInventory, value: TypedObjectSpread, at: string): PreparedPhase<TypedObjectSpread> {
-  return paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.construction, at + ".construction"), construction =>
-    ({ kind: "copied", value: image => ({ construction: construction(image) }) })));
-}
-
 function prepareProperty(scan: ProjectionInventory, value: TypedProperty, at: string): PreparedPhase<TypedProperty> {
   return paidPhase(scan, 2, () => withPlan(prepareOutcome(scan, () => value.member, member => prepareSelection(scan, member), at + ".member"), member => {
     const { key } = value;
@@ -788,7 +783,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     SetAccessorDeclaration: value => prepareCallablePhase(scan, value),
     ShorthandPropertyAssignment: value => prepareProperty(scan, value, at + ".ShorthandPropertyAssignment.tsonic"),
     SourceFile: value => prepareSourcePhase(scan, value),
-    SpreadAssignment: value => prepareObjectSpread(scan, value, at + ".SpreadAssignment.tsonic"),
+    SpreadAssignment: () => holdPhase(null),
     SpreadElement: value => "role" in value ? paidPhase(scan, 1, () => holdPhase({ role: value.role }))
       : paidPhase(scan, 8, () => prepareProtocolValue(scan, value, at + ".SpreadElement.tsonic")),
     StringLiteral: value => prepareString(scan, value, at + ".StringLiteral.tsonic"),

@@ -248,7 +248,10 @@ export async function loadFrontFixture() {
     }
     for (const entry of raw.exports) if (entry.typeOnlyStar !== null) yield entry.typeOnlyStar;
     for (const table of raw.types.members) for (const member of table.members) {
-      for (const origin of member.origins) if (origin.kind === "source-member") yield origin.occurrence;
+      for (const origin of member.origins) {
+        if (origin.kind === "source-member") yield origin.occurrence;
+        else if (origin.kind === "spread") yield origin.declaration;
+      }
     }
   }
 

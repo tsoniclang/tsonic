@@ -433,7 +433,6 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       case "TemplateExpression": return operation(at, selected(node.tsonic.operation));
       case "ArrayLiteralExpression": case "ObjectLiteralExpression":
         return node.tsonic.role === "value" ? operation(at, selected(node.tsonic.construction)) : null;
-      case "SpreadAssignment": return operation(at, selected(node.tsonic.construction));
       default: return null;
     }
   };

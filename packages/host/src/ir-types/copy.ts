@@ -7,7 +7,7 @@ const copySource = (value: SourceNodeRef): SourceNodeRef => value.kind === "body
 const copyKey = (value: MemberKey): MemberKey => value.kind === "number"
   ? { ...value, value: { ...value.value } } : { ...value };
 
-const copyOrigin = (value: MemberOrigin): MemberOrigin => value.kind === "mapped"
+const copyOrigin = (value: MemberOrigin): MemberOrigin => value.kind === "mapped" || value.kind === "spread"
   ? { ...value, owner: copySource(value.owner), key: copyKey(value.key) }
   : value.kind === "source-member" ? { ...value, occurrence: { ...value.occurrence } } : { ...value };
 

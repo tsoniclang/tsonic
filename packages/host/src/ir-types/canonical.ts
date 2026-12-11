@@ -42,7 +42,7 @@ export const sameAdmittedMemberOrigin: SameAdmittedMemberOrigin = (left, right, 
     case "intrinsic": return right.kind === left.kind && left.symbol === right.symbol;
     case "source-member": return right.kind === left.kind && left.occurrence.node === right.occurrence.node
       && sameOwner(left.occurrence.body, right.occurrence.body);
-    case "mapped": {
+    case "spread": case "mapped": {
       if (right.kind !== left.kind || left.owner.value.node !== right.owner.value.node) return false;
       const owner = left.owner.kind === "body"
         ? right.owner.kind === "body" && sameOwner(left.owner.value.body, right.owner.value.body)
