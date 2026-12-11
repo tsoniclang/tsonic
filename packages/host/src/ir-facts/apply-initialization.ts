@@ -342,9 +342,10 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       && validIndex(point.subject.index, summary.key.execution.provided));
   };
   if (table.events.length !== 0 || limits.eventCount !== 0) return unbound;
+  const observationalBefore = summary.key.kind === "body" && summary.callbacks.length !== 0
+    && (table.cells.length === 0 || phase === "external-entry");
+  if (summary.callbacks.length !== 0 && !observationalBefore) return unbound;
   if (table.cells.length === 0) {
-    const observationalBefore = summary.key.kind === "body" && summary.callbacks.length !== 0;
-    if (summary.callbacks.length !== 0 && !observationalBefore) return unbound;
     let returned = false;
     for (let index = 0; index < table.points.length; index += 1) {
       const read = chargeWork(account, 1);
@@ -360,7 +361,6 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
     if (returned !== summary.returns) return unbound;
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
   }
-  if (summary.callbacks.length !== 0) return unbound;
   const cells: BoundInitializationCell[] = [];
   const sources = new Map<number, StaticInitializationCell>();
   for (let index = 0; index < table.cells.length; index += 1) {
@@ -392,7 +392,10 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       if (relative !== true) return relative === false ? unbound : relative;
       continue;
     }
-    if (row.point.kind === "before") return unbound;
+    if (row.point.kind === "before") {
+      if (!observationalBefore) return unbound;
+      continue;
+    }
     if (row.point.kind === "unwind" || row.point.kind === "completed" || row.point.kind === "drive-field-need" || row.point.kind === "drive-cell-need") continue;
     if (row.point.kind === "return" && row.cell === null) returned = true;
     const proved = row.condition.alternatives.length !== 0;

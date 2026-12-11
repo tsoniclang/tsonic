@@ -12,6 +12,40 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("external callbacks do not unbind module cells or excuse an uninitialized read", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const observe = text => observeAnalysis(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, ["leave"])));
+  for (const [body, prefix] of [
+    ["const saved = cell; return call() && saved;", ["need", "before"]],
+    ["return call() && cell;", ["before", "need"]],
+    ["const value = call(); cell = value; return cell;", ["before", "return"]],
+  ]) {
+    const { result, summaries } = observe(`let cell = true;
+      export function leave(call: () => boolean): boolean { ${body} }`);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const bodies = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
+    const selected = bodies.find(row => row.tir.owner.endsWith(";leave]"));
+    assert.ok(selected);
+    const [summary] = bodySummaries(summaries, selected.instance);
+    assert.equal(summary.callbacks.length, 1);
+    assert.equal(summary.initialization.events.length, 0);
+    assert.deepEqual(summary.initialization.cells.map(position => summary.arena.cells[position].role.kind), ["static"]);
+    assert.deepEqual(summary.initialization.points.slice(0, 2).map(point => point.kind), prefix);
+    assert.equal(bodies.flatMap(row => row.mir.blocks)
+      .filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "indirect").length, 1);
+  }
+  for (const [source, prefix] of [
+    ["let cell: boolean; export function leave(call: () => boolean): boolean { return call() && cell; }", "&& "],
+    ["let cell: boolean; function read(): boolean { return cell; } read(); cell = true; export function leave(): boolean { return cell; }", "return "],
+  ]) {
+    const { result } = observe(source);
+    assert.equal(result.kind, "refused");
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+      [["TSONIC_STATIC_READ_BEFORE_INITIALIZATION", source.indexOf(prefix) + prefix.length]]);
+  }
+});
+
 test("checked value bindings exclude same-name type declarations without discarding the actual alias or type meaning", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
