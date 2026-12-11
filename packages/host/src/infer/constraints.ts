@@ -1584,16 +1584,17 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const admitted = admitTypePublicationStep(deps.typeWork, 4, 6);
     if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, node.origin, { query: "constraintsOf", key: group.id });
     const result = present(walk.operators.get(node.id), "the actual conditional result position");
-    const operand = (child: Expression<CheckedPhase>): Slot => {
-      const type = typeAt(walk, child);
-      walk.draft.evidence.push({ type, node: child, component: { kind: "body", value: refOf(walk, child) } });
-      return type;
-    };
-    const condition = operand(node.condition), whenTrue = operand(node.whenTrue), whenFalse = operand(node.whenFalse);
+    const condition = typeAt(walk, node.condition), whenTrue = typeAt(walk, node.whenTrue), whenFalse = typeAt(walk, node.whenFalse);
+    if (whenTrue !== whenFalse) {
+      const literal = constrainOperatorLiteral(walk, node, node.whenTrue, node.whenFalse, whenTrue, whenFalse, "direct");
+      if (literal !== undefined) return literal;
+    }
     const read = node.tsonic.views.read;
     walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", checkedResult: read.kind === "available" ? read.value : null,
       operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
-    walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
+    const evidence: readonly (readonly [Slot, HirNode])[] = [[condition, node.condition], [whenTrue, node.whenTrue], [whenFalse, node.whenFalse], [result, node]];
+    for (const [type, source] of evidence)
+      walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
     if (whenTrue !== whenFalse) {
       const fit = admitTypePublicationStep(deps.typeWork, 4, 8);
       if (fit !== null) return refuseTypeConstruction(deps.typeWork, fit, node.origin, { query: "constraintsOf", key: group.id });

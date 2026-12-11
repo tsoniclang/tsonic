@@ -766,16 +766,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a destination carrier demand requires its actual solved literal operand", origin);
         continue;
       }
-      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause")
-        return callerDefect("a peer carrier demand requires its actual binary operator or case", origin);
-      if (node.kind === "CaseClause" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
+      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause" && node?.kind !== "ConditionalExpression")
+        return callerDefect("a peer carrier demand requires its actual binary operator, case or conditional", origin);
+      if (node.kind === "CaseClause" || node.kind === "ConditionalExpression" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
         if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
         const operation = constraints.constraints[solved.constraint.index + 1];
         let left: Expression<CheckedPhase>;
         let right: Expression<CheckedPhase>;
-        let writtenOperator: ReturnType<typeof binaryOperatorOf>;
+        let writtenOperator: ReturnType<typeof binaryOperatorOf> | "conditional";
+        const firstOperand = node.kind === "ConditionalExpression" ? 1 : 0;
         if (node.kind === "CaseClause") {
           const paid = admitTypePublicationStep(deps.typeWork, 2);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
@@ -786,6 +787,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           left = owner.expression;
           right = node.expression;
           writtenOperator = "===";
+        } else if (node.kind === "ConditionalExpression") {
+          left = node.whenTrue;
+          right = node.whenFalse;
+          writtenOperator = "conditional";
         } else {
           left = node.left;
           right = node.right;
@@ -816,8 +821,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           || operation.operator === "in" || operation.operator === "instanceof"
           || constraint.sourceView === "scalar-equality" && operation.operator !== "==" && operation.operator !== "==="
             && operation.operator !== "!=" && operation.operator !== "!=="
-          || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
-          || operation.operands[literal === left ? 1 : 0] !== constraint.left)
+          || operation.operands.length !== firstOperand + 2 || operation.operands[firstOperand + (literal === left ? 0 : 1)] !== constraint.right
+          || operation.operands[firstOperand + (literal === left ? 1 : 0)] !== constraint.left)
           return callerDefect("an operator carrier equality must name its actual literal and peer operands", origin);
       } else if (constraint.sourceView !== "direct" || node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
         return callerDefect("a storage carrier equality requires its actual compound assignment", origin);
