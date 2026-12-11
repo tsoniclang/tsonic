@@ -494,7 +494,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
       const storage = deps.typeOf(constant.type);
-      if (storage.kind === "intrinsic" && (storage.intrinsic === "any" || storage.intrinsic === "unknown")) {
+      if (storage.kind === "optional" || storage.kind === "intrinsic" && (storage.intrinsic === "any" || storage.intrinsic === "unknown")) {
         hasAbsence = true;
         constantOrigins.push(absent);
         continue;

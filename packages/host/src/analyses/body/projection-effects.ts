@@ -195,6 +195,8 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
     if (local?.id !== id || local.role.kind !== "temporary" || local.mode !== "local" || local.source !== null) return null;
     const previous = producers.get(id);
     if (previous === null) return null;
+    const assignment = typeof destination !== "string" && destination.kind === "assign" ? destination : null;
+    const copied = assignment?.value.kind === "use";
     if (previous === undefined) {
       const growth = chargeResultEntries(account, 1);
       if (growth !== null) return growth;
@@ -205,23 +207,22 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
         return null;
       }
     }
-    if (previous !== undefined && typeof destination !== "string" && destination.kind === "assign"
-      && destination.value.kind === "use" && destination.value.operand.kind === "place") {
+    if (copied && previous !== undefined && assignment !== null) {
       if (previous.kind === "copied-inputs") {
         const grow = chargeResultEntries(account, 1);
         if (grow !== null) return grow;
-        previous.copies.push(destination);
+        previous.copies.push(assignment);
         return null;
       }
-      if (previous.kind === "assign" && previous.value.kind === "use" && previous.value.operand.kind === "place") {
+      if (previous.kind === "assign" && previous.value.kind === "use") {
         const grow = chargeWork(account, 2) ?? chargeResultEntries(account, 4);
         if (grow !== null) return grow;
-        producers.set(id, { kind: "copied-inputs", copies: [previous, destination] });
+        producers.set(id, { kind: "copied-inputs", copies: [previous, assignment] });
         return null;
       }
     }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "allocate-reference"
-      || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
+      || destination.kind === "assign" && (copied
         || objectReferenceOperand(destination.value, local.storage)?.kind === "place"))
       ? destination : null;
     producers.set(id, producer);
@@ -271,6 +272,7 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   const pending: { local: MirLocal; inputs: CopiedInputs | ReferenceCopy["statement"]; next: number }[] =
     [{ local: destination, inputs: start, next: 0 }];
   let holding: LocalHolding | null = null;
+  let includesAbsence = false;
   while (pending.length !== 0) {
     const read = chargeWork(account, 3);
     if (read !== null) return read;
@@ -290,6 +292,16 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
     const copy = frame.inputs.kind === "assign" ? frame.inputs : choices?.[frame.next];
     frame.next++;
     if (copy === undefined) return { kind: "complete", value: null };
+    if (copy.value.kind === "use" && copy.value.operand.kind === "constant") {
+      const target = input.mir.places[copy.place];
+      const constant = input.mir.constants[copy.value.operand.constant];
+      if (copy.tir.body !== input.tir.body || target?.base.kind !== "local" || target.base.local !== frame.local.id
+        || target.storage !== frame.local.storage || constant?.type !== frame.local.storage
+        || constant.value.kind !== "literal" || constant.value.value.kind !== "absence")
+        return { kind: "complete", value: null };
+      includesAbsence = true;
+      continue;
+    }
     const earlier = copySource(input, copy, frame.local);
     if (earlier === null) return { kind: "complete", value: null };
     let selected: DataflowResult<LocalHolding | null>;
@@ -316,7 +328,7 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
     if (selected.value === null || holding !== null && selected.value !== holding) return { kind: "complete", value: null };
     holding = selected.value;
   }
-  return { kind: "complete", value: holding };
+  return { kind: "complete", value: includesAbsence && holding !== "reference-optional" ? null : holding };
 }
 
 function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
