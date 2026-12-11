@@ -577,11 +577,20 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         if (value.kind !== "convert" || value.operation.decision.kind !== "selected"
           || value.operation.decision.execution.kind !== "pure" || value.operation.decision.operation.kind !== "conversion")
           return bodyFrontier("BodyAnalysis requires the actual selected optional value conversion.");
-        const conversion = value.operation.decision.operation.embedding;
+        const operation = value.operation.decision.operation;
+        const conversion = operation.embedding;
         if (value.to !== storage.storage || conversion.kind !== "conversion" || conversion.check.kind !== "none"
           || conversion.conversion !== "absence" && conversion.conversion !== "union-injection"
-            && (kind !== "primitive-optional" || conversion.conversion !== "optional-integer-literal"))
+            && (kind !== "primitive-optional" || conversion.conversion !== "optional-integer-literal" && conversion.conversion !== "numeric"))
           return bodyFrontier("BodyAnalysis requires the actual selected absent or present optional conversion.");
+        if (conversion.conversion === "numeric") {
+          const beforeSource = chargeWork(deps.account, 1);
+          if (beforeSource !== null) return beforeSource;
+          const source = deps.typeOf(operation.from);
+          const stop = accountFailure(deps.account);
+          if (stop !== null) return stop;
+          if (source.kind !== "optional") return bodyFrontier("A lifted numeric conversion preserves the actual optional source's presence.");
+        }
         operand = value.operand;
       }
     }

@@ -51,15 +51,24 @@ export function integerFault(machine: Machine, law: Exclude<NativeOverflowLaw, "
 
 export function integerTransfer(machine: Machine, value: ConstValue, to: TyId, check: CheckRequirement, site: MirSite, unwind: MirUnwind | null): ConstValue | null {
   if (!arithmetic(machine, 1, site.origin)) return null;
-  const source = machine.deps.typeOf(value.type);
+  let source = machine.deps.typeOf(value.type);
   if (!arithmetic(machine, 1, site.origin)) return null;
-  const target = machine.deps.typeOf(to);
+  let target = machine.deps.typeOf(to);
+  const lifted = source?.kind === "optional" && target?.kind === "optional";
+  if (source?.kind === "optional" && target?.kind === "optional") {
+    if (check.kind !== "none") return fail("A lifted integer conversion must be lossless when present.", site.origin);
+    if (!arithmetic(machine, 1, site.origin)) return null;
+    source = machine.deps.typeOf(source.value);
+    if (!arithmetic(machine, 1, site.origin)) return null;
+    target = machine.deps.typeOf(target.value);
+  }
   const flow = nativeIntegerFlowOf(source, target, machine.deps.selectedNativeFacts, work => arithmetic(machine, work, site.origin) ? null : machine);
   if (flow.kind === "resource-stop") return null;
   if (source?.kind !== "primitive" || target?.kind !== "primitive" || !integerEmbeddingMatches(flow, check))
     return fail("The actual selected representation transformation requires its integer domains and range law.", site.origin);
   if (check.kind === "none" ? unwind !== null : unwind === null || unwind.kind === "none" || (unwind.kind === "abort") !== (check.failure === "abort"))
     return fail("The integer conversion and its selected failure arm disagree.", site.origin);
+  if (lifted && value.kind === "absence") return { kind: "absence", type: to };
   const geometry = (carrier: NativePrimitive) => nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) =>
     arithmetic(machine, work, site.origin) && (bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin)));
   const input = geometry(source.primitive);

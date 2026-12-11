@@ -144,9 +144,23 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
       "exact", count => admitTypePublicationStep(work.typeWork, count));
     return typeof equivalent !== "boolean" ? equivalent : equivalent ? "callable" : null;
   }
-  if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
-    const flow = nativeIntegerFlowOf(source, target, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
+  let integerSource = source;
+  let integerTarget = target;
+  const lifted = source.kind === "optional" && target.kind === "optional";
+  if (lifted) {
+    const beforeSource = admitTypePublicationStep(work.typeWork);
+    if (beforeSource !== null) return beforeSource;
+    integerSource = readType(deps.types, source.value);
+    if (integerSource.kind !== "primitive" || !isNativeIntegerPrimitive(integerSource.primitive)) return null;
+    const beforeTarget = admitTypePublicationStep(work.typeWork);
+    if (beforeTarget !== null) return beforeTarget;
+    integerTarget = readType(deps.types, target.value);
+  }
+  if (integerSource.kind === "primitive" && isNativeIntegerPrimitive(integerSource.primitive)
+    && integerTarget.kind === "primitive" && isNativeIntegerPrimitive(integerTarget.primitive)) {
+    const flow = nativeIntegerFlowOf(integerSource, integerTarget, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
     if (flow.kind === "resource-stop") return flow.stop;
+    if (lifted && flow.kind === "checked") return "lossy-numeric";
     return integerArgumentFitOf(flow);
   }
   if (source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint")
