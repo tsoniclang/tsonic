@@ -1686,14 +1686,16 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           elements: { loc: node.elements.loc, nodes: node.elements.nodes.map(operand => expression(lowering, operand)) }, tsonic: aggregate } };
       }
       const shape = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
-      if (body === undefined || shape?.kind !== "shape")
+      const inventory = shape?.kind === "shape" ? shape.members
+        : own.kind === "unavailable" && own.reason === "checker-error" ? own : null;
+      if (body === undefined || inventory === null)
         throw new TypeError("front: an object literal requires its actual checked member shape and source body");
       const slots = lowering.views.get(node.id)?.objectMembers ?? null;
       if (quote === undefined && value.value.views.contextual.kind === "available" && value.value.views.contextual.value !== null && slots === null)
         return throwInvariant(invariant("A contextual object literal requires its actual member associations."));
       if (slots !== null && (quote !== undefined || slots.length !== node.properties.nodes.length))
         return throwInvariant(invariant("A contextual object literal must retain the slots of its actual runtime elements."));
-      const properties = lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property),
+      const properties = lowerObjectProperties(node, body, inventory, property => coreOf(lowering, property),
         child => expression(lowering, child), id => spreadPropertyKeys(lowering.raw.types, lowering.views.get(id)?.read, lowering.typeWork),
         lowering.typeWork, (index, element) => {
           if (slots === null) return null;

@@ -1,9 +1,10 @@
+import { Node_Name } from "../../ast/spine.js";
 import { CheckModeNormal } from "./state.js";
 import { SignatureFlagsCallChainFlags } from "../types.js";
 import { Node_Expression, Node_Symbol, Node_Type } from "../../ast/ast.js";
 import { AsTypeOperatorNode } from "../../ast/generated/casts.js";
 import { NodeFlagsOptionalChain, SymbolFlagsOptional, SymbolFlagsProperty, SymbolFlagsTransient } from "../../ast/generated/flags.js";
-import { KindCallExpression, KindIdentifier, KindNewExpression, KindNonNullExpression, KindParenthesizedExpression, KindParenthesizedType, KindReadonlyKeyword, KindTypeOperator } from "../../ast/generated/kinds.js";
+import { KindCallExpression, KindIdentifier, KindNewExpression, KindNonNullExpression, KindParenthesizedExpression, KindParenthesizedType, KindReadonlyKeyword, KindShorthandPropertyAssignment, KindTypeOperator } from "../../ast/generated/kinds.js";
 import { IsExpressionNode, IsPartOfTypeNode } from "../../ast/utilities.js";
 import { IsConstructorDeclaration, IsPropertySignatureDeclaration } from "../../ast/generated/predicates.js";
 import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
@@ -48,13 +49,18 @@ export function sourceTypeAnswer(checker, node, type, admits) {
         return undefined;
     return readSourceTypeAnswer(checker, node, type, admits, false);
 }
+function isSourceValueUse(node) {
+    const parent = node.Parent;
+    return IsExpressionNode(node)
+        || parent?.Kind === KindShorthandPropertyAssignment && Node_Name(parent) === node;
+}
 export function borrowedSourceTypeAnswer(checker, anchor, type, admits) {
     admitNativeChecker(checker, "work");
     if (isSourceModuleBinding(anchor)) {
         const symbol = Node_Symbol(anchor);
         return withCause(type, symbol === undefined ? undefined : admittedCause(retainedAliasFailure(checker, anchor, symbol, true), admits));
     }
-    const errorExpression = type === checker.errorType && IsExpressionNode(anchor) && !IsPartOfTypeNode(anchor);
+    const errorExpression = type === checker.errorType && isSourceValueUse(anchor) && !IsPartOfTypeNode(anchor);
     return readSourceTypeAnswer(checker, anchor, type, admits, !errorExpression);
 }
 function retainErrorSource(checker, result, type, source) {
@@ -242,7 +248,7 @@ function readSourceTypeAnswer(checker, node, type, admits, borrowed) {
     }
     if (!borrowed && type === checker.errorType && current?.Kind === KindIdentifier && current.Parent !== undefined
         && (node.Kind === KindIdentifier || hasTransparentErrorOperand(node))
-        && !IsPartOfTypeNode(current) && IsExpressionNode(current)) {
+        && !IsPartOfTypeNode(current) && isSourceValueUse(current)) {
         const name = LinkStore_TryGet(checker.symbolNodeLinks, current);
         if (name !== undefined && name.resolvedSymbol === checker.unknownSymbol)
             return withCause(type, admittedCause(name.resolutionFailure, admits));

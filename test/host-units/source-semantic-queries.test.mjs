@@ -3948,6 +3948,40 @@ test("object construction evaluates its data initializers, not the intervening m
   assert.equal(returned.to, creation.destination);
 });
 
+test("an object literal retains original shorthand and property diagnostics without inventing its shape", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const [header, fields, expected] of [
+    ["", "count, label: true", ["TS18004"]],
+    ["type count = number;", "count, label: true", ["TS2693"]],
+    ["const count = 'wrong';", "count, label: true", ["TS2322"]],
+    ["const source = 'wrong';", "count: source, label: true", ["TS2322"]],
+    ["", "count, label: 'wrong'", ["TS18004", "TS2322"]],
+    ["const count: number = 1.25;", "count, label: true", []],
+  ]) {
+    const source = `type Item = { count: number; label: boolean }; ${header}
+export function read(): Item { return {${fields}}; }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", fields);
+    const main = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const original = main.module.checkerDiagnostics;
+    assert.deepEqual(original.map(row => row.code.rendered), expected, fields);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, expected.length === 0 ? "ok" : "refused",
+      `${fields}: ${typed.diagnostics.map(row => row.code.rendered).join(", ")}`);
+    assert.equal(typed.diagnostics.length, expected.length, fields);
+    for (const row of original) assert.equal(typed.diagnostics.includes(row), true, fields);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, typed.kind, fields);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+      original.map(row => [row.code.rendered, row.site.origin.start]), fields);
+  }
+});
+
 test("structural reference construction initializes native slots in authored order, at return and local placement", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");

@@ -92,7 +92,8 @@ export function spreadPropertyKeys(table: RawTypeTable, read: RawFact<RawTypeId>
   return { keys };
 }
 
-export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.SyntaxPhase>, body: BodyId, members: readonly Member[],
+export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.SyntaxPhase>, body: BodyId,
+  inventory: readonly Member[] | Extract<Hir.CapturedFact<never>, { readonly kind: "unavailable" }>,
   coreOf: (node: NodeId) => Hir.HirCoreCapture, valueOf: (node: Hir.Expression<Hir.SyntaxPhase>) => Hir.Expression<Hir.CheckedPhase>,
   spreadOf: (node: NodeId) => Hir.CheckedPhase["SpreadAssignment"] | TypePublicationStop,
   work: TypePublicationWork, contractOf: (index: number, node: NodeId) => Hir.CapturedFact<readonly MemberOrigin[]> | TypePublicationStop | null,
@@ -100,13 +101,14 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
   methodOf: (node: Hir.MethodDeclaration<Hir.SyntaxPhase>, definition: DefId, contract: Hir.CapturedFact<readonly MemberOrigin[]> | null) =>
     Hir.MethodDeclaration<Hir.CheckedPhase> | TypePublicationStop | LiteralStop):
   Hir.NodeList<Hir.ObjectLiteralElementLike<Hir.CheckedPhase>> | TypePublicationStop | LiteralStop {
-  const stopped = admitTypePublicationStep(work, 1, 3);
+  const rejected = "kind" in inventory;
+  const stopped = admitTypePublicationStep(work, 1, rejected ? 2 : 3);
   if (stopped !== null) return stopped;
-  const selections = new Map<NodeId | DefId, Member>();
-  for (let position = 0; position < members.length; ++position) {
+  const selections = rejected ? null : new Map<NodeId | DefId, Member>();
+  if (!rejected && selections !== null) for (let position = 0; position < inventory.length; ++position) {
     const read = admitTypePublicationStep(work);
     if (read !== null) return read;
-    const member = members[position];
+    const member = inventory[position];
     if (member === undefined) throw new TypeError("front: a checked object member cannot be absent");
     const origins = member.origins;
     const method = member.kind === "method";
@@ -150,7 +152,7 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
       const definition = definitionOf(property.id);
       const key = admitTypePublicationStep(work, 1 + definition.length);
       if (key !== null) return key;
-      if (selections.get(definition)?.kind !== "method")
+      if (!rejected && selections?.get(definition)?.kind !== "method")
         throw new TypeError("front: an object method requires its own declared member, not its contextual signature");
       const contract = contractOf(index, property.id);
       if (contract?.kind === "resource-limit") return contract;
@@ -162,13 +164,21 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
     if ((property.kind !== "PropertyAssignment" && property.kind !== "ShorthandPropertyAssignment") || property.name.kind !== "Identifier" ||
       property.modifiers !== null || property.postfixToken !== null || property.type !== null)
       throw new TypeError("front: checked object property must be a plain data-property assignment");
-    const selected = selections.get(property.id);
-    if (selected === undefined || selected.kind !== "property")
+    const selected = selections?.get(property.id);
+    if (!rejected && selected?.kind !== "property")
       throw new TypeError("front: object data-property requires its actual checked member occurrence");
     const objectMember = contractOf(index, property.id);
     if (objectMember?.kind === "resource-limit") return objectMember;
-    const key: Hir.CapturedFact<Member["key"]> = { kind: "available", value: selected.key };
-    const origins: Hir.CapturedFact<Member["origins"]> = { kind: "available", value: selected.origins };
+    let key: Hir.CapturedFact<Member["key"]>;
+    let origins: Hir.CapturedFact<Member["origins"]>;
+    if (selected?.kind === "property") {
+      key = { kind: "available", value: selected.key };
+      origins = { kind: "available", value: selected.origins };
+    } else {
+      const absent: Hir.CapturedFact<never> = { kind: "unavailable", reason: "not-provided", causes: [] };
+      key = absent;
+      origins = absent;
+    }
     if (property.kind === "ShorthandPropertyAssignment") {
       const name = valueOf(property.name);
       if (name.kind !== "Identifier" || property.equalsToken !== null || property.objectAssignmentInitializer !== null)
