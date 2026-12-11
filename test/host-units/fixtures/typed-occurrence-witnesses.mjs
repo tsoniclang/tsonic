@@ -76,7 +76,13 @@ export async function checkCommaSequence() {
     module: input.snapshot.entryPoint, start: returning.lastIndexOf("unset"), length: "unset".length, derived: [],
   } });
 
-  for (const body of ["return ((value), flag);", "(value); return flag;"]) {
+  const effectFree = `export function sample(flag: boolean): boolean { let value: boolean; return ((value), flag); }`;
+  const invalid = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", effectFree, ["sample"]));
+  assert.equal(invalid.kind, "refused");
+  assert.equal(Object.hasOwn(invalid, "value"), false);
+  assert.deepEqual(invalid.diagnostics.map(row => row.code.rendered), ["TS2695"]);
+
+  for (const body of ["return (flag = (value), flag);", "(value); return flag;"]) {
     const text = `export function sample(flag: boolean): boolean { let value: boolean; ${body} }`;
     const missing = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, ["sample"]));
     assert.equal(missing.kind, "refused");

@@ -55,6 +55,10 @@ function symbolKey<State>(deps: ElaborateDeps<State>, name: ComputedPropertyName
 }
 
 function matchesNumericLiteral(node: HirNode | undefined, value: LiteralValue): boolean {
+  if (node?.kind === "BigIntLiteral" && node.tsonic.role === "value" && value.kind === "bigint") {
+    const actual = node.tsonic.literal;
+    return actual.kind === "bigint" && actual.token === node.text && value.token === node.text && value.value === actual.value;
+  }
   if (node?.kind !== "NumericLiteral" || node.tsonic.role !== "value" || value.kind !== "number") return false;
   const actual = node.tsonic.literal;
   return actual.kind === "number" && value.token === node.text && actual.token === node.text
@@ -708,7 +712,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       operations[position] = { decision: decision.operation, permissionScope: null };
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
-      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause"
+      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause" && node?.kind !== "PrefixUnaryExpression"
         || decision.kind !== "eq" || constraint.sourceView !== "optional-present" && !decision.equivalent)
         return callerDefect("a carrier equality requires its actual operand roles", origin);
       const leftType = finalType(constraint.left, origin);
@@ -738,7 +742,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         continue;
       }
       if (leftType !== rightType) {
-        if (constraint.sourceView !== "scalar-equality")
+        if (constraint.sourceView !== "scalar-equality" && constraint.sourceView !== "signed-operand")
           return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
         let stop: TypePublicationStop | null = null;
         const read = (type: TyId) => (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null;
@@ -746,8 +750,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const present = source === null ? null : optionalValueDomainOf(source, read);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
         if (present?.kind !== "optional-value" || present.present !== rightType)
-          return callerDefect("a scalar equality demand must retain the actual optional peer's present carrier", origin);
+          return callerDefect("a literal carrier demand must retain the actual optional peer's present carrier", origin);
       }
+      if (constraint.sourceView === "signed-operand") {
+        if (node.kind !== "PrefixUnaryExpression" || (node.operator !== "PlusToken" && node.operator !== "MinusToken"))
+          return callerDefect("a signed carrier demand requires its actual checked sign", origin);
+        const literal = checkedResultLiteralOf(node, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
+        if (literal.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, literal.stop, origin, { query: "elaborateBody", key: body.body });
+        const selected = literal.value === null ? undefined : variables[nodePosition(literal.value.id)];
+        const type = deps.typeOf(constraint.right);
+        if (selected?.kind !== "literal-decision" || type.kind !== "open" || type.group !== solution.group || selected.id !== type.variable)
+          return callerDefect("a signed carrier demand requires its actual solved literal operand", origin);
+        continue;
+      }
+      if (node.kind === "PrefixUnaryExpression") return callerDefect("a carrier equality on a sign requires a signed literal demand", origin);
       if (node.kind === "CaseClause" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
@@ -781,8 +797,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
           right = right.expression;
         }
-        const literal = left.kind === "NumericLiteral" && right.kind !== "NumericLiteral" ? left
-          : right.kind === "NumericLiteral" && left.kind !== "NumericLiteral" ? right : null;
+        const leftLiteral = left.kind === "NumericLiteral" || left.kind === "BigIntLiteral";
+        const rightLiteral = right.kind === "NumericLiteral" || right.kind === "BigIntLiteral";
+        const literal = leftLiteral === rightLiteral ? null : leftLiteral ? left : right;
         const selected = literal === null ? undefined : variables[nodePosition(literal.id)];
         const target = deps.typeOf(constraint.right);
         if (literal === null || selected?.kind !== "literal-decision" || target.kind !== "open"
@@ -995,8 +1012,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a no-value default must retain the actual checked body completion", origin);
         continue;
       }
-      if (constraint.rule !== "literal-native-default" || decision.kind !== "default" || constraint.type !== null
-        || decision.type !== finals[constraint.variable] || nodes[position]?.kind !== "NumericLiteral" || variables[position] !== undefined)
+      const node = nodes[position];
+      const checkedDefault = node?.kind === "BigIntLiteral" && node.tsonic.role === "value"
+        && node.tsonic.value.views.read.kind === "available" ? node.tsonic.value.views.read.value : null;
+      if (constraint.rule !== "literal-native-default" || decision.kind !== "default" || constraint.type !== checkedDefault
+        || decision.type !== finals[constraint.variable] || node?.kind !== "NumericLiteral" && checkedDefault === null || variables[position] !== undefined)
         return callerDefect("a literal default must retain the selected type of its actual solved occurrence", origin);
       variables[position] = { kind: "literal-decision", id: constraint.variable, type: decision.type };
     } else if (constraint.kind === "literal") {

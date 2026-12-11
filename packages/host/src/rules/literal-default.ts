@@ -12,7 +12,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
   return {
     finalize: input => {
       const { variable, default: fallback } = input;
-      if (variable.kind !== "literal" || fallback?.rule !== "literal-native-default" || fallback.type !== null
+      if (variable.kind !== "literal" || fallback?.rule !== "literal-native-default"
         || fallback.variable !== variable.id || fallback.occurrence.body !== variable.occurrence.body
         || fallback.occurrence.node !== variable.occurrence.node)
         return callerDefect("a literal default requires its actual checked occurrence and inference variable", null);
@@ -20,13 +20,21 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
         || input.demands.some(demand => demand.contribution.role.kind !== "equality" || demand.contribution.role.direction !== "left-to-right"))
         return notDecidedYet("a literal default with separately supplied bounds", null);
       const authored = variable.value;
-      if (authored.kind !== "number") return notDecidedYet("the native default for a non-number literal", null);
+      if (authored.kind !== "number" && authored.kind !== "bigint" || (authored.kind === "number") !== (fallback.type === null))
+        return callerDefect("a numeric literal default must keep its own source carrier policy", null);
       const required = input.demands[0];
       if (required !== undefined) {
         const category: CategoryEvidence = { kind: "known", category: "number" };
         return { kind: "ok", diagnostics: [], value: { error: null, value: {
           type: required.value.type, component: { kind: "body", value: variable.occurrence }, category,
           numeric: { kind: "literal", producer: variable.occurrence, category, authored }, nominal: null, sum: null, pointer: null,
+        } } };
+      }
+      if (authored.kind === "bigint") {
+        if (fallback.type === null) return callerDefect("a bigint literal default requires its original checked carrier", null);
+        return { kind: "ok", diagnostics: [], value: { error: null, value: {
+          type: fallback.type, component: { kind: "body", value: variable.occurrence }, category: { kind: "known", category: "bigint" },
+          numeric: null, nominal: null, sum: null, pointer: null,
         } } };
       }
       const integral = /^(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)$/u.test(authored.token);
@@ -49,7 +57,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       } } };
     },
     check: (input, work) => {
-      if (input.variable.kind !== "literal" || input.variable.value.kind !== "number" || input.bound.kind !== "demand"
+      if (input.variable.kind !== "literal" || input.variable.value.kind !== "number" && input.variable.value.kind !== "bigint" || input.bound.kind !== "demand"
         || input.bound.contribution.role.kind !== "equality" || input.bound.contribution.role.direction !== "left-to-right")
         return notDecidedYet("a separate bound on a literal with a native default", null);
       const { origin } = input;
@@ -104,7 +112,8 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
       let stopped: TypePublicationStop | null = constraint.sourceView === "optional-present" ? admitTypePublicationStep(work.typeWork) : null;
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
       const offered = readType(deps.types, selected.type);
-      const usePresent = constraint.sourceView === "optional-present" || constraint.sourceView === "scalar-equality" && offered.kind === "optional";
+      const usePresent = constraint.sourceView === "optional-present"
+        || (constraint.sourceView === "scalar-equality" || constraint.sourceView === "signed-operand") && offered.kind === "optional";
       let native: boolean;
       if (usePresent) {
         const domain = optionalValueDomainOf(offered, type =>
@@ -137,8 +146,11 @@ export const defaultScheme: ConstraintScheme<DefaultConstraint> = {
       const variable = variables[constraint.variable];
       if (constraint.type === null || variable?.kind !== "signature" || variable.signature.part.kind !== "return")
         return callerDefect("a no-value default requires its actual signature result variable and checked type", null);
-    } else if (constraint.rule !== "literal-native-default" || constraint.type !== null) {
-      return notDecidedYet("a default other than an unannotated native literal", null);
+    } else {
+      const variable = variables[constraint.variable];
+      if (constraint.rule !== "literal-native-default" || variable?.kind !== "literal"
+        || (variable.value.kind === "number") !== (constraint.type === null))
+        return notDecidedYet("a default other than an unannotated native literal", null);
     }
     return { kind: "ok", diagnostics: [], value: [{
       key: { node: constraint.occurrence, candidate: null, role: { kind: "default" } },

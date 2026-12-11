@@ -4809,7 +4809,7 @@ test("own-storage initialization witnesses report the authored read, not its enc
     ["if (unready) return true; return false;", "boolean", "flag"],
     ["while (unready) { return true; } return false;", "boolean", "flag"],
     ["return ((unready));", "boolean", "flag"],
-    ["return (flag, unready);", "boolean", "flag"],
+    ["return (flag = !flag, unready);", "boolean", "flag"],
     ["return flag ? unready : flag;", "boolean", "flag"],
     ["return flag ? flag : unready;", "boolean", "flag"],
     ["return flag && unready;", "boolean", "flag"],
