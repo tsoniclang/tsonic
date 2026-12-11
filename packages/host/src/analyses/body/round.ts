@@ -973,8 +973,24 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const elements = valueKind(deps, type.element);
       const kindStop = accountFailure(account);
       if (kindStop !== null) return kindStop;
-      if (elements !== "primitive" && !isOriginFreeProduct(elements))
-        return bodyFrontier("A native array with reference elements requires its actual element retention relation.");
+      if (elements !== "primitive" && !isOriginFreeProduct(elements)) {
+        const elementRead = chargeWork(account, 1);
+        if (elementRead !== null) return elementRead;
+        const element = deps.typeOf(type.element);
+        const elementStop = accountFailure(account);
+        if (elementStop !== null) return elementStop;
+        let noElements = false;
+        if (element.kind === "intrinsic" && element.intrinsic === "never") {
+          const count = chargeWork(account, 1);
+          if (count !== null) return count;
+          if (start.fixedCount === 0) {
+            const range = chargeWork(account, 1);
+            if (range !== null) return range;
+            noElements = start.range === null;
+          }
+        }
+        if (!noElements) return bodyFrontier("A native array with reference elements requires its actual element retention relation.");
+      }
       const origins = allocationAt(start.tir);
       if (typeof origins !== "number") return origins;
       arrays.set(block, origins);
