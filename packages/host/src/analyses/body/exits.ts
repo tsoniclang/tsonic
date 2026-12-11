@@ -63,6 +63,18 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const row of applied.retention) {
     const read = chargeWork(deps.account, 3);
     if (read !== null) return read;
+    if (operation.callee.kind === "body" && operation.callee.completion === "join" && row.into.kind === "suspension") {
+      if (row.value.kind === "callee") continue;
+      const value = row.value.value;
+      if (value.owner.kind !== "body" || value.owner.execution !== input.execution)
+        return bodyFrontier("A joined suspension retains its actual caller value.");
+      const paid = chargeResultEntries(deps.account, 3);
+      if (paid !== null) return paid;
+      const target: EscapeTarget = { kind: "suspension", at: { kind: "node", node: { kind: "body", value: operation.tir } } };
+      const retained = retainValue(deps, input.execution, operation, point, target, value.origins, arena, retention, copiedEntries);
+      if (retained !== null) return retained;
+      continue;
+    }
     if (row.into.kind === "external") {
       if (row.value.kind === "callee") {
         const qualify = chargeWork(deps.account, 6);

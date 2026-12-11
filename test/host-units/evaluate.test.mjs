@@ -2534,7 +2534,7 @@ function internalCall(caller, child, captures = []) {
   const site = block.terminator;
   const body = { ...caller.body, locals: [{ id: 0, role: { kind: "temporary" }, mode: "local", storage: caller.body.result, source: null, origin: site.origin }],
     places: [{ id: 0, base: { kind: "local", local: 0 }, storage: caller.body.result, origin: site.origin }],
-    blocks: [{ ...block, terminator: { ...site, kind: "call", callee: { kind: "body", instance: child.entry, captures }, receiver: null,
+    blocks: [{ ...block, terminator: { ...site, kind: "call", callee: { kind: "body", instance: child.entry, captures, completion: "immediate" }, receiver: null,
       arguments: [], destination: 0, next: 1, unwind: { kind: "escape" }, step: null } },
     { ...block, id: 1, statements: [], terminator: { ...site, kind: "return", value: { kind: "place", place: 0 } } }] };
   const parsed = structuredClone(body);
@@ -3087,6 +3087,41 @@ test("remaining selected execution frontiers are invariants, never substituted n
   }
 });
 
+test("a selected initializer join is a real constant-evaluation frontier", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es5", `
+    async function read(): Promise<boolean> { return true; }
+    export async function run(): Promise<boolean> {
+      const result = await read();
+      return result;
+    }
+    export function immediate(): boolean {
+      const result = !false;
+      return result;
+    }
+  `, ["run", "immediate"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { index, modules } = result.value;
+  const bodies = modules.find(module => module.module === input.snapshot.entryPoint).bodies;
+  const readBody = name => bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(`;${name}]`));
+  const evaluate = body => product.evaluate({ types: index.types,
+    typeOf: id => index.types.terms[id], signatureOf: id => index.types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits }, body.instance, body.mir, [], "compile-time",
+  { query: "constValue", key: [body.instance.body, "compile-time"] });
+  const joined = readBody("run");
+  const call = joined.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.equal(call.callee.completion, "join");
+  same(evaluate(joined).value.value, { kind: "not-constant", at: call.tir, reason: "suspension" },
+    "the selected call suspends before opening an initializer dependency");
+  const immediate = readBody("immediate");
+  assert.equal(immediate.mir.blocks.find(row => row.terminator.kind === "call").terminator.callee.completion, "immediate");
+  assert.equal(evaluate(immediate).kind, "paused");
+});
+
 test("callee entries distinguish full and omitted fixed arguments and refuse incomplete incoming associations", () => {
   const caller = fixture("evaluate-entry-caller");
   const child = fixture("evaluate-entry-child");
@@ -3150,7 +3185,8 @@ test("bodyless, deferred and indirect calls keep genuine distinct boundaries and
   const externalPlace = { ...bridge.body.places[0], base: { kind: "static" } };
   for (const part of ["argument", "capture", "destination"]) {
     const call = part === "argument" ? { ...site, arguments: [{ kind: "place", passing: "byref-readwrite", place: 0 }] }
-      : part === "capture" ? { ...site, callee: { kind: "body", instance: child.entry, captures: [{ local: { body: caller.entry.body, local: 0 }, place: 0, capture: "captured-location" }] } } : site;
+      : part === "capture" ? { ...site, callee: { kind: "body", instance: child.entry, completion: "immediate",
+        captures: [{ local: { body: caller.entry.body, local: 0 }, place: 0, capture: "captured-location" }] } } : site;
     const body = { ...bridge.body, places: [externalPlace], blocks: [{ ...bridge.body.blocks[0], terminator: call }, bridge.body.blocks[1]] };
     const result = product.evaluate(bridge.deps, bridge.entry, body, [], "compile-time", bridge.unit);
     assert.equal(result.value.value.reason, "external-storage", `${part} cannot acquire storage outside this run`);

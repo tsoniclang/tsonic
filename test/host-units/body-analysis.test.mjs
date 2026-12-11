@@ -632,7 +632,8 @@ function defaultProgram() {
     kind: "selected", operation: { kind: "conversion", from: TRUE_LITERAL, to: T.bool, embedding },
     operands: [TRUE_LITERAL], result: T.bool, execution: { kind: "pure" } } } };
   header.initializer = child.tir.root;
-  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [] }];
+  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [],
+    asynchronous: child.tir.asynchronous }];
   program.bodyOf = instance => sameInstance(instance, internal[0].instance) ? child.tir : null;
   return { program, child, internal };
 }
@@ -692,7 +693,7 @@ function locationDefaultProgram(name, { incoming = false, count = 1, receiver = 
   program.bodyOf = bodyOf;
   for (const child of children) child.bodyOf = bodyOf;
   return { program, child: children[0], children, owner, internal: children.map(child => ({ instance: { body: child.tir.body, bindings: child.tir.bindings },
-    captures: child.tir.captures, signature: child.tir.signature })) };
+    captures: child.tir.captures, signature: child.tir.signature, asynchronous: child.tir.asynchronous })) };
 }
 
 test("an errored placed call does not invent effects for a later actual captured read", () => {
@@ -1044,7 +1045,7 @@ function localCaptureProgram(name, initialized, lexical = false, count = 1) {
   program.bodyOf = bodyOf;
   for (const child of children) child.bodyOf = bodyOf;
   const caller = fixture(program, children.map(child => ({ instance: { body: child.tir.body, bindings: child.tir.bindings },
-    signature: child.tir.signature, captures: child.tir.captures })));
+    signature: child.tir.signature, captures: child.tir.captures, asynchronous: child.tir.asynchronous })));
   const initializers = children.map(child => fixture(child));
   for (const initializer of initializers) {
     initializer.related = [caller];
@@ -1468,7 +1469,8 @@ test("the sole native absence survives a genuine separately executing null defau
   child.tir.root = seal(childName, literal, "default-argument", program.nodeCount).root;
   child.tir.root.parent = program.tir.params[0].id;
   program.tir.params[0].initializer = child.tir.root;
-  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [] }];
+  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [],
+    asynchronous: child.tir.asynchronous }];
   program.bodyOf = instance => sameInstance(instance, internal[0].instance) ? child.tir : null;
   const initializer = fixture(child);
   const childPair = checkedSummary(initializer, analyzeBodyRound(initializer.deps, initializer.input));
@@ -1562,7 +1564,8 @@ test("a literal-typed initialized local and its pure return conversion retain bo
   expression.tsonic.conversion = { kind: "convert", role: "return", operation: { permissionScope: null, decision: {
     kind: "selected", operation: { kind: "conversion", from: TRUE_LITERAL, to: T.bool, embedding },
     operands: [TRUE_LITERAL], result: T.bool, execution: { kind: "pure" } } } };
-  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [] }];
+  const internal = [{ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature, captures: [],
+    asynchronous: child.tir.asynchronous }];
   program.bodyOf = instance => sameInstance(instance, internal[0].instance) ? child.tir : null;
   const initializer = fixture(child);
   const childPair = checkedSummary(initializer, analyzeBodyRound(initializer.deps, initializer.input));
@@ -3040,7 +3043,8 @@ function referenceWriteProgram(name, incoming = false) {
   const bodyOf = instance => bodies.find(tir => sameInstance(instance, { body: tir.body, bindings: tir.bindings })) ?? null;
   program.bodyOf = childProgram.bodyOf = bodyOf;
   const child = fixture(childProgram);
-  const internal = [{ instance: { body: childBody, bindings: childProgram.tir.bindings }, captures, signature: childProgram.tir.signature }];
+  const internal = [{ instance: { body: childBody, bindings: childProgram.tir.bindings }, captures, signature: childProgram.tir.signature,
+    asynchronous: childProgram.tir.asynchronous }];
   const provided = fixture(program, internal, incoming ? 1 : 3);
   child.related = [provided, ...(owner === null ? [] : [owner])];
   const selected = checkedSummary(child, analyzeBodyRound(child.deps, child.input));
@@ -3187,7 +3191,7 @@ test("two real placed reference writes union may history while the last normal c
   program.bodyOf = bodyOf;
   for (const child of children) child.bodyOf = bodyOf;
   const internal = children.map(child => ({ instance: { body: child.tir.body, bindings: child.tir.bindings }, signature: child.tir.signature,
-    captures: child.tir.captures }));
+    captures: child.tir.captures, asynchronous: child.tir.asynchronous }));
   const current = fixture(program, internal, 3);
   const ready = children.map(child => fixture(child));
   const summaries = ready.map(child => {
@@ -4264,7 +4268,7 @@ test("complete retained targets and positions are paid, distinct, canonically or
     }
     assert.equal(complete, true);
   }
-  const call = { ...write.statement, kind: "call", callee: { kind: "body", captures: [{ place: 0 }] } };
+  const call = { ...write.statement, kind: "call", callee: { kind: "body", captures: [{ place: 0 }], completion: "immediate" } };
   const invalid = { into: { kind: "capture", index: 0, path: null }, value: { kind: "caller", value: { origins: source } } };
   const invoke = (operation, row, captured = new Map()) => retainCallCaptures({ ...child.deps, account: createAccount(limits) }, child.input,
     operation, write.point, { retention: [row] }, captured, selected.arena, [], null);
@@ -4596,7 +4600,7 @@ test("an applied child read retains the whole genuine sibling point state in the
   program.bodyOf = bodyOf;
   childProgram.bodyOf = bodyOf;
   const caller = fixture(program, [{ instance: { body: childBody, bindings: childProgram.tir.bindings },
-    signature: childProgram.tir.signature, captures: childCaptures }], 0);
+    signature: childProgram.tir.signature, captures: childCaptures, asynchronous: childProgram.tir.asynchronous }], 0);
   const child = fixture(childProgram);
   child.related = [caller, fixture(owner)];
   const summary = checkedSummary(child, analyzeBodyRound(child.deps, child.input));
@@ -5558,7 +5562,7 @@ test("real many-slot joins and immediate callee exit contents use one linear pai
     const bodies = [program.tir, childProgram.tir];
     program.bodyOf = childProgram.bodyOf = instance => bodies.find(tir => sameInstance(instance, { body: tir.body, bindings: tir.bindings })) ?? null;
     const current = fixture(program, [{ instance: { body: childBody, bindings: childProgram.tir.bindings },
-      captures, signature: childProgram.tir.signature }], count);
+      captures, signature: childProgram.tir.signature, asynchronous: childProgram.tir.asynchronous }], count);
     const child = fixture(childProgram);
     child.related = [current];
     const summary = checkedSummary(child, analyzeBodyRound(child.deps, child.input));
@@ -5903,7 +5907,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
     operand => operandOrigins(current.input, [], state, operand, null, null, null, null), state, [], [], null, null, null,
     () => assert.fail("The selected reference formal has no projected producer."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false);
-  assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [] } }),
+  assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [], completion: "immediate" } }),
     /A selected callee entry value requires its actual argument or capture transport/u);
   assert.throws(() => invoke({ ...operation, arguments: [{ kind: "place", place: 0 }] }), /actual operand/);
   assert.throws(() => invoke(operation, { ...summary, arena: { ...summary.arena,

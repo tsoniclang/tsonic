@@ -54,8 +54,9 @@ export function wt4() {
 
   // The ready data Pipeline supplies for the initializer executions f places (section 7 part 1).
   const internal = [
-    { instance: { body: X_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_X_DEFAULT },
-    { instance: { body: Y_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [{ local: { body: bodyId("f"), local: 0 }, capture: "captured-location" }], signature: SIG_Y_DEFAULT },
+    { instance: { body: X_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_X_DEFAULT, asynchronous: false },
+    { instance: { body: Y_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [{ local: { body: bodyId("f"), local: 0 }, capture: "captured-location" }],
+      signature: SIG_Y_DEFAULT, asynchronous: false },
   ];
 
   return { f, xDefault, yDefault, internal, X_DEFAULT, Y_DEFAULT };

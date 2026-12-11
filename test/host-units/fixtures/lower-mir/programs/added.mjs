@@ -32,7 +32,7 @@ export function scaled() {
     locals: [["a", "parameter", T.int32], ["b", "parameter", T.int32]],
     params: [[0, "required", T.int32], [1, "default", T.int32, B_DEFAULT]], nestedBodies: [B_DEFAULT],
     root: b.block(b.returns({ $: "a+b", ...b.arithmetic(b.id("a", 0, T.int32), "PlusToken", b.id("b", 1, T.int32), T.int32, ADD) })) });
-  const internal = [{ instance: { body: B_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_B_DEFAULT }];
+  const internal = [{ instance: { body: B_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_B_DEFAULT, asynchronous: false }];
   const childBuilder = builders("scaled.b", "default");
   const syntax = childBuilder.num("2", T.int32);
   const child = typedBody("scaled.b", { role: "default", signature: SIG_B_DEFAULT, completion: T.int32, root: syntax });

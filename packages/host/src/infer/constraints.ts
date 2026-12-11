@@ -1974,7 +1974,7 @@ function directYield(walk: Walk, node: Extract<HirNode, { readonly kind: "YieldE
   if (node.asteriskToken !== null) return notInferredYet(PORT, "the selected execution of a delegated iterator", node.origin);
   const source = walk.draft.body.suspension;
   const protocol = node.tsonic.protocol;
-  if (source === null || source.kind === "async" || protocol.kind !== "available" || protocol.value.kind !== "yield")
+  if (source === null || source.kind === "async" || source.kind === "placed-async" || protocol.kind !== "available" || protocol.value.kind !== "yield")
     return notInferredYet(PORT, "the owning generator and direct yield protocol", node.origin);
   const { yielded, sent, completion } = source;
   if (yielded.kind !== "available" || sent.kind !== "available" || completion.kind !== "available")
@@ -2003,7 +2003,7 @@ function directYield(walk: Walk, node: Extract<HirNode, { readonly kind: "YieldE
 function suspendedReturn(walk: Walk): HirExecutionChannel | Refusal | null {
   const body = walk.draft.body;
   const suspension = body.suspension;
-  if (suspension === null) return null;
+  if (suspension === null || suspension.kind === "placed-async") return null;
   const { deps, group } = walk.generation;
   const stop = admitTypePublicationStep(deps.typeWork, 6);
   if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, body.root.origin, { query: "constraintsOf", key: group.id });

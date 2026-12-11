@@ -42,9 +42,10 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
       return visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
     }
     case "check": case "call": case "invoke": case "interpolate": case "allocate-reference": {
-      const stop = projection.admit("normal");
+      const kind = terminator.kind === "call" && terminator.callee.kind === "body" && terminator.callee.completion === "join" ? "resume" : "normal";
+      const stop = projection.admit(kind);
       if (stop !== null) return stop;
-      return visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator)
+      return visitAdmittedEdge(projection, kind, terminator.next, terminator.kind === "check" ? null : terminator)
         ?? visitUnwindEdge(terminator.unwind, projection);
     }
     case "absence-test": case "indexed-test": {

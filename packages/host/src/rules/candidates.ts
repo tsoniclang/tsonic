@@ -513,6 +513,7 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
     if (checked === null || checked.body !== body || checked.owner !== candidate.api.declaration)
       return callerDefect("a selected execution requires its own Checked callable body", origin);
     const header = checked.suspension;
+    if (header?.kind === "placed-async") return callerDefect("a selected source call cannot activate a placed initializer", origin);
     if (header !== null) {
       const channels = checkedExecutionChannelsOf(header, original.id, signature, viewTypes(deps.types),
         (count, records) => admitTypePublicationStep(work.typeWork, count, records));

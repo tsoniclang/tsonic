@@ -140,6 +140,44 @@ test("native await retains the selected route of a scalar, a promise parameter a
   }
 });
 
+test("a joined lexical initializer retains the actual caller survivor and writes only on resumption", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export async function observe(pending: Promise<boolean>, held: string): Promise<string> {
+      let cell = false;
+      const saved = (cell = await pending);
+      return cell && saved ? held : "";
+    }
+    export function immediate(flag: boolean): boolean { const saved = !flag; return saved; }
+  `, true, ["observe", "immediate"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const bodies = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies;
+  const selected = name => bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+  const owner = selected("observe");
+  const call = owner.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"
+    && block.terminator.callee.completion === "join");
+  assert.ok(call);
+  const join = call.terminator;
+  const child = bodies.find(row => row.kind === "selected" && row.instance.body === join.callee.instance.body);
+  const ownerSummary = bodySummaries(summaries, owner.instance)[0];
+  assert.equal(ownerSummary.suspends, true);
+  assert.equal(ownerSummary.unwinds, true);
+  assert.equal(child.tir.completion, owner.mir.places[join.destination].storage);
+  assert.equal(child.mir.blocks.filter(block => block.terminator.kind === "await").length, 1);
+  const edges = (await suspensionEdges(owner.mir, ownerSummary.key.execution, input.limits.dataflow))
+    .filter(edge => edge.block === call.id);
+  const [edge] = edges;
+  assert.equal(edges.length, 1);
+  assert.deepEqual([edge.role, edge.target, edge.destination], ["resume", join.next, join.destination]);
+  const held = owner.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 1);
+  assert.deepEqual(activeSuspensionRoles(owner.mir, edges, held.id), ["resume"]);
+  const sync = selected("immediate");
+  const original = sync.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body");
+  assert.equal(original.terminator.callee.completion, "immediate");
+  assert.deepEqual(await suspensionEdges(sync.mir, bodySummaries(summaries, sync.instance)[0].key.execution, input.limits.dataflow), []);
+});
+
 for (const activation of ["at-creation", "when-first-driven"]) test(`a selected async call retains its own execution channels and ${activation} policy`, async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
@@ -4744,7 +4782,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     const actualChildren = body.nestedBodies.map(nested => {
       const child = selectedBodies.get(nested);
       assert.equal(child !== undefined, true, "the selected child was genuinely elaborated and verified");
-      return { instance: { body: child.body, bindings: child.bindings }, captures: child.captures, signature: child.signature };
+      return { instance: { body: child.body, bindings: child.bindings }, captures: child.captures, signature: child.signature, asynchronous: child.asynchronous };
     });
     const unit = { request: { query: "mirBody", key: [body.body, types.artifactBindingsData(body.bindings)] }, position: { kind: "result" } };
     const result = wiring.lowerMir.lowerToMir(lower.lowerMirDeps(run, unit), body, actualChildren, [body.params.length]);
@@ -4756,7 +4794,8 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
   const moduleMir = loweredBodies.get(moduleSource.body);
   const initializerCalls = moduleMir.blocks.filter(block => block.terminator.kind === "call");
   assert.equal(initializerCalls.length, 1, "the initializer remains one separate executed body");
-  assert.deepEqual(initializerCalls[0].terminator.callee, { kind: "body", instance: { body: selected.value.body, bindings }, captures: selected.value.captures });
+  assert.deepEqual(initializerCalls[0].terminator.callee, { kind: "body", instance: { body: selected.value.body, bindings },
+    captures: selected.value.captures, completion: "immediate" });
   assert.equal(moduleMir.places.some(place => place.base.kind === "static" && place.base.definition === initializer.owner), true,
     "module storage belongs to the actual variable definition, not a fabricated local");
 });

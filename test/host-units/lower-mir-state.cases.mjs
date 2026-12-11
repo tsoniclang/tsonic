@@ -131,7 +131,7 @@ test("an initializer stops before call handoff when saving an actual pending exp
     state.enterBlock(graph, state.newBlock(graph, site));
     const lowering = { body: { body: BODY, locals: [{ id: 0, role: "parameter", storage: 0 }, { id: 1, role: "binding", storage: 0 }] },
       state: graph, localOf: new Map([[0, source]]), scope: { kind: "block", parent: null, locals: [] },
-      internal: [{ instance: { body: initializer, bindings: { kind: "parametric" } }, signature: 0, captures: [] }],
+      internal: [{ instance: { body: initializer, bindings: { kind: "parametric" } }, signature: 0, captures: [], asynchronous: false }],
       internalOf: null, signatureOf: () => ({ receiver: null, parameters: [], result: 0 }),
       operands: [], reads: new Map(), staticReads: new Set(), preservedLocals: new Set([source]), exposed: new Set() };
     pushOperand(lowering, { kind: "local-read", operand: { kind: "place", place }, root: place, local: source, pendingRead: true, storage: 0, site });

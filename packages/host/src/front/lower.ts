@@ -416,6 +416,8 @@ interface NodeBodies {
   /** The bodies each body directly encloses, in preorder of their roots. */
   readonly children: ReadonlyMap<BodyId, readonly BodyId[]>;
   readonly locals: ReadonlyMap<NodeId, LocalRef>;
+  readonly moduleSuspends: boolean;
+  readonly suspendingInitializers: ReadonlySet<BodyId> | null;
   readonly variables: readonly { readonly node: Hir.VariableDeclaration<Syntax> | Hir.BindingElement<Syntax>; readonly mutable: boolean; readonly local: LocalRef;
     readonly role: "binding" | "catch" | "iteration" }[];
   readonly assignmentTargets: ReadonlyMap<NodeId, "write" | "read-write">;
@@ -439,6 +441,8 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const layoutOperands = layout?.operands ?? null;
   const layoutRoots: NodeBodies["layoutRoots"][number][] = [];
   let lexicalScopes: Map<NodeId, BindingScope> | null = null;
+  let moduleSuspends = false;
+  let suspendingInitializers: Set<BodyId> | null = null;
   interface LabelBinding {
     readonly declaration: Hir.LabeledStatement<Syntax>;
     readonly target: NodeRef;
@@ -523,6 +527,21 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       }
     }
     const scope = childSourceBody(frame.context, child, layoutOperands);
+    if (child.kind === "AwaitExpression") {
+      let execution = scope.body;
+      while (execution !== moduleBody && execution !== scope.callableBody && !suspendingInitializers?.has(execution)) {
+        const read = admitTypePublicationStep(deps.typeWork, 1 + execution.length);
+        if (read !== null) return read;
+        const path = decodeBodyId(execution);
+        const parent = captureParent.get(execution);
+        if (path.kind !== "decoded" || path.value.role !== "initializer" || parent === undefined) break;
+        const retained = admitTypePublicationStep(deps.typeWork, 1, suspendingInitializers === null ? 2 : 1);
+        if (retained !== null) return retained;
+        (suspendingInitializers ??= new Set()).add(execution);
+        execution = parent;
+      }
+      moduleSuspends ||= execution === moduleBody;
+    }
     if (layoutOperands?.has(child.id)) {
       const path = decodeBodyId(scope.body);
       if (path.kind !== "decoded" || path.value.role !== "layout-operand")
@@ -579,7 +598,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   }
   if (lexicalRoots !== null && lexicalRoots.size !== lexicalScopes?.size)
     return throwInvariant(invariant("Every lexical call scope must name its actual authored node."));
-  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, receiverArrows, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
+  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, receiverArrows, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots, moduleSuspends, suspendingInitializers };
 }
 
 function headerOf<P extends Hir.Phase>(node: Hir.NodeHeader): Hir.NodeHeader & Record<never, P> {
@@ -2847,6 +2866,9 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     return throwInvariant(invariant("Every captured member use must project to its actual selected syntax."));
   if (lowering.storage.size !== 0)
     throw new TypeError("front: every captured storage row must project to its actual executing expression");
+  const suspensionWork = structure.moduleSuspends || structure.suspendingInitializers !== null ? admitTypePublicationStep(lowering.typeWork, 1, 1) : null;
+  if (suspensionWork !== null) return publicationRefusal(raw, suspensionWork);
+  const suspension: Hir.HirExecutionSuspension | null = structure.moduleSuspends || structure.suspendingInitializers !== null ? { kind: "placed-async" } : null;
   const tree: Hir.SourceFile<Checked> = { ...headerOf(raw.tree), kind: "SourceFile",
     statements: { loc: raw.tree.statements.loc, nodes: raw.tree.statements.nodes.map(child => statement(lowering, child)) },
     endOfFileToken: token(raw.tree.endOfFileToken), languageVariant: raw.tree.languageVariant, scriptKind: raw.tree.scriptKind,
@@ -2854,10 +2876,12 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     tsonic: { core: coreOf(lowering, raw.tree.id), parent: null, attributes: [], memory: memoryOf(lowering, raw.tree.id), definition: moduleDefinition, body: moduleBody } };
   // Each body's captures, and its nested bodies: the bodies it directly encloses, in preorder, as the body walk recorded them.
   const actualBodies: Hir.HirBody[] = [{ body: moduleBody, owner: moduleDefinition, params: [], locals: variableLocals.get(moduleBody) ?? [], root: tree, captures: [], scopes: [],
-    reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
+    reachesEnd: null, suspension: structure.moduleSuspends ? suspension : null,
+    candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
     .map(body => {
       const diagnostics = writeDiagnostics?.get(body.root.id);
-      return { ...body, captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [],
+      return { ...body, suspension: structure.suspendingInitializers?.has(body.body) ? suspension : body.suspension,
+        captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [],
         ...(diagnostics === undefined ? {} : { initializerDiagnostics: diagnostics }) };
     });
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));

@@ -6,7 +6,7 @@ import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, Na
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassQualifier, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
-import type { HirSuspension } from "../ir-hir/contract.js";
+import type { HirExecutionSuspension } from "../ir-hir/contract.js";
 import type { HirIteratorRead } from "../ir-hir/contract.js";
 
 export type InferredPart =
@@ -1025,7 +1025,7 @@ export type ReadNativeArgumentStorage = (occurrence: NodeRef) => "mutable" | "re
 export type CheckedExecutionBodyOf = (body: BodyId) => {
   readonly body: BodyId;
   readonly owner: DefId;
-  readonly suspension: HirSuspension | null;
+  readonly suspension: HirExecutionSuspension | null;
 } | null;
 
 export interface CandidateSource {

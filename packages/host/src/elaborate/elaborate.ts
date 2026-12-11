@@ -3143,7 +3143,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
       ...(classReceiver === undefined ? {} : { classReceiver }),
       params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
-      asynchronous: body.suspension?.kind === "async" || body.suspension?.kind === "async-generator",
+      asynchronous: body.suspension !== null && body.suspension.kind !== "generator",
       reachesEnd: body.reachesEnd, generator: body.suspension?.kind === "generator" || body.suspension?.kind === "async-generator" } };
   }
 }

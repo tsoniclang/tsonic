@@ -143,7 +143,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       const growth = chargeResultEntries(account, 3);
       if (growth !== null) return growth;
       included.add(child);
-      internal.push({ instance, signature: selected.signature, captures: selected.captures,
+      internal.push({ instance, signature: selected.signature, captures: selected.captures, asynchronous: selected.asynchronous,
         ...(selected.classReceiver === undefined ? {} : { classReceiver: selected.classReceiver }) });
       return null;
     };

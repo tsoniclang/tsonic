@@ -79,9 +79,10 @@ export function enterHeldComputations(deps: BodyRoundDeps, arena: RelationalAren
 }
 
 type Event = Extract<MirTerminator, { readonly kind: "await" | "yield" | "delegate" }>;
+type JoinedCall = Extract<MirTerminator, { readonly kind: "call" }>;
 type Channel = Extract<Producer, { readonly kind: "suspension-input" }>["channel"];
 export interface ReachedSuspension {
-  readonly term: Event;
+  readonly term: Event | JoinedCall;
   readonly first: number;
   end: number;
   readonly resume: OriginsId | null;
@@ -111,6 +112,12 @@ export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, e
     const read = chargeWork(account, 3);
     if (read !== null) return read;
     const term = input.mir.blocks[block]?.terminator;
+    if (term?.kind === "call" && term.callee.kind === "body" && term.callee.completion === "join") {
+      const retain = chargeWork(account, 1) ?? chargeResultEntries(account, sites === null ? 3 : 2);
+      if (retain !== null) return retain;
+      (sites ??= new Map()).set(block, { term, first: index, end: index + 1, resume: null, returned: null, thrown: null });
+      continue;
+    }
     if (term?.kind !== "await" && term?.kind !== "yield" && term?.kind !== "delegate")
       return bodyFrontier("A reached suspension must retain its original MIR terminator.");
     const incoming = (place: PlaceId, channel: Channel): OriginsId | DataflowStop => {

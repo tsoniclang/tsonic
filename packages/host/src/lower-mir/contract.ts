@@ -31,6 +31,7 @@ export interface InternalBodyInput {
   readonly instance: BodyInstance;
   readonly captures: readonly BodyCaptureRow[];
   readonly signature: SigId;
+  readonly asynchronous: boolean;
   readonly classReceiver?: TirClassReceiver;
 }
 

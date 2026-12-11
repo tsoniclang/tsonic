@@ -67,7 +67,8 @@ function callableResult<State>(deps: ElaborateDeps<State>, node: FunctionDeclara
   const source = deps.bodyOf(body.body);
   if (source === null || source.body !== body.body || source.owner !== body.owner || source.root !== node.body) return invalid();
   const suspension = source.suspension;
-  if (suspension === null || (suspension.kind !== "async") !== body.generator || (suspension.kind !== "generator") !== body.asynchronous)
+  if (suspension === null || suspension.kind === "placed-async"
+    || (suspension.kind !== "async") !== body.generator || (suspension.kind !== "generator") !== body.asynchronous)
     return invalid();
   const completion = suspension.completion;
   if (completion.kind !== "available" || completion.value.type !== body.completion) return invalid();

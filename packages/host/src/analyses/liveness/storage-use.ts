@@ -78,8 +78,9 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
     const read = chargeWork(account, 1);
     if (read !== null) return refusalOf(execution, read);
     const block = required(body.blocks[position], "a lowered block is missing");
-    const kind = block.terminator.kind;
-    if (kind !== "await" && kind !== "yield" && kind !== "delegate") continue;
+    const terminal = block.terminator;
+    if (terminal.kind !== "await" && terminal.kind !== "yield" && terminal.kind !== "delegate"
+      && !(terminal.kind === "call" && terminal.callee.kind === "body" && terminal.callee.completion === "join")) continue;
     const keep = chargeResultEntries(account, suspensions === null ? 2 : 1);
     if (keep !== null) return refusalOf(execution, keep);
     (suspensions ??= []).push(block);

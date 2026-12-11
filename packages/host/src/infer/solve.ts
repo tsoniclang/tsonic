@@ -117,7 +117,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
       if (admitted !== null) return refusal(admitted, body);
       const source = row.source;
       const suspension = source.suspension;
-      if (source.body !== body || signature.declaration !== source.owner || suspension === null || signature.kind !== "call")
+      if (source.body !== body || signature.declaration !== source.owner || suspension === null || suspension.kind === "placed-async" || signature.kind !== "call")
         return callerDefect(RESUME, "a suspended placement must retain its own parametric callable");
       const projected = checkedExecutionChannelsOf(suspension, row.original, signature, viewTypes(deps.types),
         (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
@@ -862,7 +862,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     }
     const body = deps.hirBody(reference);
     const owner = deps.itemOf(body.owner);
-    if (body.suspension !== null) {
+    if (body.suspension !== null && body.suspension.kind !== "placed-async") {
       const retain = admitTypePublicationStep(deps.typeWork, 5 + reference.length, suspended === null ? 2 : 1);
       if (retain !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, retain, body.root.origin, unit).diagnostics);
       const callable = checkedCallableBodyOf(owner, body);

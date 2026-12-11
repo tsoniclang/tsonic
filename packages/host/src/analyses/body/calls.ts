@@ -606,7 +606,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (least) return { kind: "complete", value: selected };
   if (callee.kind !== "indirect" && operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)
     return frontier(operation, "A placed initializer retains its actual selected destination storage and result type.");
-  if (selected.suspends)
+  if (selected.suspends && !(callee.kind === "body" && callee.completion === "join"))
     return frontier(operation, "BodyAnalysis requires the actual suspension transport of this selected callee.");
   if (selected.unwinds && operation.unwind.kind !== "escape" && operation.unwind.kind !== "handler" && operation.unwind.kind !== "carry")
     return frontier(operation, "BodyAnalysis requires the actual selected callee failure continuation and its handled state transport.");
@@ -670,11 +670,21 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const relayed = value.callbacks.length === 0 ? null : callbackOutcomes(deps, value);
   if (relayed !== null && relayed.kind !== "complete") return relayed;
   const outcomes = relayed?.value;
+  const joined = operation.callee.kind === "body" && operation.callee.completion === "join";
+  const transportsJoinedValue = (value: AppliedSummary["result"]["callee"][number]): boolean | DataflowStop => {
+    if (!joined) return false;
+    const read = chargeWork(deps.account, 3);
+    if (read !== null) return read;
+    const source = value.producer;
+    const bound = summary.arena.boundProducers[source.producer];
+    return value.at === at && value.context === context && source.owner.kind === "summary" && source.owner.key === summary.key
+      && bound?.id === source.producer && calleeValueRole(summary, summary.arena.producers[bound.producer]) === "value";
+  };
   const checkCompletion = (exit: "return" | "unwind", proof: CreatedCompletionSource<"return" | "unwind"> | null,
     origins: AppliedSummary["result"]): DataflowStop | null => {
     if (origins.callee.length === 0) return null;
     const handles = exit === "return" ? received : null;
-    if (proof === null && handles === null && outcomes === undefined) {
+    if (!joined && proof === null && handles === null && outcomes === undefined) {
       const selected = immutable(operation, point, summary, exit);
       if (selected.kind !== "complete") return selected;
       if (selected.value === null)
@@ -682,6 +692,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       proof = selected.value;
     }
     for (const created of origins.callee) {
+      const transported = transportsJoinedValue(created);
+      if (typeof transported !== "boolean") return transported;
+      if (transported) continue;
       if (outcomes !== undefined) {
         const read = chargeWork(deps.account, 1);
         if (read !== null) return read;
@@ -766,6 +779,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
     const target = retained.into;
+    if (joined && target.kind === "suspension") continue;
     if ((target.kind === "receiver" || target.kind === "parameter" || target.kind === "capture") && target.path !== null) {
       const paid = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
       if (paid !== null) return paid;
@@ -808,6 +822,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       continue;
     }
     if (retained.value.kind === "callee" && (retained.into.kind === "return" || retained.into.kind === "throw")) {
+      const transported = transportsJoinedValue(retained.value.value);
+      if (typeof transported !== "boolean") return transported;
+      if (transported) continue;
       if (outcomes?.values.has(retained.value.value)) continue;
       const exit = retained.into.kind === "return" ? "return" : "unwind";
       if (exit === "return" && operation.destination === null) continue;

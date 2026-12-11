@@ -2769,7 +2769,7 @@ test("actual selected parameter headers place a separate default execution only 
     child.tir.root = seal(parameterName, syntax, "default", program.nodeCount).root;
     child.tir.root.parent = header.id;
     header.initializer = { kind: "ready-default", root: child.tir.root };
-    const input = { instance: { body: initializer, bindings: SELECTED_BINDINGS }, captures: [], signature: child.tir.signature };
+    const input = { instance: { body: initializer, bindings: SELECTED_BINDINGS }, captures: [], signature: child.tir.signature, asynchronous: child.tir.asynchronous };
     program.bodyOf = instance => instanceKey(instance) === instanceKey(input.instance) ? child.tir : null;
     lower(child);
     const mir = lower(program, [input]);
@@ -2826,7 +2826,7 @@ test("ordered default entries execute real child MIR and capture the actual earl
     return child;
   });
   const inputs = children.map(child => ({ instance: { body: child.tir.body, bindings },
-    captures: child.tir.captures, signature: child.tir.signature }));
+    captures: child.tir.captures, signature: child.tir.signature, asynchronous: child.tir.asynchronous }));
   const sources = new Map(children.map(child => [instanceKey({ body: child.tir.body, bindings }), child.tir]));
   program.bodyOf = instance => sources.get(instanceKey(instance)) ?? null;
   const graphs = new Map(children.map(child => [instanceKey({ body: child.tir.body, bindings }), lower(child)]));
@@ -2891,7 +2891,7 @@ async function lowerAuthoredEntries(fixture, input) {
       const selected = { body: header.tsonic.initializer, bindings: body.bindings };
       const child = run.bodyOf(selected);
       assert.equal(child !== null && child.root === header.initializer.root, true, name);
-      return [{ instance: selected, captures: child.captures, signature: child.signature }];
+      return [{ instance: selected, captures: child.captures, signature: child.signature, asynchronous: child.asynchronous }];
     });
     const unit = { request: { query: "mirBody", key: identity }, position: { kind: "result" } };
     const deps = lowerMirDeps(run, unit);
@@ -3441,7 +3441,7 @@ function initializedBinding(name, keyword = "let", mode = "captured-value", oute
     params: outer ? [] : [[0, "required", T.int32]], captures: outer ? [capture] : [], nestedBodies: [initializer],
     root: rootOf === null ? b.block(...statements, b.returns(b.id("slot", 1, T.int32))) : rootOf(b, statements) });
   program.tir.locals[1].declaration = { kind: "body", value: program.nodeRef("declaration") };
-  const input = { instance: { body: initializer, bindings: SELECTED_BINDINGS }, captures: [capture], signature: child.tir.signature };
+  const input = { instance: { body: initializer, bindings: SELECTED_BINDINGS }, captures: [capture], signature: child.tir.signature, asynchronous: child.tir.asynchronous };
   program.bodyOf = instance => instanceKey(instance) === instanceKey(input.instance) ? child.tir : null;
   return { program, input, child };
 }
@@ -3472,7 +3472,8 @@ function initializedModule(name, count = 2) {
   const statements = program.tir.root.statements.nodes;
   program.tir.root.statements.nodes = statements.map(node => ({ kind: "ready-statement", node }));
   for (const [index, child] of children.entries()) child.tir.root = statements[index].declarationList.declarations.nodes[0].initializer;
-  const inputs = children.map(child => ({ instance: { body: child.tir.body, bindings: child.tir.bindings }, captures: [], signature: child.tir.signature }));
+  const inputs = children.map(child => ({ instance: { body: child.tir.body, bindings: child.tir.bindings }, captures: [],
+    signature: child.tir.signature, asynchronous: child.tir.asynchronous }));
   program.bodyOf = instance => children.find(child => instanceKey(instance) === instanceKey({ body: child.tir.body, bindings: child.tir.bindings }))?.tir ?? null;
   return { program, children, inputs };
 }
@@ -4841,7 +4842,8 @@ test("first producer: a body that must not be offered is a caller defect, told f
   defect(shaped("defect.end", [["a", "required", T.int32]], T.int32, b => b.block()), "the end of a body that completes with a value is reached");
   // Initializer data supplied with the body: the body places an initializer execution, which is past the frontier.
   const program = add("defect.internal", T.int32, plus("int32", T.int32));
-  assert.deepEqual(produced(deps, program.tir, [{ instance: { body: bodyId("defect.internal", "default"), bindings: SELECTED_BINDINGS }, captures: [], signature: 0 }]),
+  assert.deepEqual(produced(deps, program.tir, [{ instance: { body: bodyId("defect.internal", "default"), bindings: SELECTED_BINDINGS },
+    captures: [], signature: 0, asynchronous: false }]),
     produced(deps, program.tir, []), "unused supplied data never fabricates an initializer execution");
   // A statement list with a hole is a defect of the tree, reported by name (R5 C-a).
   const holed = shaped("defect.hole", [["a", "required", T.int32]], T.int32, b => ({ ...b.block(), statements: { $list: true, nodes: [, b.returns(b.id("a", 0, T.int32))] } }));
@@ -4881,7 +4883,7 @@ test("WT-1 total: the call is one control point with two supplied arguments", ()
 test("WT-1 count: the loop body runs once per true condition and the body returns after a false one", () => {
   const { count: program, countInitializer } = wt1();
   const initializer = { instance: { body: countInitializer.tir.body, bindings: countInitializer.tir.bindings },
-    captures: countInitializer.tir.captures, signature: countInitializer.tir.signature };
+    captures: countInitializer.tir.captures, signature: countInitializer.tir.signature, asynchronous: countInitializer.tir.asynchronous };
   const childKey = instanceKey(initializer.instance);
   program.bodyOf = instance => instanceKey(instance) === childKey ? countInitializer.tir : null;
   const child = lower(countInitializer);
@@ -4894,7 +4896,7 @@ test("WT-1 count: the loop body runs once per true condition and the body return
   assert.equal(effects(mir).length, 1);
   assert.equal(call.kind, "call");
   assert.equal(call.node, program.at("current"));
-  assert.deepEqual(call.record.callee, { kind: "body", instance: initializer.instance, captures: [] });
+  assert.deepEqual(call.record.callee, { kind: "body", instance: initializer.instance, captures: [], completion: "immediate" });
   assert.equal(mir.locals[rootLocalOf(mir, call.record.destination)].source.local, 1);
   for (const iterations of [0, 1, 2]) {
     let remaining = iterations;
@@ -5929,7 +5931,8 @@ test("WT-9 take: a yield has the three exits resume, consumer finish and unwind"
   const { take: program, takeInitializer } = wt9();
   const mir = lowerWithInitializer(program, takeInitializer, { kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero: false } });
   const [initialized] = at(mir, program.at("i declaration"), "call");
-  assert.deepEqual(initialized.record.callee, { kind: "body", instance: { body: takeInitializer.tir.body, bindings: takeInitializer.tir.bindings }, captures: [] });
+  assert.deepEqual(initialized.record.callee, { kind: "body", instance: { body: takeInitializer.tir.body, bindings: takeInitializer.tir.bindings },
+    captures: [], completion: "immediate" });
   assert.equal(mir.locals[rootLocalOf(mir, initialized.record.destination)].source.local, 1);
   // COMMON-DATA §4: suspension; resumption; "finite exit … by the consumer finishing it". R3.
   const suspension = at(mir, program.at("yield i"), "yield");

@@ -1274,6 +1274,12 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           const application = result.value.value;
           const pathOf = prepared?.heldPath;
           const stored = prepared?.storedValue;
+          const joins = terminator.callee.kind === "body" && terminator.callee.completion === "join";
+          if (joins && stored === undefined) return bodyFrontier("A joined initializer requires its caller completion transport.");
+          const joinRoom = joins ? chargeResultEntries(account, 1) : null;
+          if (joinRoom !== null) return outgoing;
+          const joined: CompletionImage = !joins || stored === undefined ? null
+            : value => stored(terminator, application, value, createdReturn, createdUnwind, boundary);
           const heldAtExit = (exit: "return" | "unwind"): DataflowResult<ProjectedState> => projected === null || pathOf === undefined || stored === undefined
             ? { kind: "complete", value: beforeResult.projected ?? null }
             : applyHeldExit(deps, terminator, application, exit, beforeResult.projected ?? null, projected, arena, beforeResult.origins,
@@ -1286,7 +1292,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
                 prepared?.driveExposures === undefined ? null : (handle, fields) => receivedInputs(deps, terminator, selected, handle, fields));
               if (effects !== null) return outgoing;
             }
-            let resultProducer: CompletionImage = createdReturn?.producer ?? null;
+            let resultProducer: CompletionImage = joined ?? createdReturn?.producer ?? null;
             let completed: ImmutableCompletion | null = null;
             if (resultProducer === null && result.value.received === null && terminator.destination !== null && result.value.value.result.callee.length !== 0) {
               const held = immutable(terminator, point, selected, "return");
@@ -1318,7 +1324,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const descriptor = chargeResultEntries(account, place === null ? 0 : 1);
             if (descriptor !== null) return outgoing;
             const exception = place === null ? null : rootSlot(input.mir, place, slots);
-            let thrownProducer: CompletionImage = createdUnwind?.producer ?? null;
+            let thrownProducer: CompletionImage = joined ?? createdUnwind?.producer ?? null;
             if (thrownProducer === null && result.value.value.thrown.callee.length !== 0) {
               const held = immutable(terminator, point, selected, "unwind");
               if (held.kind !== "complete") return outgoing;

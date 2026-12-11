@@ -547,6 +547,8 @@ export function executePlacedBlock(lowering: Lowering, node: NodeHeader, body: B
 function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceId | null, storage: TyId | null, initializer: BodyId): boolean {
   const site = siteOf(lowering.body, node);
   const input = initializerOf(lowering, node, initializer);
+  if (input.asynchronous && !lowering.body.asynchronous)
+    return callerDefect("a joined initializer requires its actual asynchronous enclosing execution", node.origin);
   const signature = lowering.signatureOf(input.signature);
   if (storage === null) {
     const completion = lowering.typeOf(signature.result);
@@ -578,7 +580,8 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
   if (next === null) return false;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
-  terminate(lowering.state, { ...site, kind: "call", callee: { kind: "body", instance: input.instance, captures },
+  terminate(lowering.state, { ...site, kind: "call",
+    callee: { kind: "body", instance: input.instance, captures, completion: input.asynchronous ? "join" : "immediate" },
     receiver: receiverPlace === null ? null : { kind: "place", place: receiverPlace }, arguments: [], destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
   return true;

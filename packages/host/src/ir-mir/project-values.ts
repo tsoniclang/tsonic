@@ -107,8 +107,8 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
           : ops.record<IteratorExecutionRole>(2, () => copied({ arm: role.arm, member: role.member }));
         return then(projected, role => then(ops.iteratorCall(value.selection), selection => copied({ kind: "iterator", role, selection })));
       });
-      case "body": return ops.record(3, () => then(ops.instance(value.instance), instance =>
-        copied({ kind: "body", instance, captures: value.captures })));
+      case "body": return ops.record(4, () => then(ops.instance(value.instance), instance =>
+        copied({ kind: "body", instance, captures: value.captures, completion: value.completion })));
       case "construction": return ops.record(5, () => then(ops.instance(value.execution.instance), instance =>
         copied({ kind: "construction", placement: value.placement, execution: { instance, provided: value.execution.provided } })));
     }

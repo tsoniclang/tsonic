@@ -5194,6 +5194,8 @@ export type HirSuspension =
   | { readonly kind: "generator" | "async-generator"; readonly yielded: CapturedFact<HirExecutionChannel>;
       readonly sent: CapturedFact<HirExecutionChannel>; readonly completion: CapturedFact<HirExecutionChannel> };
 
+export type HirExecutionSuspension = HirSuspension | { readonly kind: "placed-async" };
+
 export interface HirBody {
   readonly body: BodyId;
   readonly initializerDiagnostics?: readonly CheckerDiagnosticRef[];
@@ -5204,7 +5206,7 @@ export interface HirBody {
   readonly captures: readonly LocalRef[];
   readonly scopes: readonly HirLexicalScope[];
   readonly reachesEnd: boolean | null;
-  readonly suspension: HirSuspension | null;
+  readonly suspension: HirExecutionSuspension | null;
   readonly candidateLists: readonly HirCandidateList[];
   readonly nestedBodies: readonly BodyId[];
 }

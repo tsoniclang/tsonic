@@ -47,6 +47,7 @@ import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueRetention } from "./exits.js";
 import { enterHeldComputations, nativeAwaitStorages, prepareSuspensions, retainSuspensionSurvivors } from "./suspension.js";
+import type { ReachedSuspension } from "./suspension.js";
 import type { EscapeTarget } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
@@ -1239,7 +1240,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
-      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields || appliesCallbacks ? { storedValue } : {}),
+      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields || appliesCallbacks || suspensions !== null ? { storedValue } : {}),
       ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
@@ -1309,6 +1310,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       { kind: "need", at: { kind: "body", execution, point, edge: null }, cell, witness }, boundarySlots, assigned);
   let currentOrigins: readonly OriginsId[] = localOrigins;
   let currentFields: ProjectedState = null;
+  const retainAcrossSuspension = (term: MirTerminator, point: MirPoint, site: ReachedSuspension): DataflowStop | null => {
+    const target: EscapeTarget = { kind: "suspension", at: { kind: "node", node: { kind: "body", value: term.tir } } };
+    const held = retainSuspensionSurvivors(deps, input, site, currentOrigins,
+      origins => retainValue(deps, execution, term, point, target, origins, arena, retention, copiedEntries));
+    if (held === null) suspends = true;
+    return held;
+  };
   const referenceRead: ReferenceRead | null = projections === null && !hasStringSlots ? null : (place, state, fields, text) => {
     const prior = chargeWork(account, 1);
     if (prior !== null) return prior;
@@ -1871,6 +1879,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const formed = isHandleFormation(reached) ? reached : null;
       const selected = isHandleFormation(reached) ? reached.computation : reached;
       const point = { block: block.id, statement: null };
+      const joinedPlacement = terminator.callee.kind === "body" && terminator.callee.completion === "join";
+      if (effectsReady && joinedPlacement) {
+        const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 3);
+        if (paid !== null) return paid;
+        const prepared = suspensions?.get(block.id);
+        if (!tir.asynchronous || prepared?.term !== terminator)
+          return bodyFrontier("A joined initializer requires the suspension edges of its actual enclosing body.");
+        const held = retainAcrossSuspension(terminator, point, prepared);
+        if (held !== null) return held;
+      }
       if (formed !== null && terminator.unwind.kind === "escape" && effectsReady) {
         const initialized = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
         if (initialized.kind !== "complete") return initialized;
@@ -2303,7 +2321,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           arena, retention, copiedEntries, boundary);
       if (captureRetention !== null) return captureRetention;
       if (summary.unwinds && terminator.unwind.kind === "escape") {
-        let thrownProducer = completionImage(createdUnwind ?? immutableOf(terminator, "unwind") ?? null, applied.value, boundary);
+        const joinRoom = joinedPlacement ? chargeResultEntries(account, 1) : null;
+        if (joinRoom !== null) return joinRoom;
+        let thrownProducer: CompletionImage = joinedPlacement
+          ? value => storedValue(terminator, applied.value, value, createdReturn, createdUnwind, boundary)
+          : completionImage(createdUnwind ?? immutableOf(terminator, "unwind") ?? null, applied.value, boundary);
         if (applied.outcomes !== undefined) {
           const paid = chargeResultEntries(account, 2);
           if (paid !== null) return paid;
@@ -2368,7 +2390,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (growth !== null) return growth;
         cellWrites.set(target.cell, joined);
       }
-      let returnedProducer: CompletionImage = completionImage(createdReturn ?? immutableOf(terminator, "return") ?? null, applied.value, boundary);
+      const joinRoom = joinedPlacement ? chargeResultEntries(account, 1) : null;
+      if (joinRoom !== null) return joinRoom;
+      let returnedProducer: CompletionImage = joinedPlacement
+        ? value => storedValue(terminator, applied.value, value, createdReturn, createdUnwind, boundary)
+        : completionImage(createdReturn ?? immutableOf(terminator, "return") ?? null, applied.value, boundary);
       if (applied.outcomes !== undefined) {
         const paid = chargeResultEntries(account, 2);
         if (paid !== null) return paid;
@@ -2587,12 +2613,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (driven !== null) return driven;
       }
       if (!effectsReady) continue;
-      const target: EscapeTarget = {
-        kind: "suspension", at: { kind: "node", node: { kind: "body", value: terminator.tir } } };
-      const held = retainSuspensionSurvivors(deps, input, prepared, currentOrigins,
-        origins => retainValue(deps, execution, terminator, point, target, origins, arena, retention, copiedEntries));
+      const held = retainAcrossSuspension(terminator, point, prepared);
       if (held !== null) return held;
-      suspends = true;
     }
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"

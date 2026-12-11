@@ -231,7 +231,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
   const call = { ...site, kind: "call", callee: indirect, receiver: oldFirst, arguments: args, destination: 1, next: 2, unwind, step: null };
   same(values.terminator(() => call, "call"), copies({ ...call, callee: { ...indirect, operand: finalSecond }, receiver: finalFirst,
     arguments: [{ ...args[0], operand: finalFirst }, args[1], args[2]] }), "call receiver, indirect callee and actual argument order");
-  for (const selected of [{ kind: "direct", resolution: callee }, { kind: "body", instance, captures: [] }]) {
+  for (const selected of [{ kind: "direct", resolution: callee }, { kind: "body", instance, captures: [], completion: "immediate" }]) {
     const direct = { ...call, callee: selected, receiver: null, arguments: [] };
     same(values.terminator(() => direct, "call"), copies(direct), selected.kind);
   }

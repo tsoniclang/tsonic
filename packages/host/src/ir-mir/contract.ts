@@ -240,7 +240,8 @@ export type MirCallee =
   | { readonly kind: "structural-property"; readonly role: "getter" | "setter"; readonly name: string }
   | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly selection: IteratorCallDecision }
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
-  | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
+  | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[];
+      readonly completion: "immediate" | "join" };
 
 export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | IteratorExecutionRole | null;
 

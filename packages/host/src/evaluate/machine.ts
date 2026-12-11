@@ -373,6 +373,10 @@ function execute(machine: Machine): void {
     case "unwind-propagate": unwindValue(machine, terminator.unwind, takeCarriedFailure(frame, terminator)); return;
     case "await": case "yield": case "delegate": notConstant(machine, terminator, "suspension"); return;
     case "call":
+      if (terminator.callee.kind === "body" && terminator.callee.completion === "join") {
+        notConstant(machine, terminator, "suspension");
+        return;
+      }
       frame.work.push({ kind: "call", terminator });
       for (let position = terminator.arguments.length - 1; position >= 0; position -= 1) {
         const argument = terminator.arguments[position];
