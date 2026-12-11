@@ -326,7 +326,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
           parameters.push({ kind: "native-default", parameter: index, type: parameter.type });
           continue;
         }
-        const domain = optionalValueDomainOf(readType(deps.types, parameter.type), value => readType(deps.types, value));
+        let stop: TypePublicationStop | null = null;
+        const domain = optionalValueDomainOf(readType(deps.types, parameter.type), value => readType(deps.types, value),
+          (steps, records) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
+        if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
         if (domain.kind === "optional-value") {
           const retained = retainTransport();
           if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
@@ -1067,7 +1070,10 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const applicationNumber = outcome.kind === "call" && term.kind === "literal" && term.value.kind === "number";
         const retained = applicationNumber ? admitTypePublicationStep(typeWork, 1, 1) : null;
         if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
-        const optional = term.kind === "optional" ? optionalValueDomainOf(term, value => readType(deps.types, value)) : null;
+        let stop: TypePublicationStop | null = null;
+        const optional = term.kind === "optional" ? optionalValueDomainOf(term, value => readType(deps.types, value),
+          (steps, records) => (stop ??= admitTypePublicationStep(typeWork, steps, records)) === null) : null;
+        if (stop !== null) return refuseTypeConstruction(typeWork, stop, origin, unit);
         const category: CategoryEvidence = applicationNumber ? { kind: "known", category: "number" }
           : optional?.kind === "optional-value" ? optional.category
             : term.kind === "primitive" && term.primitive === "bool" ? { kind: "known", category: "boolean" }

@@ -1198,7 +1198,7 @@ function objectBindingFits(walk: Walk, pattern: BindingPattern<CheckedPhase>, so
       const domain = optionalValueDomainOf(read, value => {
         stopped ??= admitTypePublicationStep(deps.typeWork);
         return stopped === null ? readType(deps.types, value) : null;
-      });
+      }, (steps, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
       if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, element.origin, unit);
       if (domain.kind !== "optional-value")
         return notInferredYet(PORT, "a binding default without the actual native present-value domain", element.origin);
@@ -1659,10 +1659,11 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (literal?.tsonic.role === "value" && literal.tsonic.literal.kind === "number") {
         const types = walk.generation.deps.types;
         const checked = typeof right === "number" && !reads ? readType(types, right) : null;
-        const optional = checked?.kind === "literal" && typeof storage === "number" && checked.base !== storage
-          ? optionalValueDomainOf(readType(types, storage), type => readType(types, type)) : null;
+        const optional = checked?.kind === "literal" && typeof storage === "number" && checked.base !== storage ? readType(types, storage) : null;
+        const payload = checked?.kind === "literal" && optional?.kind === "optional" && optional.value === checked.base
+          ? readType(types, optional.value) : null;
         if (checked?.kind !== "literal" || (checked.base !== storage
-          && (optional?.kind !== "optional-value" || optional.payload !== "float64" || optional.present !== checked.base))) {
+          && (payload?.kind !== "primitive" || payload.primitive !== "float64"))) {
           const occurrence = refOf(walk, literal);
           walk.draft.constraints.push({ kind: "literal", occurrence, value: literal.tsonic.literal, destination: storage });
           walk.draft.evidence.push({ type: storage, node: leaf, component: targetComponent });
@@ -2825,7 +2826,10 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, en
     return { value: { type, component, category: { kind: "known", category: "absence" },
       numeric: null, sum: null, nominal: null, pointer: null }, error: null };
   if (term.kind === "optional") {
-    const domain = optionalValueDomainOf(term, value => readType(deps.types, value));
+    let stop: TypePublicationStop | null = null;
+    const domain = optionalValueDomainOf(term, value => readType(deps.types, value),
+      (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
+    if (stop !== null) return stop;
     const category: CategoryEvidence = domain.kind === "optional-value" ? domain.category : { kind: "dynamic" };
     return { value: { type, component, category, numeric: null, sum: null, nominal: null, pointer: null }, error: null };
   }

@@ -82,7 +82,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       return selected.kind === "refused" ? selected : decided(selected.value);
     },
     protocol: (input, work) => decideProtocol(deps, input, work),
-    refinement: (input, view) => {
+    refinement: (input, view, work) => {
       if (view !== null && "predicate" in view) {
         const { source, checked, context: { occurrence, origin } } = input;
         const qualifies = (component: typeof source.component) => component.kind === "body"
@@ -100,7 +100,8 @@ export const createRuleTable: CreateRuleTable = deps => {
           predicate: view.predicate, target: view.target, failure: deps.selectedNativeFacts.typeTestFailure });
       }
       if (input.source.type === input.checked.type) return decided({ kind: "identity", type: input.source.type });
-      const refinement = narrowOptionalRead(deps, input.source.type, input.checked.type, view);
+      const refinement = narrowOptionalRead(deps, input.source.type, input.checked.type, view, work);
+      if (refinement?.kind === "resource-limit") return refuseTypeConstruction(work.typeWork, refinement, input.context.origin, work.unit);
       return refinement === null ? notDecidedYet("the refinement rule", input.context.origin) : decided(refinement);
     },
     library: atContext("library"),

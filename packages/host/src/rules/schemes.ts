@@ -549,7 +549,8 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
           if (evidence.length !== 2) return callerDefect("a coalescence requires its actual two operand roles", input.origin());
           let stop: TypePublicationStop | null = null;
           const selected = nativeCoalescingResultOf(first.type, second.type, type =>
-            (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
+            (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null,
+          (steps, records) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
           if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
           if (selected.kind !== "selected" && selected.kind !== "literal-fit")
             return notDecidedYet("a coalescence without its native optional carrier and selected compatible fallback", input.origin());
@@ -581,7 +582,8 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
   };
 }
 
-export function narrowOptionalRead(deps: RulesDeps, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null): NarrowedRefinement | null {
+export function narrowOptionalRead(deps: RulesDeps, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null,
+  work: RuleWork): NarrowedRefinement | TypePublicationStop | null {
   if (source === checked) return null;
   if (presence?.storage !== source || presence.present !== checked) {
     const storage = readType(deps.types, source);
@@ -590,7 +592,10 @@ export function narrowOptionalRead(deps: RulesDeps, source: TyId, checked: TyId,
     if (payload.kind === "array" || payload.kind === "fixed-array") {
       if (storage.value !== checked || nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, payload.kind) !== "by-reference") return null;
     } else {
-      const domain = optionalValueDomainOf(storage, type => type === storage.value ? payload : readType(deps.types, type));
+      let stop: TypePublicationStop | null = null;
+      const domain = optionalValueDomainOf(storage, type => type === storage.value ? payload : readType(deps.types, type),
+        (steps, records) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
+      if (stop !== null) return stop;
       if (domain.kind !== "optional-value" || domain.present !== checked) return null;
     }
   }
@@ -937,7 +942,8 @@ function finishMemberDecision(deps: RulesDeps, decision: MemberDecision, access:
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
   const refinement = !destination.optionalChain && access === "read" && destination.checkedRead !== null
-    ? narrowOptionalRead(deps, selected, destination.checkedRead, presence) : null;
+    ? narrowOptionalRead(deps, selected, destination.checkedRead, presence, work) : null;
+  if (refinement?.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(work.typeWork, refinement, origin, work.unit) };
   const result = selectedMemberResult(deps, destination, refinement === null ? selected : refinement.result, origin, work);
   if (typeof result !== "number") return { kind: "done", value: refuseTypeConstruction(work.typeWork, result, origin, work.unit) };
   const value = resultEvidence(deps, result, destination.occurrence, []);

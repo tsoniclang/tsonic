@@ -67,7 +67,7 @@ export function selectedFloatingWidth(machine: Machine, carrier: NativePrimitive
 export function selectedOptionalDomain(machine: Machine, type: TyId, origin: Origin): OptionalValueDomain {
   const read = (id: TyId) => arithmetic(machine, 1, origin) ? machine.deps.typeOf(id) : null;
   const term = read(type);
-  return term === null ? { kind: "resource-stop" } : optionalValueDomainOf(term, read);
+  return term === null ? { kind: "resource-stop" } : optionalValueDomainOf(term, read, work => arithmetic(machine, work, origin));
 }
 
 export function valueFits(machine: Machine, value: ConstValue, field: "maximumIntermediateBits" | "maximumResultBits", origin: Origin): boolean {

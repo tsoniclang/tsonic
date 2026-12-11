@@ -9,6 +9,7 @@ import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } fro
 import type { ForOfStatement, Identifier, NewExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
+import { optionalValueDomainOf } from "../../ir-types/index.js";
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { admitTupleProjection, bodyFrontier } from "./places.js";
@@ -841,8 +842,16 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           const storage = deps.typeOf(local.storage);
           const cut = accountFailure(account);
           if (cut !== null) return cut;
-          if (storage.kind !== "optional" || storage.value !== view.storage)
+          if (storage.kind !== "optional")
             return bodyFrontier("A coalesced reference retains the actual present carrier of its saved optional cell.");
+          if (storage.value !== view.storage) {
+            const domain = optionalValueDomainOf(storage, type => chargeWork(account, 1) === null ? deps.typeOf(type) : null,
+              work => chargeWork(account, work) === null);
+            const failure = accountFailure(account);
+            if (failure !== null) return failure;
+            if (domain.kind !== "optional-value" || domain.payload !== "string" || domain.storage !== view.storage)
+              return bodyFrontier("A coalesced reference retains the actual present carrier of its saved optional cell.");
+          }
           const keep = chargeResultEntries(account, 1);
           if (keep !== null) return keep;
           refined.set(view.id, local.id);

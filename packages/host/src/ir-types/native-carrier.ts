@@ -1,5 +1,5 @@
 import type { DefId, TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeStringUnionBaseOf, OptionalValueDomainOf,
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeLiteralTypeOf, NativeStringConcatenationOf, NativeStringUnionBaseOf, OptionalValueDomainOf,
   NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
@@ -32,11 +32,16 @@ export const nativeCallableAbiFlow: NativeCallableAbiFlow = (table, from, to, re
 
 export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = (term, member, typeOf, admit) => {
   if (term.kind !== "union" || term.members.length < 2) return null;
-  let base: TyId | null = null;
+  return stringChoiceBase(term.members, member, typeOf, () => admit(2, 0), () => admit(1, 0), null);
+};
+
+function stringChoiceBase(members: readonly TyId[], member: TyId | null, typeOf: NativeLiteralTypeOf,
+  beforeMember: () => boolean, beforeBase: () => boolean, firstBase: TyId | null): TyId | null | "resource-stop" {
+  let base = firstBase;
   let found = member === null;
-  for (let index = 0; index < term.members.length; ++index) {
-    if (!admit(2, 0)) return "resource-stop";
-    const alternative = term.members[index];
+  for (let index = firstBase === null ? 0 : 1; index < members.length; ++index) {
+    if (!beforeMember()) return "resource-stop";
+    const alternative = members[index];
     const literal = alternative === undefined ? undefined : typeOf(alternative);
     if (literal === null) return "resource-stop";
     if (literal?.kind !== "literal" || literal.value.kind !== "string" || base !== null && literal.base !== base) return null;
@@ -44,10 +49,10 @@ export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = (term, member, t
     base = literal.base;
   }
   if (!found || base === null) return null;
-  if (!admit(1, 0)) return "resource-stop";
+  if (!beforeBase()) return "resource-stop";
   const storage = typeOf(base);
   return storage === null ? "resource-stop" : storage?.kind === "string" ? base : null;
-};
+}
 
 function nativeSlotFlow<Stop extends object>(table: TypeTable, offered: TyId, accepted: TyId,
   admit: (work: number) => Stop | null): boolean | Stop {
@@ -432,7 +437,7 @@ const stringOrAbsence: CategoryEvidence = { kind: "choice",
 const callableOrAbsence: CategoryEvidence = { kind: "choice",
   alternatives: [{ kind: "known", category: "callable" }, { kind: "known", category: "absence" }] };
 
-export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
+export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf, admit) => {
   if (term.kind !== "optional") return { kind: "not-optional-value" };
   const payload = typeOf(term.value);
   if (payload === null) return { kind: "resource-stop" };
@@ -452,7 +457,21 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
     return { kind: "optional-value", payload: "boolean", present: term.value, category: booleanOrAbsence };
   if (payload.kind === "primitive" && (payload.primitive === "float64" || isNativeIntegerPrimitive(payload.primitive)))
     return { kind: "optional-value", payload: payload.primitive, present: term.value, category: numberOrAbsence };
+  if (payload.kind !== "union" || payload.members.length < 2) return { kind: "not-optional-value" };
+  if (!admit(1, 0)) return { kind: "resource-stop" };
+  const first = payload.members[0];
+  if (first === undefined) return { kind: "not-optional-value" };
+  const leading = typeOf(first);
+  if (leading === null) return { kind: "resource-stop" };
+  if (leading.kind === "literal" && leading.value.kind === "string") {
+    const storage = stringChoiceBase(payload.members, null, typeOf, () => admit(1, 0), () => admit(1, 0), leading.base);
+    if (storage === "resource-stop") return { kind: "resource-stop" };
+    if (storage !== null) return { kind: "optional-value", payload: "string", present: term.value, storage, category: stringOrAbsence };
+    return { kind: "not-optional-value" };
+  }
   const present = booleanPairBase(payload, null, (members, position) => {
+    if (position === 0) return leading;
+    if (!admit(1, 0)) return null;
     const member = members[position];
     return member === undefined ? undefined : typeOf(member);
   });
@@ -465,7 +484,7 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
     : { kind: "not-optional-value" };
 };
 
-export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, typeOf) => {
+export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, typeOf, admit) => {
   const selected = typeOf(left);
   if (selected === null) return { kind: "resource-stop" };
   if (selected?.kind === "intrinsic" && selected.intrinsic === "absence" || selected?.kind === "literal" && selected.value.kind === "absence")
@@ -489,7 +508,7 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
       const term = typeOf(type);
       if (term === undefined) missing = true;
       return term ?? null;
-    });
+    }, admit);
     if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
     if (domain.kind !== "optional-value") return { kind: "unavailable" };
     present = domain.present;
@@ -508,7 +527,7 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
     ? { kind: "literal-fit", result: storage, disposition: "dynamic", inputs: leftLiteral ? "both" : "right" } : { kind: "unavailable" };
 };
 
-export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent) => {
+export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent, admit) => {
   if (left === undefined || right === undefined) return "unavailable";
   const leftIsAbsence = left.kind === "intrinsic" && left.intrinsic === "absence";
   const rightIsAbsence = right.kind === "intrinsic" && right.intrinsic === "absence";
@@ -516,6 +535,6 @@ export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right
   if (!leftIsAbsence && !rightIsAbsence) return "unavailable";
   const optional = leftIsAbsence ? right : left;
   if (qualifiedPresent !== null && optional.kind === "optional" && optional.value === qualifiedPresent) return "native-absence";
-  const domain = optionalValueDomainOf(optional, typeOf);
+  const domain = optionalValueDomainOf(optional, typeOf, admit);
   return domain.kind === "optional-value" ? "native-absence" : domain.kind === "resource-stop" ? "resource-stop" : "unavailable";
 };

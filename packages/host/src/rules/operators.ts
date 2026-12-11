@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -128,7 +128,11 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       operand.component.kind !== "body" || operand.component.value.body !== reference.at.body || operand.component.value.node !== reference.at.node)
       return callerDefect("a reference absence comparison requires its actual checked operand", origin);
   }
-  if (equality && nativeAbsenceComparisonOf(carrier, terms[1], type => readType(deps.types, type), presence?.present ?? null) === "native-absence") {
+  let absenceStop: TypePublicationStop | null = null;
+  const absence = equality ? nativeAbsenceComparisonOf(carrier, terms[1], type => readType(deps.types, type), presence?.present ?? null,
+    (steps, records) => (absenceStop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null) : "unavailable";
+  if (absenceStop !== null) return absenceStop;
+  if (absence === "native-absence") {
     return { kind: "selected", operation: { kind: "absence-test", negated: operator === "!=" || operator === "!==" },
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
@@ -157,10 +161,16 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return stopped === null ? table.terms[type] : null;
     };
     if (equality && (carrier.kind === "optional" || rightTerm?.kind === "optional")) {
+      const admit = (steps: number, records: number) => (stopped ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
       const present = (type: TyId, term: TypeTerm | undefined): TyId | null => {
+        if (term?.kind === "union") {
+          const storage = nativeStringUnionBaseOf(term, null, id => table.terms[id], admit);
+          return typeof storage === "number" ? storage : null;
+        }
         if (term?.kind !== "optional") return type;
-        const domain = optionalValueDomainOf(term, id => read(id) ?? null);
-        return domain.kind === "optional-value" && domain.payload !== "pointer" && domain.payload !== "callable" ? domain.present : null;
+        const domain = optionalValueDomainOf(term, id => read(id) ?? null, admit);
+        return domain.kind !== "optional-value" || domain.payload === "pointer" || domain.payload === "callable" ? null
+          : domain.payload === "string" ? domain.storage : domain.present;
       };
       const leftType = present(left.type, carrier);
       if (stopped !== null) return stopped;

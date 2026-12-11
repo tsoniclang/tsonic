@@ -484,8 +484,10 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   checkFormalFieldRequirements(summaries, 3, 0);
   const capture = configurationCost(input);
   const scalarFormalReads = 2 * externalEntries.length;
+  const optionalBooleanMemberReads = 2 * 2;
   assert.deepEqual(spreadSlotCounts, [2, 2]);
-  const exactWork = 25554 + scalarFormalReads + spreadSlotCounts.reduce((total, count) => total + count, 0) + capture.work;
+  const exactWork = 25554 + scalarFormalReads + optionalBooleanMemberReads
+    + spreadSlotCounts.reduce((total, count) => total + count, 0) + capture.work;
   const exactRecords = 6420 + spreadSlotCounts.length + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [

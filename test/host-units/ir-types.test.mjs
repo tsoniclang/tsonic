@@ -818,7 +818,8 @@ test("member-key comparison agrees with canonical shape order, including escaped
   assert.equal(findMemberByKey(members, text("10"), () => true), null);
 });
 test("native presence comparison borrows only the actual optional payload", async () => {
-  const { nativeAbsenceComparisonOf } = await import("../../packages/host/dist/ir-types/index.js");
+  const { nativeAbsenceComparisonOf: compare } = await import("../../packages/host/dist/ir-types/index.js");
+  const nativeAbsenceComparisonOf = (left, right, typeOf, present) => compare(left, right, typeOf, present, () => assert.fail("no union row is needed"));
   const arena = createTypeInterner();
   const boolean = { kind: "primitive", primitive: "bool" };
   const payload = insertFixtureType(product, arena, boolean);
@@ -857,7 +858,7 @@ test("coalescence selects only the actual native domain and stops before the nex
   const absence = put({ kind: "intrinsic", intrinsic: "absence" });
   const string = put({ kind: "string" });
   const object = put({ kind: "shape", members: [], calls: [], constructs: [], indexes: [] });
-  const choose = (left, right, reader = type => readType(arena, type)) => product.nativeCoalescingResultOf(left, right, reader);
+  const choose = (left, right, reader = type => readType(arena, type)) => product.nativeCoalescingResultOf(left, right, reader, () => true);
   for (const [left, right, result, disposition] of [[integer, string, integer, "left"], [absence, integer, integer, "right"],
     [optional, integer, integer, "dynamic"], [optional, optional, optional, "dynamic"]]) {
     assert.deepEqual(choose(left, right), { kind: "selected", result, disposition });
@@ -913,7 +914,8 @@ test("coalescence selects only the actual native domain and stops before the nex
 });
 
 test("optional domain evidence keeps the selected numeric or string carrier and complementary Boolean members", async () => {
-  const { isNativeIntegerPrimitive, optionalValueDomainOf } = await import("../../packages/host/dist/ir-types/index.js");
+  const { isNativeIntegerPrimitive, optionalValueDomainOf: domain } = await import("../../packages/host/dist/ir-types/index.js");
+  const optionalValueDomainOf = (term, typeOf) => domain(term, typeOf, () => true);
   assert.equal(isNativeIntegerPrimitive("boolean"), false);
   assert.equal(isNativeIntegerPrimitive("string"), false);
   const arena = createTypeInterner();
@@ -969,6 +971,18 @@ test("optional domain evidence keeps the selected numeric or string carrier and 
     assert.deepEqual(reads, order.slice(0, allowance + 1));
     assert.deepEqual(decision, allowance === order.length ? expected : { kind: "resource-stop" });
   }
+  const members = readType(arena, payload).members.slice();
+  Object.defineProperty(members, 1, { get() { assert.fail("an unpaid Boolean alternative must stay unread"); } });
+  const work = product.createTypePublicationWork({ maximumWork: 1, maximumCreatedRecords: 0 });
+  const reads = [];
+  let stop = null;
+  assert.deepEqual(domain(type, selected => {
+    reads.push(selected);
+    return selected === payload ? { ...pair, members } : readType(arena, selected);
+  }, amount => (stop ??= product.admitTypePublicationStep(work, amount, 0)) === null), { kind: "resource-stop" });
+  assert.deepEqual(reads, order.slice(0, 2));
+  assert.notEqual(stop, null);
+  assert.equal(product.admitTypePublicationStep(work, 1, 0), stop);
   assert.deepEqual(optionalValueDomainOf(type, () => ({ ...pair, members: new Array(2) })), rejected);
   assert.deepEqual(optionalValueDomainOf(type, selected => selected === payload ? { ...pair, members: [yes] } : assert.fail()), rejected);
   for (const [left, right, base] of [
@@ -981,6 +995,48 @@ test("optional domain evidence keeps the selected numeric or string carrier and 
     const terms = new Map([[payload, pair], [yes, left], [no, right], [present, base]]);
     assert.deepEqual(optionalValueDomainOf(type, selected => terms.get(selected)), rejected);
   }
+});
+
+test("an optional text choice keeps the actual present type and reads only paid choice rows", () => {
+  const arena = createTypeInterner();
+  const put = term => insertFixtureType(product, arena, term);
+  const storage = put({ kind: "string" });
+  const choice = put({ kind: "union", members: ["one", "two", "three"].map(value =>
+    put({ kind: "literal", base: storage, value: { kind: "string", value } })) });
+  const optional = { kind: "optional", value: choice };
+  const saved = readType(arena, choice);
+  const visits = [choice, ...saved.members.flatMap((type, index) => [`member ${index}`, type]), "storage", storage];
+  for (let maximumWork = 0; maximumWork <= visits.length; maximumWork += 1) {
+    const work = product.createTypePublicationWork({ maximumWork, maximumCreatedRecords: 0 });
+    const reads = [];
+    const members = saved.members.slice();
+    for (const [index, actual] of saved.members.entries()) Object.defineProperty(members, index, {
+      get() { reads.push(`member ${index}`); return actual; },
+    });
+    let stop = null;
+    const pay = amount => (stop ??= product.admitTypePublicationStep(work, amount, 0)) === null;
+    const result = product.optionalValueDomainOf(optional, id => {
+      if (!pay(1)) return null;
+      reads.push(id);
+      return id === choice ? { ...saved, members } : readType(arena, id);
+    }, amount => {
+      if (!pay(amount)) return false;
+      if (reads.length === visits.length - 2) reads.push("storage");
+      return true;
+    });
+    assert.deepEqual(reads, visits.slice(0, maximumWork));
+    if (maximumWork === visits.length) {
+      assert.deepEqual(result, { kind: "optional-value", payload: "string", present: choice, storage,
+        category: { kind: "choice", alternatives: [{ kind: "known", category: "string" }, { kind: "known", category: "absence" }] } });
+    } else {
+      assert.deepEqual(result, { kind: "resource-stop" });
+      assert.equal(product.admitTypePublicationStep(work, 1, 0), stop);
+    }
+  }
+  const boolean = put({ kind: "primitive", primitive: "bool" });
+  const mixed = put({ kind: "union", members: [saved.members[0], boolean] });
+  assert.deepEqual(product.optionalValueDomainOf({ kind: "optional", value: mixed }, id => readType(arena, id), () => true),
+    { kind: "not-optional-value" });
 });
 test("the one selector-path encoding: each selector is one array beginning with its kind; equal paths are equal and every differing field differs", () => {
   const body = encodeBodyId({ owner: definition("Selected"), role: "function", ordinal: 0 });

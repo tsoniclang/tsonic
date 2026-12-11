@@ -129,7 +129,8 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
       && source.value === to) return "optional-reference-view";
     let stop: TypePublicationStop | null = null;
     const domain = optionalValueDomainOf(source, type =>
-      (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
+      (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null,
+    (steps, records) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
     if (stop !== null) return stop;
     if (domain.kind === "optional-value" && domain.present === to)
       return domain.payload === "string" || domain.payload === "pointer" || domain.payload === "callable"
@@ -175,7 +176,16 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const integerLiteral = source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   if (boolean === null && number === null && text === null && !integerLiteral) return null;
   if (target.kind !== "optional") return null;
-  const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
+  let domainStop: TypePublicationStop | null = null;
+  const admit = (steps: number, records: number) => (domainStop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
+  const payload = text === null ? null : readType(deps.types, target.value);
+  if (payload?.kind === "union") {
+    if (source.kind !== "literal") return null;
+    const storage = nativeStringUnionBaseOf(payload, from, value => readType(deps.types, value), admit);
+    return domainStop ?? (storage === text ? "union-injection" : null);
+  }
+  const domain = optionalValueDomainOf(target, value => value === target.value && payload !== null ? payload : readType(deps.types, value), admit);
+  if (domainStop !== null) return domainStop;
   if (domain.kind !== "optional-value") return null;
   if (domain.payload === "callable") return null;
   if (domain.payload === "pointer") return null;

@@ -1841,6 +1841,6 @@ export const checkedOptionalGuardOf: CheckedOptionalGuardOf = (body, node, stora
     return null;
   const source = read.typeOf(storage);
   if (source?.kind !== "optional") return null;
-  const domain = optionalValueDomainOf(source, type => read.admit(1, 0) ? read.typeOf(type) ?? null : null);
+  const domain = optionalValueDomainOf(source, type => read.admit(1, 0) ? read.typeOf(type) ?? null : null, read.admit);
   return domain.kind === "optional-value" && read.admit(1, 1) ? { predicate, result: domain.present } : null;
 };

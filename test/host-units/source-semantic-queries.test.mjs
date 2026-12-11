@@ -6056,7 +6056,7 @@ test("object binding reads the actual ordered members and keeps optional absence
     assert.equal(read.kind, position === 0 ? "primitive" : "optional");
     const fit = set.constraints[index + 1];
     assert.equal(fit.kind, "flow");
-    const input = read.kind === "optional" ? fixture.types.optionalValueDomainOf(read, type => fixture.types.readType(program.interner, type)).present
+    const input = read.kind === "optional" ? fixture.types.optionalValueDomainOf(read, type => fixture.types.readType(program.interner, type), () => true).present
       : solved.member.read;
     assert.equal(fit.from, input);
     assert.equal(fit.to, element.tsonic.declaredType.value);

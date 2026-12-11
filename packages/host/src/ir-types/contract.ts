@@ -91,14 +91,14 @@ export type OptionalValueDomain =
       readonly category: CategoryEvidence }
   | { readonly kind: "not-optional-value" }
   | { readonly kind: "resource-stop" };
-export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null) => OptionalValueDomain;
+export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null, admit: NativeLiteralAdmission) => OptionalValueDomain;
 export type NativeCoalescingResult =
   | { readonly kind: "selected"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic" }
   | { readonly kind: "literal-fit"; readonly result: TyId; readonly disposition: "dynamic"; readonly inputs: "left" | "right" | "both" }
   | { readonly kind: "unavailable" | "resource-stop" };
-export type NativeCoalescingResultOf = (left: TyId, right: TyId, typeOf: NativeLiteralTypeOf) => NativeCoalescingResult;
+export type NativeCoalescingResultOf = (left: TyId, right: TyId, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeCoalescingResult;
 export type NativeAbsenceComparisonOf = (left: TypeTerm | undefined, right: TypeTerm | undefined,
-  typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null) => "native-absence" | "unavailable" | "resource-stop";
+  typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null, admit: NativeLiteralAdmission) => "native-absence" | "unavailable" | "resource-stop";
 export type NativeLiteralTypeOf = (type: TyId) => TypeTerm | null | undefined;
 export type NativeLiteralAdmission = (work: number, entries: number) => boolean;
 export interface LiteralCompatibilityReader {

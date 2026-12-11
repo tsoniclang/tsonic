@@ -1459,7 +1459,8 @@ export interface RuleTable<State> {
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
   readonly protocol: (input: ReachedProtocolInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
-  readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null) => Result<RuleOutcome<RefinementDecision>>;
+  readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null, work: RuleWork) =>
+    Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
   readonly closure: (input: ClosureInput, work: RuleWork) => Result<RuleOutcome<ClosureDecision>>;

@@ -313,7 +313,9 @@ function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProdu
       const holding = deps.carrierHoldingOf(deps.account, payload.kind);
       return holding.kind === "complete" && holding.value === "by-reference" ? "reference-optional" : null;
     }
-    const domain = optionalValueDomainOf(term, current => current === term.value ? payload : read(current));
+    const domain = optionalValueDomainOf(term, current => current === term.value ? payload : read(current),
+      work => chargeWork(deps.account, work) === null);
+    if (domain.kind === "resource-stop") return null;
     if (domain.kind === "optional-value") return domain.payload === "string" ? "optional-string"
       : domain.payload === "callable" ? "reference-optional" : "primitive-optional";
   }

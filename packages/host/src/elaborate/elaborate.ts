@@ -98,8 +98,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   const callableView = embedding.conversion === "callable" && source.kind === "callable"
     && (destination.kind === "callable" || destination.kind === "optional" && readType(types, destination.value).kind === "callable");
-  const injection = embedding.conversion === "union-injection" && destination.kind === "optional"
-    && (destination.value === from || optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value");
+  const injection = embedding.conversion === "union-injection" && destination.kind === "optional";
   const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
     && isNominalInstance(source) && isNominalInstance(destination);
   const readonlyView = embedding.conversion === "readonly" && source.kind === "shape" && destination.kind === "shape";
@@ -107,8 +106,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (source.kind === "optional" && source.value === to || source.kind === "intrinsic" && source.intrinsic === "absence")
     && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
       || destination.kind === "array" || destination.kind === "fixed-array"
-      || source.kind === "optional" && destination.kind === "literal" && destination.value.kind === "string"
-        && optionalValueDomainOf(source, value => readType(types, value)).kind === "optional-value"
+      || source.kind === "optional" && (destination.kind === "union"
+        || destination.kind === "literal" && destination.value.kind === "string" && readType(types, destination.base).kind === "string")
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
   if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric" && embedding.conversion !== "exact-integer-to-float")
@@ -734,7 +733,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a coalescing carrier demand must retain its actual literal and left operand", origin);
         let stop: TypePublicationStop | null = null;
         const carrier = nativeCoalescingResultOf(leftType, rightType, type =>
-          (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
+          (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null,
+        (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
         if (carrier.kind !== "selected" || (carrier.disposition === "dynamic") !== decision.equivalent
           || decision.equivalent && leftType === rightType)
@@ -747,7 +747,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         let stop: TypePublicationStop | null = null;
         const read = (type: TyId) => (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null;
         const source = read(leftType);
-        const present = source === null ? null : optionalValueDomainOf(source, read);
+        const present = source === null ? null : optionalValueDomainOf(source, read,
+          (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
         if (present?.kind !== "optional-value" || present.present !== rightType)
           return callerDefect("a literal carrier demand must retain the actual optional peer's present carrier", origin);
@@ -1275,7 +1276,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null });
     return deps.rules.refinement({ context: { occurrence, origin: node.origin,
       bindings: instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(input.scope) },
-      source: evidence(storage), checked: evidence(present) }, view);
+      source: evidence(storage), checked: evidence(present) }, view, { typeWork: deps.typeWork, unit: { query: "elaborateBody", key: body.body } });
   };
   if (captureLocals.size !== 0) for (const evidence of constraints.evidence) {
     const component = evidence.value.component;
@@ -1739,6 +1740,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       } else if (selected !== null && (name?.role !== "assignment-target" || storageOf(name.place, name.resolution) !== selected)) selected = null;
       if (node.operatorToken.kind !== "EqualsToken" && !reads || selected === null)
         return notElaboratedYet(reads ? "an assignment without its checked read-write root target" : "a plain assignment without its checked writable root target", node.origin);
+      if (logical === "coalesce") {
+        let stop: TypePublicationStop | null = null;
+        const domain = optionalValueDomainOf(deps.typeOf(selected), deps.typeOf,
+          (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+        if (domain.kind !== "optional-value") return notElaboratedYet("a logical selection without its selected read and same-carrier result", node.origin);
+      }
       if (logical !== null) demandRight(node, logical);
       const reached = checkedResultLiteralOf(node.right, "value-result", () => admitTypePublicationStep(deps.typeWork));
       if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin,
@@ -1780,7 +1788,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     read: TyId | undefined, right: TypedValue | undefined): TirSelection => {
     const type = readType(deps.types, result);
     const checked = node.tsonic.value.views.read;
-    const domain = logical === "coalesce" ? optionalValueDomainOf(type, value => readType(deps.types, value)) : null;
     const guard = node.tsonic.role === "short-circuit" && logical !== "coalesce" && read !== undefined
       ? read === result ? type : readType(deps.types, read) : null;
     const takesRight = guard?.kind === "literal" && guard.value.kind === "boolean"
@@ -1789,7 +1796,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       ? (type.kind === "primitive" && type.primitive === "bool" || type.kind === "literal" && type.value.kind === "boolean")
         && (takesRight ? right?.convertedType === result : read === result)
       : read === result && right?.convertedType === result && (logical === "coalesce"
-        ? domain?.kind === "optional-value" && right.type === result
+        ? type.kind === "optional" && right.type === result
           && checked.kind === "available" && checked.value === result
         : type.kind === "primitive" && type.primitive === "bool");
     if (!supported)

@@ -132,7 +132,7 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
         return fail("An absent reference view requires a native reference destination.", site.origin);
       return { kind: "absence", type: result };
     }
-    const domain = optionalValueDomainOf(source, read);
+    const domain = optionalValueDomainOf(source, read, work => arithmetic(machine, work, site.origin));
     if (domain.kind === "resource-stop") return null;
     if (domain.kind !== "optional-value" || domain.present !== result ||
       (domain.payload !== "string" && domain.payload !== "callable" && domain.payload !== "pointer") ||
