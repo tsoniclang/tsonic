@@ -574,6 +574,18 @@ export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (decla
   const body = endpoint.body;
   if ((endpoint.role === "api-body") !== (body !== null)) return null;
   const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, endpoint.role, read);
+  if (annotation === null) return null;
+  if (declaration.kind === "PropertySignature" || declaration.kind === "PropertyDeclaration") {
+    if (!read.admit(1, 0)) return null;
+    const marker = declaration.postfixToken;
+    const authored = annotation.tsonic.type;
+    if (marker?.kind === "QuestionToken") {
+      if (marker.parent !== declaration.id || authored.kind !== "available" || !read.admit(1, 0)) return null;
+      const applied = read.typeOf(result);
+      if (applied?.kind === "optional" && applied.value === authored.value)
+        return referenceResultStorage(annotation, applied.value, read) === "reference" ? "reference-optional" : null;
+    }
+  }
   const storage = referenceResultStorage(annotation, result, read);
   return storage == null ? null : storage === "reference" ? storage : "reference-optional";
 };
