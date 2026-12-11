@@ -1109,9 +1109,21 @@ function primitiveFieldAnnotation(scope: CaptureScope, annotation: Node, selecte
   if (written === undefined) return null;
   const direct = scope.checked.sourceFacts.getFact(written, sourcePrimitiveFactKey);
   const syntax = ast.kindName(written);
-  if (direct === undefined && syntax !== "KindIndexedAccessType" && syntax !== "KindTypeReference" && syntax !== "KindImportType") return null;
+  if (direct === undefined && syntax !== "KindIndexedAccessType" && syntax !== "KindTypeReference" && syntax !== "KindImportType" && syntax !== "KindUnionType") return null;
   const authored = sourceType(scope, { kind: "annotation", node: annotation });
   if (authored === undefined || authored.causes.length !== 0) return null;
+  if (authored.type === selected && scope.shape.isUnion(selected) && !scope.shape.isBooleanLike(selected)) {
+    if (!admit(scope, "edges")) return null;
+    const present = scope.shape.getNonNullableType(selected);
+    if (present === undefined || present === selected || !scope.shape.isNumberLike(present) && !scope.shape.isBigIntLike(present)) return null;
+    const union = syntax === "KindUnionType" ? written : syntax === "KindTypeReference"
+      ? selectedAliasAnnotation(scope, written, selected, target => ast.kindName(target) === "KindUnionType" ? target : undefined) : undefined;
+    if (union === undefined) return null;
+    const arms = authoredCompoundArms(scope, selected, union, "direct", () => scope.shape.getUnionOrIntersectionTypes(selected));
+    if (arms === null || !admit(scope, "edges")) return null;
+    const source = arms.sources.get(present);
+    return source === undefined ? null : { annotation: source, present, optional: selected };
+  }
   const source = direct !== undefined ? written : indexedMarkerSite(scope, authored)
     ?? (syntax === "KindTypeReference" && (scope.shape.isNumberLike(authored.type) || scope.shape.isBigIntLike(authored.type))
       ? written : undefined);
@@ -5937,7 +5949,7 @@ function retainPrimitive(scope: CaptureScope, primitive: NonNullable<ReturnType<
   return admit(scope, "facts") ? { kind: "available", value: { primitive: primitive.kind, runtimeBase: primitive.runtimeBase } } : undefined;
 }
 
-function aliasPrimitiveAt(scope: CaptureScope, annotation: Node, type: Type): SelectedPrimitive | undefined {
+function selectedAliasAnnotation<Value>(scope: CaptureScope, annotation: Node, type: Type, select: (target: Node) => Value | undefined): Value | undefined {
   const { ast } = scope.checked;
   let current = annotation;
   let visited: Set<Node | CheckerSymbol> | null = null;
@@ -5967,11 +5979,11 @@ function aliasPrimitiveAt(scope: CaptureScope, annotation: Node, type: Type): Se
     if (use?.type !== type || use.causes.length !== 0 || !admit(scope, "edges")) return undefined;
     const target = unparenthesizedType(scope, ast.typeNode(declaration));
     if (target === undefined) return undefined;
-    const primitive = primitiveMarkerAt(scope, target);
+    const value = select(target);
     if (scope.meter.refusal !== null) return undefined;
-    if (primitive !== undefined) {
+    if (value !== undefined) {
       const answer = sourceType(scope, { kind: "annotation", node: target });
-      return answer?.type === type && answer.causes.length === 0 ? retainPrimitive(scope, primitive) : undefined;
+      return answer?.type === type && answer.causes.length === 0 ? value : undefined;
     }
     if (ast.kindName(target) !== "KindTypeReference") return undefined;
     current = target;
@@ -5987,8 +5999,10 @@ function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type:
     return selected?.type === type && selected.causes.length === 0 ? retainPrimitive(scope, direct) : undefined;
   }
   if (indexed === undefined && annotation !== undefined && scope.checked.ast.kindName(annotation) === "KindTypeReference" &&
-    (scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type) || scope.shape.isBooleanLike(type) || scope.shape.isStringLike(type)))
-    return aliasPrimitiveAt(scope, annotation, type);
+    (scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type) || scope.shape.isBooleanLike(type) || scope.shape.isStringLike(type))) {
+    const marker = selectedAliasAnnotation(scope, annotation, type, target => primitiveMarkerAt(scope, target));
+    return marker === undefined ? undefined : retainPrimitive(scope, marker);
+  }
   const authored = indexed ?? (scope.checked.ast.kindName(annotation) === "KindIndexedAccessType"
     ? sourceType(scope, { kind: "annotation", node: annotation }) : undefined);
   if (authored?.type !== type || authored.causes.length !== 0) return undefined;

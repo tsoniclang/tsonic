@@ -1301,6 +1301,7 @@ test("mapped reads and writes use the value of this mapping at this receiver", a
     type Replaced<T> = { [P in keyof T]:number };
     type Named = Slots<"id",Native>;
     type Width = Native;
+    type MaybeWidth = (Width | null);
     type Defaults<Key extends string, Value=Native, Stored=Value> = { [P in Key]:Stored };
     interface Model { id:Native; }
     interface Other { id:number; }
@@ -1309,12 +1310,14 @@ test("mapped reads and writes use the value of this mapping at this receiver", a
     type FromOther = { [P in keyof Model]:Other[P] };
     export function use(exact:Slots<"id",Native>, wide:Slots<"id",number>,
       fixed:Fixed, replaced:Replaced<Model>, named:Named, omitted:Defaults<"id">,
-      copy:Copy<Model>, other:FromOther, optional:Maybe<Model>, wrapped:Slots<"id",Width>):void {
+      copy:Copy<Model>, other:FromOther, optional:Maybe<Model>, wrapped:Slots<"id",Width>,
+      nullable:Slots<"id",Native | undefined>, namedNullable:Slots<"id",MaybeWidth>, wideNullable:Slots<"id",number | undefined>):void {
       exact.id = exact.id; wide.id = wide.id; fixed.id = fixed.id; replaced.id = replaced.id;
       named.id = named.id; omitted.id = omitted.id;
       copy.id = copy.id; other.id = other.id;
       optional.id = optional.id;
       wrapped.id = wrapped.id;
+      nullable.id = nullable.id; namedNullable.id = namedNullable.id; wideNullable.id = wideNullable.id;
     }`, true, ["use"]);
   const result = captureSourceBarrier(input);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
@@ -1322,11 +1325,13 @@ test("mapped reads and writes use the value of this mapping at this receiver", a
   const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
   const callable = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
   const expected = new Map([["exact", "int32"], ["wide", "float64"], ["fixed", "int32"], ["replaced", "float64"],
-    ["named", "int32"], ["omitted", "int32"], ["copy", "int32"], ["other", "float64"], ["optional", "int32"], ["wrapped", "int32"]]);
+    ["named", "int32"], ["omitted", "int32"], ["copy", "int32"], ["other", "float64"], ["optional", "int32"], ["wrapped", "int32"],
+    ["nullable", "int32"], ["namedNullable", "int32"], ["wideNullable", "float64"]]);
   const check = (id, name, role) => {
     const selected = fixture.types.readType(types, id);
-    if (name === "optional") assert.equal(selected.kind, "optional", role);
-    const value = name === "optional" ? fixture.types.readType(types, selected.value) : selected;
+    const optional = ["optional", "nullable", "namedNullable", "wideNullable"].includes(name);
+    if (optional) assert.equal(selected.kind, "optional", role);
+    const value = optional ? fixture.types.readType(types, selected.value) : selected;
     assert.deepEqual(value, { kind: "primitive", primitive: expected.get(name) }, name + ":" + role);
   };
   for (const parameter of callable.parameters.nodes) {
@@ -1337,7 +1342,7 @@ test("mapped reads and writes use the value of this mapping at this receiver", a
   }
   const body = checked.bodies.get(callable.tsonic.body);
   const accesses = fixture.hir.walkSyntaxTree(body.root, []).filter(node => node.kind === "PropertyAccessExpression");
-  assert.equal(accesses.length, 20);
+  assert.equal(accesses.length, 26);
   for (const access of accesses) {
     const selected = access.tsonic.role === "assignment-target" ? access.tsonic.place.value.write : access.tsonic.value.views.read;
     check(selected.value, access.expression.text, access.tsonic.role);
