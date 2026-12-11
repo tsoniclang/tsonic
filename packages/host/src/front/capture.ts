@@ -7275,8 +7275,8 @@ function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedC
 
 function contextualResultContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
   caller: RawNodeRef, callee: RawNodeRef, signature: RawSignatureId, original: Signature, contextual: ResolvedSourceTypeInfo | undefined,
-  returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId; readonly contextualSource: RawTypeId } | null {
-  const { sourcePath, formalPath, formalRootType } = contribution;
+  contextualTuple: Node | null, returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId; readonly contextualSource: RawTypeId } | null {
+  const { sourcePath, formalPath, formalRootType, sourceRootType } = contribution;
   if (contextual === undefined || contextual.causes.length !== 0 || sourcePath.length === 0
     || sourcePath.length !== formalPath.length) return null;
   if (returned?.original !== formalRootType) {
@@ -7288,7 +7288,10 @@ function contextualResultContribution(scope: CaptureScope, contribution: Resolve
   if (selected === null) return null;
   const projected = matchingInferenceProjection(scope, contribution, caller, callee, selected, component(scope, callee, { kind: "result", signature }));
   if (projected === null) return null;
-  const contextualSource = rawType(scope, () => withoutTypeCause(contribution.sourceRootType), selected, null);
+  const syntax = contextual.type === sourceRootType ? contextualTuple
+    : contextualTuple === null ? null : tupleAnnotationOf(scope, sourceRootType, contextualTuple) ?? null;
+  if (scope.meter.refusal !== null) return null;
+  const contextualSource = rawType(scope, () => withoutTypeCause(sourceRootType), selected, syntax, null, null, syntax !== null);
   return contextualSource === null ? null : { ...projected, contextualSource };
 }
 
@@ -7430,7 +7433,7 @@ function captureInterfaceCallBindings(scope: CaptureScope, selected: SelectedCal
 }
 
 function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence, invocation: RawNodeRef, original: RawSignatureId,
-  applicability: "applicable" | "rejected", contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
+  applicability: "applicable" | "rejected", contextual: ResolvedSourceTypeInfo | undefined, contextualTuple: Node | null, tuple: AppliedTupleResult | null): {
   readonly arguments: readonly RawTypeArgument[];
   readonly classOwner: RawNodeRef | null;
   readonly declaringApplication: RawTypeId | null;
@@ -7588,7 +7591,8 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     if (origin.kind === "contextual-result" && contribution.sourcePath.length !== 0) {
       const declaration = requiredCallReference(scope, declared);
       if (declaration === null) return null;
-      const projected = contextualResultContribution(scope, contribution, invocation, declaration, original, application.signature, contextual, tuple);
+      const projected = contextualResultContribution(scope, contribution, invocation, declaration, original, application.signature,
+        contextual, contextualTuple, tuple);
       if (projected === null) {
         if (scope.meter.refusal !== null) return null;
         throw new TypeError("front: contextual inference requires its actual matching result slots");
@@ -7775,7 +7779,7 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
     if (callee === null) return null;
     const receiver = application.receiver === undefined ? null : requiredCallReference(scope, application.receiver.expression);
     if (receiver === null && application.receiver !== undefined) return null;
-    const binding = captureSelectedBindings(scope, candidate, invocation, original, "rejected", undefined, null);
+    const binding = captureSelectedBindings(scope, candidate, invocation, original, "rejected", undefined, null, null);
     if (binding === null) return null;
     const baseClass = base ? baseConstructorOwner(scope, application) : null;
     if (base && baseClass === null) return null;
@@ -8056,7 +8060,7 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
 }
 
 function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
-  prepared: ResolvedSourceCallInfo | null, sharedResult: RawTypeId | null): RawCallSelection | null {
+  contextualTuple: Node | null, prepared: ResolvedSourceCallInfo | null, sharedResult: RawTypeId | null): RawCallSelection | null {
   if (!admit(scope, "facts") || scope.tables.callReads !== null && !admit(scope, "edges")) return null;
   const tuple = scope.tables.callReads?.get(node);
   const info = prepared ?? tuple?.call ?? acquireCallEvidence(scope, node);
@@ -8218,7 +8222,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   const original = declarationOrdinal === null ? undefined : declared.order[declarationOrdinal];
   if (declarationOrdinal === null || original === undefined)
     return throwInvariant(invariant("An applicable call must retain its actual selected position in declaration order."));
-  const capturedBindings = captureSelectedBindings(scope, selected, invocation, original, "applicable", contextual, tupleProjection);
+  const capturedBindings = captureSelectedBindings(scope, selected, invocation, original, "applicable", contextual, contextualTuple, tupleProjection);
   if (capturedBindings === null) return null;
   const result = sharedResult ?? rawType(scope, () => withoutTypeCause(info.resultType), component(scope, invocation, null),
     tupleRead !== null && "Kind" in tupleRead ? tupleRead : null, tupleProjection);
@@ -9222,6 +9226,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       enums.push(captured);
     }
     let callContext: ResolvedSourceTypeInfo | undefined;
+    let callContextTuple: Node | null = null;
     let preparedCall: ResolvedSourceCallInfo | null = null;
     let sharedCallResult: RawTypeId | null = null;
     let patternName: Node | undefined;
@@ -9330,8 +9335,11 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         && scope.shape.isError(answer.type);
       const contextual = sourceType(scope, { kind: "contextual", node });
       if (scope.meter.refusal !== null) break;
-      if (kind === "KindCallExpression" || kind === "KindNewExpression") callContext = contextual;
       const tupleEvidence = contextualTupleEvidence(scope, node, parent, contextual);
+      if (kind === "KindCallExpression" || kind === "KindNewExpression") {
+        callContext = contextual;
+        callContextTuple = tupleEvidence !== null && "Kind" in tupleEvidence ? tupleEvidence : null;
+      }
       const tupleContext = tupleEvidence !== null && !("Kind" in tupleEvidence) ? tupleEvidence : null;
       if (scope.meter.refusal !== null) break;
       const tupleValue = (kind === "KindArrayLiteralExpression" || kind === "KindParenthesizedExpression")
@@ -9629,7 +9637,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       break;
     }
     if ((kind === "KindCallExpression" || kind === "KindNewExpression") && declarationNameRoot === null && !failedSelection) {
-      const call = captureCall(scope, node, reference, callContext, preparedCall, sharedCallResult);
+      const call = captureCall(scope, node, reference, callContext, callContextTuple, preparedCall, sharedCallResult);
       if (call === null) break;
       calls.push(call);
     }

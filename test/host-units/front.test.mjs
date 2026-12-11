@@ -4454,7 +4454,12 @@ test("selected generic tuple results retain the original binder and actual conte
     assert.deepEqual(context.declaration, binder);
     assert.deepEqual(raw.types.signatures[candidate.application.signature].target, originalId);
     assert.deepEqual(raw.types.components[sourceRow.component].root, selection.invocation);
-    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [{ kind: "tuple-element", index: 0 }]);
+    const contextualRoot = raw.types.types[context.contextualSource];
+    assert.equal(contextualRoot.form.value.kind, "tuple");
+    assert.equal(raw.types.components[sourceRow.component].path.prefix, contextualRoot.component);
+    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [
+      { kind: "inference-context", signature: originalId }, { kind: "tuple-element", index: 0 },
+    ]);
     assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[formalRow.component]), [
       { kind: "result", signature: originalId }, { kind: "tuple-element", index: 0 },
     ]);
@@ -4527,7 +4532,7 @@ test("a contextual generic construction retains the actual ordered class argumen
     assert.deepEqual(selected.declaration, binders[index]);
     assert.deepEqual(selected.origin.subject, selection.invocation);
     assert.deepEqual(from.root, selection.invocation);
-    assert.deepEqual(rawComponentPath(raw.types.components, from), [slot]);
+    assert.deepEqual(rawComponentPath(raw.types.components, from), [{ kind: "inference-context", signature: candidate.offer }, slot]);
     assert.deepEqual(rawComponentPath(raw.types.components, to), [{ kind: "result", signature: candidate.offer }, slot]);
     rawPaths.push([from, to]);
   }
@@ -4982,7 +4987,8 @@ test("nested contextual tuple contributions retain both paid selector edges", as
   const capture = maximumCapturedFactsPerModule => captureSingleModule(front, {
     ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedFactsPerModule },
   }, program, module);
-  const exact = 266;
+  const contextualSlots = 3;
+  const exact = 266 + 2 * (1 + contextualSlots);
   for (const maximum of [0, exact - 1]) assert.deepEqual(capture(maximum), {
     kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front", limit: "front.maximumCapturedFactsPerModule", maximum,
       site: { kind: "file", path: "/project/src/main.ts" }, unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })],
@@ -4996,8 +5002,15 @@ test("nested contextual tuple contributions retain both paid selector edges", as
   const context = candidate.inferenceContributions.value.find(row => row.origin.kind === "contextual-result");
   const sourceRow = raw.types.types[context.source];
   const formalRow = raw.types.types[context.formal];
+  const contextualRoot = raw.types.types[context.contextualSource];
+  const nested = raw.types.types[contextualRoot.form.value.elements[0].type];
+  assert.equal(contextualRoot.form.value.kind, "tuple");
+  assert.equal(nested.form.value.kind, "tuple");
+  assert.equal(contextualRoot.form.value.elements.length + nested.form.value.elements.length, contextualSlots);
   const slots = [{ kind: "tuple-element", index: 0 }, { kind: "tuple-element", index: 0 }];
-  assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), slots);
+  assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [
+    { kind: "inference-context", signature: original }, ...slots,
+  ]);
   assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[formalRow.component]), [{ kind: "result", signature: original }, ...slots]);
 });
 

@@ -637,7 +637,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
     }, { ...session.deps.navigationCapture, [dimension]: maximum });
     return { reads, capture };
   };
-  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 257], ["maximumCapturedEdgesPerModule", 250]]) {
+  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 257], ["maximumCapturedEdgesPerModule", 254]]) {
     const originalStop = new Error("the first actual checked binding read");
     const unread = readBindingsAt(dimension, firstRead - 1, originalStop);
     assert.equal(unread.reads, 0);
