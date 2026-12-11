@@ -194,6 +194,36 @@ test("fixed callable slots transfer singleton results outward and promised argum
   assert.equal(flow(actual, signature(1, 3)), false);
 });
 
+test("a fixed callable exposes a text choice outward and accepts its promised arguments inward", () => {
+  const terms = [{ kind: "string" }, { kind: "literal", base: 0, value: { kind: "string", value: "on" } },
+    { kind: "literal", base: 0, value: { kind: "string", value: "off" } }, { kind: "union", members: [1, 2] },
+    { kind: "primitive", primitive: "bool" }, { kind: "union", members: [1, 4] }];
+  const signature = (parameter, result) => ({ kind: "call", typeParameters: [], receiver: null, composition: null, result,
+    parameters: [{ kind: "required", passing: "by-value", acceptsOmission: false, initializer: null, type: parameter }] });
+  const actual = signature(0, 3);
+  const promised = signature(3, 0);
+  const reads = [];
+  const table = { terms: terms.slice(), signatures: [] };
+  terms.forEach((term, index) => Object.defineProperty(table.terms, index, { get() { reads.push(index); return term; } }));
+  for (let cap = 0; cap <= 14; ++cap) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
+    const compare = () => product.nativeSignatureAbiFlow(table, actual, promised, work => chargeWork(account, work));
+    const answer = compare();
+    assert.equal(answer, cap === 14 ? true : accountFailure(account));
+    const reached = [1, 3, 5, 6, 9, 11, 13, 14].filter(required => required <= cap).length;
+    assert.deepEqual(reads, [3, 1, 2, 0, 3, 1, 2, 0].slice(0, reached));
+    if (cap < 14) {
+      reads.length = 0;
+      assert.equal(compare(), answer);
+      assert.deepEqual(reads, []);
+    }
+  }
+  assert.equal(product.nativeSignatureAbiFlow(table, promised, actual, () => null), false);
+  assert.equal(product.nativeSignatureAbiFlow(table, signature(0, 5), promised, () => null), false);
+  assert.equal(product.nativeSignatureAbiFlow(table, actual, signature(3, 1), () => null), false);
+});
+
 test("a finite text choice shares its string base without admitting an unselected literal or a mixed carrier", () => {
   const string = { kind: "string" };
   const literal = value => ({ kind: "literal", value: { kind: "string", value }, base: 0 });

@@ -12,7 +12,7 @@ import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerComparisonOf } from "./contract.js";
 import type { NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
-import { nativeStringUnionBaseOf as stringUnionBase, nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
+import { nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerComparisonOf as mixedIntegerComparison,
   nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
@@ -26,7 +26,8 @@ import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringC
 import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier,
   nativeCoalescingResultOf as coalescingResult, nativeStringConcatenationOf as stringConcatenation, optionalValueDomainOf as optionalValueDomain,
-  nativeCallableAbiFlow as callableAbi, nativeSignatureAbiFlow as signatureAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
+  nativeCallableAbiFlow as callableAbi, nativeSignatureAbiFlow as signatureAbi, nativeStringUnionBaseOf as stringUnionBase,
+  verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility,
   nativeOptionalIntegerLiteralFitOf as optionalIntegerLiteralFit } from "./literal-compatibility.js";
 import { selectorPathKey, typeProductionRequestData as projectTypeProductionRequest } from "./selector-path.js";

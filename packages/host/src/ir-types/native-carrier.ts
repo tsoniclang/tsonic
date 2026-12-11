@@ -1,5 +1,5 @@
 import type { DefId, TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeStringConcatenationOf, OptionalValueDomainOf,
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeStringUnionBaseOf, OptionalValueDomainOf,
   NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
@@ -30,6 +30,25 @@ export const nativeCallableAbiFlow: NativeCallableAbiFlow = (table, from, to, re
   return nativeSignatureAbiFlow(table, table.signatures[original], table.signatures[selected], admit);
 };
 
+export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = (term, member, typeOf, admit) => {
+  if (term.kind !== "union" || term.members.length < 2) return null;
+  let base: TyId | null = null;
+  let found = member === null;
+  for (let index = 0; index < term.members.length; ++index) {
+    if (!admit(2, 0)) return "resource-stop";
+    const alternative = term.members[index];
+    const literal = alternative === undefined ? undefined : typeOf(alternative);
+    if (literal === null) return "resource-stop";
+    if (literal?.kind !== "literal" || literal.value.kind !== "string" || base !== null && literal.base !== base) return null;
+    found ||= alternative === member;
+    base = literal.base;
+  }
+  if (!found || base === null) return null;
+  if (!admit(1, 0)) return "resource-stop";
+  const storage = typeOf(base);
+  return storage === null ? "resource-stop" : storage?.kind === "string" ? base : null;
+};
+
 function nativeSlotFlow<Stop extends object>(table: TypeTable, offered: TyId, accepted: TyId,
   admit: (work: number) => Stop | null): boolean | Stop {
   if (offered === accepted) return true;
@@ -38,7 +57,13 @@ function nativeSlotFlow<Stop extends object>(table: TypeTable, offered: TyId, ac
     stop = admit(1);
     return stop === null ? table.terms[type] : null;
   }, null);
-  return stop ?? (base.kind === "type" && base.type === accepted && (base.term.kind === "primitive" || base.term.kind === "string"));
+  if (stop !== null) return stop;
+  if (base.kind !== "type") return false;
+  if (base.term.kind === "union") {
+    const selected = nativeStringUnionBaseOf(base.term, null, type => table.terms[type], work => (stop = admit(work)) === null);
+    return stop ?? (selected === accepted);
+  }
+  return base.type === accepted && (base.term.kind === "primitive" || base.term.kind === "string");
 }
 
 export const nativeSignatureAbiFlow: NativeSignatureAbiFlow = (table, left, right, admit) => {
