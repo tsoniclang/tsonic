@@ -9,7 +9,7 @@ import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isOpenCall, scalarArgument } from "./calls.js";
-import type { ReturnedOperand, SelectedCall } from "./calls.js";
+import type { NativeContentWrite, ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots, StringSlot } from "./places.js";
@@ -22,7 +22,7 @@ import { receivedInputs, returnedReceiverPlace } from "./formed-fields.js";
 import type { FormedInputs } from "./created-results.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, presentOrigins, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
 import type { OpenCallTransport, ResultOrigins } from "./open-calls.js";
 import { callbackCompletionImage, noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -52,7 +52,7 @@ export interface PreparedReferenceOrigins {
   readonly storedValue?: ReadStoredValue;
   readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
   readonly suspensions?: ReadonlyMap<BlockId, ReachedSuspension>;
-  readonly nativeAggregateWrites?: ReadonlyMap<BlockId, ReadonlySet<LocalId>>;
+  readonly nativeContentWrites?: ReadonlyMap<BlockId, ReadonlyMap<LocalId, NativeContentWrite>>;
 }
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
@@ -624,7 +624,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   const join = (before: OriginsId, after: OriginsId) => joinOrigins(deps, values, before, after, admit);
   const visitSubjects = (value: OriginsId, visit: (subject: BoundProducerId) => DataflowStop | null): DataflowStop | null =>
     visitValueSubjects(deps, values.rows, value, visit);
-  const opaque = (state: CurrentValues, boundary: OpenBoundaryId, nativeWrites: ReadonlySet<number> | null): DataflowResult<CurrentValues> => {
+  const opaque = (state: CurrentValues, boundary: OpenBoundaryId, nativeWrites: ReadonlyMap<number, NativeContentWrite> | null): DataflowResult<CurrentValues> => {
     let present: OriginsId | null = null;
     let optional: OriginsId | null = null;
     const openContents = (includesAbsence: boolean): OriginsId | DataflowStop => {
@@ -637,13 +637,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       }
       return retained;
     };
-    const widen = (storage: TyId, previous: OriginsId): OriginsId | DataflowStop => {
+    const widen = (storage: TyId, previous: OriginsId, referenceMayBeAbsent = false): OriginsId | DataflowStop => {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const term = deps.typeOf(storage);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      const value = openContents(term?.kind === "optional");
+      const value = openContents(referenceMayBeAbsent || term?.kind === "optional");
       return typeof value === "number" ? join(previous, value) : value;
     };
     const changed = projected?.invalidate(state.projected ?? null, openContents, join, (path, previous) => {
@@ -665,8 +665,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       (exposedCells ??= []).push(local);
       return null;
     };
-    const widenLocal = (local: number, storage: TyId, previous: OriginsId): DataflowStop | null => {
-      const value = widen(storage, previous);
+    const widenLocal = (local: number, storage: TyId, previous: OriginsId, referenceMayBeAbsent = false): DataflowStop | null => {
+      const value = widen(storage, previous, referenceMayBeAbsent);
       if (typeof value !== "number") return value;
       if (value === previous) return null;
       if (origins === null) {
@@ -708,20 +708,21 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       }).storage;
       const previous = state.origins[local];
       if (previous === undefined) return bodyFrontier("An affected cell retains its actual contents.");
-      const kind = valueKind(deps, storage);
+      const kind = cell.role.kind === "static" ? staticValueKind(deps, storage) : valueKind(deps, storage);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
       if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) continue;
-      const opened = widenLocal(local, storage, previous);
+      const opened = widenLocal(local, storage, previous, cell.role.kind === "static"
+        && (kind === "reference" || kind === "reference-optional"));
       if (opened !== null) return opened;
     }
-    if (nativeWrites !== null) for (const local of nativeWrites) {
+    if (nativeWrites !== null) for (const [local, effect] of nativeWrites) {
       const read = chargeWork(account, 3);
       if (read !== null) return read;
       const storage = input.mir.locals[local]?.storage;
       const previous = state.origins[local];
-      if (storage === undefined || previous === undefined) return bodyFrontier("An opaque native aggregate write retains its actual local contents.");
-      const opened = expose(local) ?? widenLocal(local, storage, previous);
+      if (storage === undefined || previous === undefined) return bodyFrontier("An opaque native local write retains its actual local contents.");
+      const opened = expose(local) ?? widenLocal(local, storage, previous, effect === "native-reference-write");
       if (opened !== null) return opened;
     }
     const contents = exposedCells === null ? null : mergeContents(deps, state.contents, exposedCells, null);
@@ -787,7 +788,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       : exposed.kind !== "complete" ? exposed : keepFields(state, exposed.value);
   };
   const transferAmbient = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    summary: Summary, readBoundary: ReadCallBoundary, nativeWrites: ReadonlySet<LocalId> | null): DataflowResult<CurrentValues> => {
+    summary: Summary, readBoundary: ReadCallBoundary, nativeWrites: ReadonlyMap<LocalId, NativeContentWrite> | null): DataflowResult<CurrentValues> => {
     for (const source of summary.arena.boundaries) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -1267,9 +1268,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             value => stored(terminator, application, value, createdReturn, createdUnwind, noCallBoundary), null);
           if (bound !== null) return outgoing;
         }
-        const aggregateWrites = prepared?.nativeAggregateWrites;
-        if (aggregateWrites !== undefined && chargeWork(account, 1) !== null) return outgoing;
-        const nativeWrites = aggregateWrites?.get(block) ?? null;
+        const contentWrites = prepared?.nativeContentWrites;
+        if (contentWrites !== undefined && chargeWork(account, 1) !== null) return outgoing;
+        const nativeWrites = contentWrites?.get(block) ?? null;
         const ambient = (state.projected != null || tracked.size !== 0 || nativeWrites !== null) && selected.arena.boundaries.length !== 0;
         const boundary = ambient || result.value.kind === "applied"
           ? transport?.forCall(block, terminator, selected, null) ?? noCallBoundary : noCallBoundary;

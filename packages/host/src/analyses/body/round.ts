@@ -1301,7 +1301,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return bound;
   };
   const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasTrackedStatics || createdUnwinds !== null
-    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null || appliesCallbacks;
+    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeContentWrites !== null || appliesCallbacks;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
   const tracksDrives = (receivesHandles || formsDeferred) && suspensions !== null;
@@ -1310,7 +1310,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
       ...(hasHeldCalls || hasTrackedStatics || appliesCompletionFields || appliesCallbacks || suspensions !== null ? { storedValue } : {}),
-      ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
+      ...(solved.value.nativeContentWrites === null ? {} : { nativeContentWrites: solved.value.nativeContentWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;

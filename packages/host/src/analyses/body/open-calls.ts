@@ -548,6 +548,18 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
             }
             continue;
           }
+          if (subject?.kind === "cell-content" && subject.phase === "entry" && subject.path === null && bound?.context === 0) {
+            const read = chargeWork(account, 1);
+            if (read !== null) return read;
+            const cell = arena.cells[subject.cell];
+            if (cell?.id !== subject.cell || cell.role.kind !== "static")
+              return bodyFrontier("An open effect on an incoming static reference retains its actual cell.");
+            if (origin.kind !== "open") {
+              const aliases = affectPossibleAliases(access, boundary, arena);
+              if (aliases !== null) return aliases;
+            }
+            continue;
+          }
           if (subject?.kind !== "receiver" && subject?.kind !== "parameter" && subject?.kind !== "capture")
             return bodyFrontier("An open call effect requires the actual caller-owned formal or captured object.");
           const retained = affected(access, subject, boundary);

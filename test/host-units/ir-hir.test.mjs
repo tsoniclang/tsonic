@@ -554,7 +554,7 @@ test("a mutable reference holds only its actual closed source declarations and s
   }
 });
 
-test("a checked return holding borrows the actual authored endpoint and annotation before opening its type", async () => {
+test("a checked return holding borrows the actual endpoint and either its annotation or completed inferred carrier", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -565,16 +565,18 @@ test("a checked return holding borrows the actual authored endpoint and annotati
     export function twin(value: Box): Box { return value; }
     export function optional(value: Box | undefined): Box | undefined { return value; }
     export function scalar(value: boolean): boolean { return value; }
+    interface Nominal { readonly flag: boolean }
+    export function inferred(value: Nominal) { return value; }
   `);
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
   const { checked, modules, types, bindingOf } = captured.value;
   const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
-  const [, reference, twin, optional, scalar] = module.tree.statements.nodes;
+  const [, reference, twin, optional, scalar, , inferred] = module.tree.statements.nodes;
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
   const storage = { bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf, bindingOf,
     typeOf: type => readType(types, type) };
-  for (const [declaration, expected] of [[reference, "reference"], [optional, "reference-optional"], [scalar, null]]) {
+  for (const [declaration, expected] of [[reference, "reference"], [optional, "reference-optional"], [scalar, null], [inferred, "reference"]]) {
     const [endpoint] = declaration.tsonic.signatures;
     const { result } = readSignature(types, endpoint.signature);
     let work = 0;

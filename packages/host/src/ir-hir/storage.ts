@@ -223,7 +223,7 @@ interface InferredInputOwner {
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
 function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId | null,
-  offeredBody: BodyId | null, role: "api-body" | "api-signature", read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  offeredBody: BodyId | null, role: "api-body" | "api-signature", read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null | undefined {
   if (declaration?.kind === "PropertySignature" || declaration?.kind === "PropertyDeclaration") {
     if (role !== "api-signature" || offeredBody !== null || signature === null || !read.admit(3, 0)) return null;
     const target = declaration.tsonic.declaration;
@@ -253,7 +253,7 @@ function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, 
     }
   }
   const annotation = declaration.type;
-  return annotation === null || annotation.parent !== declaration.id ? null : annotation;
+  return annotation === null ? undefined : annotation.parent !== declaration.id ? null : annotation;
 }
 
 function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed: HirBody, type: TyId,
@@ -309,7 +309,7 @@ function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed:
     definitions = reached.target.value.definitions;
   } else return null;
   if (definitions.length !== 1 || !admit(1 + definition.length, 0) || definitions[0] !== definition) return null;
-  return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, "api-body", read);
+  return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, "api-body", read) ?? null;
 }
 
 function qualifySourceAllocation<Value>(expression: Extract<HirNode, { readonly kind: "NewExpression" }>,
@@ -604,6 +604,8 @@ export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (decla
   if ((endpoint.role === "api-body") !== (body !== null)) return null;
   const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, endpoint.role, read);
   if (annotation === null) return null;
+  if (annotation === undefined) return endpoint.role === "api-body" && declaration.kind === "FunctionDeclaration"
+    ? checkedNominalReferenceHoldingOf(result, read) : null;
   if (declaration.kind === "PropertySignature" || declaration.kind === "PropertyDeclaration") {
     if (!read.admit(1, 0)) return null;
     const marker = declaration.postfixToken;
@@ -649,7 +651,7 @@ function placedAnnotation(body: HirBody, value: HirNode, role: "initialization" 
 function returnedAnnotation(body: HirBody, statement: HirNode | null, value: HirNode, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
   if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
   const declaration = read.itemOf(body.owner);
-  return authoredResultAnnotation(declaration, body.owner, null, body.body, "api-body", read);
+  return authoredResultAnnotation(declaration, body.owner, null, body.body, "api-body", read) ?? null;
 }
 
 function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",

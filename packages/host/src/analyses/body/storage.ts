@@ -6,7 +6,7 @@ import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from
 import type { Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
-import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
+import type { CallError, NativeContentWrite, ReadCallSource, SelectedCall } from "./calls.js";
 import { callSummary, isCallError, isHandleFormation, isLeastCall, isOpenCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
@@ -450,7 +450,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   staticSlot: StaticCalleeCells | null = null):
   DataflowResult<StorageAssignment & { readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
-    readonly nativeAggregateWrites: ReadonlyMap<BlockId, ReadonlySet<LocalId>> | null;
+    readonly nativeContentWrites: ReadonlyMap<BlockId, ReadonlyMap<LocalId, NativeContentWrite>> | null;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
     readonly immutableOperations: ReadonlyMap<BlockId, ImmutableOperation> | null;
     readonly allocations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "allocate-reference" }>> | null }> {
@@ -469,7 +469,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
   let callOutputs: Map<BlockId, PlaceId[]> | null = null;
-  let nativeAggregateWrites: Map<BlockId, Set<LocalId>> | null = null;
+  let nativeContentWrites: Map<BlockId, Map<LocalId, NativeContentWrite>> | null = null;
   let hasValueCalls = false;
   let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
@@ -500,17 +500,18 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     const answer = callSummary(deps, body, term, source, (place, effect) => {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
-      if (effect === "native-aggregate-write") {
+      if (effect !== "initialize-on-return") {
         const read = chargeWork(account, 3);
         if (read !== null) return read;
         const base = body.places[place]?.base;
-        if (base?.kind !== "local") return bodyFrontier("An opaque native aggregate write requires its actual local place.");
-        const writes = nativeAggregateWrites?.get(block);
-        if (writes?.has(base.local) === true) return null;
-        const keep = chargeResultEntries(account, writes !== undefined ? 1 : nativeAggregateWrites === null ? 3 : 2);
+        if (base?.kind !== "local") return bodyFrontier("An opaque native local write requires its actual local place.");
+        const writes = nativeContentWrites?.get(block);
+        const prior = writes?.get(base.local);
+        if (prior !== undefined) return prior === effect ? null : bodyFrontier("One native location retains the same selected holding.");
+        const keep = chargeResultEntries(account, writes !== undefined ? 1 : nativeContentWrites === null ? 3 : 2);
         if (keep !== null) return keep;
-        if (writes === undefined) (nativeAggregateWrites ??= new Map()).set(block, new Set([base.local]));
-        else writes.add(base.local);
+        if (writes === undefined) (nativeContentWrites ??= new Map()).set(block, new Map([[base.local, effect]]));
+        else writes.set(base.local, effect);
         return null;
       }
       const outputs = callOutputs?.get(block);
@@ -736,7 +737,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     const keep = chargeResultEntries(account, 2);
     if (keep !== null) return keep;
     return { kind: "complete", value: { kind: "reached", entry: reached.value.entry, reachable: reached.value.reachable,
-      error, calls, hasValueCalls, hasHandleCalls, arrays, allocations, immutableOperations, nativeAggregateWrites,
+      error, calls, hasValueCalls, hasHandleCalls, arrays, allocations, immutableOperations, nativeContentWrites,
       assign: awaited => {
         const original = accountFailure(account);
         if (original !== null) return original;
@@ -749,5 +750,5 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
   return { kind: "complete", value: { kind: "assigned", entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, allocations,
-    immutableOperations, nativeAggregateWrites } };
+    immutableOperations, nativeContentWrites } };
 }

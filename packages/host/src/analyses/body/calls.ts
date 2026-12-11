@@ -108,7 +108,8 @@ export interface HandleFormation {
 
 export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | PropertyCall | HandleFormation;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
-export type ObserveCallOutput = (place: PlaceId, effect: "initialize-on-return" | "native-aggregate-write") => DataflowStop | null;
+export type NativeContentWrite = "native-aggregate-write" | "native-reference-write";
+export type ObserveCallOutput = (place: PlaceId, effect: "initialize-on-return" | NativeContentWrite) => DataflowStop | null;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
   return selected === least;
@@ -431,13 +432,19 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         if (local?.role.kind !== "returned-location" || local.mode !== selected.location)
           return frontier(operation, "A native by-reference argument must retain its actual returned location.");
       }
-      const kind = valueKind(deps, place.storage);
+      let kind = valueKind(deps, place.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;
-      if (kind !== "primitive" && kind !== "native-aggregate")
-        return frontier(operation, "A native by-reference call requires its actual selected primitive or aggregate local storage.");
-      if (kind === "native-aggregate" && argument.passing !== "byref-readonly") {
-        const tracked = observeOutput(argument.place, "native-aggregate-write");
+      if (kind === null) {
+        const holding = deps.sourceNominalHoldingOf(deps.account, place.storage);
+        if (holding.kind !== "complete") return holding;
+        kind = holding.value;
+      }
+      const reference = kind === "reference" || kind === "reference-optional" || kind === "array-reference" || kind === "callable";
+      if (kind !== "primitive" && kind !== "native-aggregate" && !reference)
+        return frontier(operation, "A native by-reference call requires its actual selected storage carrier.");
+      if ((kind === "native-aggregate" || reference) && argument.passing !== "byref-readonly") {
+        const tracked = observeOutput(argument.place, reference ? "native-reference-write" : "native-aggregate-write");
         if (tracked !== null) return tracked;
       }
       if (argument.passing === "byref-writeonly-must-init") {
