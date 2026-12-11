@@ -151,19 +151,23 @@ test("a closed indexed read retains one selected native marker without borrowing
   assert.deepEqual([carrier(forward), carrier(borrowed)], ["int32", "int32"]);
 });
 
-test("a closed imported alias retains its own primitive instead of an equal checker carrier", async () => {
+test("closed imported aliases retain their own primitives instead of equal checker carriers", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const input = await nativeInt32Input(fixture, `
-    import type { Exact as NativeAlias, Peer as PlainAlias } from "./types.js";
+    import type { Exact as NativeAlias, Peer as PlainAlias, Applied, AppliedPeer } from "./types.js";
     export function exact(value: NativeAlias): NativeAlias { return value; }
     export function plain(value: PlainAlias): PlainAlias { return value; }
+    export function applied(value: Applied<number>): Applied<boolean> { return value; }
+    export function appliedPeer(value: AppliedPeer<NativeAlias>): AppliedPeer<NativeAlias> { return value; }
   `, true, [], {
     "types.ts": `import type { int32 } from "native-fixture";
       type Wrapped = (int32);
       export type Exact = Wrapped;
-      export type Peer = number;`,
+      export type Peer = number;
+      export type Applied<T> = Wrapped;
+      export type AppliedPeer<T> = number;`,
   });
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
@@ -177,7 +181,7 @@ test("a closed imported alias retains its own primitive instead of an equal chec
     return type.primitive;
   };
   assert.deepEqual(functions.map(node => [carrier(node.parameters.nodes[0].type), carrier(node.type)]),
-    [["int32", "int32"], ["float64", "float64"]]);
+    [["int32", "int32"], ["float64", "float64"], ["int32", "int32"], ["float64", "float64"]]);
 });
 
 test("closed indexed numeric reads follow each selected property's own completed literal annotation", async () => {

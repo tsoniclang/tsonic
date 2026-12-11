@@ -6028,7 +6028,7 @@ function selectedAliasAnnotation<Value>(scope: CaptureScope, annotation: Node, t
   };
   for (;;) {
     if (!admit(scope, "edges")) return undefined;
-    const name = parameterReferenceName(scope, current);
+    const name = ast.as.AsTypeReferenceNode(current)?.TypeName;
     if (name === undefined) return undefined;
     let selected = scope.checker.getSymbolAtLocation(name);
     while (selected !== undefined) {
@@ -6042,7 +6042,7 @@ function selectedAliasAnnotation<Value>(scope: CaptureScope, annotation: Node, t
     const declarations = scope.checker.getSymbolDeclarations(selected);
     const [declaration] = declarations;
     if (declarations.length !== 1 || declaration === undefined || ast.kindName(declaration) !== "KindTypeAliasDeclaration"
-      || ast.typeParameters(declaration).length !== 0 || !enter(declaration)) return undefined;
+      || !enter(declaration)) return undefined;
     const use = sourceType(scope, { kind: "annotation", node: current });
     if (use?.type !== type || use.causes.length !== 0 || !admit(scope, "edges")) return undefined;
     const target = unparenthesizedType(scope, ast.typeNode(declaration));
