@@ -233,14 +233,15 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
       if (originalDiagnostics.size !== 0) break;
       const owner = deps.hirBody(capture.body);
       const selected = parametersOf(parameters, owner).get(capture.local);
-      const captured = owner.locals[capture.local]?.declaration;
+      const local = owner.locals[capture.local];
+      const captured = local?.declaration;
       if (captured?.kind === "item" && deps.structuralCuts.declaration(captured.value.owner))
         return pauseForCut({ kind: "form-cut", definition: captured.value.owner, at: { body: reference, node: body.root.id } });
       if (selected === undefined) {
-        if (owner.locals[capture.local]?.role === "binding") inspectBinding(reference, capture);
+        if (local?.role === "binding") inspectBinding(reference, capture);
         continue;
       }
-      const declaration = parameterDeclaration(deps, owner, selected.parameter);
+      const declaration = parameterDeclaration(deps, owner, selected.parameter, local);
       const checked = declaration.tsonic.declaredType;
       if (checked.kind === "unavailable" && checked.reason === "checker-error") {
         collectOriginalFact(deps, checked, originalDiagnostics);
@@ -1949,8 +1950,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         const row = body.params[index];
         if (body.body !== selected || row?.role !== "optional" || row.declaration !== formal.declaration || row.initializer !== formal.initializer)
           return callerDefect(PORT, "an optional formal component requires its actual selected checked parameter slot");
-        const declaration = parameterDeclaration(walk.generation.deps, body, row);
-        const slot = body.locals[row.local]?.checkerSlot;
+        const local = body.locals[row.local];
+        const declaration = parameterDeclaration(walk.generation.deps, body, row, local);
+        const slot = local?.checkerSlot;
         if (slot?.kind !== "available" || slot.value !== declared.type)
           return callerDefect(PORT, "an optional formal component requires its actual selected checked parameter type");
         argument.flowTarget = formal.type;
@@ -2631,10 +2633,10 @@ function parametersOf(cache: ParameterIndex, owner: HirBody): ReadonlyMap<LocalI
   return parameters;
 }
 
-function parameterDeclaration(deps: InferenceInputs, owner: HirBody, parameter: HirParam): Extract<HirNode, { readonly kind: "Parameter" }> {
-  const local = owner.locals[parameter.local];
+function parameterDeclaration(deps: InferenceInputs, owner: HirBody, parameter: HirParam,
+  local: HirLocal | undefined): Extract<HirNode, { readonly kind: "Parameter" }> {
   const declaration = deps.itemOf(parameter.declaration);
-  if (local === undefined || !Object.is(local.id, parameter.local) || local.declaration.kind !== "item"
+  if (local === undefined || local.role !== "parameter" || !Object.is(local.id, parameter.local) || local.declaration.kind !== "item"
     || local.declaration.value.owner !== parameter.declaration || declaration.kind !== "Parameter"
     || declaration.id !== local.declaration.value.node || declaration.tsonic.declaration.kind !== "local"
     || declaration.tsonic.declaration.local.body !== owner.body
@@ -2644,7 +2646,8 @@ function parameterDeclaration(deps: InferenceInputs, owner: HirBody, parameter: 
 }
 
 function parameterType(state: Generation, owner: HirBody, selected: ParameterPosition): Slot | Refusal {
-  const declaration = parameterDeclaration(state.deps, owner, selected.parameter);
+  const local = owner.locals[selected.parameter.local];
+  const declaration = parameterDeclaration(state.deps, owner, selected.parameter, local);
   const context = state.callbackInputs?.get(owner.body);
   if (context !== undefined) {
     const input = context.formals.find(formal => formal.position === selected.index && formal.local.local === selected.parameter.local);
@@ -2658,11 +2661,11 @@ function parameterType(state: Generation, owner: HirBody, selected: ParameterPos
   if (checked.kind === "unavailable" && checked.reason === "checker-error") return originalRefusal(state.deps, checked);
   if (checked.kind !== "available") return notInferredYet(PORT, "the actual parameter type availability", declaration.origin);
   if (selected.parameter.role === "optional") {
-    const formal = ownReadySignature(state, owner)?.parameters[selected.index];
-    if (formal?.kind !== "optional" || formal.declaration !== selected.parameter.declaration
-      || formal.initializer !== selected.parameter.initializer)
-      return notInferredYet(PORT, "the actual selected optional parameter read type", declaration.origin);
-    return formal.type;
+    const slot = local?.checkerSlot;
+    if (slot?.kind === "unavailable" && slot.reason === "checker-error") return originalRefusal(state.deps, slot);
+    if (slot?.kind !== "available" || selected.parameter.initializer !== null || declaration.initializer !== null)
+      return callerDefect(PORT, "an optional formal read must retain its actual checked input slot");
+    return slot.value;
   }
   if (checked.value !== null) return checked.value;
   const part: InferredSignaturePart = { definition: owner.owner, part: { kind: "parameter-initializer", index: selected.index } };

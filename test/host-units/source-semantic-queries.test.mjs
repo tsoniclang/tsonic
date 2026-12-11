@@ -12,6 +12,40 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("a placed initializer reads the optional formal captured from its actual callable", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const result of ["", ": string | undefined"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Holder { value?: string; constructor(value?: string) { this.value = value; } }
+      export function read(value?: string)${result} { const holder = new Holder(value); return holder.value; }
+    `, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const project = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const declaration = project.module.tree.statements.nodes[1];
+    const source = project.module.bodies.find(body => body.body === declaration.tsonic.body);
+    const [formal] = source.params;
+    const slot = source.locals[formal.local].checkerSlot;
+    assert.equal(formal.role, "optional");
+    assert.equal(slot.kind, "available");
+    assert.deepEqual(fixture.types.readType(captured.value.types, slot.value),
+      { kind: "optional", value: declaration.parameters.nodes[0].type.tsonic.type.value });
+    const initializer = project.module.bodies.find(body => body.captures.some(local => local.body === source.body));
+    assert.deepEqual(initializer.captures, [{ body: source.body, local: formal.local }]);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const placed = [...typed.value.bodies.values()].find(body => body.body === initializer.body);
+    assert.equal(placed.root.kind, "NewExpression");
+    const argument = placed.root.arguments.nodes[0];
+    assert.equal(argument.kind, "Identifier");
+    assert.equal(argument.tsonic.role, "value");
+    assert.equal(argument.tsonic.type, slot.value);
+  }
+});
+
 test("external callbacks do not unbind module cells or excuse an uninitialized read", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
