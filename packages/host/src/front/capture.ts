@@ -5460,6 +5460,12 @@ function retainTupleContext<Association extends TupleContextAssociation>(scope: 
   return selected;
 }
 
+function retainTupleArgumentContext(scope: CaptureScope, argument: Node, type: Type, annotation: Node): boolean {
+  if (!admit(scope, "facts", scope.tables.tupleArgumentContexts === null ? 3 : 2)) return false;
+  (scope.tables.tupleArgumentContexts ??= new Map()).set(argument, { type, annotation });
+  return true;
+}
+
 function contextualTupleSyntax(scope: CaptureScope, node: Node, original: Type, expression: Node | undefined,
   syntax: Node | undefined): ContextualTupleUse | Node | null {
   if (syntax === undefined) return null;
@@ -7632,7 +7638,7 @@ function capturedApplication(kind: "call" | "construct", invocation: RawNodeRef,
 }
 
 function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedCheckedCallCandidateEvidence,
-  invocation: RawNodeRef, signature: RawSignatureId, endpoint: ResolvedCheckedComponentEvidence): RawComponentId | null {
+  invocation: RawNodeRef, signature: RawSignatureId, endpoint: ResolvedCheckedComponentEvidence, pairedArgument: number | null): RawComponentId | null {
   if (!admit(scope, "edges")) return null;
   const { application } = candidate;
   const root = endpoint.root;
@@ -7641,6 +7647,7 @@ function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedChecked
     || !Number.isSafeInteger(root.index) || root.index < 0 || Object.is(root.index, -0))
     throw new TypeError("front: a rejected application requires actual direct call endpoint evidence");
   let annotation: Node | null = null;
+  let literal: LiteralTupleUse | null = null;
   if (root.kind === "call-parameter") {
     if (!admit(scope, "edges")) return null;
     const selected = application.signatureShape.parameters[root.index];
@@ -7650,10 +7657,30 @@ function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedChecked
     const checked = written === undefined ? undefined : sourceType(scope, { kind: "annotation", node: written });
     if (checked?.type === endpoint.type && checked.causes.length === 0) annotation = written ?? null;
     if (scope.meter.refusal !== null) return null;
+    const literals = scope.tables.tupleLiteralReads;
+    if (pairedArgument !== null && annotation !== null && literals !== null && scope.shape.isTuple(endpoint.type)) {
+      if (!admit(scope, "edges", 2)) return null;
+      const operand = candidate.sourceArguments[pairedArgument];
+      if (operand !== undefined && literals.has(operand)
+        && !retainTupleArgumentContext(scope, operand, endpoint.type, annotation)) return null;
+    }
+  } else if (scope.shape.isTuple(endpoint.type)) {
+    if (!admit(scope, "edges")) return null;
+    const operand = candidate.sourceArguments[root.index];
+    const expression = operand === undefined ? undefined : tupleLiteralExpression(scope, operand);
+    if (scope.meter.refusal !== null) return null;
+    if (operand !== undefined && expression !== undefined) {
+      if (!admit(scope, "edges", 2)) return null;
+      const value = candidate.argumentValues[root.index];
+      if (scope.checked.ast.arguments(application.invocation)[root.index] !== operand || value?.expression !== operand || value.type !== endpoint.type)
+        return throwInvariant(invariant("A rejected tuple argument must retain its actual checked source value."));
+      literal = retainTupleLiteral(scope, operand, expression, endpoint.type);
+      if (literal === null) return null;
+    }
   }
   const position = component(scope, invocation, root.kind === "call-argument" ? { kind: "argument-place", index: root.index }
     : { kind: "parameter", signature, index: root.index });
-  return rawType(scope, () => withoutTypeCause(endpoint.type), position, annotation) === null ? null : position;
+  return rawType(scope, () => withoutTypeCause(endpoint.type), position, annotation, literal) === null ? null : position;
 }
 
 function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
@@ -7736,9 +7763,10 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
         return throwInvariant(invariant("A rejected call obligation must own one actual published cause."));
       const site = requiredCallReference(scope, edge.site);
       if (site === null) return null;
-      const source = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.source);
+      const source = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.source, null);
       if (source === null) return null;
-      const destination = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.destination);
+      const paired = call.candidates.length === 1 && edge.source.root.kind === "call-argument" ? edge.source.root.index : null;
+      const destination = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.destination, paired);
       if (destination === null) return null;
       const captured: RawConstraint = { kind: "write-fit", site, diagnostic: root, root, application: invocation, source, destination };
       constraints.push(captured);
@@ -8127,11 +8155,8 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
     }
     const destinationAnnotation = argument.parameterForm === "parameter"
       ? selectedFormalTupleAnnotation(scope, selected, argument.parameterIndex, argument.selectedParameterType) : null;
-    if (destinationAnnotation !== null && argument.sourceForm === "value") {
-      if (!admit(scope, "facts", scope.tables.tupleArgumentContexts === null ? 3 : 2)) return null;
-      (scope.tables.tupleArgumentContexts ??= new Map()).set(argument.sourceArgument,
-        { type: argument.selectedParameterType, annotation: destinationAnnotation });
-    }
+    if (destinationAnnotation !== null && argument.sourceForm === "value"
+      && !retainTupleArgumentContext(scope, argument.sourceArgument, argument.selectedParameterType, destinationAnnotation)) return null;
     if (rawType(scope, () => withoutTypeCause(argument.selectedArgumentType), source, sourceAnnotation,
       sourceLiteral ?? sourceResult ?? spreadProjection, literalNode) === null
       || rawType(scope, () => withoutTypeCause(argument.selectedParameterType), destination, destinationAnnotation) === null) return null;

@@ -4930,6 +4930,46 @@ test("a rejected call does not gain applicability from its complete argument ass
   ] });
 });
 
+test("a rejected empty tuple retains its own written argument and original checker failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const argument of ["[]", "([])"]) {
+    const source = `function check(values: [boolean, string?]): boolean { return values[0]; }
+      export function run(): boolean { return check(${argument}); }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+    const native = input.snapshot.nativeFacts;
+    input.snapshot = { ...input.snapshot,
+      nativeFacts: { ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } };
+    const module = input.snapshot.entryPoint;
+    const { deps, program } = fixture.openAndCapture(input.snapshot);
+    const captured = captureSingleModule(front, deps, program, module);
+    assert.equal(captured.kind, "ok");
+    const raw = captured.value;
+    const [call] = raw.calls;
+    assert.equal(call.kind, "conditional-candidates");
+    const [candidate] = raw.types.candidates[call.candidates].candidates;
+    const [obligation] = candidate.constraints;
+    assert.equal(candidate.arguments.kind, "unavailable");
+    assert.equal(obligation.root === call.diagnostics[0], true);
+    const actual = raw.types.types.find(row => row.component === obligation.source).form.value;
+    const formal = raw.types.types.find(row => row.component === obligation.destination).form.value;
+    assert.equal(actual.kind, "tuple");
+    assert.deepEqual(actual.elements, []);
+    assert.equal(formal.kind, "tuple");
+    assert.deepEqual(formal.elements.map(row => row.kind), ["required", "optional"]);
+
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    const [original] = checked.value.modules.find(row => row.module.module === module).module.checkerDiagnostics;
+    assert.equal(original.code.rendered, "TS2345");
+    const refused = analyzeHostProgram(input);
+    assert.equal(refused.kind, "refused");
+    assert.deepEqual(refused.diagnostics, [original]);
+  }
+});
+
 test("nested contextual tuple contributions retain both paid selector edges", async () => {
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
