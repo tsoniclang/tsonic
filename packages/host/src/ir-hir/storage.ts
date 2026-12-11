@@ -1,4 +1,4 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedReferenceConstructionOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
@@ -588,12 +588,9 @@ function referenceResultStorage(annotation: TypeNode<CheckedPhase> | null, resul
   });
 }
 
-function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",
-  annotation: ItemNodeRef, to: TyId, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
-  if (!read.admit(1, 0)) return null;
+function placedAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",
+  to: TyId, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
   const { body: bodyId, owner } = body;
-  const offered = annotation.owner;
-  if (!read.admit(3 + bodyId.length + owner.length + offered.length, 0) || offered !== owner) return null;
   const parent = value.parent;
   if (parent === null || !read.admit(1, 0)) return null;
   if (role === "initialization") {
@@ -602,14 +599,31 @@ function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | 
       || body.root !== value || !("declaration" in declaration.tsonic) || declaration.tsonic.initializer !== bodyId
       || checkedVariableStorageOf(declaration) !== to) return null;
     const type = declaration.type;
-    return type?.id === annotation.node && type.parent === parent ? type : null;
+    return type?.parent === parent ? type : null;
   }
   const statement = read.nodeOf({ kind: "body", value: { body: bodyId, node: parent } });
   if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
   const declaration = read.itemOf(owner);
-  const declared = authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
+  return authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
+}
+
+function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",
+  annotation: ItemNodeRef, to: TyId, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  if (!read.admit(1, 0)) return null;
+  const { body: bodyId, owner } = body;
+  const offered = annotation.owner;
+  if (!read.admit(3 + bodyId.length + owner.length + offered.length, 0) || offered !== owner) return null;
+  const declared = placedAnnotation(body, value, role, to, read);
   return declared?.id === annotation.node ? declared : null;
 }
+
+export const checkedReferenceConstructionOf: CheckedReferenceConstructionOf = (body, literal, to, read) => {
+  if (!read.admit(3, 0) || literal.tsonic.role !== "value") return false;
+  const context = literal.tsonic.value.views.contextual;
+  if (context.kind !== "available" || context.value !== to || !read.admit(body.body.length + body.owner.length, 0)) return false;
+  const declared = placedAnnotation(body, literal, body.root === literal ? "initialization" : "return", to, read);
+  return declared !== null && referenceResultStorage(declared, to, read) === "reference";
+};
 
 export const checkedReferenceFlowOf: CheckedReferenceFlowOf = (body, value, role, annotation, from, to, read) => {
   const declared = flowAnnotation(body, value, role, annotation, to, read);

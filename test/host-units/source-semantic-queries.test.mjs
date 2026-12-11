@@ -3858,6 +3858,63 @@ test("object construction evaluates its data initializers, not the intervening m
   assert.equal(returned.to, creation.destination);
 });
 
+test("structural reference construction initializes native slots in authored order, at return and local placement", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    type Item = { narrow:Native; wide:number };
+    export function make(value:Native):Item { return {wide:1.5, narrow:value}; }
+    export function local(value:Native):Item { const result:Item = {narrow:value, wide:1.5}; return result; }
+  `, true, ["make", "local"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  for (const routine of ["make", "local"]) {
+    const body = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";" + routine + "]"));
+    assert.ok(body);
+    const first = body.root.statements.nodes[0];
+    const object = routine === "make" ? first.expression : first.declarationList.declarations.nodes[0].initializer;
+    const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = routine === "make" ? body.body : chapter.bodies.find(row => row.root.kind === "ObjectLiteralExpression" && row.root.id === object.id)?.body;
+    assert.ok(owner);
+    const { decision } = object.tsonic.construction.decision;
+    const fields = object.properties.nodes;
+    const names = routine === "make" ? ["wide", "narrow"] : ["narrow", "wide"];
+    assert.equal(decision.result, body.completion);
+    assert.equal(decision.execution.kind, "object-initialization");
+    assert.equal(decision.operation.kind, "object-construction");
+    assert.deepEqual(decision.operation.fields.map(field => [field.kind, field.name, field.source.body, field.source.node]),
+      fields.map((field, index) => ["property", names[index], owner, field.id]));
+    assert.deepEqual(fields.map(field => field.name.tsonic.key.value), names);
+    assert.deepEqual(fields.map(field => field.initializer.tsonic.convertedType), decision.operands);
+    assert.deepEqual(decision.operands.map(type => fixture.types.readType(captured.value.types, type).primitive),
+      names.map(name => name === "narrow" ? "int32" : "float64"));
+  }
+});
+
+test("a structural initialization slot cannot be borrowed from a same-named property of another declaration", () => {
+  const program = ready(`
+    type A = { flag:boolean }; type B = { flag:boolean };
+    export function first():A { return {flag:true}; }
+    export function second():B { return {flag:false}; }
+  `);
+  const [, , first, second] = program.checked.tree.statements.nodes;
+  const property = first.body.statements.nodes[0].expression.properties.nodes[0];
+  const peer = second.body.statements.nodes[0].expression.properties.nodes[0];
+  const type = first.type.tsonic.type.value;
+  const unit = { query: "constraintsOf", key: program.inputs.groups.find(group => group.bodies.includes(first.tsonic.body)).id };
+  const original = property.tsonic.objectMember;
+  assert.notEqual(original.value[0].declaration, peer.tsonic.objectMember.value[0].declaration);
+  const project = () => program.inputs.inference.objectFieldStorage(type, property, unit);
+  assert.equal(project().value.kind, "property");
+  property.tsonic.objectMember = peer.tsonic.objectMember;
+  assert.equal(project().value.kind, "unavailable");
+  property.tsonic.objectMember = original;
+  assert.equal(project().value.kind, "property");
+});
+
 test("object construction initializes inherited readonly fields from their applied native storage without calling accessors", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const input = await buildNativeInt32Input(fixture, `
@@ -5358,12 +5415,14 @@ for (const annotation of [": {a:boolean; z:boolean}", ""]) test(`an actual objec
   const authored = literal.properties.nodes;
   const nodeRef = node => ({ body: body.body, node: node.id });
   assert.deepEqual(authored.map(property => property.name.text), ["z", "a"]);
-  assert.deepEqual(construction, { kind: "construct-literal", occurrence: nodeRef(literal), construction: "object",
+  const slots = contextual.value === null ? [] : fixture.types.readType(program.interner, contextual.value).members;
+  assert.deepEqual(construction, { kind: "construct-literal", occurrence: nodeRef(literal), construction: annotation ? "structural" : "object",
     parts: authored.map(property => ({ kind: "property", occurrence: nodeRef(property),
-      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value, destination: null })),
+      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value, destination: annotation
+        ? { kind: "property", name: property.name.text, storage: slots.find(slot => slot.key.value === property.name.text).read } : null })),
     destination: contextual.value, result: read.value, inferredResult: null });
   assert.equal(resultFlow.kind, "flow");
-  assert.equal(resultFlow.from, read.value);
+  assert.equal(resultFlow.from, contextual.value ?? read.value);
   assert.deepEqual(set.evidence.slice(0, authored.length).map(row => row.value.component),
     authored.map(property => ({ kind: "body", value: nodeRef(property.initializer) })));
 

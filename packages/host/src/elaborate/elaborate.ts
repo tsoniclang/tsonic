@@ -612,10 +612,37 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       (closures ??= new Map()).set(position, decision.closure);
     } else if (constraint.kind === "construct-literal") {
       const node = nodes[position];
-      if (decision.kind !== "construct-literal" || node?.kind !== "ArrayLiteralExpression" || operations[position] !== undefined
+      if (decision.kind !== "construct-literal" || operations[position] !== undefined
         || decision.operation.result !== finalType(constraint.inferredResult ?? constraint.destination ?? constraint.result, origin))
-        return callerDefect("an array literal requires its one actual selected construction operation", origin);
+        return callerDefect("a literal requires its one actual selected construction operation", origin);
       const { operands, operation } = decision.operation;
+      if (node?.kind === "ObjectLiteralExpression") {
+        if (operation.kind !== "object-construction" || decision.operation.execution.kind !== "object-initialization")
+          return callerDefect("an object literal requires its selected allocation and initialization", origin);
+        if (operation.fields.length !== node.properties.nodes.length)
+          return notElaboratedYet("object construction with members other than selected initializers", origin);
+        if (operands.length !== operation.fields.length || constraint.parts.length !== operation.fields.length)
+          return callerDefect("an object literal requires one destination for each initializer", origin);
+        for (let index = 0; index < operands.length; index++) {
+          const paid = admitTypePublicationStep(deps.typeWork, 4, 1);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+          const source = constraint.parts[index];
+          const field = operation.fields[index];
+          const property = node.properties.nodes[index];
+          const destination = operands[index];
+          if (property?.kind !== "PropertyAssignment" || source?.kind !== "property" || field === undefined || destination === undefined
+            || source.occurrence.body !== body.body || source.occurrence.node !== property.id
+            || field.source.body !== body.body || field.source.node !== property.id || field.embedding.kind === "refused")
+            return callerDefect("a selected object field must belong to its authored initializer", origin);
+          const slot = nodePosition(property.initializer.id);
+          if (slot < 0 || nodes[slot] !== property.initializer || flows[slot] !== undefined)
+            return callerDefect("an object field needs its actual initializer conversion", property.origin);
+          flows[slot] = { embedding: field.embedding, source: finalType(source.type, property.origin), destination, role: "initialization" };
+        }
+        operations[position] = { decision: decision.operation, permissionScope: null };
+        continue;
+      }
+      if (node?.kind !== "ArrayLiteralExpression") return callerDefect("a literal construction must belong to its literal", origin);
       if (operation.kind !== "exact-array-construction" && operation.kind !== "array-construction")
         return callerDefect("an array literal requires its actual selected construction", origin);
       const native = operation.kind === "exact-array-construction";
@@ -2847,6 +2874,43 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (building) expressions[position] = identifier(node, position);
         else return admitName(node, position, frame.calleeOf ?? null);
         return;
+      case "ObjectLiteralExpression": {
+        const construction = operations[position];
+        if (node.tsonic.role !== "value" || construction?.decision.operation.kind !== "object-construction")
+          return notElaboratedYet("an object literal without its actual selected allocation", node.origin);
+        const properties = node.properties.nodes;
+        if (!building) {
+          for (let index = properties.length - 1; index >= 0; index--) {
+            const field = properties[index];
+            if (field?.kind !== "PropertyAssignment") return notElaboratedYet("an object member without a selected initializer", node.origin);
+            visit(field.initializer);
+          }
+          return;
+        }
+        const retained = admitTypePublicationStep(deps.typeWork, 2 + properties.length * 3, 3 + properties.length * 2);
+        if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, node.origin, executionUnit);
+        const fields = properties.map((field, index) => {
+          if (field.kind !== "PropertyAssignment" || field.modifiers !== null || field.type !== null || field.postfixToken !== null)
+            return notElaboratedYet("an object field other than an initialized data property", field.origin);
+          const name = field.name;
+          if ((name.kind !== "Identifier" && name.kind !== "StringLiteral" && name.kind !== "NumericLiteral")
+            || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")
+            return notElaboratedYet("an object initializer without its checked static key", name.origin);
+          if (operandType(field.initializer) !== construction.decision.operands[index])
+            return callerDefect("an object initializer must use its selected storage", field.origin);
+          const tsonic: { readonly role: "property-name"; readonly key: MemberKey } = { role: "property-name", key: name.tsonic.key.value };
+          const propertyName: PropertyName<TypedPhase> = name.kind === "Identifier"
+            ? { ...header(name), kind: name.kind, text: name.text, tsonic }
+            : { ...header(name), kind: name.kind, text: name.text, tokenFlags: name.tokenFlags, tsonic };
+          return { ...header(field), kind: field.kind, name: propertyName, modifiers: null, type: null, postfixToken: null,
+            initializer: expressionOf(field.initializer), tsonic: null };
+        });
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: node.kind, multiLine: node.multiLine,
+          properties: { loc: node.properties.loc, nodes: fields }, tsonic: { role: "value",
+            construction: { kind: "decided", decision: construction }, ...valueOf(position, construction.decision.result, node.origin) } };
+        return;
+      }
       case "ArrayLiteralExpression": {
         if (!building) {
           for (const part of node.elements.nodes) visit(part.kind === "SpreadElement" ? part.expression : part);

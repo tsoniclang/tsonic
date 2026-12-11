@@ -1,6 +1,6 @@
 import type {
   AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
-  MemberDecision, NativeClosureAllocation, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
+  MemberDecision, NativeClosureAllocation, ObjectFieldInitialization, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
@@ -409,11 +409,15 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
     });
     case "object-construction": return paidPhase(scan, 3, () => {
       const { allocationFailure } = value;
-      const fields = prepareProjectionRows(scan, value.fields, read => paidPhase(scan, 3, () => {
-        const { source, declaration, embedding } = read();
-        return withPlan(prepareEmbedding(scan, embedding), fit => ({
-          kind: "copied", value: image => ({ source, declaration, embedding: fit(image) }),
-        }));
+      const fields = prepareProjectionRows<ObjectFieldInitialization, ObjectFieldInitialization>(scan, value.fields, read => paidPhase<ObjectFieldInitialization>(scan, 4, () => {
+        const field = read();
+        const { source, embedding, kind } = field;
+        if (kind === "property") {
+          const name = field.name;
+          return withPlan(prepareEmbedding(scan, embedding), fit => ({ kind: "copied", value: image => ({ kind, source, name, embedding: fit(image) }) }));
+        }
+        const declaration = field.declaration;
+        return withPlan(prepareEmbedding(scan, embedding), fit => ({ kind: "copied", value: image => ({ kind, source, declaration, embedding: fit(image) }) }));
       }));
       return { kind: "copied", value: image => ({ kind: "object-construction", allocationFailure, fields: fields(image) }) };
     });
@@ -672,8 +676,15 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
             if (kind === "property") {
               const { key, destination } = part;
               if (destination === null) return { kind: "copied", value: image => ({ kind, occurrence, key, value: value(image), destination: null }) };
-              return paidPhase(scan, 3, () => {
-                const { declaration, storage } = destination;
+              return paidPhase<LiteralConstructionPart>(scan, 3, () => {
+                const { storage } = destination;
+                if (destination.kind === "property") {
+                  const name = destination.name;
+                  return withPlan(typePhase(scan, storage), mapped => ({ kind: "copied", value: image => ({
+                    kind, occurrence, key, value: value(image), destination: { kind: "property", name, storage: mapped(image) },
+                  }) }));
+                }
+                const declaration = destination.declaration;
                 return withPlan(typePhase(scan, storage), mapped => ({
                   kind: "copied", value: image => ({ kind, occurrence, key, value: value(image),
                     destination: { kind: "field", declaration, storage: mapped(image) } }),

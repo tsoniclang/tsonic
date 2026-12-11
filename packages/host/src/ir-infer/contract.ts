@@ -330,11 +330,11 @@ export interface ConstructionEvidence extends CheckedConstruction {
 
 export type ConstructionOf = (occurrence: NodeRef) => ConstructionEvidence | null;
 
-export interface ObjectFieldDestination {
-  readonly kind: "field";
-  readonly declaration: DefId;
-  readonly storage: TyId;
-}
+export type ObjectInitializationSlot =
+  | { readonly kind: "field"; readonly declaration: DefId }
+  | { readonly kind: "property"; readonly name: string };
+
+export type ObjectFieldDestination = ObjectInitializationSlot & { readonly storage: TyId };
 
 export type ObjectFieldStorage<Marker> = ObjectFieldDestination
   | { readonly kind: "protected"; readonly marker: Marker } | { readonly kind: "unavailable" };
@@ -348,7 +348,7 @@ export type LiteralPart =
 export interface LiteralConstructionConstraint {
   readonly kind: "construct-literal";
   readonly occurrence: NodeRef;
-  readonly construction: "object" | "instance" | "array";
+  readonly construction: "object" | "structural" | "instance" | "array";
   readonly parts: readonly LiteralPart[];
   readonly destination: TyId | null;
   readonly result: TyId;
@@ -547,7 +547,7 @@ export type LiteralConstructionPart =
 
 export interface LiteralConstructionInput {
   readonly context: RuleContext;
-  readonly construction: "object" | "instance" | "array";
+  readonly construction: "object" | "structural" | "instance" | "array";
   readonly parts: readonly LiteralConstructionPart[];
   readonly destination: TypeEvidence | null;
   readonly result: TypeEvidence;
@@ -848,11 +848,10 @@ export interface NativeArrayConstructionOperation {
   readonly parts: readonly NativeArrayConstructionPart[];
 }
 
-export interface ObjectFieldInitialization {
+export type ObjectFieldInitialization = ObjectInitializationSlot & {
   readonly source: NodeRef;
-  readonly declaration: DefId;
   readonly embedding: EmbeddingDecision;
-}
+};
 
 export interface NativeClosureAllocation {
   readonly kind: "closure-allocate";

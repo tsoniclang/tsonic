@@ -4334,6 +4334,9 @@ export type CheckedOptionalReferenceReturnOf = (body: HirBody, value: HirNode, a
 export type CheckedReferenceFlowOf = (body: HirBody, value: HirNode, role: "initialization" | "return",
   annotation: ItemNodeRef, from: TyId, to: TyId, read: CheckedSourceObjectRead) => boolean;
 
+export type CheckedReferenceConstructionOf = (body: HirBody, literal: ObjectLiteralExpression<CheckedPhase>, to: TyId,
+  read: CheckedSourceObjectRead) => boolean;
+
 export interface ReferenceArgumentRequest {
   readonly argument: NodeRef;
   readonly caller: TyId;

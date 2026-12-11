@@ -124,8 +124,9 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   const result = input.destination ?? input.result;
   const source = readType(deps.types, input.result.type);
   const product = readType(deps.types, result.type);
-  if (input.construction === "instance") {
-    if (input.destination === null || source.kind !== "shape" || product.kind !== "declared" && product.kind !== "intersection")
+  if (input.construction === "instance" || input.construction === "structural") {
+    if (input.destination === null || source.kind !== "shape" || (input.construction === "structural"
+      ? product.kind !== "shape" : product.kind !== "declared" && product.kind !== "intersection"))
       return callerDefect("an object instance needs its source shape and selected native destination", origin);
     const setup = admitTypePublicationStep(typeWork, 2, 2);
     if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
@@ -135,14 +136,17 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
       const paid = admitTypePublicationStep(typeWork, 3, 1);
       if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
       const part = input.parts[position];
-      if (part?.kind !== "property" || part.destination === null || part.occurrence.body !== occurrence.body)
+      if (part?.kind !== "property" || part.destination === null || part.occurrence.body !== occurrence.body
+        || (part.destination.kind === "property") !== (input.construction === "structural"))
         return callerDefect("an object initializer needs its actual selected field", origin);
-      const { declaration, storage } = part.destination;
+      const { storage } = part.destination;
       const fit = decideComponentEmbedding(deps, part.value.type, storage, "initialization", part.occurrence, origin, work, null);
       if (fit.kind === "refused") return fit;
       if (fit.value.kind === "refused") return partFitFailure(origin, "An object initializer does not fit its selected field.");
       operands.push(storage);
-      fields.push({ declaration, source: part.occurrence, embedding: fit.value });
+      fields.push(part.destination.kind === "property"
+        ? { kind: "property", name: part.destination.name, source: part.occurrence, embedding: fit.value }
+        : { kind: "field", declaration: part.destination.declaration, source: part.occurrence, embedding: fit.value });
     }
     return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "object-construction", fields,
       allocationFailure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" },

@@ -778,7 +778,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     PrefixUnaryExpression: value => preparePrefix(scan, value, at + ".PrefixUnaryExpression.tsonic"),
     PrivateIdentifier: value => prepareName(scan, value, at + ".PrivateIdentifier.tsonic"),
     PropertyAccessExpression: value => prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
-    PropertyAssignment: value => prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
+    PropertyAssignment: value => value === null ? holdPhase(null) : prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
     PropertyDeclaration: value => prepareClassFieldPhase(scan, value),
     PropertySignatureDeclaration: value => prepareStoragePhase(scan, value),
     QualifiedName: value => prepareName(scan, value, at + ".QualifiedName.tsonic"),

@@ -2,7 +2,7 @@ import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { DefId, ItemNodeRef, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { AccessorArmRequest, IteratorResultSubject, ObjectFieldStorage } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, findMemberByKey, internType, memberTypeRequestData, projectBindingScope,
   readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
@@ -522,7 +522,7 @@ export const projectObjectFieldStorage: ProjectObjectFieldStorage = <Marker>(inp
   const selected = field.tsonic.objectMember;
   const carrier = readType(deps.types, receiver);
   if (selected?.kind !== "available" || selected.value.length !== 1
-    || carrier.kind !== "intersection" && (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null))
+    || carrier.kind !== "shape" && carrier.kind !== "intersection" && (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null))
     return ready({ kind: "unavailable" });
   const original = selected.value[0];
   if (original?.kind !== "declared") return ready({ kind: "unavailable" });
@@ -539,6 +539,21 @@ export const projectObjectFieldStorage: ProjectObjectFieldStorage = <Marker>(inp
   if (ownerWork !== null) return stopped(ownerWork);
   const ownerCut = input.protectionOf(node.tsonic.parent);
   if (ownerCut !== null) return ready({ kind: "protected", marker: ownerCut });
+  if (carrier.kind === "shape") {
+    const paid = admit(3);
+    if (paid !== null) return stopped(paid);
+    const key = field.tsonic.key;
+    if (key.kind !== "available" || key.value.kind !== "text") return ready({ kind: "unavailable" });
+    let cut: TypePublicationStop | null = null;
+    const slot = findMemberByKey(carrier.members, key.value, count => (cut = admit(count)) === null);
+    if (cut !== null) return stopped(cut);
+    if (slot?.kind !== "property" || slot.read === null || slot.readOrigins.length !== 1) return ready({ kind: "unavailable" });
+    const origin = slot.readOrigins[0];
+    if (origin?.kind !== "declared") return ready({ kind: "unavailable" });
+    const compare = admit(1 + origin.declaration.length + definition.length, 1);
+    if (compare !== null) return stopped(compare);
+    return origin.declaration === definition ? ready({ kind: "property", name: key.value.value, storage: slot.read }) : ready({ kind: "unavailable" });
+  }
   return withInstancePropertyBindings<Marker, ObjectFieldStorage<Marker>>(input, { receiver, origin: field.origin }, carrier, node, unit, admit, stopped,
     (bindings, owner) => {
       let cut: TypePublicationStop | null = null;

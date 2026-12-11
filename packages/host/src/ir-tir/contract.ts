@@ -674,7 +674,7 @@ export interface TypedPhase extends Phase {
   readonly ArrayLiteralExpression: TypedConstruction;
   readonly ObjectLiteralExpression: TypedConstruction;
   readonly SpreadAssignment: TypedObjectSpread;
-  readonly PropertyAssignment: TypedProperty;
+  readonly PropertyAssignment: TypedProperty | null;
   readonly ShorthandPropertyAssignment: TypedShorthand;
   readonly DeleteExpression: TypedUnary;
   readonly TypeOfExpression: TypedUnary;

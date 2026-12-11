@@ -9,7 +9,7 @@ import { decodeBodyId } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { ordinaryObjectRepresentation } from "../ir-hir/index.js";
+import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -2118,6 +2118,17 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
   const carrier = contextual.value === null ? null : readType(deps.types, contextual.value);
   const occurrence = refOf(walk, node);
   let instance = carrier !== null && (carrier.kind === "intersection" || carrier.kind === "declared");
+  let structural = false;
+  if (contextual.value !== null && carrier?.kind === "shape" && carrier.calls.length === 0 && carrier.constructs.length === 0 && carrier.indexes.length === 0) {
+    const placement = admitTypePublicationStep(deps.typeWork, 1, 1);
+    if (placement !== null) return refuseTypeConstruction(deps.typeWork, placement, node.origin, unit);
+    structural = checkedReferenceConstructionOf(walk.draft.body, node, contextual.value, {
+      bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
+      typeOf: type => readType(deps.types, type), admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+    });
+    const cut = admitTypePublicationStep(deps.typeWork, 0);
+    if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, node.origin, unit);
+  }
   if (instance && carrier !== null) {
     const composite = carrier.kind === "intersection" ? carrier.members : null;
     const count = composite?.length ?? 1;
@@ -2142,22 +2153,24 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
       && origin.occurrence.body === occurrence.body && origin.occurrence.node === occurrence.node))
       return callerDefect(PORT, "an object construction part retains its actual checked source property");
     const type = typeAt(walk, property.initializer);
-    const target = instance && contextual.value !== null
+    const target = (instance || structural) && contextual.value !== null
       ? deps.objectFieldStorage(contextual.value, property, unit) : null;
     if (target?.kind === "refused") return target;
     if (target?.value.kind === "protected") return { kind: "form-cut", definition: target.value.marker, at: occurrence };
     instance &&= target?.value.kind === "field";
+    structural &&= target?.value.kind === "property";
     parts.push({ kind: "property", occurrence, key: property.tsonic.key.value, type,
-      destination: target?.value.kind === "field" ? target.value : null });
+      destination: target?.value.kind === "field" || target?.value.kind === "property" ? target.value : null });
     walk.draft.evidence.push({ type, node: property.initializer, component: { kind: "body", value: refOf(walk, property.initializer) } });
   }
   const component: SourceNodeRef = { kind: "body", value: occurrence };
   if (contextual.value !== null) walk.draft.evidence.push({ type: contextual.value, node, component });
   walk.draft.evidence.push({ type: read.value, node, component });
-  walk.draft.constraints.push({ kind: "construct-literal", occurrence, construction: instance ? "instance" : "object", parts, destination: contextual.value,
+  structural &&= parts.length === node.properties.nodes.length;
+  walk.draft.constraints.push({ kind: "construct-literal", occurrence, construction: instance ? "instance" : structural ? "structural" : "object", parts, destination: contextual.value,
     result: read.value, inferredResult: null });
   walk.generation.selectionContexts.push({ kind: "construction", occurrence, origin: node.origin, bindings: walk.draft.bindings });
-  walk.typeOf.set(node.id, instance && contextual.value !== null ? contextual.value : read.value);
+  walk.typeOf.set(node.id, (instance || structural) && contextual.value !== null ? contextual.value : read.value);
   return undefined;
 }
 
