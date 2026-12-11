@@ -157,7 +157,7 @@ test("the Host package prepares source and hands off only the completed selected
       }, limits: input.limits,
       extensions: input.extensions,
     };
-    const emitted = { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
+    const emitted = { kind: "ok", value: { artifacts: [] }, diagnostics: [] };
     const events = [];
     const result = host.compilePreparedTarget(requestFor(inputs), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession(selected, compile) {
       events.push("open");
@@ -329,7 +329,7 @@ test("the Host owns the same completed option values through a stack-safe handof
       const original = { kind: "record", fields: [["owned", true]] };
       assert.deepEqual(selected.fields.slice(1), [["left", original], ["right", original]]);
       assert.deepEqual(captured.surfaceIds, selection.surfaceIds);
-      return { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
+      return { kind: "ok", value: { artifacts: [] }, diagnostics: [] };
     },
   }) });
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
@@ -362,7 +362,7 @@ test("Host mounts only the selected package's declarations before preparing the 
   const input = analysisInput(fixture, "sdk-minimal",
     "type Selected = PackFlag; export function echo(value: boolean): boolean { return value; }", ["echo"]);
   const request = requestFor(input);
-  const artifacts = { artifacts: [], roots: [], contracts: [] };
+  const artifacts = { artifacts: [] };
   let reads = 0;
   const declaration = { fileName: "pack-flags.d.ts", get text() {
     reads += 1;

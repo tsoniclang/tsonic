@@ -10,7 +10,6 @@ import type {
   Artifact,
   ArtifactLimits,
   ArtifactReconstruction,
-  ArtifactUpdate,
   PublishedOutput,
   PublishedTarget,
   PublicationLimits,
@@ -64,8 +63,6 @@ export interface TargetSessionInput {
 
 export interface TargetArtifacts {
   readonly artifacts: readonly Artifact[];
-  readonly roots: readonly string[];
-  readonly contracts: readonly ArtifactUpdate[];
 }
 
 export type TargetHandoff = (
