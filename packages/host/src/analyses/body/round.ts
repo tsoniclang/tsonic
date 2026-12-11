@@ -2311,7 +2311,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (bound) return null;
           }
           if (projectionEffects === null) {
-            if (!referenceReceiver || !("slot" in parameter.source) || parameter.source.slot.kind !== "receiver")
+            const slot = "slot" in parameter.source ? parameter.source.slot : null;
+            if (!(slot?.kind === "receiver" && referenceReceiver) && !(slot?.kind === "parameter" && arrays !== null))
               return bodyFrontier("An applied field access has no verified caller reference producer.");
             const setup = chargeResultEntries(account, 3);
             if (setup !== null) return setup;
