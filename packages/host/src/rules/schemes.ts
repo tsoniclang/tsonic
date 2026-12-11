@@ -1255,8 +1255,9 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       const paid = admitTypePublicationStep(work.typeWork, 1, 3);
       if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit);
       const request: NominalViewRequest = { kind: "flow", occurrence: value.occurrence, constraint: value, source: fromType, destination: toType };
-      return pauseNominalView(request, input.origin, work, selected => {
-        if (!selected) return ordinary();
+      return pauseNominalView(request, input.origin, work, status => {
+        if (status === "unavailable") return ordinary();
+        if (status === "incompatible") return detectedFlow(deps, value, fromType, toType, input.origin, "incompatible-domain", work);
         const retained = admitTypePublicationStep(work.typeWork, 1, 6);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, input.origin, work.unit);
         return ok({ bounds: [], decision: { kind: "flow", embedding: scalarEmbeddingOf("nominal-reference-view", "value") }, selectedCandidate: null });

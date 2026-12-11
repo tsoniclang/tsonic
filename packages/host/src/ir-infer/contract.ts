@@ -246,10 +246,13 @@ export type NominalViewRequest = {
   | { readonly kind: "flow"; readonly constraint: FlowConstraint }
 );
 
+export type NominalViewStatus = "selected" | "incompatible" | "unavailable";
+export type NominalViewAnswer = NominalViewRequest | Exclude<NominalViewStatus, "selected">;
+
 export type NominalSelection<Value> = Result<Value> | {
   readonly kind: "nominal-reference-view";
   readonly request: NominalViewRequest;
-  readonly resume: (answer: NominalViewRequest | null) => NominalSelection<Value>;
+  readonly resume: (answer: NominalViewAnswer) => NominalSelection<Value>;
 };
 
 export interface AppliedClassBase extends ClassHeritageOwner {

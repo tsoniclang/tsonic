@@ -1,5 +1,5 @@
 import type { ApplicationClosure, ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
-  NominalViewRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
+  NominalViewRequest, NominalViewStatus, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
@@ -190,7 +190,7 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   }
 }
 
-type ArgumentSteps<Value> = Generator<NominalViewRequest, Result<Value>, boolean>;
+type ArgumentSteps<Value> = Generator<NominalViewRequest, Result<Value>, NominalViewStatus>;
 
 function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, work: RuleWork): NominalSelection<Value> {
   const take = (step: IteratorResult<NominalViewRequest, Result<Value>>): NominalSelection<Value> => {
@@ -201,7 +201,7 @@ function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, w
 }
 
 function* nominalArgument(occurrence: NodeRef, argument: NodeRef, authored: number, signature: Signature, parameter: number,
-  source: TyId, destination: TyId, origin: Origin, work: RuleWork): ArgumentSteps<boolean> {
+  source: TyId, destination: TyId, origin: Origin, work: RuleWork): ArgumentSteps<NominalViewStatus> {
   const paid = admitTypePublicationStep(work.typeWork, 1, 3);
   if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
   const request: NominalViewRequest = { kind: "argument", occurrence, argument, authored, signature: signature.id, parameter, source, destination };
@@ -215,6 +215,10 @@ function noApplicableArgument(origin: Origin, message: string): Result<never> {
     code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
     source: "rules", evidence: [], message, arguments: [], related: [], fix: null,
   }] };
+}
+
+function noNominalArgument(origin: Origin): Result<never> {
+  return noApplicableArgument(origin, "The supplied value has no native reference view to the selected parameter.");
 }
 
 function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], endpoint: HirCallableEndpoint,
@@ -377,7 +381,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
         if (viewPossible) {
           const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, promise.type, origin, work);
           if (view.kind === "refused") return view;
-          if (!view.value) return notDecidedYet("the native applicability of the selected overload header", origin);
+          if (view.value === "incompatible") return noNominalArgument(origin);
+          if (view.value === "unavailable") return notDecidedYet("the native applicability of the selected overload header", origin);
         } else if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
           return notDecidedYet("the native applicability of the selected overload header", origin);
       }
@@ -418,7 +423,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     if (form === null && nominalView) {
       const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
       if (view.kind === "refused") return view;
-      if (view.value) {
+      if (view.value === "incompatible") return noNominalArgument(origin);
+      if (view.value === "selected") {
         const retained = admitTypePublicationStep(work.typeWork, 1, 2);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
         parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
@@ -584,7 +590,8 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
       if (possible) {
         const view = yield* nominalArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, formal.type, origin, work);
         if (view.kind === "refused") return view;
-        fits = view.value;
+        if (view.value === "unavailable") return notDecidedYet("the native applicability of a nominal authored offer", origin);
+        fits = view.value === "selected";
         if (!fits) break;
         continue;
       }

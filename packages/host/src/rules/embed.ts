@@ -1,7 +1,7 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalReturn, RuleWork } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, NominalViewStatus, QualifiedOptionalReturn, RuleWork } from "../ir-infer/contract.js";
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
@@ -22,15 +22,16 @@ export function possibleNominalView(deps: RulesDeps, source: TyId, destination: 
 }
 
 export function pauseNominalView<Value>(request: NominalViewRequest, origin: Origin, work: RuleWork,
-  next: (selected: boolean) => NominalSelection<Value>): NominalSelection<Value> {
+  next: (status: NominalViewStatus) => NominalSelection<Value>): NominalSelection<Value> {
   let pending = true;
-  return { kind: "nominal-reference-view", request, resume: path => {
+  return { kind: "nominal-reference-view", request, resume: answer => {
     if (!pending) return callerDefect("a nominal selection may resume only its actual pending correspondence", origin);
     pending = false;
     const cut = admitTypePublicationStep(work.typeWork, 0);
     if (cut !== null) return refuseTypeConstruction(work.typeWork, cut, origin, work.unit);
-    if (path !== null && path !== request) return callerDefect("a nominal view requires its own applied source and destination", origin);
-    return next(path !== null);
+    if (answer === "incompatible" || answer === "unavailable") return next(answer);
+    if (answer !== request) return callerDefect("a nominal view requires its own applied source and destination", origin);
+    return next("selected");
   } };
 }
 

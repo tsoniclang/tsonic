@@ -30,6 +30,15 @@ function accepted(result) {
   return result.value;
 }
 
+function refused(input, code) {
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.equal(Object.hasOwn(result, "value"), false);
+  assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.kind, row.site.origin?.module]),
+    [[code, "source", input.snapshot.entryPoint]]);
+  return result.diagnostics[0].site.origin;
+}
+
 function viewStatements(body) {
   return body.blocks.flatMap(block => block.statements.filter(statement => statement.kind === "assign"
     && statement.value.kind === "convert" && statement.value.operation.decision.operation.embedding?.conversion === "nominal-reference-view"));
@@ -84,8 +93,10 @@ test("a class view follows the applied extends chain, not an equal-shaped declar
   `;
   const input = await inputFor(definitions + "export function run(): boolean { return both(new Derived(), new Derived()); }");
   assertDeliveredAllocations(accepted(analyzeHostProgram(input)), input.snapshot.entryPoint);
-  const peer = await inputFor(definitions + "export function run(): boolean { return both(new Peer(), new Derived()); }");
-  assert.throws(() => analyzeHostProgram(peer), /the actual selected argument embedding contribution/u);
+  const call = "both(new Peer(), new Derived())";
+  const text = definitions + `export function run(): boolean { return ${call}; }`;
+  const site = refused(await inputFor(text), "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+  assert.equal(text.slice(site.start, site.start + site.length), call);
 });
 
 test("a nominal return carries its selected reference to the actual result slot", async () => {
@@ -102,7 +113,7 @@ test("a nominal return carries its selected reference to the actual result slot"
     assert.equal(body.mir.blocks.filter(row => row.terminator.kind === "allocate-reference").length, expression === "saved" ? 0 : 1);
   }
   const peer = await inputFor(source + "export function run():Shape {return new Peer();}");
-  assert.throws(() => analyzeHostProgram(peer), /embedding of declared into declared \(return\)/u);
+  refused(peer, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
   const unselected = await inputFor(source + "export function run():Shape {return new Square();}", null);
   assert.throws(() => analyzeHostProgram(unselected), /embedding of declared into declared \(return\)/u);
 });
@@ -117,7 +128,7 @@ test("a base argument uses the applied destination, even when its type parameter
   const matched = await program("string");
   assertDeliveredAllocations(accepted(analyzeHostProgram(matched)), matched.snapshot.entryPoint);
   const crossed = await program("boolean");
-  assert.throws(() => analyzeHostProgram(crossed), /the actual selected argument embedding contribution/u);
+  refused(crossed, "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
 });
 
 test("distinct actual interface arguments use separate same-carrier operand producers", async () => {
@@ -160,7 +171,7 @@ test("a nominal interface argument requires the selected law and never uses stru
   const noLaw = await inputFor(source + "export function run(): boolean { return both(new Square(), new Square()); }", null);
   assert.throws(() => analyzeHostProgram(noLaw), /the actual inferred argument embedding contribution/u);
   const lookalike = await inputFor(source + "export function run(): boolean { return both(new Square(), new Peer()); }");
-  assert.throws(() => analyzeHostProgram(lookalike), /the actual selected argument embedding contribution/u);
+  refused(lookalike, "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
   const available = nativeFactsFixture({ nominalReferenceView: "preserve-reference" });
   assert.deepEqual(verifyNativeFacts(available), []);
   assert.equal(verifyNativeFacts({ ...available, nominalReferenceView: "box" })

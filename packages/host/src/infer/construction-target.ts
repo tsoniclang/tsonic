@@ -4,7 +4,7 @@ import type { BindingScope, BindingVector, SignatureRequest, TypeBinding, TypePu
 import { resourceLimitDiagnostic } from "../diag/index.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import { checkedReferenceClass, nativeConstructorArgumentsOf } from "../ir-hir/index.js";
-import type { AppliedClassBase, NominalSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalViewRequest } from "../ir-infer/contract.js";
+import type { AppliedClassBase, NominalSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalViewAnswer } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteNominalSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
@@ -237,7 +237,7 @@ export function selectAppliedClass<State>(deps: InferDeps<State>, occurrence: No
 export const completeNominalSelection: CompleteNominalSelection = (deps, origin, unit, caller, read, finish, selection) => {
   if (selection.kind !== "nominal-reference-view") return finish(selection);
   const { occurrence, source, destination } = selection.request;
-  const complete = (answer: NominalViewRequest | null) =>
+  const complete = (answer: NominalViewAnswer) =>
     completeNominalSelection(deps, origin, unit, caller, read, finish, selection.resume(answer));
   return classSelection(deps, occurrence, origin, unit, read, finish, ({ admit, stopped, pause, refuseForm, walk, unavailable }) => {
     if (selection.request.kind === "argument") {
@@ -261,7 +261,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
     if (definitions !== null) return stopped(definitions);
     if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
     const sourceItem = deps.itemOf(owner);
-    if (sourceItem.kind !== "ClassDeclaration" && sourceItem.kind !== "ClassExpression") return complete(null);
+    if (sourceItem.kind !== "ClassDeclaration" && sourceItem.kind !== "ClassExpression") return complete("unavailable");
     let classTarget = false;
     const target = visitNominalInstanceDeclarations<TypePublicationStop | { readonly kind: "form-cut"; readonly definition: DefId }>(to, admit, definition => {
       if (deps.structuralCuts.declaration(definition)) {
@@ -277,7 +277,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
       return admit(actual.length) ?? (actual === definition);
     });
     if (typeof target !== "boolean") return target.kind === "form-cut" ? refuseForm(target.definition) : stopped(target);
-    if (!target) return complete(null);
+    if (!target) return complete("unavailable");
     const environment = caller();
     let bindings: BindingVector;
     if ("classBindings" in environment) bindings = environment;
@@ -293,7 +293,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
       if (inspect !== null) return stopped(inspect);
       if (!checkedReferenceClass(item, admitRepresentation)) {
         const cut = admit(0);
-        return cut === null ? complete(null) : stopped(cut);
+        return cut === null ? complete("unavailable") : stopped(cut);
       }
       if (classTarget) return instance === destination ? complete(selection.request) : base();
       const prepared = admit(1 + declaration.length, 2);
@@ -311,7 +311,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
           return callerDefect(PORT, "an interface selection retains its actual applied destination");
         return complete(selection.request);
       });
-    }, () => complete(null));
+    }, () => complete("incompatible"));
   });
 };
 
