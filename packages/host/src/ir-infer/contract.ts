@@ -1273,6 +1273,7 @@ export interface MemberContributionScheme<State> {
   readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
     readonly origin: Origin; readonly storage: BoundMemberStorage | null; readonly checkedRead: TyId | null;
     readonly method: BoundMethodCallee | null; readonly nativeProperty: boolean;
+    readonly requiredReference: TyId | null;
   }, work: RuleWork) =>
     MemberRuleStep<MemberRuleCompletion, State>;
 }

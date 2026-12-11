@@ -11,7 +11,7 @@ import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDe
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedReferenceClass, checkedReferenceFlowOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedReferenceClass, checkedReferenceFlowOf, checkedSourceBindingFieldOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -1041,6 +1041,7 @@ function referenceHolding<State>(deps: InferDeps<State>, type: Extract<TypeTerm,
   if (provider !== null) return provider === "by-reference";
   if (deps.structuralCuts.declaration(definition)) return false;
   const owner = deps.itemOf(definition);
+  if (owner.kind === "InterfaceDeclaration") return owner.tsonic.definition === definition && ordinaryObjectRepresentation(owner.tsonic.core);
   if ((owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression") || owner.tsonic.definition !== definition) return false;
   let stop: TypePublicationStop | null = null;
   const reference = checkedReferenceClass(owner, (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null);
@@ -1094,7 +1095,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const term = readType(deps.types, constraint.receiver);
         const receiver = term.kind === "open" ? settledType(term) : constraint.receiver;
         if (receiver === undefined || reads.some(value => value.error !== null))
-          return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method, nativeProperty: false },
+          return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method, nativeProperty: false, requiredReference: null },
             { typeWork: deps.typeWork, unit });
         const lexical = reachedMethodScope(deps, method, receiver, constraint.bindings,
           (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
@@ -1103,7 +1104,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           selectCompositeMethod(deps, method, receiver, constraint.occurrence, origin, unit, earned, selected => {
             if ("kind" in selected) return resume(selected, null);
             return resume(deps.rules.constraints.member.evaluate({
-              ...common, constraint, origin, storage: null, checkedRead: null, method: selected, nativeProperty: false,
+              ...common, constraint, origin, storage: null, checkedRead: null, method: selected, nativeProperty: false, requiredReference: null,
             }, { typeWork: deps.typeWork, unit }), null, selected);
           }) };
         if (lexical.kind === "native") {
@@ -1111,12 +1112,25 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
         }
         const actual = lexical.kind === "native" ? { ...method, bindings: lexical.bindings } : method;
-        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual, nativeProperty: false },
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual, nativeProperty: false, requiredReference: null },
           { typeWork: deps.typeWork, unit });
       }
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
+      const authoredGuard = constraint.optionalChain && constraint.access === "read" && node?.kind === "PropertyAccessExpression";
+      let requiredReference: TyId | null = null;
+      let guardedReceiver: TypeTerm | null = null;
+      if (authoredGuard && !reads.some(value => value.error !== null) && !common.evidence.some(value => value.error !== null)) {
+        const holder = readType(deps.types, constraint.receiver);
+        const receiver = holder.kind === "open" ? settledType(holder) : constraint.receiver;
+        guardedReceiver = receiver === undefined || receiver === constraint.receiver ? holder : readType(deps.types, receiver);
+        if (receiver !== undefined && guardedReceiver.kind === "declared" && guardedReceiver.facet === "instance" && guardedReceiver.extent === null) {
+          const holding = referenceHolding(deps, guardedReceiver);
+          if (typeof holding !== "boolean") return refuseTypeConstruction(deps.typeWork, holding, origin, unit);
+          if (holding) requiredReference = receiver;
+        }
+      }
       const isNativeProperty = deps.isNativeProperty;
       if (isNativeProperty !== null && original?.kind === "declared" && constraint.access !== "call"
         && (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && !reads.some(value => value.error !== null)) {
@@ -1125,10 +1139,10 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const property = isNativeProperty(original.declaration);
         if (typeof property !== "boolean") return refuseTypeConstruction(deps.typeWork, property, origin, unit);
         if (property) return deps.rules.constraints.member.evaluate({ ...common, constraint, origin,
-          storage: null, checkedRead: null, method: null, nativeProperty: true }, { typeWork: deps.typeWork, unit });
+          storage: null, checkedRead: null, method: null, nativeProperty: true, requiredReference }, { typeWork: deps.typeWork, unit });
       }
       const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"
-        ? resolved(constraint.receiver) : null;
+        ? guardedReceiver ?? resolved(constraint.receiver) : null;
       const staticField = receiver?.kind === "declared" && receiver.facet === "value" ? deps.staticField(constraint.occurrence) : null;
       const storage = staticField === null && node?.kind === "PropertyAccessExpression"
         ? deps.sourceFields(item.set.body)?.field(node) ?? null
@@ -1148,7 +1162,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           const read = node.tsonic.value.views.read;
           if (read.kind === "available") checkedRead = read.value;
         }
-        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: bound, checkedRead, method: null, nativeProperty: false },
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: bound, checkedRead, method: null, nativeProperty: false, requiredReference },
           { typeWork: deps.typeWork, unit });
       };
       let boundStorage: BoundMemberStorage | null = null;

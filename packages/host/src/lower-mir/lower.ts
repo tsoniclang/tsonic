@@ -1122,7 +1122,8 @@ function optionalMemberReceiver(lowering: Lowering, work: Extract<Work, { readon
   const type = lowering.typeOf(subject.storage);
   const location = member.decision.location;
   const read = member.decision.read;
-  if (type.kind !== "optional" && type.kind !== "shape" || read === null || node.kind !== "PropertyAccessExpression"
+  if (type.kind !== "optional" && type.kind !== "shape" && (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)
+    || read === null || node.kind !== "PropertyAccessExpression"
     || location.kind !== "accessor" && location.kind !== "structural-property" && location.kind !== "data"
     || location.kind === "accessor" && location.receiver === "static" || location.kind === "data" && location.check.kind !== "none")
     return callerDefect("an optional member read retains its optional receiver and selected instance member", node.origin);

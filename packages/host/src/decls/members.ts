@@ -174,9 +174,12 @@ function authoredAccessorDefinition<Marker, Value>(input: MemberQualificationDep
     const views = payload !== null && "views" in payload ? payload.views
       : payload !== null && "value" in payload && typeof payload.value === "object" && payload.value !== null
         && "views" in payload.value ? payload.value.views : null;
-    const actual = views?.read.kind === "available" ? readType(input.declarations.types, views.read.value) : null;
+    const actualId = views?.read.kind === "available" ? views.read.value : null;
+    const actual = actualId === null ? null : readType(input.declarations.types, actualId);
+    const present = actual?.kind === "optional" ? actual.value
+      : actual?.kind === "declared" && actual.facet === "instance" && actual.extent === null ? actualId : null;
     if (node.kind !== "PropertyAccessExpression" || question.parent !== node.id || access !== "read"
-      || role !== "getter" || actual?.kind !== "optional" || actual.value !== selection.receiver)
+      || role !== "getter" || present !== selection.receiver)
       throw new TypeError("decls: an optional getter requires the present carrier of its actual checked receiver");
   }
   const selectorWork = admit(3);

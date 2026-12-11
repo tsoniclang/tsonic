@@ -1346,8 +1346,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const room = admitTypePublicationStep(deps.typeWork);
         if (room !== null) return refuse(room);
         const storage = deps.typeOf(receiverType);
-        if (storage.kind !== "optional") return callerDefect("an optional accessor needs its actual optional receiver", node.origin);
-        receiverType = storage.value;
+        if (storage.kind === "optional") receiverType = storage.value;
       }
       if (qualified.endpoint !== endpoint || selection.role !== role || selection.access !== access
         || selection.occurrence.body !== body.body || selection.occurrence.node !== node.id

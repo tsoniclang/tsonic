@@ -1159,7 +1159,8 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
           if (room !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, room, input.origin, work.unit) };
           if (nativeCarrierHoldingOf(holdings, "shape") !== "by-reference")
             return notDecidedYet("an optional member read without the selected optional receiver carrier", input.origin);
-        } else return notDecidedYet("an optional member read without the selected optional receiver carrier", input.origin);
+        } else if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null || input.requiredReference !== subject)
+          return notDecidedYet("an optional member read without the selected optional receiver carrier", input.origin);
       }
       return decideMember(deps, owner, {
         context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin },
