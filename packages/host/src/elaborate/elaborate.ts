@@ -712,13 +712,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       operations[position] = { decision: decision.operation, permissionScope: null };
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
-      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause" && node?.kind !== "PrefixUnaryExpression"
-        || decision.kind !== "eq" || constraint.sourceView !== "optional-present" && !decision.equivalent)
+      if (decision.kind !== "eq" || constraint.sourceView !== "optional-present" && !decision.equivalent)
         return callerDefect("a carrier equality requires its actual operand roles", origin);
       const leftType = finalType(constraint.left, origin);
       const rightType = finalType(constraint.right, origin);
       if (constraint.sourceView === "optional-present") {
-        if (node.kind !== "BinaryExpression" || node.tsonic.role !== "short-circuit" || node.operatorToken.kind !== "QuestionQuestionToken")
+        if (node?.kind !== "BinaryExpression" || node.tsonic.role !== "short-circuit" || node.operatorToken.kind !== "QuestionQuestionToken")
           return callerDefect("an optional-present demand must belong to an authored coalescence", origin);
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
@@ -743,7 +742,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         continue;
       }
       if (leftType !== rightType) {
-        if (constraint.sourceView !== "scalar-equality" && constraint.sourceView !== "signed-operand")
+        if (constraint.sourceView !== "scalar-equality" && constraint.sourceView !== "destination-literal")
           return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
         let stop: TypePublicationStop | null = null;
         const read = (type: TyId) => (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null;
@@ -754,18 +753,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (present?.kind !== "optional-value" || present.present !== rightType)
           return callerDefect("a literal carrier demand must retain the actual optional peer's present carrier", origin);
       }
-      if (constraint.sourceView === "signed-operand") {
-        if (node.kind !== "PrefixUnaryExpression" || (node.operator !== "PlusToken" && node.operator !== "MinusToken"))
-          return callerDefect("a signed carrier demand requires its actual checked sign", origin);
-        const literal = checkedResultLiteralOf(node, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
-        if (literal.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, literal.stop, origin, { query: "elaborateBody", key: body.body });
-        const selected = literal.site === node ? variables[position] : undefined;
+      if (constraint.sourceView === "destination-literal") {
+        let literal = node?.kind === "NumericLiteral";
+        if (node?.kind === "PrefixUnaryExpression" && (node.operator === "PlusToken" || node.operator === "MinusToken")) {
+          const checked = checkedResultLiteralOf(node, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
+          if (checked.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, checked.stop, origin, { query: "elaborateBody", key: body.body });
+          literal = checked.site === node;
+        }
+        const selected = literal ? variables[position] : undefined;
         const type = deps.typeOf(constraint.right);
         if (selected?.kind !== "literal-decision" || type.kind !== "open" || type.group !== solution.group || selected.id !== type.variable)
-          return callerDefect("a signed carrier demand requires its actual solved literal operand", origin);
+          return callerDefect("a destination carrier demand requires its actual solved literal operand", origin);
         continue;
       }
-      if (node.kind === "PrefixUnaryExpression") return callerDefect("a carrier equality on a sign requires a signed literal demand", origin);
+      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause")
+        return callerDefect("a peer carrier demand requires its actual binary operator or case", origin);
       if (node.kind === "CaseClause" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);

@@ -626,7 +626,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (binding !== null) {
           if (binding.declaredType.kind !== "available" || binding.declaredType.value === null)
             return notInferredYet(PORT, "a binding default without its actual named destination storage", body.root.origin);
-          const fitted = constrainSignedOperand(walk, body.root, binding.declaredType.value);
+          const fitted = constrainNumericOperand(walk, body.root, binding.declaredType.value);
           if (typeof fitted !== "boolean") return { kind: "done", value: fitted };
           flow(walk, body.root, typeAt(walk, body.root), binding.declaredType.value, "initialization",
             { kind: "item", value: { owner: body.owner, node: owner.id } });
@@ -648,7 +648,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           if (selected.kind !== "optional" || selected.value !== initializer.type.tsonic.type.value)
             return callerDefect(PORT, "an optional field initializer must retain its own annotation as the present storage");
         }
-        const fitted = constrainSignedOperand(walk, body.root, target);
+        const fitted = constrainNumericOperand(walk, body.root, target);
         if (typeof fitted !== "boolean") return { kind: "done", value: fitted };
         flow(walk, body.root, typeAt(walk, body.root), target, "initialization",
           annotationComponent(body.owner, initializer.type));
@@ -1781,7 +1781,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         }
         walk.typeOf.set(node.id, result);
       } else {
-        const fitted = constrainSignedOperand(walk, node.right, storage);
+        const fitted = constrainNumericOperand(walk, node.right, storage);
         if (typeof fitted !== "boolean") return fitted;
         flow(walk, node.right, right, storage, "assignment", targetComponent);
         walk.typeOf.set(node.id, storage);
@@ -1997,7 +1997,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         || formal.type === actual) continue;
       const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;
-      const fitted = constrainSignedOperand(walk, source, formal.type);
+      const fitted = constrainNumericOperand(walk, source, formal.type);
       if (typeof fitted !== "boolean") return fitted;
       const originalType = actual === undefined ? null : readType(walk.generation.deps.types, actual);
       if (originalType?.kind === "error") continue;
@@ -2179,7 +2179,7 @@ function returnValue(walk: Walk, expression: Expression<CheckedPhase>): Refusal 
   const component: SourceNodeRef | Refusal = own === undefined
     ? channel?.component.root ?? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) };
   if (component.kind === "refused") return component;
-  const fitted = constrainSignedOperand(walk, expression, target);
+  const fitted = constrainNumericOperand(walk, expression, target);
   if (typeof fitted !== "boolean") return fitted;
   flow(walk, expression, typeAt(walk, expression), target, "return", component);
   return undefined;
@@ -2845,7 +2845,7 @@ function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expres
   return undefined;
 }
 
-function constrainSignedOperand(walk: Walk, expression: Expression<CheckedPhase>, destination: Slot): boolean | Refusal {
+function constrainNumericOperand(walk: Walk, expression: Expression<CheckedPhase>, destination: Slot): boolean | Refusal {
   if (typeof destination !== "number") return false;
   const { deps, group } = walk.generation;
   const failed = (stopped: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stopped, expression.origin,
@@ -2856,9 +2856,10 @@ function constrainSignedOperand(walk: Walk, expression: Expression<CheckedPhase>
     const paid = admit();
     if (paid !== null) return failed(paid);
     const child = sign.expression;
-    if (child.parent !== sign.id) return callerDefect(PORT, "a signed operand must retain its actual expression path");
+    if (child.parent !== sign.id) return callerDefect(PORT, "a numeric operand must retain its actual expression path");
     sign = child;
   }
+  if (sign.kind === "BinaryExpression") return constrainWordOperands(walk, sign, destination);
   if (sign.kind !== "PrefixUnaryExpression" || (sign.operator !== "PlusToken" && sign.operator !== "MinusToken")) return false;
   const reached = checkedResultLiteralOf(sign, "coalescing-fallback", admit);
   if (reached.kind === "resource-stop") return failed(reached.stop);
@@ -2874,12 +2875,71 @@ function constrainSignedOperand(walk: Walk, expression: Expression<CheckedPhase>
     carrier = readType(deps.types, carrier.value);
   }
   if (carrier.kind !== "primitive" || carrier.primitive !== "float64" && !isNativeIntegerPrimitive(carrier.primitive)) return false;
-  const retained = admitTypePublicationStep(deps.typeWork, 1, 3);
-  if (retained !== null) return failed(retained);
-  const occurrence = refOf(walk, sign);
-  walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "signed-operand", left: destination, right: target });
-  walk.draft.evidence.push({ type: destination, node: sign, component: { kind: "body", value: occurrence } },
-    { type: target, node: sign, component: { kind: "body", value: occurrence } });
+  return retainDestinationLiteral(walk, sign, destination, target);
+}
+
+function nativeWordArithmetic(node: Expression<CheckedPhase>): node is Extract<HirNode, { readonly kind: "BinaryExpression" }> {
+  return node.kind === "BinaryExpression" && node.tsonic.role === "arithmetic"
+    && (node.operatorToken.kind === "PlusToken" || node.operatorToken.kind === "MinusToken" || node.operatorToken.kind === "AsteriskToken");
+}
+
+function constrainWordOperands(walk: Walk, expression: Extract<HirNode, { readonly kind: "BinaryExpression" }>, destination: TyId): boolean | Refusal {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const failed = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, expression.origin, unit);
+  const before = admitTypePublicationStep(deps.typeWork);
+  if (before !== null) return failed(before);
+  if (!nativeWordArithmetic(expression)) return false;
+  const carrierRead = admitTypePublicationStep(deps.typeWork);
+  if (carrierRead !== null) return failed(carrierRead);
+  let carrier = destination;
+  let selected = readType(deps.types, carrier);
+  if (selected.kind === "optional") {
+    const presentRead = admitTypePublicationStep(deps.typeWork);
+    if (presentRead !== null) return failed(presentRead);
+    carrier = selected.value;
+    selected = readType(deps.types, carrier);
+  }
+  if (selected.kind !== "primitive" || selected.primitive !== "native-int" && selected.primitive !== "native-uint") return false;
+  const setup = admitTypePublicationStep(deps.typeWork, 1, 2);
+  if (setup !== null) return failed(setup);
+  const pending: Expression<CheckedPhase>[] = [expression];
+  const leaves: { readonly node: Expression<CheckedPhase>; readonly type: TyId }[] = [];
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    const read = admitTypePublicationStep(deps.typeWork);
+    if (read !== null) return failed(read);
+    if (deps.cuts.syntax(node) !== null) return false;
+    if (node.kind === "ParenthesizedExpression") {
+      pending.push(node.expression);
+    } else if (nativeWordArithmetic(node)) {
+      const other = admitTypePublicationStep(deps.typeWork);
+      if (other !== null) return failed(other);
+      pending.push(node.right, node.left);
+    } else {
+      if (node.kind !== "NumericLiteral" && (node.kind !== "PrefixUnaryExpression"
+        || node.operator !== "PlusToken" && node.operator !== "MinusToken" || walk.operators.has(node.id))) return false;
+      const type = typeAt(walk, node);
+      if (typeof type !== "number" || readType(deps.types, type).kind !== "open") return false;
+      const keep = admitTypePublicationStep(deps.typeWork, 1, 1);
+      if (keep !== null) return failed(keep);
+      leaves.push({ node, type });
+    }
+  }
+  for (const { node, type } of leaves) {
+    const retained = retainDestinationLiteral(walk, node, carrier, type);
+    if (typeof retained !== "boolean") return retained;
+  }
+  return true;
+}
+
+function retainDestinationLiteral(walk: Walk, node: Expression<CheckedPhase>, destination: TyId, type: TyId): true | Refusal {
+  const { deps, group } = walk.generation;
+  const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
+  if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+  const occurrence = refOf(walk, node);
+  walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "destination-literal", left: destination, right: type });
+  walk.draft.evidence.push({ type: destination, node, component: { kind: "body", value: occurrence } },
+    { type, node, component: { kind: "body", value: occurrence } });
   return true;
 }
 

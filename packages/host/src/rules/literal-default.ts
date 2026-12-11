@@ -120,7 +120,7 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
       const offered = readType(deps.types, selected.type);
       const usePresent = constraint.sourceView === "optional-present"
-        || (constraint.sourceView === "scalar-equality" || constraint.sourceView === "signed-operand") && offered.kind === "optional";
+        || (constraint.sourceView === "scalar-equality" || constraint.sourceView === "destination-literal") && offered.kind === "optional";
       let native: boolean;
       if (usePresent) {
         const domain = optionalValueDomainOf(offered, type =>

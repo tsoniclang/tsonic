@@ -64,7 +64,7 @@ export type RuleIdentity = "embed" | "domain-fit" | "memory-equivalent" | "membe
 export interface EqualityConstraint {
   readonly kind: "eq";
   readonly occurrence: NodeRef;
-  readonly sourceView: "direct" | "optional-present" | "scalar-equality" | "signed-operand";
+  readonly sourceView: "direct" | "optional-present" | "scalar-equality" | "destination-literal";
   readonly left: TyId;
   readonly right: TyId;
 }
