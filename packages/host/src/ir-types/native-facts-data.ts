@@ -159,7 +159,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly constructionIdentity: "available" | "unavailable";
   readonly nominalReferenceView: "preserve-reference" | null;
   readonly nativeCallableCreation: "native-value" | "allocated-reference" | null;
-  readonly nativeCallableEquality: "reference-identity" | null;
+  readonly nativeReferenceEquality: "callable" | "nominal" | "callable-and-nominal" | null;
   readonly nonOptionalSumConstruction: "native-value" | null;
   readonly nonOptionalSumProjection: "known-arm" | null;
   readonly geometry: PlatformFacts;

@@ -3,7 +3,7 @@ import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitReque
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
-import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTerm } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassQualifier, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 import type { HirExecutionSuspension } from "../ir-hir/contract.js";
@@ -902,7 +902,7 @@ export type OperationIdentity =
   | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
   | { readonly kind: "absence-test"; readonly negated: boolean }
-  | { readonly kind: "callable-reference-identity"; readonly negated: boolean }
+  | { readonly kind: "reference-identity"; readonly negated: boolean }
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
@@ -1348,6 +1348,8 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 
 export type OperatorQualification =
   | QualifiedOperatorPresence
+  | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
+      readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };
 
 export interface OperatorContributionScheme {
@@ -1508,7 +1510,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly constructionIdentity: "available" | "unavailable";
   readonly nominalReferenceView: "preserve-reference" | null;
   readonly nativeCallableCreation: "native-value" | "allocated-reference" | null;
-  readonly nativeCallableEquality: "reference-identity" | null;
+  readonly nativeReferenceEquality: "callable" | "nominal" | "callable-and-nominal" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;

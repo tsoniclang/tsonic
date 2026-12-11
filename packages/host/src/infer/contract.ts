@@ -49,6 +49,7 @@ export interface InferDeps<State> extends InferenceInputs {
     Result<TyId | { readonly kind: "protected"; readonly marker: DefId }>;
   readonly rules: RuleTable<State>;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
+  readonly nativeNominalHoldingOf: (definition: DefId) => ReceiverAccess | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly isNativeProperty: ((declaration: DefId) => boolean | TypePublicationStop) | null;
   readonly sourceFields: (body: BodyId) => CheckedSourceObjectFields | null;

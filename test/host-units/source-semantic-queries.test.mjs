@@ -3213,7 +3213,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescr
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, declarations, declarationSourceOf: sources.declarationSourceOf,
     structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
-    isNativeProperty: null,
+    nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf,
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual checked body"),
@@ -3777,19 +3777,47 @@ export function same(left: Callback, right: Callback): boolean { return left ===
   const run = nativeFacts => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
   const original = input.snapshot.nativeFacts;
   assert.throws(() => run({ ...original, nativeCallableCreation: "allocated-reference" }), /selected native callable equality law/u);
-  assert.equal(verifyNativeFacts({ ...original, nativeCallableEquality: "invocation-list" })
-    .some(finding => finding.site.field === "nativeCallableEquality"), true);
-  const result = run({ ...original, nativeCallableEquality: "reference-identity" });
+  assert.throws(() => run({ ...original, nativeReferenceEquality: "nominal" }), /selected native callable equality law/u);
+  assert.equal(verifyNativeFacts({ ...original, nativeReferenceEquality: "invocation-list" })
+    .some(finding => finding.site.field === "nativeReferenceEquality"), true);
+  const retired = { ...original, nativeCallableEquality: "reference-identity" };
+  delete retired.nativeReferenceEquality;
+  assert.equal(verifyNativeFacts(retired).some(finding => finding.site.field === "nativeReferenceEquality"), true);
+  const result = run({ ...original, nativeReferenceEquality: "callable" });
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const selected = result.value.modules.flatMap(module => module.bodies)
     .find(row => row.kind === "selected" && row.tir.owner.endsWith(";same]"));
   const [comparison] = selected.mir.blocks.flatMap(block => block.statements)
     .filter(row => row.kind === "assign" && row.value.kind === "binary");
   const decision = comparison.value.operation.decision;
-  assert.deepEqual(decision.operation, { kind: "callable-reference-identity", negated: false });
+  assert.deepEqual(decision.operation, { kind: "reference-identity", negated: false });
   assert.deepEqual(decision.execution, { kind: "pure" });
   assert.equal(decision.operands.length, 2);
   for (const operand of decision.operands) assert.equal(result.value.index.types.terms[operand].kind, "callable");
+});
+
+test("nominal identity uses two actual reference classes and its independent selected law", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Page {}
+    class Derived extends Page {}
+    export function different(left: Page, right: Derived): boolean { return left !== right; }
+  `, ["different"]);
+  const run = nativeReferenceEquality => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...input.snapshot.nativeFacts, nativeReferenceEquality } } });
+  assert.throws(() => run("callable"), /selected native nominal equality law/u);
+  const result = run("nominal");
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";different]"));
+  const [statement] = body.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.value.kind === "binary");
+  const decision = statement.value.operation.decision;
+  assert.deepEqual(decision.operation, { kind: "reference-identity", negated: true });
+  assert.deepEqual(decision.execution, { kind: "pure" });
+  const types = decision.operands.map(type => result.value.index.types.terms[type]);
+  assert.equal(types.every(type => type.kind === "declared" && type.facet === "instance"), true);
+  assert.deepEqual(types.map(type => type.definition.slice(type.definition.lastIndexOf(";") + 1)), ["Page]", "Derived]"]);
 });
 
 test("a static member receiver uses the actual class value facet, not a callable endpoint", () => {

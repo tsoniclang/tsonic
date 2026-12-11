@@ -206,6 +206,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts, nativeResultLocationOf: source.nativeResultLocationOf,
+    nativeNominalHoldingOf: definition => source.nativeNominals?.get(definition)?.holding ?? null,
     nativeFieldHoldingOf: source.nativeFieldHoldingOf,
     isNativeProperty: properties === null ? null : declaration => {
       const property = properties.prepare(declaration);

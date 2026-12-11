@@ -132,12 +132,19 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     return { kind: "selected", operation: { kind: "absence-test", negated: operator === "!=" || operator === "!==" },
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
-  if (equality && carrier.kind === "callable" && terms[1]?.kind === "callable") {
+  const nominal = qualification?.kind === "nominal-reference-equality" ? qualification : null;
+  const rightCarrier = terms[1];
+  if (nominal !== null || equality && carrier.kind === "callable" && rightCarrier?.kind === "callable") {
     const read = admitTypePublicationStep(work.typeWork);
     if (read !== null) return read;
-    if (deps.selectedNativeFacts.nativeCallableEquality !== "reference-identity")
-      return notDecidedYet(`the selected native callable equality law at ${at(occurrence)}`, origin);
-    return { kind: "selected", operation: { kind: "callable-reference-identity", negated: operator === "!=" || operator === "!==" },
+    if (nominal !== null && (!equality || carrier !== nominal.left || rightCarrier !== nominal.right
+      || nominal.left.facet !== "instance" || nominal.right.facet !== "instance" || nominal.left.extent !== null || nominal.right.extent !== null))
+      return callerDefect("a nominal reference comparison requires its actual declared instances", origin);
+    const family = nominal === null ? "callable" : "nominal";
+    const model = deps.selectedNativeFacts.nativeReferenceEquality;
+    if (model !== family && model !== "callable-and-nominal")
+      return notDecidedYet(`the selected native ${family} equality law at ${at(occurrence)}`, origin);
+    return { kind: "selected", operation: { kind: "reference-identity", negated: operator === "!=" || operator === "!==" },
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
   if (equality || operator === "<" || operator === ">" || operator === "<=" || operator === ">=") {

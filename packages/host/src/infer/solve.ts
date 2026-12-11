@@ -11,7 +11,7 @@ import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDe
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedReferenceFlowOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedReferenceClass, checkedReferenceFlowOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -1031,6 +1031,22 @@ function nominalFieldBindings<State>(deps: InferDeps<State>, receiverType: TyId,
   return { ...supplied, classBindings, selfBindings: [{ kind: "bound", owner: receiver.definition, type: receiverType }] };
 }
 
+function referenceHolding<State>(deps: InferDeps<State>, type: Extract<TypeTerm, { readonly kind: "declared" }>): boolean | TypePublicationStop {
+  const header = admitTypePublicationStep(deps.typeWork);
+  if (header !== null) return header;
+  const { definition } = type;
+  const read = admitTypePublicationStep(deps.typeWork, 2 + definition.length);
+  if (read !== null) return read;
+  const provider = deps.nativeNominalHoldingOf(definition);
+  if (provider !== null) return provider === "by-reference";
+  if (deps.structuralCuts.declaration(definition)) return false;
+  const owner = deps.itemOf(definition);
+  if ((owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression") || owner.tsonic.definition !== definition) return false;
+  let stop: TypePublicationStop | null = null;
+  const reference = checkedReferenceClass(owner, (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null);
+  return stop ?? reference;
+}
+
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
   reads: readonly FinalVariable[]): MemberStep<State> | NominalSelection<ContributionOutcome> | Result<DetectedFlowContribution>
   | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure | NativeCallOfferPressure {
@@ -1286,6 +1302,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       if ((operator === "==" || operator === "!=" || operator === "===" || operator === "!==") && first !== undefined && second !== undefined) {
         const left = resolved(first);
         const right = resolved(second);
+        if (left.kind === "declared" && right.kind === "declared" && left.facet === "instance" && right.facet === "instance"
+          && left.extent === null && right.extent === null) {
+          const leftReference = referenceHolding(deps, left);
+          const reference = leftReference === true && left !== right ? referenceHolding(deps, right) : leftReference;
+          const cut = reference === true ? admitTypePublicationStep(deps.typeWork, 0, 1) : typeof reference === "boolean" ? null : reference;
+          if (cut !== null) {
+            const origin = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence })?.origin
+              ?? deps.hirBody(constraint.occurrence.body).root.origin;
+            return refuseTypeConstruction(deps.typeWork, cut, origin, unit);
+          }
+          if (reference === true) qualification = { kind: "nominal-reference-equality", left, right };
+        }
         const operand = left.kind === "optional" && right.kind === "intrinsic" && right.intrinsic === "absence" ? 0
           : right.kind === "optional" && left.kind === "intrinsic" && left.intrinsic === "absence" ? 1 : null;
         const optional = operand === 0 ? left : operand === 1 ? right : null;

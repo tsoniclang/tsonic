@@ -18,6 +18,7 @@ export interface InferenceRun extends HirBindingViews {
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
   readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly nativeResultLocationOf?: InferDeps<never>["nativeResultLocationOf"];
+  readonly nativeNominalHoldingOf: InferDeps<never>["nativeNominalHoldingOf"];
   readonly nativeFieldHoldingOf?: InferDeps<never>["nativeFieldHoldingOf"];
   readonly isNativeProperty: InferDeps<never>["isNativeProperty"];
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
@@ -65,6 +66,7 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     sourceFields, readySourceField: occurrence => readers?.get(occurrence.body)?.ready(occurrence.node) ?? null,
     staticField, readyStaticField: occurrence => statics?.get(occurrence.body)?.get(occurrence.node) ?? null,
     bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,
+    nativeNominalHoldingOf: run.nativeNominalHoldingOf,
     nativeFieldHoldingOf: run.nativeFieldHoldingOf ?? null,
     isNativeProperty: run.isNativeProperty,
     objectFieldStorage: (receiver, field, unit) => pipelineWiring.decls.projectObjectFieldStorage(memberSources, receiver, field, unit),

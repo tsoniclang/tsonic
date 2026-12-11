@@ -685,7 +685,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required") };
   const deps = pipeline.inferDepsOf({ typeWork, declarations: inputs, declarationSourceOf: domain.sources.declarationSourceOf,
     structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
-    isNativeProperty: null,
+    nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
     rules: { types: interner,
