@@ -121,13 +121,17 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   const { typeWork, unit } = work;
   const start = admitTypePublicationStep(typeWork, 2);
   if (start !== null) return refuseTypeConstruction(typeWork, start, origin, unit);
-  const result = input.destination ?? input.result;
+  const own = input.construction === "object";
+  const result = own ? input.result : input.destination ?? input.result;
   const source = readType(deps.types, input.result.type);
   const product = readType(deps.types, result.type);
-  if (input.construction === "instance" || input.construction === "structural") {
-    if (input.destination === null || source.kind !== "shape" || (input.construction === "structural"
-      ? product.kind !== "shape" : product.kind !== "declared" && product.kind !== "intersection"))
+  if (own || input.construction === "instance" || input.construction === "structural") {
+    const physicalFields = input.construction === "instance";
+    if ((!own && input.destination === null) || source.kind !== "shape" || (physicalFields
+      ? product.kind !== "declared" && product.kind !== "intersection" : product.kind !== "shape"))
       return callerDefect("an object instance needs its source shape and selected native destination", origin);
+    if (own && (source.calls.length !== 0 || source.constructs.length !== 0 || source.indexes.length !== 0
+      || source.members.length !== input.parts.length)) return notDecidedYet("an own object without finite data-only storage", origin);
     const setup = admitTypePublicationStep(typeWork, 2, 2);
     if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
     const fields: ObjectFieldInitialization[] = [];
@@ -168,10 +172,24 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
         fields.push({ kind: "spread", source: part.occurrence, properties });
         continue;
       }
-      if (part?.kind !== "property" || part.destination === null || part.occurrence.body !== occurrence.body
-        || (part.destination.kind === "property") !== (input.construction === "structural"))
+      if (part?.kind !== "property" || part.occurrence.body !== occurrence.body)
         return callerDefect("an object initializer needs its actual selected field", origin);
-      const { storage } = part.destination;
+      let field = part.destination;
+      if (own) {
+        if (part.key.kind !== "text") return notDecidedYet("an own object field without native text storage", origin);
+        const admissible = (count: number) => admitTypePublicationStep(typeWork, count) === null;
+        const member = findMemberByKey(source.members, part.key, admissible);
+        const stopped = admitTypePublicationStep(typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(typeWork, stopped, origin, unit);
+        if (member?.kind !== "property" || member.read === null || member.write !== member.read || member.optional)
+          return notDecidedYet("an own object field without an exact selected storage type", origin);
+        const retained = admitTypePublicationStep(typeWork, 1, 1);
+        if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
+        field = { kind: "property", name: part.key.value, storage: member.read };
+      }
+      if (field === null || (field.kind === "field") !== physicalFields)
+        return callerDefect("an object initializer needs its actual selected field", origin);
+      const { storage } = field;
       const numeric = part.value.numeric;
       let fit: ReturnType<typeof decideComponentEmbedding> | null = null;
       if (numeric?.kind === "immutable-read" && numeric.authored?.kind === "number" && part.value.component.kind === "body"
@@ -195,9 +213,9 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
       if (fit.kind === "refused") return fit;
       if (fit.value.kind === "refused") return partFitFailure(origin, "An object initializer does not fit its selected field.");
       operands.push(storage);
-      fields.push(part.destination.kind === "property"
-        ? { kind: "property", name: part.destination.name, source: part.occurrence, embedding: fit.value }
-        : { kind: "field", declaration: part.destination.declaration, source: part.occurrence, embedding: fit.value });
+      fields.push(field.kind === "property"
+        ? { kind: "property", name: field.name, source: part.occurrence, embedding: fit.value }
+        : { kind: "field", declaration: field.declaration, source: part.occurrence, embedding: fit.value });
     }
     return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "object-construction", fields,
       allocationFailure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" },

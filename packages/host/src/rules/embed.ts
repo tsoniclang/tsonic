@@ -18,7 +18,9 @@ export function possibleNominalView(deps: RulesDeps, source: TyId, destination: 
   const paid = admitTypePublicationStep(work.typeWork, 2);
   if (paid !== null) return paid;
   const from = readType(deps.types, source);
-  return from.kind === "declared" && isNominalInstance(from) && isNominalInstance(readType(deps.types, destination));
+  if (from.kind !== "shape" && (from.kind !== "declared" || !isNominalInstance(from))) return false;
+  const to = readType(deps.types, destination);
+  return (from.kind !== "shape" || to.kind === "declared") && isNominalInstance(to);
 }
 
 export function pauseNominalView<Value>(request: NominalViewRequest, origin: Origin, work: RuleWork,

@@ -2909,7 +2909,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const reached = admitTypePublicationStep(deps.typeWork);
           if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, node.origin, unit);
           const destination = readType(deps.types, selected);
-          if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
+          if (isNominalInstance(destination)) selected = operand.convertedType;
+          else if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
             const paid = admitTypePublicationStep(deps.typeWork);
             if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
             const source = readType(deps.types, operand.convertedType);

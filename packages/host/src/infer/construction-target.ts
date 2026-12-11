@@ -254,14 +254,18 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
     }
     const from = readType(deps.types, source);
     const to = readType(deps.types, destination);
-    if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null)
-      return callerDefect(PORT, "a nominal reference view requires its actual source instance");
-    const owner = from.definition;
-    const definitions = admit(owner.length + 1);
-    if (definitions !== null) return stopped(definitions);
-    if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
-    const sourceItem = deps.itemOf(owner);
-    if (sourceItem.kind !== "ClassDeclaration" && sourceItem.kind !== "ClassExpression") return complete("unavailable");
+    let sourceItem: Extract<HirNode, { readonly kind: "ClassDeclaration" | "ClassExpression" }> | null = null;
+    if (from.kind !== "shape") {
+      if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null)
+        return callerDefect(PORT, "a nominal reference view requires its actual source instance");
+      const owner = from.definition;
+      const definitions = admit(owner.length + 1);
+      if (definitions !== null) return stopped(definitions);
+      if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
+      const item = deps.itemOf(owner);
+      if (item.kind !== "ClassDeclaration" && item.kind !== "ClassExpression") return complete("unavailable");
+      sourceItem = item;
+    }
     let classTarget = false;
     const target = visitNominalInstanceDeclarations<TypePublicationStop | { readonly kind: "form-cut"; readonly definition: DefId }>(to, admit, definition => {
       if (deps.structuralCuts.declaration(definition)) {
@@ -278,6 +282,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
     });
     if (typeof target !== "boolean") return target.kind === "form-cut" ? refuseForm(target.definition) : stopped(target);
     if (!target) return complete("unavailable");
+    if (sourceItem === null || from.kind === "shape") return complete(classTarget ? "incompatible" : "unavailable");
     const environment = caller();
     let bindings: BindingVector;
     if ("classBindings" in environment) bindings = environment;
@@ -288,7 +293,7 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
       bindings = rigidBindings(environment);
     }
     const admitRepresentation = (work: number, records: number) => admit(work, records) === null;
-    return walk(source, { owner, node: sourceItem.id }, bindings, () => null, (instance, declaration, item, bindings, base) => {
+    return walk(source, { owner: from.definition, node: sourceItem.id }, bindings, () => null, (instance, declaration, item, bindings, base) => {
       const inspect = admit();
       if (inspect !== null) return stopped(inspect);
       if (!checkedReferenceClass(item, admitRepresentation)) {

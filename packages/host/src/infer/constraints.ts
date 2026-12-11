@@ -1401,16 +1401,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const result = node.tsonic.views.read;
     if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value)
       return notInferredYet(PORT, "an assertion without the same ready authored target and checked result", node.origin);
-    let selected = result.value;
+    let selected: Slot = result.value;
     if (node.kind !== "SatisfiesExpression") {
       const operand = typeAt(walk, node.expression);
-      if (typeof operand === "number" && operand !== selected) {
+      if (operand !== selected) {
         const { deps, group } = walk.generation;
         const unit = { query: "constraintsOf", key: group.id };
         const destinationRead = admitTypePublicationStep(deps.typeWork);
         if (destinationRead !== null) return refuseTypeConstruction(deps.typeWork, destinationRead, node.origin, unit);
         const destination = readType(deps.types, selected);
-        if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
+        if (isNominalInstance(destination)) selected = operand;
+        else if (typeof operand === "number" && destination.kind === "primitive"
+          && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
           const reached = checkedResultLiteralOf(node.expression, "value-result", () => admitTypePublicationStep(deps.typeWork));
           if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
           const literal = reached.value;
@@ -1422,7 +1424,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
             if (source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
               selected = operand;
           }
-        } else if (destination.kind === "tuple") {
+        } else if (typeof operand === "number" && destination.kind === "tuple") {
           const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
             () => admitTypePublicationStep(deps.typeWork));
           if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
