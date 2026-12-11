@@ -34,8 +34,8 @@ import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportSta
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedParameterPropertyPlacementOf, CheckedReferenceArgumentViewOf, CheckedReferenceConstructionOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
-import type { CheckedNativeArgumentStorageOf } from "./contract.js";
-import { checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
+import type { CheckedArgumentOperandOf, CheckedArgumentPlacementOf, CheckedNativeArgumentStorageOf } from "./contract.js";
+import { checkedArgumentOperandOf as argumentOperand, checkedArgumentPlacementOf as argumentPlacement, checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, CheckedNominalReferenceHoldingOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedInterfaceHeritageSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
@@ -99,6 +99,8 @@ export const checkedMemberKeyOf: CheckedMemberKeyOf = memberKey;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
 export const sameCheckedMemberTarget: SameCheckedMemberTarget = memberTarget;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;
+export const checkedArgumentOperandOf: CheckedArgumentOperandOf = argumentOperand;
+export const checkedArgumentPlacementOf: CheckedArgumentPlacementOf = argumentPlacement;
 export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = nativeArgumentStorage;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;
 export const checkedNominalReferenceHoldingOf: CheckedNominalReferenceHoldingOf = nominalReferenceHolding;

@@ -1,6 +1,6 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
-import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArgumentPassing, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTerm } from "../ir-types/contract.js";
@@ -146,6 +146,7 @@ export interface IndexConstraint {
 
 export interface ApplicationArgument {
   readonly inferredNumber?: TyId;
+  readonly placement?: NativeArgumentPassing;
   readonly occurrence: NodeRef;
   readonly kind: "value" | "spread";
   readonly type: TyId;
@@ -571,6 +572,7 @@ export interface LiteralConstructionInput {
 }
 
 export interface CandidateArgument {
+  readonly placement?: NativeArgumentPassing;
   readonly occurrence: NodeRef;
   readonly kind: "value" | "spread";
   readonly value: TypeEvidence;

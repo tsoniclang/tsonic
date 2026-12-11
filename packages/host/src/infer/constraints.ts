@@ -5,7 +5,7 @@ import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, En
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { StringSearchConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
-import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
+import { hostDiagnosticCode, requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
@@ -13,7 +13,7 @@ import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedNamespaceCallDesignatorOf } from "../ir-hir/index.js";
+import { checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedNamespaceCallDesignatorOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedInferredDefaultFormal, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
@@ -135,7 +135,7 @@ interface Walk {
 }
 
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
-  readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee } &
+  readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee; readonly argumentPlacement?: true } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
     readonly nativeDefault: "none" | "owned" | "operand" | "fallback" }
     | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
@@ -449,6 +449,13 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           continue;
         }
         if (!inCurrentExecution(body, node)) continue;
+        const placement = checkedArgumentPlacementOf(node);
+        if (placement !== null && frame.argumentPlacement !== true) {
+          const code = hostDiagnosticCode("TSONIC_ARGUMENT_PLACEMENT_REQUIRED");
+          return refused({ code: { kind: "host", name: code, rendered: code }, source: "infer", severity: "error",
+            site: { kind: "source", origin: node.origin }, message: "A native reference marker must be used as a call argument.",
+            arguments: [], evidence: [], related: [], fix: null });
+        }
         const method = node.kind === "CallExpression" ? checkedMethodCallee(walk, node)
           : node.kind === "ParenthesizedExpression" ? frame.methodCallee : undefined;
         if (method !== undefined && "kind" in method) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, method, node.origin,
@@ -556,7 +563,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (frame.node.kind === "BinaryExpression" && (compound || coalesce || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" && !signedImmediate || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
           || frame.node.kind === "ConditionalExpression" || frame.node.kind === "AwaitExpression"
-          || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
+          || frame.node.kind === "CallExpression" && placement === null || frame.node.kind === "NewExpression"
           || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
           || frame.node.kind === "PropertyAccessExpression" && (frame.node.tsonic.role === "value"
             || frame.node.tsonic.role === "array-extent" || frame.node.tsonic.role === "string-extent")) {
@@ -594,6 +601,9 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
               || node.kind === "ParenthesizedExpression" ? frame.caseSubject : undefined;
           const authoredCallee = index === 0 && (node.kind === "CallExpression" && draft.authored?.(node.id) != null
             || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
+          const argumentPlacement = node.kind === "ParenthesizedExpression" && frame.argumentPlacement === true
+            || (node.kind === "CallExpression" || node.kind === "NewExpression") && placement === null
+              && child !== node.expression && child.parent === node.id;
           pending.push({ kind: "enter", node: child, nativeDefault: inferredNumbers?.has(child.id) ? "owned"
             : node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
@@ -602,6 +612,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
             ...(authoredCallee ? { authoredCallee: true } : {}),
+            ...(argumentPlacement ? { argumentPlacement: true } : {}),
             ...(index === 0 && method !== undefined ? { methodCallee: method } : {}),
             ...(caseSubject === undefined ? {} : { caseSubject }) });
         }
@@ -863,7 +874,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       for (const span of node.templateSpans.nodes) yield span.expression;
       return;
     case "CallExpression": case "NewExpression":
-      if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword") yield node.expression;
+      if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword" && checkedArgumentPlacementOf(node) === null) yield node.expression;
       if (node.arguments !== null)
         for (const argument of node.arguments.nodes)
           yield argument.kind === "SpreadElement" ? argument.expression : argument;
@@ -1840,6 +1851,16 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
     walk.typeOf.set(node.id, result);
   } else if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+    const placement = checkedArgumentPlacementOf(node);
+    if (node.kind === "CallExpression" && placement !== null) {
+      const { deps, group } = walk.generation;
+      const paid = admitTypePublicationStep(deps.typeWork);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+      const operand = checkedArgumentOperandOf(node, placement, walk.draft.body.body);
+      if (operand === null) return callerDefect(PORT, "an argument placement must retain its actual storage operand");
+      walk.typeOf.set(node.id, typeAt(walk, operand));
+      return;
+    }
     const mode = node.kind === "NewExpression" ? "construct"
       : node.expression.kind === "SuperKeyword" ? "base-initialization" : "call";
     const kind = mode === "call" ? "call" : "construct";
@@ -1941,7 +1962,13 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.declaration))
         return callerDefect(PORT, "a contextual callback must retain its actual enclosing call argument");
       const inferredNumber = inferredNumbers?.get(source.id);
+      const requested = checkedArgumentPlacementOf(unparenthesizedExpression<CheckedPhase>(source));
+      if (requested !== null) {
+        const paid = admitTypePublicationStep(deps.typeWork);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, { query: "constraintsOf", key: group.id });
+      }
       arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null, flowTarget: null,
+        ...(requested === null ? {} : { placement: requested.mode }),
         ...(inferredNumber === undefined ? {} : { inferredNumber }) });
     }
     const result = present(walk.operators.get(node.id), "the actual application result position");
@@ -2024,7 +2051,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       effective += 1;
       const formal = signature.parameters[index];
       const actual = readySlotType(walk.generation, argument.type);
-      if (argument.inferredNumber !== undefined || formal === undefined || formal.kind === "rest" || formal.passing !== "by-value"
+      if (argument.placement !== undefined || argument.inferredNumber !== undefined || formal === undefined || formal.kind === "rest" || formal.passing !== "by-value"
         || formal.type === actual) continue;
       const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;

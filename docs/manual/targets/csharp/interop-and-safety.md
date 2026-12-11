@@ -13,9 +13,12 @@ let value: int = 0;
 const parsed = Int32.TryParse("42", out(value));
 ```
 
-The target accepts `out(value)` only when the selected parameter is writable
-and the argument identifies exact storage. It does not infer by-reference mode
-from the method name.
+The selected signature determines the parameter mode. An explicit `out(value)`,
+`ref(value)`, or `inref(value)` must match that mode and supply the required
+storage. These markers are valid only as call arguments: the emitted call passes
+the original location with the native modifier, without calling the marker or
+creating a temporary copy. An unmarked storage argument uses the same selected
+signature; the method name does not establish a by-reference mode.
 
 ## Attributes
 

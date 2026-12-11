@@ -1,6 +1,6 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 
-import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, LiteralValue, MemberKey, PassingMode, Signature, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, LiteralValue, MemberKey, NativeArgumentPassing, PassingMode, Signature, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, NarrowedRefinement, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ArrayIndexDecision, ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
@@ -328,7 +328,12 @@ export interface TypedStringSearch extends TypedValue {
   readonly receiverCheck?: NarrowedRefinement;
 }
 
-export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | TypedStringSearch | DeclarationNameExpression;
+export interface TypedArgumentPlacement extends TypedValue {
+  readonly argumentPlacement: NativeArgumentPassing;
+}
+
+export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | TypedStringSearch
+  | TypedArgumentPlacement | DeclarationNameExpression;
 
 export interface TirLayoutOperand {
   readonly source: NodeRef;

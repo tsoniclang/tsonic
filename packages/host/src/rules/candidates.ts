@@ -175,7 +175,7 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   for (const [index, argument] of arguments_.entries()) {
     if (argument.kind === "value") {
       if (argument.tuple !== null) return callerDefect("a value argument cannot supply a spread slot vector", origin);
-      yield { index, component: null, value: argument.value, occurrence: argument.occurrence };
+      yield { index, component: null, value: argument.value, occurrence: argument.occurrence, placement: argument.placement };
       continue;
     }
     const selected = readType(deps.types, argument.value.type);
@@ -185,7 +185,7 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       const element = selected.elements[component];
       if (element?.kind !== "required" || element.type !== value.type)
         return callerDefect("a finite call spread must retain its actual ordered required slots", origin);
-      yield { index, component, value, occurrence: argument.occurrence };
+      yield { index, component, value, occurrence: argument.occurrence, placement: undefined };
     }
   }
 }
@@ -273,6 +273,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
         if (reserve !== null) return refuseTypeConstruction(work.typeWork, reserve, origin, work.unit);
         const actual = arguments_[position];
         if (actual === undefined) return callerDefect("rest preparation requires its dense actual authored argument inventory", origin);
+        if (actual.placement !== undefined) return noApplicableArgument(origin, "A native reference marker cannot supply a rest value.");
         positions.push(position);
         if (actual.kind === "spread" && actual.tuple !== null) {
           const selected = readType(deps.types, actual.value.type);
@@ -340,6 +341,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       return notDecidedYet("the selected value of an omitted fixed formal", origin);
     }
     const argument = next.value;
+    if (argument.placement !== undefined && argument.placement !== parameter.passing)
+      return noApplicableArgument(origin, "The native reference marker must match the selected parameter's passing mode.");
     nextComponent = argument.component !== null && argument.component + 1 !== arguments_[argument.index]?.tuple?.length
       ? argument.component + 1 : 0;
     nextAuthored = nextComponent === 0 ? argument.index + 1 : argument.index;
@@ -588,6 +591,7 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
     const actual = arguments_[position];
     if (actual === undefined || actual.kind !== "value")
       return callerDefect("an authored native offer requires its classified fixed operand", origin);
+    if (actual.placement !== undefined) { fits = false; continue; }
     const form = embeddingForm(deps, actual.value.type, formal.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
     if (form === "lossy-numeric" || form === "incompatible-domain") fits = false;
@@ -922,7 +926,8 @@ function resolveApplication(deps: RulesDeps, input: ApplicationEvaluation) {
       argumentValues.push(selected);
       return selected.value;
     });
-    return { occurrence: argument.occurrence, kind: argument.kind, value: value.value, tuple };
+    return { occurrence: argument.occurrence, kind: argument.kind, value: value.value, tuple,
+      ...(argument.placement === undefined ? {} : { placement: argument.placement }) };
   });
   const destination = variableOf(deps, application.result, occurrence, null);
   return { callee, receiver, typeArguments, arguments_, destination,

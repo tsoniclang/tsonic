@@ -5,7 +5,7 @@ import { isCalleeWrapper, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
-import type { NativeResultLocation, Signature } from "../ir-types/contract.js";
+import type { NativeResultLocation, PassingMode, Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
@@ -222,9 +222,11 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
       if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
       lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result, operand: argument.id });
     }
-    if (mapping?.kind === "returned-location") lowering.work.push({ kind: "argument-place", node: argument, location: mapping.location });
-    else lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
-      ? "argument-place" : "expression", node: argument });
+    if (mapping?.kind === "returned-location") lowering.work.push({ kind: "argument-place", node: argument,
+      location: mapping.location, passing: mapping.passing });
+    else if (mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move")
+      lowering.work.push({ kind: "argument-place", node: argument, passing: mapping.passing });
+    else lowering.work.push({ kind: "expression", node: argument });
   }
   if (end !== 0) return callerDefect("a call argument differs from its actual selected mapping", node.origin);
   return true;
@@ -324,13 +326,28 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
   return true;
 }
 
-export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean, location?: NativeResultLocation): boolean {
+export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean, location?: NativeResultLocation,
+  passing?: PassingMode): boolean {
   let target = node;
-  while (target.kind === "ParenthesizedExpression") {
-    const wrapper = executingValue(target.tsonic, target.origin);
-    if (wrapper.conversion.kind !== "identity" || wrapper.narrowing !== null)
-      return callerDefect("a place argument has a value conversion or narrowing", target.origin);
-    target = target.expression;
+  let marked = false;
+  for (;;) {
+    if (target.kind === "ParenthesizedExpression") {
+      const wrapper = executingValue(target.tsonic, target.origin);
+      if (wrapper.conversion.kind !== "identity" || wrapper.narrowing !== null)
+        return callerDefect("a place argument has a value conversion or narrowing", target.origin);
+      target = target.expression;
+    } else if (target.kind === "CallExpression" && "argumentPlacement" in target.tsonic) {
+      const payload = target.tsonic;
+      const { arguments: arguments_ } = target;
+      if (marked || payload.argumentPlacement !== passing || payload.conversion.kind !== "identity" || payload.narrowing !== null
+        || "kind" in arguments_ || arguments_.nodes.length !== 1)
+        return callerDefect("an argument placement must match its selected formal and actual typed storage", target.origin);
+      const operand = arguments_.nodes[0];
+      if (operand === undefined || operand.kind === "SpreadElement" || operand.parent !== target.id)
+        return callerDefect("an argument placement must retain its actual typed operand", target.origin);
+      marked = true;
+      target = operand;
+    } else break;
   }
   if (location !== undefined) {
     if (target.kind !== "CallExpression" || !("operation" in target.tsonic)

@@ -2,7 +2,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
@@ -1477,11 +1477,33 @@ function enterReferenceAlias(alias: ObjectAlias, ancestors: Set<ObjectAlias> | n
   return (ancestors ?? new Set()).add(alias);
 }
 
+export const checkedArgumentPlacementOf: CheckedArgumentPlacementOf = node => {
+  if (node.kind !== "CallExpression") return null;
+  const passing = node.tsonic.core.argumentPassing;
+  return passing.kind === "available" && passing.value?.role === "argument" ? passing.value : null;
+};
+
+export const checkedArgumentOperandOf: CheckedArgumentOperandOf = (node, placement, body) => {
+  const { storageExpression } = placement;
+  if (storageExpression.kind !== "body" || storageExpression.value.body !== body || node.questionDotToken !== null
+    || node.arguments.nodes.length !== 1) return null;
+  const operand = node.arguments.nodes[0];
+  return operand?.id === storageExpression.value.node && operand.parent === node.id && operand.kind !== "SpreadElement" ? operand : null;
+};
+
 export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = (argument, read) => {
   if (!read.admit(1 + argument.body.length, 0)) return null;
   const syntax = read.nodeOf({ kind: "body", value: argument });
   if (syntax === null || syntax.id !== argument.node) return null;
-  const operand = admittedOperand(syntax, read.admit);
+  let operand = admittedOperand(syntax, read.admit);
+  if (operand?.kind === "CallExpression") {
+    const placement = checkedArgumentPlacementOf(operand);
+    if (placement !== null) {
+      if (!read.admit(1, 0)) return null;
+      const child = checkedArgumentOperandOf(operand, placement, argument.body);
+      operand = child === null ? null : admittedOperand(child, read.admit);
+    }
+  }
   if (operand?.kind === "CallExpression" && read.returnedLocationOf !== undefined)
     return read.admit(1, 0) ? read.returnedLocationOf(argument.body, operand.id) : null;
   if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local") return null;

@@ -467,8 +467,11 @@ interface TupleAnnotation {
 
 type MarkerApplication = NonNullable<Extract<RawMarkers["application"], { readonly kind: "available" }>["value"]>;
 type TypedPointerOperation = Extract<RawPointerOperation, { readonly family: "typed-location"; readonly exportName: string }>;
+type ArgumentPlacement = Extract<Extract<RawCoreCapture["argumentPassing"], { readonly kind: "available" }>["value"],
+  { readonly role: "argument" }>;
 
 type CallCore = MarkerApplication
+  | { readonly role: "argument-placement"; readonly passing: ArgumentPlacement }
   | { readonly role: "pointer-operation"; readonly capture: TypedPointerOperation }
   | { readonly role: "target-default"; readonly application: MarkerApplication; readonly provider: RawProviderDeclaration | null }
   | { readonly role: "provider"; readonly receipt: RawProviderDeclaration; readonly safety: RawSafety | undefined }
@@ -8218,8 +8221,29 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
 }
 
 function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
-  contextualTuple: Node | null, prepared: ResolvedSourceCallInfo | null, sharedResult: RawTypeId | null): RawCallSelection | null {
+  contextualTuple: Node | null, prepared: ResolvedSourceCallInfo | null,
+  sharedResult: RawTypeId | null): RawCallSelection | "argument-placement" | null {
   if (!admit(scope, "facts") || scope.tables.callReads !== null && !admit(scope, "edges")) return null;
+  if (!scope.emptyObservationInventory && scope.checked.ast.kindName(node) === "KindCallExpression") {
+    const passing = scope.checked.sourceFacts.getFact(node, argumentPassingFactKey);
+    if (passing?.role === "argument" && passing.storageExpression !== node) {
+      if (!admit(scope, "edges")) return null;
+      const arguments_ = scope.checked.ast.arguments(node);
+      const source = scope.checked.ast.as.AsCallExpression(node)?.Expression;
+      const marker = scope.checked.sourceFacts.getFact(source, sourceMarkerFactKey);
+      const mode = marker?.kind !== "call-marker" ? null
+        : marker.marker === "write-only-reference" ? "byref-writeonly-must-init"
+        : marker.marker === "read-write-reference" ? "byref-readwrite"
+        : marker.marker === "read-only-reference" ? "byref-readonly" : null;
+      if (mode === null || mode !== passing.mode || arguments_.length !== 1 || arguments_[0] !== passing.storageExpression
+        || scope.checked.ast.parent(passing.storageExpression) !== node)
+        return throwInvariant(invariant("An argument placement must retain its actual selected marker and source operand."));
+      const storageExpression = requiredCallReference(scope, passing.storageExpression);
+      if (storageExpression === null || !admit(scope, "facts")) return null;
+      scope.callCore.set(invocation.node, { role: "argument-placement", passing: { role: "argument", mode, storageExpression } });
+      return "argument-placement";
+    }
+  }
   const tuple = scope.tables.callReads?.get(node);
   const info = prepared ?? tuple?.call ?? acquireCallEvidence(scope, node);
   if (info === null) return null;
@@ -9809,7 +9833,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if ((kind === "KindCallExpression" || kind === "KindNewExpression") && declarationNameRoot === null && !failedSelection) {
       const call = captureCall(scope, node, reference, callContext, callContextTuple, preparedCall, sharedCallResult);
       if (call === null) break;
-      calls.push(call);
+      if (call !== "argument-placement") calls.push(call);
     }
   }
   if (scope.invalidLayout !== null) return { kind: "refused", diagnostics: captureRefusal(scope.invalidLayout, checkerDiagnostics) };
@@ -9838,6 +9862,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const application = callCore === "base-initialization" ? undefined : callCore;
     const noObservation = kind !== "KindCallExpression" || callCore === "base-initialization"
       || application !== "ordinary" && application?.role === "layout-construction"
+      || application !== "ordinary" && application?.role === "argument-placement"
       || scope.closedApplicationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
     const annotation = recordStorage ? annotations[nextAnnotation] : undefined;
@@ -9882,7 +9907,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       ? application.role === "layout-construction" || application.role === "layout-query"
         ? { ...row, provider: application.provider === undefined ? row.provider : available(application.provider),
           ...(application.role === "layout-construction" ? { metadata: available(application.capture) } : { layoutQuery: available(application.capture) }) }
-        : row
+        : application.role === "argument-placement" ? { ...row, argumentPassing: available(application.passing) } : row
       : passing === undefined ? row : { ...row, argumentPassing: available(passing) });
   }
   const exports: RawModuleExport[] = [];

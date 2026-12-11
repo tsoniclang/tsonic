@@ -637,7 +637,11 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
       const tuple = elements === null ? () => null : rows(elements);
       return withPlan(evidence(() => argument.value), value => {
         const { occurrence, kind } = argument;
-        return { kind: "copied", value: image => ({ occurrence, kind, tuple: tuple(image), value: value(image) }) };
+        const marked = "placement" in argument ? inventoryFields(scan, 1) : null;
+        if (marked !== null) return { kind: "refused", stop: marked };
+        const placement = argument.placement;
+        return { kind: "copied", value: image =>
+          ({ occurrence, kind, tuple: tuple(image), value: value(image), ...(placement === undefined ? {} : { placement }) }) };
       });
     }));
   switch (invocation.rule) {

@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, Li
 import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
-import type { NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import type { NativeArgumentPassing, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
@@ -4362,6 +4362,8 @@ export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
 }
 
 export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
+export type CheckedArgumentPlacementOf = (node: HirNode) => CheckedArgumentPlacement | null;
+export type CheckedArgumentOperandOf = (node: CallExpression<CheckedPhase>, placement: CheckedArgumentPlacement, body: BodyId) => Expression<CheckedPhase> | null;
 export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentRead) => "mutable" | "readonly" | NativeResultLocation | null;
 
 export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
@@ -4645,9 +4647,15 @@ export type HirSafetyCapture = {
       readonly contract: "requires-unsafe" | "safe" }
 );
 
+export interface CheckedArgumentPlacement {
+  readonly role: "argument";
+  readonly mode: NativeArgumentPassing;
+  readonly storageExpression: { readonly kind: "body"; readonly value: NodeRef };
+}
+
 export type HirArgumentPassingCapture =
   | { readonly role: "declaration"; readonly mode: PassingMode }
-  | { readonly role: "argument"; readonly mode: PassingMode; readonly storageExpression: SourceNodeRef };
+  | CheckedArgumentPlacement;
 
 export interface HirFieldBindingCapture {
   readonly occurrence: NodeRef;

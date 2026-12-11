@@ -4,7 +4,7 @@ import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigI
 import { intrinsicAwaitRouteOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
-import { binaryOperatorOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
@@ -2807,7 +2807,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         }
         return;
       case "NewExpression":
-      case "CallExpression":
+      case "CallExpression": {
+        const placement = checkedArgumentPlacementOf(node);
+        if (node.kind === "CallExpression" && placement !== null) {
+          const paid = admitTypePublicationStep(deps.typeWork, 1, building ? 3 : 0);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+          const operand = checkedArgumentOperandOf(node, placement, instance.body);
+          if (operand === null) return callerDefect("an argument placement retains its actual checked operand", node.origin);
+          if (!building) { visit(operand); return; }
+          const types = buildTypeArguments(node.typeArguments);
+          if (types.kind === "refused") return types;
+          expressions[position] = { ...header(node), kind: "CallExpression", expression: declarationNameExpression(node.expression),
+            questionDotToken: null, typeArguments: types.value, arguments: { loc: node.arguments.loc, nodes: [expressionOf(operand)] },
+            tsonic: { ...valueOf(position, operandType(operand), node.origin), argumentPlacement: placement.mode } };
+          return;
+        }
         if (node.kind === "CallExpression" && node.tsonic.application.kind === "available"
           && node.tsonic.application.value.kind === "call" && node.tsonic.application.value.stringSearch !== null) {
           if (!building) { visitCall(node); return; }
@@ -3021,6 +3035,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               : { ...valueOf(position, result, node.origin), layout, application: selected } };
         } else visitCall(node);
         return;
+      }
       case "ParenthesizedExpression":
         if (building) {
           const expression = expressionOf(node.expression);

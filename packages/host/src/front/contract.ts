@@ -1,7 +1,7 @@
 import type { Cause, CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
-import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, NativeResultLocation, PassingMode, ReceiverAccess, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativeArgumentPassing, NativePrimitive, NativeResultLocation, PassingMode, ReceiverAccess, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedOptionalPropertyStorageOf, CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, NativeNominalHoldingOf, NativeResultLocationOf, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
@@ -960,7 +960,7 @@ export interface RawCoreCapture {
   readonly safety: RawFact<RawSafety | null>;
   readonly argumentPassing: RawFact<
     | { readonly role: "declaration"; readonly mode: PassingMode }
-    | { readonly role: "argument"; readonly mode: PassingMode; readonly storageExpression: RawNodeRef }
+    | { readonly role: "argument"; readonly mode: NativeArgumentPassing; readonly storageExpression: RawNodeRef }
     | null>;
   readonly flowState: RawFact<"moved" | "borrowed-shared" | "borrowed-mut" | null>;
 }

@@ -269,8 +269,12 @@ function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = 
   }));
   const argumentPassing = capturedFact(rawPassing, (value): Hir.HirArgumentPassingCapture | null => {
     if (value === null) return null;
-    if (value.role !== "declaration") throw new TypeError("front: the lowering of a present fact (argument passing of an argument) is not implemented");
-    return { role: "declaration", mode: value.mode };
+    if (value.role === "declaration") return { role: "declaration", mode: value.mode };
+    const body = lowering.bodyOf.get(node);
+    const operand = value.storageExpression;
+    if (body === undefined || operand.module !== lowering.raw.module || lowering.bodyOf.get(operand.node) !== body)
+      return throwInvariant(invariant("An argument placement and its actual operand must share their executing body."));
+    return { role: "argument", mode: value.mode, storageExpression: { kind: "body", value: { body, node: operand.node } } };
   });
   const core: Hir.HirCoreCapture = {
     provider: capturedFact(provider, value => {
@@ -1690,10 +1694,15 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       let selectedDeclaration: RawNodeRef | null = null;
       const callee = expression(lowering, node.expression);
       const read = value.value.views.read;
+      const passing = node.kind === "CallExpression" ? lowering.core.get(node.id)?.argumentPassing : undefined;
+      const placement = passing?.kind === "available" && passing.value?.role === "argument" ? passing.value : null;
+      if (placement !== null && (node.kind !== "CallExpression" || node.arguments.nodes.length !== 1
+        || node.arguments.nodes[0]?.id !== placement.storageExpression.node || lowering.calls.has(node.id)))
+        return throwInvariant(invariant("An argument placement must retain its actual operand and no runtime call."));
       const failure = context === "execution" && read.kind === "unavailable" && read.reason === "checker-error"
         && read.causes.length !== 0 && !lowering.calls.has(node.id) ? read : null;
       if (context === "execution") {
-        if (failure === null) {
+        if (failure === null && placement === null) {
           const selected = applicationOf(lowering, node, callee, value.value.views.contextual, read);
           if (selected.kind !== "complete") return selected;
           application = selected.value;

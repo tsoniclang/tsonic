@@ -194,7 +194,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "template-part" ? formatTemplatePart(lowering, next)
           : next.kind === "native-array" ? nativeArray(lowering, next)
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
-        : next.kind === "argument-place" ? argumentPlace(lowering, next.node, false, next.location)
+        : next.kind === "argument-place" ? argumentPlace(lowering, next.node, false, next.location, next.passing)
         : next.kind === "receiver-place" ? argumentPlace(lowering, next.node, true)
         : next.kind === "call" ? finishCall(lowering, next)
         : next.kind === "hold-call-operand" ? holdCallOperand(lowering, next.node)

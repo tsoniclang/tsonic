@@ -978,6 +978,55 @@ test("native argument storage reads the actual local binding and stops before an
   }), null);
 });
 
+test("an explicit native placement retains its own checked storage occurrence and admission", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const name = "reference-markers";
+  const root = `/project/node_modules/${name}`;
+  const source = `
+    import { write } from "reference-markers";
+    export function entry(value: boolean): boolean {
+      let actual: boolean = value;
+      const other: boolean = value;
+      write(actual);
+      write(other);
+      return actual;
+    }
+  `;
+  const base = analysisInput(fixture, "sdk-minimal", source, ["entry"]);
+  const reference = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "markers" };
+  const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["call-marker"],
+    exports: [{ kind: "call-marker", exportName: "write", marker: "write-only-reference" }] };
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: base.snapshot.contributions.externalEntries,
+    providerPackages: [{ root: "/semantics", name: "semantics" }], semanticModules: [reference],
+    otherPackages: [{ root, name, modules: { "index.d.ts": ["declaration", "export declare function write<T>(value: T): T;", true] } }],
+    extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.d.ts" }) },
+  });
+  const extensions = fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: manifest }] }]);
+  const result = captureSourceBarrier({ ...base, snapshot, extensions });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { checked, modules } = result.value;
+  const { module } = modules.find(row => row.module.module === snapshot.entryPoint);
+  const entry = module.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration");
+  const body = checked.bodies.get(entry.tsonic.body);
+  const [writable, readonly] = body.root.statements.nodes.slice(2, 4).map(row => row.expression);
+  const marked = product.checkedArgumentPlacementOf(writable);
+  assert.equal(marked.mode, "byref-writeonly-must-init");
+  assert.equal(product.checkedArgumentOperandOf(writable, marked, body.body) === writable.arguments.nodes[0], true);
+  assert.equal(product.checkedArgumentOperandOf(readonly, marked, body.body), null);
+  const bindings = { nodeOf: checked.nodeOf, bodyOf: id => checked.bodies.get(id) ?? null };
+  const point = node => ({ body: body.body, node: node.id });
+  assert.equal(product.checkedNativeArgumentStorageOf(point(writable), { ...bindings, admit: () => true }), "mutable");
+  assert.equal(product.checkedNativeArgumentStorageOf(point(readonly), { ...bindings, admit: () => true }), "readonly");
+  const guarded = { ...writable, get arguments() { assert.fail("A refused placement did not open its storage operand."); } };
+  assert.equal(product.checkedNativeArgumentStorageOf(point(writable), {
+    ...bindings, nodeOf: () => guarded, admit: units => units === 1 + body.body.length,
+  }), null);
+});
+
 test("named by-value views revisit siblings but do not unroll a recursive ancestor", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2174,7 +2223,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassQualifierOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedInterfaceHeritageSourcesOf", "checkedInterfacePropertyAccess", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedLocalFreeClosureTemplateOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedNamespaceCallDesignatorOf", "checkedNativeArgumentStorageOf", "checkedNominalReferenceHoldingOf", "checkedOptionalGuardOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedReferenceClass", "checkedReferenceConstructionOf", "checkedReferenceFlowOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedArgumentOperandOf", "checkedArgumentPlacementOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassQualifierOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedInterfaceHeritageSourcesOf", "checkedInterfacePropertyAccess", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedLocalFreeClosureTemplateOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedNamespaceCallDesignatorOf", "checkedNativeArgumentStorageOf", "checkedNominalReferenceHoldingOf", "checkedOptionalGuardOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedReferenceClass", "checkedReferenceConstructionOf", "checkedReferenceFlowOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isCalleeWrapper", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeCallArgumentsOf", "nativeConstructorArgumentsOf", "orderPragmaArguments", "ordinaryObjectRepresentation", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure",
     "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression",
