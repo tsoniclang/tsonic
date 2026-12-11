@@ -151,11 +151,16 @@ function iterationAtom(conversion: TypeConversion, raw: RawAtomicIteration): Sel
   }
 }
 
-function iterationMechanism(conversion: TypeConversion, raw: RawIterationMechanism): Selection<HirIteration["mechanism"]> {
+function iterationMechanism(conversion: TypeConversion, raw: RawIterationMechanism, form: "for-of" | "for-in"): Selection<HirIteration["mechanism"]> {
   const stop = admitTypePublicationStep(conversion.typeWork);
   if (stop !== null) return stop;
   const kind = raw.kind;
-  if (kind === "property-key-enumeration") return throwInvariant(invalidIteration);
+  if (kind === "property-key-enumeration") {
+    if (form !== "for-in") return throwInvariant(invalidIteration);
+    const retained = admitTypePublicationStep(conversion.typeWork, 0, 1);
+    return retained ?? complete({ kind });
+  }
+  if (form !== "for-of") return throwInvariant(invalidIteration);
   if (kind !== "union") return iterationAtom(conversion, raw);
   const vectorStop = admitTypePublicationStep(conversion.typeWork, 1, 2);
   if (vectorStop !== null) return vectorStop;
@@ -174,7 +179,8 @@ function iterationMechanism(conversion: TypeConversion, raw: RawIterationMechani
   return complete({ kind, alternatives });
 }
 
-function selectedIteration(conversion: TypeConversion, raw: Extract<RawProtocol, { readonly kind: "iteration" }>, subject: NodeId): Selection<HirIteration> {
+function selectedIteration(conversion: TypeConversion, raw: Extract<RawProtocol, { readonly kind: "iteration" }>, subject: NodeId,
+  form: "for-of" | "for-in"): Selection<HirIteration> {
   const stop = admitTypePublicationStep(conversion.typeWork, 2, 1);
   if (stop !== null) return stop;
   const selection = raw.selection;
@@ -186,12 +192,12 @@ function selectedIteration(conversion: TypeConversion, raw: Extract<RawProtocol,
   if (iterable.kind !== "complete") return iterable;
   const element = iterationType(conversion, value.element);
   if (element.kind !== "complete") return element;
-  const mechanism = iterationMechanism(conversion, value.mechanism);
+  const mechanism = iterationMechanism(conversion, value.mechanism, form);
   return mechanism.kind === "complete" ? complete({ subject, iterable: iterable.value, element: element.value, mechanism: mechanism.value }) : mechanism;
 }
 
-export function lowerForOfIteration<Value>(conversion: TypeConversion, indexes: ReadonlyMap<NodeId, RawProtocolCapture> | null,
-  statement: NodeId, expression: NodeId, receiver: () => RawFact<RawTypeId> | undefined,
+export function lowerIteration<Value>(conversion: TypeConversion, indexes: ReadonlyMap<NodeId, RawProtocolCapture> | null,
+  statement: NodeId, expression: NodeId, form: "for-of" | "for-in", receiver: () => RawFact<RawTypeId> | undefined,
   finish: (iteration: CapturedFact<HirIteration>, original: RawIterationSelection | null) => ConversionResult<Value>,
 ): ConversionResult<Value> {
   const stop = admitTypePublicationStep(conversion.typeWork, 2, 1);
@@ -208,9 +214,9 @@ export function lowerForOfIteration<Value>(conversion: TypeConversion, indexes: 
   const identity = admitTypePublicationStep(conversion.typeWork, 3);
   if (identity !== null) return identity;
   const module = conversion.raw.module;
-  if (raw.form !== "for-of" || !sameSource(raw.occurrence, { module, node: statement }) ||
+  if (raw.form !== form || !sameSource(raw.occurrence, { module, node: statement }) ||
     !sameSource(raw.operand, { module, node: expression })) return throwInvariant(invalidIteration);
-  const result = selectedIteration(conversion, raw, expression);
+  const result = selectedIteration(conversion, raw, expression, form);
   if (result.kind === "unavailable") return finish(result, null);
   return result.kind === "complete" && raw.selection.kind === "available"
     ? finish({ kind: "available", value: result.value }, raw.selection.value)

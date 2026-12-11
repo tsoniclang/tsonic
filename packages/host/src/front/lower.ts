@@ -17,7 +17,7 @@ import { childSourceBody, enterSourceBody, layoutSourceRoles } from "./source-bo
 import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
-import { lowerForOfIteration } from "./lower-iteration.js";
+import { lowerIteration } from "./lower-iteration.js";
 import type { SuspensionConversion } from "./lower-suspension.js";
 import { lowerAwaitRoute, lowerDirectYield, lowerSuspension } from "./lower-suspension.js";
 import { withNativeArrayApplication } from "./lower-array-selection.js";
@@ -55,7 +55,7 @@ const invariant = (message: string): InvariantFailure => ({ owner: "front", quer
 const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration",
   "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter", "AsyncKeyword", "AwaitExpression", "YieldExpression",
   "Identifier", "NumberKeyword", "StringKeyword", "BooleanKeyword", "BigIntKeyword", "AnyKeyword", "UnknownKeyword", "NeverKeyword", "ObjectKeyword", "UndefinedKeyword", "VoidKeyword",
-  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
+  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForInStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
   "EmptyStatement", "DebuggerStatement", "LabeledStatement",
   "BinaryExpression", "ConditionalExpression", "ColonToken", "PrefixUnaryExpression", "PostfixUnaryExpression", "PlusToken", "EqualsToken",
@@ -128,6 +128,13 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<Nod
       const initializer = node.initializer;
       return initializer === null || initializer.kind === "VariableDeclarationList" || isExpression(initializer)
         ? null : "ForStatement with a missing initializer declaration";
+    }
+    case "ForInStatement": {
+      const initializer = node.initializer;
+      const binding = initializer.kind === "VariableDeclarationList" && initializer.declarations.nodes.length === 1
+        ? initializer.declarations.nodes[0] : undefined;
+      return binding?.name.kind === "Identifier" && binding.initializer === null
+        ? null : "ForInStatement without a supported selected binding target";
     }
     case "ForOfStatement":
       return node.awaitModifier !== null ? "asynchronous ForOfStatement"
@@ -538,7 +545,8 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       && frame.node.kind === "VariableDeclarationList" && (frame.node.flags.includes("Let") || frame.node.flags.includes("Const"))
       && (enclosing?.kind !== "VariableStatement" || enclosing.parent !== raw.tree.id);
     const role = frame.node.kind === "CatchClause" && child === frame.node.variableDeclaration ? "catch"
-      : enclosing?.kind === "ForOfStatement" && enclosing.initializer === frame.node && child.kind === "VariableDeclaration" ? "iteration" : "binding";
+      : (enclosing?.kind === "ForOfStatement" || enclosing?.kind === "ForInStatement")
+        && enclosing.initializer === frame.node && child.kind === "VariableDeclaration" ? "iteration" : "binding";
     const localPattern = frame.localPattern && ((frame.node.kind === "ArrayBindingPattern" || frame.node.kind === "ObjectBindingPattern") && child.kind === "BindingElement"
       || (frame.node.kind === "VariableDeclaration" || frame.node.kind === "BindingElement") && frame.node.name === child);
     let receiverArrow = frame.receiverArrow;
@@ -1927,7 +1935,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         incrementor: node.incrementor === null ? null : expression(lowering, node.incrementor),
         statement: statement(lowering, node.statement), tsonic: null } };
     }
-    case "ForOfStatement": {
+    case "ForInStatement": case "ForOfStatement": {
       if (node.awaitModifier !== null) return throwInvariant(invariant("An unwritten for-await passed the written-forms check."));
       const authored = node.initializer;
       let initializer: Hir.ForInitializer<Checked>;
@@ -1937,10 +1945,15 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         initializer = list.value;
       } else if (isExpression(authored)) initializer = expression(lowering, authored);
       else return throwInvariant(invariant("An unwritten for-of initializer passed the written-forms check."));
-      return lowerForOfIteration(lowering, lowering.protocols, node.id, node.expression.id, () => lowering.views.get(node.expression.id)?.read,
-        (iteration, original) => retainArrayIterator(lowering, { ...headerOf(node), kind: node.kind, awaitModifier: null, initializer,
-          expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
-          tsonic: { core: coreOf(lowering, node.id), iteration } }, original));
+      const kind = node.kind;
+      return lowerIteration<Hir.ForInOrOfStatement<Checked>>(lowering, lowering.protocols, node.id, node.expression.id, kind === "ForInStatement" ? "for-in" : "for-of",
+        () => lowering.views.get(node.expression.id)?.read, (iteration, original) => {
+          const fields = { ...headerOf(node), awaitModifier: null, initializer,
+            expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
+            tsonic: { core: coreOf(lowering, node.id), iteration } };
+          return kind === "ForInStatement" ? { kind: "complete", value: { ...fields, kind } }
+            : retainArrayIterator(lowering, { ...fields, kind }, original);
+        });
     }
     case "ExpressionStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ExpressionStatement", expression: expression(lowering, node.expression), tsonic: null } };
@@ -2323,7 +2336,7 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
         yield* declarationInitializers(child, owner);
       }
       else if (isExpression(child)) yield { kind: "expression", node: child, owner };
-    } else if (node.kind === "ForOfStatement") {
+    } else if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
       if (child === node.statement) yield { kind: "statement", node: node.statement, owner };
       else if (child === node.expression) yield { kind: "expression", node: node.expression, owner };
       else if (child === node.initializer && isExpression(node.initializer))

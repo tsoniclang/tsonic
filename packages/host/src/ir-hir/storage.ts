@@ -5,7 +5,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
 import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
+import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
@@ -602,9 +602,13 @@ function placedAnnotation(body: HirBody, value: HirNode, role: "initialization" 
     return type?.parent === parent ? type : null;
   }
   const statement = read.nodeOf({ kind: "body", value: { body: bodyId, node: parent } });
+  return returnedAnnotation(body, statement, value, read);
+}
+
+function returnedAnnotation(body: HirBody, statement: HirNode | null, value: HirNode, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
   if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
-  const declaration = read.itemOf(owner);
-  return authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
+  const declaration = read.itemOf(body.owner);
+  return authoredResultAnnotation(declaration, body.owner, null, body.body, "api-body", read);
 }
 
 function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | "return",
@@ -617,11 +621,51 @@ function flowAnnotation(body: HirBody, value: HirNode, role: "initialization" | 
   return declared?.id === annotation.node ? declared : null;
 }
 
-export const checkedReferenceConstructionOf: CheckedReferenceConstructionOf = (body, literal, to, read) => {
+function argumentConstructionAnnotation(call: CallExpression<CheckedPhase>, literal: HirNode, to: TyId,
+  read: CheckedSourceObjectRead, signatureOf: (signature: SigId) => Signature): TypeNode<CheckedPhase> | null {
+  if (!read.admit(2, 0)) return null;
+  const list = call.arguments;
+  if (list === null || "kind" in list) return null;
+  const selection = call.tsonic.application;
+  if (selection.kind !== "available" || selection.value?.kind !== "call") return null;
+  const { arguments: slots, resolvedSignature } = selection.value;
+  if (resolvedSignature.kind !== "available" || resolvedSignature.value === null || !read.admit(2, 0)) return null;
+  const authored = list.nodes;
+  if (authored.length !== slots.length) return null;
+  for (let index = 0; index < slots.length; index += 1) {
+    if (!read.admit(2, 0)) return null;
+    const slot = slots[index];
+    const written = authored[index];
+    if (slot?.kind !== "value" || written?.id !== slot.expression || written.parent !== call.id) return null;
+    if (written !== literal) continue;
+    if (!read.admit(2, 0)) return null;
+    const signature = signatureOf(resolvedSignature.value);
+    const formal = signature.parameters[index];
+    if (signature.kind !== "call" || signature.declaration === null || formal?.kind !== "required"
+      || formal.declaration === null || formal.passing !== "by-value" || formal.type !== to
+      || !read.admit(3 + signature.declaration.length + formal.declaration.length, 0)) return null;
+    const header = read.itemOf(formal.declaration);
+    if (header?.kind !== "Parameter" || header.tsonic.parent !== signature.declaration || header.dotDotDotToken !== null
+      || header.tsonic.declaredType.kind !== "available" || header.tsonic.declaredType.value !== to) return null;
+    const annotation = header.type;
+    return annotation?.parent === header.id ? annotation : null;
+  }
+  return null;
+}
+
+export const checkedReferenceConstructionOf: CheckedReferenceConstructionOf = (body, literal, to, read, signatureOf) => {
   if (!read.admit(3, 0) || literal.tsonic.role !== "value") return false;
   const context = literal.tsonic.value.views.contextual;
   if (context.kind !== "available" || context.value !== to || !read.admit(body.body.length + body.owner.length, 0)) return false;
-  const declared = placedAnnotation(body, literal, body.root === literal ? "initialization" : "return", to, read);
+  if (body.root === literal) {
+    const declared = placedAnnotation(body, literal, "initialization", to, read);
+    return declared !== null && referenceResultStorage(declared, to, read) === "reference";
+  }
+  const parent = literal.parent;
+  if (parent === null || !read.admit(1, 0)) return false;
+  const owner = read.nodeOf({ kind: "body", value: { body: body.body, node: parent } });
+  const declared = owner?.kind === "CallExpression" ? argumentConstructionAnnotation(owner, literal, to, read, signatureOf)
+    : returnedAnnotation(body, owner, literal, read);
   return declared !== null && referenceResultStorage(declared, to, read) === "reference";
 };
 
@@ -1671,7 +1715,8 @@ export const checkedIterationOwnerOf: CheckedIterationOwnerOf = (declaration, lo
   const ownerStop = admit();
   if (ownerStop !== null) return { kind: "resource-stop", stop: ownerStop };
   const loop = nodeOf({ kind: "body", value: { body: local.body, node: loopId } });
-  return { kind: "complete", value: loop?.kind === "ForOfStatement" && loop.id === loopId && loop.awaitModifier === null && loop.initializer === list ? loop : null };
+  return { kind: "complete", value: (loop?.kind === "ForOfStatement" || loop?.kind === "ForInStatement")
+    && loop.id === loopId && loop.awaitModifier === null && loop.initializer === list ? loop : null };
 };
 
 export function isQualifiedInitializerRoot(declaration: VariableDeclaration<CheckedPhase>, body: BodyId, root: BodyRoot<CheckedPhase>,

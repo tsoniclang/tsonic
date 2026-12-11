@@ -4149,7 +4149,8 @@ export interface HirIteration {
   readonly subject: NodeId;
   readonly iterable: TyId;
   readonly element: TyId;
-  readonly mechanism: HirIterationAtom | { readonly kind: "union"; readonly alternatives: readonly HirIterationAtom[] };
+  readonly mechanism: HirIterationAtom | { readonly kind: "union"; readonly alternatives: readonly HirIterationAtom[] }
+    | { readonly kind: "property-key-enumeration" };
 }
 
 export interface HirStoragePlace {
@@ -4337,7 +4338,7 @@ export type CheckedReferenceFlowOf = (body: HirBody, value: HirNode, role: "init
   annotation: ItemNodeRef, from: TyId, to: TyId, read: CheckedSourceObjectRead) => boolean;
 
 export type CheckedReferenceConstructionOf = (body: HirBody, literal: ObjectLiteralExpression<CheckedPhase>, to: TyId,
-  read: CheckedSourceObjectRead) => boolean;
+  read: CheckedSourceObjectRead, signatureOf: (signature: SigId) => Signature) => boolean;
 
 export interface ReferenceArgumentRequest {
   readonly argument: NodeRef;
@@ -4521,7 +4522,7 @@ export type CheckedImmutableInitializerOf = <Stop extends object>(
 export type CheckedIterationOwnerOf = <Stop extends object>(
   declaration: VariableDeclaration<CheckedPhase>, local: LocalRef,
   nodeOf: (node: SourceNodeRef) => HirNode | null, admit: () => Stop | null,
-) => { readonly kind: "complete"; readonly value: ForOfStatement<CheckedPhase> | null }
+) => { readonly kind: "complete"; readonly value: ForInOrOfStatement<CheckedPhase> | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type HirUnaryOperator = "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete";

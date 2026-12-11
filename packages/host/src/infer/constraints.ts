@@ -1,7 +1,7 @@
 import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForInOrOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
@@ -686,7 +686,7 @@ function inCurrentExecution(body: HirBody, node: HirNode): boolean {
   if (body.root.kind !== "SourceFile" || node.parent !== body.root.id
     || node.kind === "ExpressionStatement" || node.kind === "ThrowStatement" || node.kind === "EmptyStatement"
     || node.kind === "VariableStatement" || node.kind === "Block" || node.kind === "IfStatement" || node.kind === "LabeledStatement"
-    || node.kind === "WhileStatement" || node.kind === "DoStatement" || node.kind === "ForStatement" || node.kind === "ForOfStatement"
+    || node.kind === "WhileStatement" || node.kind === "DoStatement" || node.kind === "ForStatement" || node.kind === "ForOfStatement" || node.kind === "ForInStatement"
     || node.kind === "SwitchStatement") return true;
   if (node.kind === "FunctionDeclaration" || node.kind === "ClassDeclaration" || node.kind === "InterfaceDeclaration"
     || node.kind === "TypeAliasDeclaration" || node.kind === "EnumDeclaration"
@@ -746,11 +746,11 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       yield node.statement;
       return;
     }
-    case "ForOfStatement": {
+    case "ForInStatement": case "ForOfStatement": {
       yield node.expression;
       const initializer = node.initializer;
       if (initializer.kind === "MissingDeclaration")
-        return notInferredYet(PORT, "a for-of without an actual binding", node.origin);
+        return notInferredYet(PORT, "an iteration without an actual binding", node.origin);
       if (initializer.kind !== "VariableDeclarationList") yield initializer;
       yield node.statement;
       return;
@@ -816,7 +816,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
     fact = target.kind === "unavailable" && target.reason === "checker-error" ? target : node.tsonic.views.read;
   }
   else if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit") fact = node.tsonic.value.views.read;
-  if (node.kind === "ForOfStatement") collectOriginalFact(deps, node.tsonic.iteration, diagnostics);
+  if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") collectOriginalFact(deps, node.tsonic.iteration, diagnostics);
   if (node.kind === "CallExpression" || node.kind === "NewExpression") {
     collectOriginalFact(deps, node.tsonic.views.read, diagnostics);
     if (node.kind === "CallExpression" && node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value")
@@ -1315,7 +1315,7 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined): Refusal | FormCutRequest | undefined {
   const quotation = layoutQuotation(node);
-  if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
+  if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") return iterationBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
   if (node.kind === "AwaitExpression") return sourceAwait(walk, node);
   if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) return closureConstraint(walk, node);
@@ -2128,7 +2128,7 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
     structural = checkedReferenceConstructionOf(walk.draft.body, node, contextual.value, {
       bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
       typeOf: type => readType(deps.types, type), admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
-    });
+    }, signature => readSignature(deps.types, signature));
     const cut = admitTypePublicationStep(deps.typeWork, 0);
     if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, node.origin, unit);
   }
@@ -2451,7 +2451,7 @@ function localBinding(deps: InferenceInputs, reference: LocalRef): {
 }
 
 function iterationBindingType(walk: Walk, local: LocalRef, declaration: VariableDeclaration<CheckedPhase>):
-  { readonly kind: "ready"; readonly loop: ForOfStatement<CheckedPhase>; readonly iteration: HirIteration;
+  { readonly kind: "ready"; readonly loop: ForInOrOfStatement<CheckedPhase>; readonly iteration: HirIteration;
     readonly element: TyId; readonly storage: TyId } | Refusal {
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
@@ -2463,19 +2463,19 @@ function iterationBindingType(walk: Walk, local: LocalRef, declaration: Variable
   const selection = proof.value.tsonic.iteration;
   const checked = declaration.tsonic.declaredType;
   if (selection.kind !== "available" || checked.kind !== "available")
-    return notInferredYet(PORT, "the actual selected element and checked storage of a for-of binding", declaration.origin);
+    return notInferredYet(PORT, "the actual selected element and checked storage of an iteration binding", declaration.origin);
   const element = selection.value.element;
   return { kind: "ready", loop: proof.value, iteration: selection.value, element, storage: checked.value ?? element };
 }
 
-function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal | undefined {
+function iterationBinding(walk: Walk, loop: ForInOrOfStatement<CheckedPhase>): Refusal | undefined {
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
   const stop = admitTypePublicationStep(deps.typeWork, 2);
   if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, loop.origin, unit);
   const initializer = loop.initializer;
   if (initializer.kind !== "VariableDeclarationList")
-    return notInferredYet(PORT, "a synchronous for-of without its bound local declaration", loop.origin);
+    return notInferredYet(PORT, "a synchronous iteration without its bound local declaration", loop.origin);
   const declaration = initializer.declarations.nodes[0];
   const phase = declaration?.tsonic;
   if (declaration !== undefined && phase !== undefined && !("declaration" in phase)) {
@@ -2495,14 +2495,14 @@ function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal |
     return undefined;
   }
   if (declaration === undefined || phase === undefined || !("declaration" in phase) || phase.declaration.kind !== "local")
-    return notInferredYet(PORT, "a synchronous for-of without its actual local storage", loop.origin);
+    return notInferredYet(PORT, "a synchronous iteration without its actual local storage", loop.origin);
   const local = phase.declaration.local;
   const { definition, local: row } = localBinding(deps, local);
   if (row.role !== "iteration" || local.body !== walk.draft.body.body)
-    return callerDefect(PORT, "a for-of binding must retain its own actual iteration local");
+    return callerDefect(PORT, "an iteration binding must retain its own actual local");
   const binding = iterationBindingType(walk, local, declaration);
   if (binding.kind === "refused") return binding;
-  if (binding.loop !== loop) return callerDefect(PORT, "a for-of binding must retain its own actual loop");
+  if (binding.loop !== loop) return callerDefect(PORT, "an iteration binding must retain its own actual loop");
   const readMechanism = admitTypePublicationStep(deps.typeWork);
   if (readMechanism !== null) return refuseTypeConstruction(deps.typeWork, readMechanism, loop.origin, { query: "constraintsOf", key: group.id });
   const mechanism = binding.iteration.mechanism;

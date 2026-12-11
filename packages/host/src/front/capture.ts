@@ -2303,7 +2303,7 @@ function indexedTupleBindingSource(scope: CaptureScope, declaration: Node): Type
     || original.declarations.nodes[0]?.id !== declarationId) return null;
   if (!admit(scope, "edges")) return null;
   const retained = scope.tables.iterations?.get(statement);
-  const selected = retained ?? readSynchronousIteration(scope, statement, loop.Expression);
+  const selected = retained ?? readLoopSelection(scope, statement, loop.Expression, "for-of");
   if (selected === null || !admit(scope, "edges", 3)) return null;
   const type = selected.sourceElementType;
   const mechanism = selected.mechanism;
@@ -8358,6 +8358,7 @@ function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): Overlo
 }
 
 type CheckedSynchronousIteration = Extract<ResolvedSourceIterationInfo, { readonly iterationKind: "for-of" }>;
+type CheckedPropertyKeyIteration = Extract<ResolvedSourceIterationInfo, { readonly iterationKind: "for-in" }>;
 type CheckedIterationAtom = Exclude<CheckedSynchronousIteration["mechanism"], { readonly kind: "union" }>;
 type CheckedIteratorExecution = Extract<CheckedIterationAtom, { readonly kind: "synchronous-iterator-protocol" }>["execution"];
 type CheckedSelectedIterator = Extract<CheckedIteratorExecution, { readonly kind: "selected" }>;
@@ -8801,7 +8802,10 @@ function captureIterationMechanism(scope: CaptureScope, occurrence: RawNodeRef, 
   return { kind: "union", alternatives };
 }
 
-function readSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node): CheckedSynchronousIteration | null {
+function readLoopSelection(scope: CaptureScope, statement: Node, rhs: Node, form: "for-of"): CheckedSynchronousIteration | null;
+function readLoopSelection(scope: CaptureScope, statement: Node, rhs: Node, form: "for-in"): CheckedPropertyKeyIteration | null;
+function readLoopSelection(scope: CaptureScope, statement: Node, rhs: Node, form: "for-of" | "for-in"):
+  CheckedSynchronousIteration | CheckedPropertyKeyIteration | null {
   const acquired = scope.checker.acquireResolvedIteration(statement, nativeCaptureAdmission(scope));
   if (acquired.kind === "refused") {
     if (acquired.stop !== scope.meter.refusal)
@@ -8810,7 +8814,8 @@ function readSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Nod
   }
   if (!admit(scope, "edges")) return null;
   const selected = acquired.kind === "complete" ? acquired.value : null;
-  if (selected !== null && (selected.iterationKind !== "for-of" || selected.subject.node !== statement || selected.subject.expression !== rhs))
+  if (selected !== null && (selected.iterationKind !== form || selected.subject.node !== statement
+    || selected.iterationKind === "for-of" && selected.subject.expression !== rhs))
     return throwInvariant(invariant("A selected iteration must retain its actual statement and operand."));
   return selected;
 }
@@ -8825,15 +8830,30 @@ function sameIterationStringLiteral(scope: CaptureScope, authored: Type, selecte
     && admit(scope, "edges", original.length + offered.length) && original === offered;
 }
 
-function unavailableSynchronousIteration(occurrence: RawNodeRef, operand: RawNodeRef): RawProtocolCapture {
-  return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
+function unavailableLoopSelection(occurrence: RawNodeRef, operand: RawNodeRef, form: "for-of" | "for-in"): RawProtocolCapture {
+  return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form,
     selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
+}
+
+function capturePropertyKeyIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
+  iterable: RawTypeId, checked: Type): RawProtocolCapture | null {
+  if (!admit(scope, "facts", 2)) return null;
+  const selected = readLoopSelection(scope, statement, rhs, "for-in");
+  if (scope.meter.refusal !== null) return null;
+  if (selected === null) return unavailableLoopSelection(occurrence, operand, "for-in");
+  if (!admit(scope, "edges", 3)) return null;
+  if (selected.sourceIterableType !== checked || selected.mechanism.kind !== "property-key-enumeration")
+    return unavailableLoopSelection(occurrence, operand, "for-in");
+  const element = captureIterationElement(scope, operand, selected.sourceElementType, null);
+  if (element === null || !admit(scope, "facts", 3)) return null;
+  return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-in",
+    selection: available({ iterable, element, mechanism: { kind: "property-key-enumeration" } }) }) };
 }
 
 function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
   iterable: RawTypeId, checked: Type, source: Node | null): RawProtocolCapture | null {
   if (!admit(scope, "facts", 2) || scope.tables.iterations !== null && !admit(scope, "edges")) return null;
-  const selected = scope.tables.iterations?.get(statement) ?? readSynchronousIteration(scope, statement, rhs);
+  const selected = scope.tables.iterations?.get(statement) ?? readLoopSelection(scope, statement, rhs, "for-of");
   if (scope.meter.refusal !== null) return null;
   if (selected === null)
     return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of", selection: notProvided() }) };
@@ -8843,7 +8863,7 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   const stringLaw = OpenedProgram.stringIteration(scope.program) === "utf16-code-points";
   const sameLiteral = !sameSourceType && stringLaw && sameIterationStringLiteral(scope, checked, selectedSource);
   if (scope.meter.refusal !== null) return null;
-  if (!sameSourceType && !sameLiteral) return unavailableSynchronousIteration(occurrence, operand);
+  if (!sameSourceType && !sameLiteral) return unavailableLoopSelection(occurrence, operand, "for-of");
   const selectedElement = selected.sourceElementType;
   if (!admit(scope, "edges")) return null;
   const route = selected.mechanism;
@@ -8861,7 +8881,7 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
       }
     }
   }
-  if (!sameSourceType && !nativeString) return unavailableSynchronousIteration(occurrence, operand);
+  if (!sameSourceType && !nativeString) return unavailableLoopSelection(occurrence, operand, "for-of");
   let nativeIndex = false;
   if (!nativeString && route.kind === "synchronous-iterator-protocol" && (sameRoute ?? route.sourceIterableType === checked)
     && OpenedProgram.arrayIteration(scope.program) === "indexed") {
@@ -9311,13 +9331,19 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (captured === null || protocols === null && !admit(scope, "facts")) break;
         (protocols ??= []).push(captured);
       }
-      if (parent !== undefined && parentId !== undefined && parentId !== null && ast.kindName(parent) === "KindForOfStatement") {
-        if (!admit(scope, "edges")) break;
-        const loop = ast.as.AsForInOrOfStatement(parent);
-        if (loop?.Expression === node && loop.AwaitModifier === undefined) {
-          const captured = captureSynchronousIteration(scope, parent, node, { module, node: parentId }, reference, read, answer.type, authoredRead);
-          if (captured === null || protocols === null && !admit(scope, "facts")) break;
-          (protocols ??= []).push(captured);
+      if (parent !== undefined && parentId !== undefined && parentId !== null) {
+        const parentKind = ast.kindName(parent);
+        if (parentKind === "KindForOfStatement" || parentKind === "KindForInStatement") {
+          if (!admit(scope, "edges")) break;
+          const loop = ast.as.AsForInOrOfStatement(parent);
+          if (loop?.Expression === node && loop.AwaitModifier === undefined) {
+            const occurrence = { module, node: parentId };
+            const captured = parentKind === "KindForInStatement"
+              ? capturePropertyKeyIteration(scope, parent, node, occurrence, reference, read, answer.type)
+              : captureSynchronousIteration(scope, parent, node, occurrence, reference, read, answer.type, authoredRead);
+            if (captured === null || protocols === null && !admit(scope, "facts")) break;
+            (protocols ??= []).push(captured);
+          }
         }
       }
       if (kind === "KindIdentifier" && symbolId !== null) {

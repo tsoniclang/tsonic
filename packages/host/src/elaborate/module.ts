@@ -396,6 +396,7 @@ export function isInlineModuleStatement(statement: Statement<CheckedPhase>): boo
   return statement.kind === "ExpressionStatement" || statement.kind === "ThrowStatement" || statement.kind === "EmptyStatement"
     || statement.kind === "VariableStatement" || statement.kind === "Block" || statement.kind === "IfStatement" || statement.kind === "LabeledStatement"
     || statement.kind === "WhileStatement" || statement.kind === "DoStatement" || statement.kind === "ForStatement" || statement.kind === "ForOfStatement"
+    || statement.kind === "ForInStatement"
     || statement.kind === "SwitchStatement";
 }
 

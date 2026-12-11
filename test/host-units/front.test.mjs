@@ -3374,6 +3374,54 @@ test("value yield capture keeps its own operand, including a genuinely absent op
   }), /own enclosing generator/u);
 });
 
+test("Front qualifies each property-key selection before establishing its iteration local", async () => {
+  const text = `
+    type Item = { z: string; a: string };
+    export function read(first: Item, second: Item): string {
+      for (const key in first) { return key; }
+      for (const key in second) { return key; }
+      return "";
+    }
+  `;
+  const opened = openedModule(text);
+  const run = await observedProtocolCapture(opened, "acquireResolvedIteration");
+  const captured = run((acquire, statement, admit) => acquire(statement, admit));
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const raw = captured.value;
+  const loops = raw.tree.statements.nodes[1].body.statements.nodes.slice(0, 2);
+  assert.equal(raw.protocols.length, loops.length);
+  for (const [index, loop] of loops.entries()) {
+    const protocol = raw.protocols[index].fact.value;
+    assert.equal(protocol.form, "for-in");
+    assert.equal(protocol.occurrence.node, loop.id);
+    assert.equal(protocol.operand.node, loop.expression.id);
+    const { iterable, element, mechanism } = protocol.selection.value;
+    assert.equal(iterable, raw.checkerViews.find(row => row.node.node === loop.expression.id).read.value);
+    assert.deepEqual(raw.types.types[element].form, { kind: "available", value: { kind: "scalar", scalar: "string" } });
+    assert.deepEqual(mechanism, { kind: "property-key-enumeration" });
+  }
+  let original;
+  assert.throws(() => run((acquire, statement, admit) => {
+    original ??= acquire(statement, admit);
+    return original;
+  }), /selected iteration must retain its actual statement and operand/u);
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(text);
+  const callable = checked.tree.statements.nodes[1];
+  const [first, second] = callable.body.statements.nodes;
+  const localOf = loop => {
+    assert.equal(loop.kind, "ForInStatement");
+    assert.equal(loop.tsonic.iteration.value.subject, loop.expression.id);
+    assert.deepEqual(loop.tsonic.iteration.value.mechanism, { kind: "property-key-enumeration" });
+    const binding = loop.initializer.declarations.nodes[0].tsonic.declaration;
+    assert.equal(binding.kind, "local");
+    const use = loop.statement.statements.nodes[0].expression.tsonic.resolution;
+    assert.deepEqual(use, { kind: "local", local: binding.local });
+    return binding.local.local;
+  };
+  assert.notEqual(localOf(first), localOf(second));
+});
+
 test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
   const opened = openedModule(`
     interface Item { done?: false; value: boolean; }
