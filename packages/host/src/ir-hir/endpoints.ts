@@ -119,7 +119,7 @@ export const checkedNamespaceCallDesignatorOf: CheckedNamespaceCallDesignatorOf 
     && callee.name.kind === "Identifier" && callee.tsonic.role === "value" ? callee : null;
 };
 
-export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit) => {
+export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit, storedName) => {
   let expression = root;
   for (;;) {
     if (!admit(1)) return null;
@@ -129,7 +129,9 @@ export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit
   switch (expression.kind) {
     case "Identifier": {
       const name = expression.tsonic;
-      return name.role === "value" && name.resolution.kind === "local" ? root.id : null;
+      if (name.role !== "value") return null;
+      const resolution = name.resolution;
+      return resolution.kind === "local" || storedName(resolution) ? root.id : null;
     }
     case "ArrowFunction": return "role" in expression.tsonic ? null : root.id;
     case "FunctionExpression": return root.id;

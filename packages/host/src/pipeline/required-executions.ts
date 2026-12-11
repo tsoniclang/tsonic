@@ -2,9 +2,10 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf, isCalleeWrapper } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedImmutableInitializerOf, checkedLocalFreeClosureTemplateOf,
+  isCalleeWrapper, resolveAdmittedModuleBinding } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -69,6 +70,38 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   return keep ?? { kind: "complete", value: { kind: "code", reached: {
     instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature, receiver: null,
   } } };
+}
+
+function staticCodeFormation(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  readyBodyOf: DispatchQueries["readyBodyOf"], declaration: ItemNodeRef, to: TyId):
+  DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
+  const original = checkedImmutableInitializerOf<DataflowStop>({ nodeOf: sources.nodeOf, parentOf: sources.parentOf,
+    bodyOf: body => sources.bodies.get(body) ?? null,
+    admit: (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)) }, declaration);
+  if (original.kind === "resource-stop") return original.stop;
+  const initializer = original.value?.body;
+  if (initializer === undefined) return { kind: "complete", value: null };
+  const paid = chargeWork(account, 5 + initializer.owner.length + initializer.body.length) ?? chargeResultEntries(account, 7);
+  if (paid !== null) return paid;
+  const scope = source.descriptions.get(initializer.owner)?.generics;
+  if (scope === undefined || scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0)
+    return { kind: "complete", value: null };
+  const ready = readyBodyOf({ body: initializer.body, bindings: { kind: "instantiated", bindings: {
+    classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [],
+  } } });
+  if (ready === null || ready.owner !== initializer.owner) return { kind: "complete", value: null };
+  let checked = initializer.root;
+  let typed = ready.root;
+  while (checked.kind === "ParenthesizedExpression" && typed.kind === "ParenthesizedExpression" && checked.id === typed.id) {
+    const wrapper = chargeWork(account, 2);
+    if (wrapper !== null) return wrapper;
+    checked = checked.expression;
+    typed = typed.expression;
+  }
+  if ((checked.kind !== "ArrowFunction" && checked.kind !== "FunctionExpression")
+    || (typed.kind !== "ArrowFunction" && typed.kind !== "FunctionExpression") || checked.id !== typed.id)
+    return { kind: "complete", value: null };
+  return codeFormation(source, sources, account, checked, typed, typed.tsonic.type, to, undefined);
 }
 
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
@@ -933,9 +966,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (operand.kind !== "Identifier" || other.kind !== "Identifier" || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
           return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
         const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
-        if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
-          || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
-          return fail("A reached native code call must read its actual local or by-value formal.");
         const invoke = (reached: ReachedCode): DataflowResult<BodyOperation> => {
           const decision = application.callee.decision;
           const signatures = chargeWork(account, 2);
@@ -951,6 +981,26 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if ("kind" in provided) return provided;
           return reachedDispatch(at, "code", reached.instance, provided.count, child, reached.receiver ?? undefined, null);
         };
+        if (local.kind === "static") {
+          const declaration = local.declaration;
+          const scope = chargeWork(account, 1 + declaration.owner.length);
+          if (scope !== null) return scope;
+          const binding = checkedLocal.kind !== "binding" ? checkedLocal
+            : resolveAdmittedModuleBinding<DataflowStop>(source, checkedLocal.occurrence, "value",
+              (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)));
+          if (binding.kind === "resource-stop") return binding.stop;
+          const selected = binding.kind === "complete" ? binding.value.target : { kind: "available", value: binding };
+          const definition = selected.kind === "available" && selected.value.kind === "declarations"
+            && selected.value.definitions.length === 1 ? selected.value.definitions[0] : undefined;
+          if (code !== null || definition !== declaration.owner)
+            return fail("A reached static callable retains its actual Checked value binding.");
+          const formation = staticCodeFormation(source, sources, account, dispatchQueries.readyBodyOf, declaration, operand.tsonic.type);
+          if (formation.kind !== "complete") return formation;
+          return formation.value === null ? { kind: "complete", value: null } : invoke(formation.value.reached);
+        }
+        if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
+          || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
+          return fail("A reached native code call must read its actual local or by-value formal.");
         if (code === null) {
           const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
             () => fail("A saved native code value requires its actual immutable local and initializer."), (owner, root, formed, view, initializer, declaration) => {

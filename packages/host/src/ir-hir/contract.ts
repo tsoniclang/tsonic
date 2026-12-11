@@ -5283,7 +5283,7 @@ export type ReadCallableTypeSignature = <Stop extends object>(
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type CheckedValueCallOperandOf = (root: Expression<CheckedPhase>,
-  admit: (work: number) => boolean) => NodeId | null;
+  admit: (work: number) => boolean, storedName: (resolution: HirResolution) => boolean) => NodeId | null;
 
 export type CheckedNamespaceCallDesignatorOf = (call: CallExpression<CheckedPhase>) => PropertyAccessExpression<CheckedPhase> | null;
 

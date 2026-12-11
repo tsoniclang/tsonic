@@ -35,7 +35,7 @@ import { formedInputs } from "./formed-fields.js";
 import { exposedLocals } from "./held-aliases.js";
 import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
-import { staticCallInventory, staticStringHasIncomingValue } from "./static-calls.js";
+import { staticCallInventory, staticHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
 import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
@@ -415,7 +415,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   let statics: StaticCells | null = null;
   let staticEntries: Map<number, StaticEntryContents> | null = null;
-  let hasStringStatics = false;
+  let hasTrackedStatics = false;
   if (staticPlaces !== null) {
     const source = requirePresent(preparedSource ?? undefined, { owner: "analyses/body", query: null, origin: tir.root.origin,
       message: "Selected static places require their actual source occurrences." });
@@ -432,15 +432,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("BodyAnalysis requires the actual selected non-scalar static content and retention producer.");
       if (kind === "primitive-optional" && statics.external.has(place.id))
         return bodyFrontier("An optional static read requires its actual incoming value contents.");
-      hasStringStatics ||= kind === "string";
+      hasTrackedStatics ||= kind === "tracked-value";
       let incoming = false;
-      if (kind === "string" && statics.external.has(place.id)) {
-        if (place.base.kind !== "static") return bodyFrontier("An incoming string cell retains its actual declaration.");
-        const selected = staticStringHasIncomingValue(deps, input, place.base.definition);
+      if (kind === "tracked-value" && statics.external.has(place.id)) {
+        if (place.base.kind !== "static") return bodyFrontier("An incoming static cell retains its actual declaration.");
+        const selected = staticHasIncomingValue(deps, input, place.base.definition);
         if (typeof selected !== "boolean") return selected;
         incoming = selected;
       }
-      const entry = kind === "absence" ? "absence" : incoming ? "string" : null;
+      const entry = kind === "absence" ? "absence" : incoming ? "tracked-value" : null;
       if (entry !== null) {
         const retain = chargeResultEntries(account, staticEntries === null ? 2 : 1);
         if (retain !== null) return retain;
@@ -649,7 +649,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             baseRecords + directStatics.length + additional + (hasAbsence || storage === "absence" ? 1 : 0));
           if (stop === null) {
             hasAbsence ||= storage === "absence";
-            hasStringStatics ||= storage === "string";
+            hasTrackedStatics ||= storage === "tracked-value";
           }
           return stop;
         },
@@ -687,7 +687,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   for (let position = 0; position < staticCount; position += 1) {
     const slot = localOrigins.length;
     const entry = staticEntries?.get(slot) ?? imported.value?.entries.get(slot);
-    if (entry !== "string" || !effectsReady) {
+    if (entry !== "tracked-value" || !effectsReady) {
       localOrigins.push(entry === "absence" ? absent : empty);
       continue;
     }
@@ -1231,7 +1231,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else group.set(source.producer, new Map([[receiver, bound]]));
     return bound;
   };
-  const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasStringStatics || createdUnwinds !== null
+  const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasTrackedStatics || createdUnwinds !== null
     || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null || appliesCallbacks;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
@@ -1240,7 +1240,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
-      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields || appliesCallbacks || suspensions !== null ? { storedValue } : {}),
+      ...(hasHeldCalls || hasTrackedStatics || appliesCompletionFields || appliesCallbacks || suspensions !== null ? { storedValue } : {}),
       ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };

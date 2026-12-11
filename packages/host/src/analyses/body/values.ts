@@ -407,9 +407,10 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
   return { kind: "complete", value: { slots, includesAbsence, includesString } };
 }
 
-export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "string" | null {
+export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "tracked-value" | null {
   const kind = classifyValue(deps, type);
-  return kind === "primitive" || kind === "primitive-optional" || kind === "absence" || kind === "string" ? kind : null;
+  if (kind === "string" || kind === "callable") return "tracked-value";
+  return kind === "primitive" || kind === "primitive-optional" || kind === "absence" ? kind : null;
 }
 
 export function joinOrigins(deps: BodyRoundDeps, values: ValueOrigins, left: OriginsId, right: OriginsId,

@@ -3949,6 +3949,40 @@ export function choose(flag:boolean):()=>boolean { const box=new Box(); if(flag)
   assert.deepEqual(fields.toSorted(), ["left", "right"]);
 });
 
+test("a callable returned through another module retains the qualified static cell contents", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisLimits } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const entry = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
+  const captured = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+import { retain } from "./producer.js";
+export function forward(): (value: string) => string { return retain(); }`,
+    "producer.ts": `const delegate = (value: string): string => value;
+export function retain(): (value: string) => string { return delegate; }` },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: [{ module: entry, name: "forward" }] });
+  const snapshot = { ...captured, nativeFacts: { ...captured.nativeFacts, nativeCallableCreation: "allocated-reference" } };
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ snapshot,
+    extensions: fixture.front.createCheckerExtensions([]), limits: analysisLimits() }));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  for (const name of ["retain", "forward"]) {
+    const selected = result.value.modules.flatMap(module => module.bodies)
+      .find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    const [summary] = bodySummaries(summaries, selected.instance);
+    const returned = summary.arena.origins[summary.result];
+    assert.equal(returned.kind, "complete");
+    assert.equal(returned.includesAbsence, false);
+    assert.equal(returned.producers.length, 1);
+    const content = summary.arena.producers[summary.arena.boundProducers[returned.producers[0]].producer];
+    assert.equal(content.kind, "cell-content");
+    assert.equal(content.phase, "entry");
+    const cell = summary.arena.cells[content.cell];
+    assert.equal(cell.role.kind, "static");
+    assert.match(cell.role.declaration.definition, /;src%002Fproducer\.ts\];delegate\]$/u);
+  }
+});
+
 test("string static writes bind the current cell without changing an earlier returned value", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const source = `let value:string = "initial";

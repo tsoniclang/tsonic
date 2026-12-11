@@ -7944,6 +7944,26 @@ function lexicalCalleeOf(scope: CaptureScope, application: SelectedCall["applica
   return selected === null ? null : { declaration: original, formal: selected };
 }
 
+function moduleCalleeOf(scope: CaptureScope, application: SelectedCall["application"]): RawNodeRef | null {
+  const { ast } = scope.checked;
+  const declaration = application.callee.selectedDeclaration;
+  if (application.kind !== "call" || application.receiver !== undefined || declaration === undefined
+    || ast.kindName(declaration) !== "KindVariableDeclaration") return null;
+  if (!admit(scope, "edges")) return null;
+  const list = ast.parent(declaration);
+  if (list === undefined || ast.kindName(list) !== "KindVariableDeclarationList" || !admit(scope, "edges")) return null;
+  const statement = ast.parent(list);
+  if (statement === undefined || ast.kindName(statement) !== "KindVariableStatement" || !admit(scope, "edges")) return null;
+  const root = ast.parent(statement);
+  if (root === undefined || ast.kindName(root) !== "KindSourceFile" || !admit(scope, "edges")) return null;
+  const file = ast.getSourceFile(root);
+  if (file === undefined || ast.isDeclarationFile(file)) return null;
+  const module = moduleOfFile(scope.program, file, ast);
+  if (module === undefined || OpenedProgram.file(scope.program, module)?.origin.kind !== "snapshot") return null;
+  if (!admit(scope, "facts")) return null;
+  return requiredCallReference(scope, declaration);
+}
+
 function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCall, index: number, type: Type): Node | null {
   if (!scope.shape.isTuple(type) || !admit(scope, "edges")) return null;
   const application = selected.application;
@@ -8291,8 +8311,10 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   }
   const lexicalCallee = lexicalCalleeOf(scope, application);
   if (scope.meter.refusal !== null) return null;
+  const moduleCallee = moduleCalleeOf(scope, application);
+  if (scope.meter.refusal !== null) return null;
   return { kind: "applicable", invocation, declarationOrder: available(declared.order),
-    candidates, declarationOrdinal, result, parameters: completed.parameters, lexicalCallee };
+    candidates, declarationOrdinal, result, parameters: completed.parameters, lexicalCallee, moduleCallee };
 }
 
 interface OverloadBody {

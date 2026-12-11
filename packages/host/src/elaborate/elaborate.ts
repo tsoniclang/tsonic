@@ -2093,7 +2093,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         visit(argument.kind === "SpreadElement" ? argument.expression : argument);
       }
     }
-    if (checkedNamespaceCallDesignatorOf(node) === null) visit(node.expression, enclosingLoop, enclosingBreak, node.id);
+    if (checkedNamespaceCallDesignatorOf(node) === null) {
+      const checked = node.tsonic.application;
+      const operand = checked.kind === "available" && checked.value.kind === "call" ? checked.value.valueOperand : null;
+      visit(node.expression, enclosingLoop, enclosingBreak, operand === null ? node.id : undefined);
+    }
   };
   const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | ElaborationResultDemand | void => {
     enclosingLoop = frame.loop;

@@ -1838,8 +1838,31 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     receiver = selected.value.receiver;
     if (selected.value.kind === "call") {
       let stopped: TypePublicationStop | null = null;
+      const storedName = (reference: Hir.HirResolution): boolean => {
+        const declaration = call.moduleCallee;
+        if (declaration === null) return false;
+        stopped = admitTypePublicationStep(lowering.typeWork);
+        if (stopped !== null) return false;
+        const actual = sourceOccurrence(lowering.deps, declaration);
+        const binding = reference.kind === "binding" ? resolveAdmittedModuleBinding(lowering.checkedBindings,
+          reference.occurrence, "value", (work, records) => admitTypePublicationStep(lowering.typeWork, work, records)) : null;
+        if (binding?.kind === "resource-stop") {
+          stopped = binding.stop;
+          return false;
+        }
+        const target = binding === null ? reference : binding.value.target.kind === "available" ? binding.value.target.value : null;
+        const definition = target?.kind === "declarations" && target.definitions.length === 1 ? target.definitions[0] : undefined;
+        if (actual?.kind !== "VariableDeclaration" || definition === undefined)
+          return throwInvariant(invariant("A module callable must retain its actual checked storage declaration."));
+        const storage = lowering.deps.definitionOf(declaration);
+        stopped = admitTypePublicationStep(lowering.typeWork, definition.length + storage.length);
+        if (stopped !== null) return false;
+        if (storage !== definition)
+          return throwInvariant(invariant("A module callable must retain its own checked storage binding."));
+        return true;
+      };
       const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
-        : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null);
+        : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null, storedName);
       if (stopped !== null) return stopped;
       application = { kind: "call", authoredOffers: selected.value.authoredOffers, valueOperand };
     } else application = { kind: selected.value.kind, selection: selected.value.selection };

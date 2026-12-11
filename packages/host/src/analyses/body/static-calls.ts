@@ -9,9 +9,9 @@ import { bodyFrontier } from "./places.js";
 import { staticValueKind } from "./values.js";
 
 export type StaticCalleeCells = (summary: Summary, source: number) => number | undefined;
-export type StaticEntryContents = "absence" | "string";
+export type StaticEntryContents = "absence" | "tracked-value";
 
-export function staticStringHasIncomingValue(deps: BodyRoundDeps, input: BodyRoundInput, definition: DefId): boolean | DataflowStop {
+export function staticHasIncomingValue(deps: BodyRoundDeps, input: BodyRoundInput, definition: DefId): boolean | DataflowStop {
   if (input.tir.root.kind !== "SourceFile") return true;
   const owner = input.tir.owner;
   const work = chargeWork(deps.account, owner.length + definition.length);
@@ -32,7 +32,7 @@ export interface StaticCallInventory {
 }
 
 export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, direct: readonly LogicalCellRow[], locationCaptureCount: number,
-  admit: (additional: number, storage: "primitive" | "absence" | "string") => DataflowStop | null,
+  admit: (additional: number, storage: "primitive" | StaticEntryContents) => DataflowStop | null,
   observe: (role: LogicalCell) => void): DataflowResult<StaticCallInventory> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 7);
@@ -84,11 +84,11 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
         const kind = staticValueKind(deps, type);
         const classified = accountFailure(account);
         if (classified !== null) return classified;
-        if (kind !== "primitive" && kind !== "absence" && kind !== "string")
+        if (kind !== "primitive" && kind !== "absence" && kind !== "tracked-value")
           return bodyFrontier("An applied static cell needs its actual incoming non-scalar value contents.");
-        const incoming = kind === "string" ? staticStringHasIncomingValue(deps, input, declaration.definition) : false;
+        const incoming = kind === "tracked-value" ? staticHasIncomingValue(deps, input, declaration.definition) : false;
         if (typeof incoming !== "boolean") return incoming;
-        const entry = kind === "absence" ? "absence" : incoming ? "string" : null;
+        const entry = kind === "absence" ? "absence" : incoming ? "tracked-value" : null;
         const allocation = admit(additional.length + 1, kind)
           ?? chargeResultEntries(account, entry === null ? 5 : 6);
         if (allocation !== null) return allocation;
