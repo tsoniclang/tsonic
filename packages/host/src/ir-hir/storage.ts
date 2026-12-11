@@ -952,7 +952,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         if (initialization === undefined) return null;
       }
       if (!admit(1, fields === null ? 5 : 4)) return null;
-      const row: CheckedField = { access, proof: { ...holding, ...(inheritedFrom === undefined ? null : { inheritedFrom }),
+      const row: CheckedField = { access, proof: { ...holding, container: container.kind === "TypeLiteral" ? "structural" : "nominal", ...(inheritedFrom === undefined ? null : { inheritedFrom }),
         occurrence: { body: body.body, node: access.id }, field: reached.declaration, parent,
         requiredReference: presence === null ? value?.type ?? null : null, presence,
         ...(initialization === undefined ? null : { initialization }) }, value };
@@ -1585,7 +1585,7 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, e
       }
       const value = fieldValue(field, read);
       return value === undefined || !admit(0, 1) ? null
-        : { ...holding, ...(inheritedFrom === undefined ? null : { inheritedFrom }), occurrence,
+        : { ...holding, container: container.kind === "TypeLiteral" ? "structural" : "nominal", ...(inheritedFrom === undefined ? null : { inheritedFrom }), occurrence,
           field: definition, parent, requiredReference: value?.presence === null ? value.type : null, presence: value?.presence ?? null };
     });
   };

@@ -432,6 +432,7 @@ export type SourceObjectHolding = {
 );
 
 export type SourceObjectField = SourceObjectHolding & {
+  readonly container: "structural" | "nominal";
   readonly occurrence: NodeRef;
   readonly field: DefId;
   readonly inheritedFrom?: DefId;

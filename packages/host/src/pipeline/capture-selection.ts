@@ -242,6 +242,7 @@ export function selectionCapture(account: DataflowAccount) {
           carrier: yield* scalar(() => row.carrier), result: yield* scalar(() => row.result),
         }; }); }),
         arrayIteration: yield* scalar(() => input.arrayIteration),
+        declaredStructuralMember: yield* scalar(() => input.declaredStructuralMember),
         stringIteration: yield* scalar(() => input.stringIteration),
         nativeIntegerWidths: yield* list(() => input.nativeIntegerWidths, function* (row) { return yield* record(function* () {
           const carrier = yield* scalar(() => row.carrier);

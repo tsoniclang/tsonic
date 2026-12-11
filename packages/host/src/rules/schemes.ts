@@ -872,7 +872,8 @@ function finishStoredMember(deps: RulesDeps, inventory: MemberInventoryEntry, st
   const decision: MemberDecision = { key: inventory.key, origins: inventory.origins,
     selectedDeclarations: [definition], primary: definition, bindings: storage.bindings,
     read, write, getter: null, setter: null,
-    location: staticField === null ? { kind: "data", receiver: "nativeField" in storage ? storage.holding : "by-reference", check: { kind: "none" } }
+    location: "field" in storage && storage.field.container === "structural" && deps.selectedNativeFacts.declaredStructuralMember === "property" ? { kind: "structural-property" }
+      : staticField === null ? { kind: "data", receiver: "nativeField" in storage ? storage.holding : "by-reference", check: { kind: "none" } }
       : { kind: "static", field: staticField.field, qualifier: staticField.qualifier } };
   return finishMemberDecision(deps, decision, access, selected, destination, "field" in storage ? storage.field.presence : null);
 }

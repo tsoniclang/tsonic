@@ -4,12 +4,11 @@ import type { NodeHeader } from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument, MirCallee } from "../ir-mir/contract.js";
 import type { MemberSelection, TypedPhase } from "../ir-tir/contract.js";
-import { unwindToHandler } from "./bindings.js";
+import { emitMemberCall } from "./bindings.js";
 import { enterShortCircuit } from "./control.js";
 import type { AccessorWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, failure, siteOf, workNode } from "./model.js";
-import { classQualifierEffects, held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
-import { enterBlock, newBlock, terminate } from "./state.js";
+import { classQualifierEffects, held, holdReceiver, popOperand, pushOperand, temporary } from "./operands.js";
 
 function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection,
   role: "getter" | "setter", receiver: PlaceId | null, arguments_: readonly MirCallArgument[], destination: PlaceId | null,
@@ -23,24 +22,6 @@ function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSele
     : application !== null && endpoint !== null ? { kind: "accessor", role, endpoint, application } : null;
   if (callee === null) return callerDefect("an accessor requires its actual selected invocation arm", node.origin);
   return emitMemberCall(lowering, node, callee, receiver, arguments_, destination, continuation);
-}
-
-export function readStructuralProperty(lowering: Lowering, node: NodeHeader, name: string, receiver: PlaceId, destination: PlaceId): boolean {
-  return emitMemberCall(lowering, node, { kind: "structural-property", role: "getter", name }, receiver, [], destination, node);
-}
-
-function emitMemberCall(lowering: Lowering, node: NodeHeader, callee: MirCallee, receiver: PlaceId | null,
-  arguments_: readonly MirCallArgument[], destination: PlaceId | null, continuation: NodeHeader): boolean {
-  if (!saveBeforeControl(lowering, true, true)) return false;
-  const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
-  if (next === null) return false;
-  const unwind = unwindToHandler(lowering, node);
-  if (unwind === null) return false;
-  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
-    callee, receiver: receiver === null ? null : { kind: "place", place: receiver },
-    arguments: arguments_, destination, next, unwind, step: null });
-  enterBlock(lowering.state, next);
-  return true;
 }
 
 export function enterAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection, write: AccessorWrite | null): boolean {

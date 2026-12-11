@@ -301,6 +301,16 @@ export async function nativeFactsCases(suite, product) {
     }
   });
 
+  await suite.test("declared structural member storage distinguishes addressable fields from native properties", () => {
+    const original = nativeFactsFixture();
+    const { declaredStructuralMember, ...missing } = original;
+    assert.equal(declaredStructuralMember, "field");
+    assert.deepEqual(product.verifyNativeFacts(original), []);
+    assert.deepEqual(product.verifyNativeFacts({ ...original, declaredStructuralMember: "property" }), []);
+    for (const malformed of [missing, { ...original, declaredStructuralMember: "dynamic" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "declaredStructuralMember", null)]);
+  });
+
   await suite.test("array iteration policy is a required closed selection", () => {
     const original = nativeFactsFixture();
     const { arrayIteration, ...missing } = original;

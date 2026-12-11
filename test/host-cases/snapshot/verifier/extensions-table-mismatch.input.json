@@ -95,6 +95,7 @@
     },
     "nativeFacts": {
       "arrayIteration": "checked",
+      "declaredStructuralMember": "field",
       "stringIteration": "checked",
       "carrierHolding": [],
       "nativeIntegerWidths": [],

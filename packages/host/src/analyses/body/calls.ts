@@ -274,13 +274,13 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
     if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression"
-      && !(node?.kind === "SpreadAssignment" && callee.role === "getter"))
+      && !((node?.kind === "SpreadAssignment" || node?.kind === "BindingElement" && node.tsonic.role === "field-binding") && callee.role === "getter"))
       || operation.receiver === null || operation.step !== null || operation.arguments.length !== (callee.role === "getter" ? 0 : 1))
       return frontier(operation, "A structural property invocation needs its original receiver and property operands.");
     const result = operation.destination === null ? null : body.places[operation.destination]?.storage;
     if (result === undefined || callee.role === "setter" && result !== null)
       return frontier(operation, "A property result requires the actual getter destination storage.");
-    return { kind: "complete", value: { kind: "property-call", operand: operation.receiver, receiverNode: node.expression.id,
+    return { kind: "complete", value: { kind: "property-call", operand: operation.receiver, receiverNode: node.kind === "BindingElement" ? node.id : node.expression.id,
       result } };
   }
   const receiverRole = mirDispatchRoleOf(callee);

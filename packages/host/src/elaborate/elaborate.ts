@@ -1892,7 +1892,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const fit = flows[position];
       const solved = members[position];
       const member = solved?.member;
-      if (member === undefined || solved?.refinement !== null || member.read === null || member.location.kind !== "data"
+      if (member === undefined || solved?.refinement !== null || member.read === null || member.location.kind !== "data" && member.location.kind !== "structural-property"
         || member.getter !== null || member.setter !== null || fit?.role !== "initialization" || fit.embedding.kind !== "identity"
         || fit.destination !== fit.source || target.kind === "local" && (target.local.body !== body.body || storageOf[target.local.local] !== fit.destination))
         return notElaboratedYet("a data-field binding without its actual selected identity fit", element.origin);

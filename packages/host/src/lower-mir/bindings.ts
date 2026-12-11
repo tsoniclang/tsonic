@@ -1,7 +1,7 @@
 import { requirePresent } from "../diag/index.js";
 import type { BlockId, BodyId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
 import type { BindingPattern, Block, CaseBlock, NodeHeader, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import type { MirCleanupTransfer, MirClosureCapture, MirUnwind } from "../ir-mir/contract.js";
+import type { MirCallee, MirCallArgument, MirCleanupTransfer, MirClosureCapture, MirUnwind } from "../ir-mir/contract.js";
 import type { TirNode, TypedBinding, TypedPhase } from "../ir-tir/contract.js";
 import { layoutBindingOf } from "../ir-tir/index.js";
 import type { TypeTerm } from "../ir-types/contract.js";
@@ -348,6 +348,24 @@ function bindingDestination(lowering: Lowering, element: NodeHeader, binding: Ty
   return place !== null && saveBeforeStore(lowering, place, local) ? place : null;
 }
 
+export function emitMemberCall(lowering: Lowering, node: NodeHeader, callee: MirCallee, receiver: PlaceId | null,
+  arguments_: readonly MirCallArgument[], destination: PlaceId | null, continuation: NodeHeader): boolean {
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
+  if (next === null) return false;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
+    callee, receiver: receiver === null ? null : { kind: "place", place: receiver },
+    arguments: arguments_, destination, next, unwind, step: null });
+  enterBlock(lowering.state, next);
+  return true;
+}
+
+export function readStructuralProperty(lowering: Lowering, node: NodeHeader, name: string, receiver: PlaceId, destination: PlaceId): boolean {
+  return emitMemberCall(lowering, node, { kind: "structural-property", role: "getter", name }, receiver, [], destination, node);
+}
+
 function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPhase>, holder: PlaceId): boolean {
   const { state } = lowering;
   for (const element of pattern.elements.nodes) {
@@ -357,22 +375,27 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const site = siteOf(lowering.body, element);
     const read = binding.field.decision.read;
     const location = binding.field.decision.location;
-    if (read === null || location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none")
-      return callerDefect("a field binding must read its selected stable reference-held member", element.origin);
-    const field = newFieldPlace(state, holder, binding.field, read, site, lowering.nativeFieldOf);
+    if (read === null || location.kind !== "structural-property" && (location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none"))
+      return callerDefect("an object binding must read its selected property or stable reference-held field", element.origin);
+    const field = location.kind === "data" ? newFieldPlace(state, holder, binding.field, read, site, lowering.nativeFieldOf) : null;
+    if (location.kind === "data" && field === null) return false;
     const destination = bindingDestination(lowering, element, binding);
-    if (field === null || destination === null) return false;
+    if (destination === null) return false;
+    const load = (target: PlaceId): boolean => {
+      if (field !== null) return emitStatement(state, { ...site, kind: "assign", place: target, value: { kind: "use", operand: { kind: "place", place: field } }, step: null });
+      const key = binding.field.decision.key;
+      return key.kind === "text" ? readStructuralProperty(lowering, element, key.value, holder, target)
+        : notLoweredYet("a structural property binding without a selected native name", element.origin);
+    };
     if (binding.present === null) {
       if (binding.storage !== read) return callerDefect("a direct binding reads its actual destination type", element.origin);
-      if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: { kind: "use", operand: { kind: "place", place: field } }, step: null }))
-        return false;
+      if (!load(destination)) return false;
       continue;
     }
     if (binding.initializer === null || binding.present !== binding.storage)
       return callerDefect("a conditional binding requires its independently placed initializer and present type", element.origin);
     const snapshot = temporary(lowering, read, site);
-    if (snapshot === null || !emitStatement(state, { ...site, kind: "assign", place: snapshot,
-      value: { kind: "use", operand: { kind: "place", place: field } }, step: null })) return false;
+    if (snapshot === null || !load(snapshot)) return false;
     const absent = newBlock(state, site);
     if (absent === null) return false;
     const present = newBlock(state, site);
