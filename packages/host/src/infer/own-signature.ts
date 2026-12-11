@@ -46,6 +46,21 @@ export function authoredInitializerOf(body: HirBody, owner: HirNode | null):
     && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body ? owner : null;
 }
 
+export function checkedInferredDefaultFormal(body: HirBody, index: number, definition: DefId, initializer: HirBody["body"],
+  declaration: Extract<HirNode, { readonly kind: "Parameter" }>, port: string): HirBody["locals"][number] {
+  const formal = body.params[index];
+  if (formal?.role !== "default" || formal.passing !== "by-value" || formal.declaration !== definition || formal.initializer !== initializer)
+    return callerDefect(port, "an inferred default must retain its own formal and initializer");
+  const local = body.locals[formal.local];
+  const component = local?.declaration;
+  if (local === undefined || !Object.is(local.id, formal.local) || local.role !== "parameter" || component?.kind !== "item"
+    || component.value.owner !== definition || component.value.node !== declaration.id
+    || declaration.tsonic.initializer !== initializer || declaration.tsonic.declaration.kind !== "local"
+    || declaration.tsonic.declaration.local.body !== body.body || !Object.is(declaration.tsonic.declaration.local.local, local.id))
+    return callerDefect(port, "an inferred default must retain its original checked parameter slot");
+  return local;
+}
+
 export function ownSignatureRequest(body: HirBody, owner: HirNode | null, port: string,
   ownDefinitions: ReadonlySet<DefId>): DeclaredSignatureRequest | null {
   if (owner === null || owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;

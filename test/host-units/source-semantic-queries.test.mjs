@@ -4523,6 +4523,40 @@ test("a constructor retains only the actual authored default for the omitted for
   }
 });
 
+test("supplied values use the placed type and checked declaration of an unwritten default formal", () => {
+  const program = ready(`
+    function choose(flag = false, label = "default"): string { return flag ? label : "disabled"; }
+    export function read(): string { return choose(true, "chosen"); }
+  `);
+  const [choose, read] = program.checked.tree.statements.nodes;
+  const caller = read.tsonic.body;
+  const group = program.inputs.groups.find(row => row.bodies.includes(caller));
+  const answer = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(answer.kind, "completed", answer.diagnostics[0]?.message);
+  assert.deepEqual(answer.diagnostics, []);
+  const { constraints, solution } = answer.value;
+  const system = constraints.constraints.find(row => row.body === caller);
+  const call = system.constraints.find(row => row.kind === "call");
+  const chosen = solution.constraints.find(row => row.decision.kind === "call").decision.application;
+  const signature = fixture.types.readSignature(program.interner, chosen.completion.signature);
+  assert.equal(signature.declaration, choose.tsonic.definition);
+  assert.deepEqual(signature.parameters.map(formal => fixture.types.readType(program.interner, formal.type)),
+    [{ kind: "primitive", primitive: "bool" }, { kind: "string" }]);
+  for (const [index, parameter] of choose.parameters.nodes.entries()) {
+    const formal = signature.parameters[index];
+    assert.equal(parameter.type, null);
+    assert.notEqual(formal.initializer, null);
+    assert.equal(formal.initializer, parameter.tsonic.initializer);
+    assert.equal(call.application.arguments[index].flowTarget, formal.type);
+    const argument = call.application.arguments[index];
+    const flow = system.constraints.find(row => row.kind === "flow" && row.role === "argument"
+      && row.occurrence.node === argument.occurrence.node);
+    assert.equal(flow.to, formal.type);
+    assert.ok(system.evidence.some(({ value }) => value.type === formal.type && value.component.kind === "item"
+      && value.component.value.owner === formal.declaration && value.component.value.node === parameter.id));
+  }
+});
+
 test("constraint discovery refuses with each original cause of the actual group before requesting semantic work", () => {
   const program = ready("function read(): boolean { missingLeft; function inside(): boolean { return missingInner; } return missingRight; } "
     + "function separate(): boolean { return missingElsewhere; }");

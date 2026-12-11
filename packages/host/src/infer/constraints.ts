@@ -13,7 +13,7 @@ import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "..
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
-import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
+import { authoredInitializerOf, bindingDefaultOf, checkedInferredDefaultFormal, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer, immutableStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
@@ -1911,11 +1911,24 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         continue;
       }
       const declaration = walk.generation.deps.itemOf(formal.declaration);
-      if (declaration.kind !== "Parameter" || declaration.type === null || declaration.type.tsonic.type.kind !== "available"
-        || declaration.type.tsonic.type.value !== declared.type)
+      if (declaration.kind !== "Parameter") return notInferredYet(PORT, "the actual selected argument's formal type component", source.origin);
+      const annotation = declaration.type;
+      if (annotation === null && formal.kind === "default" && formal.initializer !== null && endpoints.api.body !== null) {
+        const apiBody = endpoints.api.body;
+        const paid = admitTypePublicationStep(deps.typeWork, 5 + apiBody.length, 2);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, { query: "constraintsOf", key: group.id });
+        const body = deps.hirBody(apiBody);
+        if (body.body !== apiBody || body.owner !== endpoints.api.declaration)
+          return callerDefect(PORT, "an inferred formal component belongs to its selected executable owner");
+        const local = checkedInferredDefaultFormal(body, index, formal.declaration, formal.initializer, declaration, PORT);
+        argument.flowTarget = formal.type;
+        flow(walk, source, argument.type, formal.type, "argument", local.declaration);
+        continue;
+      }
+      if (annotation === null || annotation.tsonic.type.kind !== "available" || annotation.tsonic.type.value !== declared.type)
         return notInferredYet(PORT, "the actual selected argument's formal type component", source.origin);
       argument.flowTarget = formal.type;
-      flow(walk, source, argument.type, formal.type, "argument", annotationComponent(formal.declaration, declaration.type));
+      flow(walk, source, argument.type, formal.type, "argument", annotationComponent(formal.declaration, annotation));
     }
     walk.typeOf.set(node.id, result);
   } else if (node.kind === "ReturnStatement") {

@@ -15,7 +15,7 @@ import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifi
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
-import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
+import { bindingDefaultOf, checkedInferredDefaultFormal, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
@@ -432,6 +432,8 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
     .sort((left, right) => compareContributionKeys(left.bound.contribution, right.bound.contribution));
   const rule = deps.rules.variables[variable.kind];
   const fallback = frame.defaults?.get(variable.id) ?? null;
+  const producers = own.filter(filed => filed.bound.kind === "producer").map(filed => filed.bound);
+  const category = producers[0]?.value.category;
   let inferredTypeBound: Parameters<typeof rule.finalize>[0]["inferredTypeBound"] = null;
   if (fallback?.rule === "signature-producers") {
     const body = deps.hirBody(variable.occurrence.body);
@@ -451,8 +453,27 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
     const bound = declaration.tsonic.inferredTypeBound;
     inferredTypeBound = bound.kind === "unavailable" ? bound
       : { kind: "available", value: typeof bound.value === "number" ? bound.value : bound.value.type };
+  } else if (variable.kind === "signature" && variable.signature.part.kind === "parameter-initializer"
+    && category?.kind === "known" && (category.category === "boolean" || category.category === "string")) {
+    const reference = variable.occurrence.body;
+    if (!take(frame, 2 + reference.length)) return exhausted(frame);
+    const initializer = deps.hirBody(reference);
+    if (initializer.body !== reference || initializer.root.id !== variable.occurrence.node)
+      return callerDefect(PORT, "an inferred default must retain its actual initializer occurrence");
+    const owner = initializer.owner;
+    if (!take(frame, 3 + owner.length)) return exhausted(frame);
+    const declaration = deps.itemOf(owner);
+    if (declaration.kind !== "Parameter" || declaration.type !== null || declaration.initializer !== initializer.root
+      || declaration.tsonic.declaration.kind !== "local")
+      return callerDefect(PORT, "an inferred default must retain its original unannotated parameter declaration");
+    const callable = declaration.tsonic.declaration.local.body;
+    if (!take(frame, 5 + callable.length)) return exhausted(frame);
+    const body = deps.hirBody(callable);
+    if (body.body !== callable || body.owner !== variable.signature.definition)
+      return callerDefect(PORT, "an inferred default must retain its actual declaring callable");
+    inferredTypeBound = checkedInferredDefaultFormal(body, variable.signature.part.index, owner, reference, declaration, PORT).checkerSlot;
   }
-  const finalized = rule.finalize({ variable, producers: own.filter(filed => filed.bound.kind === "producer").map(filed => filed.bound),
+  const finalized = rule.finalize({ variable, producers,
     demands: own.filter(filed => filed.bound.kind === "demand").map(filed => filed.bound), inferredTypeBound,
     default: fallback, declaredConstraint: null, declaredDefault: null });
   if (finalized.kind === "refused") return refused(...finalized.diagnostics);
