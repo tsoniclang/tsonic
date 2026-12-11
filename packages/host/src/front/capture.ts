@@ -5190,8 +5190,19 @@ function backingEndpoints(edge: ResolvedCheckerBackingConstraint): readonly [Res
   }
 }
 
-function directBackingRows(scope: CaptureScope): ReadonlyMap<number, readonly ResolvedCheckerBackingConstraint[] | null> | null {
-  const joined = new Map<number, ResolvedCheckerBackingConstraint[] | null>();
+type DirectWriteFit = Extract<ResolvedCheckerBackingConstraint, { readonly kind: "write-fit" }>;
+
+function belongsToDirectBackingRow(scope: CaptureScope, edge: ResolvedCheckerBackingConstraint, reference: CheckerDiagnosticRef): boolean {
+  const member = scope.diagnosticRoots.get(edge.diagnostic.diagnostic);
+  return edge.application === undefined && member?.module === reference.module && member.index === reference.index && scope.ownNodes.has(edge.site)
+    && (edge.kind !== "operator" || scope.ownNodes.has(edge.operation)) && (edge.kind !== "index" || scope.ownNodes.has(edge.access))
+    && backingEndpoints(edge).every(endpoint => endpoint.application === undefined && endpoint.path.length === 0
+      && endpoint.type === endpoint.root.type && scope.ownNodes.has(endpoint.root.node)
+      && (endpoint.root.kind === "value" || endpoint.root.kind === "annotation" || endpoint.root.kind === "declaration"));
+}
+
+function directBackingRows(scope: CaptureScope): ReadonlyMap<number, readonly ResolvedCheckerBackingConstraint[] | DirectWriteFit | null> | null {
+  const joined = new Map<number, ResolvedCheckerBackingConstraint[] | DirectWriteFit | null>();
   if (scope.diagnosticRoots.size === 0) return joined;
   if (!admit(scope, "facts")) return null;
   const edges = scope.checker.getBackingConstraints();
@@ -5213,6 +5224,14 @@ function directBackingRows(scope: CaptureScope): ReadonlyMap<number, readonly Re
     const matches = byRoot.get(original);
     const first = matches?.values().next().value;
     const receipt = first?.diagnostic.rootCoverage;
+    if (receipt?.kind === "unavailable" && matches?.size === 1 && first?.kind === "write-fit") {
+      if (!admit(scope, "edges", 4)) return null;
+      const diagnostic = first.diagnostic;
+      joined.set(reference.index, !joined.has(reference.index) && receipt.root === original && diagnostic.root === original
+        && diagnostic.diagnostic === original && diagnostic.candidate === undefined
+        && belongsToDirectBackingRow(scope, first, reference) ? first : null);
+      continue;
+    }
     if (matches === undefined || receipt?.kind !== "complete" || receipt.root !== original
       || receipt.purpose.kind !== "other" || receipt.obligations.length !== matches.size) {
       joined.set(reference.index, null);
@@ -5224,20 +5243,17 @@ function directBackingRows(scope: CaptureScope): ReadonlyMap<number, readonly Re
       const obligation = receipt.obligations[ordinal];
       const edge = obligation === undefined ? undefined : matches.get(obligation.diagnostic);
       if (edge === undefined || edge === null || obligation?.kind !== "backing" || obligation.application !== undefined) break;
-      const member = scope.diagnosticRoots.get(edge.diagnostic.diagnostic);
-      if (edge.application !== undefined || member?.module !== reference.module || member.index !== reference.index || !scope.ownNodes.has(edge.site)
-        || edge.kind === "operator" && !scope.ownNodes.has(edge.operation)
-        || edge.kind === "index" && !scope.ownNodes.has(edge.access)
-        || backingEndpoints(edge).some(endpoint => endpoint.application !== undefined || endpoint.path.length !== 0
-          || endpoint.type !== endpoint.root.type || !scope.ownNodes.has(endpoint.root.node)
-          || endpoint.root.kind !== "value" && endpoint.root.kind !== "annotation" && endpoint.root.kind !== "declaration")) break;
+      if (!belongsToDirectBackingRow(scope, edge, reference)) break;
       verified.push(edge);
       matches.delete(obligation.diagnostic);
     }
     if (matches.size !== 0) { joined.set(reference.index, null); continue; }
     const previous = joined.get(reference.index);
     if (previous === undefined) joined.set(reference.index, verified);
-    else if (previous !== null) for (const edge of verified) previous.push(edge);
+    else if (previous !== null) {
+      if ("kind" in previous) joined.set(reference.index, null);
+      else for (const edge of verified) previous.push(edge);
+    }
   }
   return joined;
 }
@@ -5289,6 +5305,14 @@ function captureDiagnosticCoverage(scope: CaptureScope, diagnostics: readonly Di
     const root = { module: scope.module, index };
     const group = groups.get(index);
     if (group === undefined || group === null) { rows.push({ kind: "unavailable", root }); continue; }
+    if ("kind" in group) {
+      const writeSite = checkedWriteSite(scope, group, group.source, group.destination);
+      if (scope.meter.refusal !== null) return null;
+      if (writeSite === null) { rows.push({ kind: "unavailable", root }); continue; }
+      if (!admit(scope, "facts")) return null;
+      rows.push({ kind: "unavailable", root, purpose: checkedWritePurpose(scope, writeSite) });
+      continue;
+    }
     const obligations: RawConstraint[] = [];
     let writeSite: Node | null | undefined;
     let complete = true;
@@ -5315,15 +5339,19 @@ function captureDiagnosticCoverage(scope: CaptureScope, diagnostics: readonly Di
     let purpose: RawWriteSite | undefined;
     if (writeSite != null) {
       if (!complete && !admit(scope, "facts")) return null;
-      const node = scope.ownNodes.get(writeSite);
-      if (node === undefined) return throwInvariant(invariant("A rejected write must belong to its checked module."));
-      purpose = scope.checked.ast.kindName(writeSite) === "KindReturnStatement" ? { kind: "return", statement: node }
-        : { kind: "initializer", expression: node };
+      purpose = checkedWritePurpose(scope, writeSite);
     }
     if (complete) rows.push({ kind: "complete", root, obligations, purpose: purpose ?? { kind: "other" } });
     else rows.push(purpose === undefined ? { kind: "unavailable", root } : { kind: "unavailable", root, purpose });
   }
   return rows;
+}
+
+function checkedWritePurpose(scope: CaptureScope, writeSite: Node): RawWriteSite {
+  const node = scope.ownNodes.get(writeSite);
+  if (node === undefined) return throwInvariant(invariant("A rejected write must belong to its checked module."));
+  return scope.checked.ast.kindName(writeSite) === "KindReturnStatement" ? { kind: "return", statement: node }
+    : { kind: "initializer", expression: node };
 }
 
 function checkedWriteSite(scope: CaptureScope, edge: ResolvedCheckerBackingConstraint,

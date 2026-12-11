@@ -412,6 +412,42 @@ test("backing capture pays the SDK read and the complete evidence before publish
   assert.deepEqual(unrelated.value.diagnosticCoverage, [{ kind: "unavailable", root: { module: raw.module, index: 0 } }]);
 });
 
+test("an original direct write with unavailable coverage retains its purpose but no backing obligation", async () => {
+  const { fixture, opened, raw } = await captured("export function rejected(flag: boolean): number[] { return [flag]; }");
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const original = OpenedProgram.checked(opened.program);
+  const files = OpenedProgram.modules(opened.program).modules.map(entry =>
+    OpenedProgram.file(opened.program, entry.kind === "snapshot" ? entry.module : entry.document.module));
+  const statement = raw.tree.statements.nodes[0].body.statements.nodes[0];
+  const root = { module: raw.module, index: 0 };
+  assert.equal(raw.diagnosticCoverage[0].kind, "complete");
+  const capture = mode => {
+    const checked = { ...original, getSourceFileQueries(file) {
+      const queries = original.getSourceFileQueries(file);
+      return { ...queries, checker: { ...queries.checker, getBackingConstraints() {
+        const [edge] = queries.checker.getBackingConstraints();
+        assert.equal(edge.kind, "write-fit");
+        const diagnostic = edge.diagnostic;
+        assert.equal(diagnostic.root === diagnostic.diagnostic, true);
+        const unavailable = { ...edge, site: mode === "crossed-site" ? edge.destination.root.node : edge.site,
+          diagnostic: { ...diagnostic, rootCoverage: { kind: "unavailable", root: diagnostic.root } } };
+        return mode === "duplicate" ? [unavailable, unavailable] : [unavailable];
+      } } };
+    } };
+    const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program),
+      OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
+    return captureSingleModule(fixture.front, opened.deps, program, raw.module);
+  };
+  for (const mode of ["direct", "crossed-site", "duplicate"]) {
+    const outcome = capture(mode);
+    assert.equal(outcome.kind, "ok");
+    assert.deepEqual(outcome.value.checkerDiagnostics, raw.checkerDiagnostics);
+    assert.deepEqual(outcome.value.diagnosticCoverage, mode === "direct"
+      ? [{ kind: "unavailable", root, purpose: { kind: "return", statement: statement.id } }]
+      : [{ kind: "unavailable", root }]);
+  }
+});
+
 test("a rejected return retains its exact diagnostic without poisoning another read of the same value", async () => {
   const { raw, lower } = await captured(`export function rejected(input: string, flag: boolean): boolean {
     const other: boolean = input;

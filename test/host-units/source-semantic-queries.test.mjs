@@ -3101,7 +3101,7 @@ test("real bodyless call, method, construct and index formals retain definitions
     for (const set of answer.value.constraints.constraints) records.set(set.body, { constraints: set, solution: answer.value.solution });
   }
   const bodies = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
@@ -3147,7 +3147,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     assert.equal(answer.diagnostics.length, 0);
     for (const set of answer.value.constraints.constraints) records.set(set.body, { constraints: set, solution: answer.value.solution });
   }
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
@@ -4809,7 +4809,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
     assert.equal(application.completion.signature, captured.appliedSignature.value);
     assert.equal(application.result, explicit);
   }
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
@@ -4888,7 +4888,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     for (const set of answer.value.constraints.constraints) records.set(set.body, { ...answer.value, constraints: set });
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
@@ -4985,7 +4985,7 @@ test("actual plain local assignment retains the RHS embedding and writable targe
   const flow = constraints.constraints.find(candidate => candidate.kind === "flow" && candidate.role === "assignment");
   assert.equal(flow.occurrence.node, checked.right.id);
   assert.equal(constraints.constraints.some(candidate => candidate.kind === "op" && candidate.occurrence.node === checked.id), false);
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
@@ -5073,7 +5073,7 @@ test("throwing an actual string formal retains the value channel without a retur
   const constraints = completed.value.constraints.constraints.find(candidate => candidate.body === body.body);
   assert.deepEqual(constraints.variables, []);
   assert.deepEqual(constraints.constraints, []);
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
@@ -5154,7 +5154,7 @@ for (const [authored, annotation, kind, expected] of [
   assert.equal(embedding.conversion, "literal-fit");
   assert.deepEqual(embedding.check, { kind: "none" });
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
@@ -5221,7 +5221,7 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
     assert.equal(initializerRecord.solution.constraints[0].decision.embedding.conversion, "literal-fit");
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
@@ -5307,7 +5307,7 @@ test("an actual null return completes its inferred declaration and selected body
     for (const set of answer.value.constraints.constraints) records.set(set.body, { ...answer.value, constraints: set });
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
