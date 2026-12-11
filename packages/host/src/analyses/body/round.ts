@@ -224,7 +224,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("A caught payload retains its actual typed exception binding and selected storage.");
       if (typeof caught !== "string") return caught;
       kind = caught;
-    } else kind = projections?.references.has(local.id) === true ? "reference" : projections?.copies?.get(local.id)?.value
+    } else kind = projections?.references.get(local.id) ?? projections?.copies?.get(local.id)?.value
       ?? (projections?.optionalValues?.has(local.id) === true || projections?.saved?.has(local.id) === true
         ? "reference-optional" : valueKind(deps, local.storage));
     const afterKind = accountFailure(account);
@@ -243,7 +243,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         hasFieldFormals = true;
       }
     }
-    if (kind === "reference" && local.role.kind === "temporary" && projections?.resultOf != null) {
+    if ((kind === "reference" || kind === "reference-optional") && local.role.kind === "temporary" && projections?.resultOf != null) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
       if (projections.resultOf(local.id) !== null) {
@@ -252,7 +252,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const carrier = deps.typeOf(local.storage);
         const stopped = accountFailure(account);
         if (stopped !== null) return stopped;
-        if (carrier.kind === "declared" && carrier.facet === "instance") {
+        if (carrier.kind === "declared" && carrier.facet === "instance" || carrier.kind === "optional" && kind === "reference-optional") {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           (objectValues ??= new Map()).set(local.id, kind);

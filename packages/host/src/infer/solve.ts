@@ -1157,10 +1157,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           const expected = readType(deps.types, constraint.receiver);
           const actual = expected.kind === "open" ? settledType(expected) : constraint.receiver;
           if (actual === undefined) return callerDefect(PORT, "an application-result field needs its solved receiver");
-          const term = readType(deps.types, actual);
+          const actualType = readType(deps.types, actual);
+          let selected = actual;
+          if (constraint.optionalChain) {
+            if (actualType.kind !== "optional") return callerDefect(PORT, "an application-result chain needs its actual optional receiver");
+            const payload = admitTypePublicationStep(deps.typeWork);
+            if (payload !== null) return refuseTypeConstruction(deps.typeWork, payload, origin, unit);
+            selected = actualType.value;
+          }
+          const term = selected === actual ? actualType : readType(deps.types, selected);
           if (term.kind !== "declared" || term.facet !== "instance" || term.definition !== storage.declaration || term.extent !== null)
             return callerDefect(PORT, "an application-result field needs its actual native receiver class");
-          receiverType = actual;
+          receiverType = selected;
         }
         const scope = deps.bindingScopeOf(declaration);
         const inheritedFrom = storage.inheritedFrom;
@@ -1204,7 +1212,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
               }) };
         }
         let supplied: BindingVector | { readonly capturedClass: BindingVector } = constraint.bindings;
-        if (storage.parent === null) {
+        if (storage.parent === null || storage.container === "nominal") {
           const receiver = readType(deps.types, receiverType);
           if (receiver.kind === "declared" && storage.declaration === receiver.definition) {
             const bindings = nominalFieldBindings(deps, receiverType, receiver, supplied);

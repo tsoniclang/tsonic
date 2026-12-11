@@ -1115,8 +1115,30 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           } });
       }
       else if (terminator.kind === "indexed-test" || terminator.kind === "absence-test") {
+        const carrier = terminator.kind === "absence-test" && fields !== null && terminator.operand.kind === "place"
+          ? input.mir.places[terminator.operand.place]?.base : undefined;
+        const optional = carrier?.kind === "local" && fields?.references.get(carrier.local) === "reference-optional" ? carrier.local : null;
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),
-          visit: target => retainEdge(target, state) ? null : accountFailure(account) });
+          visit: target => {
+            if (optional === null || terminator.kind !== "absence-test" || terminator.absent === terminator.present)
+              return retainEdge(target, state) ? null : accountFailure(account);
+            const read = chargeWork(account, 2);
+            if (read !== null) return read;
+            const original = requirePresent(state.origins[optional], { owner: "analyses/body", query: null, origin: terminator.origin,
+              message: "A tested optional receiver retains the origins of its actual saved cell." });
+            const row = requirePresent(values.rows[original], { owner: "analyses/body", query: null, origin: terminator.origin,
+              message: "A tested optional receiver retains its actual Origins row." });
+            const absent = target === terminator.absent;
+            if (row.kind === "complete" && (absent ? !row.includesAbsence : row.producers.length === 0)) return null;
+            const narrowed = absent ? originsId(1) : presentOrigins(deps, values, original, admit);
+            if (typeof narrowed !== "number") return narrowed;
+            if (narrowed === original) return retainEdge(target, state) ? null : accountFailure(account);
+            const retained = chargeWork(account, state.origins.length) ?? chargeResultEntries(account, state.origins.length + 2);
+            if (retained !== null) return retained;
+            const origins = [...state.origins];
+            origins[optional] = narrowed;
+            return retainEdge(target, withValues(state, origins, state.contents)) ? null : accountFailure(account);
+          } });
       }
       else if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
         if (terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check") {

@@ -73,7 +73,7 @@ interface ReferenceCopy {
 export interface HeldProjections {
   readonly needsReferenceEffects: boolean;
   readonly writtenHolding: ((place: PlaceId, member: MemberSelection, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>) | null;
-  readonly references: ReadonlySet<LocalId>;
+  readonly references: ReadonlyMap<LocalId, "reference" | "reference-optional">;
   readonly resultOf: ((local: LocalId) => NodeId | null) | null;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
   readonly keySlots: Map<PlaceId, StorageSlot> | null;
@@ -513,7 +513,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   let keySlots: Map<PlaceId, StorageSlot> | null = null;
   const places = new Map<PlaceId, HeldProjection>();
   const holders = new Map<LocalId, ReceiverProducer>();
-  const references = new Set<LocalId>();
+  const references = new Map<LocalId, "reference" | "reference-optional">();
   let includesAbsence = false;
   let hasWriteOnly = false;
   let heldTuple = false;
@@ -577,7 +577,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const holding = value === "primitive" ? "scalar" : value === "primitive-optional" ? "scalar-optional" : value;
       places.set(place.id, { holder: holder.id, kind: "field", member, value: holding, sourceReference: false, initializes: true });
       includesAbsence ||= holding === "scalar-optional" || holding === "reference-optional";
-      references.add(holder.id);
+      references.set(holder.id, "reference");
       continue;
     }
     const index = base.kind === "checked" && base.projection.kind === "index" ? base.projection.operand : null;
@@ -688,12 +688,14 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         ? receiver : null;
     const receiverPlace = mir.places[base.place];
     let holderBase = receiverPlace?.base;
-    if (holderBase?.kind === "checked" && holderBase.projection.kind === "refined" && "receiverCheck" in node.tsonic) {
+    const guarded = node.kind === "PropertyAccessExpression" && node.questionDotToken !== null;
+    if (holderBase?.kind === "checked" && holderBase.projection.kind === "refined" && (guarded || "receiverCheck" in node.tsonic)) {
       const paid = chargeWork(account, 3);
       if (paid !== null) return paid;
       const original = mir.places[holderBase.place];
-      if (holderBase.tir.node !== node.id || holderBase.tir.body !== tir.body || original?.storage !== node.tsonic.receiverCheck.source
-        || receiverPlace?.storage !== node.tsonic.receiverCheck.result)
+      const check = "receiverCheck" in node.tsonic ? node.tsonic.receiverCheck : null;
+      if (holderBase.tir.node !== node.id || holderBase.tir.body !== tir.body || original === undefined
+        || (guarded ? check !== null : check === null || original.storage !== check.source || receiverPlace?.storage !== check.result))
         return bodyFrontier("A field dereference retains its own evaluated optional receiver.");
       holderBase = original.base;
     }
@@ -742,12 +744,13 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const retained = chargeResultEntries(account, 3);
       if (retained !== null) return retained;
       places.set(place.id, { holder: holder.id, kind: "field", member, value, sourceReference });
-      references.add(holder.id);
+      references.set(holder.id, "reference");
       continue;
     }
     const previous = holder === undefined ? undefined : holders.get(holder.id);
+    const holding = guarded ? "reference-optional" : "reference";
     if (receiverSource === null || holder?.role.kind !== "temporary" || holder.mode !== "local"
-      || previous !== undefined && !sameReceiver(previous, receiverSource))
+      || previous !== undefined && (!sameReceiver(previous, receiverSource) || references.get(holder.id) !== holding))
       return bodyFrontier("A projected receiver must borrow the actual checked reference through its stable held local.");
     const retained = chargeResultEntries(account, 4);
     if (retained !== null) return retained;
@@ -767,7 +770,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     }
     holders.set(holder.id, receiverSource);
     hasResult ||= typeof receiverSource === "number" || iteratorReceiver !== null || receiver?.kind === "NewExpression";
-    references.add(holder.id);
+    references.set(holder.id, holding);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
     return { kind: "complete", value: { needsReferenceEffects: false, writtenHolding: null, references, resultOf: null, places, keySlots, includesAbsence: false,
@@ -1038,7 +1041,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
           || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
           || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
-          || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== "reference" : refined?.has(original.id) !== true))
+          || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== references.get(target.local)
+            : refined?.has(original.id) !== true || references.get(target.local) !== "reference"))
           return bodyFrontier("A held reference retains one actual projected or checked field operand.");
       } else {
         if (sourceLocal?.source?.body !== expected.body || sourceLocal.source.local !== expected.local || sourceLocal.storage !== targetPlace.storage)
