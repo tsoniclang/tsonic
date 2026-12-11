@@ -12,6 +12,7 @@ import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedNamespaceCallDesignatorOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedInferredDefaultFormal, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, inferredNumberInputs, unavailableCandidate } from "./candidates.js";
@@ -502,6 +503,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             { kind: "open", group: group.id, variable: generation.nextVariable - 1 }));
         }
         const call = node.kind === "CallExpression" && node.tsonic.application.kind === "available" ? node.tsonic.application.value : null;
+        const designator = node.kind === "CallExpression" ? checkedNamespaceCallDesignatorOf(node) : null;
         const inferredNumbers = call?.candidates.kind === "available" && call.receiver === null
           ? inferredNumberInputs(deps, reference, node.id, call, draft.candidates.get(call.candidates.value)) : undefined;
         if (inferredNumbers !== undefined && "kind" in inferredNumbers)
@@ -524,6 +526,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             && (node.operator === "PlusPlusToken" || node.operator === "MinusMinusToken");
         for (let index = children.length - 1; index >= 0; index -= 1) {
           const child = present(children[index], "a checked syntax child");
+          if (child === designator) continue;
           const caseSubject = node.kind === "SwitchStatement" && child === node.caseBlock ? node.expression
             : node.kind === "CaseBlock" && child.kind === "CaseClause" || node.kind === "CaseClause" && child === node.expression
               || node.kind === "ParenthesizedExpression" ? frame.caseSubject : undefined;
@@ -1801,7 +1804,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       ? node.expression.tsonic.value.views.read : null;
     if (mode === "base-initialization" && keyword?.kind !== "available")
       return callerDefect(PORT, "a base initializer requires its actual checked SuperKeyword evidence");
-    const callee = keyword?.kind === "available" && mode === "base-initialization" ? keyword.value : typeAt(walk, node.expression);
+    const designator = node.kind === "CallExpression" ? checkedNamespaceCallDesignatorOf(node) : null;
+    let namespaceType: TyId | undefined;
+    if (designator !== null) {
+      const paid = admitTypePublicationStep(deps.typeWork, 2);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+      const read = designator.tsonic.role === "value" ? designator.tsonic.value.views.read : null;
+      if (read?.kind !== "available" || readType(deps.types, read.value).kind !== "callable")
+        return notInferredYet(PORT, "the actual checked type of a namespace-qualified callee", designator.origin);
+      namespaceType = read.value;
+    }
+    const callee = keyword?.kind === "available" && mode === "base-initialization" ? keyword.value
+      : namespaceType ?? typeAt(walk, node.expression);
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push(construction === null
       ? { kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope, authored: walk.draft.authored?.(node.id) ?? null }

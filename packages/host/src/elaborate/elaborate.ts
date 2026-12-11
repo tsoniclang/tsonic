@@ -7,7 +7,7 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedLocalFreeClosureTemplateOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -2093,7 +2093,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         visit(argument.kind === "SpreadElement" ? argument.expression : argument);
       }
     }
-    visit(node.expression, enclosingLoop, enclosingBreak, node.id);
+    if (checkedNamespaceCallDesignatorOf(node) === null) visit(node.expression, enclosingLoop, enclosingBreak, node.id);
   };
   const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | ElaborationResultDemand | void => {
     enclosingLoop = frame.loop;
@@ -2827,7 +2827,42 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           read.applications.add(position);
           const typeArguments = buildTypeArguments(node.typeArguments);
           if (typeArguments.kind === "refused") return typeArguments;
-          expressions[position] = { ...header(node), kind: "CallExpression", expression: expressionOf(node.expression),
+          const designator = checkedNamespaceCallDesignatorOf(node);
+          let expression: Expression<TypedPhase>;
+          if (designator !== null) {
+            const paid = admitTypePublicationStep(deps.typeWork, 4, 6);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, designator.origin, executionUnit);
+            const qualifier = designator.expression;
+            const name = designator.name;
+            const captured = node.tsonic.application;
+            const offers = captured.kind === "available" && captured.value.kind === "call" ? captured.value.authoredOffers : null;
+            const decision = selected.kind === "decided" ? selected.decision : null;
+            if (qualifier.kind !== "Identifier" || qualifier.tsonic.role !== "value" || qualifier.tsonic.resolution.kind !== "binding"
+              || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available"
+              || offers === null || decision !== null && ("kind" in decision || decision.receiver !== null))
+              return callerDefect("a namespace call designates its actual checked export without a receiver", designator.origin);
+            const declaration = decision?.callee.decision.advertised.declaration ?? offers.declarations[offers.selected]?.declaration;
+            if (declaration === undefined || designator.tsonic.role !== "value" || designator.tsonic.origins.kind !== "available")
+              return callerDefect("a namespace call retains its actual selected export declaration", designator.origin);
+            let found = false;
+            const origins = designator.tsonic.origins.value;
+            for (let index = 0; index < origins.length; index += 1) {
+              const row = admitTypePublicationStep(deps.typeWork);
+              if (row !== null) return refuseTypeConstruction(deps.typeWork, row, designator.origin, executionUnit);
+              const origin = requirePresent(origins[index], failure("caller defect", "a checked export origin group contains a hole", designator.origin));
+              if (origin.kind !== "declared") continue;
+              const identity = admitTypePublicationStep(deps.typeWork, origin.declaration.length + declaration.length);
+              if (identity !== null) return refuseTypeConstruction(deps.typeWork, identity, designator.origin, executionUnit);
+              if (origin.declaration === declaration) { found = true; break; }
+            }
+            if (!found) return callerDefect("a namespace callee differs from its selected export declaration", designator.origin);
+            expression = { ...header(designator), kind: "PropertyAccessExpression", questionDotToken: null,
+              expression: { ...header(qualifier), kind: "Identifier", text: qualifier.text,
+                tsonic: { role: "binding-name", binding: qualifier.tsonic.resolution.occurrence } },
+              name: { ...header(name), kind: "Identifier", text: name.text, tsonic: { role: "property-name", key: name.tsonic.key.value } },
+              tsonic: { role: "namespace-call-designator", declaration } };
+          } else expression = expressionOf(node.expression);
+          expressions[position] = { ...header(node), kind: "CallExpression", expression,
             arguments: arguments_, typeArguments: typeArguments.value, questionDotToken: null,
             tsonic: layout === null ? { ...valueOf(position, result, node.origin),
               operation: operation === undefined ? null : { kind: "decided", decision: operation }, application: selected }

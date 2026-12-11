@@ -1,6 +1,7 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { isNativeIntegerPrimitive } from "../ir-types/index.js";
+import type { CheckedNamespaceCallDesignatorOf } from "./contract.js";
 import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedParameterHeadersOf, CheckedPhase, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, IsCalleeWrapper, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
@@ -106,6 +107,17 @@ export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = (input
 };
 
 export const isCalleeWrapper: IsCalleeWrapper = node => node.kind === "ParenthesizedExpression" || node.kind === "NonNullExpression";
+
+export const checkedNamespaceCallDesignatorOf: CheckedNamespaceCallDesignatorOf = call => {
+  const callee = call.expression;
+  if (call.questionDotToken !== null || callee.kind !== "PropertyAccessExpression" || callee.questionDotToken !== null) return null;
+  const application = call.tsonic.application;
+  if (application.kind !== "available" || application.value.kind !== "call" || application.value.receiver !== null
+    || application.value.valueOperand !== null || application.value.authoredOffers === null) return null;
+  const qualifier = callee.expression;
+  return qualifier.kind === "Identifier" && qualifier.tsonic.role === "value" && qualifier.tsonic.resolution.kind === "binding"
+    && callee.name.kind === "Identifier" && callee.tsonic.role === "value" ? callee : null;
+};
 
 export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit) => {
   let expression = root;

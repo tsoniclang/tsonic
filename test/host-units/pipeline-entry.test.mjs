@@ -5726,6 +5726,63 @@ for (const [syntax, aliasCount] of [
   assert.equal(main.exports.find(candidate => candidate.name === "own").target.kind, "declarations");
 });
 
+test("namespace-qualified calls select the actual export without a runtime receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal");
+  const sourceFiles = {
+    "main.ts": `import * as Left from "./left.js";
+import { Right } from "./relay.js";
+import { choose } from "./left.js";
+export function left(value: boolean): boolean { return Left.choose(value); }
+export function right(value: boolean): boolean { return Right.choose(value); }
+export function bare(value: boolean): boolean { return choose(value); }
+export class Tool { choose(value: boolean): boolean { return value; } }
+export function method(tool: Tool, value: boolean): boolean { return tool.choose(value); }`,
+    "left.ts": "export function choose(value: boolean): boolean { return value; }",
+    "right.ts": "export function choose(value: boolean): boolean { return !value; }",
+    "relay.ts": 'export * as Right from "./right.js";',
+  };
+  input.snapshot = fixture.projectSnapshot({ sourceFiles,
+    externalEntries: ["left", "right", "bare", "method"].map(name => ({ module: input.snapshot.entryPoint, name })),
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
+  const recordOf = name => result.value.index.modules.find(row => row.module === moduleOf(name));
+  const definitionOf = (name, exported) => recordOf(name).exports.find(row => row.name === exported).target.definitions[0];
+  const main = result.value.modules.find(row => row.module === moduleOf("main"));
+  for (const [name, target, qualifier] of [["left", "left", "Left"], ["right", "right", "Right"], ["bare", "left", null]]) {
+    const entry = main.bodies.find(row => row.kind === "selected" && row.tir.owner === definitionOf("main", name));
+    assert.ok(entry, name);
+    const callee = entry.tir.root.statements.nodes[0].expression.expression;
+    const call = entry.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+    assert.equal(call.callee.kind, "direct");
+    assert.equal(call.receiver, null);
+    const definition = definitionOf(target, "choose");
+    assert.equal(call.callee.resolution.decision.api.declaration, definition);
+    if (qualifier === null) {
+      assert.equal(callee.kind, "Identifier");
+      assert.equal(callee.tsonic.resolution.definition, definition);
+    } else {
+      assert.equal(callee.kind, "PropertyAccessExpression");
+      assert.deepEqual(callee.tsonic, { role: "namespace-call-designator", declaration: definition });
+      assert.equal(callee.expression.text, qualifier);
+      assert.equal(callee.expression.tsonic.role, "binding-name");
+      assert.equal(recordOf("main").bindings.some(row =>
+        row.occurrence.kind === "item" && row.occurrence.value.owner === callee.expression.tsonic.binding.value.owner &&
+        row.occurrence.value.node === callee.expression.tsonic.binding.value.node), true);
+    }
+  }
+  const method = main.bodies.find(row => row.kind === "selected" && row.tir.owner === definitionOf("main", "method"));
+  assert.ok(method);
+  const callee = method.tir.root.statements.nodes[0].expression.expression;
+  const call = method.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+  assert.equal(callee.kind, "PropertyAccessExpression");
+  assert.equal(callee.tsonic.role, "value");
+  assert.notEqual(call.receiver, null);
+});
+
 test("real public Host analysis forwards star exports without forwarding the default", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

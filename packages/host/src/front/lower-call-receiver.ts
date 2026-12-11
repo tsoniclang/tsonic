@@ -1,7 +1,7 @@
 import type { DefId, LocalRef, NodeId, RawSignatureId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { checkedClassQualifierOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import { checkedClassQualifierOf, resolveAdmittedModuleBinding, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { BindingScope, TypeBinding, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
@@ -22,6 +22,75 @@ export interface CheckedCallSource extends Hir.HirBindingViews {
 
 type Call = Extract<RawCallCandidate["application"], { readonly kind: "call" }>;
 type CandidateBindings = ConversionResult<Hir.HirCandidate["bindings"]>;
+
+export function namespaceCallQualifier(conversion: TypeConversion, application: Call, original: RawNodeRef,
+  definition: DefId, checked: CheckedCallSource): ConversionResult<boolean> {
+  const no = { kind: "complete", value: false } satisfies ConversionResult<boolean>;
+  const callee = checked.callee;
+  if (callee.kind !== "PropertyAccessExpression" || callee.questionDotToken !== null) return no;
+  const receiver = callee.expression;
+  if (receiver.kind !== "Identifier" || receiver.tsonic.role !== "value" || receiver.tsonic.resolution.kind !== "binding") return no;
+  const { deps, raw, typeWork } = conversion;
+  if (!sameSource(application.receiver, { module: raw.module, node: receiver.id })) return no;
+  const admit = (work: number, records = 0) => admitTypePublicationStep(typeWork, work, records);
+  const binding = resolveAdmittedModuleBinding(checked, receiver.tsonic.resolution.occurrence, "value", admit);
+  if (binding.kind === "resource-stop") return binding.stop;
+  const target = binding.value.target;
+  if (target.kind !== "available" || target.value.kind !== "module") return no;
+  const header = admit(4 + target.value.module.length);
+  if (header !== null) return header;
+  if (sourceOccurrence(deps, original)?.kind !== "FunctionDeclaration" || callee.tsonic.role !== "value"
+    || callee.tsonic.origins.kind !== "available" || callee.name.kind !== "Identifier") return no;
+  const exports = deps.exportsOf(target.value.module);
+  if (exports?.module !== target.value.module) return no;
+  const name = callee.name.text;
+  let start = 0;
+  let end = exports.entries.length;
+  while (start < end) {
+    const read = admit(1);
+    if (read !== null) return read;
+    const position = start + Math.floor((end - start) / 2);
+    const entry = exports.entries[position];
+    if (entry === undefined) return fail("a module export inventory must be dense");
+    const key = entry.name;
+    const compare = admit(name.length + key.length);
+    if (compare !== null) return compare;
+    if (key < name) { start = position + 1; continue; }
+    if (name < key) { end = position; continue; }
+    if (entry.typeOnlyStar !== null) return no;
+    let exported: Hir.HirBindingSemanticTarget | null;
+    if (entry.target.kind === "declarations") exported = entry.target;
+    else {
+      const resolved = resolveAdmittedModuleBinding(checked, entry.target.occurrence, "value", admit);
+      if (resolved.kind === "resource-stop") return resolved.stop;
+      exported = resolved.value.target.kind === "available" ? resolved.value.target.value : null;
+    }
+    if (exported?.kind !== "declarations") return no;
+    for (let index = 0; index < exported.definitions.length; index += 1) {
+      const row = admit(1);
+      if (row !== null) return row;
+      const candidate = exported.definitions[index];
+      if (candidate === undefined) return fail("a module export declaration group must be dense");
+      const paid = admit(candidate.length + definition.length);
+      if (paid !== null) return paid;
+      if (candidate !== definition) continue;
+      const origins = callee.tsonic.origins.value;
+      for (let at = 0; at < origins.length; at += 1) {
+        const row = admit(1);
+        if (row !== null) return row;
+        const origin = origins[at];
+        if (origin === undefined) return fail("a selected property origin group must be dense");
+        if (origin.kind !== "declared") continue;
+        const identity = admit(origin.declaration.length + definition.length);
+        if (identity !== null) return identity;
+        if (origin.declaration === definition) return { kind: "complete", value: true };
+      }
+      return no;
+    }
+    return no;
+  }
+  return no;
+}
 
 function unavailable(reason?: Extract<CandidateBindings, { readonly kind: "complete" }>["value"] &
   { readonly kind: "unavailable" }): CandidateBindings {

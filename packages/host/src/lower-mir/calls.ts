@@ -141,15 +141,22 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     if (qualifier.sequenceTerminal !== null) effects = classQualifierEffects(callee.expression, qualifier.sequenceTerminal);
   }
   if (qualifier === null) {
-    if (callee.kind !== "Identifier" || callee.tsonic.role !== "value" || callee.tsonic.resolution.kind !== "definition")
-      return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
     const { advertised, api } = application.callee.decision;
-    if (callee.tsonic.resolution.definition !== api.declaration) {
-      const carrier = lowering.typeOf(callee.tsonic.type);
-      if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
-        || carrier.kind !== "callable" || !carrier.calls.includes(advertised.signature)
-        || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
-        return callerDefect("a direct call target differs from its selected declaration", node.origin);
+    if (callee.kind === "PropertyAccessExpression" && callee.tsonic.role === "namespace-call-designator") {
+      if (callee.tsonic.declaration !== advertised.declaration || callee.questionDotToken !== null || signature.receiver !== null
+        || callee.expression.kind !== "Identifier" || callee.expression.tsonic.role !== "binding-name"
+        || callee.name.kind !== "Identifier" || callee.name.tsonic.role !== "property-name")
+        return callerDefect("a namespace call needs its actual selected export, not a runtime receiver", node.origin);
+    } else {
+      if (callee.kind !== "Identifier" || callee.tsonic.role !== "value" || callee.tsonic.resolution.kind !== "definition")
+        return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
+      if (callee.tsonic.resolution.definition !== api.declaration) {
+        const carrier = lowering.typeOf(callee.tsonic.type);
+        if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
+          || carrier.kind !== "callable" || !carrier.calls.includes(advertised.signature)
+          || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
+          return callerDefect("a direct call target differs from its selected declaration", node.origin);
+      }
     }
   }
   lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee,

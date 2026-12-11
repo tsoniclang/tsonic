@@ -298,6 +298,8 @@ export type TypedMember =
       & { readonly operation: RuleOutcome<TypedOperation>; readonly receiverCheck?: NarrowedRefinement })
   | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess; readonly receiverCheck?: NarrowedRefinement };
 
+export type TypedPropertyAccess = TypedMember | { readonly role: "namespace-call-designator"; readonly declaration: DefId };
+
 export type TypedIndex =
   | (TypedValue & { readonly role: "value"; readonly index: IndexDecision })
   | { readonly role: "assignment-target"; readonly index: IndexDecision; readonly access: TargetAccess };
@@ -653,7 +655,7 @@ export interface TypedPhase extends Phase {
   readonly AsExpression: TypedValue;
   readonly SatisfiesExpression: TypedValue;
   readonly ConditionalExpression: TypedConditional;
-  readonly PropertyAccessExpression: TypedMember;
+  readonly PropertyAccessExpression: TypedPropertyAccess;
   readonly ElementAccessExpression: TypedElement;
   readonly CallExpression: TypedCall;
   readonly NewExpression: TypedClassConstruction | TypedApplication;

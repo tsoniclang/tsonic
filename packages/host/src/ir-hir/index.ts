@@ -24,6 +24,8 @@ import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyO
   checkedCallableBodyOf as callableBody, checkedLocalFreeClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
 import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, IsCalleeWrapper, ReadCallableTypeSignature } from "./contract.js";
+import type { CheckedNamespaceCallDesignatorOf } from "./contract.js";
+import { checkedNamespaceCallDesignatorOf as namespaceCallDesignator } from "./endpoints.js";
 import type { NativeConstructorArgumentsOf, NativeCallArgumentsOf } from "./contract.js";
 import { nativeCallArgumentsOf as callArguments } from "./call-bindings.js";
 import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, isCalleeWrapper as calleeWrapper, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
@@ -147,6 +149,7 @@ export const orderPragmaArguments: OrderPragmaArguments = orderPragmas;
 export const callableEndpointKey: CallableEndpointKey = endpointKey;
 export const readCallableTypeSignature: ReadCallableTypeSignature = callableTypeSignature;
 export const checkedValueCallOperandOf: CheckedValueCallOperandOf = valueCallOperand;
+export const checkedNamespaceCallDesignatorOf: CheckedNamespaceCallDesignatorOf = namespaceCallDesignator;
 export const isCalleeWrapper: IsCalleeWrapper = calleeWrapper;
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;

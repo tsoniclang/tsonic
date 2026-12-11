@@ -6,7 +6,7 @@ import type {
   TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
   TypedConstruction, TypedDecorator, TypedElement, TypedEnum, TypedExportAssignment, TypedHeritage, TypedIndexDeclaration, TypedInstantiation,
   TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber,
-  TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue,
+  TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyAccess, TypedPropertyKey, TypedProtocolValue,
   TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedString, TypedType, TypedTypeParameter, TypedUnary, TypedUpdate,
   TypedValue, TypedValueOccurrence, TypedVariableList, TypedOperation,
 } from "../ir-tir/contract.js";
@@ -777,7 +777,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     PostfixUnaryExpression: value => prepareUpdate(scan, value, at + ".PostfixUnaryExpression.tsonic"),
     PrefixUnaryExpression: value => preparePrefix(scan, value, at + ".PrefixUnaryExpression.tsonic"),
     PrivateIdentifier: value => prepareName(scan, value, at + ".PrivateIdentifier.tsonic"),
-    PropertyAccessExpression: value => prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
+    PropertyAccessExpression: (value): PreparedPhase<TypedPropertyAccess> => value.role === "namespace-call-designator"
+      ? paidPhase(scan, 2, () => holdPhase({ role: "namespace-call-designator", declaration: value.declaration }))
+      : prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
     PropertyAssignment: value => value === null ? holdPhase(null) : prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
     PropertyDeclaration: value => prepareClassFieldPhase(scan, value),
     PropertySignatureDeclaration: value => prepareStoragePhase(scan, value),
