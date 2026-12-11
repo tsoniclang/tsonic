@@ -445,7 +445,7 @@ export type RawDiagnosticCoverage =
   | { readonly kind: "complete"; readonly root: RawDiagnosticReference;
       readonly obligations: readonly RawConstraint[];
       readonly purpose:
-        | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef; readonly notes: readonly RawDiagnosticReference[] }
+        | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef }
         | RawWriteSite
         | { readonly kind: "other" } };
 

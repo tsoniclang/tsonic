@@ -7677,21 +7677,22 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       const edge = candidate.constraints[index];
       if (edge?.kind !== "write-fit" || edge.application !== application || edge.diagnostic.candidate !== application.signature)
         throw new TypeError("front: rejected call obligations require their actual candidate write-fit relation");
-      const root = known?.get(edge.diagnostic.root);
-      if (root === undefined || obligationOf === null || obligationOf.has(edge.diagnostic.diagnostic))
+      if (!admit(scope, "facts")) return null;
+      const ownership = edge.diagnostic;
+      const root = known?.get(ownership.root);
+      const separatelyPublished = scope.diagnosticRoots.get(ownership.diagnostic);
+      if (root === undefined || ownership.rootCoverage.root !== ownership.root || obligationOf === null || obligationOf.has(ownership.diagnostic)
+        || separatelyPublished !== undefined && separatelyPublished !== root)
         return throwInvariant(invariant("A rejected call obligation must own one actual published cause."));
-      const diagnostic = originalDiagnosticReference(scope, edge.diagnostic.diagnostic);
-      if (diagnostic === null) return null;
-      if (diagnostic !== root) return throwInvariant(invariant("A rejected call obligation belongs to its original diagnostic run."));
       const site = requiredCallReference(scope, edge.site);
       if (site === null) return null;
       const source = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.source);
       if (source === null) return null;
       const destination = captureRejectedEndpoint(scope, candidate, invocation, signature, edge.destination);
       if (destination === null) return null;
-      const captured: RawConstraint = { kind: "write-fit", site, diagnostic, root, application: invocation, source, destination };
+      const captured: RawConstraint = { kind: "write-fit", site, diagnostic: root, root, application: invocation, source, destination };
       constraints.push(captured);
-      obligationOf.set(edge.diagnostic.diagnostic, captured);
+      obligationOf.set(ownership.diagnostic, captured);
     }
     const causes: CheckerDiagnosticRef[] = [];
     const coverage: RawDiagnosticCoverage[] = [];
@@ -7720,16 +7721,7 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
           throw new TypeError("front: rejected call coverage has no matching candidate obligation");
         obligations.push(related);
       }
-      const notes: CheckerDiagnosticRef[] = [];
-      for (let index = 0; index < receipt.purpose.notes.length; index += 1) {
-        if (!admit(scope, "edges")) return null;
-        const note = receipt.purpose.notes[index];
-        if (note === undefined) return throwInvariant(invariant("Rejected call notes must be dense."));
-        const reference = originalDiagnosticReference(scope, note);
-        if (reference === null) return null;
-        notes.push(reference);
-      }
-      coverage.push({ kind: "complete", root, obligations, purpose: { kind: "alternative-applicability", invocation, notes } });
+      coverage.push({ kind: "complete", root, obligations, purpose: { kind: "alternative-applicability", invocation } });
     }
     candidates.push({ ordinal, offer: original,
       application: capturedApplication(application.kind, invocation, callee, receiver, signature, baseClass, binding, null),
