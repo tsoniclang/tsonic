@@ -427,7 +427,7 @@ function value(lowering: Lowering, payload: TypedValue, node: NodeHeader): void 
     case "identity": break;
     case "convert":
     case "backed-convert":
-      lowering.work.push({ kind: "operation", node, operation: payload.conversion.operation, form: "convert", to: payload.convertedType });
+      lowering.work.push({ kind: "operation", node, operation: payload.conversion.operation, form: "convert", to: payload.convertedType, operand: node.id });
       break;
     case "deferred": return callerDefect("a deferred conversion", node.origin);
   }
@@ -462,19 +462,23 @@ function layoutOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue
 function literal(lowering: Lowering, node: NodeHeader, payload: TypedValue, selected: LiteralValue): boolean {
   let storage = rawType(payload);
   const conversion = payload.conversion;
-  const plan = conversion.kind === "convert" ? conversion.operation : null;
+  const next = lowering.work.at(-1);
+  const argument = conversion.kind === "identity" && next?.kind === "operation" && next.form === "convert" && next.operand === node.id ? next : null;
+  const plan = conversion.kind === "convert" ? conversion.operation : argument?.operation ?? null;
+  const converted = argument?.to ?? payload.convertedType;
   const operation = plan?.decision.operation;
   if ((selected.kind === "number" || selected.kind === "bigint") && payload.narrowing === null && plan !== null
     && operation?.kind === "conversion" && operation.embedding.kind === "conversion" && operation.embedding.conversion === "literal-fit") {
-    const target = lowering.typeOf(payload.convertedType);
+    const target = lowering.typeOf(converted);
     if (target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
       const { decision, permissionScope } = plan;
       if (decision.execution.kind !== "pure" || operation.embedding.check.kind !== "none" || permissionScope !== null
-        || operation.from !== storage || operation.to !== payload.convertedType
-        || decision.result !== payload.convertedType || decision.operands.length !== 1 || decision.operands[0] !== storage)
+        || operation.from !== storage || operation.to !== converted
+        || decision.result !== converted || decision.operands.length !== 1 || decision.operands[0] !== storage)
         return callerDefect("an integer literal must retain its actual pure materialization", node.origin);
+      if (argument !== null) lowering.work.pop();
       checkDemand(lowering, payload, node);
-      storage = payload.convertedType;
+      storage = converted;
     } else value(lowering, payload, node);
   } else value(lowering, payload, node);
   if (lowering.work.at(-1)?.kind === "discard") {

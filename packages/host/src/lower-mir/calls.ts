@@ -220,7 +220,7 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
     if (mapping?.kind === "converted-argument" || mapping?.kind === "sum-argument") {
       const operation = callArgumentOperation(parameters, selected.arguments, end);
       if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
-      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result });
+      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result, operand: argument.id });
     }
     if (mapping?.kind === "returned-location") lowering.work.push({ kind: "argument-place", node: argument, location: mapping.location });
     else lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"

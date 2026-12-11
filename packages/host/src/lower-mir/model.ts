@@ -166,7 +166,8 @@ export type Work =
   | { readonly kind: "suspend"; readonly node: NodeHeader; readonly result: TyId; readonly input: TyId | null } &
     ({ readonly form: "await"; readonly route: MirAwaitRoute } | { readonly form: "yield" | "yield-empty" })
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" }
-  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId }
+  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId;
+    readonly operand: NodeId }
   | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }

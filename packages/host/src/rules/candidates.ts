@@ -468,7 +468,15 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if (!operandFlow && form !== "identity" && (form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred")) {
+    let transfers = form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
+    if (!operandFlow && !transfers && form === "literal-fit") {
+      const room = admitTypePublicationStep(work.typeWork);
+      if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
+      const literal = readType(deps.types, argument.value.type);
+      if (literal.kind !== "literal") return callerDefect("a literal argument fit requires its actual literal type", origin);
+      transfers = literal.base !== parameter.type;
+    }
+    if (!operandFlow && form !== "identity" && transfers) {
       const retained = admitTypePublicationStep(work.typeWork, 1, form === "callable" || form === "optional-reference-view" ? 2 : 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,
