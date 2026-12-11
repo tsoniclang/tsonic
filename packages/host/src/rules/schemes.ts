@@ -921,7 +921,8 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
 function finishStoredMember(deps: RulesDeps, inventory: MemberInventoryEntry, storage: BoundMemberStorage, access: MemberTypeAccess,
   read: TyId | null, write: TyId | null, destination: MemberDestination, origin: Origin, work: RuleWork): MemberStep {
   const selected = access === "write" ? write : read;
-  if (selected === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
+  if (selected === null || inventory.optional && (readType(deps.types, selected).kind !== "optional"
+    || access !== "read" && (!("field" in storage) || storage.field.container !== "nominal" || write !== selected)))
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
   if (destination.kind === "iterator-read") return callerDefect("an iterator read cannot use a stored member result", origin);
   const staticField = "staticField" in storage ? storage.staticField : null;

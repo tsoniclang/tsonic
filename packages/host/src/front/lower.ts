@@ -628,6 +628,28 @@ function typeFactOf(lowering: Lowering, fact: RawFact<RawTypeId | null>): Conver
   return converted.kind === "complete" ? { kind: "complete", value: { kind: "available", value: converted.value.type } } : converted;
 }
 
+function optionalPropertySource(lowering: Lowering, node: Pick<Hir.PropertyDeclaration<Syntax> | Hir.PropertySignatureDeclaration<Checked>,
+  "id" | "type" | "origin" | "postfixToken">): RawTypeId | TypePublicationStop {
+  const paid = admitTypePublicationStep(lowering.typeWork, 4);
+  if (paid !== null) return paid;
+  const { raw } = lowering;
+  const annotation = node.type;
+  const fact = annotation === null ? undefined : lowering.authoredTypes.get(annotation.id);
+  if (node.origin.module !== raw.module || node.postfixToken?.kind !== "QuestionToken" || annotation?.parent !== node.id
+    || fact?.optionalPropertyStorage === undefined)
+    return throwInvariant(invariant("An optional property requires its own checked storage occurrence."));
+  const selected = fact.optionalPropertyStorage;
+  if (selected !== fact.type) {
+    const read = admitTypePublicationStep(lowering.typeWork, 3);
+    if (read !== null) return read;
+    const property = raw.types.types[selected];
+    const root = property === undefined ? undefined : raw.types.components[property.component];
+    if (root?.path !== null || root.root.module !== raw.module || root.root.node !== node.id)
+      return throwInvariant(invariant("The selected storage must come from the same optional property declaration."));
+  }
+  return selected;
+}
+
 /**
  * K-3313.1, the one declaration-target law: a parameter, a local variable or a binding element of an execution body
  * targets its body-local slot (registered in `locals` by its body); every other declaration (module and static
@@ -2272,13 +2294,21 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       if (name.kind !== "complete") return name;
       const annotation = member.type === null ? null : typeNode(lowering, member.type, identity);
       if (annotation !== null && annotation.kind !== "complete") return annotation;
+      let storage: Hir.CapturedFact<TyId | null> = annotation?.value.type ?? { kind: "available", value: null };
+      if (annotation !== null && member.postfixToken?.kind === "QuestionToken") {
+        const rawType = optionalPropertySource(lowering, member);
+        if (typeof rawType !== "number") return rawType;
+        const selected = typeFactOf(lowering, { kind: "available", value: rawType });
+        if (selected.kind !== "complete") return selected;
+        storage = selected.value;
+      }
       const initializer = member.initializer === null ? null : expression(lowering, member.initializer);
       const body = initializer === null ? null : completeBody(identity, initializer);
       members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), name: name.value,
         postfixToken: member.postfixToken === null ? null : token(member.postfixToken),
         type: annotation?.value.node ?? null, initializer,
         tsonic: { ...facts, declaration: { kind: "definition", definition: identity },
-          declaredType: annotation?.value.type ?? { kind: "available", value: null }, inferredTypeBound: null, initializer: body } });
+          declaredType: storage, inferredTypeBound: null, initializer: body } });
     } else if (member.kind === "ClassStaticBlockDeclaration") {
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);
@@ -3066,21 +3096,8 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
   const nativeArraySelections = lowering.nativeArraySelections;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
     optionalPropertyStorageOf: !annotations.hasOptionalProperties ? null : (node, unit) => {
-      const paid = admitTypePublicationStep(deps.typeWork, 4);
-      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
-      const fact = node.type === null ? undefined : annotations.selected.get(node.type.id);
-      if (node.origin.module !== raw.module || node.postfixToken?.kind !== "QuestionToken" || node.type?.parent !== node.id
-        || fact?.optionalPropertyStorage === undefined)
-        return throwInvariant(invariant("An optional property requires its own checked storage occurrence."));
-      const selected = fact.optionalPropertyStorage;
-      if (selected !== fact.type) {
-        const read = admitTypePublicationStep(deps.typeWork, 3);
-        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
-        const property = raw.types.types[selected];
-        const root = property === undefined ? undefined : raw.types.components[property.component];
-        if (root?.path !== null || root.root.module !== raw.module || root.root.node !== node.id)
-          return throwInvariant(invariant("The selected storage must come from the same optional property declaration."));
-      }
+      const selected = optionalPropertySource(lowering, node);
+      if (typeof selected !== "number") return refuseTypeConstruction(deps.typeWork, selected, node.origin, unit);
       const storage = convertRawType(conversion, selected);
       if (storage.kind === "complete") return { kind: "ok", diagnostics: [], value: storage.value.type };
       if (storage.kind === "resource-limit") return refuseTypeConstruction(deps.typeWork, storage, node.origin, unit);

@@ -601,11 +601,22 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const initializer = authoredInitializerOf(body, owner);
         if (initializer === null || initializer.kind === "EnumMember" || initializer.type === null
           || initializer.tsonic.declaredType.kind !== "available" || initializer.tsonic.declaredType.value === null
-          || initializer.type.tsonic.type.kind !== "available" || initializer.type.tsonic.type.value !== initializer.tsonic.declaredType.value)
+          || initializer.type.tsonic.type.kind !== "available")
           return notInferredYet(PORT, "an expression execution without its actual inferred part or checked declaration annotation", body.root.origin);
-        const fitted = constrainSignedOperand(walk, body.root, initializer.tsonic.declaredType.value);
+        const target = initializer.tsonic.declaredType.value;
+        if (initializer.type.tsonic.type.value !== target) {
+          if (initializer.kind !== "PropertyDeclaration" || initializer.postfixToken?.kind !== "QuestionToken")
+            return callerDefect(PORT, "an initializer must retain its own checked storage");
+          const unit = { query: "constraintsOf", key: group.id };
+          const stopped = admitTypePublicationStep(deps.typeWork, 1);
+          if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, initializer.origin, unit) };
+          const selected = readType(deps.types, target);
+          if (selected.kind !== "optional" || selected.value !== initializer.type.tsonic.type.value)
+            return callerDefect(PORT, "an optional field initializer must retain its own annotation as the present storage");
+        }
+        const fitted = constrainSignedOperand(walk, body.root, target);
         if (typeof fitted !== "boolean") return { kind: "done", value: fitted };
-        flow(walk, body.root, typeAt(walk, body.root), initializer.tsonic.declaredType.value, "initialization",
+        flow(walk, body.root, typeAt(walk, body.root), target, "initialization",
           annotationComponent(body.owner, initializer.type));
       } else flow(walk, body.root, typeAt(walk, body.root), { part }, "initialization", { kind: "body", value: refOf(walk, body.root) });
     }

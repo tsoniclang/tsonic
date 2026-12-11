@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, identifySingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
 async function captured(source, sourceFiles = { "main.ts": source }) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -32,6 +32,34 @@ function rejects(actual, raw, root, pattern, overrides = {}) {
   assert.equal(conversion.convertedTypes.size, 0);
   assert.equal(conversion.convertedSignatures.size, 0);
 }
+
+test("optional class fields keep the selected storage of their own checked declaration", async () => {
+  const actual = await captured("class Pair { first?: string; second?: string; }");
+  const { fixture, raw, definitions, source } = actual;
+  const declaration = raw.tree.statements.nodes[0];
+  const [first, second] = declaration.members.nodes;
+  const firstType = raw.annotations.find(row => row.node === first.type.id);
+  const secondType = raw.annotations.find(row => row.node === second.type.id);
+  assert.ok(firstType?.optionalPropertyStorage !== undefined && secondType?.optionalPropertyStorage !== undefined);
+  assert.notEqual(firstType.optionalPropertyStorage, secondType.optionalPropertyStorage);
+  const lower = input => {
+    const types = fixture.types.createTypeInterner();
+    const deps = fixture.lowerDepsFor(definitions, types, source);
+    const exported = fixture.front.lowerModuleExports(deps, input);
+    assert.equal(exported.kind, "ok");
+    return { types, result: lowerSingleCheckedModule(fixture.front, { ...deps,
+      exportsOf: module => module === input.module ? exported.value : null }, input) };
+  };
+  const { types, result } = lower(raw);
+  assert.equal(result.kind, "ok");
+  const [left, right] = result.value.tree.statements.nodes[0].members.nodes;
+  assert.notEqual(left.tsonic.declaredType.value, left.type.tsonic.type.value);
+  assert.deepEqual(fixture.types.readType(types, left.tsonic.declaredType.value), { kind: "optional", value: left.type.tsonic.type.value });
+  assert.equal(left.tsonic.declaredType.value, right.tsonic.declaredType.value);
+  const crossed = { ...raw, annotations: raw.annotations.map(row => row === firstType
+    ? { ...row, optionalPropertyStorage: secondType.optionalPropertyStorage } : row) };
+  assert.throws(() => lower(crossed), /storage must come from the same optional property declaration/u);
+});
 
 test("implicit construct signatures independently retain the actual class of each native signature", async () => {
   const actual = await captured(`

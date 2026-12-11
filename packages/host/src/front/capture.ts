@@ -9503,7 +9503,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       }
       annotation = captureAuthoredAnnotation(scope, node, reference, undefined, literal, implemented);
       if (annotation === null || !admit(scope, "facts")) break;
-      const owner = parent !== undefined && ast.kindName(parent) === "KindPropertySignature" ? ast.as.AsPropertySignatureDeclaration(parent) : undefined;
+      const parentRole = parent === undefined ? null : ast.kindName(parent);
+      const owner = parentRole === "KindPropertySignature" ? ast.as.AsPropertySignatureDeclaration(parent)
+        : parentRole === "KindPropertyDeclaration" ? ast.as.AsPropertyDeclaration(parent) : undefined;
       if (owner !== undefined && owner.Type === node && ast.kindName(owner.PostfixToken) === "KindQuestionToken") {
         if (parent === undefined || parentId === undefined || parentId === null) return throwInvariant(invariant("A property annotation needs its declaration."));
         const written = sourceType(scope, { kind: "annotation", node });

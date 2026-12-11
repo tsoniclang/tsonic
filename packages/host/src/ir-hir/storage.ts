@@ -759,20 +759,28 @@ function fieldValue(property: SourceField, read: CheckedSourceObjectRead): Field
   const annotation = property.type;
   const declared = property.tsonic.declaredType;
   if (annotation === null || annotation.parent !== property.id || declared.kind !== "available" || declared.value === null
-    || annotation.tsonic.type.kind !== "available" || annotation.tsonic.type.value !== declared.value) return null;
+    || annotation.tsonic.type.kind !== "available") return null;
+  const type = annotation.tsonic.type.value;
+  const implicit = type !== declared.value;
+  if (implicit) {
+    if (property.kind !== "PropertyDeclaration" || property.postfixToken?.kind !== "QuestionToken") return null;
+    if (!admit(1, 0)) return undefined;
+    const physical = typeOf(declared.value);
+    if (physical?.kind !== "optional" || physical.value !== type) return null;
+  }
+  const fieldStorage = declared.value;
   let storage: TypeTerm | undefined;
   if (annotation.kind !== "UnionType") {
     if (annotation.kind !== "TypeLiteral" && annotation.kind !== "ParenthesizedType" && !isObjectAliasReference(annotation)) return null;
-    storage = typeOf(declared.value);
+    storage = typeOf(type);
     if (storage?.kind !== "shape" && storage?.kind !== "declared" && storage?.kind !== "optional") return null;
     if (!admit(1, 0)) return undefined;
   }
-  const type = declared.value;
   return objectAnnotation(annotation, type, read, "field", () => storage, (syntax, alias) => {
     if (syntax.kind === "UnionType") return optionalObjectValue(syntax, alias, type, read, "field", storageContainer);
     const container = storageContainer(syntax);
     if (container === null || storage?.kind !== (container.kind === "TypeLiteral" ? "shape" : "declared")) return null;
-    return admit(1, 1) ? { type, container, alias, presence: null } : undefined;
+    return admit(1, implicit ? 2 : 1) ? { type, container, alias, presence: implicit ? { storage: fieldStorage, present: type } : null } : undefined;
   });
 }
 
