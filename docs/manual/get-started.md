@@ -14,8 +14,8 @@ node --version
 npm --version
 ```
 
-For C#, install a [.NET 10-or-later SDK](https://dotnet.microsoft.com/en-us/download/dotnet),
-not only the runtime. The starter targets `net10.0`; for another framework,
+For C#, install a [.NET 11-or-later SDK](https://dotnet.microsoft.com/en-us/download/dotnet),
+not only the runtime. The starter targets `net11.0`; for another framework,
 set `target.options.targetFramework` in `tsonic.json` and install its runtime.
 
 ```sh

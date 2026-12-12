@@ -7,8 +7,8 @@ are rejected.
 | --- | --- | --- | --- |
 | `assemblyName` | nonempty string | `TsonicGenerated` | File-safe .NET assembly name |
 | `implicitUsings` | boolean | `false` | Generated project `ImplicitUsings` |
-| `languageDialect` | `csharp14` or `csharp15-preview` | `csharp14` | C# syntax/specification dialect |
-| `memorySafetyRules` | `csharp14` or `preview` | `csharp14` | Independent C# memory-safety rules |
+| `languageDialect` | `csharp15` or `preview` | `csharp15` | C# syntax/specification dialect |
+| `memorySafetyRules` | `csharp15` or `preview` | `csharp15` | Independent C# memory-safety rules |
 | `namespace` | nonempty string | `Tsonic.Generated` | Dot-separated C# identifier path |
 | `nullable` | boolean | `true` | Generated project nullable context |
 | `outputType` | `Exe` or `Library` | `Library` | Generated project output kind |
@@ -17,10 +17,10 @@ are rejected.
 | `properties` | scalar object | empty | Additional non-target-owned MSBuild properties |
 | `publishAot` | boolean | omitted | Generated `PublishAot` property when supplied |
 | `references` | object | empty | Generated native project references |
-| `targetFramework` | .NET 10-or-later framework | `net10.0` | Generated project, source runtime projects, and provider framework selection |
+| `targetFramework` | .NET 11-or-later framework | `net11.0` | Generated project, source runtime projects, and provider framework selection |
 
 `memorySafetyRules: "preview"` requires
-`languageDialect: "csharp15-preview"`.
+`languageDialect: "preview"`.
 
 ## Generated and user-owned projects
 
@@ -83,8 +83,8 @@ free-form property cannot bypass that analysis.
     "assemblyName": "Acme.Tool",
     "namespace": "Acme.Generated",
     "outputType": "Exe",
-    "targetFramework": "net10.0",
-    "languageDialect": "csharp14",
+    "targetFramework": "net11.0",
+    "languageDialect": "csharp15",
     "nullable": true,
     "references": {
       "frameworks": ["Microsoft.AspNetCore.App"],

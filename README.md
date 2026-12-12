@@ -63,7 +63,7 @@ Project, TypeScript source and selected pack contributions
       "options": {
         "namespace": "Example.Generated",
         "assemblyName": "ExampleGenerated",
-        "targetFramework": "net10.0",
+        "targetFramework": "net11.0",
         "publishAot": true,
         "properties": {
           "LangVersion": "preview"
