@@ -1325,12 +1325,12 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return intern(projection, parent);
   }
   function observeAt(access: Access, family: "field" | "array", origins: Origins, bound: readonly BoundProducer[],
-    producers: readonly Producer[], mode: "selected-access" | "applied-may-effect",
+    producers: readonly Producer[], mode: "selected-access" | "applied-may-effect" | "array-alternative",
     locate: (parent: ProjectionPathId | null) => ProjectionPathId | DataflowStop,
     retain: ((producer: IncomingValue, path: ProjectionPathId) => DataflowStop | null) | null = null): DataflowStop | null {
     const { account } = deps;
     if (mode === "selected-access" && origins.includesAbsence ||
-      origins.kind === "complete" && origins.producers.length === 0 && !origins.includesAbsence)
+      mode !== "array-alternative" && origins.kind === "complete" && origins.producers.length === 0 && !origins.includesAbsence)
       return bodyFrontier("A held field access requires the actual present receiver at the occurrence.");
     if (origins.producers.length === 0) return null;
     if (access === "write" && writes === null && (referenceCaptures === null || referenceFormals !== null)) {
@@ -1344,7 +1344,11 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       const identity = origins.producers[index];
       const subject = identity === undefined ? undefined : bound[identity];
       const producer = subject === undefined ? undefined : producers[subject.producer];
-      if (producer?.kind === "allocation" && producer.path === null && family === "array") {
+      if (mode === "array-alternative" && producer?.path === null && (producer.kind === "immutable-string"
+        || producer.kind === "immutable-string-read" || producer.kind === "immutable-operation-result"
+        || producer.kind === "immutable-call-result" || producer.kind === "code-value")) continue;
+      if (family === "array" && producer?.path === null &&
+        (producer.kind === "allocation" || producer.kind === "created-call-result" && producer.exit === "return")) {
         const path = locate(null);
         if (typeof path !== "number") return path;
         continue;
@@ -1499,6 +1503,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         || path.projection.kind !== "field" && path.projection.kind !== "element" && path.projection.kind !== "index")
         return bodyFrontier("An applied access requires its actual direct callee projection.");
       const projection = path.projection;
+      let arrayAlternativeAccess = false;
       let view: ReferenceArgumentView | null = null;
       if (projection.kind === "field") {
         const { decision } = projection.member;
@@ -1551,6 +1556,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
           if (charge !== null) return charge;
           const actual = selectedCallDecision(operation.callee)?.parameters[slot.index];
           if (actual?.kind === "sum-argument" && actual.injection.alternative !== alternative) continue;
+          arrayAlternativeAccess = true;
         }
       }
       if (incoming.values.length === 0) return bodyFrontier("An applied access requires its actual incoming reference subjects.");
@@ -1574,7 +1580,8 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         const transported = projection.kind === "field"
           ? observeAt(access, "field", origins, caller.boundProducers, caller.producers, "applied-may-effect",
             parent => parent === null && mapped !== null ? mapped : callerPath(callee.arena.projections, path.id, view, parent))
-          : observe(access, projection, origins, caller.boundProducers, caller.producers);
+          : observeAt(access, "array", origins, caller.boundProducers, caller.producers,
+            arrayAlternativeAccess ? "array-alternative" : "selected-access", parent => remember(projection, parent));
         if (transported !== null) return transported;
       }
     }

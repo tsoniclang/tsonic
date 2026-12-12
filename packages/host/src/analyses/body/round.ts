@@ -359,7 +359,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
     }
     let arrayFormal = kind === "array-reference";
-    if ((kind === "reference-sum" || kind === "reference-optional") && projections?.needsReferenceEffects === true && local.role.kind === "parameter" && local.mode === "by-value") {
+    if ((kind === "reference-sum" || kind === "reference-optional") && local.role.kind === "parameter" && local.mode === "by-value") {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       arrayFormal = arrayAlternative(deps, deps.typeOf(local.storage)) !== null;
@@ -814,8 +814,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds || receivedFieldNeeds;
   const ownedProjection = (projections !== null || tracksAppliedFields || hasFieldPlacements || hasHeldCalls)
     && (solved.value.allocations !== null || objectValues !== null || projections?.caught === true);
-  if (projections?.needsReferenceEffects === true && !referenceInput && !ownedProjection)
-    return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
   if (projectionSetup !== null) return projectionSetup;
   const boundaries: OpenBoundary[] = [];
@@ -1108,6 +1106,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else (immutableUnwinds ??= new Map()).set(call, value);
     return { kind: "complete", value };
   };
+  let completedArray = false;
   if ((arrayLocals !== null || objectValues !== null || hasTrackedStatics || hasThrownReference)
     && solved.value.calls !== null && effectsReady) {
     for (const [block, selected] of solved.value.calls) {
@@ -1143,7 +1142,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       if (!trackedStatic && destination.kind !== "local") continue;
       const local = destination.kind === "local" ? destination.local : null;
-      if (local !== null && arrayLocals?.has(local) !== true) {
+      const arrayResult = local !== null && arrayLocals?.has(local) === true;
+      if (local !== null && !arrayResult) {
         if (objectValues === null) continue;
         const holding = chargeWork(account, 1);
         if (holding !== null) return holding;
@@ -1153,6 +1153,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (ready.kind !== "complete") return ready;
       if (ready.value === null) continue;
       const retainsCells = ready.value.origin === "created-call-result";
+      if (arrayResult && ready.value.presentCreated) completedArray = true;
       if (retainsCells && !appliesCompletionFields && (trackedStatic || local !== null && objectValues?.has(local) === true)) {
         const offered = observeCompletion(selected, "return");
         if (offered !== null) return offered;
@@ -1165,11 +1166,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const admitDepth = (depth: number) => bounded("maximumProjectionDepth", depth);
   const callBindings = { lexical: tir.lexicalBindings, scopeOf: deps.bindingScopeOf };
-  if ((classAllocation || appliesCompletionFields) && !referenceInput && !ownedProjection) {
+  const createdProjection = completedArray && (projections !== null || hasHeldCalls);
+  if (projections?.needsReferenceEffects === true && !referenceInput && !ownedProjection && !createdProjection)
+    return bodyFrontier("A held projection needs its independently verified incoming reference.");
+  if ((classAllocation || appliesCompletionFields || createdProjection) && !referenceInput && !ownedProjection) {
     const setup = chargeResultEntries(account, 3);
     if (setup !== null) return setup;
   }
-  let projectionEffects = !classAllocation && !appliesCompletionFields && !referenceInput && !ownedProjection && (arrays === null || projections === null) ? null
+  let projectionEffects = !classAllocation && !appliesCompletionFields && !referenceInput && !ownedProjection && !createdProjection && (arrays === null || projections === null) ? null
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
@@ -2326,7 +2330,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (projectionEffects === null) {
             const slot = "slot" in parameter.source ? parameter.source.slot : null;
             const mapping = slot?.kind === "parameter" ? selectedCallDecision(terminator.callee)?.parameters[slot.index] : undefined;
-            if (!(slot?.kind === "receiver" && referenceReceiver) && !(slot?.kind === "parameter" && (arrays !== null || mapping?.kind === "sum-argument")))
+            if (!(slot?.kind === "receiver" && referenceReceiver) && !(slot?.kind === "parameter" && (arrays !== null || completedArray || mapping?.kind === "sum-argument")))
               return bodyFrontier("An applied field access has no verified caller reference producer.");
             const setup = chargeResultEntries(account, 3);
             if (setup !== null) return setup;

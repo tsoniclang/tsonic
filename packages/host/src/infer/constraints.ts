@@ -138,8 +138,8 @@ type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readon
   readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee; readonly argumentPlacement?: true;
   readonly chainContinues?: true; readonly returnPosition?: true } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
-    readonly nativeDefault: "none" | "owned" | "operand" | "fallback" }
-    | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
+    readonly nativeDefault: "none" | "owned" | "operand" | "fallback" | TyId }
+    | { readonly kind: "leave"; readonly selectionTarget?: TyId; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
 
 type ArrayNode = Extract<HirNode, { readonly kind: "ArrayLiteralExpression" }>;
@@ -514,7 +514,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             }
           }
         } else if ((node.kind === "NumericLiteral" || node.kind === "BigIntLiteral") && node.tsonic.role === "value"
-          && (node.kind === "NumericLiteral" && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback")
+          && (typeof frame.nativeDefault === "number" || node.kind === "NumericLiteral" && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback")
             || frame.nativeDefault === "operand" && node.tsonic.value.views.contextual.kind === "available" && node.tsonic.value.views.contextual.value === null)) {
           const casePeer = frame.caseSubject;
           let keepChecked = casePeer !== undefined && deps.cuts.syntax(casePeer) !== null;
@@ -550,6 +550,10 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           draft.constraints.push({ kind: "default", occurrence, variable, rule: "literal-native-default", type: checkedDefault });
           const type = internType(deps.types, { kind: "open", group: group.id, variable });
           walk.typeOf.set(node.id, type);
+          if (typeof frame.nativeDefault === "number" && (node.kind === "NumericLiteral" || node.kind === "BigIntLiteral" || node.kind === "PrefixUnaryExpression")) {
+            const retained = retainDestinationLiteral(walk, node, frame.nativeDefault, type);
+            if (retained !== true) return { kind: "done", value: retained };
+          }
           if (frame.nativeDefault === "owned" && group.bodies.length > 1 && owned.some(part => part.part.kind === "variable")) {
             const stopped = admitTypePublicationStep(deps.typeWork, 1, 2);
             if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
@@ -581,11 +585,29 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           ? inferredNumberInputs(deps, reference, node.id, call, draft.candidates.get(call.candidates.value)) : undefined;
         if (inferredNumbers !== undefined && "kind" in inferredNumbers)
           return { kind: "done", value: refuseTypeConstruction(deps.typeWork, inferredNumbers, node.origin, { query: "constraintsOf", key: group.id }) };
+        let selectionTarget: TyId | undefined;
+        let branchDefault = frame.nativeDefault;
+        if (node.kind === "ConditionalExpression") {
+          const contextual = node.tsonic.views.contextual;
+          const target = frame.returnPosition && walk.returnPart === undefined && walk.signature !== undefined
+            ? walk.signature.result : contextual.kind === "available" ? contextual.value : null;
+          if (target !== null) {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, paid, node.origin,
+              { query: "constraintsOf", key: group.id }) };
+            const destination = readType(deps.types, target);
+            if (destination.kind === "union") selectionTarget = target;
+            if (destination.kind === "primitive" && isNativeIntegerPrimitive(destination.primitive)) {
+              selectionTarget = target;
+              branchDefault = target;
+            }
+          }
+        }
         if (node.kind === "ArrayLiteralExpression" && node.tsonic.role !== "layout-quote") {
           const header = prepareArrayHeader(walk, node);
           if (header.kind === "refused") return { kind: "done", value: header };
           pending.push({ ...frame, kind: "array-leave", header });
-        } else pending.push({ ...frame, kind: "leave", ...(inferredNumbers === undefined ? {} : { inferredNumbers }) });
+        } else pending.push({ ...frame, kind: "leave", ...(selectionTarget === undefined ? {} : { selectionTarget }), ...(inferredNumbers === undefined ? {} : { inferredNumbers }) });
         const children = Array.from(childrenOf(node, frame.statementList));
         const operatorOperand = node.kind === "BinaryExpression" && (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison")
           || node.kind === "PrefixUnaryExpression" && node.operator !== "ExclamationToken" && node.tsonic.role === "value"
@@ -614,7 +636,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           pending.push({ kind: "enter", node: child, nativeDefault: inferredNumbers?.has(child.id) ? "owned"
             : node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
-            : node.kind === "ConditionalExpression" && (child === node.whenTrue || child === node.whenFalse) ? frame.nativeDefault
+            : node.kind === "ConditionalExpression" && (child === node.whenTrue || child === node.whenFalse) ? branchDefault
             : sequence && index === 1 && (frame.nativeDefault === "owned" || frame.nativeDefault === "operand") ? frame.nativeDefault : nativeDefault,
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
@@ -628,7 +650,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
           : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true,
-            frame.methodCallee, frame.inferredNumbers, frame.chainContinues === true, frame.returnPosition === true);
+            frame.methodCallee, frame.inferredNumbers, frame.chainContinues === true, frame.selectionTarget);
         if (result?.kind === "form-cut") return { kind: "paused", requests: [result], earned: [],
           paused: { group, eligibleCandidates, requestBodies: [reference], requests: [result] } };
         if (result !== undefined) return { kind: "done", value: result };
@@ -1485,7 +1507,7 @@ function stringSearchConstraint(walk: Walk, node: CallExpression<CheckedPhase>, 
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined,
-  chainContinues: boolean, returnPosition: boolean): Refusal | FormCutRequest | undefined {
+  chainContinues: boolean, selectionTarget: TyId | undefined): Refusal | FormCutRequest | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") return iterationBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
@@ -1623,15 +1645,12 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, node.origin, { query: "constraintsOf", key: group.id });
     const result = present(walk.operators.get(node.id), "the actual conditional result position");
     const condition = typeAt(walk, node.condition), whenTrue = typeAt(walk, node.whenTrue), whenFalse = typeAt(walk, node.whenFalse);
-    if (whenTrue !== whenFalse) {
+    if (whenTrue !== whenFalse && (selectionTarget === undefined || readType(deps.types, selectionTarget).kind === "union")) {
       const literal = constrainOperatorLiteral(walk, node, node.whenTrue, node.whenFalse, whenTrue, whenFalse, "direct");
       if (literal !== undefined) return literal;
     }
-    const { read, contextual } = node.tsonic.views;
-    const target = returnPosition && walk.returnPart === undefined && walk.signature !== undefined
-      ? walk.signature.result : contextual.kind === "available" ? contextual.value : null;
-    const checkedResult = target !== null && readType(deps.types, target).kind === "union" ? target
-      : read.kind === "available" ? read.value : null;
+    const read = node.tsonic.views.read;
+    const checkedResult = selectionTarget ?? (read.kind === "available" ? read.value : null);
     walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", checkedResult,
       operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
     const evidence: readonly (readonly [Slot, HirNode])[] = [[condition, node.condition], [whenTrue, node.whenTrue], [whenFalse, node.whenFalse], [result, node]];

@@ -178,7 +178,7 @@ interface UnionArmUse {
 
 interface AuthoredFormalArms {
   readonly kind: "authored-formal-arms";
-  readonly sources: ReadonlyMap<Type, Node>;
+  readonly sources: ReadonlyMap<Type, Node | DeclaredArgumentsUse>;
 }
 
 interface AppliedRestTupleUnion {
@@ -304,7 +304,8 @@ interface AppliedTupleSlot {
 
 type SignatureTupleRead = Node | AppliedTupleResult;
 type TupleBindingRead = Node | LiteralTupleUse | AppliedTupleSlot;
-type TupleValueRead = TupleBindingRead | AppliedTupleResult;
+type DeclaredRead = Node | DeclaredArgumentsUse | AuthoredFormalArms;
+type TupleValueRead = TupleBindingRead | AppliedTupleResult | DeclaredRead;
 
 interface SelectedMethodTuple {
   readonly kind: "projected-operand";
@@ -1146,7 +1147,7 @@ function primitiveFieldAnnotation(scope: CaptureScope, annotation: Node, selecte
     const arms = authoredCompoundArms(scope, selected, union, "direct", () => scope.shape.getUnionOrIntersectionTypes(selected));
     if (arms === null || !admit(scope, "edges")) return null;
     const source = arms.sources.get(present);
-    return source === undefined ? null : { annotation: source, present, optional: selected };
+    return source === undefined || !("Kind" in source) ? null : { annotation: source, present, optional: selected };
   }
   const source = direct !== undefined ? written : indexedMarkerSite(scope, authored)
     ?? (syntax === "KindTypeReference" && (scope.shape.isNumberLike(authored.type) || scope.shape.isBigIntLike(authored.type))
@@ -2719,18 +2720,71 @@ function optionalAnnotationArm(scope: CaptureScope, type: Type, syntax: Node, pr
   return { kind: "union-arm", type: present, source: syntax };
 }
 
+interface AppliedChoice extends AliasSlotLayout {
+  readonly application: RetainedTypeAliasApplication;
+}
+
+function choiceArgument(scope: CaptureScope, layout: AppliedChoice, parameter: Type): Type | undefined {
+  const bindings = layout.application.bindings;
+  for (let index = 0; index < bindings.length; index++) {
+    if (!admit(scope, "edges")) return undefined;
+    const binding = bindings[index];
+    if (binding?.parameter === parameter) return binding.argument;
+  }
+  return undefined;
+}
+
+function appliedChoiceArm(scope: CaptureScope, written: Node, original: Type, layout: AppliedChoice,
+  candidates: Set<Type>, sources: Map<Type, Node | DeclaredArgumentsUse>): boolean {
+  const bare = unparenthesizedType(scope, written);
+  if (bare === undefined) return false;
+  const input = localTypeArgument(scope, original);
+  if (scope.meter.refusal !== null) return false;
+  const element = input === undefined ? bare : writtenBracketedElement(scope, bare) ?? unaryTypeReference(scope, bare)?.argument;
+  if (element === undefined || !admit(scope, "edges")) return false;
+  const parameter = input?.argument ?? original;
+  const argument = choiceArgument(scope, layout, parameter);
+  if (argument === undefined) return false;
+  const selected = aliasSlotAnnotation(scope, layout, element);
+  if (selected === undefined || selected === element) return false;
+  const operand = sourceType(scope, { kind: "annotation", node: selected });
+  if (operand?.type !== argument || operand.causes.length !== 0) return false;
+  if (input === undefined) {
+    if (!candidates.delete(operand.type)) return false;
+    sources.set(operand.type, selected);
+    return true;
+  }
+  const formal = sourceType(scope, { kind: "annotation", node: element });
+  if (formal?.type !== parameter || formal.causes.length !== 0 || !admit(scope, "edges")) return false;
+  const target = scope.shape.getTypeReferenceTarget(original);
+  if (target === undefined) return false;
+  let matched: Type | undefined;
+  for (const candidate of candidates) {
+    if (!admit(scope, "edges")) return false;
+    if (scope.shape.getTypeReferenceTarget(candidate) !== target) continue;
+    const output = localTypeArgument(scope, candidate);
+    if (scope.meter.refusal !== null) return false;
+    if (output?.parameter !== input.parameter || output.argument !== operand.type) continue;
+    if (matched !== undefined) return false;
+    matched = candidate;
+  }
+  if (matched === undefined || !admit(scope, "facts", 4)) return false;
+  const slots = new Map<Type, DeclaredArgumentUse>();
+  slots.set(input.parameter, { authored: selected, selected, argument: operand.type });
+  candidates.delete(matched);
+  sources.set(matched, { kind: "declared-arguments", slots });
+  return true;
+}
+
 function authoredCompoundArms(scope: CaptureScope, type: Type, syntax: Node, role: "direct" | "optional" | "rest",
   readNative: () => readonly (Type | undefined)[]): AuthoredFormalArms | null {
-  const ast = scope.checked.ast;
+  const { ast } = scope.checked;
   const kind = ast.kindName(syntax);
-  if (kind !== "KindUnionType" && kind !== "KindIntersectionType" ||
-    kind === "KindUnionType" && !scope.shape.isUnion(type) ||
-    kind === "KindIntersectionType" && (role !== "direct" || !scope.shape.isIntersection(type)) ||
-    !admit(scope, "edges")) return null;
-  const written = (kind === "KindUnionType" ? ast.as.AsUnionTypeNode(syntax) : ast.as.AsIntersectionTypeNode(syntax))?.Types?.Nodes;
+  const union = kind === "KindUnionType" || kind === "KindTypeReference" && role === "direct";
+  if (union ? !scope.shape.isUnion(type) : kind !== "KindIntersectionType" || role !== "direct" || !scope.shape.isIntersection(type))
+    return null;
+  const expected = union ? "KindUnionType" : "KindIntersectionType";
   const native = readNative();
-  if (written === undefined || written.length < 2 || native.length < written.length
-    || native.length > written.length + Number(role === "optional")) return null;
   const unassigned = new Set<Type>();
   for (let index = 0; index < native.length; index += 1) {
     if (!admit(scope, "edges")) return null;
@@ -2738,18 +2792,64 @@ function authoredCompoundArms(scope: CaptureScope, type: Type, syntax: Node, rol
     if (arm === undefined || unassigned.has(arm) || scope.shape.isError(arm)) return null;
     unassigned.add(arm);
   }
-  const sources = new Map<Type, Node>();
-  for (let index = 0; index < written.length; index += 1) {
-    if (!admit(scope, "edges")) return null;
-    const arm = written[index];
-    if (arm === undefined || role === "rest" && tupleSyntax(scope, arm) === undefined) return null;
-    const answer = sourceType(scope, { kind: "annotation", node: arm });
-    if (answer === undefined || answer.causes.length !== 0 || !unassigned.delete(answer.type)) return null;
-    sources.set(answer.type, arm);
+  const sources = new Map<Type, Node | DeclaredArgumentsUse>();
+  let current: Type = type;
+  let source: Node = syntax;
+  let pending: { readonly owner: Type; readonly source: Node }[] | undefined;
+  for (;;) {
+    let layout: AppliedChoice | null = null;
+    let body: Node | undefined = source;
+    if (union && ast.kindName(source) === "KindTypeReference") {
+      if (current.alias !== undefined && (current.alias.typeArguments.length !== 0 || current.alias.defaultTypeArguments !== undefined)) {
+        const application = nativeAliasApplication(scope, current, scope.shape.acquireTypeAliasApplication);
+        if (application?.result !== current || !admit(scope, "edges")) return null;
+        const name = ast.as.AsTypeReferenceNode(source)?.TypeName;
+        if (name === undefined || !bindsWrittenTypeTarget(scope, name, current.alias.symbol)) return null;
+        const use = sourceType(scope, { kind: "annotation", node: source });
+        if (use?.type !== current || use.causes.length !== 0 || !admit(scope, "facts")) return null;
+        layout = { source, aliasDeclaration: application.declaration, application };
+        body = unparenthesizedType(scope, application.typeNode);
+      } else {
+        body = selectedAliasAnnotation(scope, source, current, target => ast.kindName(target) === expected ? target : undefined);
+      }
+    }
+    if (body === undefined || ast.kindName(body) !== expected || !admit(scope, "edges")) return null;
+    const written = (union ? ast.as.AsUnionTypeNode(body) : ast.as.AsIntersectionTypeNode(body))?.Types?.Nodes;
+    if (written === undefined || written.length < 2 || written.length > unassigned.size) return null;
+    for (let index = 0; index < written.length; index += 1) {
+      if (!admit(scope, "edges")) return null;
+      const arm = written[index];
+      if (arm === undefined || role === "rest" && tupleSyntax(scope, arm) === undefined) return null;
+      const answer = sourceType(scope, { kind: "annotation", node: arm });
+      if (answer === undefined || answer.causes.length !== 0) return null;
+      if (unassigned.delete(answer.type)) {
+        sources.set(answer.type, arm);
+      } else if (union && role !== "rest" && scope.shape.isUnion(answer.type)) {
+        if (scope.shape.isBooleanLike(answer.type)) {
+          const values = scope.shape.getUnionOrIntersectionTypes(answer.type);
+          for (let ordinal = 0; ordinal < values.length; ordinal++) {
+            if (!admit(scope, "edges")) return null;
+            const value = values[ordinal];
+            if (value === undefined || !unassigned.delete(value)) return null;
+          }
+        } else {
+          const nested = unparenthesizedType(scope, arm);
+          if (nested === undefined || !admit(scope, "facts", pending === undefined ? 2 : 1)) return null;
+          (pending ??= []).push({ owner: answer.type, source: nested });
+        }
+      } else {
+        if (layout === null || !appliedChoiceArm(scope, arm, answer.type, layout, unassigned, sources)) return null;
+      }
+    }
+    const next = pending?.pop();
+    if (next === undefined) break;
+    current = next.owner;
+    source = next.source;
   }
-  const remainder = unassigned.values().next().value;
-  if (remainder !== undefined) {
-    if (!admit(scope, "edges")) return null;
+  if (unassigned.size !== 0) {
+    if (role !== "optional" || unassigned.size !== 1 || !admit(scope, "edges")) return null;
+    const remainder = unassigned.values().next().value;
+    if (remainder === undefined) return null;
     const flags = scope.shape.intrinsicNullishFlags(remainder);
     if (!flags.undefined || flags.null) return null;
   }
@@ -4156,10 +4256,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     let written = bindingUse?.kind === "authored-formal-arms" ? bindingUse : null;
     const syntaxKind = scope.checked.ast.kindName(syntax);
     if (bindingUse === null && syntaxKind === "KindTypeReference" && syntax !== undefined && kind === "union") {
-      const alias = selectedAliasAnnotation(scope, syntax, type,
-        target => scope.checked.ast.kindName(target) === "KindUnionType" ? target : undefined);
-      if (scope.meter.refusal !== null) return null;
-      if (alias !== undefined) written = authoredCompoundArms(scope, type, alias, "direct", () => actual);
+      written = authoredCompoundArms(scope, type, syntax, "direct", () => actual);
       if (scope.meter.refusal !== null) return null;
     } else if (bindingUse === null && (syntaxKind === "KindUnionType" || syntaxKind === "KindIntersectionType") && syntax !== undefined) {
       if (!admit(scope, "edges")) return null;
@@ -4179,11 +4276,12 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       const association = bindingUse?.kind === "callback" && bindingUse.type === member ? bindingUse
         : composed?.reference === member ? composed.argument
           : bindingUse?.kind === "class-slot" && bindingUse.type === member ? bindingUse : null;
-      const source = bindingUse?.kind === "union-arm" && bindingUse.type === member ? bindingUse.source
+      const origin = bindingUse?.kind === "union-arm" && bindingUse.type === member ? bindingUse.source
         : written?.sources.get(member) ?? (composed?.bare === member ? composed.source : null);
-      const operator = source === null || source === undefined ? null : signatureAnnotationOperator(scope, source, source);
+      const source = origin !== null && "Kind" in origin ? origin : null;
+      const operator = source === null ? null : signatureAnnotationOperator(scope, source, source);
       if (scope.meter.refusal !== null) return null;
-      let use: TypeBindingUse | null = association;
+      let use: TypeBindingUse | null = origin !== null && !("Kind" in origin) ? origin : association;
       if (rest !== null) {
         if (!admit(scope, "edges")) return null;
         if (rest.proof.arms[index]?.selected !== member)
@@ -4508,12 +4606,14 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
 type CheckedMember = Extract<ResolvedSourcePropertyAccessInfo, { readonly kind: "member" }>;
 type CheckedMemberAccess = CheckedMember | ResolvedSourceElementAccessInfo;
 
-function declaredReceiverSource(scope: CaptureScope, receiver: CheckedMemberAccess["receiver"]): Node | null {
-  return scope.checked.ast.kindName(receiver.expression) === "KindIdentifier" && scope.shape.isTypeReference(receiver.type)
-    && admit(scope, "edges") ? declaredTypeRead(scope, receiver.type, receiver.valueDeclaration) : null;
+function declaredReceiverSource(scope: CaptureScope, receiver: CheckedMemberAccess["receiver"]): Node | DeclaredArgumentsUse | null {
+  if (scope.checked.ast.kindName(receiver.expression) !== "KindIdentifier" || !scope.shape.isTypeReference(receiver.type)
+    || !admit(scope, "edges")) return null;
+  const source = declaredTypeRead(scope, receiver.type, receiver.valueDeclaration);
+  return source === null || "Kind" in source || source.kind === "declared-arguments" ? source : null;
 }
 
-function indexedElementSource(scope: CaptureScope, source: Node, info: ResolvedSourceElementAccessInfo, declaration: Node): DeclaredArgumentUse | null {
+function indexedElementSource(scope: CaptureScope, source: Node | DeclaredArgumentsUse, info: ResolvedSourceElementAccessInfo, declaration: Node): DeclaredArgumentUse | null {
   if (!admit(scope, "edges")) return null;
   const { ast } = scope.checked;
   const target = scope.shape.getTypeReferenceTarget(info.receiver.type);
@@ -4527,6 +4627,11 @@ function indexedElementSource(scope: CaptureScope, source: Node, info: ResolvedS
   if (slot?.scope !== "local" || arguments_ === undefined) return null;
   const binder = sourceType(scope, { kind: "annotation", node: indexed });
   if (binder?.type !== slot.parameter || binder.causes.length !== 0) return null;
+  if (!("Kind" in source)) {
+    if (info.nativeArray?.element !== slot.argument || !admit(scope, "edges")) return null;
+    const element = source.slots.get(slot.parameter);
+    return element?.argument === slot.argument ? element : null;
+  }
   if (info.nativeArray !== null) return info.nativeArray.element === slot.argument
     ? authoredNativeArrayElement(scope, source, info.receiver.type, symbol, arguments_) : null;
   if (!scope.registeredFixedArrayTypes || arguments_.length !== 2 || !hasFixedArrayMarker(scope, owner, symbol, source)) return null;
@@ -4561,7 +4666,8 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
   const source = target.kind === "tuple" || scope.sourcePrimitiveFacts || scope.registeredFixedArrayTypes
     ? declaredReceiverSource(scope, info.receiver) : null;
   if (scope.meter.refusal !== null) return null;
-  const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, source);
+  const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent,
+    source !== null && "Kind" in source ? source : null, source !== null && !("Kind" in source) ? source : null);
   if (receiverType === null) return null;
   const keyComponent = component(scope, key, null);
   if (keyComponent === null) return null;
@@ -4812,13 +4918,14 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (receiverComponent === null) return null;
   const methodResult = preparedMethodResult(methodCallRead(scope, info.receiver.expression, info.receiver.type), info.receiver.type);
   if (scope.meter.refusal !== null) return null;
-  const receiverSource = declaredReceiverSource(scope, info.receiver);
+  const declared = declaredReceiverSource(scope, info.receiver);
+  const receiverSource = declared !== null && "Kind" in declared ? declared : null;
   const receiverUse = receiverSource === null ? null : receiverBindingUse(scope, info.receiver.type, receiverSource);
   if (scope.meter.refusal !== null) return null;
   const construction = constructCallRead(scope, info.receiver.expression, info.receiver.type)?.construction;
   if (scope.meter.refusal !== null) return null;
   const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, receiverSource,
-    receiverUse ?? methodResult ?? construction?.result ?? null);
+    declared !== null && !("Kind" in declared) ? declared : receiverUse ?? methodResult ?? construction?.result ?? null);
   if (receiverType === null || receiverComponent === null) return null;
   const property = info.property;
   if (property === null || property.symbol !== info.sourceSymbol)
@@ -5641,7 +5748,26 @@ function declaredNumericOrUnion(scope: CaptureScope, type: Type): boolean {
     || scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type));
 }
 
-function declaredTypeRead(scope: CaptureScope, type: Type, declaration: Node | undefined): Node | null {
+function declaredReadOrigin(scope: CaptureScope, type: Type, annotation: Node): DeclaredRead | null {
+  const original = sourceType(scope, { kind: "annotation", node: annotation });
+  if (original === undefined || original.causes.length !== 0) return null;
+  if (original.type === type) return annotation;
+  if (!scope.sourcePrimitiveFacts || !scope.shape.isUnion(original.type) || !admit(scope, "edges")) return null;
+  const written = unparenthesizedType(scope, annotation);
+  if (written === undefined) return null;
+  const arms = authoredCompoundArms(scope, original.type, written, "direct", () => scope.shape.getUnionOrIntersectionTypes(original.type));
+  if (arms === null || !admit(scope, "edges")) return null;
+  if (!scope.shape.isUnion(type)) return arms.sources.get(type) ?? null;
+  const subset = scope.shape.getUnionOrIntersectionTypes(type);
+  for (let index = 0; index < subset.length; index++) {
+    if (!admit(scope, "edges")) return null;
+    const member = subset[index];
+    if (member === undefined || !arms.sources.has(member)) return null;
+  }
+  return arms;
+}
+
+function declaredTypeRead(scope: CaptureScope, type: Type, declaration: Node | undefined): DeclaredRead | null {
   if (declaration === undefined) return null;
   const ast = scope.checked.ast;
   const kind = ast.kindName(declaration);
@@ -5651,10 +5777,7 @@ function declaredTypeRead(scope: CaptureScope, type: Type, declaration: Node | u
   if (writtenType === undefined) return null;
   const annotation = noInferSource(scope, writtenType, type) ?? writtenType;
   if (scope.meter.refusal !== null) return null;
-  if (declaredNumericOrUnion(scope, type)) {
-    const original = sourceType(scope, { kind: "annotation", node: annotation });
-    return original?.type === type && original.causes.length === 0 ? annotation : null;
-  }
+  if (declaredNumericOrUnion(scope, type)) return declaredReadOrigin(scope, type, annotation);
   let tuple = tupleSyntax(scope, annotation) !== undefined;
   if (!tuple && scope.shape.isTuple(type) && ast.kindName(annotation) === "KindTypeReference")
     return tupleAnnotationOf(scope, type, annotation) ?? null;
@@ -5680,14 +5803,14 @@ function declaredTypeRead(scope: CaptureScope, type: Type, declaration: Node | u
   }
   if (scope.meter.refusal !== null) return null;
   if (!tuple && !fixedCandidate) {
-    if (!scope.sourcePrimitiveFacts || !arrayCandidate) return null;
+    if (!scope.sourcePrimitiveFacts || !arrayCandidate && ast.kindName(annotation) !== "KindUnionType"
+      && ast.kindName(annotation) !== "KindTypeReference") return null;
     const array = scope.shape.acquireNativeArrayType(type, nativeCaptureAdmission(scope));
     if (array.kind === "refused" && array.stop !== scope.meter.refusal)
       return throwInvariant(invariant("An array declaration read must retain its actual first capture refusal."));
     if (array.kind !== "complete") return null;
   }
-  const original = sourceType(scope, { kind: "annotation", node: annotation });
-  return original?.type === type && original.causes.length === 0 ? annotation : null;
+  return declaredReadOrigin(scope, type, annotation);
 }
 
 function isDeclaredTypeRead(scope: CaptureScope, node: Node | undefined, answer: ResolvedSourceTypeInfo): boolean {
@@ -5695,7 +5818,7 @@ function isDeclaredTypeRead(scope: CaptureScope, node: Node | undefined, answer:
     && (scope.shape.isTuple(answer.type) || scope.shape.isTypeReference(answer.type) || declaredNumericOrUnion(scope, answer.type));
 }
 
-function symbolTypeRead(scope: CaptureScope, type: Type, symbol: CheckerSymbol, binding: Node | null): TupleBindingRead | null {
+function symbolTypeRead(scope: CaptureScope, type: Type, symbol: CheckerSymbol, binding: Node | null): TupleBindingRead | DeclaredRead | null {
   const owner = scope.checker.getSymbolValueDeclaration(symbol);
   if (binding !== null && binding !== owner) return null;
   const ast = scope.checked.ast;

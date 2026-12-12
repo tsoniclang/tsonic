@@ -350,7 +350,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       if (id === undefined) return bodyFrontier("An invoked callable's reaching producer vector is dense.");
       const bound = arena.boundProducers[id];
       const subject = bound === undefined ? undefined : arena.producers[bound.producer];
-      if (proof.kind === "relayed" && bound?.id === id && completionOriginAt(input.execution.instance.body, subject) === "immutable-call-result")
+      if (proof.kind === "relayed" && bound?.id === id && completionOriginAt(input.execution.instance.body, subject) !== null)
         continue;
       if (id >= proof.firstLocalBound || bound?.id !== id || bound.context !== 0 || subject?.path !== null
         || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
