@@ -1221,12 +1221,12 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             let kind = valueKind(deps, type);
             const stopped = accountFailure(account);
             if (stopped !== null) return stopped;
-            if (kind === null && selected.kind === "property-call" && objectValues !== null) {
+            if (kind === null && objectValues !== null) {
               const admitted = chargeWork(account, 2);
               if (admitted !== null) return admitted;
               const place = input.mir.places[terminator.destination];
               if (place?.base.kind !== "local" || place.storage !== type)
-                return bodyFrontier("An open property result retains its actual selected destination.");
+                return bodyFrontier("An open call result retains its actual selected destination.");
               kind = objectValues.get(place.base.local) ?? null;
             }
             if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) return "scalar";

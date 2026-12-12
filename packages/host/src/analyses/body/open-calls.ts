@@ -541,7 +541,13 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
             if (local !== null) return local;
             if (subject === producers[subject.id] && subject.path === null && bound?.context === 0) continue;
           }
-          if (completion === "created-call-result") {
+          let openResult = false;
+          if (subject?.kind === "open-call-result") {
+            const qualify = chargeWork(account, 2);
+            if (qualify !== null) return qualify;
+            openResult = subject.at.body === input.execution.instance.body && subject.path === null;
+          }
+          if (completion === "created-call-result" || openResult) {
             if (origin.kind !== "open") {
               const aliases = affectPossibleAliases(access, boundary, arena);
               if (aliases !== null) return aliases;

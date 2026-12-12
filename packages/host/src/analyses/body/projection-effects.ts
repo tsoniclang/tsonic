@@ -406,6 +406,25 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
       return { kind: "complete", value: null };
     if (statement.callee.kind !== "direct") {
       const callee = statement.callee;
+      if (callee.kind === "indirect") {
+        const paid = chargeWork(account, 3);
+        if (paid !== null) return paid;
+        const ready = source();
+        if (ready.kind !== "complete") return ready;
+        const node = ready.value.get(statement.tir.node);
+        const application = node?.kind === "CallExpression" ? selectedSourceApplication(node) : null;
+        if (node?.kind !== "CallExpression" || application === null || !("kind" in application) || application.kind !== "indirect"
+          || application.callee !== callee.resolution || application.callee.operand !== node.expression.id) return { kind: "complete", value: null };
+        const signatureRead = chargeWork(account, 1);
+        if (signatureRead !== null) return signatureRead;
+        const { completion, result } = callee.resolution.decision;
+        const signature = deps.signatureOf(completion.signature);
+        const stopped = accountFailure(account);
+        if (stopped !== null) return stopped;
+        return signature.id !== completion.signature || signature.kind !== "call" || signature.receiver !== null
+          || signature.result !== result || result !== local.storage ? { kind: "complete", value: null }
+          : deps.sourceNominalHoldingOf(account, result);
+      }
       if (callee.kind === "structural-property") {
         const paid = chargeWork(account, 3);
         if (paid !== null) return paid;
