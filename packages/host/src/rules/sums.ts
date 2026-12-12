@@ -8,6 +8,8 @@ import { callerDefect } from "./frontier.js";
 
 export function selectNativeSumPayload(deps: RulesDeps, source: TyId, storage: TyId, advertised: TyId | null,
   origin: Origin, work: RuleWork): Result<NativeSumInjection | "unavailable"> | null {
+  const prior = admitTypePublicationStep(work.typeWork, 0);
+  if (prior !== null) return refuseTypeConstruction(work.typeWork, prior, origin, work.unit);
   const target = readType(deps.types, storage);
   if (target.kind !== "union" && !(target.kind === "optional" && readType(deps.types, target.value).kind === "union")) return null;
   const request = admitTypePublicationStep(work.typeWork, 1, 1);

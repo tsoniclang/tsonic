@@ -2221,13 +2221,13 @@ test("a native sum payload fits the actual advertised int32 arm before selecting
   const request = { source, storage, advertised: offered };
   const unit = { query: "solutionOf", key: "selected-native-sum" };
   const deps = { types: checked.value.types, selectedNativeFacts: native };
-  const read = (offer, maximumWork = 10000, maximumCreatedRecords = 10000,
+  const read = ({ source, storage, advertised }, maximumWork = 10000, maximumCreatedRecords = 10000,
     typeWork = createTypePublicationWork({ maximumWork, maximumCreatedRecords })) => {
-    const result = selectNativeSumPayload(deps, offer, literal.origin, { typeWork, unit });
-    if (result.kind === "refused") {
+    const result = selectNativeSumPayload(deps, source, storage, advertised, literal.origin, { typeWork, unit });
+    if (result?.kind === "refused") {
       assert.strictEqual(typePublicationRefusalOf(typeWork), result);
-      assert.strictEqual(selectNativeSumPayload(deps, { get source() { assert.fail("a stopped payload cannot open its source"); } },
-        literal.origin, { typeWork, unit }), result);
+      const unread = { get types() { assert.fail("a stopped selection cannot open the type arena"); } };
+      assert.strictEqual(selectNativeSumPayload(unread, source, storage, advertised, literal.origin, { typeWork, unit }), result);
     }
     return result;
   };
@@ -2235,11 +2235,17 @@ test("a native sum payload fits the actual advertised int32 arm before selecting
   const admitted = read(request, undefined, undefined, ample);
   assert.equal(admitted.kind, "ok", JSON.stringify(admitted.diagnostics));
   assert.deepEqual(admitted.value, { from: source, to: storage, alternative: offered, fit: "literal-fit" });
-  assert.equal(read({ ...request, advertised: peer }).value, null);
-  assert.deepEqual(read({ ...request, source: offered }, 10000, 2).value,
+  assert.equal(read({ ...request, advertised: peer }).value, "unavailable");
+  assert.equal(read({ ...request, storage: offered }), null);
+  const requestAndSelection = 1 + 2;
+  assert.equal(read({ ...request, source: offered }, 10000, requestAndSelection - 1).kind, "refused");
+  assert.deepEqual(read({ ...request, source: offered }, 10000, requestAndSelection).value,
     { from: offered, to: storage, alternative: offered, fit: "identity" });
   assert.deepEqual(read({ ...request, advertised: null }).value, admitted.value);
-  assert.equal(read({ get source() { assert.fail("a first admission cut leaves the source unread"); } }, 1).kind, "refused");
+  const unopened = { get source() { assert.fail("a first admission cut leaves the source unread"); } };
+  assert.equal(fixture.types.nativeSumPayloadOf(fixture.types.viewTypes(deps.types), unopened, native,
+    work => work <= 1).kind, "resource-stop");
+  assert.equal(read(request, 1).kind, "refused");
   const work = usedPublicationWork(ample);
   const records = usedPublicationRecords(ample);
   assert.equal(read(request, work - 1, records).kind, "refused");
