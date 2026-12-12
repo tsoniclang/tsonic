@@ -2,7 +2,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedNumericBase, CheckedImmutabl
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, ElementAccessExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedGuardedReadOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedGuardedReadOf, VisitCheckedChoice, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
@@ -1903,6 +1903,25 @@ export const readWriteRootStorageOf: ReadWriteRootStorageOf = (place, resolution
     && place.value.read.value === selected ? selected : null;
 };
 
+export const visitCheckedChoice: VisitCheckedChoice = (term, bases, typeOf, admit, visit) => {
+  let consumedSingleton = false;
+  return visitNativeSum(term, typeOf, admit, (member, arm, family) => {
+    if (family !== "numeric") return visit(member, arm, family);
+    if (arm.kind !== "primitive" || consumedSingleton) return "unavailable";
+    let category: CheckedNumericBase["base"] | null = null;
+    for (let index = 0; index < bases.length; index++) {
+      if (!admit(2, 0)) return "resource-stop";
+      const base = bases[index];
+      if (base === undefined) return "unavailable";
+      if (bases.length === 1) consumedSingleton = true;
+      else if (base.primitive !== arm.primitive) continue;
+      if (category !== null && category !== base.base) return "unavailable";
+      category = base.base;
+    }
+    return category === null ? "unavailable" : visit(member, arm, category);
+  });
+};
+
 export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, read) => {
   const name = node.tsonic;
   if (name.role !== "value" || name.resolution.kind !== "local" || name.guards === undefined
@@ -1964,28 +1983,37 @@ export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, 
     const optional = source.kind === "optional" && absence;
     if (optional !== (result.kind === "optional")) return null;
     const expected = result.kind === "optional" ? result.value : actual;
-    let selected = false;
-    const visited = visitNativeSum(payload, read.typeOf, read.admit, (member, arm, family) => {
-      let category: string | null = null;
-      if (family !== "numeric") category = family;
-      else if (arm.kind === "primitive" && numeric !== null) {
-        for (let position = 0; position < numeric.length; ++position) {
-          if (!read.admit(2, 0)) return "resource-stop";
-          const base = numeric[position];
-          if (base?.primitive !== arm.primitive) continue;
-          if (category !== null && category !== base.base) return "unavailable";
-          category = base.base;
-        }
-      }
-      if (category === null) return "unavailable";
+    const narrowed = result.kind === "optional" ? typeOf(expected) : result;
+    if (narrowed === null) return null;
+    let remaining: Set<TyId> | null = null;
+    if (narrowed.kind === "union") {
+      if (!read.admit(1, 1)) return null;
+      const cases = new Set<TyId>();
+      const target = visitNativeSum(narrowed, read.typeOf, read.admit, member => {
+        if (!read.admit(1, 1)) return "resource-stop";
+        if (cases.has(member)) return "unavailable";
+        cases.add(member);
+        return "continue";
+      });
+      if (target === "resource-stop" || target === "unavailable") return null;
+      remaining = cases;
+    }
+    let selected: TyId | null = null;
+    const visited = visitCheckedChoice(payload, numeric ?? [], read.typeOf, read.admit, (member, arm, category) => {
       if (required !== null && category !== required || excluded?.has(category)) return "continue";
-      if (member !== expected || selected) return "unavailable";
-      selected = true;
+      if (remaining !== null) {
+        if (!remaining.delete(member)) return "unavailable";
+      } else {
+        const numericView = !optional && arm.kind === "primitive" && (category === "number" && narrowed.kind === "primitive"
+          && narrowed.primitive === "float64" || category === "bigint" && narrowed.kind === "intrinsic" && narrowed.intrinsic === "bigint");
+        if (selected !== null || member !== expected && !numericView) return "unavailable";
+      }
+      selected = member;
       return "continue";
     });
     if (visited === "resource-stop") return null;
-    if (visited !== "unavailable" && selected)
-      return read.admit(1, 1) ? { predicate, result: actual } : null;
+    if (visited !== "unavailable" && selected !== null && (remaining === null || remaining.size === 0))
+      return read.admit(1, 1) ? { predicate, result: remaining === null && !optional ? selected : actual } : null;
   }
   if (source.kind !== "optional" || absence) return null;
   const domain = optionalValueDomainOf(source, type => type === source.value ? payload : typeOf(type), read.admit);

@@ -182,7 +182,7 @@ export function referenceTransferKind(value: Extract<ReferenceCopy["statement"][
   if (embedding.kind === "native-sum") return embedding.injection.to === to ? "native-sum" : null;
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none") return null;
   const { conversion } = embedding;
-  if (conversion === "native-sum-view") return "native-sum";
+  if (conversion === "native-sum-transfer") return "native-sum";
   return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view"
     || conversion === "readonly" || conversion === "callable" || conversion === "optional-injection" ? conversion : null;
 }

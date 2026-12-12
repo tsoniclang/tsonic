@@ -1356,6 +1356,13 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const operand = left.kind === "optional" && right.kind === "intrinsic" && right.intrinsic === "absence" ? 0
           : right.kind === "optional" && left.kind === "intrinsic" && left.intrinsic === "absence" ? 1 : null;
         const optional = operand === 0 ? left : operand === 1 ? right : null;
+        if (optional === null && (left.kind === "union" || right.kind === "union"
+          || left.kind === "optional" && readType(deps.types, left.value).kind === "union"
+          || right.kind === "optional" && readType(deps.types, right.value).kind === "union")) {
+          const cut = admitTypePublicationStep(deps.typeWork, 1, 1);
+          if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, deps.hirBody(constraint.occurrence.body).root.origin, unit);
+          qualification = { kind: "sum-equality", referenceHolding: type => referenceHolding(deps, type) };
+        }
         if (operand !== null && optional?.kind === "optional" && readType(deps.types, optional.value).kind === "shape") {
           const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
           const before = admitTypePublicationStep(deps.typeWork);

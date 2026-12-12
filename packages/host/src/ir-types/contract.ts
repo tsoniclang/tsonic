@@ -126,10 +126,11 @@ export type NativeSumPayloadResult =
   | { readonly kind: "selected"; readonly injection: NativeSumInjection }
   | { readonly kind: "unavailable" | "resource-stop" };
 export type NativeSumAbiFlow = (table: TypeTable, source: TypeTerm, destination: TypeTerm,
-  admit: NativeLiteralAdmission) => "identity" | "unavailable" | "resource-stop";
+  admit: NativeLiteralAdmission) => "identity" | "subset" | "unavailable" | "resource-stop";
 export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedLiteralGeometryFacts,
   admit: NativeLiteralAdmission) => NativeSumPayloadResult;
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
+export type NativeNumericPeerOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
 export type NativeSumCategory = "string" | "function" | "object" | "boolean" | "bigint" | "numeric";
 export type VisitNativeSum = (term: TypeTerm | undefined, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,

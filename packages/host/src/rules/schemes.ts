@@ -563,17 +563,29 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
             if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
             const right = nativeCarrierOf(table, third.type, typeOf);
             if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
-            if (left.kind === "resource-stop" || right.kind === "resource-stop" || left.type !== right.type
-              || left.kind !== "primitive" && typeOf(left.type)?.kind !== "string") {
+            if (left.kind === "resource-stop" || right.kind === "resource-stop")
+              return callerDefect("a conditional carrier must retain the original publication stop", input.origin());
+            const common = left.type === right.type && left.kind !== "primitive" ? typeOf(left.type) : null;
+            if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+            if (left.type !== right.type || left.kind !== "primitive" && common?.kind !== "string"
+              && !(common?.kind === "intrinsic" && common.intrinsic === "bigint")) {
               const choice = value.checkedResult === null ? null : typeOf(value.checkedResult);
               if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
-              if (value.checkedResult === null || choice?.kind !== "union")
+              const textMember = (type: TyId) => {
+                if (type === value.checkedResult) return true;
+                const term = typeOf(type);
+                return term?.kind === "union" && nativeStringUnionBaseOf(term, null, id => readType(deps.types, id),
+                  steps => (stop ??= admitTypePublicationStep(work.typeWork, steps)) === null) === value.checkedResult;
+              };
+              const text = choice?.kind === "string" && textMember(left.type) && textMember(right.type);
+              if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+              if (value.checkedResult === null || choice?.kind !== "union" && !text)
                 return notDecidedYet("a conditional expression without a common native result carrier", input.origin());
               result = value.checkedResult;
             } else {
               result = left.type;
             }
-            if (left.kind !== "resource-stop" && result === left.type && left.kind !== "primitive" && value.checkedResult !== null) {
+            if (result === left.type && left.kind !== "primitive" && value.checkedResult !== null) {
               const checked = typeOf(value.checkedResult);
               if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
               if (checked?.kind === "union") {

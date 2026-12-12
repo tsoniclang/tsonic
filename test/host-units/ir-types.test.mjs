@@ -137,7 +137,11 @@ test("native callable transfer compares its actual ordered ABI without merging s
   const to = choice(1, 3);
   for (const candidate of [choice(3, 1), to])
     assert.equal(product.nativeSumAbiFlow(table, from, candidate, () => true), "identity");
-  for (const candidate of [choice(3, 3), choice(2, 3, 1), choice(3, 0), choice(1, 0, 3), choice(1, 4)])
+  for (const wider of [choice(1, 0, 3), choice(3, 1, 0)]) {
+    assert.equal(product.nativeSumAbiFlow(table, from, wider, () => true), "subset");
+    assert.equal(product.nativeSumAbiFlow(table, wider, from, () => true), "unavailable");
+  }
+  for (const candidate of [choice(3, 3), choice(2, 3, 1), choice(3, 0), choice(1, 4)])
     assert.equal(product.nativeSumAbiFlow(table, from, candidate, () => true), "unavailable");
   for (const [work, entries] of [[25, 3], ...Array.from({ length: 25 }, (_, cap) => [cap, 3]), [25, 0], [25, 1], [25, 2]]) {
     events.length = 0;
@@ -300,6 +304,18 @@ test("native sums retain the qualified payload, reject ambiguous and unavailable
     { kind: "literal", value: number, base: 0 }, { kind: "union", members: [0, 1] }, { kind: "union", members: [0, 2] },
     { kind: "primitive", primitive: "float32" }, { kind: "union", members: [0, 6] }, { kind: "optional", value: 0 },
   ] };
+  const peer = term => product.nativeNumericPeerOf(term, type => table.terms[type], () => true);
+  assert.equal(peer(table.terms[4]), null);
+  assert.equal(peer(table.terms[5]), 0);
+  assert.equal(peer(table.terms[8]), 0);
+  for (let cap = 0; cap <= 5; cap++) {
+    const opened = [];
+    let remaining = cap;
+    const selected = product.nativeNumericPeerOf({ kind: "optional", value: 5 },
+      type => { opened.push(type); return table.terms[type]; }, cost => (remaining -= cost) >= 0);
+    assert.equal(selected, cap === 5 ? 0 : "resource-stop");
+    assert.deepEqual(opened, [5, 0, 2].slice(0, Math.ceil(cap / 2)));
+  }
   const select = (storage, advertised = null) => product.nativeSumPayloadOf(table, { source: 3, storage, advertised }, facts, () => true);
   assert.deepEqual(select(4), { kind: "unavailable" });
   assert.deepEqual(select(7), { kind: "unavailable" });

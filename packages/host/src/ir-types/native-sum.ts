@@ -1,5 +1,5 @@
 import type { TyId } from "../ids/contract.js";
-import type { NativeAbsenceComparisonOf, NativeLiteralAdmission, TypeTable, VisitNativeSum, NativeSumCarrierOf, NativeSumAbiFlow, NativeSumCategory, NativeSumFit, NativeSumPayloadOf } from "./contract.js";
+import type { NativeAbsenceComparisonOf, NativeNumericPeerOf, NativeLiteralAdmission, TypeTable, VisitNativeSum, NativeSumCarrierOf, NativeSumAbiFlow, NativeSumCategory, NativeSumFit, NativeSumPayloadOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
 import { literalCompatibilityOf } from "./literal-compatibility.js";
@@ -74,6 +74,27 @@ export const visitNativeSum: VisitNativeSum = (term, typeOf, admit, accepts) => 
 export const nativeSumCarrierOf: NativeSumCarrierOf = (term, typeOf, admit) =>
   visitNativeSum(term, typeOf, admit, () => "continue");
 
+export const nativeNumericPeerOf: NativeNumericPeerOf = (term, typeOf, admit) => {
+  let payload = term;
+  if (term.kind === "optional") {
+    if (!admit(1, 0)) return "resource-stop";
+    const present = typeOf(term.value);
+    if (present === null) return "resource-stop";
+    if (present === undefined) return null;
+    if (present.kind !== "union")
+      return present.kind === "primitive" && (present.primitive === "float64" || isNativeIntegerPrimitive(present.primitive)) ? term.value : null;
+    payload = present;
+  }
+  let peer: TyId | null = null;
+  const result = visitNativeSum(payload, typeOf, admit, (alternative, _target, category) => {
+    if (category !== "numeric" && category !== "bigint") return "continue";
+    if (peer !== null) return "unavailable";
+    peer = alternative;
+    return "continue";
+  });
+  return result === "resource-stop" ? result : result === "unavailable" ? null : peer;
+};
+
 function sameCallable(table: TypeTable, source: TyId, target: TyId, admit: NativeLiteralAdmission): boolean | "resource-stop" {
   const equal = nativeCallableAbiFlow(table, source, target, "exact", cost => admit(cost, 0) ? null : { kind: "resource-stop" });
   return typeof equal === "boolean" ? equal : "resource-stop";
@@ -108,7 +129,7 @@ export const nativeSumAbiFlow: NativeSumAbiFlow = (table, source, destination, a
     return "continue";
   });
   if (input === "unavailable" || input === "resource-stop") return input;
-  return size === matched.size ? "identity" : "unavailable";
+  return size === matched.size ? "identity" : "subset";
 };
 
 export const nativeSumPayloadOf: NativeSumPayloadOf = (table, request, facts, admit) => {

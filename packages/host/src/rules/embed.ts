@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, 
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeSumPayloadOf, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -94,7 +94,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null):
-  "identity" | "native-sum-view" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "native-sum-transfer" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -145,31 +145,30 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
       "exact", count => admitTypePublicationStep(work.typeWork, count));
     return typeof equivalent !== "boolean" ? equivalent : equivalent ? "callable" : null;
   }
-  let integerSource = source;
-  let integerTarget = target;
   const optionalTarget = target.kind === "optional";
-  if (optionalTarget && source.kind === "optional") {
-    const beforeSource = admitTypePublicationStep(work.typeWork);
-    if (beforeSource !== null) return beforeSource;
-    integerSource = readType(deps.types, source.value);
-  }
-  if (integerSource.kind === "union" && (target.kind === "union" || optionalTarget)) {
-    let stop: TypePublicationStop | null = null;
-    const admit = (steps: number, entries: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, entries)) === null;
-    if (optionalTarget && !admit(1, 0)) return stop;
-    const destination = optionalTarget ? readType(deps.types, target.value) : target;
-    const relation = nativeSumAbiFlow(viewTypes(deps.types), integerSource, destination, admit);
+  const paired = optionalTarget && source.kind === "optional";
+  const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive);
+  const readPayload = paired || optionalTarget && (integer || source.kind === "union");
+  let stop: TypePublicationStop | null = null;
+  const admitPayload = (steps: number, entries: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, entries)) === null;
+  if (paired && !admitPayload(1, 0)) return stop;
+  const input = paired ? readType(deps.types, source.value) : source;
+  if (readPayload && !admitPayload(1, 0)) return stop;
+  const output = readPayload ? readType(deps.types, target.value) : target;
+  if (input.kind === "union" && output.kind === "union") {
+    const relation = nativeSumAbiFlow(viewTypes(deps.types), input, output, admitPayload);
     if (stop !== null) return stop;
-    if (relation === "identity") return "native-sum-view";
+    if (relation === "identity" || relation === "subset") return "native-sum-transfer";
+  } else if (paired && output.kind === "union") {
+    if (!admitPayload(1, 1)) return stop;
+    const selected = nativeSumPayloadOf(viewTypes(deps.types), { source: source.value, storage: target.value, advertised: null },
+      deps.selectedNativeFacts, admitPayload);
+    if (stop !== null) return stop;
+    if (selected.kind === "selected" && selected.injection.fit !== "literal-fit") return "native-sum-transfer";
   }
-  if (integerSource.kind === "primitive" && isNativeIntegerPrimitive(integerSource.primitive)) {
-    if (optionalTarget) {
-      const beforeTarget = admitTypePublicationStep(work.typeWork);
-      if (beforeTarget !== null) return beforeTarget;
-      integerTarget = readType(deps.types, target.value);
-    }
-    if (integerTarget.kind === "primitive" && isNativeIntegerPrimitive(integerTarget.primitive)) {
-      const flow = nativeIntegerFlowOf(integerSource, integerTarget, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
+  if (input.kind === "primitive" && isNativeIntegerPrimitive(input.primitive)) {
+    if (output.kind === "primitive" && isNativeIntegerPrimitive(output.primitive)) {
+      const flow = nativeIntegerFlowOf(input, output, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
       if (flow.kind === "resource-stop") return flow.stop;
       if (optionalTarget && flow.kind === "checked") return "lossy-numeric";
       return integerArgumentFitOf(flow);

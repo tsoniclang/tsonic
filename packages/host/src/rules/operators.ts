@@ -1,12 +1,14 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
+import { visitCheckedChoice } from "../ir-hir/index.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, visitNativeSum, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
+import { selectSumEquality } from "./sums.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
 function floatingCandidate(term: TypeTerm | undefined): boolean {
@@ -47,6 +49,7 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
     }
     return base;
   };
+  let numericBases: Extract<OperationIdentity, { readonly kind: "runtime-category"; readonly present: "union" }>["numericBases"] = bases;
   let present: Extract<OperationIdentity, { kind: "runtime-category" }>["present"] | null = null;
   if (term.kind === "string") present = "string";
   else if (term.kind === "callable") present = "function";
@@ -72,9 +75,14 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
     } else if (typeof nativeStringUnionBaseOf(term, null, id => readType(deps.types, id), admit) === "number") present = "string";
     if (stop !== null) return stop;
     if (present === null) {
-      const category = visitNativeSum(term, id => readType(deps.types, id), admit, (_member, arm, category) =>
-        category === "numeric" && (arm.kind !== "primitive" || baseOf(arm.primitive) === null)
-          ? stop === null ? "unavailable" : "resource-stop" : "continue");
+      const category = visitCheckedChoice(term, bases, id => readType(deps.types, id), admit, (_member, arm, family) => {
+        if (arm.kind === "primitive" && (family === "number" || family === "bigint") && bases.length === 1
+          && bases[0]?.primitive !== arm.primitive) {
+          if (!admit(1, 2)) return "resource-stop";
+          numericBases = [{ primitive: arm.primitive, base: family }];
+        }
+        return "continue";
+      });
       if (stop !== null) return stop;
       if (category === "primitive-sum" || category === "reference-sum") present = "union";
     }
@@ -86,7 +94,7 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
   const testAbsence = present === "string" || present === "function"
     || storage.kind === "optional" && (present === "boolean" || present === "number" || present === "bigint");
   const operation: OperationIdentity = present === "union"
-    ? { kind: "runtime-category", present, numericBases: bases }
+    ? { kind: "runtime-category", present, numericBases }
     : { kind: "runtime-category", present, testAbsence };
   return { kind: "selected", operation, operands: [operand.type],
     result: internType(deps.types, { kind: "string" }), execution: { kind: "pure" } };
@@ -237,6 +245,10 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       stopped = admitTypePublicationStep(work.typeWork, 1);
       return stopped === null ? table.terms[type] : null;
     };
+    if (equality && (qualification?.kind === "sum-equality" || carrier.kind === "union" || rightTerm?.kind === "union")) {
+      const selected = selectSumEquality(deps, left, right, operator === "!=" || operator === "!==", qualification, work);
+      if (selected !== null) return selected;
+    }
     if (equality && (carrier.kind === "optional" || rightTerm?.kind === "optional")) {
       const admit = (steps: number, records: number) => (stopped ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
       const present = (type: TyId, term: TypeTerm | undefined): TyId | null => {

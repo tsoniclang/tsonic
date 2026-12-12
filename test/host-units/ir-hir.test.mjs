@@ -2314,13 +2314,30 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
     assert.notEqual(product.callableEndpointKey(changed), product.callableEndpointKey(EF), JSON.stringify(changed));
 });
 
+test("checked choices retain the observed numeric base only for an unambiguous selected arm", () => {
+  const terms = [{ kind: "primitive", primitive: "int32" }, { kind: "string" }, { kind: "primitive", primitive: "int64" }];
+  const selected = (members, bases) => {
+    const categories = [];
+    const carrier = product.visitCheckedChoice({ kind: "union", members }, bases, id => terms[id], () => true,
+      (_id, _term, category) => { categories.push(category); return "continue"; });
+    return { carrier, categories };
+  };
+  const one = [{ primitive: "float64", base: "number" }];
+  assert.deepEqual(selected([1, 0], one), { carrier: "reference-sum", categories: ["string", "number"] });
+  assert.equal(selected([0, 2], one).carrier, "unavailable");
+  assert.equal(selected([0, 1], []).carrier, "unavailable");
+  const both = [{ primitive: "int32", base: "number" }, { primitive: "int64", base: "bigint" }];
+  assert.deepEqual(selected([2, 0], both), { carrier: "primitive-sum", categories: ["bigint", "number"] });
+  assert.equal(selected([2, 0], [...both, { primitive: "int64", base: "number" }]).carrier, "unavailable");
+});
+
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
     "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedArgumentOperandOf", "checkedArgumentPlacementOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassQualifierOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedGuardedReadOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedInterfaceHeritageSourcesOf", "checkedInterfacePropertyAccess", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedLocalFreeClosureTemplateOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedNamespaceCallDesignatorOf", "checkedNativeArgumentStorageOf", "checkedNominalReferenceHoldingOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedReferenceClass", "checkedReferenceConstructionOf", "checkedReferenceFlowOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isCalleeWrapper", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeCallArgumentsOf", "nativeConstructorArgumentsOf", "orderPragmaArguments", "ordinaryObjectRepresentation", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure",
     "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression",
-    "visitCheckedClassInitializers", "visitCheckedClassKeys", "visitCheckedInferredTupleProducts", "walkCheckedModuleExecution", "walkSyntaxTree", "writableRootStorageOf",
+    "visitCheckedChoice", "visitCheckedClassInitializers", "visitCheckedClassKeys", "visitCheckedInferredTupleProducts", "walkCheckedModuleExecution", "walkSyntaxTree", "writableRootStorageOf",
   ]);
   assert.deepStrictEqual(readdirSync(resolve(repository, "packages/host/src/ir-hir")).filter(name => name.endsWith(".ts")).sort(),
     ownedSources.map(path => basename(path)).sort());

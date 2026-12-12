@@ -677,9 +677,12 @@ test("Evaluate materializes the selected numeric case and observes optional, str
     export function text(): Value { return "present"; }
     export function numeric(): Value { return 0.125; }
     export function empty(): Value { return undefined; }
+    export function equal(left: Value, right: Value): boolean { return left === right; }
+    export function matched(value: Value): boolean { return value === 0.125; }
+    export function different(value: Value): boolean { return "present" !== value; }
   `;
-  const input = analysisInput(fixture, "sdk-minimal", source, ["observe", "text", "empty", "numeric"]);
-  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference" };
+  const input = analysisInput(fixture, "sdk-minimal", source, ["observe", "text", "empty", "numeric", "equal", "matched", "different"]);
+  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference", nativeReferenceEquality: "callable" };
   const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
   const { index, modules } = published.value;
@@ -700,7 +703,17 @@ test("Evaluate materializes the selected numeric case and observes optional, str
   assert.equal(number.bits, 0x3fc0000000000000n);
   assert.equal(run("observe", [number]).value, "number");
   assert.equal(run("observe", [run("text", [])]).value, "string");
-  assert.equal(run("observe", [run("empty", [])]).value, "object");
+  const empty = run("empty", []);
+  const text = run("text", []);
+  assert.equal(run("observe", [empty]).value, "object");
+  assert.equal(run("matched", [number]).value, true);
+  assert.equal(run("matched", [text]).value, false);
+  assert.equal(run("different", [text]).value, false);
+  assert.equal(run("different", [empty]).value, true);
+  const nan = { ...number, bits: 0x7ff8000000000001n };
+  for (const [left, right, same] of [[empty, empty, true], [empty, number, false], [number, text, false], [text, text, true],
+    [number, number, true], [nan, nan, false], [{ ...number, bits: 0n }, { ...number, bits: 0x8000000000000000n }, true]])
+    assert.equal(run("equal", [left, right]).value, same);
 });
 
 test("Evaluate consumes the actual selected optional scalar equality without inventing a present value", async () => {

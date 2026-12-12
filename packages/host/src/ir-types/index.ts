@@ -11,8 +11,8 @@ import { substitute as transform, substituteSignature as transformSignature, pro
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerComparisonOf } from "./contract.js";
-import type { NativeSumAbiFlow, VisitNativeSum, NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumPayloadOf } from "./contract.js";
-import { nativeSumAbiFlow as sumAbi, nativeAbsenceComparisonOf as absenceComparison, visitNativeSum as visitSum, nativeSumCarrierOf as sumCarrier, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
+import type { NativeNumericPeerOf, NativeSumAbiFlow, VisitNativeSum, NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumPayloadOf } from "./contract.js";
+import { nativeNumericPeerOf as numericPeer, nativeSumAbiFlow as sumAbi, nativeAbsenceComparisonOf as absenceComparison, visitNativeSum as visitSum, nativeSumCarrierOf as sumCarrier, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerComparisonOf as mixedIntegerComparison,
   nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
@@ -68,6 +68,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = literalCompatibili
 export const nativeOptionalIntegerLiteralFitOf: NativeOptionalIntegerLiteralFitOf = optionalIntegerLiteralFit;
 export const nativeSumPayloadOf: NativeSumPayloadOf = sumPayload;
 export const visitNativeSum: VisitNativeSum = visitSum;
+export const nativeNumericPeerOf: NativeNumericPeerOf = numericPeer;
 export const nativeSumAbiFlow: NativeSumAbiFlow = sumAbi;
 export const nativeSumCarrierOf: NativeSumCarrierOf = sumCarrier;
 export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = stringUnionBase;

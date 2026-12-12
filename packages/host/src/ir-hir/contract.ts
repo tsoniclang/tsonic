@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, Li
 import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
-import type { NativeArgumentPassing, NativePrimitive, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeSumCarrier, NativeSumCategory, NativeArgumentPassing, NativePrimitive, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
@@ -4190,6 +4190,11 @@ export interface CheckedGuardEdge {
   readonly predicate: NodeId;
   readonly assumed: boolean;
 }
+
+export type VisitCheckedChoice = (term: Extract<TypeTerm, { readonly kind: "union" }>, bases: readonly CheckedNumericBase[],
+  typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,
+  visit: (member: TyId, arm: TypeTerm, category: Exclude<NativeSumCategory, "numeric"> | "number") =>
+    "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
 
 export type CheckedGuardedReadOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
   read: CheckedGuardRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;

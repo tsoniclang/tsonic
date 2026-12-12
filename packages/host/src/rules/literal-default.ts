@@ -1,6 +1,6 @@
 import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, EqualityContributionScheme, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
 import type { CategoryEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, nativeNumericPeerOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
 import { fitsFloat64, nativeNumericLiteralFit } from "./embed.js";
@@ -121,19 +121,19 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
       const offered = readType(deps.types, selected.type);
       const usePresent = constraint.sourceView === "optional-present"
+        || constraint.sourceView === "scalar-equality" && offered.kind === "union"
         || (constraint.sourceView === "scalar-equality" || constraint.sourceView === "destination-literal") && offered.kind === "optional";
       let native: boolean;
       if (usePresent) {
-        const domain = optionalValueDomainOf(offered, type =>
-          (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null,
-        (steps, records) => (stopped ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
+        const peer = nativeNumericPeerOf(offered, type => readType(deps.types, type),
+          (steps, records) => (stopped ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
         if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
-        native = domain.kind === "optional-value" && domain.payload !== "pointer" && domain.payload !== "callable"
-          && (domain.payload === "float64" || isNativeIntegerPrimitive(domain.payload));
-        if (native && domain.kind === "optional-value") {
+        native = peer !== null && peer !== "resource-stop";
+        if (peer !== null && peer !== "resource-stop") {
           const retained = admitTypePublicationStep(work.typeWork, 1, 2);
           if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
-          selected = { type: domain.present, component: selected.component, category: { kind: "known", category: "number" },
+          const intrinsic = readType(deps.types, peer).kind === "intrinsic";
+          selected = { type: peer, component: selected.component, category: { kind: "known", category: intrinsic ? "bigint" : "number" },
             numeric: null, nominal: null, sum: null, pointer: null };
         }
       } else if (offered.kind === "literal" && offered.value.kind === "bigint" && constraint.sourceView !== "destination-literal") {

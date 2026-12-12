@@ -7,7 +7,7 @@ import type { PropertyChainRole, StringSearchConstraint } from "../ir-infer/cont
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { hostDiagnosticCode, requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
-import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
+import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeNumericPeerOf, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
@@ -2990,11 +2990,13 @@ function constrainNumericOperand(walk: Walk, expression: Expression<CheckedPhase
   const paid = admitTypePublicationStep(deps.typeWork, 2);
   if (paid !== null) return failed(paid);
   if (typeof target !== "number" || readType(deps.types, target).kind !== "open") return false;
-  let carrier = readType(deps.types, destination);
-  if (carrier.kind === "optional") {
-    const required = admit();
-    if (required !== null) return failed(required);
-    carrier = readType(deps.types, carrier.value);
+  const carrier = readType(deps.types, destination);
+  if (carrier.kind === "union" || carrier.kind === "optional") {
+    let stop: TypePublicationStop | null = null;
+    const peer = nativeNumericPeerOf(carrier, type => readType(deps.types, type),
+      (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
+    if (stop !== null) return failed(stop);
+    return typeof peer === "number" && retainDestinationLiteral(walk, sign, peer, target);
   }
   if (carrier.kind !== "primitive" || carrier.primitive !== "float64" && !isNativeIntegerPrimitive(carrier.primitive)) return false;
   return retainDestinationLiteral(walk, sign, destination, target);

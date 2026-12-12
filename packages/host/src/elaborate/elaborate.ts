@@ -13,7 +13,7 @@ import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplicat
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirDeclaredReceiver, TirEnumResolution, TirLiteralReceiver } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, nativeNumericPeerOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement, readyMemberCallable } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType, propertyName as typedPropertyName } from "./declarations.js";
@@ -118,8 +118,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "intrinsic" && source.intrinsic === "absence";
   const optionalLiteral = embedding.conversion === "optional-integer-literal" && destination.kind === "optional"
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
-  const sumView = embedding.conversion === "native-sum-view"
-    && (source.kind === "union" || source.kind === "optional" && destination.kind === "optional" && readType(types, source.value).kind === "union")
+  const sumTransfer = embedding.conversion === "native-sum-transfer"
+    && (source.kind === "union" || source.kind === "optional" && destination.kind === "optional")
     && (destination.kind === "union" || destination.kind === "optional" && readType(types, destination.value).kind === "union");
   const callableView = embedding.conversion === "callable" && source.kind === "callable"
     && (destination.kind === "callable" || destination.kind === "optional" && readType(types, destination.value).kind === "callable");
@@ -134,7 +134,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
       || source.kind === "optional" && (destination.kind === "union"
         || destination.kind === "literal" && destination.value.kind === "string" && readType(types, destination.base).kind === "string")
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
-  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !sumView && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !sumTransfer && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric" && embedding.conversion !== "exact-integer-to-float")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
@@ -778,9 +778,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (source?.kind === "literal" && source.value.kind === "bigint" && constraint.sourceView !== "destination-literal")
           carrier = source.base;
         else if (source !== null && (constraint.sourceView === "scalar-equality" || constraint.sourceView === "destination-literal")) {
-          const present = optionalValueDomainOf(source, read,
+          const present = nativeNumericPeerOf(source, deps.typeOf,
             (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
-          if (present.kind === "optional-value") carrier = present.present;
+          if (present !== "resource-stop") carrier = present;
         }
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
         if (carrier !== rightType)

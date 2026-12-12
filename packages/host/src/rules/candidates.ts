@@ -464,7 +464,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
       return noApplicableArgument(origin, "The supplied value has no native representation in the selected parameter's alternatives.");
     }
-    if (needsInferredValue && form !== "callable") return notDecidedYet("the actual inferred argument embedding contribution", origin);
+    if (needsInferredValue && form !== "callable" && form !== "native-sum-transfer") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     if (form === "incompatible-domain" || form === "lossy-numeric") {
       const parameterType = readType(deps.types, parameter.type);
       return noApplicableArgument(origin, form === "incompatible-domain" && parameterType.kind === "primitive"
@@ -472,7 +472,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
             : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
     }
-    let transfers = form === "native-sum-view" || form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
+    let transfers = form === "native-sum-transfer" || form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
     if (!operandFlow && !transfers && form === "literal-fit") {
       const room = admitTypePublicationStep(work.typeWork);
       if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);

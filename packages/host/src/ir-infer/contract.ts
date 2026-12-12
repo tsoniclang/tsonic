@@ -1,6 +1,6 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
-import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArgumentPassing, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArgumentPassing, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedLiteralGeometryFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTerm } from "../ir-types/contract.js";
@@ -736,7 +736,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "native-sum-view" | "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "native-sum-transfer" | "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -785,7 +785,7 @@ export interface ArrayIndexDecision extends IndexStorage {
 export type IndexDecision = ArrayIndexDecision | (IndexStorage & { readonly carrier: "tuple"; readonly ordinal: number });
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = "native-sum-view" | "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "nominal-reference-view";
+export type ArgumentConversionKind = "native-sum-transfer" | "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
@@ -913,6 +913,7 @@ export type OperationIdentity =
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
+  | { readonly kind: "native-sum-equality"; readonly alternative: TyId | null; readonly negated: boolean }
   | { readonly kind: "optional-scalar-equality"; readonly carrier: "bool" | "string" | NativeIntegerPrimitive | NativeBinaryFloatPrimitive; readonly negated: boolean }
   | { readonly kind: "absence-test"; readonly negated: boolean }
   | { readonly kind: "reference-identity"; readonly negated: boolean }
@@ -1368,6 +1369,7 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 export type OperatorQualification =
   | QualifiedOperatorPresence
   | { readonly kind: "numeric-category"; readonly bases: readonly CheckedNumericBase[] }
+  | { readonly kind: "sum-equality"; readonly referenceHolding: (type: Extract<TypeTerm, { readonly kind: "declared" }>) => boolean | TypePublicationStop }
   | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
       readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };

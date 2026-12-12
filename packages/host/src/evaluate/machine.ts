@@ -6,7 +6,7 @@ import type { MirBody, MirOperand, MirSite, MirTerminator, MirUnwind } from "../
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { BodyInstance, ConstValue, ExactRational } from "../ir-types/contract.js";
-import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeCarrierOf, nativeFloatingGeometryOf, sameInstance } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeCarrierOf, nativeFloatingGeometryOf, sameInstance, visitNativeSum } from "../ir-types/index.js";
 import type { Evaluate, EvaluateDeps, EvaluationStep, ResumeEvaluate } from "./contract.js";
 import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task, UnwindSignal } from "./pause.js";
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedFloatingWidth, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
@@ -486,22 +486,28 @@ function optionalScalarEquality(machine: Machine, operation: Extract<OperationId
   const second = present(right);
   if (second === null) return;
   if (!optional) return fail("Optional scalar equality requires an actual optional operand.", site.origin);
+  scalarEquality(machine, operation.carrier, operation.negated, first, second, result, site);
+}
+
+function scalarEquality(machine: Machine, carrier: Extract<OperationIdentity, { readonly kind: "optional-scalar-equality" }>["carrier"] | "bigint",
+  negated: boolean, first: ConstValue, second: ConstValue, result: TyId, site: MirSite): void {
   if (first.kind === "absence" || second.kind === "absence") {
     if (arithmetic(machine, 1, site.origin))
-      put(machine, { kind: "boolean", type: result, value: (first.kind === second.kind) !== operation.negated }, site);
-  } else if (operation.carrier === "string") {
-    stringOperation(machine, { kind: "string-operator", operator: operation.negated ? "!==" : "===" }, result, site, [first, second]);
-  } else if (operation.carrier === "bool") {
+      put(machine, { kind: "boolean", type: result, value: (first.kind === second.kind) !== negated }, site);
+  } else if (carrier === "string") {
+    stringOperation(machine, { kind: "string-operator", operator: negated ? "!==" : "===" }, result, site, [first, second]);
+  } else if (carrier === "bool") {
     if (first.kind !== "boolean" || second.kind !== "boolean") return fail("A lifted Boolean comparison requires both actual Boolean payloads.", site.origin);
     if (arithmetic(machine, 2, site.origin))
-      put(machine, { kind: "boolean", type: result, value: (first.value === second.value) !== operation.negated }, site);
+      put(machine, { kind: "boolean", type: result, value: (first.value === second.value) !== negated }, site);
   } else {
-    const value = nativeNumericOperation(machine, { kind: "native-operator", carrier: operation.carrier, operator: operation.negated ? "!==" : "===" },
+    const operator = negated ? "!==" : "===";
+    const value = nativeNumericOperation(machine, carrier === "bigint"
+      ? { kind: "bigint-operator", operator } : { kind: "native-operator", carrier, operator },
       result, site, null, [first, second]);
     if (value !== null) put(machine, value, site);
   }
 }
-
 
 function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): boolean {
   const selected = nativeCarrierOf(machine.deps.types, type, current => {
@@ -512,6 +518,58 @@ function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): bool
   if (selected.kind !== "primitive" || selected.primitive !== "bool")
     return fail("Evaluate needs the actual selected native boolean carrier association.", site.origin);
   return true;
+}
+
+function sumEquality(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-sum-equality" }>,
+  result: TyId, site: MirSite, values: readonly ConstValue[]): void {
+  if (!arithmetic(machine, 2, site.origin)) return;
+  const [left, right] = values;
+  if (values.length !== 2 || left === undefined || right === undefined)
+    return fail("A selected choice comparison requires both operands.", site.origin);
+  if (machine.deps.limits.maximumIntermediateBits < 1) { limit(machine, "maximumIntermediateBits", site.origin); return; }
+  if (left.kind === "absence" || right.kind === "absence") {
+    put(machine, { kind: "boolean", type: result, value: (left.kind === right.kind) !== operation.negated }, site);
+    return;
+  }
+  const admit = (work: number) => arithmetic(machine, work, site.origin);
+  const represented = (value: ConstValue): TyId | "unavailable" | "resource-stop" => {
+    if (!admit(1)) return "resource-stop";
+    let term = machine.deps.typeOf(value.type);
+    if (term.kind === "optional") {
+      if (!admit(1)) return "resource-stop";
+      term = machine.deps.typeOf(term.value);
+    }
+    if (term.kind !== "union") return operation.alternative ?? "unavailable";
+    let member: TyId | null = null;
+    const choice = visitNativeSum(term, machine.deps.typeOf, admit, (candidate, arm, category) => {
+      const matches = category === "numeric" && arm.kind === "primitive"
+        ? isNativeBinaryFloatPrimitive(arm.primitive) ? value.kind === "floating" : value.kind === "bigint" || value.kind === "number"
+        : category === value.kind;
+      if (!matches) return "continue";
+      if (member !== null) return "unavailable";
+      member = candidate;
+      return "continue";
+    });
+    return choice === "resource-stop" || choice === "unavailable" ? choice : member ?? "unavailable";
+  };
+  const first = represented(left);
+  if (first === "resource-stop") return;
+  if (first === "unavailable") return notConstant(machine, site, "external-operation");
+  const second = represented(right);
+  if (second === "resource-stop") return;
+  if (second === "unavailable") return notConstant(machine, site, "external-operation");
+  if (first !== second) {
+    put(machine, { kind: "boolean", type: result, value: operation.negated }, site);
+    return;
+  }
+  if (!admit(3)) return;
+  const term = machine.deps.typeOf(first);
+  const carrier = term.kind === "string" ? "string" : term.kind === "intrinsic" && term.intrinsic === "bigint" ? "bigint"
+    : term.kind === "literal" && term.value.kind === "boolean" ? "bool" : term.kind === "primitive" ? term.primitive : null;
+  if (carrier === null || carrier !== "string" && carrier !== "bool" && carrier !== "bigint"
+    && !isNativeIntegerPrimitive(carrier) && !isNativeBinaryFloatPrimitive(carrier))
+    return notConstant(machine, site, "external-operation");
+  scalarEquality(machine, carrier, operation.negated, { ...left, type: first }, { ...right, type: second }, result, site);
 }
 
 function searchPosition(machine: Machine, value: ConstValue | undefined, length: number, site: MirSite): number | null {
@@ -639,6 +697,10 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     return;
   }
   if (operation.kind === "string-search") { stringSearch(machine, selected.decision.result, site, unwind); return; }
+  if (operation.kind === "native-sum-equality") {
+    sumEquality(machine, operation, selected.decision.result, site, current(machine).values);
+    return;
+  }
   if (operation.kind === "optional-scalar-equality") {
     optionalScalarEquality(machine, operation, selected.decision.result, site, current(machine).values);
     return;

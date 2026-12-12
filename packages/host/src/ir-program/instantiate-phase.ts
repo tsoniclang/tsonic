@@ -457,6 +457,13 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
               })))));
     });
     case "conversion": return prepareConversionIdentity(scan, value);
+    case "native-sum-equality": return paidPhase<OperationIdentity>(scan, 3, () => {
+      const { alternative, negated } = value;
+      if (alternative === null) return { kind: "copied", value: () => ({ kind: "native-sum-equality", alternative: null, negated }) };
+      return withPlan(typePhase(scan, alternative), selected => ({
+        kind: "copied", value: image => ({ kind: "native-sum-equality", alternative: selected(image), negated }),
+      }));
+    });
     case "native-sum-projection": return paidPhase(scan, 3, () =>
       withPlan(typePhase(scan, value.from), from => withPlan(typePhase(scan, value.to), to => ({
         kind: "copied", value: image => ({ kind: "native-sum-projection", from: from(image), to: to(image) }),
