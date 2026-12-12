@@ -4721,6 +4721,31 @@ function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRe
   return acquired.value;
 }
 
+function standardNumberConstant(scope: CaptureScope, info: CheckedMember, member: Node, selected: RawNodeRef, key: RawMemberKey):
+  Extract<RawMemberUse, { readonly kind: "number-constant" }>["constant"] | null {
+  if (key.kind !== "text") return null;
+  const name = key.value;
+  if (name !== "NaN" && name !== "NEGATIVE_INFINITY" && name !== "POSITIVE_INFINITY" && name !== "MAX_VALUE" && name !== "MIN_VALUE") return null;
+  if (info.accessMode !== "read" || info.callCallee || info.optionalChain || info.selectedDeclaration !== member
+    || info.selectedReadDeclaration !== member || info.sourceReadType === undefined || !admit(scope, "edges", 4)
+    || OpenedProgram.file(scope.program, selected.module)?.bundledLibrary !== true || !scope.shape.isNumberLike(info.sourceReadType)) return null;
+  const { ast } = scope.checked;
+  const receiver = info.receiver.expression;
+  if (ast.kindName(receiver) !== "KindIdentifier" || ast.kindName(member) !== "KindPropertySignature") return null;
+  const owner = ast.parent(member);
+  if (owner === undefined || ast.kindName(owner) !== "KindInterfaceDeclaration" || !admit(scope, "edges", 4)) return null;
+  const qualifier = scope.checker.getSymbolAtLocation(receiver);
+  const ownerName = ast.name(owner);
+  const constructor = ownerName === undefined ? undefined : scope.checker.getSymbolAtLocation(ownerName);
+  if (qualifier === undefined || constructor === undefined || constructor !== scope.checker.getTypeSymbol(info.receiver.type)
+    || scope.checker.getSymbolName(qualifier) !== "Number" || scope.checker.getSymbolName(constructor) !== "NumberConstructor"
+    || !admit(scope, "edges", 2)) return null;
+  const declaration = scope.checker.getSymbolValueDeclaration(qualifier);
+  if (declaration === undefined || ast.kindName(declaration) !== "KindVariableDeclaration") return null;
+  const source = referenceTo(scope, scope.program, declaration);
+  return source !== null && OpenedProgram.file(scope.program, source.module)?.bundledLibrary === true ? name : null;
+}
+
 function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node, key: RawMemberKey): Extract<RawMemberUse, { readonly kind: "property" }>["nativeExtent"] {
   if (key.kind !== "text" || key.value !== OpenedProgram.sourceProfile(scope.program).extentMember || info.accessMode !== "read" || info.callCallee
     || info.selectedDeclaration !== primary || info.selectedReadDeclaration !== primary || info.sourceReadType === undefined)
@@ -5054,6 +5079,11 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
   const readDeclarations = readDeclaration === null ? [] : member.readKind === "method" ? member.declarations : [readDeclaration];
   const writeDeclarations = writeDeclaration === null ? [] : [writeDeclaration];
+  if (!("argument" in info) && selector === undefined && read !== null && viewRead !== null) {
+    const constant = standardNumberConstant(scope, info, primary, selected, member.key);
+    if (scope.meter.refusal !== null) return null;
+    if (constant !== null) return { kind: "number-constant", occurrence, receiver, member: selected, constant, read };
+  }
   const nativeExtent = !("argument" in info) && selector === undefined ? nativeExtentOf(scope, info, primary, member.key) : null;
   if (scope.meter.refusal !== null) return null;
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode, callCallee: info.callCallee,

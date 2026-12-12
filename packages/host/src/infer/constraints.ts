@@ -923,7 +923,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "PropertyAssignment": yield node.initializer; return;
     case "ShorthandPropertyAssignment": yield node.name; return;
     case "SpreadAssignment": yield node.expression; return;
-    case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
+    case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member" && node.tsonic.role !== "number-constant") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
     case "Identifier": case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
     case "NoSubstitutionTemplateLiteral": case "NullKeyword": case "ThisKeyword": case "SuperKeyword": return;
@@ -933,7 +933,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
 
 function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: HirNode, diagnostics: Set<Diagnostic>): void {
   const annotation = node.tsonic;
-  let fact = annotation === null || !("role" in annotation) ? null : annotation.role === "value" || annotation.role === "enum-member"
+  let fact = annotation === null || !("role" in annotation) ? null : annotation.role === "value" || annotation.role === "enum-member" || annotation.role === "number-constant"
     || annotation.role === "array-extent" || annotation.role === "string-extent" ? annotation.value.views.read
     : annotation.role === "assignment-target" ? annotation.place.kind === "available" ? annotation.place.value.read : annotation.place : null;
   if (node.kind === "AwaitExpression" || node.kind === "YieldExpression") {
@@ -1710,6 +1710,12 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
         { type: result, node, component: { kind: "body", value: occurrence } });
       walk.typeOf.set(node.id, result);
+      return undefined;
+    }
+    if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "number-constant") {
+      const read = node.tsonic.value.views.read;
+      if (read.kind !== "available") return callerDefect(PORT, "a standard numeric constant requires its checked read");
+      walk.typeOf.set(node.id, read.value);
       return undefined;
     }
     if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "enum-member") {

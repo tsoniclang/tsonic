@@ -475,6 +475,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
     const materialized = constant.value;
+    if (materialized.kind === "number-constant") {
+      if (kind !== "primitive") return bodyFrontier("A standard number constant requires the selected primitive carrier.");
+      constantOrigins.push(empty);
+      continue;
+    }
     if (materialized.kind === "native-default") {
       const nominal = kind === null ? deps.sourceNominalHoldingOf(account, constant.type) : null;
       if (nominal !== null && nominal.kind !== "complete") return nominal;

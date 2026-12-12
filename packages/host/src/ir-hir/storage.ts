@@ -916,7 +916,7 @@ function optionalObjectValue<Container extends HoldingContainer>(annotation: Obj
 
 function selectedField(access: Access, optional: boolean): DefId | null {
   if (access.kind === "ElementAccessExpression" && !("key" in access.tsonic)) return null;
-  if (optional && access.tsonic.role !== "value" || access.tsonic.role === "enum-member" || access.tsonic.role === "array-extent"
+  if (optional && access.tsonic.role !== "value" || access.tsonic.role === "enum-member" || access.tsonic.role === "number-constant" || access.tsonic.role === "array-extent"
     || access.tsonic.role === "string-extent" || access.tsonic.origins.kind !== "available"
     || access.tsonic.origins.value.length !== 1 || access.tsonic.accessor.kind !== "available" || access.tsonic.accessor.value !== null) return null;
   const origin = access.tsonic.origins.value[0];

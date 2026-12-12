@@ -120,6 +120,20 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
       else if (selected.value.kind === "bigint") put(machine, { kind: "bigint", value: selected.value.value, type: constant.type }, site);
       else put(machine, { ...selected.value, type: constant.type }, site);
       return;
+    case "number-constant": {
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const type = machine.deps.typeOf(constant.type);
+      if (type.kind !== "primitive" || type.primitive !== "float64")
+        return fail("A standard numeric constant requires its selected binary64 type.", site.origin);
+      const format = selectedFloatingFormat(machine, type.primitive, site.origin);
+      if (format === null) return;
+      const name = selected.constant;
+      if (format.interchange !== "ieee754-binary64" || name === "NaN") return notConstant(machine, site, "external-operation");
+      const bits = name === "POSITIVE_INFINITY" ? 0x7ff0000000000000n : name === "NEGATIVE_INFINITY" ? 0xfff0000000000000n
+        : name === "MAX_VALUE" ? 0x7fefffffffffffffn : 1n;
+      put(machine, { kind: "floating", type: constant.type, bits }, site);
+      return;
+    }
     case "native-default": {
       const type = constant.type;
       const carrier = nativeCarrierOf(machine.deps.types, type, id =>

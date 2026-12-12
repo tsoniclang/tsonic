@@ -17,7 +17,7 @@ import type {
   ArtifactBindings, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode,
 } from "../ir-types/contract.js";
 import type { IteratorCallDecision, LogicalCapture, ObjectInitializationSlot } from "../ir-infer/contract.js";
-import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { HirCallableEndpoint, NumberConstant } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { FailureKind } from "../ir-infer/contract.js";
 
@@ -56,6 +56,7 @@ export interface MirConstant {
 export type MirConstantValue =
   | { readonly kind: "literal"; readonly value: LiteralValue }
   | { readonly kind: "native-default" }
+  | { readonly kind: "number-constant"; readonly constant: NumberConstant }
   | { readonly kind: "definition"; readonly definition: DefId; readonly bindings: ArtifactBindings }
   | { readonly kind: "metadata"; readonly definition: DefId; readonly bindings: ArtifactBindings }
   | { readonly kind: "observation"; readonly at: NodeRef }

@@ -4805,7 +4805,10 @@ export interface CheckedMemberTarget extends HirCoreCarrier {
   readonly staticFamilyQualifier: CheckedStaticFamilyQualifier | null;
 }
 
+export type NumberConstant = "NaN" | "NEGATIVE_INFINITY" | "POSITIVE_INFINITY" | "MAX_VALUE" | "MIN_VALUE";
+
 export type CheckedMember = CheckedMemberValue | CheckedMemberTarget | (HirCoreCarrier & (
+  | { readonly role: "number-constant"; readonly constant: NumberConstant; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "enum-member"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "array-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "string-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }

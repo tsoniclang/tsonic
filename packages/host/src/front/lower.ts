@@ -1872,23 +1872,29 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       if (context === "declaration-name" && lowering.memberUses.has(node.id))
         return throwInvariant(invariant("A nonexecuting declaration name cannot retain a captured runtime member use."));
       const access = lowering.assignmentTargets.get(node.id) ?? "read";
-      const enumUse = lowering.memberUses.get(node.id);
-      if (enumUse?.kind === "enum") {
+      const use = lowering.memberUses.get(node.id);
+      if (use?.kind === "enum" || use?.kind === "number-constant") {
         const receiver = expression(lowering, node.expression);
         const captured = value.value.views.read;
         const type = captured.kind === "available" ? readType(lowering.deps.types, captured.value) : null;
         if (access !== "read" || node.name.kind !== "Identifier" || node.questionDotToken !== null || receiver.kind !== "Identifier"
-          || enumUse.receiver.module !== lowering.raw.module || enumUse.receiver.node !== receiver.id
-          || receiver.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== receiver.tsonic.nominal)
-          return throwInvariant(invariant("An enum read must retain its actual checked qualifier and native owner."));
-        const declaration = lowering.deps.definitionOf(enumUse.member);
+          || use.receiver.module !== lowering.raw.module || use.receiver.node !== receiver.id)
+          return throwInvariant(invariant("A qualified constant must retain its actual direct receiver and selector."));
+        if (use.kind === "enum") {
+          if (receiver.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== receiver.tsonic.nominal)
+            return throwInvariant(invariant("An enum read must retain its actual checked qualifier and native owner."));
+        } else if (node.name.text !== use.constant || type?.kind !== "primitive" || type.primitive !== "float64")
+          return throwInvariant(invariant("A standard numeric read requires its checked binary64 member."));
+        const declaration = lowering.deps.definitionOf(use.member);
+        const selectedMember = { owner: declaration, node: use.member.node };
+        const core = coreOf(lowering, node.id);
         lowering.memberUses.delete(node.id);
         return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: receiver, questionDotToken: null,
           name: { ...headerOf(node.name), kind: node.name.kind, text: node.name.text,
             tsonic: { core: coreOf(lowering, node.name.id), role: "property-name", key: { kind: "available", value: { kind: "text", value: node.name.text } },
               origins: { kind: "available", value: [{ kind: "declared", declaration }] } } },
-          tsonic: { core: coreOf(lowering, node.id), role: "enum-member", value: value.value,
-            selectedMember: { owner: declaration, node: enumUse.member.node } } } };
+          tsonic: use.kind === "enum" ? { core, role: "enum-member", value: value.value, selectedMember }
+            : { core, role: "number-constant", constant: use.constant, value: value.value, selectedMember } } };
       }
       return memberUse(lowering, node, value.value, access);
     }

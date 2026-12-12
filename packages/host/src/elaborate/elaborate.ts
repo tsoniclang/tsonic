@@ -2857,6 +2857,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               operation: { kind: "decided", decision: operation }, ...(receiverCheck && { receiverCheck }) } };
           return;
         }
+        if (node.tsonic.role === "number-constant") {
+          if (!building) return;
+          const checked = node.tsonic;
+          const type = checked.value.views.read;
+          const name = node.name;
+          if (node.questionDotToken !== null || node.expression.kind !== "Identifier" || type.kind !== "available"
+            || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available"
+            || name.tsonic.key.value.kind !== "text" || name.tsonic.key.value.value !== checked.constant)
+            return callerDefect("a numeric constant retains its checked receiver, selector and read type", node.origin);
+          expressions[position] = { ...header(node), kind: node.kind, questionDotToken: null,
+            expression: declarationNameExpression(node.expression),
+            name: { ...header(name), kind: name.kind, text: name.text, tsonic: { role: "property-name", key: name.tsonic.key.value } },
+            tsonic: { role: "number-constant", constant: checked.constant, ...valueOf(position, type.value, node.origin) } };
+          return;
+        }
         if (node.tsonic.role === "enum-member") {
           if (!building) return;
           const qualifier = node.expression;

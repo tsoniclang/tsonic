@@ -1189,6 +1189,10 @@ function scheduleFieldKey(lowering: Lowering, access: MemberAccess, pending: Ext
 function propertyRead(lowering: Lowering, node: PropertyAccess, chain: PropertyChain | null): boolean {
   const payload = node.tsonic;
   const optional = node.flags.includes("OptionalChain");
+  if (payload.role === "number-constant" && !optional) {
+    value(lowering, payload, node);
+    return pushConstant(lowering, node, rawType(payload), { kind: "number-constant", constant: payload.constant });
+  }
   if (payload.role === "enum-member" && !optional) return enumOperand(lowering, node, payload, payload.resolution);
   if (payload.role !== "value" && payload.role !== "array-extent" && payload.role !== "string-extent")
     return notLoweredYet(`a property access of role ${payload.role}`, node.origin);

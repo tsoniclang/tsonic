@@ -2,7 +2,7 @@ import type { Cause, CheckerDiagnosticRef, Diagnostic, Result } from "../diag/co
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
 import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativeArgumentPassing, NativePrimitive, NativeResultLocation, PassingMode, ReceiverAccess, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedGuardEdge, CheckedOptionalPropertyStorageOf, CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
+import type { CheckedGuardEdge, CheckedOptionalPropertyStorageOf, CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NumberConstant, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, NativeNominalHoldingOf, NativeResultLocationOf, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
@@ -654,7 +654,9 @@ export interface RawNamespaceCallUse {
   readonly read: RawTypeId;
 }
 
-export type RawMemberUse = RawPropertyUse | RawEnumUse | RawNamespaceCallUse;
+export type RawMemberUse = RawPropertyUse | RawEnumUse | RawNamespaceCallUse
+  | { readonly kind: "number-constant"; readonly occurrence: RawNodeRef; readonly receiver: RawNodeRef;
+      readonly member: RawNodeRef; readonly constant: NumberConstant; readonly read: RawTypeId };
 
 export interface RawIteratorWitness {
   readonly declarations: readonly RawNodeRef[];

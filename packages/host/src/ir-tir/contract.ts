@@ -4,7 +4,7 @@ import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance,
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, NarrowedRefinement, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ArrayIndexDecision, ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
-import type { ArrowFunction, CheckedClassQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
+import type { ArrowFunction, CheckedClassQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, NumberConstant, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
@@ -294,6 +294,7 @@ export type TypedMember =
   | DeclarationNameExpression
   | (TypedValue & { readonly role: "value"; readonly selection: RuleOutcome<MemberSelection>; readonly receiverCheck?: NarrowedRefinement })
   | (TypedValue & { readonly role: "intrinsic-symbol" })
+  | (TypedValue & { readonly role: "number-constant"; readonly constant: NumberConstant })
   | (TypedValue & { readonly role: "enum-member"; readonly resolution: TirEnumResolution })
   | (TypedValue & ({ readonly role: "array-extent" } | { readonly role: "string-extent" })
       & { readonly operation: RuleOutcome<TypedOperation>; readonly receiverCheck?: NarrowedRefinement })

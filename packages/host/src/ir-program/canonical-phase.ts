@@ -230,6 +230,11 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
   if (value.role === "enum-member") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(prepareEnumResolution(scan, value.resolution), resolution =>
       ({ kind: "copied", value: image => ({ ...common(image), role: "enum-member", resolution: resolution(image) }) }))));
+  if (value.role === "number-constant") return paidPhase(scan, 8, () => {
+    const constant = value.constant;
+    return withPlan(prepareValue(scan, value, at), common =>
+      ({ kind: "copied", value: image => ({ ...common(image), role: "number-constant", constant }) }));
+  });
   if (value.role === "intrinsic-symbol") return paidPhase(scan, 7, () => withPlan(prepareValue(scan, value, at), common =>
     ({ kind: "copied", value: image => ({ ...common(image), role: "intrinsic-symbol" }) })));
   return withPlan(prepareOutcome(scan, () => value.selection, member => prepareSelection(scan, member), at + ".selection"),
