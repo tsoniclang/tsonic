@@ -27,7 +27,7 @@ test("the private call argument collector rejects a missing or projected place i
   };
   for (const [operand, message] of [
     [{ kind: "constant", constant: 0 }, "a place argument completed without a place"],
-    [{ kind: "place", place: 0 }, "a local place argument has a projected place"],
+    [{ kind: "place", place: 0 }, "a place argument requires its actual local or selected native static storage"],
   ]) {
     const lowering = { state: { places: [{ base: { kind: "place" } }] }, exposed: new Set(), reads: new Map(),
       operands: [{ kind: "plain", operand, pendingRead: false, storage: 0, site }] };

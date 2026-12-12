@@ -411,7 +411,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       typeOf: draft.typeOf, operators: new Map(), returnPart, bindingProducts: null, returnedOperand: false, bareReturn: null };
     const inferReturn = returnPart !== undefined;
     const concise = body.root.kind !== "Block" && body.root.kind !== "SourceFile" && (inferReturn || own !== null);
-    const inferInitializer = owned.some(part => part.part.kind === "variable" || part.part.kind === "parameter-initializer"
+    const inferInitializer = owned.some(part => part.part.kind === "variable" || part.part.kind === "field" || part.part.kind === "parameter-initializer"
       || part.part.kind === "enum-member-value");
     for (const part of owned) {
       const diagnostic = allocate(walk, { kind: "signature", signature: part, occurrence: refOf(walk, body.root) });
@@ -562,7 +562,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const coalesce = node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken";
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || coalesce || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
-          || frame.node.kind === "PrefixUnaryExpression" && !signedImmediate || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
+          || frame.node.kind === "PrefixUnaryExpression" && !signedImmediate || frame.node.kind === "PostfixUnaryExpression"
+          || frame.node.kind === "TypeOfExpression" || frame.node.kind === "VoidExpression"
           || frame.node.kind === "ConditionalExpression" || frame.node.kind === "AwaitExpression"
           || frame.node.kind === "CallExpression" && placement === null || frame.node.kind === "NewExpression"
           || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
@@ -871,7 +872,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       if (statementList) return;
       return notInferredYet(PORT, `a ${node.kind}`, node.origin);
     case "ParenthesizedExpression": case "AsExpression": case "TypeAssertionExpression": case "SatisfiesExpression":
-    case "NonNullExpression": case "VoidExpression": yield node.expression; return;
+    case "NonNullExpression": case "TypeOfExpression": case "VoidExpression": yield node.expression; return;
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": yield node.operand; return;
     case "BinaryExpression": yield node.left; yield node.right; return;
     case "ConditionalExpression": yield node.condition; yield node.whenTrue; yield node.whenFalse; return;
@@ -912,7 +913,8 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   if (node.kind === "AwaitExpression" || node.kind === "YieldExpression") {
     collectOriginalFact(deps, node.tsonic.protocol, diagnostics);
     fact = node.tsonic.views.read;
-  } else if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression" || node.kind === "TemplateExpression") fact = node.tsonic.views.read;
+  } else if (node.kind === "ConditionalExpression" || node.kind === "TypeOfExpression"
+    || node.kind === "VoidExpression" || node.kind === "TemplateExpression") fact = node.tsonic.views.read;
   else if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) fact = node.tsonic.views.read;
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
@@ -1693,7 +1695,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     walk.typeOf.set(node.id, result);
   }
-  else if (node.kind === "VoidExpression") unaryConstraint(walk, node, node.expression, "void");
+  else if (node.kind === "TypeOfExpression" || node.kind === "VoidExpression")
+    unaryConstraint(walk, node, node.expression, node.kind === "TypeOfExpression" ? "typeof" : "void");
   else if (node.kind === "PrefixUnaryExpression" || node.kind === "PostfixUnaryExpression") {
     if (node.kind === "PrefixUnaryExpression" && walk.typeOf.has(node.id)) return;
     const operator = prefixOperatorOf(node.operator);

@@ -934,7 +934,9 @@ export type OperationIdentity =
   | { readonly kind: "library" | "core"; readonly declaration: DefId; readonly bindings: BindingVector }
   | { readonly kind: "pointer-address" | "pointer-read" | "pointer-write" | "pointer-offset" }
   | { readonly kind: "native-default" }
-  | { readonly kind: "type-query" | "discard" | "unsafe-context" };
+  | { readonly kind: "runtime-category"; readonly present: "boolean" | "number" | "bigint" | "string" | "object" | "function";
+      readonly testAbsence: boolean }
+  | { readonly kind: "discard" | "unsafe-context" };
 
 export interface OperationDecision {
   readonly kind: "selected";
@@ -1363,6 +1365,7 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 
 export type OperatorQualification =
   | QualifiedOperatorPresence
+  | { readonly kind: "numeric-category"; readonly base: "number" | "bigint" }
   | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
       readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };

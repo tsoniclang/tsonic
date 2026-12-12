@@ -8794,20 +8794,24 @@ function retainPresenceTest(scope: CaptureScope, node: Node, occurrence: RawNode
     && syntax.operatorToken.kind !== "ExclamationEqualsEqualsToken") return true;
   const absent = (operand: typeof syntax.left) => operand.kind === "NullKeyword" ||
     operand.kind === "Identifier" && operand.text === "undefined";
-  const missing = absent(syntax.right) ? syntax.right : absent(syntax.left) ? syntax.left : null;
-  const subject = missing === syntax.right ? syntax.left : syntax.right;
-  if (missing === null || subject.kind !== "Identifier") return true;
+  const query = syntax.left.kind === "TypeOfExpression" && syntax.right.kind === "StringLiteral" ? syntax.left
+    : syntax.right.kind === "TypeOfExpression" && syntax.left.kind === "StringLiteral" ? syntax.right : null;
+  const compared = query !== null ? query === syntax.left ? syntax.right : syntax.left
+    : absent(syntax.right) ? syntax.right : absent(syntax.left) ? syntax.left : null;
+  const subject = query !== null ? query.expression : compared === syntax.right ? syntax.left : syntax.right;
+  if (compared === null || subject.kind !== "Identifier") return true;
   if (!admit(scope, "edges", 2)) return false;
-  const checkedSubject = scope.sourceNodes[subject.id], checkedMissing = scope.sourceNodes[missing.id];
-  if (checkedSubject === undefined || checkedMissing === undefined) return throwInvariant(invariant("An absence comparison retains both numbered operands."));
-  if (missing.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedMissing)?.kind !== "undefined") return true;
+  const checkedSubject = scope.sourceNodes[subject.id], checkedComparison = scope.sourceNodes[compared.id];
+  if (checkedSubject === undefined || checkedComparison === undefined) return throwInvariant(invariant("An absence comparison retains both numbered operands."));
+  if (compared.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedComparison)?.kind !== "undefined") return true;
   const symbol = scope.checker.getSymbolAtLocation(checkedSubject);
   if (symbol === undefined) return true;
   const existing = scope.presenceTests?.get(symbol);
   if (!admit(scope, "facts", 1 + Number(existing === undefined) + Number(scope.presenceTests === null))) return false;
   const tests = existing ?? new Map<Node, boolean>();
   if (existing === undefined) (scope.presenceTests ??= new Map()).set(symbol, tests);
-  tests.set(node, syntax.operatorToken.kind === "ExclamationEqualsEqualsToken");
+  const equalWhenAbsent = compared.kind !== "StringLiteral" || compared.text === "object";
+  tests.set(node, (syntax.operatorToken.kind === "ExclamationEqualsEqualsToken") === equalWhenAbsent);
   return true;
 }
 

@@ -58,7 +58,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
   "EmptyStatement", "DebuggerStatement", "LabeledStatement",
   "BinaryExpression", "ConditionalExpression", "ColonToken", "PrefixUnaryExpression", "PostfixUnaryExpression", "PlusToken", "EqualsToken",
-  "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "VoidExpression",
+  "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "TypeOfExpression", "VoidExpression",
   "AsExpression", "TypeAssertionExpression", "SatisfiesExpression", "NonNullExpression",
   "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "EqualsEqualsToken", "EqualsEqualsEqualsToken", "ExclamationEqualsToken", "ExclamationEqualsEqualsToken",
   "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken", "InstanceOfKeyword",
@@ -719,6 +719,33 @@ function checkerViewsOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.
   const contextual = typeFactOf(lowering, views.contextual);
   if (contextual.kind !== "complete") return contextual;
   return { kind: "complete", value: { read: read.value, declared: declared.value, contextual: contextual.value } };
+}
+
+function numericBaseOf(lowering: Lowering, operand: NodeId): "number" | "bigint" | null | TypePublicationStop {
+  const paid = admitTypePublicationStep(lowering.typeWork, 4);
+  if (paid !== null) return paid;
+  const read = lowering.views.get(operand)?.read;
+  if (read?.kind !== "available") return null;
+  const converted = lowering.convertedTypes.get(read.value);
+  if (converted === undefined) return null;
+  const storage = readType(lowering.deps.types, converted.type);
+  let category = converted.evidence.category;
+  if (storage.kind === "optional") {
+    const form = lowering.raw.types.types[read.value]?.form;
+    if (form?.kind !== "available" || form.value.kind !== "union") return null;
+    for (let index = 0; index < form.value.members.length; index += 1) {
+      const step = admitTypePublicationStep(lowering.typeWork, 2);
+      if (step !== null) return step;
+      const member = form.value.members[index];
+      if (member === undefined) return throwInvariant(invariant("A checked choice requires each actual member."));
+      const candidate = lowering.convertedTypes.get(member);
+      if (candidate?.type === storage.value) {
+        category = candidate.evidence.category;
+        break;
+      }
+    }
+  }
+  return category.kind === "known" && (category.category === "number" || category.category === "bigint") ? category.category : null;
 }
 
 function valueOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.CheckedValue> {
@@ -1556,6 +1583,13 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, text: node.text, tokenFlags: node.tokenFlags,
         tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value,
           literal: { ...type.value, token: authored.token } } } };
+    }
+    case "TypeOfExpression": {
+      const subject = expression(lowering, node.expression);
+      const numericBase = numericBaseOf(lowering, subject.id);
+      if (numericBase !== null && typeof numericBase !== "string") return numericBase;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: subject,
+        tsonic: { core: coreOf(lowering, node.id), ...value.value, numericBase } } };
     }
     case "ParenthesizedExpression": case "NonNullExpression": case "VoidExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),

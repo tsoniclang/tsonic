@@ -211,7 +211,8 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "field-write" ? fieldWrite(lowering, next)
         : next.kind === "index-receiver" ? indexReceiver(lowering, next)
         : next.kind === "index-key" ? indexKey(lowering, next)
-        : next.kind === "void-result" ? pushLiteral(lowering, next.node, next.storage, { kind: "absence" })
+        : next.kind === "literal-result" ? pushLiteral(lowering, next.node, next.storage, next.value)
+        : next.kind === "category" ? categoryChoice(lowering, next)
         : next.kind === "suspend" ? finishSuspension(lowering, next)
         : next.kind === "operation" ? operation(lowering, next)
           : next.kind === "narrow" ? narrow(lowering, next.node, next.narrowing)
@@ -478,7 +479,13 @@ function literal(lowering: Lowering, node: NodeHeader, payload: TypedValue, sele
       storage = converted;
     } else value(lowering, payload, node);
   } else value(lowering, payload, node);
-  if (lowering.work.at(-1)?.kind === "discard") {
+  const consumer = lowering.work.at(-1);
+  if (consumer?.kind === "category") {
+    lowering.work.pop();
+    return pushLiteral(lowering, consumer.node, consumer.storage, { kind: "string",
+      value: selected.kind === "absence" ? "object" : consumer.present });
+  }
+  if (consumer?.kind === "discard") {
     lowering.work.pop();
     return true;
   }
@@ -852,12 +859,22 @@ function unary(lowering: Lowering, node: NodeHeader & { readonly kind: "PrefixUn
   value(lowering, payload, node);
   if (payload.operation.kind !== "decided") return callerDefect("a deferred operation", node.origin);
   const operation = payload.operation.decision;
-  if (node.kind === "VoidExpression") {
-    const { decision } = operation;
-    if (decision.operation.kind !== "discard" || decision.execution.kind !== "pure")
+  const { decision } = operation;
+  const selected = decision.operation;
+  if (node.kind === "TypeOfExpression" || node.kind === "VoidExpression") {
+    if (node.kind === "TypeOfExpression") {
+      if (selected.kind !== "runtime-category" || decision.execution.kind !== "pure" || decision.operands.length !== 1
+        || operation.permissionScope !== null)
+        return callerDefect("typeof without its selected runtime category", node.origin);
+    } else if (selected.kind !== "discard" || decision.execution.kind !== "pure")
       return callerDefect("void without its selected discard operation", node.origin);
-    if (lowering.work.at(-1)?.kind !== "discard")
-      lowering.work.push({ kind: "void-result", node, storage: decision.result }, { kind: "discard", node, read: null });
+    if (lowering.work.at(-1)?.kind !== "discard") {
+      if (selected.kind === "runtime-category" && selected.testAbsence)
+        lowering.work.push({ kind: "category", node, storage: decision.result, present: selected.present });
+      else lowering.work.push({ kind: "literal-result", node, storage: decision.result,
+        value: selected.kind === "runtime-category" ? { kind: "string", value: selected.present } : { kind: "absence" } },
+        { kind: "discard", node, read: null });
+    }
   } else lowering.work.push({ kind: "operation", node, operation, form: "unary" });
   lowering.work.push({ kind: "expression", node: operand });
   return true;
@@ -1038,6 +1055,31 @@ function store(lowering: Lowering, pending: Extract<Work, { readonly kind: "stor
       ? { ...result, kind: "local-read", operand: right.operand, root: right.root, local: right.local }
       : { ...result, kind: "plain", operand: right.operand });
   }
+  return true;
+}
+
+function categoryChoice(lowering: Lowering, { node, storage, present: label }: Extract<Work, { kind: "category" }>): boolean {
+  const { operand } = popOperand(lowering, failure("typeof requires its evaluated operand", node.origin));
+  const { state } = lowering;
+  const site = siteOf(lowering.body, node);
+  const destination = temporary(lowering, storage, site);
+  if (destination === null) return false;
+  const absent = newBlock(state, site);
+  if (absent === null) return false;
+  const present = newBlock(state, site);
+  if (present === null) return false;
+  const exit = newBlock(state, site);
+  if (exit === null) return false;
+  terminate(state, { ...site, kind: "absence-test", operand, absent, present });
+  for (const block of [absent, present]) {
+    enterBlock(state, block);
+    const text = constantOperand(state, storage, { kind: "literal", value: { kind: "string", value: block === absent ? "object" : label } });
+    if (text === null || !emitStatement(state, { ...site, kind: "assign", place: destination, step: null,
+      value: { kind: "use", operand: text } })) return false;
+    terminate(state, { ...site, kind: "goto", target: exit });
+  }
+  enterBlock(state, exit);
+  pushOperand(lowering, held(destination, storage, site));
   return true;
 }
 

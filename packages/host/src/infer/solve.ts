@@ -1302,6 +1302,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const { operator } = constraint;
       const [first, second] = constraint.operands;
       let qualification: OperatorQualification | null = null;
+      if (operator === "typeof" && first !== undefined && resolved(first).kind !== "error") {
+        const paid = admitTypePublicationStep(deps.typeWork, 2);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, deps.hirBody(constraint.occurrence.body).root.origin, unit);
+        const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
+        if (node?.kind !== "TypeOfExpression") return callerDefect(PORT, "typeof requires the actual checked expression");
+        const base = node.tsonic.numericBase;
+        if (base !== null) {
+          const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
+          if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, node.origin, unit);
+          qualification = { kind: "numeric-category", base };
+        }
+      }
       if (operator === "instanceof" && first !== undefined && second !== undefined
         && resolved(first).kind !== "error" && resolved(second).kind !== "error") {
         let stopped: ReturnType<typeof admitTypePublicationStep> = null;

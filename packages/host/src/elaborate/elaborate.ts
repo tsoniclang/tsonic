@@ -610,6 +610,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("the unary operator constraint must retain its authored operator", origin);
       if (node?.kind === "VoidExpression" && constraint.operator !== "void")
         return callerDefect("the void operator constraint must retain its authored operator", origin);
+      if (node?.kind === "TypeOfExpression" && constraint.operator !== "typeof")
+        return callerDefect("the typeof constraint must retain its authored operator", origin);
       if (node?.kind === "CaseClause" && constraint.operator !== "===")
         return callerDefect("a case comparison must retain strict equality", origin);
       if (node?.kind === "BinaryExpression") {
@@ -2636,21 +2638,23 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               completion: protocol.completion, sent: protocol.sent, thrown: protocol.thrown, steps: [] } } } };
         return;
       }
-      case "VoidExpression": {
+      case "TypeOfExpression": case "VoidExpression": {
         if (!building) {
           visit(node.expression);
           return;
         }
-        const operation = operations[position] ?? compilerDefect("open position: no operator decision at the void expression", node.origin);
+        const operation = operations[position] ?? compilerDefect("open position: no operator decision at the unary expression", node.origin);
         const checked = node.tsonic.views.read;
         const operand = values[nodePosition(node.expression.id)];
-        if (checked.kind !== "available" || checked.value !== operation.decision.result
-          || operation.decision.operation.kind !== "discard" || operation.decision.execution.kind !== "pure"
-          || operation.decision.operands.length !== 1 || operation.decision.operands[0] !== operand?.convertedType)
-          return callerDefect("a typed void expression retains its checked result and one actual discarded value", node.origin);
+        const { decision } = operation;
+        if (checked.kind !== "available" || decision.execution.kind !== "pure"
+          || decision.operands.length !== 1 || decision.operands[0] !== operand?.convertedType
+          || (node.kind === "VoidExpression" ? decision.operation.kind !== "discard" || checked.value !== decision.result
+            : decision.operation.kind !== "runtime-category"))
+          return callerDefect("a typed unary expression retains its selected operation and one evaluated operand", node.origin);
         read.operations.add(position);
         expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
-          tsonic: { ...valueOf(position, checked.value, node.origin), operation: { kind: "decided", decision: operation } } };
+          tsonic: { ...valueOf(position, decision.result, node.origin), operation: { kind: "decided", decision: operation } } };
         return;
       }
       case "PrefixUnaryExpression": case "PostfixUnaryExpression": {

@@ -1905,7 +1905,9 @@ export const checkedOptionalGuardOf: CheckedOptionalGuardOf = (body, node, stora
     && condition.operatorToken.kind !== "ExclamationEqualsEqualsToken" || !read.admit(4, 0)) return null;
   const absent = (operand: typeof condition.left) => operand.kind === "NullKeyword" ||
     operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "intrinsic-value";
-  const subject = absent(condition.left) ? condition.right : absent(condition.right) ? condition.left : null;
+  const subject = condition.left.kind === "TypeOfExpression" && condition.right.kind === "StringLiteral" ? condition.left.expression
+    : condition.right.kind === "TypeOfExpression" && condition.left.kind === "StringLiteral" ? condition.right.expression
+    : absent(condition.left) ? condition.right : absent(condition.right) ? condition.left : null;
   if (subject?.kind !== "Identifier" || subject.tsonic.role !== "value" || subject.tsonic.resolution.kind !== "local"
     || subject.tsonic.resolution.local.body !== name.resolution.local.body || subject.tsonic.resolution.local.local !== name.resolution.local.local)
     return null;

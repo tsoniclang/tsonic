@@ -352,7 +352,8 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
   switch (value.kind) {
     case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator":
     case "optional-scalar-equality": case "absence-test": case "reference-identity": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
-    case "string-interpolation": case "native-default": case "type-query": case "discard": case "unsafe-context": return borrowPhase(scan, 1, value);
+    case "string-interpolation": case "native-default": case "discard": case "unsafe-context": return borrowPhase(scan, 1, value);
+    case "runtime-category": return borrowPhase(scan, 3, value);
     case "utf16-string-iteration": return paidPhase(scan, 2, () => {
       const step = value.step;
       return { kind: "copied", value: () => ({ kind: "utf16-string-iteration", step }) };

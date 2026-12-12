@@ -472,8 +472,21 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
             : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
     }
-    if (form === null)
+    if (form === null) {
+      if (deps.selectedNativeFacts.nonOptionalSumConstruction === null) {
+        const read = admitTypePublicationStep(work.typeWork);
+        if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
+        let present = readType(deps.types, parameter.type);
+        if (present.kind === "optional") {
+          const payload = admitTypePublicationStep(work.typeWork);
+          if (payload !== null) return refuseTypeConstruction(work.typeWork, payload, origin, work.unit);
+          present = readType(deps.types, present.value);
+        }
+        if (present.kind === "union")
+          return noApplicableArgument(origin, "The supplied value has no native representation in the selected parameter's alternatives.");
+      }
       return notDecidedYet("the actual selected argument embedding contribution", origin);
+    }
     let transfers = form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
     if (!operandFlow && !transfers && form === "literal-fit") {
       const room = admitTypePublicationStep(work.typeWork);

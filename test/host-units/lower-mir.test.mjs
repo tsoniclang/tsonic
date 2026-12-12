@@ -1112,7 +1112,8 @@ test("direct field lowering does not replace a check or accessor selection", () 
   assert.throws(() => produced(deps, target.tir, []), /property access of role assignment-target/);
   const optional = make("optional", b => ({ ...b.property(b.id("box", 0, directBox), "flag", b.read(T.bool, directField)),
     questionDotToken: { kind: "QuestionDotToken", tsonic: null } }));
-  assert.throws(() => produced(deps, optional.tir, []), /selected optional field read/);
+  assert.throws(() => produced(deps, optional.tir, []), error => defectOfLowerMir(error)
+    && error.message === "caller defect: a property guard and its segments belong to an actual chain");
   const crossed = make("crossed", b => b.property(b.id("box", 0, directBox), "flag", b.read(T.int32, directField)));
   assert.throws(() => produced(deps, crossed.tir, []), /field read inconsistent with its selected storage/);
   const noPlace = make("constant", b => b.property(b.keyword("TrueKeyword", T.bool), "flag", b.read(T.bool, directField)));
@@ -1406,7 +1407,8 @@ test("selected static field: ordinary receiver evaluation remains for aliases, w
   });
   assert.throws(() => produced(deps, rejected("optional", field => {
     field.questionDotToken = { kind: "QuestionDotToken", tsonic: null };
-  }).tir, []), /selected optional field read/u);
+  }).tir, []), error => defectOfLowerMir(error)
+    && error.message === "caller defect: a property guard and its segments belong to an actual chain");
   assert.throws(() => produced(deps, rejected("checked", field => {
     const { decision } = directField.decision;
     field.tsonic.selection = { kind: "decided", decision: { ...directField.decision,
@@ -2176,40 +2178,34 @@ test("selected unary values use the same operation placement and exact record ac
     { kind: "unary", operation: typedOperation(not), operand: { kind: "place", place: 0 } });
 });
 
-test("typeof applies its selected operation and void observes its operand before normal absence", () => {
-  for (const [kind, identity, result] of [["TypeOfExpression", "type-query", T.string], ["VoidExpression", "discard", T.absence]]) {
-    const discards = kind === "VoidExpression";
+test("static typeof and void observe their actual operand before materializing the normal result", () => {
+  for (const [kind, identity, result, literal, failure] of [
+    ["TypeOfExpression", { kind: "runtime-category", present: "number", testAbsence: false }, T.string,
+      { kind: "string", value: "number" }, "typeof without its selected runtime category"],
+    ["VoidExpression", { kind: "discard" }, T.absence, { kind: "absence" }, "void without its selected discard operation"],
+  ]) {
     for (const [name, execution] of Object.entries(EXECUTIONS)) {
-      const decision = selected({ kind: identity }, [T.int32], result, execution);
+      const decision = selected(identity, [T.int32], result, execution);
       const program = shaped(`unary.${kind}.${name}`, [["x", "required", T.int32]], result, b => b.block(b.returns({
         $: "selected", kind, expression: { $: "operand", ...b.id("x", 0, T.int32) },
         tsonic: value(result, { operation: { kind: "decided", decision: typedOperation(decision) } }),
       })));
-      if (discards && execution.kind !== "pure") {
+      if (execution.kind !== "pure") {
         assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error)
-          && error.message === "caller defect: void without its selected discard operation", name);
+          && error.message === "caller defect: " + failure, name);
         continue;
       }
       const mir = lower(program);
-      if (discards) {
-        const [block] = mir.blocks;
-        assert.equal(mir.blocks.length, 1);
-        assert.deepEqual(block.statements.map(row => row.kind), ["storage-live", "assign"]);
-        assert.deepEqual([block.statements[1].tir.node, block.statements[1].value],
-          [program.at("operand"), { kind: "use", operand: { kind: "place", place: 0 } }]);
-        assert.equal(mir.locals[block.statements[0].local].storage, T.int32);
-        assert.equal(mir.constants.length, 1);
-        assert.deepEqual([mir.constants[0].type, mir.constants[0].value, block.terminator.value],
-          [T.absence, { kind: "literal", value: { kind: "absence" } }, { kind: "constant", constant: mir.constants[0].id }]);
-      } else if (execution.kind === "pure") assert.deepEqual(mir.blocks[0].statements[1].value,
-        { kind: "unary", operation: typedOperation(decision), operand: { kind: "place", place: 0 } });
-      else {
-        assert.deepEqual(mir.blocks[0].terminator.operands, [{ kind: "place", place: 0 }]);
-        assert.deepEqual(mir.blocks[0].terminator.operation, typedOperation(decision));
-        assert.equal(mir.blocks[0].terminator.unwind.kind, execution.failure === "unwind" ? "escape" : execution.failure);
-      }
-      if (!discards) assert.deepEqual(mir.blocks.at(-1).terminator.value, { kind: "place", place: 1 });
-      const records = discards ? 8 : 7;
+      const [block] = mir.blocks;
+      assert.equal(mir.blocks.length, 1);
+      assert.deepEqual(block.statements.map(row => row.kind), ["storage-live", "assign"]);
+      assert.deepEqual([block.statements[1].tir.node, block.statements[1].value],
+        [program.at("operand"), { kind: "use", operand: { kind: "place", place: 0 } }]);
+      assert.equal(mir.locals[block.statements[0].local].storage, T.int32);
+      assert.equal(mir.constants.length, 1);
+      assert.deepEqual([mir.constants[0].type, mir.constants[0].value, block.terminator.value],
+        [result, { kind: "literal", value: literal }, { kind: "constant", constant: mir.constants[0].id }]);
+      const records = 8;
       for (let maximumRecords = 0; maximumRecords < records; maximumRecords += 1)
         assert.equal(produced({ ...deps, limits: { maximumRecords } }, program.tir, []).kind, "refused", `${kind}/${name} under ${maximumRecords}`);
       assert.deepEqual(produced({ ...deps, limits: { maximumRecords: records } }, program.tir, []).value, mir);
@@ -2223,14 +2219,12 @@ test("typeof applies its selected operation and void observes its operand before
       assert.equal(graph.blocks[0].terminator.tir.node, effectful.at("effect"));
       assert.deepEqual(graph.blocks[0].terminator.operation, typedOperation(operandEffect));
       const query = graph.blocks[1];
-      if (discards) {
-        assert.equal(graph.blocks.length, 2);
-        assert.deepEqual([graph.blocks[0].terminator.next, graph.blocks[0].terminator.unwind], [query.id, { kind: "escape" }]);
-        assert.deepEqual(query.statements, []);
-        assert.deepEqual(query.terminator.value, { kind: "constant", constant: graph.constants[0].id });
-      } else if (execution.kind === "pure") assert.deepEqual(query.statements[1].value.operand, { kind: "place", place: 1 });
-      else assert.deepEqual(query.terminator.operands, [{ kind: "place", place: 1 }]);
-      const effectRecords = discards ? 8 : 11;
+      assert.equal(graph.blocks.length, 2);
+      assert.deepEqual([graph.blocks[0].terminator.next, graph.blocks[0].terminator.unwind], [query.id, { kind: "escape" }]);
+      assert.deepEqual(query.statements, []);
+      assert.deepEqual(graph.constants[0].value, { kind: "literal", value: literal });
+      assert.deepEqual(query.terminator.value, { kind: "constant", constant: graph.constants[0].id });
+      const effectRecords = 8;
       for (let maximumRecords = 0; maximumRecords < effectRecords; maximumRecords += 1)
         assert.equal(produced({ ...deps, limits: { maximumRecords } }, effectful.tir, []).kind, "refused", `${kind}/${name} operand effect under ${maximumRecords}`);
       assert.deepEqual(produced({ ...deps, limits: { maximumRecords: effectRecords } }, effectful.tir, []).value, graph);
@@ -2240,6 +2234,28 @@ test("typeof applies its selected operation and void observes its operand before
     })));
     assert.throws(() => produced(deps, deferred.tir, []), error => defectOfLowerMir(error) && error.message.includes("deferred operation"));
   }
+});
+
+test("typeof distinguishes the actual absence branch, not the truth of the present operand", () => {
+  const runtime = { kind: "runtime-category", present: "boolean", testAbsence: true };
+  const program = shaped("unary.typeof.optional", [["input", "required", optionalBool]], T.string, builder =>
+    builder.block(builder.returns({ kind: "TypeOfExpression", expression: builder.id("input", 0, optionalBool),
+      tsonic: value(T.string, { operation: { kind: "decided", decision: typedOperation(selected(runtime, [optionalBool], T.string)) } }) })));
+  const mir = lower(program);
+  assert.deepEqual(mir.blocks.map(block => block.terminator.kind), ["absence-test", "goto", "goto", "return"]);
+  const [test, absent, present, join] = mir.blocks;
+  assert.deepEqual(test.terminator.operand, { kind: "place", place: 0 });
+  assert.deepEqual([test.terminator.absent, test.terminator.present], [absent.id, present.id]);
+  for (const [arm, label] of [[absent, "object"], [present, "boolean"]]) {
+    const [assignment] = arm.statements;
+    assert.equal(arm.terminator.target, join.id);
+    assert.deepEqual(join.terminator.value, { kind: "place", place: assignment.place });
+    assert.deepEqual(mir.constants[assignment.value.operand.constant].value, { kind: "literal", value: { kind: "string", value: label } });
+  }
+  exactLowerBudget(program, mir);
+  program.tir.root.statements.nodes[0].expression.tsonic.operation.decision.decision.operation = { kind: "type-query" };
+  assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error)
+    && error.message === "caller defect: typeof without its selected runtime category");
 });
 
 test("discarded void observes its original operand without producing an absence value", () => {

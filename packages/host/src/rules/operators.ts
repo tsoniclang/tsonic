@@ -14,16 +14,58 @@ function floatingCandidate(term: TypeTerm | undefined): boolean {
     || term?.kind === "literal" && term.value.kind === "number";
 }
 
-type OperatorFailure = "lossy-floating-widening" | "mixed-native-scalar";
+type OperatorFailure = "lossy-floating-widening" | "mixed-native-scalar" | "runtime-category";
 
 export function refuseOperator(reason: OperatorFailure, origin: () => Origin, work: RuleWork): Result<never> {
   const retained = admitTypePublicationStep(work.typeWork, 1, 8);
   if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
-  const code = hostDiagnosticCode(reason === "mixed-native-scalar" ? "TSONIC_NATIVE_STRING_OPERANDS" : "TSONIC_LOSSY_NATIVE_FLOATING_OPERAND");
+  const code = hostDiagnosticCode(reason === "runtime-category" ? "TSONIC_RUNTIME_CATEGORY"
+    : reason === "mixed-native-scalar" ? "TSONIC_NATIVE_STRING_OPERANDS" : "TSONIC_LOSSY_NATIVE_FLOATING_OPERAND");
   return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
     site: { kind: "source", origin: origin() }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
-    message: reason === "mixed-native-scalar" ? "Native string addition requires two string operands. Convert the non-string operand explicitly."
+    message: reason === "runtime-category" ? "The operand of typeof has no selected native representation with a closed runtime category."
+      : reason === "mixed-native-scalar" ? "Native string addition requires two string operands. Convert the non-string operand explicitly."
       : "The whole native integer domain does not fit the selected floating arithmetic operand." }] };
+}
+
+function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qualification: OperatorQualification | null, work: RuleWork):
+  OperationDecision | TypePublicationStop | { readonly kind: "operator-refusal"; readonly reason: OperatorFailure } {
+  const paid = admitTypePublicationStep(work.typeWork, 3);
+  if (paid !== null) return paid;
+  const term = storage.kind === "optional" ? readType(deps.types, storage.value) : storage;
+  let present: Extract<OperationIdentity, { kind: "runtime-category" }>["present"] | null = null;
+  if (term.kind === "string") present = "string";
+  else if (term.kind === "callable") present = "function";
+  else if (term.kind === "primitive") {
+    if (term.primitive === "bool") present = "boolean";
+    else if (isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive))
+      present = qualification?.kind === "numeric-category" ? qualification.base : null;
+  } else if (term.kind === "literal") {
+    const kind = term.value.kind;
+    if (kind !== "unique-symbol") present = kind === "absence" ? "object" : kind;
+  } else if (term.kind === "intrinsic") {
+    if (term.intrinsic === "absence" || term.intrinsic === "void") present = "object";
+    else if (term.intrinsic === "bigint") present = "bigint";
+  } else if (term.kind === "array" || term.kind === "fixed-array" || term.kind === "tuple"
+    || term.kind === "declared" && term.facet === "instance"
+    || term.kind === "shape" && term.calls.length === 0 && term.constructs.length === 0) present = "object";
+  else if (term.kind === "union") {
+    let stop: TypePublicationStop | null = null;
+    const admit = (steps: number, records: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
+    if (storage.kind === "optional") {
+      const domain = optionalValueDomainOf(storage, id => id === storage.value ? term
+        : admit(1, 0) ? readType(deps.types, id) : null, admit);
+      if (domain.kind === "optional-value" && (domain.payload === "boolean" || domain.payload === "string"))
+        present = domain.payload;
+    } else if (typeof nativeStringUnionBaseOf(term, null, id => readType(deps.types, id), admit) === "number") present = "string";
+    if (stop !== null) return stop;
+  }
+  if (present === null) return { kind: "operator-refusal", reason: "runtime-category" };
+  const retained = admitTypePublicationStep(work.typeWork, 3, 4);
+  if (retained !== null) return retained;
+  const testAbsence = present !== "object" && (storage.kind === "optional" || present === "string" || present === "function");
+  return { kind: "selected", operation: { kind: "runtime-category", present, testAbsence }, operands: [operand.type],
+    result: internType(deps.types, { kind: "string" }), execution: { kind: "pure" } };
 }
 
 function forms(operator: HirUnaryOperator | HirBinaryOperator): { readonly unary: boolean; readonly binary: boolean } {
@@ -77,6 +119,7 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
   if (terms.length === 1 && form.unary) {
     const operand = operands[0];
     const term = terms[0];
+    if (operator === "typeof" && operand !== undefined && term !== undefined) return typeQuery(deps, operand, term, qualification, work);
     if (operator === "void" && operand !== undefined && term !== undefined) {
       if (term.kind === "intrinsic" && term.intrinsic === "never")
         return notDecidedYet("a void operator without an actual operand value", origin);

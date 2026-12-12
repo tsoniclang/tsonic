@@ -771,7 +771,8 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
     graph.terms[handle.position] = { kind: "literal", value: literal, base: tyId(graph.typeBase + base) };
   }
   const scalar = form.kind === "scalar" ? form.scalar : null;
-  const category = scalar === "number" ? "number" : scalar === "string" ? "string" : scalar === "boolean" ? "boolean" : scalar === "bigint" ? "bigint"
+  const category = native !== null ? native.runtimeBase
+    : scalar === "number" ? "number" : scalar === "string" ? "string" : scalar === "boolean" ? "boolean" : scalar === "bigint" ? "bigint"
     : scalar === "null" || scalar === "undefined" ? "absence" : scalar === "object" ? "object" : scalar === "symbol" ? "symbol" : null;
   const prepared: PreparedType = { handle, evidence: { type: handle.reference, component: source.occurrence,
     category: category === null ? { kind: "dynamic" } : { kind: "known", category }, numeric: null, sum: null,

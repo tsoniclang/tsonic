@@ -5,7 +5,7 @@ import type { BinaryExpression, Block, CallExpression, ClassDeclaration, Conditi
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, IteratorCallDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirAwaitRoute, MirOperand, MirSite } from "../ir-mir/contract.js";
-import type { CheckFailure, NativeResultLocation, PassingMode } from "../ir-types/contract.js";
+import type { CheckFailure, LiteralValue, NativeResultLocation, PassingMode } from "../ir-types/contract.js";
 import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, OpenTryRegion, PlaceCheckStamp, ReadAnchor } from "./state.js";
@@ -179,7 +179,8 @@ export type Work =
       readonly member: MemberSelection; readonly storage: TyId; readonly receiver: FieldReceiver } & FieldWrite)
   | (IndexWork & { readonly kind: "index-receiver" })
   | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId; readonly source: Evaluated | null })
-  | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
+  | { readonly kind: "literal-result"; readonly node: NodeHeader; readonly storage: TyId; readonly value: LiteralValue }
+  | { readonly kind: "category"; readonly node: NodeHeader; readonly storage: TyId; readonly present: string }
   | { readonly kind: "suspend"; readonly node: NodeHeader; readonly result: TyId; readonly input: TyId | null } &
     ({ readonly form: "await"; readonly route: MirAwaitRoute } | { readonly form: "yield" | "yield-empty" })
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" | "invoke" }

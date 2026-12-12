@@ -5068,7 +5068,7 @@ export interface CheckedPhase extends Phase {
   readonly PropertyAssignment: CheckedObjectProperty;
   readonly ShorthandPropertyAssignment: CheckedObjectProperty;
   readonly DeleteExpression: CheckedExpression;
-  readonly TypeOfExpression: CheckedExpression;
+  readonly TypeOfExpression: CheckedExpression & { readonly numericBase: "number" | "bigint" | null };
   readonly VoidExpression: CheckedExpression;
   readonly AwaitExpression: CheckedProtocol;
   readonly TypeAssertion: CheckedExpression;
