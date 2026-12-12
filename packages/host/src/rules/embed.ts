@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, 
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeSumPayloadOf, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeSumPayloadOf, visitNativeSum, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -13,14 +13,27 @@ import { selectNativeSumPayload } from "./sums.js";
 type EmbeddingRefusal = Extract<EmbeddingDecision, { readonly kind: "refused" }>;
 type FlowDiagnostic = UnitDiagnostic & { readonly identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> };
 
-export function possibleNominalView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
-  if (source === destination || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return false;
+export function nominalViewTarget(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): TyId | null | TypePublicationStop {
+  if (source === destination || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return null;
   const paid = admitTypePublicationStep(work.typeWork, 2);
   if (paid !== null) return paid;
   const from = readType(deps.types, source);
-  if (from.kind !== "shape" && (from.kind !== "declared" || !isNominalInstance(from))) return false;
+  if (from.kind !== "shape" && (from.kind !== "declared" || !isNominalInstance(from))) return null;
   const to = readType(deps.types, destination);
-  return (from.kind !== "shape" || to.kind === "declared") && isNominalInstance(to);
+  if (isNominalInstance(to)) return from.kind !== "shape" || to.kind === "declared" ? destination : null;
+  if (from.kind !== "declared" || to.kind !== "union" && to.kind !== "optional") return null;
+  let stop: TypePublicationStop | null = null;
+  const admit = (steps: number, entries: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, entries)) === null;
+  const payload = to.kind === "optional" && admit(1, 0) ? readType(deps.types, to.value) : to;
+  if (payload.kind !== "union") return stop;
+  let alternative: TyId | null = null;
+  const status = visitNativeSum(payload, type => readType(deps.types, type), admit, (member, term) => {
+    if (term.kind !== "declared") return "continue";
+    if (member === source || alternative !== null) return "unavailable";
+    alternative = member;
+    return "continue";
+  });
+  return stop ?? (status === "unavailable" ? null : alternative);
 }
 
 export function pauseNominalView<Value>(request: NominalViewRequest, origin: Origin, work: RuleWork,

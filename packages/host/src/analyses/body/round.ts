@@ -28,7 +28,7 @@ import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { capturesAt, prepareCallCaptures } from "./captures.js";
 import { callbackCompletionImage, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { arrayAlternative, caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
+import { type IncomingFamily, callFieldView, referenceAlternatives, caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { CompletedFields, IncomingFieldExits, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -38,7 +38,7 @@ import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory, staticHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
-import { absenceValueOrigins, appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { absenceValueOrigins, appliedOrigins, appliedRetentionValue, disjointAllocations, outsideAllocatedField, exactValueOrigins, hasValueOrigins, inlineTupleSlots, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, unknownValueOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./created-results.js";
 import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
@@ -185,7 +185,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     hasAbsence = true;
     hasOptional = true;
   }
-  let referenceFormals: Map<number, "field" | "array"> | null = null;
+  let referenceFormals: Map<number, IncomingFamily> | null = null;
   let awaitedStorages: ReadonlySet<TyId> | null | undefined;
   let hasFieldFormals = false;
   let referenceCaptures: Set<number> | null = null;
@@ -358,19 +358,21 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
       }
     }
-    let arrayFormal = kind === "array-reference";
+    let family: IncomingFamily | null = kind === "array-reference" ? "array" : null;
     if ((kind === "reference-sum" || kind === "reference-optional") && local.role.kind === "parameter" && local.mode === "by-value") {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
-      arrayFormal = arrayAlternative(deps, deps.typeOf(local.storage)) !== null;
+      family = referenceAlternatives<IncomingFamily>(deps, deps.typeOf(local.storage), (array, field) =>
+        field ? array === null ? "field" : "field-and-array" : array === null ? null : "array");
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
     }
-    if (arrayFormal && local.role.kind === "parameter" && local.mode === "by-value") {
+    if (family !== null && local.role.kind === "parameter" && local.mode === "by-value") {
       const retained = chargeResultEntries(account, referenceFormals === null ? 2 : 1);
       if (retained !== null) return retained;
       referenceFormals ??= new Map();
-      referenceFormals.set(local.role.index, "array");
+      referenceFormals.set(local.role.index, family);
+      hasFieldFormals ||= family !== "array";
     }
     if (kind === "array-reference" && local.role.kind !== "parameter") {
       const retained = chargeResultEntries(account, arrayLocals === null ? 2 : 1);
@@ -1233,9 +1235,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (stopped !== null) return stopped;
       const term = deps.typeOf(storage);
       if (term.kind !== "optional" && !(term.kind === "intrinsic" && term.intrinsic === "absence")) return null;
-      const owned = deps.isAuthoredInstanceField(account, decision.primary);
+      const owned = deps.authoredInstanceField(account, decision.primary, null);
       if (owned.kind !== "complete") return owned;
-      if (!owned.value) return null;
+      if (owned.value !== "instance") return null;
       return "absent";
     }, absentFieldValue);
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
@@ -1274,7 +1276,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const heldPath = (operation: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary, root: IncomingValue, path: ProjectionPathId) => {
     if (localEffects === null) return bodyFrontier("A finite field write requires its actual caller projection.");
-    const view = localEffects.callFieldView(operation, root.kind, root.kind === "receiver" ? 0 : root.index);
+    const view = callFieldView(deps, operation, root.kind, root.kind === "receiver" ? 0 : root.index);
     return localEffects.callerPath(summary.arena.projections, path, view, null);
   };
   type StoredBinding = BoundProducerId | Map<OriginsId, BoundProducerId>;
@@ -1705,6 +1707,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (status === "initialized" || status === "initialized-relative") return null;
     if (status === "unknown") return bodyFrontier("A field requirement needs its actual completed projected contents.");
     if (status === "uninitialized") {
+      const field = selected.projection.member.decision.primary;
+      if (selected.parent === null && field !== null && capture === undefined) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const origins = originsOf(operand);
+        if (typeof origins !== "number") return origins;
+        const outside = outsideAllocatedField(deps, arena, createdReturns, origins, field);
+        if (typeof outside !== "boolean") return outside;
+        if (outside) return null;
+      }
       if (placedFailure === null) {
         const origin = deps.sourceOriginOf(account, original.read);
         if (origin.kind !== "complete") return origin;
@@ -1784,6 +1796,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (typeof absentInput !== "boolean") return absentInput;
           if (absentInput) continue;
         }
+        const view = callFieldView(deps, operation, incoming.kind, incoming.kind === "receiver" ? 0 : incoming.index);
+        if (view === "outside") continue;
+        if (view !== null && "kind" in view) return view;
         const lexical = driven === null && incoming.kind === "capture" ? capturedFieldInput(deps, operation, incoming.index) : null;
         if (lexical !== null && lexical.kind !== "complete") return lexical;
         const actual = driven === null && incoming.kind === "parameter" ? scalarArgument(deps, operation, incoming.index) : null;
@@ -1794,7 +1809,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (operand?.kind !== "place" || localEffects === null)
           return bodyFrontier("A field requirement needs its actual held reference and field path.");
         const capture = incoming.kind === "capture" ? undefined : driven?.handle.inputs?.get(incoming.kind === "receiver" ? "receiver" : incoming.index);
-        const required = consumeField(summary, row.point.path, localEffects.callFieldView(operation, incoming.kind, incoming.kind === "receiver" ? 0 : incoming.index),
+        const required = consumeField(summary, row.point.path, view,
           operand, savedReceiver === null ? capture : "callable-receiver", driven !== null || savedReceiver !== null, row.point.witness, () => sourceRow(row.point), assigned, point, site);
         if (required !== null) return required;
         continue;
@@ -2377,7 +2392,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const actual = bound === undefined ? undefined : producers[bound.producer];
             if (actual?.kind !== "parameter" && actual?.kind !== "receiver" && actual?.kind !== "capture") return null;
             if (projectionEffects === null) return bodyFrontier("An applied field retention requires its actual caller field correspondence.");
-            const view = projectionEffects.callFieldView(terminator, target.kind, target.kind === "receiver" ? 0 : target.index);
+            const view = callFieldView(deps, terminator, target.kind, target.kind === "receiver" ? 0 : target.index);
+            if (view === "outside") return null;
             const path = projectionEffects.callerPath(summary.arena.projections, target.path, view, actual.path);
             if (typeof path !== "number") return path;
             const retained = chargeResultEntries(account, 2);
@@ -2704,7 +2720,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const input = field.input;
             const capture = handle.inputs?.get(input.kind === "receiver" ? "receiver" : input.kind === "capture" ? `capture:${input.index}` : input.index);
             const value = visitSavedFieldInputs(deps, factory, handle, input, subject => {
-              const view = localEffects.callFieldView(handle.call, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
+              const view = callFieldView(deps, handle.call, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
+              if (view === "outside") return null;
+              if (view !== null && "kind" in view) return view;
               const keep = chargeResultEntries(account, 2);
               if (keep !== null) return keep;
               return consumeField(factory, field.path, view, source, capture, true, { read: field.read, via: [] },
@@ -2873,7 +2891,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
             arena.projections, admitRelations, admitDepth, callBindings);
         }
-        const view = projectionEffects.callFieldView(call, input.kind, input.kind === "receiver" ? 0 : input.index);
+        const view = callFieldView(deps, call, input.kind, input.kind === "receiver" ? 0 : input.index);
         return projectionEffects.callerPath(computation.arena.projections, path, view, null);
       });
   if (completed !== null) return completed;

@@ -307,8 +307,12 @@ function finish(lowering: Lowering, entries: readonly number[]): MirBody | null 
   if (!omittedEntries(lowering, entries)) return null;
   if (lowering.outerLocals.size !== 0 && state.blocks.some(({ terminator }) =>
     terminator?.kind === "call" && terminator.callee.kind === "indirect")) {
-    for (const local of lowering.preservedLocals)
-      if (state.locals[local]?.mode === "captured-location" && placeOfLocal(state, local) === null) return null;
+    for (const captures of lowering.outerLocals.values()) for (const local of captures.values()) {
+      const slot = state.locals[local];
+      if (slot === undefined) return callerDefect("an indirect call requires each actual capture slot", body.root.origin);
+      if ((slot.mode === "captured-location" || lowering.typeOf(slot.storage).kind === "declared") && placeOfLocal(state, local) === null)
+        return null;
+    }
   }
   return finishBody(state);
 }

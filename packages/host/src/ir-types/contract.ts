@@ -115,7 +115,7 @@ export interface NativeSumRequest {
   readonly storage: TyId;
   readonly advertised: TyId | null;
 }
-export type NativeSumFit = "identity" | "literal-fit" | "callable";
+export type NativeSumFit = "identity" | "literal-fit" | "callable" | "nominal-reference-view";
 export interface NativeSumInjection {
   readonly from: TyId;
   readonly to: TyId;

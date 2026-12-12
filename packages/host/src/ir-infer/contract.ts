@@ -730,6 +730,8 @@ export interface ClosureCaptureEvidence extends CaptureModeEvidence {
   readonly value: TypeEvidence;
 }
 
+export type ReferenceHoldingOf = (type: Extract<TypeTerm, { readonly kind: "declared" }>) => boolean | TypePublicationStop;
+
 export interface ClosureInput {
   readonly context: RuleContext;
   readonly callable: TypeEvidence;
@@ -1370,7 +1372,7 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 export type OperatorQualification =
   | QualifiedOperatorPresence
   | { readonly kind: "numeric-category"; readonly bases: readonly CheckedNumericBase[] }
-  | { readonly kind: "sum-equality"; readonly referenceHolding: (type: Extract<TypeTerm, { readonly kind: "declared" }>) => boolean | TypePublicationStop }
+  | { readonly kind: "sum-equality"; readonly referenceHolding: ReferenceHoldingOf }
   | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
       readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };
@@ -1484,7 +1486,7 @@ export interface RuleTable<State> {
     Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly closure: (input: ClosureInput, work: RuleWork) => Result<RuleOutcome<ClosureDecision>>;
+  readonly closure: (input: ClosureInput, referenceHolding: ReferenceHoldingOf, work: RuleWork) => Result<RuleOutcome<ClosureDecision>>;
   readonly variables: VariableRules;
   readonly constraints: ConstraintSchemes<State>;
 }

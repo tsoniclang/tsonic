@@ -2,13 +2,13 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedNumericBase, CheckedImmutabl
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, ElementAccessExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedGuardedReadOf, VisitCheckedChoice, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedGuardedReadOf, VisitCheckedChoice, CheckedNativeArgumentStorageOf, CheckedDeclaringClassOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, optionalValueDomainOf, visitNativeSum, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
-import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
+import { checkedCatchClassViewOf, checkedClassTestOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
 function admittedOperand(node: HirNode, admit: CheckedSourceStorageRead["admit"]): HirNode | null {
   let current = node;
@@ -412,6 +412,19 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
   }
   const { nodeOf, admit } = read;
   const type = initial.checkerSlot.value;
+  if (subject?.kind === "Identifier" && subject.tsonic.role === "value" && subject.tsonic.guards !== undefined) {
+    const view = checkedGuardedReadOf(body, subject, type, read);
+    if (view !== null && admit(1, 0)) {
+      const target = read.typeOf(view.result);
+      if (target?.kind === "declared" && target.facet === "instance" && target.extent === null) {
+        if (!admit(2 + target.definition.length, 0)) return null;
+        const owner = read.itemOf(target.definition);
+        return owner?.kind === "ClassDeclaration" && owner.tsonic.definition === target.definition
+          && checkedReferenceClass(owner, admit) && admit(1, 1)
+          ? accept({ kind: "local", local, declaration: target.definition, receiver: view.result }, owner, null) : null;
+      }
+    }
+  }
   let inputs: { readonly source: NodeId; readonly body: HirBody; readonly held: InferredInputOwner }[] | null = null;
   let reached: Set<HirLocal> | null = null;
   let captured: Set<HirLocal> | null = null;
@@ -1362,7 +1375,7 @@ export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacem
 
 const noBaseSource: { readonly kind: "no-base" } = { kind: "no-base" };
 
-function declaringClass(container: ClassContainer, target: DefId, read: CheckedSourceObjectRead): ClassContainer | null {
+export const checkedDeclaringClassOf: CheckedDeclaringClassOf = (container, target, read) => {
   if (container.tsonic.definition === target) return container;
   if (!read.admit(1, 1)) return null;
   const visited = new Set<DefId>();
@@ -1372,10 +1385,10 @@ function declaringClass(container: ClassContainer, target: DefId, read: CheckedS
     const identity = current.tsonic.definition;
     if (!read.admit(identity.length, 1) || visited.has(identity)) return null;
     visited.add(identity);
-    const base = checkedClassBaseSourceOf(current, {
+    const base = checkedClassBaseSourceOf<ClassContainer | typeof noBaseSource | "outside", typeof noBaseSource>(current, {
       admit: () => read.admit(1, 0) ? null : noBaseSource,
       check: () => null,
-      root: () => noBaseSource,
+      root: () => "outside",
       invalid: () => noBaseSource,
       base: (_clause, operand): ClassContainer | typeof noBaseSource => {
         if (!read.admit(1, 0)) return noBaseSource;
@@ -1389,11 +1402,12 @@ function declaringClass(container: ClassContainer, target: DefId, read: CheckedS
           && checkedReferenceClass(next, read.admit) ? next : noBaseSource;
       },
     });
+    if (base === "outside") return base;
     if (base.kind !== "ClassDeclaration") return null;
     if (base.tsonic.definition === target) return base;
     current = base;
   }
-}
+};
 
 function qualifiedSourceField<Value>(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead,
   complete: (field: SourceField, inheritedFrom: DefId | undefined) => Value | null): Value | null {
@@ -1401,8 +1415,8 @@ function qualifiedSourceField<Value>(owner: DefId, container: ObjectContainer, d
   let inheritedFrom: DefId | undefined;
   const selectClass = (parent: DefId, node: NodeId): ClassContainer | null => {
     if (container.kind !== "ClassDeclaration") return null;
-    const selected = parent === owner ? container : declaringClass(container, parent, read);
-    if (selected?.id !== node || field?.origin.module !== selected.origin.module) return null;
+    const selected = parent === owner ? container : checkedDeclaringClassOf(container, parent, read);
+    if (selected === "outside" || selected?.id !== node || field?.origin.module !== selected.origin.module) return null;
     if (selected !== container) inheritedFrom = parent;
     return selected;
   };
@@ -1932,6 +1946,7 @@ export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, 
   let absence = true;
   let required: string | null = null;
   let excluded: Set<string> | null = null;
+  let excludedClasses: Set<DefId> | null = null;
   let numeric: readonly CheckedNumericBase[] | null = null;
   let predicate: NodeRef | null = null;
   for (let index = 0; index < name.guards.length; index += 1) {
@@ -1940,17 +1955,32 @@ export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, 
     if (edge === undefined) return null;
     const at = { body: body.body, node: edge.predicate };
     const condition = read.nodeOf({ kind: "body", value: at });
-    if (condition?.kind !== "BinaryExpression" || condition.operatorToken.kind !== "EqualsEqualsEqualsToken"
+    if (condition?.kind !== "BinaryExpression") return null;
+    const classTest = condition.operatorToken.kind === "InstanceOfKeyword";
+    if (!classTest && condition.operatorToken.kind !== "EqualsEqualsEqualsToken"
       && condition.operatorToken.kind !== "ExclamationEqualsEqualsToken") return null;
     const equal = (condition.operatorToken.kind === "EqualsEqualsEqualsToken") === edge.assumed;
     const { left, right } = condition;
     const query = left.kind === "TypeOfExpression" && right.kind === "StringLiteral" ? left
       : right.kind === "TypeOfExpression" && left.kind === "StringLiteral" ? right : null;
-    const subject = query !== null ? query.expression : absent(left) ? right : absent(right) ? left : null;
+    const subject = classTest ? left : query !== null ? query.expression : absent(left) ? right : absent(right) ? left : null;
     if (subject?.kind !== "Identifier" || subject.tsonic.role !== "value" || subject.tsonic.resolution.kind !== "local"
       || subject.tsonic.resolution.local.body !== name.resolution.local.body || subject.tsonic.resolution.local.local !== name.resolution.local.local)
       return null;
-    if (query === null) {
+    if (classTest) {
+      const selected = checkedClassTestOf(at, read);
+      if (selected === null || selected.operand !== subject.id || !read.admit(2 + selected.target.owner.length, 1)) return null;
+      if (edge.assumed) {
+        const result = name.value.views.read.value;
+        const instance = read.typeOf(result);
+        const from = read.typeOf(storage);
+        const source = from?.kind === "optional" && read.admit(1, 0) ? read.typeOf(from.value) : from;
+        return source?.kind === "union" && instance?.kind === "declared" && instance.facet === "instance"
+          && instance.definition === selected.target.owner ? { predicate: at, result } : null;
+      }
+      if (excludedClasses === null && !read.admit(1, 1)) return null;
+      (excludedClasses ??= new Set()).add(selected.target.owner);
+    } else if (query === null) {
       if (equal) return null;
       absence = false;
     } else {
@@ -1977,6 +2007,9 @@ export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, 
   const payload = source.kind === "optional" ? typeOf(source.value) : source;
   if (payload === null) return null;
   const actual = name.value.views.read.value;
+  if (payload.kind === "union" && source.kind === "optional" && source.value === actual && !absence
+    && excludedClasses === null && excluded === null && required === null)
+    return read.admit(1, 1) ? { predicate, result: actual } : null;
   if (payload.kind === "union" && (source.kind !== "optional" || source.value !== actual)) {
     const result = typeOf(actual);
     if (result === null) return null;
@@ -2001,6 +2034,10 @@ export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, 
     let selected: TyId | null = null;
     const visited = visitCheckedChoice(payload, numeric ?? [], read.typeOf, read.admit, (member, arm, category) => {
       if (required !== null && category !== required || excluded?.has(category)) return "continue";
+      if (excludedClasses !== null && arm.kind === "declared" && arm.facet === "instance") {
+        if (!read.admit(1 + arm.definition.length, 0)) return "resource-stop";
+        if (excludedClasses.has(arm.definition)) return "continue";
+      }
       if (remaining !== null) {
         if (!remaining.delete(member)) return "unavailable";
       } else {

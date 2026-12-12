@@ -760,7 +760,7 @@ function placeClosure<State>(frame: Frame<State>, reached: Extract<Reached, { re
       const decision = pressure.complete(deps.rules.closure({ context: { occurrence: constraint.occurrence, origin, bindings: constraint.bindings },
         callable: { type, component: { kind: "body", value: constraint.occurrence }, category: { kind: "known", category: "callable" },
           numeric: null, sum: null, nominal: null, pointer: null }, capturesReceiver: "capturesReceiver" in source.tsonic && source.tsonic.capturesReceiver,
-        captures: pressure.captures }, { typeWork: deps.typeWork, unit }));
+        captures: pressure.captures }, term => referenceHolding(deps, term), { typeWork: deps.typeWork, unit }));
       if (decision.kind === "refused") return finish(decision);
       const retained = admitTypePublicationStep(deps.typeWork, 1, frame.closurePlacements === null ? 3 : 2);
       if (retained !== null) return finish(refuseTypeConstruction(deps.typeWork, retained, origin, unit));

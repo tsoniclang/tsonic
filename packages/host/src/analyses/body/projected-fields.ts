@@ -6,7 +6,7 @@ import type { AppliedOriginsValue, AppliedSummary, ClassFieldDefault, LogicalCel
 import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import type { MemberSelection } from "../../ir-tir/contract.js";
 import { exposedLocals } from "./held-aliases.js";
-import type { HeldProjections } from "./projection-effects.js";
+import type { HeldProjections, IncomingFamily } from "./projection-effects.js";
 import { referenceTransferKind } from "./projection-effects.js";
 import type { CreatedCompletion } from "./created-results.js";
 import { completionOriginAt } from "./created-results.js";
@@ -286,7 +286,7 @@ export interface ProjectedFields {
   readonly form: (state: ProjectedState, destination: PlaceId, inputs: FormedInputs | null) => DataflowResult<ProjectedState>;
   readonly readInput: (state: ProjectedState, handle: PlaceId, input: InputKey, identify: () => ProjectionPathId | DataflowStop) =>
     DataflowResult<{ readonly status: FieldRead; readonly entry: OriginsId | null }>;
-  readonly incoming: (receiver: LocalId | null, fieldFormals: ReadonlyMap<number, "field" | "array"> | null,
+  readonly incoming: (receiver: LocalId | null, fieldFormals: ReadonlyMap<number, IncomingFamily> | null,
     entries: readonly { readonly local: LocalId; readonly role: { readonly kind: "receiver" } | { readonly kind: "parameter"; readonly index: number } }[],
     origins: readonly OriginsId[], fieldCaptures: ReadonlySet<number> | null,
     captures: readonly { readonly mode: "captured-value" | "captured-location"; readonly local: LocalId }[],
@@ -1019,7 +1019,9 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const row = entries[index];
-        if (row?.role.kind !== "parameter" || fieldFormals.get(row.role.index) !== "field") continue;
+        if (row?.role.kind !== "parameter") continue;
+        const family = fieldFormals.get(row.role.index);
+        if (family === undefined || family === "array") continue;
         const stop = include(row.local);
         if (stop !== null) return stop;
       }

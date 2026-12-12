@@ -249,8 +249,18 @@ export const completeNominalSelection: CompleteNominalSelection = (deps, origin,
       const operand = application?.kind === "available" ? application.value.arguments[authored] : undefined;
       const formal = readSignature(deps.types, signature).parameters[parameter];
       if (occurrence.body !== argument.body || operand?.kind !== "value" || operand.expression !== argument.node
-        || formal?.type !== destination || formal.passing !== "by-value")
+        || formal?.passing !== "by-value")
         return callerDefect(PORT, "a nominal argument must retain its authored occurrence and actual receiving formal");
+      if (formal.type !== destination) {
+        const read = admit(2);
+        if (read !== null) return stopped(read);
+        const type = readType(deps.types, formal.type);
+        const payload = type.kind === "optional" ? readType(deps.types, type.value) : type;
+        if (payload.kind !== "union") return callerDefect(PORT, "a nominal case must belong to its receiving choice");
+        const cost = admit(payload.members.length);
+        if (cost !== null) return stopped(cost);
+        if (!payload.members.includes(destination)) return callerDefect(PORT, "a nominal case must belong to its receiving choice");
+      }
     }
     const from = readType(deps.types, source);
     const to = readType(deps.types, destination);

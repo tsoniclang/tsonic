@@ -4197,7 +4197,7 @@ export type VisitCheckedChoice = (term: Extract<TypeTerm, { readonly kind: "unio
     "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
 
 export type CheckedGuardedReadOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
-  read: CheckedGuardRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;
+  read: CheckedSourceTypeRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;
 
 export interface CheckedSourceRead extends HirBindingViews, CheckedSourceOccurrenceRead {
   readonly itemOf: (definition: DefId) => HirNode | null;
@@ -4352,6 +4352,9 @@ export interface CheckedNominalReferenceRead {
   readonly itemOf: (definition: DefId) => HirNode | null;
   readonly admit: (work: number, records: number) => boolean;
 }
+
+export type CheckedDeclaringClassOf = (container: ClassDeclaration<CheckedPhase>, owner: DefId,
+  read: CheckedNominalReferenceRead) => ClassDeclaration<CheckedPhase> | "outside" | null;
 
 export type CheckedNominalReferenceHoldingOf = (result: TyId, read: CheckedNominalReferenceRead) => "reference" | "reference-optional" | null;
 

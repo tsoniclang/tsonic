@@ -26,16 +26,22 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
   if (roots === null) return { kind: "complete", value: null };
   const pay = (work = 1, rows = 0) => chargeWork(account, work) ?? (rows === 0 ? null : chargeResultEntries(account, rows));
   let additional: Set<DeclarationClass> | null = null;
+  let internalBases: Set<DeclarationClass> | null = null;
+  const include = (definition: DefId, exposed: boolean): DataflowStop | null => {
+    const lookup = pay((exposed ? 3 : 5) + definition.length);
+    if (lookup !== null) return lookup;
+    const node = authoredInstanceClass(source, sources, definition, invalid);
+    if (node === null || roots.exposedClasses?.has(node) || additional?.has(node)
+      || !exposed && (roots.internalClasses?.has(node) || internalBases?.has(node))) return null;
+    const classes = exposed ? additional : internalBases;
+    const retain = pay(1, classes === null ? 2 : 1);
+    if (retain !== null) return retain;
+    if (exposed) (additional ??= new Set()).add(node);
+    else (internalBases ??= new Set()).add(node);
+    return null;
+  };
   const visit = (root: InstanceGraphRoot) => visitDeclaredInstances<DataflowStop>(source.types, root,
-    { work: pay, retain: count => pay(0, count) }, (_type, definition) => {
-      const lookup = pay(3 + definition.length);
-      if (lookup !== null) return lookup;
-      const node = authoredInstanceClass(source, sources, definition, invalid);
-      if (node === null || roots.exposedClasses?.has(node) || additional?.has(node)) return null;
-      const retain = pay(1, additional === null ? 2 : 1);
-      if (retain === null) (additional ??= new Set()).add(node);
-      return retain;
-    });
+    { work: pay, retain: count => pay(0, count) }, (_type, definition) => include(definition, true));
   const visible = (definition: DefId) => {
     const visibility = source.descriptions.get(definition)?.visibility;
     return visibility === "public" || visibility === "protected";
@@ -62,10 +68,11 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
         const stop = exposed ? visit({ kind: "type", identity: type }) : null;
         if (stop !== null) return stop;
         const term = readType(source.types, type);
-        return term.kind === "declared" && term.facet === "instance" && term.extent === null ? term.definition : null;
+        if (term.kind !== "declared" || term.facet !== "instance" || term.extent !== null) return null;
+        return exposed ? term.definition : include(term.definition, false) ?? term.definition;
       },
     });
-    if (exposed && klass.heritageClauses !== null) {
+    if (klass.heritageClauses !== null) {
       const base = readBase();
       if (base !== null && typeof base !== "string") return base;
       baseOwner = base;
@@ -249,6 +256,6 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
     }
     return null;
   };
-  return prepareAll(roots.exposedClasses, true) ?? prepareAll(additional, true) ?? prepareAll(roots.allocatedClasses, false)
-    ?? { kind: "complete", value: declarationEntries };
+  return prepareAll(roots.exposedClasses, true) ?? prepareAll(additional, true) ?? prepareAll(roots.internalClasses, false)
+    ?? prepareAll(internalBases, false) ?? { kind: "complete", value: declarationEntries };
 }

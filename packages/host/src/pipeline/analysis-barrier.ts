@@ -3,8 +3,8 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedNominalReferenceHoldingOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+import { checkedDeclaringClassOf, checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedNominalReferenceHoldingOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import type { CheckedNominalReferenceRead, CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import type { ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -344,6 +344,15 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (graph === undefined) return fail("A body round requires its actual verified graph.");
         members.push({ execution: selected.execution, mir: graph, tir: readyBody(selected.execution.instance), unit: requested });
       }
+      const nominalRead = (meter: DataflowAccount): CheckedNominalReferenceRead => ({
+        itemOf: definition => {
+          if (chargeWork(meter, 12 + definition.length) !== null) return null;
+          const reference = sources.declarationSourceOf(definition);
+          return reference === null ? null : sources.nodeOf(reference);
+        },
+        typeOf: value => readType(source.types, value),
+        admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+      });
       const result = pipelineWiring.summaries.convergeComponent({
         analyzeStorageUse: pipelineWiring.liveness.analyzeStorageUse, analyzeBodyRound: pipelineWiring.bodyAnalysis.analyzeBodyRound,
         environment: { types: table, nativeFacts: inputs.snapshot.nativeFacts, bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
@@ -368,7 +377,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null);
             return accountFailure(meter) ?? { kind: "complete", value: key };
           },
-          isAuthoredInstanceField: (meter, definition) => {
+          authoredInstanceField: (meter, definition, allocation) => {
             const admit = chargeWork(meter, 1 + definition.length);
             if (admit !== null) return admit;
             const reference = sources.declarationSourceOf(definition);
@@ -376,7 +385,24 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             const placement = actual?.kind === "PropertyDeclaration" && actual.tsonic.declaration.kind === "definition"
               && actual.tsonic.declaration.definition === definition
               ? checkedClassFieldPlacementOf(actual, () => chargeWork(meter, 1) === null) : null;
-            return accountFailure(meter) ?? { kind: "complete", value: placement === "instance" };
+            if (placement !== "instance" || actual?.kind !== "PropertyDeclaration")
+              return accountFailure(meter) ?? { kind: "complete", value: null };
+            if (allocation === null) return { kind: "complete", value: "instance" };
+            if (allocation.kind !== "body") return { kind: "complete", value: null };
+            const lookup = chargeWork(meter, 4 + allocation.value.body.length);
+            if (lookup !== null) return lookup;
+            const node = sources.nodeOf(allocation);
+            const application = node?.kind === "NewExpression" ? node.tsonic.application : null;
+            const target = application?.kind === "available" && application.value.kind === "construct"
+              ? application.value.selection?.targetClass : null;
+            const parent = actual.tsonic.parent;
+            if (target == null || parent === null) return { kind: "complete", value: null };
+            const read = nominalRead(meter);
+            const owner = read.itemOf(target.owner);
+            if (owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== target.owner || owner.id !== target.node)
+              return accountFailure(meter) ?? { kind: "complete", value: null };
+            const declaration = checkedDeclaringClassOf(owner, parent, read);
+            return accountFailure(meter) ?? { kind: "complete", value: declaration === null || declaration === "outside" ? declaration : "instance" };
           },
           carrierHoldingOf: (meter, carrier) => {
             const setup = chargeWork(meter, 1);
@@ -457,15 +483,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             if (setup !== null) return setup;
             if (inputs.snapshot.nativeFacts.nominalReferenceView !== "preserve-reference")
               return { kind: "complete", value: null };
-            const holding = checkedNominalReferenceHoldingOf(type, {
-              itemOf: definition => {
-                if (chargeWork(meter, 12 + definition.length) !== null) return null;
-                const reference = sources.declarationSourceOf(definition);
-                return reference === null ? null : sources.nodeOf(reference);
-              },
-              typeOf: value => readType(source.types, value),
-              admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
-            });
+            const holding = checkedNominalReferenceHoldingOf(type, nominalRead(meter));
             return accountFailure(meter) ?? { kind: "complete", value: holding };
           },
           sourceCallResultOf: (meter, callee) => {

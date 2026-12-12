@@ -163,7 +163,7 @@ export interface RequiredExecutions {
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
   readonly exposedClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
-  readonly allocatedClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
+  readonly internalClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
   readonly declaredPlacements: ReadonlyMap<string, DeclaredPlacement> | null;
 }
@@ -938,6 +938,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       return ready;
     };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt, allocatedClass: classEntries.allocated,
+      testedClass: classEntries.tested,
       literalMethodAt: (at, method) => {
         const open = chargeWork(account, 1 + at.body.length);
         if (open !== null) return open;
@@ -1234,7 +1235,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   }
   return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
     operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
-    exposedClasses: classEntries.exposedDeclarations(), allocatedClasses: classEntries.allocatedDeclarations(),
+    exposedClasses: classEntries.exposedDeclarations(), internalClasses: classEntries.internalDeclarations(),
     dispatchAt: dispatch === null ? null : dispatchReader(dispatch),
     entryPlacementAt: entryPlacements === null ? null : entryPlacementReader(entryPlacements),
     declared, declaredPlacements } };

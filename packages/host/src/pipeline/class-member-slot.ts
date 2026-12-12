@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { UnitRequest } from "../diag/contract.js";
-import type { DefId, TyId } from "../ids/contract.js";
+import type { DefId, ItemNodeRef, TyId } from "../ids/contract.js";
 import { admitBindingIdentity } from "../ir-facts/index.js";
 import type { CheckedPhase, ClassDeclaration, ClassExpression, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedInterfaceHeritageSourcesOf } from "../ir-hir/index.js";
@@ -136,7 +136,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
   let exposedClasses: Set<DeclarationClass> | null = null;
-  let allocatedClasses: Set<DeclarationClass> | null = null;
+  let internalClasses: Set<DeclarationClass> | null = null;
   const requireDeclaration = (node: DeclarationClass, required: boolean, exposed: boolean): DataflowStop | boolean => {
     if (!required && source.classesWithOpenCode === null) return false;
     const read = admit(2);
@@ -147,12 +147,12 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       if (lookup !== null) return lookup;
       if (!source.classesWithOpenCode.has(key)) return false;
     }
-    if (exposedClasses?.has(node) || !exposed && allocatedClasses?.has(node)) return true;
-    const classes = exposed ? exposedClasses : allocatedClasses;
+    if (exposedClasses?.has(node) || !exposed && internalClasses?.has(node)) return true;
+    const classes = exposed ? exposedClasses : internalClasses;
     const grow = admit(1, classes === null ? 2 : 1);
     if (grow !== null) return grow;
     if (exposed) (exposedClasses ??= new Set()).add(node);
-    else (allocatedClasses ??= new Set()).add(node);
+    else (internalClasses ??= new Set()).add(node);
     return true;
   };
   const rootDeclaration = (node: DeclarationClass, exposed: boolean): DataflowStop | null => {
@@ -256,7 +256,16 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
   return {
     exposedDeclaration: (node: DeclarationClass) => rootDeclaration(node, true),
     exposedDeclarations: () => exposedClasses,
-    allocatedDeclarations: () => allocatedClasses,
+    internalDeclarations: () => internalClasses,
+    tested(target: ItemNodeRef): DataflowStop | null {
+      const query = admit(2 + target.owner.length, 1);
+      if (query !== null) return query;
+      const declaration = sources.nodeOf({ kind: "item", value: target });
+      if (declaration?.kind !== "ClassDeclaration" || declaration.tsonic.definition !== target.owner || declaration.id !== target.node)
+        return invalid("A class predicate requires its selected authored declaration.");
+      const retained = requireDeclaration(declaration, true, false);
+      return typeof retained === "boolean" ? null : retained;
+    },
     allocated(construction: TirClassConstruction): DataflowStop | null {
       const fields = admit(2);
       if (fields !== null) return fields;

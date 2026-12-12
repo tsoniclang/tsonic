@@ -546,7 +546,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
   const selectedNativeFacts = program.nativeFacts ?? nativeFactsFixture();
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, nativeNominalHoldingOf: null,
-    isAuthoredInstanceField: () => assert.fail("this synthetic source has no authored class field projection"),
+    authoredInstanceField: () => assert.fail("this synthetic source has no authored class field projection"),
     sourceObjectHolding: () => ({ kind: "complete", value: null }),
     sourceNominalHoldingOf: () => ({ kind: "complete", value: null }),
     sourceCallResultOf: () => ({ kind: "complete", value: null }),

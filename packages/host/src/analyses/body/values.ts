@@ -1,9 +1,9 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, OpenBoundaryId, OriginsId, PlaceId, ProducerId, TyId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, DefId, OpenBoundaryId, OriginsId, PlaceId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedSubject, AppliedSummary, Origins, Producer, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeStringUnionBaseOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { MirPlace } from "../../ir-mir/contract.js";
@@ -18,6 +18,54 @@ import { admitCreatedCompletion } from "./created-results.js";
 const maximumSafeIdDigits = 16;
 const noBoundaries: readonly OpenBoundaryId[] = [];
 
+function producerOf(arena: RelationalArena, selected: BoundProducerId | undefined): Producer | null {
+  const bound = selected === undefined ? undefined : arena.boundProducers[selected];
+  return bound === undefined ? null : arena.producers[bound.producer] ?? null;
+}
+
+export function outsideAllocatedField(deps: BodyRoundDeps, arena: RelationalArena, returns: ReadonlyMap<BlockId, CreatedReturn> | null,
+  origins: OriginsId, field: DefId): boolean | DataflowStop {
+  const read = chargeWork(deps.account, 1);
+  if (read !== null) return read;
+  const row = arena.origins[origins];
+  if (row?.kind !== "complete" || row.producers.length === 0 || row.includesAbsence) return false;
+  const outside = (producer: Producer | null): boolean | DataflowStop => {
+    if (producer?.kind !== "allocation" || producer.path !== null || producer.at.kind !== "node") return false;
+    const relation = deps.authoredInstanceField(deps.account, field, producer.at.node);
+    return relation.kind !== "complete" ? relation : relation.value === "outside";
+  };
+  for (let index = 0; index < row.producers.length; index++) {
+    const readOrigin = chargeWork(deps.account, 3);
+    if (readOrigin !== null) return readOrigin;
+    const identity = row.producers[index];
+    const producer = producerOf(arena, identity);
+    if (producer === null) return false;
+    if (producer.kind === "created-call-result" && producer.path === null && producer.exit === "return" && returns !== null) {
+      let matched = false;
+      for (const result of returns.values()) {
+        const step = chargeWork(deps.account, 1);
+        if (step !== null) return step;
+        if (result.producer !== identity) continue;
+        if (!result.presentCreated || result.origins.size === 0) return false;
+        const source = result.summary.arena;
+        for (const subject of result.origins) {
+          const paid = chargeWork(deps.account, 2);
+          if (paid !== null) return paid;
+          const absent = outside(producerOf(source, subject));
+          if (absent !== true) return absent;
+        }
+        matched = true;
+        break;
+      }
+      if (!matched) return false;
+    } else {
+      const absent = outside(producer);
+      if (absent !== true) return absent;
+    }
+  }
+  return true;
+}
+
 export function disjointAllocations(deps: BodyRoundDeps, arena: RelationalArena, first: OriginsId | undefined,
   second: OriginsId | undefined): boolean | DataflowStop {
   const account = deps.account;
@@ -31,9 +79,7 @@ export function disjointAllocations(deps: BodyRoundDeps, arena: RelationalArena,
   const fresh = (subjects: readonly BoundProducerId[], position: number): ProducerId | null | DataflowStop => {
     const paid = chargeWork(account, 3);
     if (paid !== null) return paid;
-    const selected = subjects[position];
-    const bound = selected === undefined ? undefined : arena.boundProducers[selected];
-    const producer = bound === undefined ? undefined : arena.producers[bound.producer];
+    const producer = producerOf(arena, subjects[position]);
     return producer?.kind === "allocation" && producer.path === null && producer.at.kind === "node" && producer.at.node.kind === "body"
       ? producer.id : null;
   };

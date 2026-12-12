@@ -2,7 +2,7 @@ import type { ErrorValue, Result, UnitRequest, UnitResult } from "../diag/contra
 import type { AnalyzeBodyRound, BodyRoundEnvironment } from "../analyses/body/contract.js";
 import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import type { BodyId, DefId, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, ReachedClass, ReachedCode, Signature, SignatureOf } from "../ir-types/contract.js";
 import type { CallExpression, ElementAccessExpression, ForOfStatement, MethodDeclaration, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ResolvedCallee, TirAccessorApplication, TirBody, TirClassConstruction, TirIndirectApplication, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
@@ -55,6 +55,7 @@ export interface DependencyDeps {
   readonly account: DataflowAccount;
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
+  readonly testedClass: (target: ItemNodeRef) => DataflowStop | null;
   readonly allocatedClass: (construction: TirClassConstruction) => DataflowStop | null;
   readonly literalMethodAt: (at: NodeRef, method: MethodDeclaration<TypedPhase>) => DataflowResult<SummaryKey | null>;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee, call: CallExpression<TypedPhase> | null) => SummaryKey | null;

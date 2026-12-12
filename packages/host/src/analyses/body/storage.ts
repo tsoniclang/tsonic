@@ -322,8 +322,13 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
       const holding = valueKind(deps, captured.storage);
       const stop = accountFailure(account);
       if (stop !== null) return stop;
-      if (holding !== "primitive" && holding !== "primitive-sum" && holding !== "reference-sum")
-        return bodyFrontier("A managed capture requires its actual native primitive or closed choice storage.");
+      if (holding === "primitive" || holding === "primitive-sum" || holding === "reference-sum") continue;
+      if (holding === null) {
+        const nominal = deps.sourceNominalHoldingOf(account, captured.storage);
+        if (nominal.kind !== "complete") return nominal;
+        if (nominal.value === "reference") continue;
+      }
+      return bodyFrontier("A managed capture requires its selected native storage.");
     }
     return immutable(block, invoke) ?? { kind: "complete", value: destination };
   }

@@ -4,7 +4,7 @@ import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition,
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { boundProducerId } from "../../ids/index.js";
-import type { BoundProducerRef, FieldInputSubject, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, MirPoint, RelationalArena, RelationalOwner, Summary, SummaryApplicationInput } from "../../ir-facts/contract.js";
+import type { BoundProducerRef, CapturedValue, FieldInputSubject, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, MirPoint, RelationalArena, RelationalOwner, Summary, SummaryApplicationInput } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution, HandleActivation } from "../../ir-types/contract.js";
@@ -144,27 +144,42 @@ function constantPointState(deps: BodyRoundDeps, table: InitializationTable, fir
 }
 
 export function lexicalCapturePlace(deps: BodyRoundDeps, mir: MirBody,
-  operation: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary, cell: number): DataflowResult<PlaceId> {
+  operation: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary, binding: number | CapturedValue): DataflowResult<PlaceId> {
   const paid = chargeWork(deps.account, 4);
   if (paid !== null) return paid;
-  const slot = summary.arena.cells[cell];
-  if (operation.callee.kind !== "indirect" || slot?.role.kind !== "capture" || slot.occurrence.kind !== "entry")
-    return bodyFrontier("A managed location belongs to a selected code entry and a captured slot.");
+  const slot = typeof binding === "number" ? summary.arena.cells[binding] : undefined;
+  if (operation.callee.kind !== "indirect" || summary.key.kind !== "body"
+    || typeof binding === "number" && (slot?.role.kind !== "capture" || slot.occurrence.kind !== "entry"))
+    return bodyFrontier("A managed capture belongs to a selected code entry and a captured slot.");
   const dispatch = deps.dispatchAt(operation.tir, "code");
   if (dispatch.kind !== "complete") return dispatch;
   const owner = dispatch.value?.lexicalOwner;
   const target = dispatch.value?.target;
   if (owner === undefined || target?.kind !== "body")
     return bodyFrontier("A managed location needs its actual lexical activation, not only a reached code signature.");
-  const entry = slot.occurrence;
-  const read = admitSummaryIdentity(target, deps.account) ?? admitSummaryIdentity({ kind: "body", execution: entry.execution }, deps.account)
+  const entry = slot?.occurrence.kind === "entry" ? slot.occurrence : null;
+  const execution = entry?.execution ?? summary.key.execution;
+  const read = admitSummaryIdentity(target, deps.account) ?? admitSummaryIdentity({ kind: "body", execution }, deps.account)
     ?? chargeWork(deps.account, 4 + owner.length);
   if (read !== null) return read;
-  if (executionKey(target.execution) !== executionKey(entry.execution))
-    return bodyFrontier("A managed location must belong to the reached execution.");
-  const captured = deps.mirBody(target.execution.instance)?.locals[entry.local];
+  if (executionKey(target.execution) !== executionKey(execution))
+    return bodyFrontier("A managed capture must belong to the reached execution.");
+  const locals = deps.mirBody(target.execution.instance)?.locals;
+  let captured = entry === null ? undefined : locals?.[entry.local];
+  if (typeof binding !== "number" && locals !== undefined) {
+    for (let index = 0; index < locals.length; index += 1) {
+      const cost = chargeWork(deps.account, 2);
+      if (cost !== null) return cost;
+      const candidate = locals[index];
+      if (candidate?.role.kind === "capture" && candidate.role.index === binding.index) {
+        captured = candidate;
+        break;
+      }
+    }
+  }
   const source = captured?.source;
-  if (captured?.role.kind !== "capture" || captured.mode !== "captured-location" || captured.role.index !== slot.role.index
+  const ordinal = typeof binding !== "number" ? binding.index : slot?.role.kind === "capture" ? slot.role.index : null;
+  if (captured?.role.kind !== "capture" || captured.mode !== (entry === null ? "captured-value" : "captured-location") || captured.role.index !== ordinal
     || source == null || source.body !== owner)
     return bodyFrontier("A managed location requires its actual qualified source binding.");
   for (let index = 0; index < mir.places.length; index += 1) {
@@ -178,7 +193,7 @@ export function lexicalCapturePlace(deps: BodyRoundDeps, mir: MirBody,
     if (match !== null) return match;
     if (local.source.body !== owner) continue;
     if (local.storage !== captured.storage || place.storage !== local.storage
-      || (owner === mir.body ? local.role.kind !== "user" && local.role.kind !== "parameter" : local.mode !== "captured-location"))
+      || (owner === mir.body ? local.role.kind !== "user" && local.role.kind !== "parameter" : local.mode !== captured.mode))
       return bodyFrontier("A managed location needs the caller's actual shared storage.");
     return { kind: "complete", value: place.id };
   }

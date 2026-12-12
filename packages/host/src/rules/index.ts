@@ -106,7 +106,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     },
     library: atContext("library"),
     core: atContext("core"),
-    closure: (input, work) => decideClosure(deps, input, work),
+    closure: (input, referenceHolding, work) => decideClosure(deps, input, referenceHolding, work),
     variables: { signature: signatureVariableRule(deps), local: localVariableRule(deps), binder: atVariable("binder"), literal: literalVariableRule(deps) },
     constraints: {
       eq: storageEqualityScheme(deps),

@@ -2531,9 +2531,28 @@ function prepareArrayHeader(walk: Walk, node: ArrayNode): ArrayHeader | Refusal 
   const source = readType(deps.types, read.value);
   const context = source.kind === "tuple" && walk.bindingProducts?.has(node) ? null : contextual.value;
   const target = context === null ? source : readType(deps.types, context);
-  const choice = target.kind === "union" || target.kind === "optional" && readType(deps.types, target.value).kind === "union";
-  const destinationId = choice ? read.value : context;
-  const destination = choice ? source : target;
+  const present = target.kind === "optional" ? readType(deps.types, target.value) : target;
+  let destinationId = present.kind === "union" ? read.value : context;
+  let destination = present.kind === "union" ? source : target;
+  if (present.kind === "union" && source.kind === "array") {
+    let foundArray = false;
+    for (let index = 0; index < present.members.length; index += 1) {
+      const reached = admitTypePublicationStep(deps.typeWork, 2);
+      if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, node.origin, unit);
+      const member = present.members[index];
+      if (member === undefined) return callerDefect(PORT, "a contextual choice must retain its actual alternatives");
+      const term = readType(deps.types, member);
+      if (term.kind !== "array") continue;
+      if (foundArray) {
+        destinationId = read.value;
+        destination = source;
+        break;
+      }
+      foundArray = true;
+      destinationId = member;
+      destination = term;
+    }
+  }
   const tuple = source.kind === "tuple" && destination.kind === "tuple" ? { source, destination } : null;
   if (tuple !== null ? tuple.source.elements.length !== node.elements.nodes.length
     || tuple.destination.elements.length < tuple.source.elements.length
@@ -2705,7 +2724,7 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
     const storage = readySlotType(walk.generation, selected);
     let stop: TypePublicationStop | null = null;
     const guard = storage === undefined ? null : checkedGuardedReadOf(walk.draft.body, node, storage, {
-      nodeOf: deps.checkedNodeOf, typeOf: type => readType(deps.types, type),
+      itemOf: deps.itemOf, bindingOf: deps.bindingOf, nodeOf: deps.checkedNodeOf, typeOf: type => readType(deps.types, type),
       admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null,
     });
     if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });

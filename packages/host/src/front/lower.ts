@@ -679,7 +679,7 @@ function captureLocal(lowering: Lowering, body: BodyId, local: LocalRef): void {
   lowering.captures.set(body, recorded);
 }
 
-function relayInvokedLocations(lowering: Lowering, bodies: ReadonlyMap<BodyId, Hir.HirBody>): TypePublicationStop | null {
+function relayInvokedCaptures(lowering: Lowering, bodies: ReadonlyMap<BodyId, Hir.HirBody>): TypePublicationStop | null {
   for (const [body, row] of lowering.captures) {
     if (row.invoked === undefined) continue;
     const parent = lowering.captureParent.get(body);
@@ -707,8 +707,15 @@ function relayInvokedLocations(lowering: Lowering, bodies: ReadonlyMap<BodyId, H
           const read = admitTypePublicationStep(lowering.typeWork, 3);
           if (read !== null) return read;
           const capture = root.tsonic.captures[position];
-          if (capture === undefined || capture.body !== parent || !owner.locals[capture.local]?.mutable
-            || row.members.get(parent)?.has(capture.local)) continue;
+          if (capture === undefined || capture.body !== parent || row.members.get(parent)?.has(capture.local)) continue;
+          const binding = owner.locals[capture.local];
+          if (binding === undefined) return throwInvariant(invariant("An invoked capture must name its original binding."));
+          if (!binding.mutable) {
+            const paid = admitTypePublicationStep(lowering.typeWork, 2);
+            if (paid !== null) return paid;
+            const type = binding.checkerSlot.kind === "available" ? readType(lowering.deps.types, binding.checkerSlot.value) : null;
+            if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null) continue;
+          }
           const reserve = admitTypePublicationStep(lowering.typeWork, 2, 2);
           if (reserve !== null) return reserve;
           captureLocal(lowering, body, capture);
@@ -3150,7 +3157,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
         ...(diagnostics === undefined ? {} : { initializerDiagnostics: diagnostics }) };
     });
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));
-  const relay = relayInvokedLocations(lowering, bodyRows);
+  const relay = relayInvokedCaptures(lowering, bodyRows);
   if (relay !== null) return publicationRefusal(raw, relay);
   const bodies = actualBodies.map(body => ({ ...body, locals: [...body.locals, ...body.captures.map((reference, index): Hir.HirLocal => {
     const source = bodyRows.get(reference.body)?.locals[reference.local];

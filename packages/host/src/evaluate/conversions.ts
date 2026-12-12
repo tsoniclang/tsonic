@@ -122,7 +122,7 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   }
   if (embedding.kind === "native-sum") {
     const injection = embedding.injection;
-    if (injection.from !== operation.from || injection.to !== result || injection.fit === "callable")
+    if (injection.from !== operation.from || injection.to !== result || injection.fit !== "identity" && injection.fit !== "literal-fit")
       return fail("A constant choice requires the actual selected payload and destination.", site.origin);
     if (injection.fit === "identity") return { ...value, type: result };
   }

@@ -59,7 +59,7 @@ interface CaptureTables {
   authoredSourceTypes: Map<Node, ResolvedSourceTypeInfo> | null;
   callReads: Map<Node, CallRead> | null;
   iterations: Map<Node, CheckedSynchronousIteration> | null;
-  tupleArgumentContexts: Map<Node, TupleAnnotation> | null;
+  literalArgumentContexts: Map<Node, LiteralAnnotation> | null;
   tupleContexts: Map<Node, TupleContextAssociation> | null;
   tupleLiteralReads: Map<Node, LiteralTupleUse> | null;
   tupleSpreadViews: Map<Node, Set<Type>> | null;
@@ -461,7 +461,7 @@ interface ConstructBindingUse {
   readonly formals: ReadonlyMap<number, Node> | null;
 }
 
-interface TupleAnnotation {
+interface LiteralAnnotation {
   readonly type: Type;
   readonly annotation: Node;
 }
@@ -5671,9 +5671,9 @@ function retainTupleContext<Association extends TupleContextAssociation>(scope: 
   return selected;
 }
 
-function retainTupleArgumentContext(scope: CaptureScope, argument: Node, type: Type, annotation: Node): boolean {
-  if (!admit(scope, "facts", scope.tables.tupleArgumentContexts === null ? 3 : 2)) return false;
-  (scope.tables.tupleArgumentContexts ??= new Map()).set(argument, { type, annotation });
+function retainLiteralArgumentContext(scope: CaptureScope, argument: Node, type: Type, annotation: Node): boolean {
+  if (!admit(scope, "facts", scope.tables.literalArgumentContexts === null ? 3 : 2)) return false;
+  (scope.tables.literalArgumentContexts ??= new Map()).set(argument, { type, annotation });
   return true;
 }
 
@@ -5712,7 +5712,7 @@ function contextualTupleEvidence(scope: CaptureScope, node: Node, parent: Node |
   }
   const expression = mayConstruct ? tupleLiteralExpression(scope, node) : undefined;
   if (scope.meter.refusal !== null) return null;
-  const contexts = scope.tables.tupleArgumentContexts;
+  const contexts = scope.tables.literalArgumentContexts;
   if (contexts !== null && !admit(scope, "edges")) return null;
   const formal = contexts?.get(node);
   if (formal !== undefined && formal.type !== contextual.type) return null;
@@ -5762,11 +5762,17 @@ function authoredSpreadTupleUse(scope: CaptureScope, source: Node, original: Typ
 
 function contextualContainerAnnotation(scope: CaptureScope, node: Node, parent: Node, contextual: ResolvedSourceTypeInfo,
   kind: "KindObjectLiteralExpression" | "KindArrayLiteralExpression"): Node | null {
+  const contexts = scope.tables.literalArgumentContexts;
+  if (contexts !== null && kind === "KindArrayLiteralExpression" && scope.shape.isUnion(contextual.type)) {
+    if (!admit(scope, "edges")) return null;
+    const formal = contexts.get(node);
+    if (formal !== undefined) return formal.type === contextual.type ? formal.annotation : null;
+  }
   const annotation = contextualLiteralAnnotation(scope, node, parent, "container");
   if (annotation === undefined) return null;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== contextual.type || written.causes.length !== 0) return null;
-  if (kind === "KindObjectLiteralExpression") return annotation;
+  if (kind === "KindObjectLiteralExpression" || scope.shape.isUnion(contextual.type)) return annotation;
   const array = scope.shape.acquireNativeArrayType(contextual.type, nativeCaptureAdmission(scope));
   if (array.kind === "refused" && array.stop !== scope.meter.refusal)
     return throwInvariant(invariant("A native array context must retain its actual first capture refusal."));
@@ -8070,7 +8076,7 @@ function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedChecked
       if (!admit(scope, "edges", 2)) return null;
       const operand = candidate.sourceArguments[pairedArgument];
       if (operand !== undefined && literals.has(operand)
-        && !retainTupleArgumentContext(scope, operand, endpoint.type, annotation)) return null;
+        && !retainLiteralArgumentContext(scope, operand, endpoint.type, annotation)) return null;
     }
   } else if (scope.shape.isTuple(endpoint.type)) {
     if (!admit(scope, "edges")) return null;
@@ -8400,8 +8406,10 @@ function moduleCalleeOf(scope: CaptureScope, application: SelectedCall["applicat
   return requiredCallReference(scope, declaration);
 }
 
-function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCall, index: number, type: Type): Node | null {
-  if (!scope.shape.isTuple(type) || !admit(scope, "edges")) return null;
+function selectedFormalLiteralAnnotation(scope: CaptureScope, selected: SelectedCall, index: number, type: Type, argument: Node): Node | null {
+  const tuple = scope.shape.isTuple(type);
+  if (!tuple && (!scope.shape.isUnion(type) || scope.checked.ast.kindName(argument) !== "KindArrayLiteralExpression")) return null;
+  if (!admit(scope, "edges")) return null;
   const application = selected.application;
   const formal = selected.parameters[index];
   const original = application.signatureShape.parameters[index];
@@ -8413,7 +8421,9 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
     || original.rest || original.optional || declaration === undefined || original.declaration !== declaration
     || ast.kindName(declaration) !== "KindParameter" || ast.parent(declaration) !== application.signatureShape.declaration
     || annotation === undefined || ast.typeNode(declaration) !== annotation) return null;
-  return resolveTupleLayout(scope, type, annotation)?.source ?? null;
+  if (tuple) return resolveTupleLayout(scope, type, annotation)?.source ?? null;
+  const written = sourceType(scope, { kind: "annotation", node: annotation });
+  return written?.type === type && written.causes.length === 0 ? annotation : null;
 }
 
 function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
@@ -8586,11 +8596,11 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
       }
     }
     const destinationAnnotation = argument.parameterForm === "parameter"
-      ? selectedFormalTupleAnnotation(scope, selected, argument.parameterIndex, argument.selectedParameterType) : null;
+      ? selectedFormalLiteralAnnotation(scope, selected, argument.parameterIndex, argument.selectedParameterType, argument.sourceArgument) : null;
     const constructorAnnotation = argument.parameterForm === "parameter"
       ? construction?.formals?.get(argument.parameterIndex) : undefined;
     if (destinationAnnotation !== null && argument.sourceForm === "value"
-      && !retainTupleArgumentContext(scope, argument.sourceArgument, argument.selectedParameterType, destinationAnnotation)) return null;
+      && !retainLiteralArgumentContext(scope, argument.sourceArgument, argument.selectedParameterType, destinationAnnotation)) return null;
     if (rawType(scope, () => withoutTypeCause(argument.selectedArgumentType), source, sourceAnnotation,
       sourceLiteral ?? sourceResult ?? spreadProjection, literalNode) === null
       || rawType(scope, () => withoutTypeCause(argument.selectedParameterType), destination,
@@ -8996,19 +9006,20 @@ function promiseCompletionDepth(scope: CaptureScope, outer: TypeInterfaceApplica
 function retainGuardTest(scope: CaptureScope, node: Node, occurrence: RawNodeRef): boolean {
   const syntax = scope.syntaxOf(occurrence.node);
   if (syntax?.kind !== "BinaryExpression" || syntax.operatorToken.kind !== "EqualsEqualsEqualsToken"
-    && syntax.operatorToken.kind !== "ExclamationEqualsEqualsToken") return true;
+    && syntax.operatorToken.kind !== "ExclamationEqualsEqualsToken" && syntax.operatorToken.kind !== "InstanceOfKeyword") return true;
+  const classTest = syntax.operatorToken.kind === "InstanceOfKeyword";
   const absent = (operand: typeof syntax.left) => operand.kind === "NullKeyword" ||
     operand.kind === "Identifier" && operand.text === "undefined";
   const query = syntax.left.kind === "TypeOfExpression" && syntax.right.kind === "StringLiteral" ? syntax.left
     : syntax.right.kind === "TypeOfExpression" && syntax.left.kind === "StringLiteral" ? syntax.right : null;
-  const compared = query !== null ? query === syntax.left ? syntax.right : syntax.left
+  const compared = classTest ? syntax.right : query !== null ? query === syntax.left ? syntax.right : syntax.left
     : absent(syntax.right) ? syntax.right : absent(syntax.left) ? syntax.left : null;
-  const subject = query !== null ? query.expression : compared === syntax.right ? syntax.left : syntax.right;
+  const subject = classTest ? syntax.left : query !== null ? query.expression : compared === syntax.right ? syntax.left : syntax.right;
   if (compared === null || subject.kind !== "Identifier") return true;
   if (!admit(scope, "edges", 2)) return false;
   const checkedSubject = scope.sourceNodes[subject.id], checkedComparison = scope.sourceNodes[compared.id];
-  if (checkedSubject === undefined || checkedComparison === undefined) return throwInvariant(invariant("An absence comparison retains both numbered operands."));
-  if (compared.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedComparison)?.kind !== "undefined") return true;
+  if (checkedSubject === undefined || checkedComparison === undefined) return throwInvariant(invariant("A source guard retains both numbered operands."));
+  if (!classTest && compared.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedComparison)?.kind !== "undefined") return true;
   const symbol = scope.checker.getSymbolAtLocation(checkedSubject);
   if (symbol === undefined) return true;
   const existing = scope.guardTests?.get(symbol);
@@ -9495,7 +9506,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     shape: queries.typeShape, ownNodes, sourceNodes: nodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
-      authoredSourceTypes: null, callReads: null, iterations: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
+      authoredSourceTypes: null, callReads: null, iterations: null, literalArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
       interfaceGroups: { byTarget: new Map(), rows: [] }, interfaceCapture,
       interfaceDescriptions: new Map(),
       classDescriptions: null,

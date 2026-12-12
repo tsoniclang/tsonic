@@ -18,7 +18,7 @@ const readyStatement = node => ({ kind: "ready-statement", node });
 const root = statements => node("SourceFile", 0, { statements: { nodes: statements }, endOfFileToken: node("EndOfFile", 1, { tsonic: null }),
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
-const dependencyDeps = current => ({ account: current, signatureOf: unexpected, allocatedClass: unexpected, literalMethodAt: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
+const dependencyDeps = current => ({ account: current, signatureOf: unexpected, allocatedClass: unexpected, testedClass: unexpected, literalMethodAt: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
   virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, iteratorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };

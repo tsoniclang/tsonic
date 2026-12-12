@@ -4,7 +4,7 @@ import type {
   ApplicationDecision, BoundEmbedding, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
   EmbeddingDecision, IndexDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralFitInput,
   MemoryEquivalentInput, OperationDecision, OperatorInput,
-  CandidateSource, ReachedProtocolInput, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
+  CandidateSource, ReferenceHoldingOf, ReachedProtocolInput, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
 } from "../ir-infer/contract.js";
 import type { MemberSuspension } from "./member-pause.js";
 
@@ -89,6 +89,7 @@ export type Core = (
 export type DecideClosure = (
   deps: RulesDeps,
   input: ClosureInput,
+  referenceHolding: ReferenceHoldingOf,
   work: RuleWork,
 ) => Result<RuleOutcome<ClosureDecision>>;
 

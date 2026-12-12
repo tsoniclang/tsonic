@@ -37,11 +37,11 @@ import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterati
 import type { CheckedArgumentOperandOf, CheckedArgumentPlacementOf, CheckedNativeArgumentStorageOf } from "./contract.js";
 import { checkedArgumentOperandOf as argumentOperand, checkedArgumentPlacementOf as argumentPlacement, checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedNominalReferenceHoldingOf, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedDeclaringClassOf, CheckedInterfaceFormalOf, CheckedNominalReferenceHoldingOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedInterfaceHeritageSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
   checkedMemberStorageOf as memberStorage, checkedGuardedReadOf as guardedRead, visitCheckedChoice as checkedChoice, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
-  checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedReferenceFlowOf as referenceFlow, checkedReferenceConstructionOf as referenceConstruction, checkedSourceResultHoldingOf as resultHolding, checkedNominalReferenceHoldingOf as nominalReferenceHolding,
+  checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedReferenceFlowOf as referenceFlow, checkedReferenceConstructionOf as referenceConstruction, checkedSourceResultHoldingOf as resultHolding, checkedDeclaringClassOf as declaringClass, checkedNominalReferenceHoldingOf as nominalReferenceHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
   sameCheckedMemberTarget as memberTarget, writableRootStorageOf as writableStorage } from "./storage.js";
 import { checkedGroupingFrontierOf as groupingFrontier } from "./grouping-frontier.js";
@@ -103,6 +103,7 @@ export const checkedArgumentOperandOf: CheckedArgumentOperandOf = argumentOperan
 export const checkedArgumentPlacementOf: CheckedArgumentPlacementOf = argumentPlacement;
 export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = nativeArgumentStorage;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;
+export const checkedDeclaringClassOf: CheckedDeclaringClassOf = declaringClass;
 export const checkedNominalReferenceHoldingOf: CheckedNominalReferenceHoldingOf = nominalReferenceHolding;
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = resultHolding;
 export const checkedReferenceConstructionOf: CheckedReferenceConstructionOf = referenceConstruction;

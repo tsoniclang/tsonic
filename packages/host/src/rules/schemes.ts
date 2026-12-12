@@ -14,7 +14,7 @@ import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, Mem
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeStringUnionBaseOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, sameAdmittedMemberOrigin, substitute, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { decideEmbedding, incompatibleFlow, pauseNominalView, possibleNominalView } from "./embed.js";
+import { decideEmbedding, incompatibleFlow, pauseNominalView, nominalViewTarget } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator, refuseOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
@@ -1443,18 +1443,21 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
           return detectedFlow(deps, value, fromType, toType, input.origin, embedding.value.reason, work);
         return ok({ bounds: [], decision: { kind: "flow", embedding: embedding.value }, selectedCandidate: null });
       };
-      const possible = possibleNominalView(deps, fromType, toType, work);
-      if (typeof possible !== "boolean") return refuseTypeConstruction(work.typeWork, possible, input.origin, work.unit);
-      if (!possible) return ordinary();
+      const possible = nominalViewTarget(deps, fromType, toType, work);
+      if (possible === null) return ordinary();
+      if (typeof possible !== "number") return refuseTypeConstruction(work.typeWork, possible, input.origin, work.unit);
       const paid = admitTypePublicationStep(work.typeWork, 1, 3);
       if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit);
-      const request: NominalViewRequest = { kind: "flow", occurrence: value.occurrence, constraint: value, source: fromType, destination: toType };
+      const request: NominalViewRequest = { kind: "flow", occurrence: value.occurrence, constraint: value, source: fromType, destination: possible };
       return pauseNominalView(request, input.origin, work, status => {
         if (status === "unavailable") return ordinary();
         if (status === "incompatible") return detectedFlow(deps, value, fromType, toType, input.origin, "incompatible-domain", work);
         const retained = admitTypePublicationStep(work.typeWork, 1, 6);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, input.origin, work.unit);
-        return ok({ bounds: [], decision: { kind: "flow", embedding: scalarEmbeddingOf("nominal-reference-view", "value") }, selectedCandidate: null });
+        return ok({ bounds: [], decision: { kind: "flow", embedding: possible === toType
+          ? scalarEmbeddingOf("nominal-reference-view", "value")
+          : { kind: "native-sum", injection: { from: fromType, to: toType, alternative: possible, fit: "nominal-reference-view" } } },
+          selectedCandidate: null });
       });
     },
   };

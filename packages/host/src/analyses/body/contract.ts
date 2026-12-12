@@ -24,7 +24,8 @@ export interface BodyRoundEnvironment {
   readonly staticTypeOf: (declaration: SourceNodeRef) => TyId | null;
   readonly sourceOriginOf: (account: DataflowAccount, reference: SourceNodeRef) => DataflowResult<Origin | null>;
   readonly initializerFieldKeyOf: (account: DataflowAccount, field: ItemNodeRef) => DataflowResult<MemberKey | null>;
-  readonly isAuthoredInstanceField: (account: DataflowAccount, definition: DefId) => DataflowResult<boolean>;
+  readonly authoredInstanceField: (account: DataflowAccount, definition: DefId, allocation: SourceNodeRef | null) =>
+    DataflowResult<"instance" | "outside" | null>;
   readonly carrierHoldingOf: (account: DataflowAccount, carrier: NativeHoldingCarrier) => DataflowResult<ReceiverAccess | null>;
   readonly nativeNominalHoldingOf: ((account: DataflowAccount, definition: DefId) => DataflowResult<ReceiverAccess | null>) | null;
   readonly sourceObjectHolding: (account: DataflowAccount, instance: BodyInstance, local: LocalRef, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>;

@@ -32,6 +32,59 @@ function checkedObjectReader(checked) {
   };
 }
 
+test("a guarded choice reads only the matching allocation and requires declarations without inventing executions", async () => {
+  const fixture = await loadFrontFixture();
+  const analyze = (select, entry, nominalReferenceView = "preserve-reference") => {
+    const source = `
+      class Entry { value:boolean; constructor(value:boolean) { ${select === "missing-base" ? "" : "this.value = value;"} } }
+      class Enhanced extends Entry {
+        readonly bonus:boolean;
+        constructor(value:boolean) { super(value); ${select === "missing-own" ? "" : "this.bonus = value;"} }
+      }
+      function read(value:Entry|string):boolean {
+        if (value instanceof Enhanced) {
+          ${select === "reassigned" ? 'value = "text";' : ""}
+          return value.${select === "missing-base" ? "value" : "bonus"};
+        }
+        return false;
+      }
+      export function run():boolean { ${entry} }
+    `;
+    const raw = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+    const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView } } };
+    return { source, result: analyzeHostProgram(input) };
+  };
+  const entry = `const plain = new Entry(true);
+    return !read(plain) && !read(new Entry(true)) && !read("text") && read(new Enhanced(true));`;
+  const unsupported = analyze("initialized", entry, null).result;
+  assert.equal(unsupported.kind, "refused");
+  assert.deepEqual(unsupported.diagnostics.map(row => row.code.rendered), ["TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE"]);
+  const mixed = analyze("initialized", entry).result;
+  assert.equal(mixed.kind, "ok", mixed.diagnostics[0]?.message);
+  const isolated = analyze("initialized", 'return read("text");').result;
+  assert.equal(isolated.kind, "ok", isolated.diagnostics[0]?.message);
+  const bodies = isolated.value.modules.flatMap(chapter => chapter.bodies);
+  const declarations = bodies.filter(row => row.kind === "declaration");
+  assert.equal(declarations.length, 2);
+  assert.equal(new Set(declarations.map(row => row.tir.receiver.declaration.owner)).size, 2);
+  for (const row of declarations) {
+    assert.equal(bodies.some(body => body.kind === "selected" && body.instance.body === row.instance.body), false);
+    assert.equal(isolated.value.index.initialization.entries.some(body => body.instance.body === row.instance.body), false);
+  }
+  const read = bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";read]"));
+  const operations = read.mir.blocks.flatMap(block => block.statements.map(statement => statement.value?.operation?.decision?.operation?.kind));
+  assert.deepEqual(operations.filter(kind => kind === "class-test" || kind === "native-sum-projection"),
+    ["class-test", "native-sum-projection"]);
+  for (const select of ["missing-base", "missing-own", "reassigned"]) {
+    const { source, result } = analyze(select, entry);
+    assert.equal(result.kind, "refused", select);
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+      [select === "reassigned" ? ["TS2339", source.indexOf("bonus", source.indexOf("return value."))]
+        : ["TSONIC_READ_BEFORE_INITIALIZATION", source.indexOf("value.", source.indexOf("return value."))]]);
+  }
+});
+
 test("specialized interface formals keep the reference of their own applied local", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `

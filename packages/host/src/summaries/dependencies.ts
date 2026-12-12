@@ -214,6 +214,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   };
   const operation = (at: NodeRef, value: TypedOperation): DataflowStop | null => {
     const identity = value.decision.operation;
+    if (identity.kind === "class-test") return chargeWork(account, 1) ?? deps.testedClass(identity.target);
     if (identity.kind !== "library" && identity.kind !== "core" && identity.kind !== "protocol") return null;
     if (identity.kind === "protocol" && identity.protocol === "await" && value.decision.execution.kind === "suspension") {
       const stop = chargeWork(account, 18);

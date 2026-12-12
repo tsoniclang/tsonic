@@ -1779,7 +1779,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const present = checked.value.views.read.value;
       if (checked.guards !== undefined) {
         let stop: TypePublicationStop | null = null;
-        const guard = checkedGuardedReadOf(body, node, storage, { nodeOf: deps.nodeOf, typeOf: deps.typeOf,
+        const guard = checkedGuardedReadOf(body, node, storage, { itemOf: deps.itemOf, bindingOf: deps.bindingOf, nodeOf: deps.nodeOf, typeOf: deps.typeOf,
           admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
         if (guard !== null) {

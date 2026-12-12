@@ -94,9 +94,23 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
           const retained = chargeResultEntries(account, 3) ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
           if (retained !== null) return retained;
           const origins = managed.arena.origins[capture.origins];
-          if (origins?.kind !== "complete" || origins.producers.length !== 0 || origins.includesAbsence)
+          if (origins?.kind !== "complete" || origins.includesAbsence)
             return bodyFrontier("A managed value capture requires its actual value origins.");
-          callCaptures.push({ kind: "held", place: null, binding: { index, origins: empty.id } });
+          if (origins.producers.length === 0) {
+            callCaptures.push({ kind: "held", place: null, binding: { index, origins: empty.id } });
+          } else {
+            const inspect = chargeWork(account, 4);
+            if (inspect !== null) return inspect;
+            const identity = origins.producers[0];
+            const subject = identity === undefined ? undefined : managed.arena.boundProducers[identity];
+            const producer = subject === undefined ? undefined : managed.arena.producers[subject.producer];
+            if (origins.producers.length !== 1 || subject?.context !== 0 || producer?.kind !== "capture"
+              || producer.index !== index || producer.path !== null)
+              return bodyFrontier("A managed reference capture retains its own incoming value.");
+            const immutable = lexicalCapturePlace(deps, mir, terminator, managed, capture);
+            if (immutable.kind !== "complete") return immutable;
+            callCaptures.push({ kind: "value", place: immutable.value });
+          }
           contextReferences += 1;
           continue;
         }

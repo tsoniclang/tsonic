@@ -4,7 +4,7 @@ import { admitTypePublicationStep, nativeCarrierOf, nativeSumCarrierOf, readSign
 import type { DecideClosure } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 
-export const decideClosure: DecideClosure = (deps, input, work) => {
+export const decideClosure: DecideClosure = (deps, input, referenceHolding, work) => {
   const { context: { occurrence, origin } } = input;
   const entry = admitTypePublicationStep(work.typeWork, 2);
   if (entry !== null) return refuseTypeConstruction(work.typeWork, entry, origin, work.unit);
@@ -29,9 +29,17 @@ export const decideClosure: DecideClosure = (deps, input, work) => {
     const carrier = nativeCarrierOf(table, capture.value.type, type => admit(1, 0) ? readType(deps.types, type) : null);
     if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
     if (carrier.kind === "primitive") continue;
-    if (location && carrier.kind === "needs-selected-association" && admit(1, 0)) {
-      const sum = nativeSumCarrierOf(readType(deps.types, carrier.type), type => table.terms[type], admit);
-      if (sum === "primitive-sum" || sum === "reference-sum") continue;
+    if (carrier.kind === "needs-selected-association" && admit(1, 0)) {
+      const term = readType(deps.types, carrier.type);
+      if (term.kind === "declared" && term.facet === "instance" && term.extent === null) {
+        const reference = referenceHolding(term);
+        if (typeof reference !== "boolean") return refuseTypeConstruction(work.typeWork, reference, origin, work.unit);
+        if (reference) continue;
+      }
+      if (location) {
+        const sum = nativeSumCarrierOf(term, type => table.terms[type], admit);
+        if (sum === "primitive-sum" || sum === "reference-sum") continue;
+      }
     }
     if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
     return notDecidedYet("a non-scalar managed capture", origin);

@@ -13,7 +13,7 @@ import type { RulesDeps } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { mergeErrors } from "./errors.js";
 import { variableOf } from "./schemes.js";
-import { embeddingForm, pauseNominalView, possibleNominalView } from "./embed.js";
+import { embeddingForm, pauseNominalView, nominalViewTarget } from "./embed.js";
 import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -382,10 +382,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       if (transport === "inferred") {
         const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
         if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
-        const viewPossible = fit === null && argument.component === null && possibleNominalView(deps, argument.value.type, promise.type, work);
-        if (typeof viewPossible !== "boolean") return refuseTypeConstruction(work.typeWork, viewPossible, origin, work.unit);
-        if (viewPossible) {
-          const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, promise.type, origin, work);
+        const viewPossible = fit === null && argument.component === null ? nominalViewTarget(deps, argument.value.type, promise.type, work) : null;
+        if (viewPossible !== null && typeof viewPossible !== "number") return refuseTypeConstruction(work.typeWork, viewPossible, origin, work.unit);
+        if (viewPossible !== null) {
+          const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, viewPossible, origin, work);
           if (view.kind === "refused") return view;
           if (view.value === "incompatible") return noNominalArgument(origin);
           if (view.value === "unavailable") return notDecidedYet("the native applicability of the selected overload header", origin);
@@ -401,8 +401,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       return callerDefect("an authored argument flow must reach its actual selected native formal", origin);
     const referenceShape = !operandFlow && argument.component === null && endpoint.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
-    const nominalView = !operandFlow && argument.component === null && possibleNominalView(deps, argument.value.type, parameter.type, work);
-    if (typeof nominalView !== "boolean") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
+    const nominalView = !operandFlow && argument.component === null ? nominalViewTarget(deps, argument.value.type, parameter.type, work) : null;
+    if (nominalView !== null && typeof nominalView !== "number") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
     let needsReferenceProof = false;
     let needsInferredValue = false;
     if (!operandFlow && checkedArguments !== null && argument.value.type !== parameter.type) {
@@ -418,22 +418,27 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
             return notDecidedYet("the actual inferred tuple slot embedding contribution", origin);
         } else if (transport === "inferred" || referenceShape) {
           if (checked.kind !== "value") return notDecidedYet("the actual inferred argument embedding contribution", origin);
-          needsInferredValue = !referenceShape && !nominalView;
+          needsInferredValue = !referenceShape && nominalView === null;
           needsReferenceProof = referenceShape;
         }
       }
     }
     const form = embeddingForm(deps, argument.value.type, parameter.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
-    if (form === null && nominalView) {
-      const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
+    if (form === null && nominalView !== null) {
+      const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, nominalView, origin, work);
       if (view.kind === "refused") return view;
       if (view.value === "incompatible") return noNominalArgument(origin);
       if (view.value === "selected") {
         const retained = admitTypePublicationStep(work.typeWork, 1, 2);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
-        parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
-          conversion: { kind: "nominal-reference-view", from: argument.value.type, to: parameter.type } });
+        if (nominalView === parameter.type) {
+          parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
+            conversion: { kind: "nominal-reference-view", from: argument.value.type, to: parameter.type } });
+        } else {
+          parameters.push({ kind: "sum-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
+            injection: { from: argument.value.type, to: parameter.type, alternative: nominalView, fit: "nominal-reference-view" } });
+        }
         continue;
       }
     }
@@ -598,10 +603,10 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
       if (domains !== null) return refuseTypeConstruction(work.typeWork, domains, origin, work.unit);
       const source = readType(deps.types, actual.value.type);
       const target = readType(deps.types, formal.type);
-      const possible = possibleNominalView(deps, actual.value.type, formal.type, work);
-      if (typeof possible !== "boolean") return refuseTypeConstruction(work.typeWork, possible, origin, work.unit);
-      if (possible) {
-        const view = yield* nominalArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, formal.type, origin, work);
+      const possible = nominalViewTarget(deps, actual.value.type, formal.type, work);
+      if (possible !== null && typeof possible !== "number") return refuseTypeConstruction(work.typeWork, possible, origin, work.unit);
+      if (possible !== null) {
+        const view = yield* nominalArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, possible, origin, work);
         if (view.kind === "refused") return view;
         if (view.value === "unavailable") return notDecidedYet("the native applicability of a nominal authored offer", origin);
         fits = view.value === "selected";

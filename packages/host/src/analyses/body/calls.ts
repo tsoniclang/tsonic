@@ -59,7 +59,7 @@ export function bindIncomingValue<State>(deps: BodyRoundDeps, project: ReadAppli
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
     const place = capture.place;
     if (capture.kind === "held" && call.callee.kind === "indirect" && producer.path === null) return capture.binding.origins;
-    if (place === null || call.callee.kind !== "body" && capture.kind !== "location") return frontier(call, "An incoming capture requires its actual call role.");
+    if (place === null) return frontier(call, "An incoming capture requires its actual call role.");
     return resolve(readCapture(place), place);
   }
   if (producer.kind === "parameter" && call.callee.kind !== "body")
@@ -1028,7 +1028,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
   createdUnwind: CreatedCompletion<"unwind"> | null,
   immutable: ReadImmutableCompletion, heldInputs: DriveHoldings, receive: ReceiveHandles, tracksDrives: boolean, join: JoinOrigins): DataflowResult<CallValueEffects> {
-  let usePrimitiveContents = createdUnwind === null;
+  let usePrimitiveContents = createdUnwind === null && summary.callbacks.length === 0;
   let handles: ReceivedHandles | null = null;
   let returnsHolding = false;
   if (operation.destination !== null) {

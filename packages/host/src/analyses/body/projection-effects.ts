@@ -21,6 +21,7 @@ import { hasStaticProductSlots, projectOrigins, staticValueKind, valueKind } fro
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
+type CallFieldView = ReferenceArgumentView | "outside" | DataflowStop | null;
 type ReferenceAllocation = Extract<MirTerminator, { readonly kind: "allocate-reference" }>;
 type Yield = Extract<MirTerminator, { readonly kind: "yield" }>;
 interface YieldInput {
@@ -31,24 +32,48 @@ interface YieldInput {
   selected: TyId | null;
 }
 type Access = "read" | "write";
-type IncomingFamily = "field" | "array";
+export type IncomingFamily = "field" | "array" | "field-and-array";
 type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 
-export function arrayAlternative(deps: BodyRoundDeps, storage: TypeTerm): TyId | null {
+export function callFieldView(deps: BodyRoundDeps, operation: Call, role: IncomingRole, index: number): CallFieldView {
+  if (role === "capture") {
+    const capture = operation.callee.kind === "body" ? operation.callee.captures[index] : undefined;
+    if (capture === undefined || capture.capture === null)
+      return bodyFrontier("An applied field requires its actual selected capture.");
+    return null;
+  }
+  if (role === "receiver") return null;
+  const mapping = selectedCallDecision(operation.callee)?.parameters[index];
+  if (mapping?.kind !== "reference-argument" && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")
+    return bodyFrontier("An applied field requires its actual selected by-value argument.");
+  if (mapping.kind === "sum-argument") {
+    const paid = chargeWork(deps.account, 2);
+    if (paid !== null) return paid;
+    const arm = deps.typeOf(mapping.injection.alternative);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    if (arm.kind !== "declared" && arm.kind !== "shape") return "outside";
+  }
+  return mapping.kind === "reference-argument" ? mapping.view : null;
+}
+
+export function referenceAlternatives<Value>(deps: BodyRoundDeps, storage: TypeTerm,
+  select: (array: TyId | null, field: boolean) => Value | null): Value | null {
   if (storage.kind === "optional" && chargeWork(deps.account, 1) !== null) return null;
   const sum = storage.kind === "optional" ? deps.typeOf(storage.value) : storage;
   if (accountFailure(deps.account) !== null) return null;
   let selected: TyId | null = null;
+  let field = false;
   const result = visitNativeSum(sum, id => deps.typeOf(id), work => chargeWork(deps.account, work) === null, (id, arm) => {
     if (arm.kind === "array") {
       if (selected !== null) return "unavailable";
       selected = id;
-    }
+    } else if (arm.kind === "declared") field = true;
     return "continue";
   });
-  return result === "reference-sum" ? selected : null;
+  return result === "reference-sum" ? select(selected, field) : null;
 }
 
 export function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typeof valueKind> {
@@ -190,7 +215,8 @@ export function referenceTransferKind(value: Extract<ReferenceCopy["statement"][
 export function objectReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
   if (value.kind !== "convert") return null;
   const kind = referenceTransferKind(value, to);
-  return kind === "string-reference-view" || kind === "nominal-reference-view" || kind === "readonly" || kind === "optional-reference-view" ? value.operand : null;
+  return kind === "string-reference-view" || kind === "nominal-reference-view" || kind === "readonly" || kind === "optional-reference-view"
+    || kind === "native-sum" && value.operation.decision.operation.kind === "native-sum-projection" ? value.operand : null;
 }
 
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
@@ -496,9 +522,10 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
     const operand = input.mir.places[converted.place];
     const operation = statement.value.kind === "convert" ? statement.value.operation.decision.operation : null;
     if (operand === undefined
-      || operation?.kind !== "conversion" || operand.storage !== operation.from
+      || operation?.kind !== "conversion" && operation?.kind !== "native-sum-projection" || operand.storage !== operation.from
       || place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };
+    if (operation.kind === "native-sum-projection") return deps.sourceNominalHoldingOf(account, local.storage);
     if (operation.embedding.kind === "conversion" && (operation.embedding.conversion === "string-reference-view" || operation.embedding.conversion === "readonly"))
       return { kind: "complete", value: "reference" };
     if (operation.embedding.kind === "conversion" && operation.embedding.conversion === "optional-reference-view") {
@@ -1236,8 +1263,11 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   let captureWrites: Map<number, Set<ProjectionPathId>> | null = null;
   let receiverReads: Map<number, Set<ProjectionPathId>> | null = null;
   let receiverWrites: Map<number, Set<ProjectionPathId>> | null = null;
-  const related = (kind: IncomingRole, index: number) => kind === "parameter" ? referenceFormals?.get(index)
-    : (kind === "receiver" ? classReceiver : referenceCaptures?.has(index) === true) ? "field" : undefined;
+  const related = (kind: IncomingRole, index: number, family: "field" | "array") => {
+    if (kind !== "parameter") return family === "field" && (kind === "receiver" ? classReceiver : referenceCaptures?.has(index) === true);
+    const offered = referenceFormals?.get(index);
+    return offered === family || offered === "field-and-array";
+  };
   const effectsAt = (kind: IncomingRole, access: Access) => kind === "parameter" ? access === "read" ? reads : writes
     : kind === "receiver" ? access === "read" ? receiverReads : receiverWrites
       : access === "read" ? captureReads : captureWrites;
@@ -1356,7 +1386,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       if (producer?.kind !== "parameter" && producer?.kind !== "capture" && producer?.kind !== "receiver")
         return bodyFrontier("A held projection requires its actual incoming reference producer and storage family.");
       const slot = producer.kind === "receiver" ? 0 : producer.index;
-      if (related(producer.kind, slot) !== family
+      if (!related(producer.kind, slot, family)
         || producer.path !== null && family !== "field")
         return bodyFrontier("A held projection requires its actual incoming reference producer and storage family.");
       const id = locate(producer.path);
@@ -1409,7 +1439,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       const subject = bound[identity];
       const producer = subject === undefined ? undefined : producers[subject.producer];
       if (subject === undefined || producer?.kind !== "parameter" && producer?.kind !== "capture" && producer?.kind !== "receiver"
-        || related(producer.kind, producer.kind === "receiver" ? 0 : producer.index) !== "field")
+        || !related(producer.kind, producer.kind === "receiver" ? 0 : producer.index, "field"))
         return bodyFrontier("A projected field value needs its actual incoming reference producer.");
       const path = locate(producer.path);
       if (typeof path !== "number") return path;
@@ -1465,8 +1495,10 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return projectValue(receiver, kind === "reference-optional", values, bound, producers, admit, parent =>
       parent === null ? path : bodyFrontier("An unchanged receiver field starts at its actual lexical receiver."));
   }
-  function callerPath(rows: readonly ProjectionPath[], id: ProjectionPathId, view: ReferenceArgumentView | null,
+  function callerPath(rows: readonly ProjectionPath[], id: ProjectionPathId, view: CallFieldView,
     parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
+    if (view === "outside") return bodyFrontier("A materialized field path requires a selected object argument.");
+    if (view !== null && "kind" in view) return view;
     let image = parent;
     const transported = projectCallFields(deps.account, rows, id, view, bindings, member => {
       const selected = remember({ kind: "field", member }, image);
@@ -1476,19 +1508,6 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     });
     if (transported.kind !== "complete") return transported;
     return transported.value && image !== null ? image : bodyFrontier("An applied data field has no actual selected caller correspondence.");
-  }
-  function callFieldView(operation: Call, role: IncomingRole, index: number): ReferenceArgumentView | null {
-    if (role === "capture") {
-      const capture = operation.callee.kind === "body" ? operation.callee.captures[index] : undefined;
-      if (capture === undefined || capture.capture === null)
-        return bodyFrontier("An applied field requires its actual selected capture.");
-      return null;
-    }
-    if (role === "receiver") return null;
-    const mapping = selectedCallDecision(operation.callee)?.parameters[index];
-    if (mapping?.kind !== "reference-argument" && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")
-      return bodyFrontier("An applied field requires its actual selected by-value argument.");
-    return mapping.kind === "reference-argument" ? mapping.view : null;
   }
   function call(operation: Call, access: Access, incoming: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number], callee: Summary,
     caller: RelationalArena, localRead: ((identify: () => ProjectionPathId | DataflowStop) => boolean | DataflowStop) | null): DataflowStop | null {
@@ -1513,10 +1532,12 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
           return bodyFrontier("An applied field access requires the selected unchecked reference access.");
         const paid = chargeWork(deps.account, 1);
         if (paid !== null) return paid;
-        if ("slot" in source) {
-          const { slot } = source;
-          view = callFieldView(operation, slot.kind, slot.kind === "receiver" ? 0 : slot.index);
-        } else view = callFieldView(operation, "capture", source.index);
+        const selected = "slot" in source
+          ? callFieldView(deps, operation, source.slot.kind, source.slot.kind === "receiver" ? 0 : source.slot.index)
+          : callFieldView(deps, operation, "capture", source.index);
+        if (selected === "outside") continue;
+        if (selected !== null && "kind" in selected) return selected;
+        view = selected;
       } else {
         const admission = chargeWork(deps.account, 3);
         if (admission !== null) return admission;
@@ -1528,7 +1549,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         const formal = signature.parameters[slot.index];
         const storage = formal === undefined ? null : deps.typeOf(formal.type);
         const sum = storage?.kind === "union" || storage?.kind === "optional";
-        const alternative = sum ? arrayAlternative(deps, storage) : null;
+        const alternative = sum ? referenceAlternatives(deps, storage, array => array) : null;
         if (alternative !== null) {
           const read = chargeWork(deps.account, 1);
           if (read !== null) return read;
@@ -1592,7 +1613,9 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     readHeld: ((identify: () => ProjectionPathId | DataflowStop) => OriginsId | DataflowStop | null) | null): OriginsId | DataflowStop {
     const paid = chargeWork(deps.account, 1);
     if (paid !== null) return paid;
-    const view = producer.kind === "receiver" ? null : callFieldView(operation, producer.kind, producer.index);
+    const view = producer.kind === "receiver" ? null : callFieldView(deps, operation, producer.kind, producer.index);
+    if (view === "outside") return bodyFrontier("A projected field value requires a selected object argument.");
+    if (view !== null && "kind" in view) return view;
     let knownPath: ProjectionPathId | null = null;
     const loaded = readHeld?.(() => {
       const selected = callerPath(callee.arena.projections, path, view, null);
@@ -1604,6 +1627,6 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       parent => parent === null && knownPath !== null ? knownPath : callerPath(callee.arena.projections, path, view, parent));
   }
   return { paths: (access: Access, kind: IncomingRole, index: number) => effectsAt(kind, access)?.get(index),
-    projections, remember, heldFieldPath, observe, value, fieldAtEntry, call, appliedValue, callerPath, callFieldView,
+    projections, remember, heldFieldPath, observe, value, fieldAtEntry, call, appliedValue, callerPath,
     resultPath: (rows: readonly ProjectionPath[], path: ProjectionPathId) => callerPath(rows, path, null, null) };
 }
