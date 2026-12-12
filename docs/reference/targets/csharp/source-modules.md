@@ -10,6 +10,7 @@
 | `short`, `ushort` | `int16`, `uint16` | `short`, `ushort` |
 | `int`, `uint` | `int32`, `uint32` | `int`, `uint` |
 | `long`, `ulong` | `int64`, `uint64` | `long`, `ulong` |
+| `Int128`, `UInt128` | `int128`, `uint128` | `System.Int128`, `System.UInt128` |
 | `nint`, `nuint` | `nativeInt`, `nativeUint` | `nint`, `nuint` |
 | `float`, `double` | `float32`, `float64` | `float`, `double` |
 | `decimal` | `decimal` | `decimal` |
