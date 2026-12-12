@@ -323,6 +323,13 @@ test("native sums retain the qualified payload, reject ambiguous and unavailable
   assert.deepEqual(select(5, 2), { kind: "unavailable" });
   assert.deepEqual(select(4, 1), { kind: "selected", injection: { from: 3, to: 4, alternative: 1, fit: "literal-fit" } });
   assert.deepEqual(select(5), { kind: "selected", injection: { from: 3, to: 5, alternative: 0, fit: "literal-fit" } });
+  const nominal = { kind: "declared", facet: "instance", definition: "Token", arguments: [], extent: null };
+  for (const members of [[0, 9], [9, 0]]) {
+    const mixed = { ...table, terms: [...table.terms, nominal, { kind: "union", members }] };
+    const inject = advertised => product.nativeSumPayloadOf(mixed, { source: 3, storage: 10, advertised }, facts, () => true);
+    assert.deepEqual(inject(null), { kind: "selected", injection: { from: 3, to: 10, alternative: 0, fit: "literal-fit" } });
+    assert.deepEqual(inject(9), { kind: "unavailable" });
+  }
   const large = 9007199254740993n;
   const whole = { kind: "intrinsic", intrinsic: "bigint" };
   const literal = { kind: "literal", base: 1, value: { kind: "bigint", value: large } };

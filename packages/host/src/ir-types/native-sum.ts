@@ -145,7 +145,7 @@ export const nativeSumPayloadOf: NativeSumPayloadOf = (table, request, facts, ad
   if (input === undefined || input.kind === "open" || input.kind === "error") return { kind: "unavailable" };
   let selected: TyId | null = null;
   let selectedFit: NativeSumFit | null = null;
-  const carrier = visitNativeSum(destination, type => table.terms[type], admit, (alternative, target) => {
+  const carrier = visitNativeSum(destination, type => table.terms[type], admit, (alternative, target, category) => {
     if (advertised !== null && advertised !== alternative) return "continue";
     let fit: NativeSumFit;
     if (source === alternative) fit = "identity";
@@ -155,8 +155,9 @@ export const nativeSumPayloadOf: NativeSumPayloadOf = (table, request, facts, ad
       if (!compatible) return "continue";
       fit = "callable";
     } else {
-      if (input.kind !== "literal" || input.value.kind !== "number" && input.value.kind !== "bigint" && input.base !== alternative)
-        return "continue";
+      if (input.kind !== "literal") return "continue";
+      const numeric = input.value.kind === "number" || input.value.kind === "bigint";
+      if (numeric ? category !== "numeric" && category !== "bigint" : input.base !== alternative) return "continue";
       const result = literalCompatibilityOf(table, alternative, input.value, facts, {
         numericRepresentation: "literal-operand", typeOf: type => type === alternative ? target : table.terms[type], admit,
       });
