@@ -322,13 +322,16 @@ function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProdu
     if (domain.kind === "resource-stop") return null;
     if (domain.kind === "optional-value") return domain.payload === "string" ? "optional-string"
       : domain.payload === "callable" ? "reference-optional" : "primitive-optional";
+    if (payload.kind === "union") {
+      const carrier = nativeSumCarrierOf(payload, current => deps.typeOf(current), (work, records) =>
+        (chargeWork(deps.account, work) ?? chargeResultEntries(deps.account, records)) === null);
+      return carrier === "reference-sum" ? "reference-optional" : carrier === "primitive-sum" ? "primitive-optional" : null;
+    }
   }
   if (term.kind === "union") {
     const text = nativeStringUnionBaseOf(term, null, id => deps.typeOf(id), steps => chargeWork(deps.account, steps) === null);
     if (text === "resource-stop") return null;
     if (text !== null) return "string";
-  }
-  if (term.kind === "union" && deps.nativeFacts.nonOptionalSumConstruction === "native-value") {
     const carrier = nativeSumCarrierOf(term, current => deps.typeOf(current), (work, records) =>
       (chargeWork(deps.account, work) ?? chargeResultEntries(deps.account, records)) === null);
     return carrier === "primitive-sum" || carrier === "reference-sum" ? carrier : null;

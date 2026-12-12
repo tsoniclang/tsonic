@@ -136,7 +136,7 @@ interface Walk {
 
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
   readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee; readonly argumentPlacement?: true;
-  readonly chainContinues?: true } &
+  readonly chainContinues?: true; readonly returnPosition?: true } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
     readonly nativeDefault: "none" | "owned" | "operand" | "fallback" }
     | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
@@ -435,6 +435,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       (generation.callbackInputs ??= new Map()).set(reference, { body: reference, captureFree: body.captures.length === 0, formals });
     }
     const pending: Frame[] = [{ kind: "enter", node: body.root, statementList: false,
+      ...(concise ? { returnPosition: true } : {}),
       nativeDefault: inferInitializer || concise && inferReturn ? "owned" : "none", readWriteTarget: false }];
     for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
       if (frame.kind === "enter") {
@@ -606,6 +607,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           const argumentPlacement = node.kind === "ParenthesizedExpression" && frame.argumentPlacement === true
             || (node.kind === "CallExpression" || node.kind === "NewExpression") && placement === null
               && child !== node.expression && child.parent === node.id;
+          const returnPosition = node.kind === "ReturnStatement" || frame.returnPosition === true &&
+            (node.kind === "ParenthesizedExpression" || node.kind === "ConditionalExpression" && child !== node.condition);
           const chainContinues = node.kind === "PropertyAccessExpression" && child.kind === "PropertyAccessExpression"
             && node.flags.includes("OptionalChain");
           pending.push({ kind: "enter", node: child, nativeDefault: inferredNumbers?.has(child.id) ? "owned"
@@ -618,13 +621,14 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             ...(authoredCallee ? { authoredCallee: true } : {}),
             ...(argumentPlacement ? { argumentPlacement: true } : {}),
             ...(chainContinues ? { chainContinues: true } : {}),
+            ...(returnPosition ? { returnPosition: true } : {}),
             ...(index === 0 && method !== undefined ? { methodCallee: method } : {}),
             ...(caseSubject === undefined ? {} : { caseSubject }) });
         }
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
           : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true,
-            frame.methodCallee, frame.inferredNumbers, frame.chainContinues === true);
+            frame.methodCallee, frame.inferredNumbers, frame.chainContinues === true, frame.returnPosition === true);
         if (result?.kind === "form-cut") return { kind: "paused", requests: [result], earned: [],
           paused: { group, eligibleCandidates, requestBodies: [reference], requests: [result] } };
         if (result !== undefined) return { kind: "done", value: result };
@@ -1463,7 +1467,7 @@ function stringSearchConstraint(walk: Walk, node: CallExpression<CheckedPhase>, 
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined,
-  chainContinues: boolean): Refusal | FormCutRequest | undefined {
+  chainContinues: boolean, returnPosition: boolean): Refusal | FormCutRequest | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") return iterationBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
@@ -1605,8 +1609,12 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const literal = constrainOperatorLiteral(walk, node, node.whenTrue, node.whenFalse, whenTrue, whenFalse, "direct");
       if (literal !== undefined) return literal;
     }
-    const read = node.tsonic.views.read;
-    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", checkedResult: read.kind === "available" ? read.value : null,
+    const { read, contextual } = node.tsonic.views;
+    const target = returnPosition && walk.returnPart === undefined && walk.signature !== undefined
+      ? walk.signature.result : contextual.kind === "available" ? contextual.value : null;
+    const checkedResult = target !== null && readType(deps.types, target).kind === "union" ? target
+      : read.kind === "available" ? read.value : null;
+    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", checkedResult,
       operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
     const evidence: readonly (readonly [Slot, HirNode])[] = [[condition, node.condition], [whenTrue, node.whenTrue], [whenFalse, node.whenFalse], [result, node]];
     for (const [type, source] of evidence)

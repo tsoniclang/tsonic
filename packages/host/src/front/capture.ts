@@ -471,6 +471,7 @@ type ArgumentPlacement = Extract<Extract<RawCoreCapture["argumentPassing"], { re
   { readonly role: "argument" }>;
 
 type CallCore = MarkerApplication
+  | { readonly role: "overload"; readonly symbol: CheckerSymbol; readonly declaration: NodeId }
   | { readonly role: "argument-placement"; readonly passing: ArgumentPlacement }
   | { readonly role: "pointer-operation"; readonly capture: TypedPointerOperation }
   | { readonly role: "target-default"; readonly application: MarkerApplication; readonly provider: RawProviderDeclaration | null }
@@ -1021,6 +1022,15 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
   const origin = referenceTo(scope, scope.program, primary);
   if (scope.meter.refusal !== null) return null;
   if (origin === null) return throwInvariant(invariant("A property value declaration must retain its actual admitted source identity."));
+  const member = capturedMemberSources(scope, property, key, origin);
+  if (member === null) return null;
+  if (!member.declarations.has(primary))
+    throw new TypeError("front: a member requires its actual declared or synthetic origin association");
+  return member;
+}
+
+function capturedMemberSources<Source extends RawNodeRef | null>(scope: CaptureScope, property: TypePropertyHeader,
+  key: RawMemberKey, origin: Source) {
   const declarations: RawNodeRef[] = [];
   const getters: RawNodeRef[] = [];
   const setters: RawNodeRef[] = [];
@@ -1066,11 +1076,12 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
       }
     }
   }
-  if (declarations.length === 0 || !seen.has(primary))
+  if (declarations.length === 0)
     throw new TypeError("front: a member requires its actual declared or synthetic origin association");
-  return { origin, getter, setter, declarations: seen, header: { key, name: property.name, origins, declarations, getters, setters,
+  const header: RawMemberHeader = { key, name: property.name, origins, declarations, getters, setters,
     optional: property.optional, readonly: property.readonly,
-    readKind: getters.length !== 0 || setters.length !== 0 ? "accessor" : method ? "method" : "property" } };
+    readKind: getters.length !== 0 || setters.length !== 0 ? "accessor" : method ? "method" : "property" };
+  return { getter, setter, declarations: seen, header, origin };
 }
 
 function isParameterProperty(scope: CaptureScope, parameter: Node): boolean {
@@ -4144,7 +4155,13 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       return throwInvariant(invariant("An applied rest union must retain its actual selected formal component."));
     let written = bindingUse?.kind === "authored-formal-arms" ? bindingUse : null;
     const syntaxKind = scope.checked.ast.kindName(syntax);
-    if (bindingUse === null && (syntaxKind === "KindUnionType" || syntaxKind === "KindIntersectionType") && syntax !== undefined) {
+    if (bindingUse === null && syntaxKind === "KindTypeReference" && syntax !== undefined && kind === "union") {
+      const alias = selectedAliasAnnotation(scope, syntax, type,
+        target => scope.checked.ast.kindName(target) === "KindUnionType" ? target : undefined);
+      if (scope.meter.refusal !== null) return null;
+      if (alias !== undefined) written = authoredCompoundArms(scope, type, alias, "direct", () => actual);
+      if (scope.meter.refusal !== null) return null;
+    } else if (bindingUse === null && (syntaxKind === "KindUnionType" || syntaxKind === "KindIntersectionType") && syntax !== undefined) {
       if (!admit(scope, "edges")) return null;
       const source = sourceType(scope, { kind: "annotation", node: syntax });
       if (scope.meter.refusal !== null) return null;
@@ -4493,7 +4510,7 @@ type CheckedMemberAccess = CheckedMember | ResolvedSourceElementAccessInfo;
 
 function declaredReceiverSource(scope: CaptureScope, receiver: CheckedMemberAccess["receiver"]): Node | null {
   return scope.checked.ast.kindName(receiver.expression) === "KindIdentifier" && scope.shape.isTypeReference(receiver.type)
-    && admit(scope, "edges") ? declaredContainerRead(scope, receiver.type, receiver.valueDeclaration) : null;
+    && admit(scope, "edges") ? declaredTypeRead(scope, receiver.type, receiver.valueDeclaration) : null;
 }
 
 function indexedElementSource(scope: CaptureScope, source: Node, info: ResolvedSourceElementAccessInfo, declaration: Node): DeclaredArgumentUse | null {
@@ -4812,6 +4829,23 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
     if (selector !== undefined || info.selectedSymbol !== property.symbol || info.selectedDeclaration !== undefined
       || info.selectedReadDeclaration !== undefined || info.selectedWriteDeclaration !== undefined)
       throw new TypeError("front: a synthetic member use must select its actual receiver property");
+    if (scope.shape.isUnion(info.receiver.type) && info.accessMode === "read"
+      && !info.callCallee && info.sourceReadType !== undefined && property.rootSymbols.length > 1) {
+      if (!admit(scope, "facts", 2)) return null;
+      const captured = capturedMemberSources(scope, property, { kind: "text", value: property.name }, null);
+      if (captured === null) return null;
+      const member = captured.header;
+      if (member.readKind !== "property") throw new TypeError("front: a shared structural read requires property declarations");
+      const read = rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType),
+        viewRead?.position ?? component(scope, occurrence, null), null);
+      if (read === null || !admit(scope, "facts", 3)) return null;
+      const writeDeclarations: readonly RawNodeRef[] = [];
+      return { kind: "property", occurrence, receiver, receiverType, receiverComponent, access: info.accessMode,
+        callCallee: false, optionalChain: info.optionalChain, key, nativeExtent: null, staticFamilyQualifier: null,
+        selectedDeclaration: null, selectedDeclarations: member.declarations, readDeclarations: member.declarations,
+        writeDeclarations, read, write: null, arms: [{ kind: "member", receiver: receiverComponent, member,
+          readDeclarations: member.declarations, writeDeclarations }] };
+    }
     if (!admit(scope, "facts")) return null;
     const selection: PendingMappedMember = { symbol: property.symbol, receiverType, member: null, field: null };
     captureFacts(scope, selection);
@@ -5602,7 +5636,12 @@ function contextualContainerAnnotation(scope: CaptureScope, node: Node, parent: 
   return array.kind === "complete" ? annotation : null;
 }
 
-function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Node | undefined): Node | null {
+function declaredNumericOrUnion(scope: CaptureScope, type: Type): boolean {
+  return scope.sourcePrimitiveFacts && (scope.shape.isUnion(type) && !scope.shape.isBooleanLike(type)
+    || scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type));
+}
+
+function declaredTypeRead(scope: CaptureScope, type: Type, declaration: Node | undefined): Node | null {
   if (declaration === undefined) return null;
   const ast = scope.checked.ast;
   const kind = ast.kindName(declaration);
@@ -5612,6 +5651,10 @@ function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Nod
   if (writtenType === undefined) return null;
   const annotation = noInferSource(scope, writtenType, type) ?? writtenType;
   if (scope.meter.refusal !== null) return null;
+  if (declaredNumericOrUnion(scope, type)) {
+    const original = sourceType(scope, { kind: "annotation", node: annotation });
+    return original?.type === type && original.causes.length === 0 ? annotation : null;
+  }
   let tuple = tupleSyntax(scope, annotation) !== undefined;
   if (!tuple && scope.shape.isTuple(type) && ast.kindName(annotation) === "KindTypeReference")
     return tupleAnnotationOf(scope, type, annotation) ?? null;
@@ -5647,17 +5690,17 @@ function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Nod
   return original?.type === type && original.causes.length === 0 ? annotation : null;
 }
 
-function isDeclaredTupleRead(scope: CaptureScope, node: Node | undefined, answer: ResolvedSourceTypeInfo): boolean {
+function isDeclaredTypeRead(scope: CaptureScope, node: Node | undefined, answer: ResolvedSourceTypeInfo): boolean {
   return node !== undefined && answer.causes.length === 0 && scope.checked.ast.kindName(node) === "KindIdentifier"
-    && (scope.shape.isTuple(answer.type) || scope.shape.isTypeReference(answer.type));
+    && (scope.shape.isTuple(answer.type) || scope.shape.isTypeReference(answer.type) || declaredNumericOrUnion(scope, answer.type));
 }
 
-function symbolTupleRead(scope: CaptureScope, type: Type, symbol: CheckerSymbol, binding: Node | null): TupleBindingRead | null {
+function symbolTypeRead(scope: CaptureScope, type: Type, symbol: CheckerSymbol, binding: Node | null): TupleBindingRead | null {
   const owner = scope.checker.getSymbolValueDeclaration(symbol);
   if (binding !== null && binding !== owner) return null;
   const ast = scope.checked.ast;
   if (owner === undefined || ast.kindName(owner) !== "KindBindingElement" || !scope.shape.isTuple(type))
-    return binding === null ? declaredContainerRead(scope, type, owner) : null;
+    return binding === null ? declaredTypeRead(scope, type, owner) : null;
   if (!admit(scope, "edges")) return null;
   const pattern = ast.parent(owner);
   const name = ast.name(owner);
@@ -5703,10 +5746,10 @@ function valueTupleRead(scope: CaptureScope, node: Node | undefined, answer: Res
       return retainTupleLiteral(scope, node, literal, answer.type);
     }
   }
-  if (!isDeclaredTupleRead(scope, node, answer)) return null;
+  if (!isDeclaredTypeRead(scope, node, answer)) return null;
   const symbol = scope.checker.getSymbolAtLocation(node);
   return symbol !== undefined && admit(scope, "edges")
-    ? symbolTupleRead(scope, answer.type, symbol, null) : null;
+    ? symbolTypeRead(scope, answer.type, symbol, null) : null;
 }
 
 function selectedTupleRead(scope: CaptureScope, call: ResolvedSourceCallInfo): SignatureTupleRead | null {
@@ -8566,6 +8609,15 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
               if (ordinaryCallable) {
                 if (!admit(scope, "facts")) return null;
                 scope.callCore.set(invocation.node, "ordinary");
+              } else if (declaration.module === scope.module && application.receiver === undefined
+                && scope.checked.ast.kindName(callable) === "KindFunctionDeclaration" && !scope.emptyApplicationProviders) {
+                if (!admit(scope, "edges", 2)) return null;
+                const name = scope.checked.ast.name(callable);
+                const symbol = name === undefined ? undefined : scope.checker.getSymbolAtLocation(name);
+                if (symbol !== undefined) {
+                  if (!admit(scope, "facts", 2)) return null;
+                  scope.callCore.set(invocation.node, { role: "overload", symbol, declaration: declaration.node });
+                }
               }
             }
           }
@@ -9442,7 +9494,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const tuple = patternName !== undefined && ast.kindName(parent) === "KindArrayBindingPattern"
         && answer !== undefined && answer.causes.length === 0 && scope.shape.isTuple(answer.type);
       const tupleSymbol = tuple && admit(scope, "edges") ? scope.checker.getSymbolAtLocation(patternName) : undefined;
-      const tupleUse = tupleSymbol === undefined || answer === undefined ? null : symbolTupleRead(scope, answer.type, tupleSymbol, node);
+      const tupleUse = tupleSymbol === undefined || answer === undefined ? null : symbolTypeRead(scope, answer.type, tupleSymbol, node);
       const selected = tuple || patternName === undefined || parent === undefined ? null : primitiveBindingSource(scope, node, parent, patternName, answer);
       const written = kind === "KindVariableDeclaration" ? qualifiedStorageAnnotation(scope, node, answer) : null;
       if (scope.meter.refusal !== null) break;
@@ -9544,7 +9596,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           ? authoredSpreadTupleUse(scope, node, answer.type, parent)
           : retainTupleLiteral(scope, node, tupleContext.expression, answer.type)) : null;
       if (scope.meter.refusal !== null) break;
-      const declaredRead = isDeclaredTupleRead(scope, node, answer);
+      const declaredRead = isDeclaredTypeRead(scope, node, answer);
       const declarationSymbol = shorthandRead ? scope.checker.getResolvedSymbol(node) : declaredRead ? scope.checker.getSymbolAtLocation(node) : undefined;
       let sourceRead: TupleValueRead | null = null;
       let spreadView: ProjectedOperandUse | null = null;
@@ -9563,7 +9615,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           || kind === "KindConditionalExpression"))
         sourceRead = valueTupleRead(scope, unparenthesizedTupleValue(scope, node), answer);
       else if (declaredRead && declarationSymbol !== undefined && admit(scope, "edges"))
-        sourceRead = symbolTupleRead(scope, answer.type, declarationSymbol, null);
+        sourceRead = symbolTypeRead(scope, answer.type, declarationSymbol, null);
       const authoredRead = sourceRead !== null && "Kind" in sourceRead ? sourceRead : null;
       const shapedRead = sourceRead !== null && !("Kind" in sourceRead) ? sourceRead : null;
       if (scope.meter.refusal !== null) break;
@@ -9865,7 +9917,23 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const markers = capturedMarkers(scope, node, id);
     if (markers === null) break;
     const callCore = kind === "KindCallExpression" || kind === "KindNewExpression" ? scope.callCore.get(id) : undefined;
-    const application = callCore === "base-initialization" ? undefined : callCore;
+    let application = callCore === "base-initialization" ? undefined : callCore;
+    if (application !== "ordinary" && application?.role === "overload") {
+      if (!admit(scope, "edges")) break;
+      const { declaration } = application;
+      const family = implementedOverloads?.get(application.symbol)?.family;
+      application = undefined;
+      if (family !== undefined) {
+        for (let index = 0; index < family.headers.length; index += 1) {
+          if (!admit(scope, "edges")) break;
+          if (family.headers[index]?.node === declaration) {
+            application = "ordinary";
+            break;
+          }
+        }
+        if (scope.meter.refusal !== null) break;
+      }
+    }
     const noObservation = kind !== "KindCallExpression" || callCore === "base-initialization"
       || application !== "ordinary" && application?.role === "layout-construction"
       || application !== "ordinary" && application?.role === "argument-placement"

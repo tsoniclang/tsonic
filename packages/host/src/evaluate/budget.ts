@@ -2,7 +2,7 @@ import type { Diagnostic, DiagnosticIdentity, UnitRef } from "../diag/contract.j
 import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { ConstValue, NativeFloatingFormat, NativePrimitive, OptionalValueDomain } from "../ir-types/contract.js";
-import { floatingBitsFit, floatingFormatWidth, isNativeBinaryFloatPrimitive, nativeCarrierOf, optionalValueDomainOf } from "../ir-types/index.js";
+import { floatingBitsFit, floatingFormatWidth, isNativeBinaryFloatPrimitive, nativeCarrierOf, optionalValueDomainOf, visitNativeSum } from "../ir-types/index.js";
 import type { EvaluateDeps, EvaluatorLimits } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
 
@@ -89,9 +89,24 @@ export function valueFits(machine: Machine, value: ConstValue, field: "maximumIn
       let carrier: NativePrimitive | null = null;
       if (selected.kind === "primitive") carrier = selected.primitive;
       else {
-        const optional = selectedOptionalDomain(machine, selected.type, origin);
-        if (optional.kind === "resource-stop") return false;
-        if (optional.kind === "optional-value" && optional.payload === "float64") carrier = "float64";
+        if (!arithmetic(machine, 1, origin)) return false;
+        let payload = machine.deps.typeOf(selected.type);
+        if (payload.kind === "optional") {
+          if (!arithmetic(machine, 1, origin)) return false;
+          payload = machine.deps.typeOf(payload.value);
+        }
+        if (payload.kind === "primitive" && payload.primitive === "float64") carrier = payload.primitive;
+        if (payload.kind === "union") {
+          const choice = visitNativeSum(payload, machine.deps.typeOf, units => arithmetic(machine, units, origin), (_, term) => {
+            if (term.kind === "primitive" && isNativeBinaryFloatPrimitive(term.primitive)) {
+              if (carrier !== null) return "unavailable";
+              carrier = term.primitive;
+            }
+            return "continue";
+          });
+          if (choice === "resource-stop") return false;
+          if (choice === "unavailable") carrier = null;
+        }
       }
       if (carrier === null || !isNativeBinaryFloatPrimitive(carrier)) {
         throw new TypeError("Evaluate floating values require their actual selected native carrier");

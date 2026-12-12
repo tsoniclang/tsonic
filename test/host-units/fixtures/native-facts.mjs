@@ -7,8 +7,6 @@ export const sameHandleActivation = mode => ({ async: mode, generator: mode, "as
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
   arrayExtent = "int64", fixedArrayExtent = "native-uint", nominalReferenceView = null, nativeCallableCreation = null, stringExtent = null } = {}) {
   return {
-    nonOptionalSumConstruction: null,
-    nonOptionalSumProjection: null,
     carrierHolding: [{ carrier: "array", holding: arrayHolding }, { carrier: "bool", holding: "in-place" },
       { carrier: "fixed-array", holding: fixedArrayHolding }, { carrier: "float64", holding: "in-place" },
       { carrier: "int64", holding: "in-place" }, { carrier: "native-int", holding: "in-place" }],

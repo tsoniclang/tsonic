@@ -721,31 +721,35 @@ function checkerViewsOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.
   return { kind: "complete", value: { read: read.value, declared: declared.value, contextual: contextual.value } };
 }
 
-function numericBaseOf(lowering: Lowering, operand: NodeId): "number" | "bigint" | null | TypePublicationStop {
-  const paid = admitTypePublicationStep(lowering.typeWork, 4);
+function numericBasesOf(lowering: Lowering, operand: NodeId): ConversionResult<readonly Hir.CheckedNumericBase[]> {
+  const paid = admitTypePublicationStep(lowering.typeWork, 5, 1);
   if (paid !== null) return paid;
+  const bases: Hir.CheckedNumericBase[] = [];
   const read = lowering.views.get(operand)?.read;
-  if (read?.kind !== "available") return null;
-  const converted = lowering.convertedTypes.get(read.value);
-  if (converted === undefined) return null;
-  const storage = readType(lowering.deps.types, converted.type);
-  let category = converted.evidence.category;
-  if (storage.kind === "optional") {
-    const form = lowering.raw.types.types[read.value]?.form;
-    if (form?.kind !== "available" || form.value.kind !== "union") return null;
-    for (let index = 0; index < form.value.members.length; index += 1) {
-      const step = admitTypePublicationStep(lowering.typeWork, 2);
-      if (step !== null) return step;
-      const member = form.value.members[index];
-      if (member === undefined) return throwInvariant(invariant("A checked choice requires each actual member."));
-      const candidate = lowering.convertedTypes.get(member);
-      if (candidate?.type === storage.value) {
-        category = candidate.evidence.category;
-        break;
-      }
+  if (read?.kind !== "available") return { kind: "complete", value: bases };
+  const form = lowering.raw.types.types[read.value]?.form;
+  const members = form?.kind === "available" && form.value.kind === "union" ? form.value.members : null;
+  for (let index = 0; index < (members?.length ?? 1); index += 1) {
+    const step = admitTypePublicationStep(lowering.typeWork, 3);
+    if (step !== null) return step;
+    const member = members === null ? read.value : members[index];
+    if (member === undefined) return throwInvariant(invariant("A checked choice requires each actual member."));
+    const candidate = lowering.convertedTypes.get(member);
+    const category = candidate?.evidence.category;
+    if (candidate === undefined || category?.kind !== "known"
+      || category.category !== "number" && category.category !== "bigint") continue;
+    let term = readType(lowering.deps.types, candidate.type);
+    if (term.kind === "literal") {
+      const underlying = admitTypePublicationStep(lowering.typeWork, 1);
+      if (underlying !== null) return underlying;
+      term = readType(lowering.deps.types, term.base);
     }
+    if (term.kind !== "primitive") continue;
+    const entry = admitTypePublicationStep(lowering.typeWork, 2, 1);
+    if (entry !== null) return entry;
+    bases.push({ primitive: term.primitive, base: category.category });
   }
-  return category.kind === "known" && (category.category === "number" || category.category === "bigint") ? category.category : null;
+  return { kind: "complete", value: bases };
 }
 
 function valueOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.CheckedValue> {
@@ -1250,10 +1254,23 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
     mappedHeader = header;
   } else {
     member = arm.member;
-    if (primary === null || !member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node)
+    if (primary === null) {
+      const spelling = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.text : null;
+      const names = admitTypePublicationStep(lowering.typeWork, 2 + member.name.length + (spelling?.length ?? 0));
+      if (names !== null) return names;
+      if (member.key.kind !== "text" || member.name !== member.key.value || spelling !== null && member.name !== spelling)
+        return throwInvariant(invariant("A shared property must retain its actual selected name."));
+    }
+    const hasSource = primary === null
+      ? receiverRow.form.kind === "available" && receiverRow.form.value.kind === "union" && access === "read"
+        && member.declarations.length > 1 && selected.readDeclarations.length === member.declarations.length
+        && member.readKind === "property" && selected.nativeExtent === null && selected.staticFamilyQualifier === null
+      : member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node);
+    if (!hasSource
       || selected.selectedDeclarations.length !== member.declarations.length || selected.selectedDeclarations.some((declaration, index) => {
         const actual = member.declarations[index];
-        return actual?.module !== declaration.module || actual.node !== declaration.node;
+        return actual?.module !== declaration.module || actual.node !== declaration.node
+          || primary === null && !sameSource(selected.readDeclarations[index], declaration);
       }))
       throw new TypeError("front: a selected member must retain its exact original declaration inventory");
   }
@@ -1586,10 +1603,10 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     }
     case "TypeOfExpression": {
       const subject = expression(lowering, node.expression);
-      const numericBase = numericBaseOf(lowering, subject.id);
-      if (numericBase !== null && typeof numericBase !== "string") return numericBase;
+      const numeric = numericBasesOf(lowering, subject.id);
+      if (numeric.kind !== "complete") return numeric;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: subject,
-        tsonic: { core: coreOf(lowering, node.id), ...value.value, numericBase } } };
+        tsonic: { core: coreOf(lowering, node.id), ...value.value, numericBases: numeric.value } } };
     }
     case "ParenthesizedExpression": case "NonNullExpression": case "VoidExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),

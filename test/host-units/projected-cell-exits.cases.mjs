@@ -221,7 +221,7 @@ export async function checkNullableNominalReturn() {
   const conversions = body.mir.blocks.flatMap(block => block.statements)
     .filter(row => row.kind === "assign" && row.value.kind === "convert");
   assert.deepEqual(conversions.map(row => row.value.operation.decision.operation.embedding.conversion).sort(),
-    ["absence", "absence", "union-injection"]);
+    ["absence", "absence", "optional-injection"]);
   assert.equal(body.mir.constants.filter(row => row.value.kind === "literal" && row.value.value.kind === "absence").length, 1);
   const summary = captured.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
   assert.equal(summary.returns, true);

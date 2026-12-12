@@ -425,7 +425,6 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     const form = embeddingForm(deps, argument.value.type, parameter.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
-    if (needsInferredValue && form !== "callable") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     if (form === null && nominalView) {
       const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
       if (view.kind === "refused") return view;
@@ -451,41 +450,27 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
     }
     if (needsReferenceProof) return notDecidedYet("the actual inferred argument embedding contribution", origin);
-    if (form === null && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
-      const requested = admitTypePublicationStep(work.typeWork, 1, 1);
-      if (requested !== null) return refuseTypeConstruction(work.typeWork, requested, origin, work.unit);
-      const selected = selectNativeSumPayload(deps, { source: argument.value.type, storage: parameter.type,
-        advertised: advertisedType }, origin, work);
+    if (form === null) {
+      const selected = selectNativeSumPayload(deps, argument.value.type, parameter.type, advertisedType, origin, work);
+      if (selected === null) return notDecidedYet(needsInferredValue
+        ? "the actual inferred argument embedding contribution" : "the actual selected argument embedding contribution", origin);
       if (selected.kind === "refused") return selected;
-      if (selected.value !== null) {
+      if (selected.value !== "unavailable") {
         const retained = admitTypePublicationStep(work.typeWork, 1, 1);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
         parameters.push({ kind: "sum-argument", parameter: index, argument: argument.index, component: argument.component,
           passing: "by-value", injection: selected.value });
         continue;
       }
+      return noApplicableArgument(origin, "The supplied value has no native representation in the selected parameter's alternatives.");
     }
+    if (needsInferredValue && form !== "callable") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     if (form === "incompatible-domain" || form === "lossy-numeric") {
       const parameterType = readType(deps.types, parameter.type);
       return noApplicableArgument(origin, form === "incompatible-domain" && parameterType.kind === "primitive"
           ? parameterType.primitive === "bool" ? "No native call candidate accepts supplied absence for this Boolean parameter."
             : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
-    }
-    if (form === null) {
-      if (deps.selectedNativeFacts.nonOptionalSumConstruction === null) {
-        const read = admitTypePublicationStep(work.typeWork);
-        if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
-        let present = readType(deps.types, parameter.type);
-        if (present.kind === "optional") {
-          const payload = admitTypePublicationStep(work.typeWork);
-          if (payload !== null) return refuseTypeConstruction(work.typeWork, payload, origin, work.unit);
-          present = readType(deps.types, present.value);
-        }
-        if (present.kind === "union")
-          return noApplicableArgument(origin, "The supplied value has no native representation in the selected parameter's alternatives.");
-      }
-      return notDecidedYet("the actual selected argument embedding contribution", origin);
     }
     let transfers = form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
     if (!operandFlow && !transfers && form === "literal-fit") {

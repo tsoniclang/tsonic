@@ -94,7 +94,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null):
-  "identity" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -111,7 +111,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
   if (target.kind === "optional") {
     if (absent) return "absence";
-    if (from === target.value) return "union-injection";
+    if (from === target.value) return "optional-injection";
   }
   if ((absent || source.kind === "optional" && source.value === to) && (target.kind === "array" || target.kind === "fixed-array")) {
     const header = admitTypePublicationStep(work.typeWork);
@@ -200,7 +200,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (payload?.kind === "union") {
     if (source.kind !== "literal") return null;
     const storage = nativeStringUnionBaseOf(payload, from, value => readType(deps.types, value), admit);
-    return domainStop ?? (storage === text ? "union-injection" : null);
+    return domainStop ?? (storage === text ? "optional-injection" : null);
   }
   const domain = optionalValueDomainOf(target, value => value === target.value && payload !== null ? payload : readType(deps.types, value), admit);
   if (domainStop !== null) return domainStop;
@@ -221,7 +221,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   }
   if (domain.payload === "float64" && numericLiteral !== null && number === domain.present && !fitsFloat64(deps, numericLiteral)) return null;
   return (domain.payload === "boolean" ? boolean : domain.payload === "float64" ? number : text) === domain.present
-    ? "union-injection" : null;
+    ? "optional-injection" : null;
 }
 
 export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvidence, role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork,
@@ -278,17 +278,6 @@ export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null): Result<EmbeddingDecision> {
   const selected = componentEmbedding(deps, from, to, origin, work, optionalReturn);
   if (selected !== null) return selected;
-  if (role === "return" && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
-    const request = admitTypePublicationStep(work.typeWork, 1, 1);
-    if (request !== null) return refuseTypeConstruction(work.typeWork, request, origin, work.unit);
-    const selected = selectNativeSumPayload(deps, { source: from, storage: to, advertised: null }, origin, work);
-    if (selected.kind === "refused") return selected;
-    if (selected.value !== null) {
-      const retained = admitTypePublicationStep(work.typeWork, 1, 1);
-      if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
-      return { kind: "ok", diagnostics: [], value: { kind: "native-sum", injection: selected.value } };
-    }
-  }
   const source = readType(deps.types, from);
   const target = readType(deps.types, to);
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);
@@ -304,5 +293,10 @@ export function componentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
     if (typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
     return ok(scalarEmbeddingOf(form, "value"));
   }
-  return null;
+  const selected = selectNativeSumPayload(deps, from, to, null, origin, work);
+  if (selected === null || selected.kind === "refused") return selected;
+  if (selected.value === "unavailable") return null;
+  const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+  if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+  return ok({ kind: "native-sum", injection: selected.value });
 }

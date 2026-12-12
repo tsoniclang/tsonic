@@ -354,7 +354,12 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
         return ruleDefect("an inherited field must retain its actual physical storage role");
       if (inventory === null && (accessors?.getter?.qualified.endpoint.body != null || accessors?.setter?.qualified.endpoint.body != null))
         return ruleDefect("a selected member without a completed receiver inventory must retain its actual bodyless property");
-      if (inventory === null && accessors === null) {
+      if (inventory === null && member.location.kind === "structural-property") {
+        const { constraint } = item.reached;
+        if (accessors !== null || method !== null || member.primary !== null || member.origins !== constraint.origins
+          || constraint.access !== "read" || member.selectedDeclarations.length === 0 || member.read === null || member.write !== null)
+          return ruleDefect("a shared read must retain the actual structural case declarations, without a nominal endpoint");
+      } else if (inventory === null && accessors === null) {
         const selected = directMethod ?? method;
         if (method === null || selected === null || selected.designatorRead === null || member.location.kind !== "method" || member.location.call !== method.call
           || member.read !== selected.designatorRead || member.primary !== method.declaration || member.bindings !== selected.bindings)
@@ -1162,7 +1167,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
       const complete = (bound: BoundMemberStorage | null): MemberEvaluation<State> => {
         let checkedRead: TyId | null = null;
-        if (bound !== null && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
+        if ((bound !== null || constraint.origins.length > 1 || receiver?.kind === "union") && constraint.access === "read"
+          && (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && node.tsonic.role === "value") {
           const stopped = admitTypePublicationStep(deps.typeWork);
           if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
           const read = node.tsonic.value.views.read;
@@ -1308,11 +1314,11 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, deps.hirBody(constraint.occurrence.body).root.origin, unit);
         const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
         if (node?.kind !== "TypeOfExpression") return callerDefect(PORT, "typeof requires the actual checked expression");
-        const base = node.tsonic.numericBase;
-        if (base !== null) {
+        const bases = node.tsonic.numericBases;
+        if (bases.length > 0) {
           const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
           if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, node.origin, unit);
-          qualification = { kind: "numeric-category", base };
+          qualification = { kind: "numeric-category", bases };
         }
       }
       if (operator === "instanceof" && first !== undefined && second !== undefined

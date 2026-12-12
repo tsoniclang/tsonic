@@ -584,7 +584,30 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     put(machine, { kind: "absence", type: selected.decision.result }, site);
     return;
   }
-  if (operation.kind === "conversion") {
+  if (operation.kind === "runtime-category") {
+    if (!arithmetic(machine, 1, site.origin)) return;
+    const values = current(machine).values;
+    const value = values[0];
+    if (unwind !== null || values.length !== 1 || value === undefined || value.type !== selected.decision.operands[0]
+      || operation.present !== "union" || value.kind === "unique-symbol" || value.kind === "error")
+      return fail("A constant category requires the actual selected union payload.", site.origin);
+    let category: string = value.kind === "absence" ? "object" : value.kind;
+    if (value.kind === "number" || value.kind === "floating") {
+      let base: "number" | "bigint" | null = null;
+      for (let index = 0; index < operation.numericBases.length; index += 1) {
+        if (!arithmetic(machine, 1, site.origin)) return;
+        const row = operation.numericBases[index];
+        if (row === undefined || isNativeBinaryFloatPrimitive(row.primitive) !== (value.kind === "floating")) continue;
+        if (base !== null && base !== row.base) return notConstant(machine, site, "external-operation");
+        base = row.base;
+      }
+      if (base === null) return notConstant(machine, site, "external-operation");
+      category = base;
+    }
+    put(machine, { kind: "string", type: selected.decision.result, value: category }, site);
+    return;
+  }
+  if (operation.kind === "conversion" || operation.kind === "native-sum-projection") {
     const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values, unwind);
     if (value !== null) put(machine, value, site);
     return;

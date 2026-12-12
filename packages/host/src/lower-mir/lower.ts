@@ -869,7 +869,9 @@ function unary(lowering: Lowering, node: NodeHeader & { readonly kind: "PrefixUn
     } else if (selected.kind !== "discard" || decision.execution.kind !== "pure")
       return callerDefect("void without its selected discard operation", node.origin);
     if (lowering.work.at(-1)?.kind !== "discard") {
-      if (selected.kind === "runtime-category" && selected.testAbsence)
+      if (selected.kind === "runtime-category" && selected.present === "union")
+        lowering.work.push({ kind: "operation", node, operation, form: "unary" });
+      else if (selected.kind === "runtime-category" && selected.testAbsence)
         lowering.work.push({ kind: "category", node, storage: decision.result, present: selected.present });
       else lowering.work.push({ kind: "literal-result", node, storage: decision.result,
         value: selected.kind === "runtime-category" ? { kind: "string", value: selected.present } : { kind: "absence" } },
@@ -1291,7 +1293,7 @@ function finishPropertyChain(lowering: Lowering, { node, result, branches }: Pro
       return callerDefect("a property chain result retains the selected present type", node.origin);
     assignment = { kind: "convert", to: result, operand: selected.operand, operation: {
       permissionScope: null, decision: { kind: "selected", operands: [from], result, execution: { kind: "pure" },
-        operation: { kind: "conversion", from, to: result, embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" } } },
+        operation: { kind: "conversion", from, to: result, embedding: { kind: "conversion", conversion: "optional-injection", check: { kind: "none" } } },
       },
     } };
   }

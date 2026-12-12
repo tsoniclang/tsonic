@@ -78,7 +78,7 @@ test("optional native number copies the selected float64 value and keeps supplie
       assert.equal(mir.arguments[0].kind, "value");
       assert.equal(mir.arguments[0].passing, "by-value");
       assert.equal(argument.tsonic.convertedType, formal.type);
-      assert.equal(argument.tsonic.conversion.operation.decision.operation.embedding.conversion, hasValue ? "union-injection" : "absence");
+      assert.equal(argument.tsonic.conversion.operation.decision.operation.embedding.conversion, hasValue ? "optional-injection" : "absence");
       if (hasValue) assert.equal(argument.tsonic.type, payload);
       else assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
     }
@@ -118,7 +118,7 @@ test("plain assignment to optional Float64 storage retains the exact selected li
   assert.equal(conversion.kind, "convert");
   assert.equal(conversion.role, "assignment");
   const embedding = conversion.operation.decision.operation.embedding;
-  assert.deepEqual(embedding, { kind: "conversion", conversion: "union-injection", check: { kind: "none" } });
+  assert.deepEqual(embedding, { kind: "conversion", conversion: "optional-injection", check: { kind: "none" } });
   const statements = body.mir.blocks.flatMap(block => block.statements);
   const converted = statements.filter(row => row.kind === "assign" && row.value.kind === "convert"
     && row.value.operation.decision.operation.to === storage && row.value.operation.decision.operation.from === right.tsonic.type);
@@ -166,7 +166,7 @@ test("bare numeric tokens preserve exact present binary64 inputs through verifie
     assert.equal(conversions.length, 1);
     const [conversion] = conversions;
     assert.equal(conversion.value.kind, "convert");
-    assert.equal(conversion.value.operation.decision.operation.embedding.conversion, "union-injection");
+    assert.equal(conversion.value.operation.decision.operation.embedding.conversion, "optional-injection");
     assert.equal(conversion.value.operand.kind, "constant");
     assert.deepEqual(caller.mir.constants[conversion.value.operand.constant].value, { kind: "literal", value: { kind: "number", token, value: exact } });
     assert.deepEqual(block.terminator.arguments, [{ kind: "value", passing: "by-value", operand: { kind: "place", place: conversion.place } }]);

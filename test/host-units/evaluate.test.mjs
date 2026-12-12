@@ -380,7 +380,7 @@ test("optional embeddings spend the same arithmetic budget before each selected 
     frame: literalWidening(name, source, target, payload, embedding), args: [], target, payload, work, reads,
   });
   const parameterCase = (name, source, target, payload, work, reads) => ({
-    frame: embeddingFixture(name, source, target, builder => builder.id("input", 0, source), "union-injection", [["input", "required", source]]),
+    frame: embeddingFixture(name, source, target, builder => builder.id("input", 0, source), "optional-injection", [["input", "required", source]]),
     args: [{ ...payload, type: source }], target, payload, work, reads,
   });
   const signedZero = { kind: "floating", bits: 0x8000000000000000n };
@@ -390,8 +390,8 @@ test("optional embeddings spend the same arithmetic budget before each selected 
   for (const { frame, args, target, payload, work, reads } of [
     parameterCase("evaluate.optional.boolean-payload", T.bool, optionalBool, literalFalse, 3, [optionalBool, T.bool]),
     literalCase("evaluate.optional.absent", T.absence, optionalBool, { kind: "absence" }, "absence", 4, [optionalBool, T.bool, T.absence]),
-    literalCase("evaluate.optional.literal-bool", boolLiteral, optionalBool, literalFalse, "union-injection", 13, [optionalBool, T.bool, boolLiteral, T.bool]),
-    literalCase("evaluate.optional.literal-text", stringLiteral, optionalText, text, "union-injection", 15, [optionalText, T.string, stringLiteral, T.string]),
+    literalCase("evaluate.optional.literal-bool", boolLiteral, optionalBool, literalFalse, "optional-injection", 13, [optionalBool, T.bool, boolLiteral, T.bool]),
+    literalCase("evaluate.optional.literal-text", stringLiteral, optionalText, text, "optional-injection", 15, [optionalText, T.string, stringLiteral, T.string]),
     parameterCase("evaluate.optional.signed-integer", T.int32, optionalInteger, { kind: "bigint", value: -2147483648n },
       3 + 8 + 6 * 32, [optionalInteger, T.int32, T.int32]),
     float,
@@ -433,7 +433,7 @@ test("crossed optional embeddings cannot borrow another type, payload or floatin
   const literal = { kind: "boolean", value: true };
   const singleton = declareType("evaluate.optional.crossed.literal", { kind: "literal", value: literal, base: T.bool });
   const target = declareType("evaluate.optional.crossed.target", { kind: "optional", value: T.bool });
-  const value = literalWidening("evaluate.optional.crossed", singleton, target, literal, "union-injection");
+  const value = literalWidening("evaluate.optional.crossed", singleton, target, literal, "optional-injection");
   const absence = literalWidening("evaluate.optional.crossed.absence", T.absence, target, { kind: "absence" }, "absence");
   const change = (frame, type, replacement) => product.evaluate({ ...frame.deps,
     typeOf: id => id === type ? replacement : frame.deps.typeOf(id) }, frame.entry, frame.body, [], "compile-time", frame.unit);
@@ -447,18 +447,18 @@ test("crossed optional embeddings cannot borrow another type, payload or floatin
   const rational = { kind: "number", token: "1.25", value: { numerator: 5n, denominator: 4n, negativeZero: false } };
   const floatLiteral = declareType("evaluate.optional.crossed.rational", { kind: "literal",
     value: { kind: "number", value: rational.value }, base: T.float64 });
-  const unmaterialized = literalWidening("evaluate.optional.crossed-unmaterialized", floatLiteral, floatTarget, rational, "union-injection");
+  const unmaterialized = literalWidening("evaluate.optional.crossed-unmaterialized", floatLiteral, floatTarget, rational, "optional-injection");
   assert.throws(() => unmaterialized.start(), /actual selected representation transformation/u);
   const integerTarget = declareType("evaluate.optional.crossed.integer", { kind: "optional", value: T.int32 });
   const otherInteger = declareType("evaluate.optional.crossed.other-integer", { kind: "primitive", primitive: "int8" });
   const integer = embeddingFixture("evaluate.optional.crossed-integer", T.int32, integerTarget, builder => builder.id("input", 0, T.int32),
-    "union-injection", [["input", "required", T.int32]]);
+    "optional-injection", [["input", "required", T.int32]]);
   assert.throws(() => product.evaluate({ ...integer.deps,
     typeOf: type => type === integerTarget ? { kind: "optional", value: otherInteger } : integer.deps.typeOf(type),
   }, integer.entry, integer.body, [{ kind: "bigint", value: 3n, type: T.int32 }], "compile-time", integer.unit),
   /integer embedding requires the actual selected native present type/u);
   const floating = embeddingFixture("evaluate.optional.crossed-float", T.float64, floatTarget, builder => builder.id("input", 0, T.float64),
-    "union-injection", [["input", "required", T.float64]]);
+    "optional-injection", [["input", "required", T.float64]]);
   const run = (deps, args) => product.evaluate(deps, floating.entry, floating.body, args, "compile-time", floating.unit);
   const signedZero = { kind: "floating", bits: 0x8000000000000000n, type: T.float64 };
   assert.throws(() => run({ ...floating.deps, typeOf: type => type === floatTarget ? { kind: "optional", value: T.bool } : floating.deps.typeOf(type) },
@@ -666,6 +666,41 @@ test("selected string comparisons preserve UTF-16 order and charge both operands
     builder.prefix(builder.keyword("TrueKeyword", T.bool), "ExclamationToken", T.bool,
       selected({ kind: "string-operator", operator: "===" }, [T.bool], T.bool)))));
   assert.throws(() => missingRight.start(), /two actual string operands/u);
+});
+
+test("Evaluate materializes the selected numeric case and observes optional, string and number operands", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `
+    type Value = string | number | (() => string) | undefined;
+    export function observe(value: Value): string { return typeof value; }
+    export function text(): Value { return "present"; }
+    export function numeric(): Value { return 0.125; }
+    export function empty(): Value { return undefined; }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["observe", "text", "empty", "numeric"]);
+  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference" };
+  const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const { index, modules } = published.value;
+  const bodies = modules.find(row => row.module === input.snapshot.entryPoint).bodies;
+  const run = (name, operands) => {
+    const entry = index.initialization.external.find(row => row.name === name);
+    const body = bodies.find(row => row.kind === "selected" && row.tir.owner === entry.definitions[0]);
+    const result = product.evaluate({ types: index.types, typeOf: id => index.types.terms[id], signatureOf: id => index.types.signatures[id],
+      selectedNativeFacts: nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, operands,
+    "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+    assert.equal(result.kind, "done");
+    assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+    assert.equal(result.value.value.kind, "value");
+    return result.value.value.value;
+  };
+  const number = run("numeric", []);
+  assert.equal(number.kind, "floating");
+  assert.equal(number.bits, 0x3fc0000000000000n);
+  assert.equal(run("observe", [number]).value, "number");
+  assert.equal(run("observe", [run("text", [])]).value, "string");
+  assert.equal(run("observe", [run("empty", [])]).value, "object");
 });
 
 test("Evaluate consumes the actual selected optional scalar equality without inventing a present value", async () => {

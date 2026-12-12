@@ -88,7 +88,7 @@ export async function checkOptionalDefault(mode) {
 
   const initializer = module.bodies.find(body => body.kind === "selected" && body.instance.body === formal.initializer);
   assert.equal(initializer?.tir.root.kind, "TrueKeyword");
-  const defaultValue = conversion(initializer, initializer.tir.root, formal, "initialization", "union-injection");
+  const defaultValue = conversion(initializer, initializer.tir.root, formal, "initialization", "optional-injection");
   assert.equal(defaultValue.value.operand.kind, "constant");
   assert.deepEqual(initializer.mir.constants[defaultValue.value.operand.constant].value, { kind: "literal", value: { kind: "boolean", value: true } });
   const initialized = callee.mir.entries.find(entry => entry.provided === provided);
@@ -109,7 +109,7 @@ export async function checkOptionalDefault(mode) {
     const argument = call.arguments.nodes[0];
     assert.equal(argument.kind, mode === "null" ? "NullKeyword" : "Identifier");
     if (mode !== "null") assert.equal(argument.text, "undefined");
-    const statement = conversion(caller, argument, formal, "argument", absence ? "absence" : "union-injection");
+    const statement = conversion(caller, argument, formal, "argument", absence ? "absence" : "optional-injection");
     assert.equal(actual.arguments[0].kind, "value");
     assert.deepEqual(actual.arguments[0].operand, { kind: "place", place: statement.place });
     if (absence) {

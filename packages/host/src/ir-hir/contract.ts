@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, Li
 import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
-import type { NativeArgumentPassing, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import type { NativeArgumentPassing, NativePrimitive, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
@@ -4703,6 +4703,11 @@ export interface HirCoreCarrier {
   readonly core: HirCoreCapture;
 }
 
+export interface CheckedNumericBase {
+  readonly primitive: NativePrimitive;
+  readonly base: "number" | "bigint";
+}
+
 export interface CheckedValue {
   readonly views: HirCheckerViews;
   readonly place: CapturedFact<HirStoragePlace | null>;
@@ -5068,7 +5073,7 @@ export interface CheckedPhase extends Phase {
   readonly PropertyAssignment: CheckedObjectProperty;
   readonly ShorthandPropertyAssignment: CheckedObjectProperty;
   readonly DeleteExpression: CheckedExpression;
-  readonly TypeOfExpression: CheckedExpression & { readonly numericBase: "number" | "bigint" | null };
+  readonly TypeOfExpression: CheckedExpression & { readonly numericBases: readonly CheckedNumericBase[] };
   readonly VoidExpression: CheckedExpression;
   readonly AwaitExpression: CheckedProtocol;
   readonly TypeAssertion: CheckedExpression;

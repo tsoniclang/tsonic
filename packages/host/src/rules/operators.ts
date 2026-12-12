@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, visitNativeSum, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -33,13 +33,27 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
   const paid = admitTypePublicationStep(work.typeWork, 3);
   if (paid !== null) return paid;
   const term = storage.kind === "optional" ? readType(deps.types, storage.value) : storage;
+  const bases = qualification?.kind === "numeric-category" ? qualification.bases : [];
+  let stop: TypePublicationStop | null = null;
+  const admit = (steps: number, records: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
+  const baseOf = (primitive: NativePrimitive) => {
+    let base: "number" | "bigint" | null = null;
+    for (let index = 0; index < bases.length; index += 1) {
+      if (!admit(2, 0)) return null;
+      const row = bases[index];
+      if (row?.primitive !== primitive) continue;
+      if (base !== null && base !== row.base) return null;
+      base = row.base;
+    }
+    return base;
+  };
   let present: Extract<OperationIdentity, { kind: "runtime-category" }>["present"] | null = null;
   if (term.kind === "string") present = "string";
   else if (term.kind === "callable") present = "function";
   else if (term.kind === "primitive") {
     if (term.primitive === "bool") present = "boolean";
     else if (isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive))
-      present = qualification?.kind === "numeric-category" ? qualification.base : null;
+      present = bases.length === 1 ? bases[0]?.base ?? null : baseOf(term.primitive);
   } else if (term.kind === "literal") {
     const kind = term.value.kind;
     if (kind !== "unique-symbol") present = kind === "absence" ? "object" : kind;
@@ -50,8 +64,6 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
     || term.kind === "declared" && term.facet === "instance"
     || term.kind === "shape" && term.calls.length === 0 && term.constructs.length === 0) present = "object";
   else if (term.kind === "union") {
-    let stop: TypePublicationStop | null = null;
-    const admit = (steps: number, records: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null;
     if (storage.kind === "optional") {
       const domain = optionalValueDomainOf(storage, id => id === storage.value ? term
         : admit(1, 0) ? readType(deps.types, id) : null, admit);
@@ -59,12 +71,24 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
         present = domain.payload;
     } else if (typeof nativeStringUnionBaseOf(term, null, id => readType(deps.types, id), admit) === "number") present = "string";
     if (stop !== null) return stop;
+    if (present === null) {
+      const category = visitNativeSum(term, id => readType(deps.types, id), admit, (_member, arm) =>
+        arm.kind === "primitive" && arm.primitive !== "bool" && baseOf(arm.primitive) === null
+          ? stop === null ? "unavailable" : "resource-stop" : "continue");
+      if (stop !== null) return stop;
+      if (category === "primitive-sum" || category === "reference-sum") present = "union";
+    }
   }
+  if (stop !== null) return stop;
   if (present === null) return { kind: "operator-refusal", reason: "runtime-category" };
   const retained = admitTypePublicationStep(work.typeWork, 3, 4);
   if (retained !== null) return retained;
-  const testAbsence = present !== "object" && (storage.kind === "optional" || present === "string" || present === "function");
-  return { kind: "selected", operation: { kind: "runtime-category", present, testAbsence }, operands: [operand.type],
+  const testAbsence = present === "string" || present === "function"
+    || storage.kind === "optional" && (present === "boolean" || present === "number" || present === "bigint");
+  const operation: OperationIdentity = present === "union"
+    ? { kind: "runtime-category", present, numericBases: bases }
+    : { kind: "runtime-category", present, testAbsence };
+  return { kind: "selected", operation, operands: [operand.type],
     result: internType(deps.types, { kind: "string" }), execution: { kind: "pure" } };
 }
 
@@ -261,8 +285,21 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return { kind: "selected", operation: { kind: "mixed-integer-comparison", operator, left: pair.left, right: pair.right },
         operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
-    const common = leftCarrier.kind === "needs-selected-association" && rightCarrier.kind === "needs-selected-association"
-      && leftCarrier.type === rightCarrier.type ? table.terms[leftCarrier.type] : null;
+    const comparedStorage = (type: TyId) => {
+      const term = table.terms[type];
+      if (term?.kind !== "union") return type;
+      const text = nativeStringUnionBaseOf(term, null, id => table.terms[id],
+        steps => (stopped ??= admitTypePublicationStep(work.typeWork, steps)) === null);
+      return typeof text === "number" ? text : type;
+    };
+    let common: TypeTerm | undefined;
+    if (leftCarrier.kind === "needs-selected-association" && rightCarrier.kind === "needs-selected-association") {
+      const first = comparedStorage(leftCarrier.type);
+      if (stopped !== null) return stopped;
+      const second = comparedStorage(rightCarrier.type);
+      if (stopped !== null) return stopped;
+      if (first === second) common = table.terms[first];
+    }
     const comparison: OperationIdentity | null = equality && leftCarrier.kind === "primitive" && leftCarrier.primitive === "bool"
       && rightCarrier.kind === "primitive" && rightCarrier.primitive === "bool" ? { kind: "boolean-operator", operator }
       : common?.kind === "string" ? { kind: "string-operator", operator }

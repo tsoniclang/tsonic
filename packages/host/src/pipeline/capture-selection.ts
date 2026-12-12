@@ -304,8 +304,6 @@ export function selectionCapture(account: DataflowAccount) {
         nominalReferenceView: yield* scalar(() => input.nominalReferenceView),
         nativeCallableCreation: yield* scalar(() => input.nativeCallableCreation),
         nativeReferenceEquality: yield* scalar(() => input.nativeReferenceEquality),
-        nonOptionalSumConstruction: yield* scalar(() => input.nonOptionalSumConstruction),
-        nonOptionalSumProjection: yield* scalar(() => input.nonOptionalSumProjection),
         handleActivation: yield* record(function* () { return {
           async: yield* scalar(() => activation.async), generator: yield* scalar(() => activation.generator),
           "async-generator": yield* scalar(() => activation["async-generator"]),

@@ -1098,7 +1098,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         const target = body.locals[slot];
         if (target === undefined) return bodyFrontier("A reference conversion needs its actual destination slot.");
         const transfer = referenceTransferKind(value, target.storage);
-        if (transfer === "union-injection") {
+        if (transfer === "optional-injection") {
           const optionals = projections?.optionalValues;
           if (optionals != null) {
             const select = chargeWork(account, 1);

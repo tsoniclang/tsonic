@@ -1,10 +1,10 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArgumentPassing, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
-import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
+import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedLiteralGeometryFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTerm } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedCatchClassView, CheckedClassQualifier, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedCatchClassView, CheckedClassQualifier, CheckedClassStaticField, CheckedClassTest, CheckedNumericBase, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 import type { HirExecutionSuspension } from "../ir-hir/contract.js";
 import type { HirIteratorRead } from "../ir-hir/contract.js";
@@ -735,7 +735,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -784,7 +784,7 @@ export interface ArrayIndexDecision extends IndexStorage {
 export type IndexDecision = ArrayIndexDecision | (IndexStorage & { readonly carrier: "tuple"; readonly ordinal: number });
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
+export type ArgumentConversionKind = "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
@@ -929,13 +929,14 @@ export type OperationIdentity =
       readonly steps: readonly ProtocolStepDecision[]; readonly value: TyId; readonly completion: TyId;
       readonly yielded: TyId | null; readonly sent: TyId | null; readonly thrown: TyId }
   | { readonly kind: "conversion"; readonly from: TyId; readonly to: TyId; readonly embedding: EmbeddingDecision }
-  | { readonly kind: "native-sum-injection"; readonly parameter: number; readonly injection: NativeSumInjection }
   | { readonly kind: "native-sum-projection"; readonly from: TyId; readonly to: TyId }
   | { readonly kind: "library" | "core"; readonly declaration: DefId; readonly bindings: BindingVector }
   | { readonly kind: "pointer-address" | "pointer-read" | "pointer-write" | "pointer-offset" }
   | { readonly kind: "native-default" }
   | { readonly kind: "runtime-category"; readonly present: "boolean" | "number" | "bigint" | "string" | "object" | "function";
       readonly testAbsence: boolean }
+  | { readonly kind: "runtime-category"; readonly present: "union";
+      readonly numericBases: readonly CheckedNumericBase[] }
   | { readonly kind: "discard" | "unsafe-context" };
 
 export interface OperationDecision {
@@ -1365,7 +1366,7 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 
 export type OperatorQualification =
   | QualifiedOperatorPresence
-  | { readonly kind: "numeric-category"; readonly base: "number" | "bigint" }
+  | { readonly kind: "numeric-category"; readonly bases: readonly CheckedNumericBase[] }
   | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
       readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };
@@ -1520,7 +1521,7 @@ export interface InferenceDeclaration {
   readonly family: HirCallableFamilyMember | null;
 }
 
-export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedIntegerFlowFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
+export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedIntegerFlowFacts, SelectedStringExtentFacts, SelectedLiteralGeometryFacts {
   readonly handleActivation: SelectedHandleActivation;
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];

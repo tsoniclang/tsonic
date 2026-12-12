@@ -6,15 +6,12 @@ export const callArgumentOperation: CallArgumentOperation = (parameters, argumen
   const argument = arguments_[parameter];
   if (mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || argument?.kind !== "provided"
     || mapping.parameter !== parameter || argument.parameter !== parameter) return null;
-  if (mapping.kind === "sum-argument") return { permissionScope: null, decision: {
-    kind: "selected", operation: { kind: "native-sum-injection", parameter, injection: mapping.injection },
-    operands: [mapping.injection.from], result: mapping.injection.to, execution: { kind: "pure" },
-  } };
-  const { from, to, kind } = mapping.conversion;
+  const { from, to } = mapping.kind === "sum-argument" ? mapping.injection : mapping.conversion;
   return {
     permissionScope: null, decision: {
       kind: "selected", operation: { kind: "conversion", from, to,
-        embedding: scalarEmbeddingOf(kind, mapping.component === null ? "value" : "tuple-argument") },
+        embedding: mapping.kind === "sum-argument" ? { kind: "native-sum", injection: mapping.injection }
+          : scalarEmbeddingOf(mapping.conversion.kind, mapping.component === null ? "value" : "tuple-argument") },
       operands: [from], result: to, execution: { kind: "pure" },
     },
   };

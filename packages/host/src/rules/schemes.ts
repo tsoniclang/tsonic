@@ -565,11 +565,15 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
             if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
             if (left.kind === "resource-stop" || right.kind === "resource-stop" || left.type !== right.type
               || left.kind !== "primitive" && typeOf(left.type)?.kind !== "string") {
+              const choice = value.checkedResult === null ? null : typeOf(value.checkedResult);
               if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
-              return notDecidedYet("a conditional expression without a common native result carrier", input.origin());
+              if (value.checkedResult === null || choice?.kind !== "union")
+                return notDecidedYet("a conditional expression without a common native result carrier", input.origin());
+              result = value.checkedResult;
+            } else {
+              result = left.type;
             }
-            result = left.type;
-            if (left.kind !== "primitive" && value.checkedResult !== null) {
+            if (left.kind !== "resource-stop" && result === left.type && left.kind !== "primitive" && value.checkedResult !== null) {
               const checked = typeOf(value.checkedResult);
               if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
               if (checked?.kind === "union") {
@@ -1015,6 +1019,83 @@ function checkedMemberRequest<Access extends MemberTypeAccess>(receiver: TyId, s
     occurrence: { body: accessBody, node: occurrence.node }, receiver: { body: receiverBody, node: operand.node }, declaration, origin } };
 }
 
+function joinedPropertyRead(deps: RulesDeps, source: Extract<TypeTerm, { readonly kind: "union" }>,
+  input: Omit<MemberInput, "receiver">,
+  destination: Extract<MemberDestination, { readonly kind: "contribution" }>, work: RuleWork): MemberStep {
+  const { context, key, origins } = input;
+  const { origin } = context;
+  const read = destination.checkedRead;
+  const admit = (units: number) => admitTypePublicationStep(work.typeWork, units);
+  const refuse = (stop: TypePublicationStop): MemberStep => ({ kind: "done", value: refuseTypeConstruction(work.typeWork, stop, origin, work.unit) });
+  const header = admitTypePublicationStep(work.typeWork, 5, 2);
+  if (header !== null) return refuse(header);
+  if (key.kind !== "text" || read === null || deps.selectedNativeFacts.declaredStructuralMember !== "property")
+    return notDecidedYet("a shared read requires its checked structural receiver and result", origin);
+  const result = readType(deps.types, read);
+  const declarations: DefId[] = [];
+  const matches = new Map<DefId, boolean>();
+  for (let index = 0; index < origins.length; index += 1) {
+    const paid = admit(2);
+    if (paid !== null) return refuse(paid);
+    const selected = origins[index];
+    if (selected?.kind !== "declared") return notDecidedYet("a common property without its original declarations", origin);
+    const declaration = selected.declaration;
+    const store = admitTypePublicationStep(work.typeWork, 2 + declaration.length * 2, 2);
+    if (store !== null) return refuse(store);
+    if (matches.has(declaration)) return callerDefect("a checked property repeats a source declaration", origin);
+    matches.set(declaration, false);
+    declarations.push(declaration);
+  }
+  let reached = 0;
+  for (let position = 0; position < source.members.length; position += 1) {
+    const paid = admit(2);
+    if (paid !== null) return refuse(paid);
+    const arm = source.members[position];
+    const shape = arm === undefined ? undefined : readType(deps.types, arm);
+    if (shape?.kind !== "shape") return notDecidedYet("a common member on a non-structural choice", origin);
+    let found = false;
+    for (let index = 0; index < shape.members.length; index += 1) {
+      const row = admit(1);
+      if (row !== null) return refuse(row);
+      const member = shape.members[index];
+      if (member === undefined) return callerDefect("a structural choice requires a dense member table", origin);
+      const comparison = compareAdmittedMemberKeys(member.key, key, count => admit(count) === null);
+      if (comparison === null) return refuse(admit(0) ?? callerDefect("a key refusal requires its stop", origin));
+      if (comparison !== 0) continue;
+      const fields = admit(5);
+      if (fields !== null) return refuse(fields);
+      const original = member.readOrigins[0];
+      if (member.kind !== "property" || member.optional || member.read === null || original?.kind !== "declared"
+        || member.readOrigins.length !== 1) return notDecidedYet("a shared property requires one required field in each case", origin);
+      const declaration = original.declaration;
+      const lookup = admit(1 + declaration.length);
+      if (lookup !== null) return refuse(lookup);
+      const matched = matches.get(declaration);
+      if (matched === undefined && declarations.length !== 1)
+        return callerDefect("a shared property requires every checked case origin", origin);
+      if (matched === false) {
+        const mark = admit(1 + declaration.length);
+        if (mark !== null) return refuse(mark);
+        matches.set(declaration, true);
+        reached += 1;
+      }
+      if (member.read !== read) {
+        const base = nativeStringUnionBaseOf(result, member.read, type => readType(deps.types, type), count => admit(count) === null);
+        if (base === "resource-stop") return refuse(admit(0) ?? callerDefect("a string choice refusal requires its stop", origin));
+        if (base === null) return notDecidedYet("a shared property without one native result", origin);
+      }
+      found = true;
+      break;
+    }
+    if (!found) return callerDefect("a checked common property must exist in every case", origin);
+  }
+  if (reached !== declarations.length) return callerDefect("each checked property must name an actual case declaration", origin);
+  const retain = admitTypePublicationStep(work.typeWork, 6, 6);
+  if (retain !== null) return refuse(retain);
+  return finishMemberDecision(deps, { key, origins, selectedDeclarations: declarations, primary: null, bindings: context.bindings,
+    read, write: null, getter: null, setter: null, location: { kind: "structural-property" } }, "read", read, destination, null, origin, work);
+}
+
 function decideMember(deps: RulesDeps, owner: MemberOwner, input: Omit<MemberInput, "receiver">, receiver: TyId,
   receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
   destination: MemberDestination, nativeProperty: boolean, work: RuleWork): MemberStep {
@@ -1029,9 +1110,11 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: Omit<MemberInp
     return MemberSuspension.pause(owner, { kind: "inventory", receiver, key, selection: { mapped: origin, bindings: context.bindings },
       access, storage, receiverEvidence }, destination, context.origin);
   }
+  const term = readType(deps.types, receiver);
+  if (access === "read" && destination.kind === "contribution" && storage === null && !nativeProperty && term.kind === "union")
+    return joinedPropertyRead(deps, term, input, destination, work);
   if (origins.length !== 1 || origin?.kind !== "declared")
     return notDecidedYet("a member access without one original declared member origin", context.origin);
-  const term = readType(deps.types, receiver);
   if (term.kind === "open" || term.kind === "error")
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
   if (nativeProperty) {

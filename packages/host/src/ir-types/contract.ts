@@ -110,16 +110,12 @@ export interface SelectedLiteralGeometryFacts {
   readonly floatingFormats: readonly NativeFloatingFormat[];
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
 }
-export interface SelectedNativeSumFacts extends SelectedLiteralGeometryFacts {
-  readonly nonOptionalSumConstruction: "native-value" | null;
-  readonly nonOptionalSumProjection: "known-arm" | null;
-}
 export interface NativeSumRequest {
   readonly source: TyId;
   readonly storage: TyId;
   readonly advertised: TyId | null;
 }
-export type NativeSumFit = "identity" | "literal-fit";
+export type NativeSumFit = "identity" | "literal-fit" | "callable";
 export interface NativeSumInjection {
   readonly from: TyId;
   readonly to: TyId;
@@ -129,13 +125,14 @@ export interface NativeSumInjection {
 export type NativeSumPayloadResult =
   | { readonly kind: "selected"; readonly injection: NativeSumInjection }
   | { readonly kind: "unavailable" | "resource-stop" };
-export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedNativeSumFacts,
+export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedLiteralGeometryFacts,
   admit: NativeLiteralAdmission) => NativeSumPayloadResult;
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
+export type VisitNativeSum = (term: TypeTerm | undefined, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,
+  visit: (alternative: TyId, target: TypeTerm) => "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
 export type NativeStringUnionBaseOf = (term: TypeTerm, member: TyId | null, typeOf: NativeLiteralTypeOf,
   admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
-export type NativeSumHasArm = (table: TypeTable, sum: TyId, arm: TyId) => boolean;
 type IncompleteLiteralCompatibility =
   | { readonly kind: "malformed-type"; readonly type: TyId }
   | { readonly kind: "resource-stop" }

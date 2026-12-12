@@ -123,7 +123,7 @@ test("actual string literals select the present optional alternative and keep th
     assert.equal(decision.kind, "selected");
     assert.deepEqual(decision.execution, { kind: "pure" });
     assert.equal(decision.operation.kind, "conversion");
-    assert.equal(decision.operation.embedding.conversion, "union-injection");
+    assert.equal(decision.operation.embedding.conversion, "optional-injection");
     assert.deepEqual(decision.operation.embedding.check, { kind: "none" });
     const instance = { body: caller.body, bindings: caller.bindings };
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table, defs,

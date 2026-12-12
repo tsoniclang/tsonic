@@ -122,7 +122,7 @@ test("a selected plugin opens the captured package entry and invokes its own fac
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
     "analyzeHostProgram", "bindingVectorKey", "compilePreparedTarget", "createCheckerExtensions", "decodeModuleId", "fixedFormalCount", "hostDiagnosticCode",
-    "importPreparationOf", "instanceKey", "loadPackagePlugin", "loadPackageSourceModule", "nativeStringUnionBaseOf", "optionalValueDomainOf", "prepareImports",
+    "importPreparationOf", "instanceKey", "loadPackagePlugin", "loadPackageSourceModule", "nativeStringUnionBaseOf", "optionalValueDomainOf", "prepareImports", "visitNativeSum",
   ]);
   await assert.rejects(import("@tsonic/host/dist/pipeline/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
   const fixtures = await loadFrontFixture();

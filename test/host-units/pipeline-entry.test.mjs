@@ -633,7 +633,7 @@ test("a finite spread of a checked tuple literal constructs its one product befo
     ["bare", "ArrayLiteralExpression", false, false, null], ["grouped", "ArrayLiteralExpression", false, false, null],
     ["asserted", "AsExpression", true, false, null], ["bracketed", "TypeAssertionExpression", true, false, null],
     ["constant", "AsExpression", false, true, null], ["constantPrefix", "TypeAssertionExpression", false, true, null],
-    ["converted", "AsExpression", false, true, "literal-fit"], ["lifted", "AsExpression", false, true, "union-injection"],
+    ["converted", "AsExpression", false, true, "literal-fit"], ["lifted", "AsExpression", false, true, "optional-injection"],
   ]) {
     const original = sourceModule.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === name);
     const operand = original.body.statements.nodes[0].expression.arguments.nodes[0].expression;

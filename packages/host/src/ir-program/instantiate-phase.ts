@@ -457,12 +457,6 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
               })))));
     });
     case "conversion": return prepareConversionIdentity(scan, value);
-    case "native-sum-injection": return paidPhase(scan, 3, () => {
-      const parameter = value.parameter;
-      return withPlan(prepareNativeSumInjection(scan, value.injection), inject => ({
-        kind: "copied", value: image => ({ kind: "native-sum-injection", parameter, injection: inject(image) }),
-      }));
-    });
     case "native-sum-projection": return paidPhase(scan, 3, () =>
       withPlan(typePhase(scan, value.from), from => withPlan(typePhase(scan, value.to), to => ({
         kind: "copied", value: image => ({ kind: "native-sum-projection", from: from(image), to: to(image) }),

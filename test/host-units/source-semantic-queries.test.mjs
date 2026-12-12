@@ -2213,7 +2213,7 @@ test("a native sum payload fits the actual advertised int32 arm before selecting
   const peer = text.type.tsonic.type.value;
   const literal = integer.body.statements.nodes[0].expression;
   const source = literal.tsonic.value.views.read.value;
-  const native = { ...input.snapshot.nativeFacts, nonOptionalSumConstruction: "native-value" };
+  const native = input.snapshot.nativeFacts;
   assert.deepEqual(verifyNativeFacts(native), []);
   assert.deepEqual(fixture.types.readType(checked.value.types, offered), { kind: "primitive", primitive: "int32" });
   assert.deepEqual(fixture.types.readType(checked.value.types, storage).members.toSorted((left, right) => left - right),
@@ -2262,8 +2262,7 @@ test("an authored overload retains its native argument payload in the wider impl
     function choose(value: Native | string): boolean { return true; }
     export function run(): boolean { choose("peer"); return choose(3); }
   `, true, ["run"]);
-  const selected = { ...input, snapshot: { ...input.snapshot,
-    nativeFacts: { ...input.snapshot.nativeFacts, nonOptionalSumConstruction: "native-value" } } };
+  const selected = input;
   const captured = captureSourceBarrier(selected);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
   const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
@@ -2314,9 +2313,10 @@ test("an authored overload retains its native argument payload in the wider impl
   const row = chapter.bodies.find(value => value.kind === "selected" && value.instance.body === caller.body);
   const statements = row.mir.blocks.flatMap(block => block.statements);
   const [transfer] = statements.filter(statement => statement.tir.node === call.id && statement.kind === "assign" && statement.value.kind === "convert"
-    && statement.value.operation.decision.operation.kind === "native-sum-injection");
+    && statement.value.operation.decision.operation.kind === "conversion"
+    && statement.value.operation.decision.operation.embedding.kind === "native-sum");
   assert.ok(transfer);
-  const { injection } = transfer.value.operation.decision.operation;
+  const { injection } = transfer.value.operation.decision.operation.embedding;
   assert.equal(transfer.value.operand.kind, "constant");
   assert.equal(row.mir.constants[transfer.value.operand.constant].type, injection.from);
   const [effect] = row.mir.blocks.map(block => block.terminator).filter(terminator => terminator.kind === "call" && terminator.tir.node === call.id);
@@ -2338,8 +2338,7 @@ test("an unexecuted overload keeps a qualified wider result obligation rather th
     export function pending(): Native { return choose(3); }
     export function run(): Native { return choose(3); }
   `, true, ["run"]);
-  const selected = { ...input, snapshot: { ...input.snapshot,
-    nativeFacts: { ...input.snapshot.nativeFacts, nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  const selected = input;
   const checked = captureSourceBarrier(selected);
   assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
   const typed = typeSourceBarrier(selected, checked.value, createAccount(selected.limits.dataflow));
@@ -2418,13 +2417,7 @@ test("foreign overload results project only the actual physical normal return an
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": main, "choices.ts": choices },
     externalEntries: provisional.snapshot.contributions.externalEntries,
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
-  const input = { ...provisional, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts,
-    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
-  const withoutProjection = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
-    nativeFacts: { ...input.snapshot.nativeFacts, nonOptionalSumProjection: null } } });
-  assert.equal(withoutProjection.kind, "refused");
-  assert.equal("value" in withoutProjection, false);
-  assert.deepEqual(withoutProjection.diagnostics.map(diagnostic => diagnostic.code.name), ["TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE"]);
+  const input = { ...provisional, snapshot };
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -2519,8 +2512,7 @@ test("a valid wider return does not discharge a different advertised native resu
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const selected = (text, names) => {
     const input = analysisInput(fixture, "sdk-minimal", text, names);
-    return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
-      nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+    return input;
   };
   const direct = analyzeHostProgram(selected('export function run(): boolean | string { return "wrong"; }', ["run"]));
   assert.equal(direct.kind, "ok", direct.diagnostics[0]?.message);
@@ -2555,8 +2547,7 @@ test("an inferred constructor uses the solved native operand of its actual check
     function choose(input: Native | string): Native | string { return input; }
     export function run(): boolean { new Tagged(choose(3)); return true; }
   `, true, ["run"]);
-  const active = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
-    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  const active = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts } } };
   const result = analyzeHostProgram(active);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -2640,7 +2631,7 @@ test("native method dispatch keeps the actual receiver and its independently pla
     }
   `, true, ["run"]);
   const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
-    nominalReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
+    nominalReferenceView: "preserve-reference" } };
   const result = analyzeHostProgram({ ...input, snapshot });
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
@@ -2689,8 +2680,7 @@ test("a native generic call result retains its own field, normal-edge holder and
   `, true, ["run"]);
   const selectedNativeFacts = { ...input.snapshot.nativeFacts, nominalReferenceView: "preserve-reference",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
-      ...input.snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
-    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };
+      ...input.snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] };
   const snapshot = { ...input.snapshot, nativeFacts: selectedNativeFacts };
   const selected = { ...input, snapshot };
   const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(selected));
@@ -2762,8 +2752,7 @@ test("a native method settles its callback formal before its body and lowers the
   const originalFacts = input.snapshot.nativeFacts;
   const selectedNativeFacts = { ...originalFacts, nativeCallableCreation: "native-value",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
-      ...originalFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
-    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };
+      ...originalFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] };
   const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts: selectedNativeFacts } };
   const captured = captureSourceBarrier(selected);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
@@ -2846,8 +2835,7 @@ test("a native code value keeps its actual creator through argument transport wi
   const native = input.snapshot.nativeFacts;
   const snapshot = { ...input.snapshot, nativeFacts: { ...native, nativeCallableCreation: "native-value",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
-      ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
-    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
+      ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] } };
   const selected = { ...input, snapshot };
   const capture = captureSourceBarrier(selected);
   assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
@@ -4699,7 +4687,7 @@ test("a flow into closed storage reads the finalized call result and retains the
   assert.deepEqual(fixture.types.readType(program.interner, actual), { kind: "primitive", primitive: "bool" });
   assert.notEqual(actual, flow.to);
   const { decision } = solution.constraints.find(row => row.constraint.body === body && row.constraint.index === flowIndex);
-  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" } } });
+  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "optional-injection", check: { kind: "none" } } });
 });
 
 test("a native callable value cannot substitute the checked endpoint signature for its placed signature", () => {

@@ -156,16 +156,18 @@ interface CopiedInputs {
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
 export function referenceTransferKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
-  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "readonly" | "callable" | "union-injection" | null {
+  to: TyId): "string-reference-view" | "optional-reference-view" | "nominal-reference-view" | "readonly" | "callable" | "optional-injection" | "native-sum" | null {
   if (value.to !== to) return null;
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
   const { operation } = selected;
-  if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
-    || operation.embedding.check.kind !== "none") return null;
-  const { conversion } = operation.embedding;
+  if (operation.kind !== "conversion" || operation.to !== to) return null;
+  const { embedding } = operation;
+  if (embedding.kind === "native-sum") return embedding.injection.to === to ? "native-sum" : null;
+  if (embedding.kind !== "conversion" || embedding.check.kind !== "none") return null;
+  const { conversion } = embedding;
   return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view"
-    || conversion === "readonly" || conversion === "callable" || conversion === "union-injection" ? conversion : null;
+    || conversion === "readonly" || conversion === "callable" || conversion === "optional-injection" ? conversion : null;
 }
 
 export function objectReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
@@ -1038,7 +1040,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         const selected = statement.value.operation.decision;
         const operation = selected.kind === "selected" && selected.execution.kind === "pure" && selected.operation.kind === "conversion"
           && selected.operation.embedding.kind === "conversion" && (selected.operation.embedding.conversion === "absence"
-          || selected.operation.embedding.conversion === "union-injection") ? selected.operation : null;
+          || selected.operation.embedding.conversion === "optional-injection") ? selected.operation : null;
         if (!hasWriteOnly && operation === null) continue;
         const admission = chargeWork(account, 1);
         if (admission !== null) return admission;

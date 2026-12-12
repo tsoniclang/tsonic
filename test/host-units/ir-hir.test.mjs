@@ -2032,10 +2032,12 @@ function constructorMetadata(node) {
     case "ArrayLiteralExpression": case "ObjectLiteralExpression": return { core: absentCore(), role: "assignment-pattern", views: emptyViews() };
     case "CallExpression": case "NewExpression": case "TaggedTemplateExpression": return { ...expressionMetadata(), application: unavailable() };
     case "PropertyAccessExpression": case "ElementAccessExpression":
-      return { core: absentCore(), role: "value", value: emptyValue(), origins: unavailable(), accessor: unavailable() };
+      return { core: absentCore(), role: "value", value: emptyValue(), origins: unavailable(), accessor: unavailable(), staticFamilyQualifier: null };
     case "AwaitExpression": case "SpreadElement": case "YieldExpression": return { ...expressionMetadata(), protocol: unavailable() };
+    case "TypeOfExpression": return { ...expressionMetadata(), numericBases: [] };
+    case "SpreadAssignment": return { keys: [] };
     case "ArrowFunction": case "FunctionExpression": return { ...declaration(), ...expressionMetadata(),
-      body: bodyIdentity, captures: [], parameters: [], signatures: [] };
+      body: bodyIdentity, capturesReceiver: false, captures: [], parameters: [], signatures: [] };
     case "ForInStatement": case "ForOfStatement": return { core: absentCore(), iteration: unavailable() };
     case "SourceFile": return { ...declaration(), body: bodyIdentity };
     case "TypeParameter": return { ...declaration(), parameter: {
@@ -2054,7 +2056,7 @@ function constructorMetadata(node) {
       return typeMetadata();
     case "OmittedExpression": case "RegularExpressionLiteral": case "AsExpression": case "SatisfiesExpression":
     case "ConditionalExpression": case "MetaProperty": case "NonNullExpression": case "TemplateExpression":
-    case "ParenthesizedExpression": case "DeleteExpression": case "TypeOfExpression": case "VoidExpression":
+    case "ParenthesizedExpression": case "DeleteExpression": case "VoidExpression":
     case "TypeAssertionExpression": case "PartiallyEmittedExpression": case "JsxElement": case "JsxAttributes":
     case "JsxNamespacedName": case "JsxOpeningElement": case "JsxSelfClosingElement": case "JsxFragment":
     case "JsxOpeningFragment": case "JsxClosingFragment": case "JsxExpression": case "JsxText": case "SyntheticReferenceExpression":
@@ -2595,6 +2597,8 @@ nodes.push(block); return block; }
   assert.equal(loaded.every(path => path.endsWith(".d.ts") || path === resolve(stage, "positive.ts")), true, "no dependency implementation source reaches the consumer");
   const negatives = [
     ["unpaid-scope.ts", 'import { readSyntaxBindingScope } from "./ir-hir/index.js"; import type { CheckedPhase, SyntaxBindingPath } from "./ir-hir/contract.js"; export function bad(path:SyntaxBindingPath<CheckedPhase>){ return readSyntaxBindingScope(path); }', 2554],
+    ["scalar-numeric-base.ts", 'import type { CheckedPhase } from "./ir-hir/contract.js"; export function bad(value:CheckedPhase["TypeOfExpression"]){ return value.numericBase; }', 2551],
+    ["mutable-numeric-bases.ts", 'import type { CheckedPhase } from "./ir-hir/contract.js"; export function bad(value:CheckedPhase["TypeOfExpression"]){ value.numericBases.push(); }', 2339],
     ["mutable-children.ts", 'import { childrenOfSyntax } from "./ir-hir/index.js"; import type { HirNode } from "./ir-hir/contract.js"; export function bad(node:HirNode){ childrenOfSyntax(node).push(node); }', 2339],
     ["mutable-walk.ts", 'import { walkSyntaxTree } from "./ir-hir/index.js"; import type { HirNode } from "./ir-hir/contract.js"; export function bad(node:HirNode){ walkSyntaxTree(node,[]).push(node); }', 2339],
     ["mutable-module.ts", 'import type { HirModule } from "./ir-hir/contract.js"; export function bad(value:HirModule){ value.bodies.push(); }', 2339],

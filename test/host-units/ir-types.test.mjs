@@ -243,8 +243,31 @@ test("a finite text choice shares its string base without admitting an unselecte
   }
 });
 
+test("native choices admit reference and mixed alternatives at the same frontier", () => {
+  const object = { kind: "declared", facet: "instance", definition: "Box", arguments: [], extent: null };
+  const callback = { kind: "callable", calls: [0], constructs: [] };
+  const terms = [object, { kind: "string" }, callback, { kind: "primitive", primitive: "int32" },
+    { ...object, facet: "static" }, { ...callback, calls: [0, 1] }];
+  const category = members => product.nativeSumCarrierOf({ kind: "union", members }, id => terms[id], () => true);
+  assert.equal(category([0, 1]), "reference-sum");
+  assert.equal(category([0, 2]), "reference-sum");
+  assert.equal(category([1, 3]), "reference-sum");
+  for (const rejected of [4, 5]) assert.equal(category([1, rejected]), "unavailable");
+  for (let cap = 0; cap <= 6; ++cap) {
+    const reads = [];
+    let left = cap;
+    const visited = [];
+    const result = product.visitNativeSum({ kind: "union", members: [2, 0, 1] },
+      id => { reads.push(id); return terms[id]; }, work => (left -= work) >= 0,
+      (id, term) => { assert.strictEqual(term, terms[id]); visited.push(id); return "continue"; });
+    assert.deepEqual(visited, reads);
+    assert.equal(result, cap === 6 ? "reference-sum" : "resource-stop");
+    assert.deepEqual(reads, [2, 0, 1].slice(0, Math.floor(cap / 2)));
+  }
+});
+
 test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {
-  const facts = { nonOptionalSumConstruction: "native-value", floatingFormats: [], nativeIntegerWidths: [] };
+  const facts = { floatingFormats: [], nativeIntegerWidths: [] };
   const number = { kind: "number", value: { numerator: 3n, denominator: 1n, negativeZero: false } };
   const table = { signatures: [], terms: [
     { kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "int64" }, { kind: "string" },

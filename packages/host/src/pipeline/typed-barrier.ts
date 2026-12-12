@@ -560,7 +560,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (result.caller !== instance)
             return fail("An overload result demand must retain its actual selected caller.");
           const [argument] = selection.parameters;
-          if (actual !== null && inputs.snapshot.nativeFacts.nonOptionalSumProjection === "known-arm"
+          if (actual !== null
             && selection.parameters.length === 1 && argument?.kind === "sum-argument" && argument.parameter === 0 && argument.argument === 0) {
             const target: BodyInstance = { body: actual, bindings: { kind: "instantiated", bindings: selection.implementationBindings } };
             const admitted = admit({ kind: "artifact", instance: target });

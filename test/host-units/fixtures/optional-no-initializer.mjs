@@ -221,7 +221,7 @@ export async function checkOptionalReferenceNoInitializer() {
       assert.deepEqual(source.tsonic.resolution, hasReference ? { kind: "local", local: caller.tir.params[0].tsonic.local }
         : { kind: "intrinsic-value", intrinsic: "undefined" });
       assert.equal(source.tsonic.convertedType, formal.type);
-      assert.equal(source.tsonic.conversion.operation.decision.operation.embedding.conversion, hasReference ? "union-injection" : "absence");
+      assert.equal(source.tsonic.conversion.operation.decision.operation.embedding.conversion, hasReference ? "optional-injection" : "absence");
     }
     const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.key.execution.provided, hasReference ? 1 : 0);

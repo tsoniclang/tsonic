@@ -82,8 +82,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     return { kind: "identity" };
   }
   if (embedding.kind === "native-sum") {
-    if (role !== "return" || embedding.injection.from !== from || embedding.injection.to !== to)
-      return callerDefect("a native sum return must retain the actual source and completion", origin);
+    if (embedding.injection.from !== from || embedding.injection.to !== to)
+      return callerDefect("a native sum injection must retain its source and destination", origin);
     return { kind: "convert", role, operation: { permissionScope: null, decision: {
       kind: "selected", operation: { kind: "conversion", from, to, embedding },
       operands: [from], result: to, execution: { kind: "pure" },
@@ -98,7 +98,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   const callableView = embedding.conversion === "callable" && source.kind === "callable"
     && (destination.kind === "callable" || destination.kind === "optional" && readType(types, destination.value).kind === "callable");
-  const injection = embedding.conversion === "union-injection" && destination.kind === "optional";
+  const injection = embedding.conversion === "optional-injection" && destination.kind === "optional";
   const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
     && isNominalInstance(source) && isNominalInstance(destination);
   const readonlyView = embedding.conversion === "readonly" && source.kind === "shape" && destination.kind === "shape";
@@ -1828,7 +1828,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (decision !== undefined || reads || ordinary?.role !== "assignment"
             || ordinary.embedding.kind !== "conversion"
             || (ordinary.embedding.conversion !== "literal-fit"
-              && ((ordinary.embedding.conversion !== "union-injection" && ordinary.embedding.conversion !== "optional-integer-literal")
+              && ((ordinary.embedding.conversion !== "optional-injection" && ordinary.embedding.conversion !== "optional-integer-literal")
                 || ordinary.destination !== selected)))
             return callerDefect("a numeric assignment requires its actual contextual literal or exact embedding decision", literal.origin);
         }

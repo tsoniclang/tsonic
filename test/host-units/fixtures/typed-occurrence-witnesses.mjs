@@ -183,7 +183,7 @@ export async function checkOptionalEmbedding() {
       .filter(row => row.kind === "assign" && row.value.kind === "convert").map(row => row.value.operation.decision.operation);
     assert.equal(types.terms[resultType].kind, "optional");
     assert.equal(operation.to, resultType);
-    assert.equal(operation.embedding.conversion, name.startsWith("absent") ? "absence" : "union-injection");
+    assert.equal(operation.embedding.conversion, name.startsWith("absent") ? "absence" : "optional-injection");
     assert.deepEqual(operation.embedding.check, { kind: "none" });
     if (name === "absentNull" || name === "absentBoolUndefined") absenceEndpoints.push([operation.from, operation.to]);
     if (name === "absentBoolUndefined") {

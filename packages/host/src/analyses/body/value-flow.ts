@@ -485,13 +485,16 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       const value = statement.value;
       if (value.kind === "convert") {
         const view = referenceTransferKind(value, storage.storage);
-        if (view !== null && view !== "union-injection") {
-          const admitted = chargeWork(deps.account, view === "callable" ? 2 : 1);
-          if (admitted !== null) return admitted;
+        if (view !== null && view !== "optional-injection") {
+          if (view !== "native-sum") {
+            const admitted = chargeWork(deps.account, view === "callable" ? 2 : 1);
+            if (admitted !== null) return admitted;
+          }
           const operand = value.operand;
-          if (operand.kind !== "place" && view !== "optional-reference-view" && view !== "string-reference-view" || view === "nominal-reference-view" && deps.nativeFacts.nominalReferenceView !== "preserve-reference")
-            return bodyFrontier(view === "nominal-reference-view" ? "A nominal reference view requires its actual selected reference operand."
-              : "A callable view requires its actual selected operand and compatible result storage.");
+          if (view === "nominal-reference-view" && (operand.kind !== "place" || deps.nativeFacts.nominalReferenceView !== "preserve-reference"))
+            return bodyFrontier("A nominal reference view requires its actual selected reference operand.");
+          if ((view === "callable" || view === "readonly") && operand.kind !== "place")
+            return bodyFrontier("A callable view requires its actual selected operand and compatible result storage.");
           const origins = operandOrigins(input, constants, state, operand, slots, fields, reference, projected);
           if (typeof origins !== "number") return origins;
           next[local] = origins;
@@ -535,20 +538,12 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         }
       }
       if (kind === "callable") return bodyFrontier("A constructed callable value requires its actual creator and Origins producer.");
-      if (kind === "primitive-sum" || kind === "reference-sum") {
-        const value = statement.value;
-        if (value.kind !== "convert" || value.to !== storage.storage || value.operation.decision.execution.kind !== "pure")
-          return bodyFrontier("A native sum requires its actual selected payload producer.");
-        const identity = value.operation.decision.operation;
-        const injection = identity.kind === "native-sum-injection" ? identity.injection
-          : identity.kind === "conversion" && identity.embedding.kind === "native-sum" ? identity.embedding.injection : null;
-        if (injection?.to !== storage.storage)
-          return bodyFrontier("A native sum requires its actual selected payload producer.");
-        operand = value.operand;
-      }
+      if (kind === "primitive-sum" || kind === "reference-sum")
+        return bodyFrontier("A native sum requires its actual selected payload producer.");
       if (kind === "reference" || kind === "array-reference") {
         const value = statement.value;
-        if (kind === "array-reference" && value.kind === "unary" && value.operation.decision.operation.kind === "property-key-view"
+        if (value.kind === "unary" && (kind === "array-reference" && value.operation.decision.operation.kind === "property-key-view"
+          || kind === "reference" && value.operation.decision.operation.kind === "runtime-category")
           && value.operation.decision.result === storage.storage && storage.base.kind === "local"
           && input.mir.locals[storage.base.local]?.role.kind === "temporary") {
           next[local] = originsId(0);
@@ -580,7 +575,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         const operation = value.operation.decision.operation;
         const conversion = operation.embedding;
         if (value.to !== storage.storage || conversion.kind !== "conversion" || conversion.check.kind !== "none"
-          || conversion.conversion !== "absence" && conversion.conversion !== "union-injection"
+          || conversion.conversion !== "absence" && conversion.conversion !== "optional-injection"
             && (kind !== "primitive-optional" || conversion.conversion !== "optional-integer-literal" && conversion.conversion !== "numeric"))
           return bodyFrontier("BodyAnalysis requires the actual selected absent or present optional conversion.");
         if (conversion.conversion === "numeric") {

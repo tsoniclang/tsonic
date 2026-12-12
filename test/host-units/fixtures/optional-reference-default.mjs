@@ -37,7 +37,7 @@ export async function checkOptionalReferenceDefault() {
   assert.equal(initializer.tir.root.tsonic.convertedType, optional.type);
   const converted = initializer.tir.root.tsonic.conversion;
   assert.equal(converted.role, "initialization");
-  assert.equal(converted.operation.decision.operation.embedding.conversion, "union-injection");
+  assert.equal(converted.operation.decision.operation.embedding.conversion, "optional-injection");
   const capture = { absence: false, actors: [{ kind: "capture", index: 0, path: null }] };
   const initializerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === initializer.instance.body);
   assert.deepEqual(originValue(initializerSummary.arena, initializerSummary.result), capture);
@@ -68,7 +68,7 @@ export async function checkOptionalReferenceDefault() {
     if (second !== undefined) {
       const introduced = second.tsonic.conversion.operation.decision.operation;
       assert.equal(introduced.to, optional.type);
-      assert.equal(introduced.embedding.conversion, mode === "undefined" ? "absence" : "union-injection");
+      assert.equal(introduced.embedding.conversion, mode === "undefined" ? "absence" : "optional-injection");
     }
     const operation = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id).terminator;
     assert.deepEqual(operation.arguments.map(argument => argument.kind), provided === 1 ? ["value", "omitted"] : ["value", "value"]);
