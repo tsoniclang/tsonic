@@ -1105,7 +1105,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else (immutableUnwinds ??= new Map()).set(call, value);
     return { kind: "complete", value };
   };
-  if ((arrayLocals !== null || objectValues !== null || hasThrownReference)
+  if ((arrayLocals !== null || objectValues !== null || hasTrackedStatics || hasThrownReference)
     && solved.value.calls !== null && effectsReady) {
     for (const [block, selected] of solved.value.calls) {
       const work = chargeWork(account, 1);
@@ -1128,19 +1128,29 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
       }
       if (call.destination === null) continue;
-      const destination = mir.places[call.destination]?.base;
-      if (destination?.kind !== "local") continue;
-      if (arrayLocals?.has(destination.local) !== true) {
+      const place = mir.places[call.destination];
+      if (place === undefined) continue;
+      const destination = place.base;
+      let trackedStatic = false;
+      if (destination.kind === "static" && hasTrackedStatics) {
+        const kind = staticValueKind(deps, place.storage);
+        const cut = accountFailure(account);
+        if (cut !== null) return cut;
+        trackedStatic = kind === "reference" || kind === "reference-optional";
+      }
+      if (!trackedStatic && destination.kind !== "local") continue;
+      const local = destination.kind === "local" ? destination.local : null;
+      if (local !== null && arrayLocals?.has(local) !== true) {
         if (objectValues === null) continue;
         const holding = chargeWork(account, 1);
         if (holding !== null) return holding;
-        if (!objectValues.has(destination.local)) continue;
+        if (!objectValues.has(local)) continue;
       }
       const ready = createdCompletionSource(deps, call, selected, "return", "created-call-result");
       if (ready.kind !== "complete") return ready;
       if (ready.value === null) continue;
       const retainsCells = ready.value.origin === "created-call-result";
-      if (retainsCells && !appliesCompletionFields && objectValues?.has(destination.local) === true) {
+      if (retainsCells && !appliesCompletionFields && (trackedStatic || local !== null && objectValues?.has(local) === true)) {
         const offered = observeCompletion(selected, "return");
         if (offered !== null) return offered;
       }
