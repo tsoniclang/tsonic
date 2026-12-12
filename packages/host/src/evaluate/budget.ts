@@ -38,7 +38,7 @@ export function arithmetic(machine: Machine, work: number, origin: Origin): bool
   return true;
 }
 
-function integerBits(value: bigint, maximum: number): number | null {
+export function integerBits(value: bigint, maximum: number): number | null {
   if (BigInt.asIntN(maximum === Number.MAX_SAFE_INTEGER ? maximum : maximum + 1, value) !== value) return null;
   const magnitude = value < 0n ? -value : value;
   const bits = magnitude === 0n ? 0 : magnitude.toString(2).length;

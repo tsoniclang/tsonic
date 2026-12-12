@@ -908,7 +908,7 @@ export type OperationIdentity =
   | { readonly kind: "integer-division"; readonly law: NativeIntegerDivisionLaw }
   | IntegerShiftOperation
   | { readonly kind: "native-operator"; readonly operator: HirUnaryOperator | Exclude<HirBinaryOperator, "/" | "%" | "<<" | ">>" | ">>>">; readonly carrier: NativePrimitive }
-  | { readonly kind: "bigint-operator"; readonly operator: HirUnaryOperator | HirBinaryOperator }
+  | { readonly kind: "bigint-operator"; readonly operator: "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "string-interpolation" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }

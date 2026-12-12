@@ -6,7 +6,7 @@ import { isNativeBinaryFloatPrimitive, nativeCarrierOf, nativeIntegerGeometryOf 
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
-import { arithmetic, limit } from "./budget.js";
+import { arithmetic, integerBits, limit } from "./budget.js";
 import { compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
 import { integerFault, integerValue } from "./integer-transfer.js";
 
@@ -20,7 +20,7 @@ function comparisonOperand(values: readonly ConstValue[], position: 0 | 1, site:
 }
 
 function compareNumbers(
-  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" | "mixed-integer-comparison" }>,
+  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" | "bigint-operator" | "mixed-integer-comparison" }>,
   result: ConstValue["type"], site: MirSite, values: readonly ConstValue[],
 ): ConstValue | null {
   if (!isNumericComparison(operation.operator))
@@ -28,6 +28,26 @@ function compareNumbers(
   if (values.length !== 2)
     return fail("A selected integer comparison requires its two actual operands.", site.origin);
   const left = comparisonOperand(values, 0, site);
+  if (operation.kind === "bigint-operator") {
+    if (left.kind !== "bigint") return fail("A bigint comparison requires a bigint left operand.", site.origin);
+    const leftValue = left.value;
+    const maximum = machine.deps.limits.maximumIntermediateBits;
+    const first = integerBits(leftValue, maximum);
+    if (first === null) {
+      limit(machine, "maximumIntermediateBits", site.origin);
+      return null;
+    }
+    const right = comparisonOperand(values, 1, site);
+    if (right.kind !== "bigint") return fail("A bigint comparison requires a bigint right operand.", site.origin);
+    const rightValue = right.value;
+    const second = integerBits(rightValue, maximum);
+    if (second === null) {
+      limit(machine, "maximumIntermediateBits", site.origin);
+      return null;
+    }
+    if (!arithmetic(machine, Math.max(1, first, second), site.origin)) return null;
+    return { kind: "boolean", type: result, value: compareOrdered(operation.operator, leftValue, rightValue) };
+  }
   if (operation.kind === "native-operator" && isNativeBinaryFloatPrimitive(operation.carrier))
     return compareFloating(machine, operation.operator, operation.carrier, result, site, left, comparisonOperand(values, 1, site));
   const geometryOf = (carrier: NativePrimitive) => nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) => {
@@ -494,9 +514,10 @@ function binaryIntegers(
 }
 
 export function nativeNumericOperation(machine: Machine, operation: NativeNumericSelection | IntegerShiftOperation
-  | Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" }>, result: ConstValue["type"],
+  | Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" | "bigint-operator" }>, result: ConstValue["type"],
   site: MirSite, unwind: MirUnwind | null, values: readonly ConstValue[]): ConstValue | null {
-  if (operation.kind === "mixed-integer-comparison") return compareNumbers(machine, operation, result, site, values);
+  if (operation.kind === "mixed-integer-comparison" || operation.kind === "bigint-operator")
+    return compareNumbers(machine, operation, result, site, values);
   if (operation.kind === "integer-shift") return operation.operator === "<<"
     ? binaryIntegers(machine, operation, result, site, unwind, values) : bitwiseIntegers(machine, operation, result, site, unwind, values);
   if (operation.operator === "++" || operation.operator === "--") {

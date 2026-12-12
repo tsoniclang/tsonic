@@ -24,10 +24,11 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
         return callerDefect("a numeric literal default must keep its own source carrier policy", null);
       const required = input.demands[0];
       if (required !== undefined) {
-        const category: CategoryEvidence = { kind: "known", category: "number" };
+        const intrinsic = required.value.category.kind === "known" && required.value.category.category === "bigint";
+        const category: CategoryEvidence = { kind: "known", category: intrinsic ? "bigint" : "number" };
         return { kind: "ok", diagnostics: [], value: { error: null, value: {
           type: required.value.type, component: { kind: "body", value: variable.occurrence }, category,
-          numeric: { kind: "literal", producer: variable.occurrence, category, authored }, nominal: null, sum: null, pointer: null,
+          numeric: intrinsic ? null : { kind: "literal", producer: variable.occurrence, category, authored }, nominal: null, sum: null, pointer: null,
         } } };
       }
       if (authored.kind === "bigint") {
@@ -66,11 +67,11 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       const stopped = admitTypePublicationStep(work.typeWork);
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
       const type = readType(deps.types, input.final.value.type);
-      if (type.kind !== "primitive")
+      if (type.kind !== "primitive" && !(type.kind === "intrinsic" && type.intrinsic === "bigint"))
         return callerDefect("a literal storage demand names its selected numeric carrier", origin);
       let literal = input.variable.value;
       if (literal.kind === "number" && literal.value.negativeZero && literal.value.numerator === 0n
-        && isNativeIntegerPrimitive(type.primitive)) {
+        && type.kind === "primitive" && isNativeIntegerPrimitive(type.primitive)) {
         const admitted = admitTypePublicationStep(work.typeWork, 1, 2);
         if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
         literal = { ...literal, value: { ...literal.value, negativeZero: false } };
@@ -135,8 +136,19 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
           selected = { type: domain.present, component: selected.component, category: { kind: "known", category: "number" },
             numeric: null, nominal: null, sum: null, pointer: null };
         }
+      } else if (offered.kind === "literal" && offered.value.kind === "bigint" && constraint.sourceView !== "destination-literal") {
+        const read = admitTypePublicationStep(work.typeWork);
+        if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin(), work.unit);
+        const base = readType(deps.types, offered.base);
+        native = base.kind === "intrinsic" && base.intrinsic === "bigint";
+        if (native) {
+          const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
+          selected = { ...selected, type: offered.base };
+        }
       } else {
-        native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64");
+        native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64")
+          || offered.kind === "intrinsic" && offered.intrinsic === "bigint";
       }
       const bounds: readonly VariableBound[] = native && destination === null
         ? [{ contribution: contribution.key, variable: into, kind: "demand", value: selected, error: null }]

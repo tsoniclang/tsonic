@@ -123,7 +123,8 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     return holding === "by-reference" ? "optional-reference-view" : holding === "in-place" ? "incompatible-domain" : null;
   }
   if (absent && (target.kind === "string" || target.kind === "pointer" || target.kind === "callable")) return "optional-reference-view";
-  if ((absent || source.kind === "optional") && target.kind === "primitive") return "incompatible-domain";
+  if ((absent || source.kind === "optional") && (target.kind === "primitive"
+    || target.kind === "intrinsic" && target.intrinsic === "bigint")) return "incompatible-domain";
   if (source.kind === "optional" && target.kind !== "optional") {
     if (optionalReturn?.presence.storage === from && optionalReturn.presence.present === to
       && source.value === to) return "optional-reference-view";
@@ -180,6 +181,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     if (source.value.kind === "number" && target.kind === "primitive" && target.primitive === "float64")
       return nativeNumericLiteralFit(deps, source.value, to, work);
     return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
+      || source.value.kind === "bigint" && target.kind === "intrinsic" && target.intrinsic === "bigint"
       || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
   }
   const boolean = source.kind === "primitive" && source.primitive === "bool" ? from

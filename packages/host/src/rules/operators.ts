@@ -261,10 +261,12 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return { kind: "selected", operation: { kind: "mixed-integer-comparison", operator, left: pair.left, right: pair.right },
         operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
+    const common = leftCarrier.kind === "needs-selected-association" && rightCarrier.kind === "needs-selected-association"
+      && leftCarrier.type === rightCarrier.type ? table.terms[leftCarrier.type] : null;
     const comparison: OperationIdentity | null = equality && leftCarrier.kind === "primitive" && leftCarrier.primitive === "bool"
       && rightCarrier.kind === "primitive" && rightCarrier.primitive === "bool" ? { kind: "boolean-operator", operator }
-      : leftCarrier.kind === "needs-selected-association" && table.terms[leftCarrier.type]?.kind === "string"
-        && rightCarrier.kind === "needs-selected-association" && table.terms[rightCarrier.type]?.kind === "string" ? { kind: "string-operator", operator } : null;
+      : common?.kind === "string" ? { kind: "string-operator", operator }
+      : common?.kind === "intrinsic" && common.intrinsic === "bigint" ? { kind: "bigint-operator", operator } : null;
     if (comparison !== null)
       return { kind: "selected", operation: comparison, operands: [left.type, right.type],
         result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };

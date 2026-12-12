@@ -619,7 +619,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (authored !== null && constraint.operator !== authored)
           return callerDefect("the compound assignment must retain its authored operator", origin);
       }
-      if ((decision.operation.operation.kind === "native-operator" || decision.operation.operation.kind === "floating-arithmetic"
+      if ((decision.operation.operation.kind === "native-operator" || decision.operation.operation.kind === "bigint-operator"
+        || decision.operation.operation.kind === "floating-arithmetic"
         || decision.operation.operation.kind === "mixed-integer-comparison" || decision.operation.operation.kind === "integer-shift")
         && decision.operation.operation.operator !== constraint.operator)
         return callerDefect("the native operator decision must retain its selected operator", origin);
@@ -744,16 +745,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         continue;
       }
       if (leftType !== rightType) {
-        if (constraint.sourceView !== "scalar-equality" && constraint.sourceView !== "destination-literal")
-          return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
         let stop: TypePublicationStop | null = null;
         const read = (type: TyId) => (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null;
         const source = read(leftType);
-        const present = source === null ? null : optionalValueDomainOf(source, read,
-          (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
+        let carrier: TyId | null = null;
+        if (source?.kind === "literal" && source.value.kind === "bigint" && constraint.sourceView !== "destination-literal")
+          carrier = source.base;
+        else if (source !== null && (constraint.sourceView === "scalar-equality" || constraint.sourceView === "destination-literal")) {
+          const present = optionalValueDomainOf(source, read,
+            (steps, records) => (stop ??= admitTypePublicationStep(deps.typeWork, steps, records)) === null);
+          if (present.kind === "optional-value") carrier = present.present;
+        }
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
-        if (present?.kind !== "optional-value" || present.present !== rightType)
-          return callerDefect("a literal carrier demand must retain the actual optional peer's present carrier", origin);
+        if (carrier !== rightType)
+          return callerDefect("a literal carrier demand must retain the actual peer's native carrier", origin);
       }
       if (constraint.sourceView === "destination-literal") {
         let literal = node?.kind === "NumericLiteral" || node?.kind === "BigIntLiteral";

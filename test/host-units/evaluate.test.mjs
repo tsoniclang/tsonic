@@ -1020,6 +1020,38 @@ test("selected integer comparisons retain exact native values beyond double prec
   }
 });
 
+test("intrinsic bigint comparisons use exact operands and charge the larger magnitude on the published operation", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const high = 1n << 159n;
+  for (const [operator, left, right, expected] of [
+    ["===", high, high + 1n, false], ["==", high, high, true],
+    ["!==", -high, high, true], ["!=", 0n, 0n, false],
+    ["<", -high, -high + 1n, true], ["<=", 0n, high, true],
+    [">", high, high, false], [">=", -high, 0n, false],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal",
+      `export function compare(left: bigint, right: bigint): boolean { return left ${operator} right; }`, ["compare"]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const module = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
+    const { decision } = body.mir.blocks.flatMap(block => block.statements)
+      .find(row => row.kind === "assign" && row.value.kind === "binary").value.operation;
+    assert.deepEqual(decision.operation, { kind: "bigint-operator", operator });
+    const actual = published.value.index.types;
+    const operands = [left, right].map((value, index) => ({ kind: "bigint", type: decision.operands[index], value }));
+    const run = (maximumArithmeticWork, maximumIntermediateBits) => product.evaluate({
+      types: actual, typeOf: type => actual.terms[type], signatureOf: signature => actual.signatures[signature],
+      selectedNativeFacts: input.snapshot.nativeFacts, limits: { ...limits, maximumArithmeticWork, maximumIntermediateBits },
+    }, body.instance, body.mir, operands, "compile-time", { query: "constValue", key: [body.instance.body, "compile-time"] }).value;
+    const width = left === 0n && right === 0n ? 1 : 160;
+    assert.deepEqual(run(width, width).value, { kind: "value", value: { kind: "boolean", type: decision.result, value: expected } });
+    assert.equal(run(width - 1, width).diagnostics[0].arguments[0].value, "evaluation.maximumArithmeticWork");
+    assert.equal(run(width, width - 1).diagnostics[0].arguments[0].value, "evaluation.maximumIntermediateBits");
+  }
+});
+
 test("mixed native integer comparisons retain each range, source operator and exact operand order", () => {
   const signed = comparisonTypes.find(([name]) => name === "int64");
   const unsigned = comparisonTypes.find(([name]) => name === "uint64");

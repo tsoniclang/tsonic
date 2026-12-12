@@ -303,7 +303,7 @@ function inlineProductKind(deps: BodyRoundDeps, type: TyId, product: InlineProdu
 }
 
 function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProduct>, read: (type: TyId) => TypeTerm | null): ValueKind | "string" | "optional-string" {
-  if (term.kind === "pointer") return "primitive";
+  if (term.kind === "pointer" || term.kind === "intrinsic" && term.intrinsic === "bigint") return "primitive";
   if (term.kind === "declared" && term.facet === "instance" && deps.nativeNominalHoldingOf !== null) {
     const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
     if (holding.kind !== "complete") return null;

@@ -434,6 +434,8 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
   const fallback = frame.defaults?.get(variable.id) ?? null;
   const producers = own.filter(filed => filed.bound.kind === "producer").map(filed => filed.bound);
   const category = producers[0]?.value.category;
+  const checkedInitializer = category?.kind === "known" &&
+    (category.category === "boolean" || category.category === "string" || category.category === "bigint");
   let inferredTypeBound: Parameters<typeof rule.finalize>[0]["inferredTypeBound"] = null;
   if (fallback?.rule === "signature-producers") {
     const body = deps.hirBody(variable.occurrence.body);
@@ -444,8 +446,8 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
     if (type === null || type !== fallback.type)
       return callerDefect(PORT, "a no-value default must retain its actual checked void bound");
     inferredTypeBound = { kind: "available", value: type };
-  } else if (variable.kind === "signature" && (variable.signature.part.kind === "variable" || variable.signature.part.kind === "field"
-    && category?.kind === "known" && (category.category === "boolean" || category.category === "string"))) {
+  } else if (variable.kind === "signature" && (variable.signature.part.kind === "variable"
+    || variable.signature.part.kind === "field" && checkedInitializer)) {
     const { definition, part } = variable.signature;
     if (part.kind === "field" && !take(frame, 4 + definition.length)) return exhausted(frame);
     const declaration = deps.itemOf(definition);
@@ -457,8 +459,7 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
     const bound = declaration.tsonic.inferredTypeBound;
     inferredTypeBound = bound.kind === "unavailable" ? bound
       : { kind: "available", value: typeof bound.value === "number" ? bound.value : bound.value.type };
-  } else if (variable.kind === "signature" && variable.signature.part.kind === "parameter-initializer"
-    && category?.kind === "known" && (category.category === "boolean" || category.category === "string")) {
+  } else if (variable.kind === "signature" && variable.signature.part.kind === "parameter-initializer" && checkedInitializer) {
     const reference = variable.occurrence.body;
     if (!take(frame, 2 + reference.length)) return exhausted(frame);
     const initializer = deps.hirBody(reference);
