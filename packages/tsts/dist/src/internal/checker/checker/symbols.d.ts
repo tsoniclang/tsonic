@@ -3797,6 +3797,7 @@ export declare function Checker_lookupSymbolForPrivateIdentifierDeclaration(rece
 export declare function Checker_getPrivateIdentifierPropertyOfType(receiver: GoPtr<Checker>, leftType: GoPtr<Type>, lexicallyScopedIdentifier: GoPtr<Symbol>): GoPtr<Symbol>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkPrivateIdentifierPropertyAccess","kind":"method","status":"implemented","sigHash":"d909c8271107403f30d54f3678fd9ce848a3222424dd133e81bdc0594c0fd99a","bodyHash":"1507f723c6240a904a6f3b56c8e93b0d2ee306f096e59a29429faa1dfe46e5bb"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain the exact published private-name rejection on its actual access expression, keeping the original name token and related reports."}
  *
  * Go source:
  * func (c *Checker) checkPrivateIdentifierPropertyAccess(leftType *Type, right *ast.Node, lexicallyScopedIdentifier *ast.Symbol) bool {

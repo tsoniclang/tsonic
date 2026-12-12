@@ -309,6 +309,8 @@ export function lowerCheckedType(context: DeclarationLowering, root: Hir.TypeNod
 
 export function propertyName(context: DeclarationLowering, node: Hir.PropertyName<Syntax>, declaration: DefId): ConversionResult<Hir.PropertyName<Checked>> {
   if (node.kind === "Identifier") return { kind: "complete", value: declarationName(context, node, declaration) };
+  if (node.kind === "PrivateIdentifier") return { kind: "complete", value: { ...header(node), kind: node.kind, text: node.text,
+    tsonic: { core: context.core(node.id), role: "declaration-name", declaration: { kind: "definition", definition: declaration } } } };
   if (node.kind === "ComputedPropertyName") {
     const key = context.property(node);
     if (key.kind !== "complete") return key;

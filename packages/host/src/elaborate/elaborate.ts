@@ -2806,7 +2806,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return;
         }
         if (building) {
-          if (node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
+          if (node.name.tsonic.role !== "property-name")
             return callerDefect("a property access retains its actual checked name", node.origin);
           const result = memberPayload(node, position);
           if (result.kind === "refused") return result;
@@ -2816,7 +2816,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: node.questionDotToken === null ? null
               : { ...header(node.questionDotToken), kind: "QuestionDotToken", tsonic: null },
-            name: { ...header(node.name), kind: "Identifier", text: node.name.text,
+            name: { ...header(node.name), kind: node.name.kind, text: node.name.text,
               tsonic: { role: "property-name", key: member.key } }, tsonic: result.value };
         } else {
           if (!declarationReceiver(members[position]?.member.location)) visit(node.expression);

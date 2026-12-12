@@ -357,6 +357,8 @@ export function callableTypeHeader<State>(deps: ElaborateDeps<State>, node: Call
 
 export function propertyName(node: Hir.PropertyName<Checked>): Hir.PropertyName<TypedPhase> {
   if (node.kind === "Identifier") return declarationName(node, null);
+  if (node.kind === "PrivateIdentifier" && node.tsonic.role === "declaration-name")
+    return { ...node, tsonic: { role: "declaration-name", declaration: node.tsonic.declaration, storage: null } };
   if ((node.kind === "StringLiteral" || node.kind === "NumericLiteral") && node.tsonic.role === "declaration-name")
     return { ...node, tsonic: { role: "declaration-name", declaration: node.tsonic.declaration } };
   if (node.kind === "ComputedPropertyName") return { ...node,

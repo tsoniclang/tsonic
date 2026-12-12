@@ -125,7 +125,8 @@ export type LiteralTypeValue =
 export type MemberKey =
   | { readonly kind: "text"; readonly value: string }
   | { readonly kind: "number"; readonly value: ExactRational }
-  | { readonly kind: "symbol"; readonly declaration: DefId };
+  | { readonly kind: "symbol"; readonly declaration: DefId }
+  | { readonly kind: "private"; readonly owner: DefId; readonly name: string };
 
 export type IntrinsicMemberOrigin = "global-this" | "undefined";
 

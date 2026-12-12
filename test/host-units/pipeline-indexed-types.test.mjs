@@ -1327,6 +1327,9 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
     export type CombinedIndexKeys = keyof CombinedIndex;
     export type NumericShape = { 1: boolean; "1.5": boolean; 0x20: string; 9007199254740993: boolean };
     export type NumericKeys = keyof NumericShape;
+    class Lexical { #value: string = "private"; "#value": boolean = true; }
+    export type LexicalInstance = Lexical;
+    export type LexicalKeys = keyof Lexical;
     export type Uncertain = unknown;
   `);
   const captured = captureSourceBarrier(input);
@@ -1343,7 +1346,8 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
   const typeOf = name => aliases.get(name).type.tsonic.type.value;
   const { instantiation } = input.limits;
   const openDatabase = maximumUnionMembers => bindSourceSemantics(createSourceSemanticDatabase, {
-    declarations: { modules, types, typeWork, typeExpansion: { ...instantiation.typeExpansion, maximumUnionMembers } }, instantiation,
+    declarations: { modules, types, typeWork, classDescriptionOf: captured.value.classDescriptionOf,
+      typeExpansion: { ...instantiation.typeExpansion, maximumUnionMembers } }, instantiation,
   }, {
     groups: [], sources: checkedSourceViews(modules), bindingScopeOf: definition => descriptions.get(definition).generics,
   }, input.limits.query);
@@ -1372,6 +1376,12 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
       assert.equal(run(state, bound(typeOf(name))).value === result.value, true);
     }
     assert.deepEqual(receivers, ["Shape", "Mixed", "Empty"].map(typeOf));
+
+    const lexical = run(openDatabase(1), bound(typeOf("LexicalInstance")));
+    assert.equal(lexical.kind, "completed");
+    assert.equal(lexical.value.type, typeOf("LexicalKeys"));
+    assert.deepEqual(fixture.types.readType(types, lexical.value.type).value, { kind: "string", value: "#value" });
+    assert.equal(run(openDatabase(0), bound(typeOf("LexicalInstance"))).kind, "refused");
 
     const before = fixture.types.viewTypes(types).terms.length;
     const refused = run(openDatabase(1), bound(typeOf("Budget")));

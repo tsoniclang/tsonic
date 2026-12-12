@@ -7260,6 +7260,7 @@ export function Checker_getPrivateIdentifierPropertyOfType(receiver, leftType, l
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkPrivateIdentifierPropertyAccess","kind":"method","status":"implemented","sigHash":"d909c8271107403f30d54f3678fd9ce848a3222424dd133e81bdc0594c0fd99a","bodyHash":"1507f723c6240a904a6f3b56c8e93b0d2ee306f096e59a29429faa1dfe46e5bb"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain the exact published private-name rejection on its actual access expression, keeping the original name token and related reports."}
  *
  * Go source:
  * func (c *Checker) checkPrivateIdentifierPropertyAccess(leftType *Type, right *ast.Node, lexicallyScopedIdentifier *ast.Symbol) bool {
@@ -7311,19 +7312,24 @@ export function Checker_checkPrivateIdentifierPropertyAccess(receiver, leftType,
     }
     const diagName = DeclarationNameToString(right);
     if (propertyOnType !== undefined) {
+        const access = right?.Parent;
+        const occurrence = IsPropertyAccessExpression(access) && Node_Name(access) === right ? access : undefined;
         const typeValueDecl = propertyOnType.ValueDeclaration;
         const typeClass = GetContainingClass(typeValueDecl);
         if (lexicallyScopedIdentifier !== undefined && lexicallyScopedIdentifier.ValueDeclaration !== undefined) {
             const lexicalValueDecl = lexicallyScopedIdentifier.ValueDeclaration;
             const lexicalClass = GetContainingClass(lexicalValueDecl);
             if (FindAncestor(lexicalClass, (node_) => typeClass === node_) !== undefined) {
-                const diagnostic = Checker_error(receiver, right, The_property_0_cannot_be_accessed_on_type_1_within_this_class_because_it_is_shadowed_by_another_private_identifier_with_the_same_spelling, diagName, Checker_TypeToString(receiver, leftType));
+                const diagnostic = NewDiagnosticForNode(right, The_property_0_cannot_be_accessed_on_type_1_within_this_class_because_it_is_shadowed_by_another_private_identifier_with_the_same_spelling, diagName, Checker_TypeToString(receiver, leftType));
+                const published = Checker_addDiagnostic(receiver, diagnostic);
                 Diagnostic_AddRelatedInfo(diagnostic, createDiagnosticForNode(lexicalValueDecl, The_shadowing_declaration_of_0_is_defined_here, diagName));
                 Diagnostic_AddRelatedInfo(diagnostic, createDiagnosticForNode(typeValueDecl, The_declaration_of_0_that_you_probably_intended_to_use_is_defined_here, diagName));
+                retainOccurrenceFailure(receiver, occurrence, published);
                 return true;
             }
         }
-        Checker_error(receiver, right, Property_0_is_not_accessible_outside_class_1_because_it_has_a_private_identifier, diagName, Checker_symbolToString(receiver, Node_Symbol(typeClass)));
+        const diagnostic = NewDiagnosticForNode(right, Property_0_is_not_accessible_outside_class_1_because_it_has_a_private_identifier, diagName, Checker_symbolToString(receiver, Node_Symbol(typeClass)));
+        retainOccurrenceFailure(receiver, occurrence, Checker_addDiagnostic(receiver, diagnostic));
         return true;
     }
     return false;

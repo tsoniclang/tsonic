@@ -116,6 +116,7 @@ const memberKey: Equal<MemberKey> = (account, left, right) => {
     case "text": return right.kind === "text" && fields(account, left, right, "value");
     case "number": return right.kind === "number" && field(account, left, right, "value", rational);
     case "symbol": return right.kind === "symbol" && fields(account, left, right, "declaration");
+    case "private": return right.kind === "private" && fields(account, left, right, "owner", "name");
   }
 };
 const memberOriginValue: Equal<MemberOrigin> = (account, left, right) => {

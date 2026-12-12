@@ -1,8 +1,15 @@
 import type { DataflowAccount, DataflowResult } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BodyId, NodeId } from "../../ids/contract.js";
+import type { MirCallee } from "../../ir-mir/contract.js";
 import { bodyOccurrenceSlots, readChapterSyntaxSlot, tirBodySyntaxOf } from "../../ir-tir/index.js";
 import type { TirApplication, TirBody, TirIndirectCallee, TirSyntaxOccurrence, TirTypedSyntax } from "../../ir-tir/contract.js";
+
+export function selectedCallDecision(callee: MirCallee) {
+  return callee.kind === "direct" ? callee.resolution.decision
+    : callee.kind === "virtual" ? callee.slot.decision
+    : callee.kind === "indirect" ? callee.resolution.decision : null;
+}
 
 export function selectedSourceApplication(syntax: TirSyntaxOccurrence | undefined): TirApplication | null {
   const phase = syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression" ? syntax.tsonic : null;

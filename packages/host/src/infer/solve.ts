@@ -444,12 +444,16 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
     if (type === null || type !== fallback.type)
       return callerDefect(PORT, "a no-value default must retain its actual checked void bound");
     inferredTypeBound = { kind: "available", value: type };
-  } else if (variable.kind === "signature" && variable.signature.part.kind === "variable") {
-    const declaration = deps.itemOf(variable.signature.definition);
-    if (declaration.kind !== "VariableDeclaration" || !("initializer" in declaration.tsonic) || declaration.type !== null
+  } else if (variable.kind === "signature" && (variable.signature.part.kind === "variable" || variable.signature.part.kind === "field"
+    && category?.kind === "known" && (category.category === "boolean" || category.category === "string"))) {
+    const { definition, part } = variable.signature;
+    if (part.kind === "field" && !take(frame, 4 + definition.length)) return exhausted(frame);
+    const declaration = deps.itemOf(definition);
+    const expected = part.kind === "field" ? "PropertyDeclaration" : "VariableDeclaration";
+    if (declaration.kind !== expected || !("inferredTypeBound" in declaration.tsonic) || declaration.type !== null
       || declaration.initializer?.id !== variable.occurrence.node || declaration.tsonic.initializer !== variable.occurrence.body
       || declaration.tsonic.inferredTypeBound === null)
-      return callerDefect(PORT, "an inferred variable requires the bound at its actual checked initializer");
+      return callerDefect(PORT, "an inferred variable or field requires the bound at its actual checked initializer");
     const bound = declaration.tsonic.inferredTypeBound;
     inferredTypeBound = bound.kind === "unavailable" ? bound
       : { kind: "available", value: typeof bound.value === "number" ? bound.value : bound.value.type };

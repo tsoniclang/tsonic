@@ -14,7 +14,7 @@ import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { admitTupleProjection, bodyFrontier } from "./places.js";
 import type { StorageSlot } from "./places.js";
-import { selectedOperandPresence, selectedSourceApplication } from "./source.js";
+import { selectedCallDecision, selectedOperandPresence, selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
 import { hasStaticProductSlots, projectOrigins, staticValueKind, valueKind } from "./values.js";
@@ -1432,7 +1432,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       return null;
     }
     if (role === "receiver") return null;
-    const mapping = operation.callee.kind === "direct" ? operation.callee.resolution.decision.parameters[index] : undefined;
+    const mapping = selectedCallDecision(operation.callee)?.parameters[index];
     if (mapping?.kind !== "reference-argument" && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")
       return bodyFrontier("An applied field requires its actual selected by-value argument.");
     return mapping.kind === "reference-argument" ? mapping.view : null;

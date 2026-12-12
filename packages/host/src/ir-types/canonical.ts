@@ -21,6 +21,7 @@ export const admitMemberKeyEncoding: AdmitMemberKeyEncoding = (key, admit) => {
   switch (key.kind) {
     case "text": return admit(key.value.length);
     case "symbol": return admit(key.declaration.length);
+    case "private": return admit(key.owner.length + key.name.length);
     case "number": {
       const pay = (work: number) => admit(work) ? null : key;
       return admitIntegerKey(key.value.numerator, pay) === null && admitIntegerKey(key.value.denominator, pay) === null;

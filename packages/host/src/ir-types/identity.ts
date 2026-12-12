@@ -60,6 +60,7 @@ function memberKey(value: MemberKey): IdentityRecord {
     case "text": return record(value.kind, value, ["value", value.value]);
     case "number": return record(value.kind, value, ["value", rational(value.value)]);
     case "symbol": return record(value.kind, value, ["declaration", reference("def", value.declaration)]);
+    case "private": return record(value.kind, value, ["owner", reference("def", value.owner)], ["name", value.name]);
   }
 }
 

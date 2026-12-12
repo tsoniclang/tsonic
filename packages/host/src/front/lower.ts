@@ -28,7 +28,6 @@ import { convertRawType, createTypeConversion, signatureOf } from "./type-conver
 import type { ConversionResult, ConversionStop } from "./type-conversion.js";
 import { memberDescriptionRecipe } from "./member-description.js";
 import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
-import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import { numericTypeSpelling, writtenCompoundAssignmentKinds } from "./syntax-support.js";
 import { bodylessCallableHeader, declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedIndexSignature, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
@@ -68,7 +67,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword", "SuperKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
-  "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
+  "ClassDeclaration", "PropertyDeclaration", "PrivateIdentifier", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
   "StaticKeyword", "PublicKeyword", "ProtectedKeyword", "PrivateKeyword", "AbstractKeyword", "OverrideKeyword",
   "ModuleDeclaration", "ModuleBlock",
   "TypeAliasDeclaration", "TypeLiteral", "TypeParameter", "PropertySignature",
@@ -669,7 +668,7 @@ function targetOf(lowering: Lowering, declaration: NodeId): { readonly kind: "lo
  * A use resolves to the target of the declaration it names. A use of an outer body's local is a capture: it resolves
  * to the owner's local, and every body between the use and the owner records it once, in order of first use.
  */
-function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"): LiteralResult<Hir.HirResolution> {
+function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"): ConversionResult<Hir.HirResolution> {
   const reference = lowering.references.get(use);
   const raw = reference?.target;
   if (raw === undefined) return { kind: "complete", value: { kind: "unavailable", reason: "incomplete-association", causes: [] } };
@@ -1123,7 +1122,12 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
   readonly extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null;
   readonly staticFamilyQualifier: Hir.CheckedStaticFamilyQualifier | null;
 }): Hir.PropertyAccessExpression<Checked> {
-  if (node.name.kind !== "Identifier") return throwInvariant(invariant("A checked property retains its actual identifier."));
+  const name = node.name;
+  const text = name.text;
+  if (selected.key.kind === "available" && (name.kind === "PrivateIdentifier"
+    ? selected.key.value.kind !== "private" || selected.key.value.name !== text
+    : selected.key.value.kind === "private"))
+    return throwInvariant(invariant("A private selection retains its actual authored name."));
   const core = selected.extent?.core ?? coreOf(lowering, node.id);
   const tsonic: Hir.CheckedMember = selected.extent ?? (access === "read"
     ? { core, origins: selected.origins, accessor: selected.accessor, staticFamilyQualifier: selected.staticFamilyQualifier, role: "value", value }
@@ -1131,8 +1135,8 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
       role: "assignment-target", views: value.views, access, place: selected.place });
   return { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
     questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken),
-    name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
-      tsonic: { core: coreOf(lowering, node.name.id), role: "property-name", key: selected.key, origins: selected.origins } },
+    name: { ...headerOf(name), kind: name.kind, text,
+      tsonic: { core: coreOf(lowering, name.id), role: "property-name", key: selected.key, origins: selected.origins } },
     tsonic };
 }
 
@@ -1811,8 +1815,6 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         argumentExpression: expression(lowering, node.argumentExpression), tsonic: selected.value } };
     }
     case "PropertyAccessExpression": {
-      if (node.name.kind !== "Identifier")
-        throw new TypeError("front: checked private property access is not implemented");
       if (context === "declaration-name" && lowering.memberUses.has(node.id))
         return throwInvariant(invariant("A nonexecuting declaration name cannot retain a captured runtime member use."));
       const access = lowering.assignmentTargets.get(node.id) ?? "read";
@@ -1821,7 +1823,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         const receiver = expression(lowering, node.expression);
         const captured = value.value.views.read;
         const type = captured.kind === "available" ? readType(lowering.deps.types, captured.value) : null;
-        if (access !== "read" || node.questionDotToken !== null || receiver.kind !== "Identifier"
+        if (access !== "read" || node.name.kind !== "Identifier" || node.questionDotToken !== null || receiver.kind !== "Identifier"
           || enumUse.receiver.module !== lowering.raw.module || enumUse.receiver.node !== receiver.id
           || receiver.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== receiver.tsonic.nominal)
           return throwInvariant(invariant("An enum read must retain its actual checked qualifier and native owner."));
@@ -2324,12 +2326,15 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
         storage = selected.value;
       }
       const initializer = member.initializer === null ? null : expression(lowering, member.initializer);
+      const bound = annotation !== null || initializer === null ? null
+        : typeFactOf(lowering, lowering.views.get(member.id)?.read ?? { kind: "unavailable", reason: "missing-original-component", causes: [] });
+      if (bound !== null && bound.kind !== "complete") return bound;
       const body = initializer === null ? null : completeBody(identity, initializer);
       members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), name: name.value,
         postfixToken: member.postfixToken === null ? null : token(member.postfixToken),
         type: annotation?.value.node ?? null, initializer,
         tsonic: { ...facts, declaration: { kind: "definition", definition: identity },
-          declaredType: storage, inferredTypeBound: null, initializer: body } });
+          declaredType: storage, inferredTypeBound: bound?.value ?? null, initializer: body } });
     } else if (member.kind === "ClassStaticBlockDeclaration") {
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);

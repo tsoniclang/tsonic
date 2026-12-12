@@ -1682,6 +1682,13 @@ export const checkedBindingKeyOf: CheckedBindingKeyOf = element => {
 export const checkedFieldKeyOf: CheckedFieldKeyOf = (field, admit) => {
   if (!admit(1, 0)) return null;
   const name = field.name;
+  if (name.kind === "PrivateIdentifier") {
+    if (!admit(2, 0)) return null;
+    const owner = field.tsonic.parent;
+    if (owner === null) return null;
+    const text = name.text;
+    return admit(owner.length + text.length, 1) ? { kind: "private", owner, name: text } : null;
+  }
   if (isStaticTextPropertyName(name)) {
     if (!admit(1, 1)) return null;
     const text = name.text;
@@ -1733,7 +1740,7 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, e
 };
 
 export const checkedMemberKeyOf: CheckedMemberKeyOf = access => access.kind === "ElementAccessExpression" ? "key" in access.tsonic ? access.tsonic.key : null
-  : access.name.kind === "Identifier" && access.name.tsonic.role === "property-name" && access.name.tsonic.key.kind === "available"
+  : access.name.tsonic.role === "property-name" && access.name.tsonic.key.kind === "available"
     ? access.name.tsonic.key.value : null;
 
 export const checkedMemberStorageOf: CheckedMemberStorageOf = access => {

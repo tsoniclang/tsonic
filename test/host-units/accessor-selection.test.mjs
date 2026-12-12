@@ -94,6 +94,18 @@ test("reading a property with a failed annotation returns its original declarati
   }
 });
 
+test("a rejected private name keeps its original checker cause at the actual access", () => {
+  for (const [code, source] of [
+    ["TS18013", 'class Base { #value = "base"; } export function run(input: Base): string { return input.#value; }'],
+    ["TS18013", 'class Base { #value = "base"; } class Derived extends Base { #value = "derived"; read(input: Base): string { return input.#value; } } export function run(input: Derived, base: Base): string { return input.read(base); }'],
+  ]) {
+    const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source, ["run"]));
+    assert.equal(result.kind, "refused", code);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start, row.site.origin.length]),
+      [[code, source.lastIndexOf("#value"), "#value".length]], code);
+  }
+});
+
 test("inherited interface property arms bind the declaring parameters and the actual receiver Self", () => {
   const raw = analysisInput(fixture, "sdk-minimal", `
     interface Original<T> { value:T; }

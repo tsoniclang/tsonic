@@ -72,11 +72,22 @@ function declarations(deps: LowerDeps, references: readonly RawNodeRef[]): HirEx
   return { kind: "declarations", definitions };
 }
 
-export function lowerMemberKey(context: MemberKeyLowering, key: RawMemberKey): LiteralResult<MemberKey> {
+export function lowerMemberKey(context: MemberKeyLowering, key: RawMemberKey): LiteralResult<MemberKey> | TypePublicationStop {
   if (key.kind === "text") return { kind: "complete", value: key };
   if (key.kind === "symbol")
     return { kind: "complete", value: { kind: "symbol", declaration: context.deps.definitionOf(key.declaration) } };
-  if (key.kind === "private") throw new TypeError("front: private member key lowering requires checked class support");
+  if (key.kind === "private") {
+    const prior = admitTypePublicationStep(context.deps.typeWork, 1);
+    if (prior !== null) return prior;
+    const reference = key.owner;
+    const name = key.name;
+    const paid = admitTypePublicationStep(context.deps.typeWork, 2 + reference.module.length + name.length, 1);
+    if (paid !== null) return paid;
+    const owner = sourceOccurrence(context.deps, reference);
+    if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression")
+      return fail("A private member key requires its actual declaring class.");
+    return { kind: "complete", value: { kind: "private", owner: context.deps.definitionOf(reference), name } };
+  }
   if (key.origin === undefined || key.origin.derived.length !== 0 || key.origin.length <= 0)
     return fail("A numeric member key requires its actual authored source name.");
   return captureCheckerNumber(context.deps.literalCapture, key.value, key.origin, context.raw.module, context, context.query);
@@ -106,7 +117,7 @@ export function lowerMemberOrigin(deps: LowerDeps, origin: RawMemberOrigin,
   return { kind: "mapped", owner: source.occurrence, key: slot.key };
 }
 
-export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindingTarget): LiteralResult<HirBindingTarget> {
+export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindingTarget): LiteralResult<HirBindingTarget> | TypePublicationStop {
   const { deps } = context;
   switch (target.kind) {
     case "declarations": return { kind: "complete", value: declarations(deps, target.declarations) };
@@ -128,7 +139,7 @@ export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindin
   }
 }
 
-export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBindingTarget>): LiteralResult<CapturedFact<HirBindingTarget>> {
+export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBindingTarget>): LiteralResult<CapturedFact<HirBindingTarget>> | TypePublicationStop {
   if (raw.kind === "unavailable" && raw.reason === "checker-error") {
     let diagnostics: [CheckerDiagnosticRef, ...CheckerDiagnosticRef[]] | null = null;
     for (const cause of raw.causes) {

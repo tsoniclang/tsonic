@@ -66,7 +66,7 @@ export function publicationWork(selected: PublicationRecord): number | undefined
         case "shape": case "declared": return 5;
       }
       return undefined;
-    case "member-key": return 2;
+    case "member-key": return selected.value.kind === "private" ? 3 : 2;
     case "origin": return selected.value.kind === "mapped" || selected.value.kind === "spread" ? 3 : 2;
     case "source": case "node": case "item-node": case "local": case "construction":
     case "component": case "extent": case "composition": return 2;
@@ -196,7 +196,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
       switch (value.kind) {
         case "text": return { children: [] };
         case "number": return { children: [{ kind: "rational", field: "value", value: value.value }] };
-        case "symbol": return { children: [] };
+        case "symbol": case "private": return { children: [] };
       }
       return undefined;
     }

@@ -19,7 +19,7 @@ import type { StaticCalleeCells } from "./static-calls.js";
 import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
 import type { CreatedCompletion, CreatedCompletionSource, CreatedReturn, ReadImmutableCompletion, ReceiveHandles, ReceivedHandle, ReceivedHandles } from "./created-results.js";
 import { admitCreatedCompletion, calleeValueRole, receivedSubject } from "./created-results.js";
-import { selectedSourceApplication } from "./source.js";
+import { selectedCallDecision, selectedSourceApplication } from "./source.js";
 import { callbackOutcomes } from "./open-calls.js";
 import type { CallbackOutcomes } from "./open-calls.js";
 
@@ -356,9 +356,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         return frontier(operation, "A field initializer retains its actual zero-argument entry and projected destination.");
     } else if (target?.kind === "declared") construction = target;
   }
-  const ordinary = callee.kind === "direct" ? callee.resolution.decision
-    : callee.kind === "virtual" ? callee.slot.decision
-    : callee.kind === "indirect" ? callee.resolution?.decision ?? null : null;
+  const ordinary = selectedCallDecision(callee);
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;

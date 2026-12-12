@@ -165,6 +165,7 @@ function memberKeyData(key: MemberKey): KeyData {
     case "text": return [key.kind, key.value];
     case "number": return [key.kind, key.value.numerator, key.value.denominator, key.value.negativeZero];
     case "symbol": return [key.kind, key.declaration];
+    case "private": return [key.kind, key.owner, key.name];
   }
 }
 

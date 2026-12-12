@@ -9427,7 +9427,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (name !== undefined && ast.kindName(name) === "KindIdentifier") patternName = name;
       }
     }
-    if (kind === "KindVariableDeclaration" || kind === "KindEnumMember" || patternName !== undefined) {
+    const field = kind === "KindPropertyDeclaration" ? ast.as.AsPropertyDeclaration(node) : undefined;
+    const inferredField = field !== undefined && field.Type === undefined && field.Initializer !== undefined;
+    if (kind === "KindVariableDeclaration" || kind === "KindEnumMember" || patternName !== undefined || inferredField) {
       const position = component(scope, reference, null);
       if (position === null || !admit(scope, "facts")) break;
       const original = sourceType(scope, { kind: "expression", node });
