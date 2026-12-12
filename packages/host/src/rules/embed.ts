@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, 
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -94,7 +94,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalReturn: QualifiedOptionalReturn | null):
-  "identity" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "native-sum-view" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -152,6 +152,15 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     const beforeSource = admitTypePublicationStep(work.typeWork);
     if (beforeSource !== null) return beforeSource;
     integerSource = readType(deps.types, source.value);
+  }
+  if (integerSource.kind === "union" && (target.kind === "union" || optionalTarget)) {
+    let stop: TypePublicationStop | null = null;
+    const admit = (steps: number, entries: number) => (stop ??= admitTypePublicationStep(work.typeWork, steps, entries)) === null;
+    if (optionalTarget && !admit(1, 0)) return stop;
+    const destination = optionalTarget ? readType(deps.types, target.value) : target;
+    const relation = nativeSumAbiFlow(viewTypes(deps.types), integerSource, destination, admit);
+    if (stop !== null) return stop;
+    if (relation === "identity") return "native-sum-view";
   }
   if (integerSource.kind === "primitive" && isNativeIntegerPrimitive(integerSource.primitive)) {
     if (optionalTarget) {

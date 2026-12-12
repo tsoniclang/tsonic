@@ -132,6 +132,32 @@ test("native callable transfer compares its actual ordered ABI without merging s
   observe(parameters, 1, "second");
   const selected = { ...target, parameters };
   const table = { terms, signatures: [source, selected] };
+  const choice = (...members) => ({ kind: "union", members });
+  const from = choice(2, 1);
+  const to = choice(1, 3);
+  for (const candidate of [choice(3, 1), to])
+    assert.equal(product.nativeSumAbiFlow(table, from, candidate, () => true), "identity");
+  for (const candidate of [choice(3, 3), choice(2, 3, 1), choice(3, 0), choice(1, 0, 3), choice(1, 4)])
+    assert.equal(product.nativeSumAbiFlow(table, from, candidate, () => true), "unavailable");
+  for (const [work, entries] of [[25, 3], ...Array.from({ length: 25 }, (_, cap) => [cap, 3]), [25, 0], [25, 1], [25, 2]]) {
+    events.length = 0;
+    const account = createAccount({ maximumWork: work, maximumResultEntries: entries });
+    const compare = () => product.nativeSumAbiFlow(table, from, to,
+      (steps, retained) => (chargeWork(account, steps) ?? chargeResultEntries(account, retained)) === null);
+    const exact = work === 25 && entries === 3;
+    assert.equal(compare(), exact ? "identity" : "resource-stop");
+    const admitted = entries === 0 ? 0 : entries === 1 ? 17 : work;
+    const expected = ["carrier", "carrier", "first", "second", "carrier"];
+    assert.deepEqual(events, expected.slice(0, [7, 9, 15, 17, 24].filter(amount => amount <= admitted).length));
+    if (!exact) {
+      const stop = accountFailure(account);
+      assert.equal(stop.dimension, entries < 3 ? "result-entries" : "work");
+      events.length = 0;
+      assert.equal(compare(), "resource-stop");
+      assert.equal(accountFailure(account), stop);
+      assert.deepEqual(events, []);
+    }
+  }
   for (let cap = 0; cap <= 10; cap += 1) {
     events.length = 0;
     const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
@@ -281,6 +307,14 @@ test("native sums retain the qualified payload, reject ambiguous and unavailable
   assert.deepEqual(select(5, 2), { kind: "unavailable" });
   assert.deepEqual(select(4, 1), { kind: "selected", injection: { from: 3, to: 4, alternative: 1, fit: "literal-fit" } });
   assert.deepEqual(select(5), { kind: "selected", injection: { from: 3, to: 5, alternative: 0, fit: "literal-fit" } });
+  const large = 9007199254740993n;
+  const whole = { kind: "intrinsic", intrinsic: "bigint" };
+  const literal = { kind: "literal", base: 1, value: { kind: "bigint", value: large } };
+  for (const members of [[0, 1], [1, 0]]) {
+    const sums = { signatures: [], terms: [{ kind: "primitive", primitive: "float64" }, whole, literal, { kind: "union", members }] };
+    assert.deepEqual(product.nativeSumPayloadOf(sums, { source: 2, storage: 3, advertised: null }, facts, () => true),
+      { kind: "selected", injection: { from: 2, to: 3, alternative: 1, fit: "literal-fit" } });
+  }
   assert.equal(product.nativeSumCarrierOf(table.terms[4], type => table.terms[type], () => true), "primitive-sum");
   assert.equal(product.nativeSumCarrierOf(table.terms[5], type => table.terms[type], () => true), "reference-sum");
   assert.equal(product.nativeSumCarrierOf({ kind: "union", members: [0, 8] }, type => table.terms[type], () => true), "unavailable");
@@ -866,6 +900,20 @@ test("native presence comparison borrows only the actual optional payload", asyn
   const reference = insertFixtureType(product, arena, { kind: "shape", members: [], calls: [], constructs: [], indexes: [] });
   const nullable = { kind: "optional", value: reference };
   const typeOf = type => readType(arena, type);
+  const choice = { kind: "union", members: [reference, payload] };
+  const storage = { kind: "optional", value: 2 };
+  for (const [left, right] of [[absence, storage], [storage, absence]]) {
+    for (let work = 0; work <= 4; ++work) {
+      let remaining = work;
+      const reads = [];
+      const result = compare(left, right, type => {
+        reads.push(type);
+        return type === storage.value ? choice : typeOf(type);
+      }, null, units => (remaining -= units) >= 0);
+      assert.equal(result, work === 4 ? "native-absence" : "resource-stop");
+      assert.deepEqual(reads, [storage.value, reference, payload].slice(0, 1 + Math.floor(work / 2)));
+    }
+  }
   for (const [left, right] of [[absence, nullable], [nullable, absence]]) {
     assert.equal(nativeAbsenceComparisonOf(left, right, typeOf, null), "unavailable");
     assert.equal(nativeAbsenceComparisonOf(left, right, typeOf, payload), "unavailable");
@@ -3589,7 +3637,7 @@ test("lexical support distinguishes nested signature binders, free outer referen
   assert.equal(stop === accountFailure(account), true);
 });
 
-test("a selected signature projection borrows only ready rows and leaves nested generic binders lexical", () => {
+test("a selected signature binds only the outer application and leaves nested generic binders lexical", () => {
   const outer = parameterDeclaration(owner, 0);
   const inner = parameterDeclaration(other, 0);
   const storage = createTypeInterner();
@@ -3606,12 +3654,18 @@ test("a selected signature projection borrows only ready rows and leaves nested 
     result: callable,
   }));
   const bindings = { ...emptyBindings(), methodBindings: [{ kind: "bound", parameter: outer, type: truth }, { kind: "bound", parameter: inner, type: truth }] };
-  const project = (account = fixtureTypeAdmission()) => product.projectSelectedSignature(storage, original, bindings, limits(), account);
   const length = viewTypes(storage).signatures.length;
-  assert.deepEqual(project(), { kind: "complete", value: null });
-  assert.equal(viewTypes(storage).signatures.length, length);
   assert.deepEqual(projectBindingValues(storage, { types: [], signatures: [original], bindings: [] }, bindings, limits(), fixtureTypeAdmission()),
     { kind: "complete", value: { types: [], signatures: [original], bindings: [] } });
+  const select = account => substituteSignature(storage, [original], bindings, limits(), "selected", account);
+  for (const [maximumWork, maximumResultEntries] of [[0, 1000], [1000, 0]]) {
+    const account = createAccount({ maximumWork, maximumResultEntries });
+    const borrow = { work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) };
+    const refusal = select(borrow);
+    assert.strictEqual(refusal, accountFailure(account));
+    assert.strictEqual(select(borrow), refusal);
+  }
+  assert.equal(viewTypes(storage).signatures.length, length);
   const selected = substituteSignature(storage, [original], bindings, limits(), "selected", fixtureTypeWork(product));
   assert.equal(selected.kind, "complete");
   const [image] = selected.value;
@@ -3620,16 +3674,9 @@ test("a selected signature projection borrows only ready rows and leaves nested 
   assert.equal(placed.parameters[0].type, truth);
   assert.deepEqual(placed.typeParameters, []);
   assert.equal(placed.result, callable);
-  assert.deepEqual(project(), { kind: "complete", value: image });
+  assert.deepEqual(select(fixtureTypeAdmission()), { kind: "complete", value: [image] });
   assert.strictEqual(readSignature(storage, image), placed);
   assert.equal(viewTypes(storage).signatures.length, length + 1);
-  for (const [maximumWork, maximumResultEntries] of [[0, 1000], [1000, 0]]) {
-    const account = createAccount({ maximumWork, maximumResultEntries });
-    const borrow = { work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) };
-    const refusal = project(borrow);
-    assert.strictEqual(refusal, accountFailure(account));
-    assert.strictEqual(project(borrow), refusal);
-  }
 });
 
 test("executionKey and declaredExecutionKey: the provided count is part of the key and is data only, never checked here", () => {

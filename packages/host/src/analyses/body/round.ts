@@ -22,13 +22,13 @@ import type { CreatedCompletion, CreatedReturn, ImmutableCompletion, ReadImmutab
 import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, completionImage, completionOriginAt, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumentInput, callCaptureBindings, callCellBinding, callReceiverOrigins,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isOpenCall, scalarArgument, selectedReceiverOrigins } from "./calls.js";
-import { orderedRows, selectedOperandPresence, selectedSourceApplication, sourceOccurrences } from "./source.js";
+import { selectedCallDecision, orderedRows, selectedOperandPresence, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { callbackCompletionImage, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
+import { arrayAlternative, caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { CompletedFields, IncomingFieldExits, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -358,7 +358,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
       }
     }
-    if (kind === "array-reference" && local.role.kind === "parameter" && local.mode === "by-value") {
+    let arrayFormal = kind === "array-reference";
+    if ((kind === "reference-sum" || kind === "reference-optional") && projections?.needsReferenceEffects === true && local.role.kind === "parameter" && local.mode === "by-value") {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      arrayFormal = arrayAlternative(deps, deps.typeOf(local.storage)) !== null;
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+    }
+    if (arrayFormal && local.role.kind === "parameter" && local.mode === "by-value") {
       const retained = chargeResultEntries(account, referenceFormals === null ? 2 : 1);
       if (retained !== null) return retained;
       referenceFormals ??= new Map();
@@ -1010,7 +1018,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             noElements = start.range === null;
           }
         }
-        if (!noElements) return bodyFrontier("A native array with reference elements requires its actual element retention relation.");
+        if (!noElements && element.kind !== "string") return bodyFrontier("A native array with reference elements requires its actual element retention relation.");
       }
       const origins = allocationAt(start.tir);
       if (typeof origins !== "number") return origins;
@@ -2018,7 +2026,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (typeof target !== "number") return target;
         const context: ValueContext = { id: output.context, receiver: selected.kind === "property-call" ? target : null, arguments: argumentOrigins, captures: [] };
         contexts[context.id] = context;
-        const exchange = selected.kind === "property-call" ? null : transport.recordExchange({ output, subject: target, signature: selected.signature.id,
+        const exchange = selected.kind === "property-call" ? null : transport.recordExchange({ kind: "direct", output, subject: target, signature: selected.signature.id,
           provided: selected.provided, at: { kind: "body", execution, point, edge: null }, context, firstLocalBound }, arena,
         callback => {
           const before = recordInitializationPoint(deps, initializationPoints, initializationState,
@@ -2317,7 +2325,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           }
           if (projectionEffects === null) {
             const slot = "slot" in parameter.source ? parameter.source.slot : null;
-            if (!(slot?.kind === "receiver" && referenceReceiver) && !(slot?.kind === "parameter" && arrays !== null))
+            const mapping = slot?.kind === "parameter" ? selectedCallDecision(terminator.callee)?.parameters[slot.index] : undefined;
+            if (!(slot?.kind === "receiver" && referenceReceiver) && !(slot?.kind === "parameter" && (arrays !== null || mapping?.kind === "sum-argument")))
               return bodyFrontier("An applied field access has no verified caller reference producer.");
             const setup = chargeResultEntries(account, 3);
             if (setup !== null) return setup;

@@ -65,6 +65,18 @@ export function temporary(lowering: Lowering, storage: TyId, site: MirSite, befo
 /** A temporary as an operand. It is written by one record and by nothing else, so it is read in place and never saved. */
 export const held = (place: PlaceId, storage: TyId, site: MirSite): Evaluated => ({ kind: "plain", operand: { kind: "place", place }, pendingRead: false, storage, site });
 
+export function projectSumMember(lowering: Lowering, operand: MirOperand, from: TyId, to: TyId, site: MirSite): boolean {
+  const place = temporary(lowering, to, site);
+  if (place === null || !emitStatement(lowering.state, { ...site, kind: "assign", place, step: null, value: {
+    kind: "convert", to, operand, operation: {
+      permissionScope: null, decision: { kind: "selected", operation: { kind: "native-sum-projection", from, to },
+        operands: [from], result: to, execution: { kind: "pure" } },
+    },
+  } })) return false;
+  pushOperand(lowering, held(place, to, site));
+  return true;
+}
+
 function materializeReadPlace(lowering: Lowering, operand: MirOperand, storage: TyId, site: MirSite, anchor: ReadAnchor | null): PlaceId | null {
   const saved = temporary(lowering, storage, site, anchor);
   return saved !== null && copyRead(lowering, operand, saved, site, anchor) ? saved : null;

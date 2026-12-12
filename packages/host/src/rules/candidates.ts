@@ -472,7 +472,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
             : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
     }
-    let transfers = form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
+    let transfers = form === "native-sum-view" || form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
     if (!operandFlow && !transfers && form === "literal-fit") {
       const room = admitTypePublicationStep(work.typeWork);
       if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);

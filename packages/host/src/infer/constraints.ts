@@ -12,7 +12,7 @@ import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedReferenceConstructionOf, ordinaryObjectRepresentation } from "../ir-hir/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
-import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedGuardedReadOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedNamespaceCallDesignatorOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedInferredDefaultFormal, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -1168,6 +1168,24 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
         }
       }
     }
+    if (cut === null && diagnostics.size === 0
+      && (current.kind === "PropertyAccessExpression" || current.kind === "ElementAccessExpression" && "key" in current.tsonic)
+      && (current.tsonic.role === "value" || current.tsonic.role === "assignment-target")
+      && current.tsonic.origins.kind === "available" && current.tsonic.origins.value.length === 1) {
+      const original = current.tsonic.origins.value[0];
+      if (original?.kind === "declared") {
+        const definition = original.declaration;
+        const read = admitTypePublicationStep(deps.typeWork, 3 + definition.length);
+        if (read !== null) return read;
+        if (deps.structuralCuts.declaration(definition)) return { kind: "form-cut", definition, at: { body: body.body, node: current.id } };
+        const declaration = deps.itemOf(definition);
+        if (declaration.kind === "PropertyDeclaration" && declaration.type === null && declaration.initializer !== null) {
+          const paid = admitTypePublicationStep(deps.typeWork, 2 + definition.length, 2);
+          if (paid !== null) return paid;
+          request({ definition, part: { kind: "field" } });
+        }
+      }
+    }
     if (cut === null && diagnostics.size === 0 && current.kind === "PropertyAccessExpression" && current.tsonic.role === "enum-member") {
       const declaration = current.tsonic.selectedMember;
       const at = { body: body.body, node: current.id };
@@ -1692,13 +1710,27 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (selected.origins.kind !== "available"
       || access !== "read" && access !== "call" && storage === null || key === null)
       return notInferredYet(PORT, "the actual checked member key and declaration origins", node.origin);
-    const result = storage === null ? present(walk.operators.get(node.id), "the actual member result position")
-      : storage.read ?? storage.write;
+    const original = selected.origins.value.length === 1 ? selected.origins.value[0] : undefined;
+    const { deps, group, outsideParts } = walk.generation;
+    let inferredField: InferredPartType | undefined;
+    if (original?.kind === "declared" && access !== "call" && outsideParts.size !== 0) {
+      const paid = admitTypePublicationStep(deps.typeWork, 2 + original.declaration.length);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+      inferredField = outsideParts.get(inferredPartKey({ definition: original.declaration, part: { kind: "field" } }));
+    }
+    let result: TyId;
+    if (storage === null) result = present(walk.operators.get(node.id), "the actual member result position");
+    else if (inferredField === undefined) result = storage.read ?? storage.write;
+    else {
+      const diagnostic = allocate(walk, { kind: "local", local: null, occurrence: refOf(walk, node) });
+      if (diagnostic !== null) return { kind: "refused", diagnostics: [diagnostic] };
+      result = internType(deps.types, { kind: "open", group: group.id, variable: walk.generation.nextVariable - 1 });
+    }
     const receiver = typeAt(walk, node.expression);
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin, method: methodCallee ?? null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver,
-      key, access, chain, result, origins: selected.origins.value, bindings: walk.draft.bindings });
+      key, access, chain, result, ...(inferredField === undefined ? {} : { inferredField }), origins: selected.origins.value, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     walk.typeOf.set(node.id, result);
@@ -2461,8 +2493,11 @@ function prepareArrayHeader(walk: Walk, node: ArrayNode): ArrayHeader | Refusal 
   if (read.kind !== "available" || contextual.kind !== "available")
     return notInferredYet(PORT, "an array literal without its actual checked source and contextual answer", node.origin);
   const source = readType(deps.types, read.value);
-  const destinationId = source.kind === "tuple" && walk.bindingProducts?.has(node) ? null : contextual.value;
-  const destination = destinationId === null ? source : readType(deps.types, destinationId);
+  const context = source.kind === "tuple" && walk.bindingProducts?.has(node) ? null : contextual.value;
+  const target = context === null ? source : readType(deps.types, context);
+  const choice = target.kind === "union" || target.kind === "optional" && readType(deps.types, target.value).kind === "union";
+  const destinationId = choice ? read.value : context;
+  const destination = choice ? source : target;
   const tuple = source.kind === "tuple" && destination.kind === "tuple" ? { source, destination } : null;
   if (tuple !== null ? tuple.source.elements.length !== node.elements.nodes.length
     || tuple.destination.elements.length < tuple.source.elements.length
@@ -2626,14 +2661,14 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
       return callerDefect(PORT, "a local assignment retains the actual checked storage type");
   }
   const sourceSlot = owner.locals[reference.local]?.checkerSlot;
-  if (name.role === "value" && name.presenceGuard !== undefined && sourceSlot?.kind === "available") {
+  if (name.role === "value" && name.guards !== undefined && sourceSlot?.kind === "available") {
     const { deps, group } = walk.generation;
     const parameter = parametersOf(walk.generation.parameters, owner).get(reference.local);
     const selected = parameter === undefined ? sourceSlot.value : parameterType(walk.generation, owner, parameter);
     if (typeof selected !== "number" && "kind" in selected) return selected;
     const storage = readySlotType(walk.generation, selected);
     let stop: TypePublicationStop | null = null;
-    const guard = storage === undefined ? null : checkedOptionalGuardOf(walk.draft.body, node, storage, {
+    const guard = storage === undefined ? null : checkedGuardedReadOf(walk.draft.body, node, storage, {
       nodeOf: deps.checkedNodeOf, typeOf: type => readType(deps.types, type),
       admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null,
     });

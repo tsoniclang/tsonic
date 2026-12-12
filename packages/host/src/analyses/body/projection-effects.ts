@@ -8,12 +8,12 @@ import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminat
 import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
 import type { ForOfStatement, Identifier, NewExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
-import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
-import { optionalValueDomainOf } from "../../ir-types/index.js";
+import type { ReferenceArgumentView, SourceObjectField, TypeTerm } from "../../ir-types/contract.js";
+import { optionalValueDomainOf, visitNativeSum } from "../../ir-types/index.js";
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { admitTupleProjection, bodyFrontier } from "./places.js";
-import type { StorageSlot } from "./places.js";
+import type { StorageSlot, StringSlot } from "./places.js";
 import { selectedCallDecision, selectedOperandPresence, selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -36,6 +36,21 @@ type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 
+export function arrayAlternative(deps: BodyRoundDeps, storage: TypeTerm): TyId | null {
+  if (storage.kind === "optional" && chargeWork(deps.account, 1) !== null) return null;
+  const sum = storage.kind === "optional" ? deps.typeOf(storage.value) : storage;
+  if (accountFailure(deps.account) !== null) return null;
+  let selected: TyId | null = null;
+  const result = visitNativeSum(sum, id => deps.typeOf(id), work => chargeWork(deps.account, work) === null, (id, arm) => {
+    if (arm.kind === "array") {
+      if (selected !== null) return "unavailable";
+      selected = id;
+    }
+    return "continue";
+  });
+  return result === "reference-sum" ? selected : null;
+}
+
 export function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typeof valueKind> {
   return kind === "callable" || kind === "array-reference" ? "reference" : kind;
 }
@@ -46,7 +61,7 @@ export function trackedFieldHolding(kind: ReturnType<typeof fieldHolding>): kind
 
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
-    ({ readonly value: "origin-free" | "absence" | "inline-scalar" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
+    ({ readonly value: "origin-free" | "absence" | "inline-scalar" | StringSlot } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
     | { readonly kind: "in-place-field"; readonly value: "inline-scalar" }
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
@@ -161,11 +176,13 @@ export function referenceTransferKind(value: Extract<ReferenceCopy["statement"][
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
   const { operation } = selected;
+  if (operation.kind === "native-sum-projection") return operation.to === to ? "native-sum" : null;
   if (operation.kind !== "conversion" || operation.to !== to) return null;
   const { embedding } = operation;
   if (embedding.kind === "native-sum") return embedding.injection.to === to ? "native-sum" : null;
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none") return null;
   const { conversion } = embedding;
+  if (conversion === "native-sum-view") return "native-sum";
   return conversion === "string-reference-view" || conversion === "optional-reference-view" || conversion === "nominal-reference-view"
     || conversion === "readonly" || conversion === "callable" || conversion === "optional-injection" ? conversion : null;
 }
@@ -528,11 +545,12 @@ function fieldSelection(place: MirPlace, node: TirSyntaxOccurrence | undefined):
       return bodyFrontier("A binding retains its actual selected reference-held field read.");
     return field;
   }
-  if (base.kind !== "place" || base.projection.kind !== "field" || node?.kind !== "PropertyAccessExpression"
+  if (base.kind !== "place" || base.projection.kind !== "field"
+    || node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression"
     || node.tsonic.role !== "value" && node.tsonic.role !== "assignment-target")
     return bodyFrontier("A field retains its actual selected receiver syntax.");
   const payload = node.tsonic;
-  const selection = payload.selection;
+  const selection = "selection" in payload ? payload.selection : null;
   const writing = payload.role === "assignment-target";
   if (selection?.kind !== "decided" || selection.decision.decision.location.kind !== "data"
     || selection.decision.decision.location.check.kind !== "none"
@@ -678,17 +696,26 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (stopped !== null) return stopped;
     const originFree = kind === "primitive" || index !== null && hasStaticProductSlots(kind);
     const optional = member !== null && kind === "primitive-optional";
+    const named = node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression" && "selection" in node.tsonic;
     const writeOnly = !originFree && !optional && member !== null && member.decision.read === null
-      && node.kind === "PropertyAccessExpression" && node.tsonic.role === "assignment-target" && node.tsonic.access.kind === "write";
+      && named && node.tsonic.role === "assignment-target" && node.tsonic.access.kind === "write";
     let value: FieldValue = optional ? "scalar-optional" : writeOnly ? "write-only" : "scalar";
     let sourceReference = false;
-    if (!originFree && !optional && !writeOnly) {
-      const fieldRead = node.kind === "PropertyAccessExpression" && node.tsonic.role === "value"
+    let stringRead = false;
+    if (index !== null && !inline && kind === "reference" && node.kind === "ElementAccessExpression" && node.tsonic.role === "value") {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      stringRead = deps.typeOf(place.storage).kind === "string";
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+    }
+    if (!originFree && !optional && !writeOnly && !stringRead) {
+      const fieldRead = named && node.tsonic.role === "value"
         || node.kind === "BindingElement" && node.tsonic.role === "field-binding" || iteratorReceiver !== null;
       if (member !== null && fieldRead && (kind === "reference" || kind === "reference-optional")) {
         value = kind;
       } else {
-        if (member === null || node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "value")
+        if (member === null || !named || node.tsonic.role !== "value")
           return bodyFrontier("A reference-held non-scalar projection requires its actual projected value Origins and cells.");
         const proof = checkedHolding(node.id, member, place.storage);
         if (proof.kind !== "complete") return proof;
@@ -800,7 +827,13 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const extra = product === null ? null : chargeWork(account, 1);
       if (extra !== null) return extra;
       const id = holder.id;
-      if (constant === null)
+      if (stringRead) {
+        const paid = chargeResultEntries(account, 1);
+        if (paid !== null) return paid;
+        const slot: StringSlot = { kind: "string", root: id, at: base.tir, optional: false, origins: null };
+        places.set(place.id, constant === null ? { holder: id, kind: "element", value: slot }
+          : { holder: id, kind: "index", constant, value: slot });
+      } else if (constant === null)
         places.set(place.id, product === null ? { holder: id, kind: "element", value: "origin-free" }
           : { holder: id, kind: "element", value: "origin-free-product", absentSlots: product.absentSlots });
       else
@@ -1099,7 +1132,21 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         const paid = chargeWork(account, 3);
         if (paid !== null) return paid;
         const original = operand?.kind === "place" ? mir.places[operand.place] : undefined;
-        if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
+        if (statement.value.kind === "convert" && expected.kind === "Identifier" && expected.tsonic.role === "value"
+          && expected.tsonic.narrowing?.kind === "guarded-read") {
+          const guard = expected.tsonic.narrowing;
+          const name = expected.tsonic.resolution;
+          const decision = statement.value.operation.decision;
+          const operation = decision.operation;
+          const offered = statement.value.operand;
+          const parent = offered.kind === "place" ? mir.places[offered.place]?.base : undefined;
+          const source = parent?.kind === "local" ? mir.locals[parent.local] : undefined;
+          if (operation.kind !== "native-sum-projection" || decision.execution.kind !== "pure"
+            || name.kind !== "local" || source?.source?.body !== name.local.body || source.source.local !== name.local.local
+            || source.storage !== guard.source || operation.from !== guard.source || operation.to !== guard.result
+            || targetPlace.storage !== guard.result || statement.tir.body !== tir.body || statement.tir.node !== expected.id)
+            return bodyFrontier("A narrowed array receiver retains the selected case of its original local.");
+        } else if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
           || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
           || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
           || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== references.get(target.local)
@@ -1474,7 +1521,14 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         const prior = accountFailure(deps.account);
         if (prior !== null) return prior;
         const formal = signature.parameters[slot.index];
-        const carrier = formal === undefined ? null : deps.typeOf(formal.type);
+        const storage = formal === undefined ? null : deps.typeOf(formal.type);
+        const sum = storage?.kind === "union" || storage?.kind === "optional";
+        const alternative = sum ? arrayAlternative(deps, storage) : null;
+        if (alternative !== null) {
+          const read = chargeWork(deps.account, 1);
+          if (read !== null) return read;
+        }
+        const carrier = alternative === null ? storage : deps.typeOf(alternative);
         const stopped = accountFailure(deps.account);
         if (stopped !== null) return stopped;
         if (path.parent !== null || carrier?.kind !== "array" && carrier?.kind !== "fixed-array" || formal?.passing !== "by-value"
@@ -1483,7 +1537,21 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         const kind = valueKind(deps, carrier.element);
         const cut = accountFailure(deps.account);
         if (cut !== null) return cut;
-        if (kind !== "primitive") return bodyFrontier("An applied element access requires its actual incoming scalar storage.");
+        if (kind !== "primitive") {
+          const charged = chargeWork(deps.account, 1);
+          if (charged !== null) return charged;
+          const element = deps.typeOf(carrier.element);
+          const status = accountFailure(deps.account);
+          if (status !== null) return status;
+          if (access !== "read" || element.kind !== "string")
+            return bodyFrontier("An applied element access requires its actual incoming scalar or immutable text storage.");
+        }
+        if (alternative !== null) {
+          const charge = chargeWork(deps.account, 1);
+          if (charge !== null) return charge;
+          const actual = selectedCallDecision(operation.callee)?.parameters[slot.index];
+          if (actual?.kind === "sum-argument" && actual.injection.alternative !== alternative) continue;
+        }
       }
       if (incoming.values.length === 0) return bodyFrontier("An applied access requires its actual incoming reference subjects.");
       let mapped: ProjectionPathId | null = null;

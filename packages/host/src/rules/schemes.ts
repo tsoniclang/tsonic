@@ -1,5 +1,5 @@
 import type { ErrorValue, Result } from "../diag/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
+import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
 import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import { scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
@@ -12,7 +12,7 @@ import type {
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeStringUnionBaseOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, sameAdmittedMemberOrigin, viewTypes } from "../ir-types/index.js";
+  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeStringUnionBaseOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, sameAdmittedMemberOrigin, substitute, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow, pauseNominalView, possibleNominalView } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
@@ -899,6 +899,29 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
           return callerDefect("a member read must retain its original readable declaration", origin);
         if (phase.access !== "read" && !member.writeOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.selection))
           return callerDefect("a member write must retain its original writable declaration", origin);
+        if (destination.kind === "contribution" && destination.inferredField !== undefined) {
+          const { part, type, error } = destination.inferredField;
+          const paid = admit(4 + part.definition.length, 5);
+          if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+          if (part.part.kind !== "field" || part.definition !== phase.selection || storage === null
+            || !("staticField" in storage ? storage.staticField.field.owner === part.definition
+              : "field" in storage && storage.field.container === "nominal" && storage.field.field === part.definition))
+            return callerDefect("an inferred field requires its actual checked property and receiver", origin);
+          if (error !== null) return finishMember(deps, destination, error);
+          const applied = substitute(deps.types, [type], storage.bindings, deps.typeExpansion, work.typeWork);
+          if (applied.kind === "resource-limit") {
+            if (applied.dimension === "work" || applied.dimension === "created-records")
+              return { kind: "done", value: refuseTypeConstruction(work.typeWork, applied, origin, work.unit) };
+            return { kind: "done", value: { kind: "refused", diagnostics: [resourceLimitDiagnostic({
+              owner: "rules", limit: `type expansion ${applied.dimension}`, maximum: applied.maximum,
+              site: { kind: "source", origin }, unit: { request: work.unit, position: { kind: "result" } },
+            })] } };
+          }
+          const field = applied.value[0];
+          if (field === undefined) return callerDefect("an inferred field must retain its actual applied storage", origin);
+          return finishStoredMember(deps, member, storage, phase.access, phase.access === "write" ? null : field,
+            phase.access === "read" ? null : field, destination, origin, work);
+        }
         return MemberSuspension.pause(owner, { kind: "type", request: { receiver: inventory.receiver, member: middle, access: phase.access },
           inventory: member, storage: phase.storage }, destination, origin);
       }
@@ -947,7 +970,27 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
   if (phase.kind === "method-type") {
     if (read === null || write !== null)
       return callerDefect("a method designator requires its actual bound callable type, not storage", origin);
-    return finishMethodDesignator(deps, destination, phase.method, phase.inventory, read, term, origin, work);
+    const { method } = phase;
+    const offer = method.offer;
+    if (offer.kind === "available" && offer.value.advertised.role === "api-body"
+      && offer.value.advertisedSignature !== offer.value.advertised.signature && method.bindings.methodBindings.length === 0
+      && term.kind === "callable" && term.calls.length === 1 && term.calls[0] === offer.value.advertised.signature && term.constructs.length === 0) {
+      const paid = admit(4 + method.declaration.length, 3);
+      if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+      const signature = readSignature(deps.types, offer.value.advertisedSignature);
+      if (signature.kind !== "call" || signature.declaration !== method.declaration || offer.value.advertised.declaration !== method.declaration)
+        return callerDefect("a placed method designator requires its own selected declaration", origin);
+      const table = viewTypes(deps.types);
+      const applied = internTypeGraph({ types: deps.types, work: work.typeWork }, {
+        typeBase: table.terms.length, signatureBase: table.signatures.length,
+        terms: [{ kind: "callable", calls: [signature.id], constructs: [] }], signatures: [],
+      });
+      if (applied.kind !== "complete") return { kind: "done", value: refuseTypeConstruction(work.typeWork, applied, origin, work.unit) };
+      const value = applied.value.types[0];
+      if (value === undefined) return callerDefect("a placed method must retain its actual callable type", origin);
+      return finishMethodDesignator(deps, destination, method, phase.inventory, value, readType(deps.types, value), origin, work);
+    }
+    return finishMethodDesignator(deps, destination, method, phase.inventory, read, term, origin, work);
   }
   const { inventory, storage } = phase;
   if (storage === null)
@@ -1296,7 +1339,8 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin },
         key: constraint.key, origins: constraint.origins, access: constraint.access }, subject, receiver.value, input.storage,
       { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-        checkedRead: input.checkedRead, chain: constraint.chain }, input.nativeProperty, work);
+        checkedRead: input.checkedRead, chain: constraint.chain,
+        ...(constraint.inferredField === undefined ? {} : { inferredField: constraint.inferredField }) }, input.nativeProperty, work);
     },
   };
 }

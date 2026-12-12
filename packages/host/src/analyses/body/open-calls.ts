@@ -43,6 +43,7 @@ type IncomingEffect = Extract<Producer, { readonly kind: Formal }>;
 type Callback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
 interface ReachedValueCall {
+  readonly kind: "direct" | "relayed";
   readonly output: Pick<ValueBoundaryRows, "boundary" | "returned" | "thrown">;
   readonly subject: OriginsId;
   readonly signature: SigId;
@@ -337,7 +338,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const origins = arena.origins[proof.subject];
-    if (origins?.kind !== "complete" || origins.includesAbsence || origins.producers.length === 0)
+    if (origins?.kind !== "complete" || proof.kind === "direct" && (origins.includesAbsence || origins.producers.length === 0))
       return bodyFrontier("An invoked callable needs its actual nonempty, present reaching value producers.");
     const ownerRoom = chargeResultEntries(account, 2);
     if (ownerRoom !== null) return ownerRoom;
@@ -349,6 +350,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       if (id === undefined) return bodyFrontier("An invoked callable's reaching producer vector is dense.");
       const bound = arena.boundProducers[id];
       const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+      if (proof.kind === "relayed" && bound?.id === id && completionOriginAt(input.execution.instance.body, subject) === "immutable-call-result")
+        continue;
       if (id >= proof.firstLocalBound || bound?.id !== id || bound.context !== 0 || subject?.path !== null
         || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
         return bodyFrontier("An indirect invocation needs its actual given callable subject or completed creator transport.");
@@ -415,7 +418,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       const context = { id: boundary.context, receiver: null, arguments: actual, captures: [] };
       contexts[context.id] = context;
       if (exchange.source.at.kind !== "body") return bodyFrontier("A relayed invocation retains its actual source point.");
-      return recordExchange({ output: { boundary: boundary.id, returned, thrown }, at: exchange.source.at,
+      return recordExchange({ kind: "relayed", output: { boundary: boundary.id, returned, thrown }, at: exchange.source.at,
         subject: exchange.subject, context, signature: exchange.source.signature, provided: exchange.source.provided, firstLocalBound },
       arena, callback => append(callback, exchange.before));
     });

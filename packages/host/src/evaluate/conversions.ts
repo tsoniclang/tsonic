@@ -133,6 +133,7 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   const conversion = embedding.kind === "native-sum" ? "literal-fit" : embedding.conversion;
   const destinationType = embedding.kind === "native-sum" ? embedding.injection.alternative : operation.to;
   const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  if (conversion === "native-sum-view") return { ...value, type: result };
   if (conversion === "string-reference-view") {
     if (value.kind !== "string" && value.kind !== "absence") return fail("A constant reference conversion requires a native string or absence.", site.origin);
     return { ...value, type: result };

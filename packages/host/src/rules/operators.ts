@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperationIdentity, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, visitNativeSum, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, visitNativeSum, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -72,8 +72,8 @@ function typeQuery(deps: RulesDeps, operand: TypeEvidence, storage: TypeTerm, qu
     } else if (typeof nativeStringUnionBaseOf(term, null, id => readType(deps.types, id), admit) === "number") present = "string";
     if (stop !== null) return stop;
     if (present === null) {
-      const category = visitNativeSum(term, id => readType(deps.types, id), admit, (_member, arm) =>
-        arm.kind === "primitive" && arm.primitive !== "bool" && baseOf(arm.primitive) === null
+      const category = visitNativeSum(term, id => readType(deps.types, id), admit, (_member, arm, category) =>
+        category === "numeric" && (arm.kind !== "primitive" || baseOf(arm.primitive) === null)
           ? stop === null ? "unavailable" : "resource-stop" : "continue");
       if (stop !== null) return stop;
       if (category === "primitive-sum" || category === "reference-sum") present = "union";
@@ -156,6 +156,16 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     const carrier = nativeCarrierOf(table, operand.type, type => table.terms[type]);
     if (carrier.kind !== "primitive")
       return notDecidedYet(`the unary operator ${operator} over ${named} at ${at(occurrence)}`, origin);
+    if ((operator === "++" || operator === "--") && isNativeBinaryFloatPrimitive(carrier.primitive)) {
+      const arithmetic = operator === "++" ? "+" : "-";
+      const selected = nativeFloatingArithmeticOf(carrier.primitive, arithmetic, deps.selectedNativeFacts,
+        units => admitTypePublicationStep(work.typeWork, units));
+      if (selected.kind === "resource-stop") return selected.stop;
+      if (selected.law === null)
+        return notDecidedYet(`the actual selected floating arithmetic law for ${operator} over ${named} at ${at(occurrence)}`, origin);
+      return { kind: "selected", operation: { kind: "floating-arithmetic", operator: arithmetic, carrier: carrier.primitive,
+        widening: null, law: selected.law }, operands: [operand.type], result: carrier.type, execution: { kind: "pure" } };
+    }
     const floatingUnary = isNativeBinaryFloatPrimitive(carrier.primitive) && (operator === "+" || operator === "-");
     if (floatingUnary) {
       if (!deps.selectedNativeFacts.floatingFormats.some(format => format.carrier === carrier.primitive))

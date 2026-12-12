@@ -1,5 +1,5 @@
 import type { DefId, TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeLiteralTypeOf, NativeStringConcatenationOf, NativeStringUnionBaseOf, OptionalValueDomainOf,
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeCarrierOf, NativeCoalescingResultOf, NativeLiteralTypeOf, NativeStringConcatenationOf, NativeStringUnionBaseOf, OptionalValueDomainOf,
   NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
@@ -525,16 +525,4 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
   const storage = textStorage ?? present;
   return fallback?.kind === "literal" && fallback.base === storage && fallback.value.kind === literal
     ? { kind: "literal-fit", result: storage, disposition: "dynamic", inputs: leftLiteral ? "both" : "right" } : { kind: "unavailable" };
-};
-
-export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent, admit) => {
-  if (left === undefined || right === undefined) return "unavailable";
-  const leftIsAbsence = left.kind === "intrinsic" && left.intrinsic === "absence";
-  const rightIsAbsence = right.kind === "intrinsic" && right.intrinsic === "absence";
-  if (leftIsAbsence && rightIsAbsence) return "native-absence";
-  if (!leftIsAbsence && !rightIsAbsence) return "unavailable";
-  const optional = leftIsAbsence ? right : left;
-  if (qualifiedPresent !== null && optional.kind === "optional" && optional.value === qualifiedPresent) return "native-absence";
-  const domain = optionalValueDomainOf(optional, typeOf, admit);
-  return domain.kind === "optional-value" ? "native-absence" : domain.kind === "resource-stop" ? "resource-stop" : "unavailable";
 };

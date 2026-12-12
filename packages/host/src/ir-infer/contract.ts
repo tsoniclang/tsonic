@@ -127,6 +127,7 @@ export type PropertyChainRole = "ordinary" | "segment" | "guard" | "result" | "g
 
 export interface MemberConstraint {
   readonly kind: "member";
+  readonly inferredField?: InferredPartType;
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: MemberKey;
@@ -735,7 +736,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "native-sum-view" | "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "exact-integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -784,7 +785,7 @@ export interface ArrayIndexDecision extends IndexStorage {
 export type IndexDecision = ArrayIndexDecision | (IndexStorage & { readonly carrier: "tuple"; readonly ordinal: number });
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "nominal-reference-view";
+export type ArgumentConversionKind = "native-sum-view" | "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "optional-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
@@ -996,7 +997,7 @@ export interface ClassNarrowedRefinement {
 }
 
 export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement | ClassNarrowedRefinement
-  | { readonly kind: "guarded-present"; readonly source: TyId; readonly result: TyId; readonly predicate: NodeRef };
+  | { readonly kind: "guarded-read"; readonly source: TyId; readonly result: TyId; readonly predicate: NodeRef };
 
 export interface InferenceValue {
   readonly value: TypeEvidence;

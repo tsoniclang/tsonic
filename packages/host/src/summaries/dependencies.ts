@@ -234,6 +234,15 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     }
     return null;
   };
+  const observeOperand = (node: TirNode): DataflowStop | null => {
+    if (node.kind !== "Identifier" || node.tsonic.role !== "value" || node.tsonic.resolution.kind !== "local") return null;
+    const local = node.tsonic.resolution.local;
+    if (local.body !== input.tir.body || formalReads?.get(local.local)?.input.kind !== "code") return null;
+    const retained = chargeResultEntries(account, formalOperands === null ? 2 : 1);
+    if (retained !== null) return retained;
+    (formalOperands ??= new Set()).add(node.id);
+    return null;
+  };
   let selectedTarget = false;
   const visit = (node: TirNode, accountedTarget: boolean, literalMember: boolean): DataflowStop | null => {
     const at: NodeRef = { body: input.tir.body, node: node.id };
@@ -438,12 +447,22 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       }
       case "BinaryExpression": {
         const binary = node.tsonic;
+        if (binary.role === "comparison" && formalReads !== null) {
+          const paid = chargeWork(account, 2);
+          if (paid !== null) return paid;
+          const stopped = observeOperand(node.left) ?? observeOperand(node.right);
+          if (stopped !== null) return stopped;
+        }
         if (binary.role === "arithmetic" || binary.role === "comparison") return operation(at, selected(binary.operation));
         return binary.role === "assignment" && binary.calculation !== null ? operation(at, selected(binary.calculation)) : null;
       }
       case "PrefixUnaryExpression":
         return node.tsonic.role === "value" || node.tsonic.role === "update" ? operation(at, selected(node.tsonic.operation)) : null;
-      case "PostfixUnaryExpression": case "DeleteExpression": case "TypeOfExpression": case "VoidExpression":
+      case "TypeOfExpression": {
+        const stopped = formalReads === null ? null : chargeWork(account, 1) ?? observeOperand(node.expression);
+        return stopped ?? operation(at, selected(node.tsonic.operation));
+      }
+      case "PostfixUnaryExpression": case "DeleteExpression": case "VoidExpression":
         return operation(at, selected(node.tsonic.operation));
       case "TemplateExpression": return operation(at, selected(node.tsonic.operation));
       case "ArrayLiteralExpression": case "ObjectLiteralExpression":

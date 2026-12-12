@@ -15,7 +15,7 @@ import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedInterfaceHeritageSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
-import type { CheckedInterfacePropertyAccess, CheckedOrdinaryInstanceField, CheckedOptionalGuardOf, CheckedReferenceClass, OrdinaryObjectRepresentation } from "./contract.js";
+import type { CheckedInterfacePropertyAccess, CheckedOrdinaryInstanceField, CheckedGuardedReadOf, CheckedReferenceClass, OrdinaryObjectRepresentation } from "./contract.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedInterfacePropertyAccess as interfacePropertyAccess, checkedOrdinaryInstanceField as ordinaryInstanceField, checkedReferenceClass as referenceClass, ordinaryObjectRepresentation as ordinaryRepresentation } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf } from "./operators.js";
@@ -40,7 +40,7 @@ import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, CheckedNominalReferenceHoldingOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedInterfaceHeritageSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
-  checkedMemberStorageOf as memberStorage, checkedOptionalGuardOf as optionalGuard, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
+  checkedMemberStorageOf as memberStorage, checkedGuardedReadOf as guardedRead, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedReferenceFlowOf as referenceFlow, checkedReferenceConstructionOf as referenceConstruction, checkedSourceResultHoldingOf as resultHolding, checkedNominalReferenceHoldingOf as nominalReferenceHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
   sameCheckedMemberTarget as memberTarget, writableRootStorageOf as writableStorage } from "./storage.js";
@@ -156,4 +156,4 @@ export const isCalleeWrapper: IsCalleeWrapper = calleeWrapper;
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;
 export const isCallableFamilyPair: IsCallableFamilyPair = familyPair;
-export const checkedOptionalGuardOf: CheckedOptionalGuardOf = optionalGuard;
+export const checkedGuardedReadOf: CheckedGuardedReadOf = guardedRead;

@@ -8,8 +8,8 @@ import { callArgumentOperation } from "../ir-tir/index.js";
 import type { NativeResultLocation, PassingMode, Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
-import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
+import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, projectSumMember, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
+import { enterBlock, newBlock, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
 import { checkVoidConsumer, emitPlaceCheck, finishVoidConsumer, writeOperation } from "./operations.js";
@@ -474,16 +474,7 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   enterBlock(lowering.state, next);
   if (result !== null) {
     if (forwarding === undefined) pushOperand(lowering, held(result, decision.result, site));
-    else {
-      const projected = temporary(lowering, decision.result, site);
-      if (projected === null || !emitStatement(lowering.state, { ...site, kind: "assign", place: projected, step: null, value: {
-        kind: "convert", to: decision.result, operand: { kind: "place", place: result }, operation: {
-          permissionScope: null, decision: { kind: "selected", operation: { kind: "native-sum-projection", from: physical, to: decision.result },
-            operands: [physical], result: decision.result, execution: { kind: "pure" } },
-        },
-      } })) return false;
-      pushOperand(lowering, held(projected, decision.result, site));
-    }
+    else return projectSumMember(lowering, { kind: "place", place: result }, physical, decision.result, site);
   } else {
     finishVoidConsumer(lowering, nextWork);
   }

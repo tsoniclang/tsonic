@@ -405,8 +405,9 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
     const projection = fields?.places.get(operand.place);
     if (projection !== undefined) {
       if (projection.value === "write-only") return bodyFrontier("A write-only field place cannot supply a value operand.");
-      if (projection.value === "reference" || projection.value === "reference-optional")
-        return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state, projected, null);
+      if (projection.value === "reference" || projection.value === "reference-optional" || typeof projection.value === "object")
+        return reference === null ? bodyFrontier("A reference read requires its actual projected reader.")
+          : reference(operand.place, state, projected, typeof projection.value === "object" ? projection.value : null);
       return originsId(projection.value === "scalar-optional" || projection.value === "absence" ? 1 : 0);
     }
     if (fields?.refined?.has(operand.place) === true)
@@ -497,7 +498,16 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
             return bodyFrontier("A callable view requires its actual selected operand and compatible result storage.");
           const origins = operandOrigins(input, constants, state, operand, slots, fields, reference, projected);
           if (typeof origins !== "number") return origins;
-          next[local] = origins;
+          if (value.operation.decision.operation.kind === "native-sum-projection") {
+            const read = chargeWork(deps.account, 1);
+            if (read !== null) return read;
+            const result = deps.typeOf(storage.storage);
+            const prior = accountFailure(deps.account);
+            if (prior !== null) return prior;
+            const narrowed = result.kind === "optional" ? origins : presentOrigins(deps, values, origins, admit);
+            if (typeof narrowed !== "number") return narrowed;
+            next[local] = narrowed;
+          } else next[local] = origins;
           return { kind: "complete", value: next, copied: operand };
         }
       }
@@ -553,18 +563,16 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
           || value.operation.decision.kind !== "selected" || value.operation.decision.execution.kind !== "pure")
           return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
         const identity = value.operation.decision.operation;
-        if (identity.kind !== "native-sum-projection" || identity.to !== storage.storage) {
-          if (identity.kind !== "conversion" || identity.to !== storage.storage || identity.embedding.kind !== "conversion"
-            || identity.embedding.conversion !== "literal-fit" || identity.embedding.check.kind !== "none")
-            return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
-          const sourceWork = chargeWork(deps.account, 1);
-          if (sourceWork !== null) return sourceWork;
-          const source = deps.typeOf(identity.from);
-          const sourceStop = accountFailure(deps.account);
-          if (sourceStop !== null) return sourceStop;
-          if (source.kind !== "literal" || source.value.kind !== "string")
-            return bodyFrontier("A native string fit retains its actual immutable literal value.");
-        }
+        if (identity.kind !== "conversion" || identity.to !== storage.storage || identity.embedding.kind !== "conversion"
+          || identity.embedding.conversion !== "literal-fit" || identity.embedding.check.kind !== "none")
+          return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
+        const sourceWork = chargeWork(deps.account, 1);
+        if (sourceWork !== null) return sourceWork;
+        const source = deps.typeOf(identity.from);
+        const sourceStop = accountFailure(deps.account);
+        if (sourceStop !== null) return sourceStop;
+        if (source.kind !== "literal" || source.value.kind !== "string")
+          return bodyFrontier("A native string fit retains its actual immutable literal value.");
         operand = value.operand;
       }
       if (kind === "primitive-optional" || kind === "reference-optional") {

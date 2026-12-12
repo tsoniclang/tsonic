@@ -554,11 +554,11 @@ export function prepareRefinement(scan: ProjectionInventory, value: RefinementDe
     case "identity": return paidPhase(scan, 2, () =>
       withPlan(typePhase(scan, value.type), type => ({ kind: "copied", value: image => ({ kind: "identity", type: type(image) }) })));
     case "narrowed": return preparePresenceCheck(scan, value);
-    case "guarded-present": return paidPhase(scan, 4, () =>
+    case "guarded-read": return paidPhase(scan, 4, () =>
       withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
         paidPhase(scan, 2, () => {
           const { body, node } = value.predicate;
-          return { kind: "copied", value: image => ({ kind: "guarded-present", source: source(image), result: result(image), predicate: { body, node } }) };
+          return { kind: "copied", value: image => ({ kind: "guarded-read", source: source(image), result: result(image), predicate: { body, node } }) };
         }))));
     case "class-narrowed": return paidPhase(scan, 6, () =>
       withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>

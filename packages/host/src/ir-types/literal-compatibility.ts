@@ -2,7 +2,7 @@ import type { TyId } from "../ids/contract.js";
 import type { ExactFloat64LiteralFit, ExactRational, LiteralCompatibilityOf, LiteralCompatibilityResult, LiteralTypeValue, NativeOptionalIntegerLiteralFitOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { readLiteralBase } from "./native-carrier.js";
-import { isNativeIntegerPrimitive, nativeIntegerLiteralGeometryOf } from "./native-facts.js";
+import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeIntegerLiteralGeometryOf } from "./native-facts.js";
 
 interface Frame {
   readonly selected: TyId;
@@ -99,6 +99,10 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, valu
             break;
           case "primitive": {
             if (term.primitive === "bool") { result = { kind: value.kind === "boolean" ? "compatible" : "incompatible" }; break; }
+            if (isNativeBinaryFloatPrimitive(term.primitive) && value.kind !== "number") {
+              result = { kind: "incompatible" };
+              break;
+            }
             if (term.primitive === "float64" && value.kind === "number") {
               result = { kind: "needs-selected-evidence", type: base.type, primitive: "float64", requirement: "literal-conversion" };
               if (reader.numericRepresentation !== "literal-operand") break;

@@ -1,12 +1,12 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedReferenceConstructionOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedNumericBase, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedReferenceConstructionOf, CheckedReferenceFlowOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
-  CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
+  CallExpression, ElementAccessExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
-import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { CheckedArgumentPlacementOf, CheckedArgumentOperandOf, CheckedInterfaceFormalOf, CheckedGuardedReadOf, CheckedNativeArgumentStorageOf, CheckedNominalReferenceHoldingOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, Signature, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
-import { compareAdmittedMemberKeys, optionalValueDomainOf, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import { compareAdmittedMemberKeys, optionalValueDomainOf, visitNativeSum, compareMemberKeys, findMemberByKey, sameAdmittedMemberOrigin, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
@@ -746,7 +746,7 @@ type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" 
 type Property = Extract<HirNode, { readonly kind: "PropertySignature" }> | InstanceProperty;
 type SourceField = Property | CheckedParameterProperty;
 type TypeLiteral = Extract<HirNode, { readonly kind: "TypeLiteral" }>;
-type Access = PropertyAccessExpression<CheckedPhase>;
+type Access = PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>;
 
 interface FieldValue {
   readonly type: TyId;
@@ -915,6 +915,7 @@ function optionalObjectValue<Container extends HoldingContainer>(annotation: Obj
 }
 
 function selectedField(access: Access, optional: boolean): DefId | null {
+  if (access.kind === "ElementAccessExpression" && !("key" in access.tsonic)) return null;
   if (optional && access.tsonic.role !== "value" || access.tsonic.role === "enum-member" || access.tsonic.role === "array-extent"
     || access.tsonic.role === "string-extent" || access.tsonic.origins.kind !== "available"
     || access.tsonic.origins.value.length !== 1 || access.tsonic.accessor.kind !== "available" || access.tsonic.accessor.value !== null) return null;
@@ -1095,7 +1096,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
       const expression = current.expression;
       const receiver = admittedOperand(expression, admit);
       if (receiver === null) return null;
-      if (receiver.kind === "PropertyAccessExpression") {
+      if (receiver.kind === "PropertyAccessExpression" || receiver.kind === "ElementAccessExpression" && "key" in receiver.tsonic) {
         if (!admit(1, pending === null ? 5 : 3)) return null;
         const sameChain = receiver === expression && current.flags.includes("OptionalChain") && receiver.flags.includes("OptionalChain");
         (visited ??= new Set()).add(current);
@@ -1902,25 +1903,91 @@ export const readWriteRootStorageOf: ReadWriteRootStorageOf = (place, resolution
     && place.value.read.value === selected ? selected : null;
 };
 
-export const checkedOptionalGuardOf: CheckedOptionalGuardOf = (body, node, storage, read) => {
+export const checkedGuardedReadOf: CheckedGuardedReadOf = (body, node, storage, read) => {
   const name = node.tsonic;
-  if (name.role !== "value" || name.resolution.kind !== "local" || name.presenceGuard === undefined
-    || name.value.views.read.kind !== "available" || !read.admit(4 + body.body.length, 2)
+  if (name.role !== "value" || name.resolution.kind !== "local" || name.guards === undefined
+    || name.value.views.read.kind !== "available" || !read.admit(4 + body.body.length, 1)
     || read.nodeOf({ kind: "body", value: { body: body.body, node: node.id } }) !== node) return null;
-  const predicate = { body: body.body, node: name.presenceGuard };
-  const condition = read.nodeOf({ kind: "body", value: predicate });
-  if (condition?.kind !== "BinaryExpression" || condition.operatorToken.kind !== "EqualsEqualsEqualsToken"
-    && condition.operatorToken.kind !== "ExclamationEqualsEqualsToken" || !read.admit(4, 0)) return null;
-  const absent = (operand: typeof condition.left) => operand.kind === "NullKeyword" ||
+  const absent = (operand: HirNode) => operand.kind === "NullKeyword" ||
     operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "intrinsic-value";
-  const subject = condition.left.kind === "TypeOfExpression" && condition.right.kind === "StringLiteral" ? condition.left.expression
-    : condition.right.kind === "TypeOfExpression" && condition.left.kind === "StringLiteral" ? condition.right.expression
-    : absent(condition.left) ? condition.right : absent(condition.right) ? condition.left : null;
-  if (subject?.kind !== "Identifier" || subject.tsonic.role !== "value" || subject.tsonic.resolution.kind !== "local"
-    || subject.tsonic.resolution.local.body !== name.resolution.local.body || subject.tsonic.resolution.local.local !== name.resolution.local.local)
-    return null;
+  let absence = true;
+  let required: string | null = null;
+  let excluded: Set<string> | null = null;
+  let numeric: readonly CheckedNumericBase[] | null = null;
+  let predicate: NodeRef | null = null;
+  for (let index = 0; index < name.guards.length; index += 1) {
+    if (!read.admit(4, 1)) return null;
+    const edge = name.guards[index];
+    if (edge === undefined) return null;
+    const at = { body: body.body, node: edge.predicate };
+    const condition = read.nodeOf({ kind: "body", value: at });
+    if (condition?.kind !== "BinaryExpression" || condition.operatorToken.kind !== "EqualsEqualsEqualsToken"
+      && condition.operatorToken.kind !== "ExclamationEqualsEqualsToken") return null;
+    const equal = (condition.operatorToken.kind === "EqualsEqualsEqualsToken") === edge.assumed;
+    const { left, right } = condition;
+    const query = left.kind === "TypeOfExpression" && right.kind === "StringLiteral" ? left
+      : right.kind === "TypeOfExpression" && left.kind === "StringLiteral" ? right : null;
+    const subject = query !== null ? query.expression : absent(left) ? right : absent(right) ? left : null;
+    if (subject?.kind !== "Identifier" || subject.tsonic.role !== "value" || subject.tsonic.resolution.kind !== "local"
+      || subject.tsonic.resolution.local.body !== name.resolution.local.body || subject.tsonic.resolution.local.local !== name.resolution.local.local)
+      return null;
+    if (query === null) {
+      if (equal) return null;
+      absence = false;
+    } else {
+      const label = query === left ? right : left;
+      if (label.kind !== "StringLiteral") return null;
+      const category = label.text;
+      if (!read.admit(1 + category.length, 0)) return null;
+      absence &&= (category === "object") === equal;
+      if (equal) {
+        if (required !== null && category !== required) return null;
+        required = category;
+      } else {
+        if (!read.admit(1, excluded === null ? 2 : 1)) return null;
+        (excluded ??= new Set()).add(category);
+      }
+      if (numeric === null || numeric.length === 0) numeric = query.tsonic.numericBases;
+    }
+    predicate ??= at;
+  }
+  if (predicate === null) return null;
   const source = read.typeOf(storage);
-  if (source?.kind !== "optional") return null;
-  const domain = optionalValueDomainOf(source, type => read.admit(1, 0) ? read.typeOf(type) ?? null : null, read.admit);
+  if (source === undefined) return null;
+  const typeOf = (type: TyId) => read.admit(1, 0) ? read.typeOf(type) ?? null : null;
+  const payload = source.kind === "optional" ? typeOf(source.value) : source;
+  if (payload === null) return null;
+  const actual = name.value.views.read.value;
+  if (payload.kind === "union" && (source.kind !== "optional" || source.value !== actual)) {
+    const result = typeOf(actual);
+    if (result === null) return null;
+    const optional = source.kind === "optional" && absence;
+    if (optional !== (result.kind === "optional")) return null;
+    const expected = result.kind === "optional" ? result.value : actual;
+    let selected = false;
+    const visited = visitNativeSum(payload, read.typeOf, read.admit, (member, arm, family) => {
+      let category: string | null = null;
+      if (family !== "numeric") category = family;
+      else if (arm.kind === "primitive" && numeric !== null) {
+        for (let position = 0; position < numeric.length; ++position) {
+          if (!read.admit(2, 0)) return "resource-stop";
+          const base = numeric[position];
+          if (base?.primitive !== arm.primitive) continue;
+          if (category !== null && category !== base.base) return "unavailable";
+          category = base.base;
+        }
+      }
+      if (category === null) return "unavailable";
+      if (required !== null && category !== required || excluded?.has(category)) return "continue";
+      if (member !== expected || selected) return "unavailable";
+      selected = true;
+      return "continue";
+    });
+    if (visited === "resource-stop") return null;
+    if (visited !== "unavailable" && selected)
+      return read.admit(1, 1) ? { predicate, result: actual } : null;
+  }
+  if (source.kind !== "optional" || absence) return null;
+  const domain = optionalValueDomainOf(source, type => type === source.value ? payload : typeOf(type), read.admit);
   return domain.kind === "optional-value" && read.admit(1, 1) ? { predicate, result: domain.present } : null;
 };

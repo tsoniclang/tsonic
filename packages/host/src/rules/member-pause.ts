@@ -1,5 +1,5 @@
 import type { DefId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { IteratorMemberInput } from "../ir-infer/contract.js";
+import type { InferredPartType, IteratorMemberInput } from "../ir-infer/contract.js";
 import type { BindingVector, MemberInventory } from "../ir-types/contract.js";
 import type { AccessorArmRequest, AppliedAccessorArm, BoundMemberStorage, BoundMethodCallee, ContributionKey, MemberAccessRole, MemberRuleCompletion, MemberRuleStep, PropertyChainRole } from "../ir-infer/contract.js";
 import type { MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeRequest, TypeEvidence } from "../ir-types/contract.js";
@@ -12,7 +12,7 @@ export interface MemberOwner {
 export type MemberDestination = { readonly kind: "member" } | { readonly kind: "iterator-read"; readonly input: IteratorMemberInput;
   readonly inventory: MemberInventory } | { readonly kind: "contribution";
   readonly occurrence: NodeRef; readonly key: ContributionKey; readonly result: TyId; readonly checkedRead: TyId | null;
-  readonly chain: PropertyChainRole };
+  readonly chain: PropertyChainRole; readonly inferredField?: InferredPartType };
 
 export interface ReachedAccessorGetter {
   readonly arm: AppliedAccessorArm;

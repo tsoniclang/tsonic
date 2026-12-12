@@ -12,7 +12,7 @@ import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, PropertyAccess, PropertyChain, PropertyRead, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
+import { held, holdReceiver, observePendingRead, popOperand, projectSumMember, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIteration, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
@@ -1098,6 +1098,18 @@ function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonl
     return writeInvocation(lowering, node, selected, operands.reverse(), null);
   }
   const right = popOperand(lowering, failure("an operation was reached without its final operand", node.origin));
+  const law = selected.decision.operation;
+  if (pendingOperation.form === "unary" && law.kind === "floating-arithmetic") {
+    const storage = selected.decision.result;
+    if ((law.operator !== "+" && law.operator !== "-") || law.widening !== null || right.storage !== storage)
+      return callerDefect("a floating update requires its own carrier and selected unit arithmetic", node.origin);
+    const one = constantOperand(lowering.state, storage, { kind: "literal", value: {
+      kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false },
+    } });
+    if (one === null) return false;
+    return writeOperation(lowering, node, { ...selected, decision: { ...selected.decision, operands: [storage, storage] } },
+      one, right.operand, null, null);
+  }
   const left = pendingOperation.form === "binary" ? popOperand(lowering, failure("an operation was reached without its left operand", node.origin)) : null;
   return writeOperation(lowering, node, selected, right.operand, left?.operand ?? null, pendingOperation.form === "convert" ? pendingOperation.to : null, null);
 }
@@ -1107,11 +1119,14 @@ function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<Work, { 
   const { state, body } = lowering;
   const site = siteOf(body, node);
   const consumer = lowering.work.at(-1);
-  if (decision.kind === "guarded-present") {
+  if (decision.kind === "guarded-read") {
     if (raw.kind !== "local-read" || raw.operand.kind !== "place" || raw.storage !== decision.source || decision.predicate.body !== body.body)
       return callerDefect("a guarded read must retain the same source local and predicate", node.origin);
     if (lowering.preservedLocals.has(raw.local))
       return notLoweredYet("a present value whose guarded cell is exposed to writes", node.origin);
+    const source = lowering.typeOf(decision.source);
+    if (source.kind === "union" || source.kind === "optional" && source.value !== decision.result && lowering.typeOf(source.value).kind === "union")
+      return projectSumMember(lowering, raw.operand, decision.source, decision.result, site);
     const place = newPlace(state, { kind: "checked", place: raw.operand.place, projection: { kind: "refined" }, tir: site.tir }, decision.result, node.origin);
     if (place === null) return false;
     pushOperand(lowering, { ...raw, operand: { kind: "place", place }, storage: decision.result, site });

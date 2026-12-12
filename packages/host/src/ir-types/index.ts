@@ -1,18 +1,18 @@
 import type { NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes,
   Substitute, SubstituteSignature, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
   DeclaredExecutionKey, BindingVectorKey, ReadBindingVectorKey, ArtifactBindingsKey, BindingVectorData, ArtifactBindingsData,
-  SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
+  SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
   AdmitTypePublicationStep, CreateTypePublicationWork, InternTypeGraph, RefuseTypeConstruction, TypePublicationRefusalOf } from "./contract.js";
 import type { VisitDeclaredInstances } from "./contract.js";
 import { createTypeInterner as create, internType as intern, visitDeclaredInstances as visitInstances,
   readType as read, readSignature as readCallable, viewTypes as view } from "./interner.js";
-import { substitute as transform, substituteSignature as transformSignature, projectBindingValues as projectBindings, projectSelectedSignature as projectSignature,
+import { substitute as transform, substituteSignature as transformSignature, projectBindingValues as projectBindings,
   hasLexicalTypeDependency as dependsOnLexicalType, readLexicalTypeSupport as readLexicalSupport } from "./substitute.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerComparisonOf } from "./contract.js";
-import type { VisitNativeSum, NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumPayloadOf } from "./contract.js";
-import { visitNativeSum as visitSum, nativeSumCarrierOf as sumCarrier, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
+import type { NativeSumAbiFlow, VisitNativeSum, NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumPayloadOf } from "./contract.js";
+import { nativeSumAbiFlow as sumAbi, nativeAbsenceComparisonOf as absenceComparison, visitNativeSum as visitSum, nativeSumCarrierOf as sumCarrier, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerComparisonOf as mixedIntegerComparison,
   nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
@@ -24,7 +24,7 @@ import { isNominalInstance as nominalInstance, sameNominalInstanceOwner as compa
 import { nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
-import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier,
+import { literalTypeValuesEqual as equalLiterals, nativeCarrierOf as carrier,
   nativeCoalescingResultOf as coalescingResult, nativeStringConcatenationOf as stringConcatenation, optionalValueDomainOf as optionalValueDomain,
   nativeCallableAbiFlow as callableAbi, nativeSignatureAbiFlow as signatureAbi, nativeStringUnionBaseOf as stringUnionBase,
   verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
@@ -68,6 +68,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = literalCompatibili
 export const nativeOptionalIntegerLiteralFitOf: NativeOptionalIntegerLiteralFitOf = optionalIntegerLiteralFit;
 export const nativeSumPayloadOf: NativeSumPayloadOf = sumPayload;
 export const visitNativeSum: VisitNativeSum = visitSum;
+export const nativeSumAbiFlow: NativeSumAbiFlow = sumAbi;
 export const nativeSumCarrierOf: NativeSumCarrierOf = sumCarrier;
 export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = stringUnionBase;
 export const exactFloat64LiteralFit: ExactFloat64LiteralFit = exactFloat64;
@@ -84,7 +85,6 @@ export const constantReferenceKey: ConstantReferenceKey = constantReferenceKeyOf
 export const substitute: Substitute = transform;
 export const substituteSignature: SubstituteSignature = transformSignature;
 export const projectBindingValues: ProjectBindingValues = projectBindings;
-export const projectSelectedSignature: ProjectSelectedSignature = projectSignature;
 export const hasLexicalTypeDependency: HasLexicalTypeDependency = dependsOnLexicalType;
 export const readLexicalTypeSupport: ReadLexicalTypeSupport = readLexicalSupport;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;

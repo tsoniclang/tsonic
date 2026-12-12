@@ -4186,7 +4186,12 @@ export interface CheckedGuardRead extends CheckedSourceOccurrenceRead {
   readonly typeOf: (type: TyId) => TypeTerm | undefined;
 }
 
-export type CheckedOptionalGuardOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
+export interface CheckedGuardEdge {
+  readonly predicate: NodeId;
+  readonly assumed: boolean;
+}
+
+export type CheckedGuardedReadOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
   read: CheckedGuardRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;
 
 export interface CheckedSourceRead extends HirBindingViews, CheckedSourceOccurrenceRead {
@@ -4371,7 +4376,7 @@ export type CheckedArgumentPlacementOf = (node: HirNode) => CheckedArgumentPlace
 export type CheckedArgumentOperandOf = (node: CallExpression<CheckedPhase>, placement: CheckedArgumentPlacement, body: BodyId) => Expression<CheckedPhase> | null;
 export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentStorageRead) => "mutable" | "readonly" | NativeResultLocation | null;
 
-export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
+export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) => SourceObjectField | null;
 export interface CheckedSourceObjectFields {
   readonly field: CheckedSourceObjectFieldReader;
   readonly presence: (operand: HirNode) => SourceObjectFieldPresence | null;
@@ -4730,7 +4735,7 @@ export type CheckedLiteral = HirCoreCarrier & (
 
 export type CheckedName = HirCoreCarrier & (
   | { readonly role: "tuple-label" }
-  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution; readonly presenceGuard?: NodeId }
+  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution; readonly guards?: readonly CheckedGuardEdge[] }
   | { readonly role: "assignment-target"; readonly resolution: HirResolution;
       readonly views: HirCheckerViews; readonly place: CapturedFact<HirStoragePlace>;
       readonly access: "write" | "read-write" }

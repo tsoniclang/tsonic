@@ -125,12 +125,15 @@ export interface NativeSumInjection {
 export type NativeSumPayloadResult =
   | { readonly kind: "selected"; readonly injection: NativeSumInjection }
   | { readonly kind: "unavailable" | "resource-stop" };
+export type NativeSumAbiFlow = (table: TypeTable, source: TypeTerm, destination: TypeTerm,
+  admit: NativeLiteralAdmission) => "identity" | "unavailable" | "resource-stop";
 export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedLiteralGeometryFacts,
   admit: NativeLiteralAdmission) => NativeSumPayloadResult;
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
+export type NativeSumCategory = "string" | "function" | "object" | "boolean" | "bigint" | "numeric";
 export type VisitNativeSum = (term: TypeTerm | undefined, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,
-  visit: (alternative: TyId, target: TypeTerm) => "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
+  visit: (alternative: TyId, target: TypeTerm, category: NativeSumCategory) => "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
 export type NativeStringUnionBaseOf = (term: TypeTerm, member: TyId | null, typeOf: NativeLiteralTypeOf,
   admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
 type IncompleteLiteralCompatibility =
@@ -292,8 +295,6 @@ export type ProjectBindingValues = <Stop extends TypeTableAdmissionStop>(interne
   bindings: BindingVector, limits: TypeExpansionLimits, account: TypeTableAdmissionWork<Stop>) =>
   TypeTransform<ProjectedBindingValues> | Stop;
 export type SignatureSubstitution = "lexical" | "selected";
-export type ProjectSelectedSignature = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, signature: SigId,
-  bindings: BindingVector, limits: TypeExpansionLimits, account: TypeTableAdmissionWork<Stop>) => TypeTransform<SigId | null> | Stop;
 export type SubstituteSignature = <Stop extends TypeTableAdmissionStop = never>(
   interner: TypeInterner,
   signatures: readonly SigId[],

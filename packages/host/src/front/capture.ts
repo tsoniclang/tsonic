@@ -419,7 +419,7 @@ interface CaptureAdmission {
 }
 
 interface CaptureScope extends CaptureAdmission {
-  presenceTests: Map<CheckerSymbol, Map<Node, boolean>> | null;
+  guardTests: Map<CheckerSymbol, Set<Node>> | null;
   generatorResumeSources: Map<Node, RawNodeRef> | null;
   readonly program: CheckedProgram;
   readonly file: SourceFile;
@@ -8840,7 +8840,7 @@ function promiseCompletionDepth(scope: CaptureScope, outer: TypeInterfaceApplica
   return null;
 }
 
-function retainPresenceTest(scope: CaptureScope, node: Node, occurrence: RawNodeRef): boolean {
+function retainGuardTest(scope: CaptureScope, node: Node, occurrence: RawNodeRef): boolean {
   const syntax = scope.syntaxOf(occurrence.node);
   if (syntax?.kind !== "BinaryExpression" || syntax.operatorToken.kind !== "EqualsEqualsEqualsToken"
     && syntax.operatorToken.kind !== "ExclamationEqualsEqualsToken") return true;
@@ -8858,25 +8858,25 @@ function retainPresenceTest(scope: CaptureScope, node: Node, occurrence: RawNode
   if (compared.kind === "Identifier" && scope.checker.getResolvedIntrinsicValueInfo(checkedComparison)?.kind !== "undefined") return true;
   const symbol = scope.checker.getSymbolAtLocation(checkedSubject);
   if (symbol === undefined) return true;
-  const existing = scope.presenceTests?.get(symbol);
-  if (!admit(scope, "facts", 1 + Number(existing === undefined) + Number(scope.presenceTests === null))) return false;
-  const tests = existing ?? new Map<Node, boolean>();
-  if (existing === undefined) (scope.presenceTests ??= new Map()).set(symbol, tests);
-  const equalWhenAbsent = compared.kind !== "StringLiteral" || compared.text === "object";
-  tests.set(node, (syntax.operatorToken.kind === "ExclamationEqualsEqualsToken") === equalWhenAbsent);
+  const existing = scope.guardTests?.get(symbol);
+  if (!admit(scope, "facts", 1 + Number(existing === undefined) + Number(scope.guardTests === null))) return false;
+  const tests = existing ?? new Set<Node>();
+  if (existing === undefined) (scope.guardTests ??= new Map()).set(symbol, tests);
+  tests.add(node);
   return true;
 }
 
-function reachingPresenceTest(scope: CaptureScope, node: Node, symbol: CheckerSymbol): NodeId | undefined {
+function reachingGuards(scope: CaptureScope, node: Node, symbol: CheckerSymbol): readonly Hir.CheckedGuardEdge[] | undefined {
   if (!admit(scope, "edges")) return undefined;
   const flow = scope.checker.getResolvedFlowConditionInfo(node);
   if (flow === undefined) return undefined;
   if (flow.reference !== node) return throwInvariant(invariant("A flow answer must retain its own checked reference."));
-  const tests = scope.presenceTests?.get(symbol);
+  const tests = scope.guardTests?.get(symbol);
+  let guards: Hir.CheckedGuardEdge[] | undefined;
   for (let index = 0; index < flow.conditions.length; index += 1) {
     if (!admit(scope, "edges")) return undefined;
     const condition = flow.conditions[index];
-    if (condition === undefined || tests?.get(condition.expression) !== condition.assumed) continue;
+    if (condition === undefined || !tests?.has(condition.expression)) continue;
     let unchanged = true;
     for (let assignment = 0; assignment < condition.assignments.length; assignment += 1) {
       if (!admit(scope, "edges")) return undefined;
@@ -8884,10 +8884,13 @@ function reachingPresenceTest(scope: CaptureScope, node: Node, symbol: CheckerSy
       if (target === undefined || scope.checked.ast.kindName(target) !== "KindIdentifier"
         || scope.checker.getSymbolAtLocation(target) === symbol) { unchanged = false; break; }
     }
-    if (unchanged && admit(scope, "facts")) return scope.ownNodes.get(condition.expression);
-    if (scope.meter.refusal !== null) return undefined;
+    if (!unchanged) continue;
+    if (!admit(scope, "facts", 1 + Number(guards === undefined))) return undefined;
+    const predicate = scope.ownNodes.get(condition.expression);
+    if (predicate === undefined) return throwInvariant(invariant("A reached guard retains its original condition."));
+    (guards ??= []).push({ predicate, assumed: condition.assumed });
   }
-  return undefined;
+  return guards;
 }
 
 function captureAwait(scope: CaptureScope, node: Node, occurrence: RawNodeRef, read: RawTypeId, answer: ResolvedSourceTypeInfo): RawProtocolCapture | null {
@@ -9335,7 +9338,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const { tree } = syntax;
   if (tree.kind !== "SourceFile") return throwInvariant(invariant("A module's captured tree is not a source file."));
   const queries = checked.getSourceFileQueries(file);
-  const scope: CaptureScope = { ...admission, program, file, numericLiterals, presenceTests: null, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
+  const scope: CaptureScope = { ...admission, program, file, numericLiterals, guardTests: null, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
     shape: queries.typeShape, ownNodes, sourceNodes: nodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
@@ -9723,13 +9726,13 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const symbolId = symbol === undefined ? null : rawSymbol(scope, symbol);
       if (symbol !== undefined && symbolId === null) break;
       if (!admit(scope, "facts")) break;
-      const presenceGuard = kind === "KindIdentifier" && symbol !== undefined && scope.presenceTests?.has(symbol)
-        ? reachingPresenceTest(scope, node, symbol) : undefined;
+      const guards = kind === "KindIdentifier" && symbol !== undefined && scope.guardTests?.has(symbol)
+        ? reachingGuards(scope, node, symbol) : undefined;
       if (scope.meter.refusal !== null) break;
-      if (kind === "KindBinaryExpression" && !retainPresenceTest(scope, node, reference)) break;
+      if (kind === "KindBinaryExpression" && !retainGuardTest(scope, node, reference)) break;
       const objectMembers = kind === "KindObjectLiteralExpression" && contextualType !== null ? captureObjectMembers(scope, node, reference, parentId) : undefined;
       if (objectMembers === null) break;
-      views.push({ node: reference, ...(objectMembers === undefined ? {} : { objectMembers }), ...(presenceGuard === undefined ? {} : { presenceGuard }), read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
+      views.push({ node: reference, ...(objectMembers === undefined ? {} : { objectMembers }), ...(guards === undefined ? {} : { guards }), read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
       if (kind === "KindAwaitExpression") {
         const captured = captureAwait(scope, node, reference, read, answer);

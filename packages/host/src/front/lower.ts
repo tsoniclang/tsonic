@@ -1698,9 +1698,9 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text,
           tsonic: { core: coreOf(lowering, node.id), role: "assignment-target", resolution, views: value.value.views, place: target, access } } };
       }
-      const predicate = resolution.kind === "local" ? lowering.views.get(node.id)?.presenceGuard : undefined;
+      const guards = resolution.kind === "local" ? lowering.views.get(node.id)?.guards : undefined;
       return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id),
-        role: "value", value: value.value, resolution, ...(predicate === undefined ? {} : { presenceGuard: predicate }) } } };
+        role: "value", value: value.value, resolution, ...(guards === undefined ? {} : { guards }) } } };
     }
     case "TemplateExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, head: { ...node.head, tsonic: null },
@@ -1804,8 +1804,11 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         const contextual = value.value.views.contextual;
         if (aggregate.role !== "layout-quote") {
           const source = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
+          const destination = source?.kind === "array" && contextual.kind === "available" && contextual.value !== null
+            ? readType(lowering.deps.types, contextual.value) : null;
           if (contextual.kind !== "available" || (source?.kind !== "array" && source?.kind !== "tuple")
-            || source.kind === "array" && contextual.value !== null && readType(lowering.deps.types, contextual.value).kind !== "array")
+            || source.kind === "array" && destination !== null && destination.kind !== "array" && destination.kind !== "union"
+              && !(destination.kind === "optional" && readType(lowering.deps.types, destination.value).kind === "union"))
             throw new TypeError("front: a runtime array expression requires its own checked construction source and destination.");
         }
         return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine,

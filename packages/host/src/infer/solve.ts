@@ -1152,10 +1152,11 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         if (property) return deps.rules.constraints.member.evaluate({ ...common, constraint, origin,
           storage: null, checkedRead: null, method: null, nativeProperty: true, requiredReference }, { typeWork: deps.typeWork, unit });
       }
-      const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"
+      const property = node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression" && "key" in node.tsonic;
+      const receiver = property && original?.kind === "declared"
         ? guardedReceiver ?? resolved(constraint.receiver) : null;
       const staticField = receiver?.kind === "declared" && receiver.facet === "value" ? deps.staticField(constraint.occurrence) : null;
-      const storage = staticField === null && node?.kind === "PropertyAccessExpression"
+      const storage = staticField === null && property
         ? deps.sourceFields(item.set.body)?.field(node) ?? null
         : node?.kind === "BindingElement" && original?.kind === "declared" && constraint.access === "read"
           ? checkedSourceBindingFieldOf(deps.hirBody(item.set.body), node, constraint.key, original.declaration, {

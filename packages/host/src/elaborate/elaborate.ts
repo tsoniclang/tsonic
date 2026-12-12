@@ -4,7 +4,7 @@ import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigI
 import { intrinsicAwaitRouteOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
-import { binaryOperatorOf, checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedCatchClassViewOf, checkedGuardedReadOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
@@ -118,6 +118,9 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "intrinsic" && source.intrinsic === "absence";
   const optionalLiteral = embedding.conversion === "optional-integer-literal" && destination.kind === "optional"
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
+  const sumView = embedding.conversion === "native-sum-view"
+    && (source.kind === "union" || source.kind === "optional" && destination.kind === "optional" && readType(types, source.value).kind === "union")
+    && (destination.kind === "union" || destination.kind === "optional" && readType(types, destination.value).kind === "union");
   const callableView = embedding.conversion === "callable" && source.kind === "callable"
     && (destination.kind === "callable" || destination.kind === "optional" && readType(types, destination.value).kind === "callable");
   const injection = embedding.conversion === "optional-injection" && destination.kind === "optional";
@@ -131,7 +134,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
       || source.kind === "optional" && (destination.kind === "union"
         || destination.kind === "literal" && destination.value.kind === "string" && readType(types, destination.base).kind === "string")
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
-  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !sumView && !callableView && !nominalView && !readonlyView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric" && embedding.conversion !== "exact-integer-to-float")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
@@ -641,10 +644,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (authored !== null && constraint.operator !== authored)
           return callerDefect("the compound assignment must retain its authored operator", origin);
       }
+      const arithmetic = constraint.operator === "++" ? "+" : constraint.operator === "--" ? "-" : constraint.operator;
       if ((decision.operation.operation.kind === "native-operator" || decision.operation.operation.kind === "bigint-operator"
-        || decision.operation.operation.kind === "floating-arithmetic"
         || decision.operation.operation.kind === "mixed-integer-comparison" || decision.operation.operation.kind === "integer-shift")
-        && decision.operation.operation.operator !== constraint.operator)
+        && decision.operation.operation.operator !== constraint.operator
+        || decision.operation.operation.kind === "floating-arithmetic" && decision.operation.operation.operator !== arithmetic)
         return callerDefect("the native operator decision must retain its selected operator", origin);
       if (decision.operation.operation.kind === "integer-division" && decision.operation.operation.law.operator !== constraint.operator)
         return callerDefect("the native integer division decision must retain its selected operator", origin);
@@ -886,6 +890,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (result === null || result !== finalized && (expressionType?.kind !== "optional" || expressionType.value !== result))
         return callerDefect("a selected member access retains its actual finalized result type", origin);
       const location = decision.member.location;
+      if (constraint.inferredField !== undefined && (constraint.inferredField.part.definition !== decision.member.primary
+        || constraint.inferredField.part.part.kind !== "field" || location.kind !== "data" && location.kind !== "static"
+        || deps.typeOf(constraint.result).kind !== "open"))
+        return callerDefect("an inferred field must retain its solved declaration and access type", origin);
       if (location.kind === "accessor" && location.receiver === "static") {
         const node = nodes[position];
         if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression")
@@ -1580,10 +1588,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     if (checked.role === "assignment-target") {
       const storage = checkedMemberStorageOf(node);
-      if (storage === null || member.write !== storage.write || storage.read !== null && member.read !== storage.read)
+      if (storage === null || member.write === null)
         return callerDefect("a member target requires its actual selected writable type", node.origin);
-      const access: TargetAccess = storage.read === null ? { kind: "write", storage: storage.write }
-        : { kind: "read-write", storage: storage.write, read: storage.read, narrowing: null, evidenceIndex: null };
+      const variable = variables[position];
+      if (variable !== undefined) {
+        if (member.primary === null || member.location.kind !== "data" && member.location.kind !== "static"
+          || variable.type !== member.write || storage.read !== null && member.read !== variable.type)
+          return callerDefect("an inferred field target requires its actual selected storage", node.origin);
+        read.variables.add(position);
+      } else if (member.write !== storage.write || storage.read !== null && member.read !== storage.read)
+        return callerDefect("a member target must retain its actual checked storage", node.origin);
+      const access: TargetAccess = storage.read === null ? { kind: "write", storage: member.write }
+        : { kind: "read-write", storage: member.write, read: member.read ?? callerDefect("a read-write field retains its selected read", node.origin), narrowing: null, evidenceIndex: null };
       tsonic = { role: "assignment-target", selection, access, ...(receiverCheck && { receiverCheck }) };
     } else {
       if (checked.role !== "value" || member.read === null) return callerDefect("a member read requires its actual selected type", node.origin);
@@ -1768,14 +1784,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     if (checked.role === "value" && checked.value.views.read.kind === "available") {
       const present = checked.value.views.read.value;
-      if (checked.presenceGuard !== undefined) {
+      if (checked.guards !== undefined) {
         let stop: TypePublicationStop | null = null;
-        const guard = checkedOptionalGuardOf(body, node, storage, { nodeOf: deps.nodeOf, typeOf: deps.typeOf,
+        const guard = checkedGuardedReadOf(body, node, storage, { nodeOf: deps.nodeOf, typeOf: deps.typeOf,
           admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
         if (guard !== null) {
           names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: "value",
-            narrowing: { kind: "guarded-present", source: storage, ...guard } };
+            narrowing: { kind: "guarded-read", source: storage, ...guard } };
           return;
         }
       }
@@ -1824,7 +1840,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const same = sameCheckedMemberTarget(leaf.expression.id, target.value, place.value,
             work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
           if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "elaborateBody", key: body.body });
-          if (same) selected = member.write;
+          if (same) selected = leaf.kind === "ElementAccessExpression" && !("key" in leaf.tsonic)
+            ? member.write : members[nodePosition(leaf.id)]?.member.write ?? null;
         }
       } else if (selected !== null && (name?.role !== "assignment-target" || storageOf(name.place, name.resolution) !== selected)) selected = null;
       if (node.operatorToken.kind !== "EqualsToken" && !reads || selected === null)
