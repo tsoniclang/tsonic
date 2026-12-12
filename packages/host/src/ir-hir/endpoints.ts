@@ -106,7 +106,8 @@ export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = (input
   return { kind: "refined", arguments: refined };
 };
 
-export const isCalleeWrapper: IsCalleeWrapper = node => node.kind === "ParenthesizedExpression" || node.kind === "NonNullExpression";
+export const isCalleeWrapper: IsCalleeWrapper = node => node.kind === "ParenthesizedExpression" || node.kind === "NonNullExpression"
+  || node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression";
 
 export const checkedNamespaceCallDesignatorOf: CheckedNamespaceCallDesignatorOf = call => {
   const callee = call.expression;
@@ -130,8 +131,7 @@ export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit
     case "Identifier": {
       const name = expression.tsonic;
       if (name.role !== "value") return null;
-      const resolution = name.resolution;
-      return resolution.kind === "local" || storedName(resolution) ? root.id : null;
+      return storedName(name.resolution) ? root.id : null;
     }
     case "ArrowFunction": return "role" in expression.tsonic ? null : root.id;
     case "FunctionExpression": return root.id;

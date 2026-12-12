@@ -1,6 +1,6 @@
 import type { ApplicationClosure, ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
   NominalViewRequest, NominalViewStatus, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
+import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, nativeSignatureAbiFlow, nativeSumCarrierOf, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
@@ -116,6 +116,14 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
     if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
     callee = readType(deps.types, callee.value);
   }
+  if (callee.kind === "union" && input.kind === "value-call") {
+    let stop: TypePublicationStop | null = null;
+    const carrier = nativeSumCarrierOf(callee, type => readType(deps.types, type),
+      (steps, records) => (stop ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
+    if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
+    if (carrier === "primitive-sum" || carrier === "reference-sum")
+      return noApplicableArgument(origin, "The supplied value must be narrowed to its callable alternative before invocation.");
+  }
   if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
   if (input.kind === "value-call") {
     if (receiver !== null || split) return callerDefect("an indirect invocation requires its actual callable operand", origin);
@@ -127,7 +135,14 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
         const id = callee.calls[position];
         if (id === undefined) return callerDefect("a callable must retain its ordered signature inventory", origin);
         const row = readSignature(deps.types, id);
-        if (row.declaration !== candidate.declaration) continue;
+        if (row.declaration !== candidate.declaration) {
+          if (candidate.api.body !== null || callee.calls.length !== 1 || callee.constructs.length !== 0) continue;
+          const flow = nativeSignatureAbiFlow(viewTypes(deps.types), row, signature, count => admitTypePublicationStep(work.typeWork, count));
+          if (typeof flow !== "boolean") return refuseTypeConstruction(work.typeWork, flow, origin, work.unit);
+          if (!flow) return noApplicableArgument(origin, "The callable value does not implement the requested native signature.");
+          offered = signature;
+          break;
+        }
         const owner = row.owner, sourceOwner = original.owner;
         if (owner === null || sourceOwner === null || owner.value.node !== sourceOwner.value.node
           || (owner.kind === "item" ? sourceOwner.kind !== "item" || owner.value.owner !== sourceOwner.value.owner
@@ -209,7 +224,7 @@ function* nominalArgument(occurrence: NodeRef, argument: NodeRef, authored: numb
   return { kind: "ok", diagnostics: [], value: selected };
 }
 
-function noApplicableArgument(origin: Origin, message: string): Result<never> {
+function noApplicableArgument(origin: Origin, message: string): Extract<Result<never>, { readonly kind: "refused" }> {
   const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
   return { kind: "refused", diagnostics: [{
     code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
@@ -469,7 +484,6 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
       return noApplicableArgument(origin, "The supplied value has no native representation in the selected parameter's alternatives.");
     }
-    if (needsInferredValue && form !== "callable" && form !== "native-sum-transfer") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     if (form === "incompatible-domain" || form === "lossy-numeric") {
       const parameterType = readType(deps.types, parameter.type);
       return noApplicableArgument(origin, form === "incompatible-domain" && parameterType.kind === "primitive"
@@ -477,6 +491,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
             : "Possible absence cannot be represented by this required native value parameter."
           : "The supplied value does not fit the selected native parameter.");
     }
+    if (needsInferredValue && form !== "callable" && form !== "native-sum-transfer") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     let transfers = form === "native-sum-transfer" || form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred";
     if (!operandFlow && !transfers && form === "literal-fit") {
       const room = admitTypePublicationStep(work.typeWork);

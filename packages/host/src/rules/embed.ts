@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowQualification, 
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeSumPayloadOf, visitNativeSum, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeSumAbiFlow, nativeSumCarrierOf, nativeSumPayloadOf, visitNativeSum, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -178,6 +178,23 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
       deps.selectedNativeFacts, admitPayload);
     if (stop !== null) return stop;
     if (selected.kind === "selected" && selected.injection.fit !== "literal-fit") return "native-sum-transfer";
+  }
+  if (input.kind === "union") {
+    const required = readPayload ? target.value : to;
+    let requiresArm = false;
+    const sourceSet = visitNativeSum(input, type => readType(deps.types, type), admitPayload, alternative => {
+      if (alternative === required) requiresArm = true;
+      return "continue";
+    });
+    if (stop !== null) return stop;
+    if (sourceSet === "primitive-sum" || sourceSet === "reference-sum") {
+      if (requiresArm) return "incompatible-domain";
+      if (output.kind === "union") {
+        const destination = nativeSumCarrierOf(output, type => readType(deps.types, type), admitPayload);
+        if (stop !== null) return stop;
+        if (destination === "primitive-sum" || destination === "reference-sum") return "incompatible-domain";
+      }
+    }
   }
   if (input.kind === "primitive" && isNativeIntegerPrimitive(input.primitive)) {
     if (output.kind === "primitive" && isNativeIntegerPrimitive(output.primitive)) {

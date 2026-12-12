@@ -9960,12 +9960,33 @@ test("authored same-carrier assertions preserve the operand and written type exa
       assert.deepEqual(run.value.diagnostics, []);
     }
   }
-  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal",
-    "export function cast(): boolean { return true as boolean; }")),
-  /assertion without the same selected operand, target and result type/);
-  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal",
-    "export function narrower(): boolean { return true satisfies boolean; }")),
-  /assertion without the same ready authored target and checked result/);
+  for (const [kind, wrap] of kinds) {
+    const source = `export function cast(): boolean { return ${wrap("true", "boolean")}; }`;
+    const literalInput = analysisInput(fixture, "sdk-minimal", source, ["cast"]);
+    const literal = analyzeHostProgram(literalInput);
+    assert.equal(literal.kind, "ok", JSON.stringify(literal.diagnostics));
+    const owner = literal.value.modules.find(row => row.module === literalInput.snapshot.entryPoint);
+    const [cast] = readyModuleStatements(readyModuleRoot(owner.tree));
+    const selected = owner.bodies.find(row => row.kind === "selected" && row.instance.body === cast.tsonic.signatures[0].body);
+    const wrapper = selected.tir.root.statements.nodes[0].expression;
+    assert.equal(wrapper.kind, kind);
+    assert.equal(wrapper.type.tsonic.type, selected.tir.completion);
+    assert.equal(wrapper.tsonic.conversion.role, "return");
+    const assignments = selected.mir.blocks.flatMap(block => block.statements.filter(row => row.kind === "assign"));
+    assert.equal(assignments.length, 1);
+    const { value } = assignments[0];
+    assert.equal(value.kind, "convert");
+    assert.deepEqual(value.operation.decision.operation.embedding,
+      { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } });
+    assert.equal(value.operand.kind, "constant");
+    assert.equal(value.to, selected.tir.completion);
+    const table = literal.value.index.types;
+    const run = evaluate({ ...deps, types: table, typeOf: id => table.terms[id], signatureOf: id => table.signatures[id] },
+      selected.instance, selected.mir, [], "compile-time", { query: "constValue", key: [selected.instance, "compile-time"] });
+    assert.equal(run.kind, "done");
+    assert.equal(run.value.kind, "ok");
+    assert.deepEqual(run.value.value, { kind: "value", value: { kind: "boolean", value: true, type: selected.tir.completion } });
+  }
   for (const wrap of kinds.values()) {
     const text = `export function missing(value: boolean): boolean { return ${wrap("value", "Missing")}; }`;
     const rejected = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text));

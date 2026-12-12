@@ -2000,6 +2000,15 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     if (selected.value.kind === "call") {
       let stopped: TypePublicationStop | null = null;
       const storedName = (reference: Hir.HirResolution): boolean => {
+        if (reference.kind === "local") {
+          if (reference.local.body !== lowering.captureParent.get(body)) return true;
+          const captured = lowering.captures.get(body);
+          if (captured === undefined) return throwInvariant(invariant("A call through an enclosing local must capture it."));
+          stopped = admitTypePublicationStep(lowering.typeWork, 2, captured.invoked === undefined ? 2 : 1);
+          if (stopped !== null) return false;
+          (captured.invoked ??= new Set()).add(reference.local.local);
+          return true;
+        }
         const declaration = call.moduleCallee;
         if (declaration === null) return false;
         stopped = admitTypePublicationStep(lowering.typeWork);
@@ -2025,17 +2034,6 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
       const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
         : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null, storedName);
       if (stopped !== null) return stopped;
-      if (valueOperand !== null) {
-        const name = unparenthesizedExpression<Checked>(callee);
-        const target = name.kind === "Identifier" && name.tsonic.role === "value" ? name.tsonic.resolution : null;
-        if (target?.kind === "local" && target.local.body === lowering.captureParent.get(body)) {
-          const captured = lowering.captures.get(body);
-          if (captured === undefined) return throwInvariant(invariant("A call through an enclosing local must capture it."));
-          const paid = admitTypePublicationStep(lowering.typeWork, 2, captured.invoked === undefined ? 2 : 1);
-          if (paid !== null) return paid;
-          (captured.invoked ??= new Set()).add(target.local.local);
-        }
-      }
       const search = call.stringSearch;
       let stringSearch: ItemNodeRef | null = null;
       if (search !== null) {

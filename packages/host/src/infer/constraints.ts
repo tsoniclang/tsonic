@@ -1589,50 +1589,42 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
     const result = node.tsonic.views.read;
-    if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value)
-      return notInferredYet(PORT, "an assertion without the same ready authored target and checked result", node.origin);
+    if (target.kind !== "available" || result.kind !== "available" || node.kind !== "SatisfiesExpression" && target.value !== result.value)
+      return notInferredYet(PORT, "an assertion without its ready authored target and checked result", node.origin);
     const operand = typeAt(walk, node.expression);
-    let selected: Slot = result.value;
-    if (node.kind !== "SatisfiesExpression") {
-      if (operand !== selected) {
-        const { deps, group } = walk.generation;
-        const unit = { query: "constraintsOf", key: group.id };
-        const destinationRead = admitTypePublicationStep(deps.typeWork);
-        if (destinationRead !== null) return refuseTypeConstruction(deps.typeWork, destinationRead, node.origin, unit);
-        const destination = readType(deps.types, selected);
-        if (isNominalInstance(destination)) selected = operand;
-        else if (destination.kind === "primitive"
-          && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
-          const reached = checkedResultLiteralOf(node.expression, "assertion-value", () => admitTypePublicationStep(deps.typeWork));
-          if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
-          const literal = reached.value;
-          if (reached.site?.kind === "PrefixUnaryExpression") {
-            const paid = admitTypePublicationStep(deps.typeWork);
-            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
-            const type = typeAt(walk, reached.site);
-            if (typeof type !== "number" || readType(deps.types, type).kind !== "open")
-              return callerDefect(PORT, "a signed assertion requires its actual literal type variable");
-            const fit = retainDestinationLiteral(walk, reached.site, selected, type);
-            if (fit !== true) return fit;
-          } else if (literal !== null) flow(walk, literal, typeAt(walk, literal), selected, "initialization", { kind: "body", value: refOf(walk, node.type) });
-          else {
-            const paid = admitTypePublicationStep(deps.typeWork);
-            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
-            const actual = readySlotType(walk.generation, operand);
-            const source = actual === undefined ? null : readType(deps.types, actual);
-            if (source?.kind === "error" || source?.kind === "primitive"
-              && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
-              selected = operand;
-          }
-        } else if (typeof operand === "number" && destination.kind === "tuple") {
-          const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
-            () => admitTypePublicationStep(deps.typeWork));
-          if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
-          if (contextual.value?.product === operand) selected = operand;
+    let storage = operand;
+    if (node.kind !== "SatisfiesExpression" && operand !== target.value) {
+      const { deps, group } = walk.generation;
+      const unit = { query: "constraintsOf", key: group.id };
+      const destinationRead = admitTypePublicationStep(deps.typeWork);
+      if (destinationRead !== null) return refuseTypeConstruction(deps.typeWork, destinationRead, node.origin, unit);
+      const destination = readType(deps.types, target.value);
+      if (destination.kind === "primitive"
+        && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
+        const reached = checkedResultLiteralOf(node.expression, "assertion-value", () => admitTypePublicationStep(deps.typeWork));
+        if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
+        if (reached.site?.kind === "PrefixUnaryExpression") {
+          const paid = admitTypePublicationStep(deps.typeWork);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+          const type = typeAt(walk, reached.site);
+          if (typeof type !== "number" || readType(deps.types, type).kind !== "open")
+            return callerDefect(PORT, "a signed assertion requires its actual literal type variable");
+          const fit = retainDestinationLiteral(walk, reached.site, target.value, type);
+          if (fit !== true) return fit;
+          storage = target.value;
+        } else if (reached.value !== null) {
+          flow(walk, reached.value, typeAt(walk, reached.value), target.value, "initialization", { kind: "body", value: refOf(walk, node.type) });
+          storage = target.value;
         }
+      } else if (typeof operand === "number" && destination.kind === "tuple") {
+        const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
+          () => admitTypePublicationStep(deps.typeWork));
+        if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
+        if (contextual.value !== null && contextual.value.product !== operand)
+          return callerDefect(PORT, "a contextual tuple literal retains its actual constructed storage");
       }
     }
-    walk.typeOf.set(node.id, selected);
+    walk.typeOf.set(node.id, storage);
   }
   else if (node.kind === "ConditionalExpression") {
     const { deps, group } = walk.generation;

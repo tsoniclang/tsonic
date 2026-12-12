@@ -5324,7 +5324,8 @@ export type CheckedValueCallOperandOf = (root: Expression<CheckedPhase>,
 
 export type CheckedNamespaceCallDesignatorOf = (call: CallExpression<CheckedPhase>) => PropertyAccessExpression<CheckedPhase> | null;
 
-export type IsCalleeWrapper = <P extends Phase>(node: SyntaxNode<P>) => node is ParenthesizedExpression<P> | NonNullExpression<P>;
+export type IsCalleeWrapper = <P extends Phase>(node: SyntaxNode<P>) => node is
+  ParenthesizedExpression<P> | NonNullExpression<P> | AsExpression<P> | TypeAssertion<P> | SatisfiesExpression<P>;
 
 export interface SyntaxBindingPath<P extends Phase> {
   readonly length: number;

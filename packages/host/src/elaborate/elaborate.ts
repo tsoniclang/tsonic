@@ -6,14 +6,14 @@ import { decodeBodyId, encodeBodyId, withAdmittedIntegerWidth } from "../ids/ind
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedArgumentOperandOf, checkedArgumentPlacementOf, checkedCatchClassViewOf, checkedGuardedReadOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureCapture, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirDeclaredReceiver, TirEnumResolution, TirLiteralReceiver } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, nativeNumericPeerOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, nativeNumericPeerOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement, readyMemberCallable } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType, propertyName as typedPropertyName } from "./declarations.js";
@@ -3168,36 +3168,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         }
         const type = declarationType(deps, node.type);
         if (type.kind === "refused") return type;
-        const result = node.tsonic.views.read;
-        const target = node.type.tsonic.type;
-        const operand = values[nodePosition(node.expression.id)];
-        if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value || operand === undefined)
-          return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);
-        let selected = result.value;
-        if (operand.convertedType !== selected && node.kind !== "SatisfiesExpression") {
-          const unit = { query: "elaborateBody", key: body.body };
-          const reached = admitTypePublicationStep(deps.typeWork);
-          if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, node.origin, unit);
-          const destination = readType(deps.types, selected);
-          if (isNominalInstance(destination)) selected = operand.convertedType;
-          else if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
-            const paid = admitTypePublicationStep(deps.typeWork);
-            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
-            const source = readType(deps.types, operand.convertedType);
-            if (source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
-              selected = operand.convertedType;
-          } else if (destination.kind === "tuple") {
-            const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
-              () => admitTypePublicationStep(deps.typeWork));
-            if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
-            if (contextual.value?.product === operand.convertedType) selected = operand.convertedType;
-          }
-        }
-        if (operand.convertedType !== selected)
-          return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);
+        if (node.tsonic.views.read.kind !== "available")
+          return notElaboratedYet("an assertion without its actual checked result", node.origin);
         expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
           type: type.value ?? compilerDefect("an assertion has no typed annotation", node.origin),
-          tsonic: valueOf(position, selected, node.origin) };
+          tsonic: valueOf(position, operandType(node.expression), node.origin) };
         return;
       }
       case "Identifier":
