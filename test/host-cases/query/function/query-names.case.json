@@ -1,1 +1,0 @@
-{"name":"query-names","level":"function","rule":"Different query names keep independent results for equal keys","input":"test/host-cases/query/function/query-names.input.json","expected":"test/host-cases/query/function/query-names.expected.json"}

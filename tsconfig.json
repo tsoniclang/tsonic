@@ -1,5 +1,0 @@
-{
-  "files": [],
-  "references": [],
-  "exclude": ["_old", "node_modules", ".analysis", ".temp"]
-}
