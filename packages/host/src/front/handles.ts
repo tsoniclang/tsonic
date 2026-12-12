@@ -4,7 +4,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { ModuleId, NodeId, PackageId } from "../ids/contract.js";
 import type { ExcludedExpressionForm } from "../ir-hir/contract.js";
 import type { PlatformLayout } from "../ir-types/contract.js";
-import type { ExtensionReference, ExtensionReferenceEntry, PackageLibraryData, ProjectSnapshot, SourceDeclarationPolicy } from "../snapshot/contract.js";
+import type { ExtensionReference, ExtensionReferenceEntry, NativeNominalHoldingOf, NativeResultLocationOf, PackageLibraryData, ProjectSnapshot, SourceDeclarationPolicy } from "../snapshot/contract.js";
 import type { ProgramModule, ProgramModuleSet } from "./program-data.js";
 
 export interface OpenedFile {
@@ -13,7 +13,10 @@ export interface OpenedFile {
   readonly text: string;
   readonly displacement: number;
   readonly providerModel: ProviderDeclarationModel | null;
+  readonly nominalHoldingOf?: NativeNominalHoldingOf | undefined;
+  readonly resultLocationOf?: NativeResultLocationOf | undefined;
   readonly platformLayouts: ReadonlyMap<string, PlatformLayout> | null;
+  readonly bundledLibrary: boolean;
 }
 
 /** One file's numbering: its nodes in identity order (preorder) and each node's identity. */
@@ -33,6 +36,8 @@ export interface FileSyntaxEntry {
 export interface ProviderRegistration {
   readonly reference: ExtensionReference;
   readonly provider: SourceDeclarationProvider;
+  readonly nominalHoldingOf: NativeNominalHoldingOf | undefined;
+  readonly resultLocationOf: NativeResultLocationOf | undefined;
 }
 
 export interface SessionInputs {
@@ -46,6 +51,8 @@ export interface SessionInputs {
   readonly modules: ReadonlyMap<string, ModuleId>;
   readonly packageNames: ReadonlyMap<PackageId, string | null>;
 }
+
+type NativeSourceProfile = Pick<ProjectSnapshot["nativeFacts"], "arrayIteration" | "stringIteration" | "extentMember" | "stringSearch">;
 
 interface PreparationState {
   readonly inputs: SessionInputs;
@@ -104,10 +111,11 @@ export class OpenedProgram {
   private readonly moduleRows: ProgramModuleSet;
   private readonly roleRows: readonly PackageLibraryData[];
   private readonly contributionRows: ProjectSnapshot["contributions"];
+  private readonly nativeSourceProfile: NativeSourceProfile;
   private readonly syntaxRows = new Map<string, FileSyntaxEntry>();
 
   private constructor(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"]) {
+    contributions: ProjectSnapshot["contributions"], sourceProfile: NativeSourceProfile) {
     this.checkedProgram = checked;
     this.extensionTable = table;
     for (const entry of files) {
@@ -123,12 +131,14 @@ export class OpenedProgram {
     this.moduleRows = { modules: files.map(entry => entry.origin) };
     this.roleRows = libraryData;
     this.contributionRows = contributions;
+    this.nativeSourceProfile = sourceProfile;
   }
 
   static create(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"]): OpenedProgram {
-    return new OpenedProgram(checked, table, files, libraryData, contributions);
+    contributions: ProjectSnapshot["contributions"], sourceProfile: NativeSourceProfile): OpenedProgram {
+    return new OpenedProgram(checked, table, files, libraryData, contributions, sourceProfile);
   }
+  static sourceProfile(program: OpenedProgram): NativeSourceProfile { return program.nativeSourceProfile; }
   /** The snapshot's library data: the closed inventory of library roles of the packages it captured. */
   static libraryData(program: OpenedProgram): readonly PackageLibraryData[] { return program.roleRows; }
   /** The snapshot's source contributions (safety providers, semantics modules, declaration providers). */

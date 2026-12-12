@@ -1,9 +1,9 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedClassCallQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, ConstraintSet, FlowRole, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
-import type { CompletedConversionDecision, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
+import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, ClassDescriptionOf, NominalDefinition, ReceiverAccess, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassQualifier, CheckedLayoutAlias, CheckedObjectLiteralOfMethod, CheckedOptionalPropertyStorageOf, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { ApplicationDecision, ConstraintSet, FlowRole, NarrowedRefinement, OverloadResultInput, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
+import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirBoundReceiver, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
 export interface ElaborateDeps<State> extends HirBindingViews {
   readonly cuts: CheckedTypingCuts;
@@ -15,12 +15,17 @@ export interface ElaborateDeps<State> extends HirBindingViews {
   readonly typeOf: TypeOf;
   readonly signatureOf: SignatureOf;
   readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly memberSelectionOf: (reference: NodeRef) => ReadyMemberSelection | null;
   readonly bodyOf: (body: BodyId) => HirBody | null;
   readonly itemOf: (definition: DefId) => HirNode;
+  readonly objectLiteralOfMethod: CheckedObjectLiteralOfMethod;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
+  readonly classDescriptionOf: ClassDescriptionOf;
+  readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly staticStorageOf: StaticStorageOf;
   readonly enumValueTypeOf: (member: EnumMember<CheckedPhase>) => TyId | null;
+  readonly optionalPropertyStorageOf: CheckedOptionalPropertyStorageOf;
 
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
 }
@@ -61,7 +66,14 @@ export interface ElaborateInput {
   readonly initializers: readonly ElaborationChild[];
 }
 
-export type ElaborationResult = Extract<Result<TirBody>, { readonly kind: "ok" }> | ElaborationNoResult;
+export interface ElaborationResultDemand {
+  readonly kind: "result-demand";
+  readonly caller: BodyInstance;
+  readonly request: OverloadResultInput;
+  readonly promised: TyId;
+  readonly resume: (answer: Result<ForwardedOverloadResult>) => ElaborationResult;
+}
+export type ElaborationResult = Extract<Result<TirBody>, { readonly kind: "ok" }> | ElaborationNoResult | ElaborationResultDemand;
 export type Elaborate = <State>(deps: ElaborateDeps<State>, input: ElaborateInput) => ElaborationResult;
 
 export interface SelectedCallDeps {
@@ -80,7 +92,9 @@ export interface SelectedCallOperands {
 }
 
 export type SelectedCallTarget =
-  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null }
+  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassQualifier | null; readonly forwarding?: ForwardedFormalResult }
+  | { readonly kind: "indirect"; readonly operand: NodeId; readonly presence?: NarrowedRefinement }
+  | TirBoundReceiver
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,

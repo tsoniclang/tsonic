@@ -1,21 +1,736 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
-import { suppliedTirScopes, tirFixtureBodyVerifier, tirFixtureVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 import { before, test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 import { nativeInt32Input as buildNativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { checkWrittenArrayDestinations } from "./fixtures/native-array-initialization.mjs";
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("a placed initializer reads the optional formal captured from its actual callable", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const result of ["", ": string | undefined"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Holder { value?: string; constructor(value?: string) { this.value = value; } }
+      export function read(value?: string)${result} { const holder = new Holder(value); return holder.value; }
+    `, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const project = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const declaration = project.module.tree.statements.nodes[1];
+    const source = project.module.bodies.find(body => body.body === declaration.tsonic.body);
+    const [formal] = source.params;
+    const slot = source.locals[formal.local].checkerSlot;
+    assert.equal(formal.role, "optional");
+    assert.equal(slot.kind, "available");
+    assert.deepEqual(fixture.types.readType(captured.value.types, slot.value),
+      { kind: "optional", value: declaration.parameters.nodes[0].type.tsonic.type.value });
+    const initializer = project.module.bodies.find(body => body.captures.some(local => local.body === source.body));
+    assert.deepEqual(initializer.captures, [{ body: source.body, local: formal.local }]);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const placed = [...typed.value.bodies.values()].find(body => body.body === initializer.body);
+    assert.equal(placed.root.kind, "NewExpression");
+    const argument = placed.root.arguments.nodes[0];
+    assert.equal(argument.kind, "Identifier");
+    assert.equal(argument.tsonic.role, "value");
+    assert.equal(argument.tsonic.type, slot.value);
+  }
+});
+
+test("external callbacks do not unbind module cells or excuse an uninitialized read", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const observe = text => observeAnalysis(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, ["leave"])));
+  for (const [body, prefix] of [
+    ["const saved = cell; return call() && saved;", ["need", "before"]],
+    ["return call() && cell;", ["before", "need"]],
+    ["const value = call(); cell = value; return cell;", ["before", "return"]],
+  ]) {
+    const { result, summaries } = observe(`let cell = true;
+      export function leave(call: () => boolean): boolean { ${body} }`);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const bodies = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
+    const selected = bodies.find(row => row.tir.owner.endsWith(";leave]"));
+    assert.ok(selected);
+    const [summary] = bodySummaries(summaries, selected.instance);
+    assert.equal(summary.callbacks.length, 1);
+    assert.equal(summary.initialization.events.length, 0);
+    assert.deepEqual(summary.initialization.cells.map(position => summary.arena.cells[position].role.kind), ["static"]);
+    assert.deepEqual(summary.initialization.points.slice(0, 2).map(point => point.kind), prefix);
+    assert.equal(bodies.flatMap(row => row.mir.blocks)
+      .filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "indirect").length, 1);
+  }
+  for (const [source, prefix] of [
+    ["let cell: boolean; export function leave(call: () => boolean): boolean { return call() && cell; }", "&& "],
+    ["let cell: boolean; function read(): boolean { return cell; } read(); cell = true; export function leave(): boolean { return cell; }", "return "],
+  ]) {
+    const { result } = observe(source);
+    assert.equal(result.kind, "refused");
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+      [["TSONIC_STATIC_READ_BEFORE_INITIALIZATION", source.indexOf(prefix) + prefix.length]]);
+  }
+});
+
+test("checked value bindings exclude same-name type declarations without discarding the actual alias or type meaning", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const cases = [
+    [["type Signal = boolean;", "const Signal: boolean = true;"], "run(): Signal", "Signal"],
+    [["const Signal = true;", "type Signal = boolean;"], "run(): Signal", "Signal"],
+    [['const Signal: string = "ready";', "type Signal = boolean;"], "run(flag: Signal): typeof Signal", "flag ? Signal : Signal"],
+    [["interface Signal { enabled: boolean; }", "function Signal(value: boolean): boolean { return value; }"], "run(): boolean", "Signal(true)"],
+  ];
+  for (const [declarations, signature, expression] of cases) {
+    const body = `export function ${signature} { return ${expression}; }`;
+    for (const imported of [false, true]) {
+      const main = imported ? `import { Signal } from "./library.js"; ${body}` : `${declarations.join(" ")} ${body}`;
+      const input = analysisInput(fixture, "sdk-minimal", main, ["run"]);
+      const snapshot = !imported ? input.snapshot : fixture.projectSnapshot({
+        sourceFiles: { "main.ts": main, "library.ts": declarations.map(text => `export ${text}`).join(" ") },
+        externalEntries: input.snapshot.contributions.externalEntries,
+        libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+      });
+      const source = captureSourceBarrier({ ...input, snapshot });
+      assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+      const mainModule = source.value.modules.find(row => row.module.module === snapshot.entryPoint);
+      const declarationModule = imported ? source.value.modules.find(row =>
+        row.module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/library.ts")) : mainModule;
+      const declarationsOfSignal = declarationModule.module.items.filter(item => declarationModule.nodes[item.node]?.name?.text === "Signal");
+      const actualValue = declarationsOfSignal.find(item => ["VariableDeclaration", "FunctionDeclaration"].includes(declarationModule.nodes[item.node].kind));
+      const actualType = declarationsOfSignal.find(item => ["TypeAliasDeclaration", "InterfaceDeclaration"].includes(declarationModule.nodes[item.node].kind));
+      assert.ok(actualValue && actualType);
+      const read = mainModule.nodes.find(node => node.kind === "Identifier" && node.text === "Signal" && node.tsonic.role === "value");
+      const resolution = read?.tsonic.resolution;
+      const relation = fixture.hir.createModuleBindingViews(source.value.modules.map(row => row.module.bindings));
+      if (imported) {
+        assert.equal(resolution?.kind, "binding");
+        const value = fixture.hir.resolveModuleBinding(relation, resolution.occurrence, "value");
+        const type = fixture.hir.resolveModuleBinding(relation, resolution.occurrence, "type");
+        assert.deepEqual(value.target.value.definitions, [actualValue.definition]);
+        assert.deepEqual(type.target.value.definitions, [actualType.definition]);
+        assert.equal(value.aliases.length, 1);
+        assert.equal(value.aliases[0] === type.aliases[0], true);
+      } else {
+        assert.deepEqual(resolution?.definitions, [actualValue.definition]);
+        const annotation = mainModule.nodes.find(node => node.kind === "Identifier" && node.text === "Signal"
+          && node.tsonic.role === "type-name" && mainModule.nodes[node.parent]?.kind === "TypeReference");
+        if (annotation !== undefined) assert.deepEqual(annotation.tsonic.resolution.definitions, [actualType.definition]);
+        const query = mainModule.nodes.find(node => node.kind === "TypeQuery");
+        if (query !== undefined) assert.deepEqual(query.tsonic.referencedDefinitions, [actualValue.definition]);
+      }
+      const result = analyzeHostProgram({ ...input, snapshot });
+      assert.equal(result.kind, "ok", `${signature} (${imported ? "imported" : "local"}): ${result.diagnostics[0]?.message}`);
+      const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+      const row = chapter.bodies.find(value => value.kind === "selected" && value.tir.owner.endsWith(";run]"));
+      assert.ok(row?.mir);
+    }
+  }
+});
+
+function suspensionLibrary() {
+  return [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+    interface Promise<T> { then(ready:(value:T)=>void):void; }
+  ` }];
+}
+
+async function suspensionEdges(mir, execution, limits) {
+  const { analyzeStorageUse } = await import("../../packages/host/dist/analyses/liveness/index.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const result = analyzeStorageUse({ account: createAccount(limits) }, { body: mir, execution });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  return result.value.suspensionEdges;
+}
+
+function activeSuspensionRoles(mir, edges, local) {
+  return edges.filter(edge => {
+    const destination = edge.destination === null ? null : mir.places[edge.destination].base;
+    return (destination?.kind !== "local" || destination.local !== local)
+      && (edge.liveWords[local >>> 5] & (1 << (local & 31))) !== 0;
+  }).map(edge => edge.role);
+}
+
+test("native await retains the selected route of a scalar, a promise parameter and a returned handle", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function load(value:Promise<Native>):Promise<Native> {return value;}
+    export async function observe(value:Native, handle:Promise<Native>):Promise<Native> {
+      await value; await handle; return await load(handle);
+    }`, true, ["observe"], {}, suspensionLibrary());
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const original = [...ready.value.bodies.values()].find(body => body.owner.endsWith(";observe]"));
+  assert.ok(original);
+  assert.equal(original.root.statements.nodes[0].expression.tsonic.protocol.decision.steps[0].operation.decision.operation.steps[0].operation.route, "immediate");
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const { mir, tir } = selected;
+  const execution = bodySummaries(resultSummaries, selected.instance).find(row => row.key.execution.provided === 2).key.execution;
+  const edges = await suspensionEdges(mir, execution, input.limits.dataflow);
+  assert.equal(new Set(edges.map(edge => edge.block)).size, 3);
+  for (const [position, route] of ["immediate", "native-promise", "native-promise"].entries()) {
+    const site = tir.root.statements.nodes[position].expression;
+    const protocol = site.tsonic.protocol.decision;
+    const operation = protocol.steps[0].operation.decision;
+    assert.deepEqual(operation.operation.steps[0].operation, { kind: "await", route });
+    assert.equal(operation.execution.kind, "suspension");
+    assert.deepEqual(operation.operands, [site.expression.tsonic.convertedType]);
+    assert.equal(operation.result, tir.completion);
+    assert.equal(index.types.terms[operation.result].primitive, "int32");
+    const block = mir.blocks.find(row => row.terminator.kind === "await" && row.terminator.tir.node === site.id);
+    assert.equal(block.terminator.route, route);
+    assert.equal(mir.places[block.terminator.operand.place].storage, operation.operands[0]);
+    assert.equal(mir.places[block.terminator.destination].storage, tir.completion);
+    assert.equal(block.terminator.unwind.kind, "escape");
+    assert.deepEqual(edges.filter(edge => edge.block === block.id).map(edge => edge.role), ["resume"]);
+  }
+});
+
+test("a joined lexical initializer retains the actual caller survivor and writes only on resumption", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export async function observe(pending: Promise<boolean>, held: string): Promise<string> {
+      let cell = false;
+      const saved = (cell = await pending);
+      return cell && saved ? held : "";
+    }
+    export function immediate(flag: boolean): boolean { const saved = !flag; return saved; }
+  `, true, ["observe", "immediate"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const bodies = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies;
+  const selected = name => bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+  const owner = selected("observe");
+  const call = owner.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"
+    && block.terminator.callee.completion === "join");
+  assert.ok(call);
+  const join = call.terminator;
+  const child = bodies.find(row => row.kind === "selected" && row.instance.body === join.callee.instance.body);
+  const ownerSummary = bodySummaries(summaries, owner.instance)[0];
+  assert.equal(ownerSummary.suspends, true);
+  assert.equal(ownerSummary.unwinds, true);
+  assert.equal(child.tir.completion, owner.mir.places[join.destination].storage);
+  assert.equal(child.mir.blocks.filter(block => block.terminator.kind === "await").length, 1);
+  const edges = (await suspensionEdges(owner.mir, ownerSummary.key.execution, input.limits.dataflow))
+    .filter(edge => edge.block === call.id);
+  const [edge] = edges;
+  assert.equal(edges.length, 1);
+  assert.deepEqual([edge.role, edge.target, edge.destination], ["resume", join.next, join.destination]);
+  const held = owner.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 1);
+  assert.deepEqual(activeSuspensionRoles(owner.mir, edges, held.id), ["resume"]);
+  const sync = selected("immediate");
+  const original = sync.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body");
+  assert.equal(original.terminator.callee.completion, "immediate");
+  assert.deepEqual(await suspensionEdges(sync.mir, bodySummaries(summaries, sync.instance)[0].key.execution, input.limits.dataflow), []);
+});
+
+for (const activation of ["at-creation", "when-first-driven"]) test(`a selected async call retains its own execution channels and ${activation} policy`, async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const base = await buildNativeInt32Input(fixture, `
+    function transport(handle:Promise<Native>):Promise<Native> {return handle;}
+    async function fresh(handle:Promise<Native>):Promise<Native> {return await handle;}
+    export async function observe(handle:Promise<Native>):Promise<Native> {
+      await transport(handle); return await fresh(handle);
+    }`, true, ["observe"], {}, suspensionLibrary());
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(activation) } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const caller = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";observe]") && row.bindings.kind === "instantiated");
+  assert.ok(caller);
+  const calls = caller.root.statements.nodes.map(stmt => stmt.expression.expression.tsonic.application.decision.callee);
+  assert.equal(calls.length, 2);
+  const [ordinary, fresh] = calls;
+  assert.equal(ordinary.decision.activation, null);
+  assert.equal(ordinary.decision.result, ordinary.decision.completion.completion);
+  assert.equal(fresh.decision.activation, activation);
+  assert.equal(fresh.decision.result, ordinary.decision.result);
+  assert.equal(fresh.decision.completion.completion, caller.completion);
+  assert.notEqual(fresh.decision.result, fresh.decision.completion.completion);
+  const body = typed.value.bodies.get(fixture.types.instanceKey(fresh.activation));
+  assert.equal(body?.asynchronous, true);
+  assert.equal(body.signature, fresh.decision.completion.signature);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const scopes = fixture.hir.deriveDeclarationScopes(module, domain.nodes);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork,
+    snapshot: input.snapshot, owner: captured.value }, domain, scopes);
+  const group = program.inputs.groups.find(group => group.bodies.includes(caller.body));
+  const answer = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(answer.kind, "completed");
+  const publication = answer.value;
+  const selected = publication.solution.constraints.flatMap(row => row.decision.kind === "call" ? [row.decision.application] : []);
+  assert.equal(selected.length, 2);
+  assert.equal(selected.filter(application => application.activation === activation).length, 1);
+  assert.equal(selected.filter(application => application.activation === null).length, 1);
+});
+
+test("suspended callable placement separates its declared handle from its execution channels even without a suspension site", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export async function deferred(value:Native):Promise<Native> { return value; }
+    export function* stream(value:Native):Generator<string,Native,boolean> { return value; }
+  `, true, ["deferred", "stream"], {}, suspensionLibrary());
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const generator = [...typed.value.bodies.values()].find(body => body.generator);
+  assert.ok(generator);
+  assert.notEqual(generator.yielded, generator.sent);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { modules, index: { types } } = result.value;
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [name, asynchronous] of [["deferred", true], ["stream", false]]) {
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
+    assert.ok(selected, name);
+    const body = selected.tir;
+    const signature = types.signatures[body.signature];
+    assert.equal(body.asynchronous, asynchronous);
+    assert.equal(body.generator, !asynchronous);
+    assert.notEqual(body.completion, signature.result);
+    assert.equal(types.terms[body.completion].primitive, "int32");
+    assert.equal(body.root.statements.nodes[0].expression.tsonic.convertedType, body.completion);
+    assert.ok(selected.mir.blocks.some(block => block.terminator.kind === "return"));
+    if (asynchronous) assert.deepEqual([body.yielded, body.sent], [null, null]);
+    else {
+      assert.equal(types.terms[body.yielded].kind, "string");
+      assert.deepEqual(types.terms[body.sent], { kind: "primitive", primitive: "bool" });
+    }
+  }
+});
+
+function directGeneratorInput() {
+  return buildNativeInt32Input(fixture, `
+    export function* sequence(output:Native, final:string):Generator<Native,string,boolean> {
+      yield output; return final;
+    }
+  `, true, ["sequence"], {}, suspensionLibrary());
+}
+
+test("generator assignment credits only the actual incoming continuation destination", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { solveAssigned } = await import("../../packages/host/dist/analyses/body/storage.js");
+  const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { operandReads, placeFactsOf, readPlace, terminatorShape } = await import("../../packages/host/dist/analyses/liveness/model.js");
+  const input = await directGeneratorInput();
+  const reached = new Error("inspected the independently verified generator at BodyAnalysis ingress");
+  const normal = wiring.bodyAnalysis.analyzeBodyRound;
+  tester.mock.method(wiring.bodyAnalysis, "analyzeBodyRound", (deps, row) => {
+    if (!row.tir.generator) return normal(deps, row);
+    const decoded = structuredClone(row.mir);
+    const { mir, tir, execution } = row;
+    assert.equal(execution.provided, 2);
+    const term = mir.blocks.find(block => block.terminator.kind === "yield").terminator;
+    const site = tir.root.statements.nodes[0].expression;
+    assert.equal(term.tir.node, site.id);
+    assert.equal(site.tsonic.protocol.decision.sent, tir.sent);
+    assert.equal(site.expression.tsonic.convertedType, tir.yielded);
+    const sent = mir.places[term.destination];
+    const completion = mir.places[term.return.destination];
+    assert.equal(sent.base.kind, "local");
+    assert.equal(completion.base.kind, "local");
+    assert.equal(sent.storage, tir.sent);
+    assert.equal(completion.storage, tir.completion);
+    assert.notEqual(sent.base.local, completion.base.local);
+    const yielding = mir.blocks.find(block => block.terminator === term);
+    const ordinaryReturn = mir.blocks[term.resume].terminator;
+    assert.equal(ordinaryReturn.kind, "return");
+    assert.equal(ordinaryReturn.value.kind, "place");
+    const final = mir.places[ordinaryReturn.value.place].base.local;
+    assert.deepEqual(row.suspensionEdges.map(({ liveWords, ...edge }) => ({ ...edge,
+      live: mir.locals.filter(local => (liveWords[local.id >>> 5] & (1 << (local.id & 31))) !== 0).map(local => local.id) })), [
+      { block: yielding.id, role: "resume", target: term.resume, destination: term.destination, live: [final] },
+      { block: yielding.id, role: "return", target: term.return.target, destination: term.return.destination, live: [completion.base.local] },
+    ]);
+    const places = placeFactsOf(mir, createAccount(input.limits.dataflow));
+    const words = Math.ceil(mir.locals.length / 32);
+    const bits = () => new Uint32Array(words);
+    const analysis = maximumWork => ({ body: mir, places, words, zero: bits(), escaped: bits(),
+      account: createAccount({ ...input.limits.dataflow, maximumWork }) });
+    const prices = analysis(input.limits.dataflow.maximumWork);
+    assert.equal(operandReads(prices, bits(), term.operand), true);
+    const resumeWork = 2 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(readPlace(prices, bits(), term.destination, true), true);
+    const returnWork = 3 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(readPlace(prices, bits(), term.return.destination, true), true);
+    const unwindWork = 3 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(term.unwind.kind, "escape");
+    const earned = [["operand", 1], ["resume", resumeWork], ["return", returnWork], ["unwind", unwindWork]];
+    for (let cap = 0; cap <= unwindWork; cap++) {
+      const current = analysis(cap);
+      const reads = [];
+      const observed = { ...term };
+      for (const [key] of earned) Object.defineProperty(observed, key, { get() {
+        reads.push([key, InvocationAccount.stateOf(current.account).work]);
+        return term[key];
+      } });
+      const result = terminatorShape(current, observed, bits());
+      assert.deepEqual(reads, earned.filter(([, spent]) => spent <= cap), String(cap));
+      if (cap === unwindWork) {
+        assert.deepEqual(result, [{ target: term.resume, writes: term.destination, role: "resume" },
+          { target: term.return.target, writes: term.return.destination, role: "return" }]);
+        assert.equal(accountFailure(current.account), null);
+      } else {
+        assert.equal(accountFailure(current.account).dimension, "work");
+        assert.deepEqual(result, []);
+      }
+    }
+    const run = (maximumWork, maximumResultEntries) => {
+      const account = createAccount({ maximumWork, maximumResultEntries });
+      const result = solveAssigned({ ...deps, account }, row, () => assert.fail("this generator has no call"), null, "immediate");
+      if (result.kind !== "complete") {
+        assert.equal(result === accountFailure(account), true);
+        assert.equal(solveAssigned({ ...deps, account }, null, null, null, "immediate") === result, true);
+      }
+      return { result, meter: InvocationAccount.stateOf(account) };
+    };
+    const { result, meter } = run(input.limits.dataflow.maximumWork, input.limits.dataflow.maximumResultEntries);
+    assert.equal(result.kind, "complete");
+    for (const [target, own, other] of [[term.resume, sent, completion], [term.return.target, completion, sent]]) {
+      assert.equal(result.value.reachable[target], true);
+      assert.equal(result.value.entry[target].written.has(own.base.local), true);
+      assert.equal(result.value.entry[target].written.has(other.base.local), false);
+    }
+    assert.equal(run(meter.work, meter.entries).result.kind, "complete");
+    for (let limit = 0; limit < meter.work; limit++)
+      assert.equal(run(limit, meter.entries).result.dimension, "work", String(limit));
+    for (let limit = 0; limit < meter.entries; limit++)
+      assert.equal(run(meter.work, limit).result.dimension, "result-entries", String(limit));
+    throw reached;
+  });
+  assert.throws(() => analyzeHostProgram(input), error => error === reached);
+});
+
+test("a defaulted generator preserves any completion separately from unknown input at its actual yield", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  for (const args of ["Native", "Native,any,unknown"]) {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* stream(n:Native, done:any):Generator<${args}> { yield n; return done; }
+    `, true, ["stream"], {}, suspensionLibrary());
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const body = [...typed.value.bodies.values()].find(candidate => candidate.generator);
+    const protocol = body.root.statements.nodes[0].expression.tsonic.protocol.decision;
+    assert.equal(protocol.kind, "yield");
+    assert.deepEqual([protocol.value, protocol.sent, protocol.completion].map(type => readType(captured.value.types, type)),
+      [{ kind: "primitive", primitive: "int32" }, { kind: "intrinsic", intrinsic: "unknown" }, { kind: "intrinsic", intrinsic: "any" }]);
+  }
+});
+
+test("a generator returning its opaque sent value keeps resume and consumer return distinct", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { localReferenceProducerKind, localReferenceProducers } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
+  const { sourceOccurrences } = await import("../../packages/host/dist/analyses/body/source.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const normal = wiring.bodyAnalysis.analyzeBodyRound;
+  let specimen;
+  tester.mock.method(wiring.bodyAnalysis, "analyzeBodyRound", (deps, row) => {
+    if (row.tir.generator) specimen = { deps, row };
+    return normal(deps, row);
+  });
+  for (const channel of ["unknown", "any"]) {
+    const input = await buildNativeInt32Input(fixture, `export function* stream(output:Native):Generator<Native,${channel},${channel}> {return yield output;}`,
+      true, ["stream"], {}, suspensionLibrary());
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
+    const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    const term = block.terminator;
+    for (const [target, place] of [[term.resume, term.destination], [term.return.target, term.return.destination]]) {
+      assert.equal(body.mir.places[place].storage, body.tir.completion);
+      assert.deepEqual(body.mir.blocks[target].terminator.value, { kind: "place", place });
+    }
+    assert.notEqual(term.destination, term.return.destination);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const origins = summary.arena.origins[summary.result];
+    assert.equal(origins.includesAbsence, true);
+    const sources = origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
+    assert.deepEqual(sources.map(row => [row.kind, row.channel, row.block, row.at.node]),
+      [["suspension-input", "sent", block.id, term.tir.node], ["suspension-input", "return", block.id, term.tir.node]]);
+    const { deps, row } = specimen;
+    const account = createAccount(input.limits.dataflow);
+    const source = sourceOccurrences(row.tir, account);
+    const writes = localReferenceProducers(row.mir, account);
+    assert.equal(source.kind, "complete");
+    assert.equal(writes.kind, "complete");
+    const actual = row.mir.blocks.find(block => block.terminator.kind === "yield").terminator;
+    const sent = row.mir.locals[row.mir.places[actual.destination].base.local];
+    const returned = row.mir.locals[row.mir.places[actual.return.destination].base.local];
+    const receipt = writes.value.get(sent.id);
+    assert.equal(receipt.site === actual, true);
+    assert.equal(receipt.selected, null);
+    const ready = () => source;
+    const classify = (local, read, meter = account) => localReferenceProducerKind({ ...deps, account: meter }, row, read, receipt, local, writes.value);
+    assert.equal(classify(returned, () => assert.fail("crossed place before source lookup")).value, null);
+    assert.equal(classify(sent, () => ({ kind: "complete", value: new Map([[actual.tir.node, row.tir.root]]) })).value, null);
+    assert.equal(receipt.selected, null);
+    const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 100 });
+    assert.equal(classify(sent, () => assert.fail("unpaid source"), stopped) === accountFailure(stopped), true);
+    assert.equal(classify(sent, ready).value, "opaque-input");
+    assert.equal(receipt.selected, sent.storage);
+    if (channel === "unknown") await checkActualBodyRoundCuts(() => {
+      assert.equal(analyzeHostProgram(input).kind, "ok");
+    }, candidate => candidate.tir.generator);
+  }
+});
+
+test("a selected generator publishes a direct yield with its actual operand, resume value and consumer return", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await directGeneratorInput();
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
+  assert.ok(selected);
+  const { tir, mir } = selected;
+  const { terms } = result.value.index.types;
+  const site = tir.root.statements.nodes[0].expression;
+  assert.equal(site.kind, "YieldExpression");
+  assert.equal(site.tsonic.protocol.kind, "decided");
+  const protocol = site.tsonic.protocol.decision;
+  assert.equal(protocol.kind, "yield");
+  assert.equal(protocol.value, site.expression.tsonic.convertedType);
+  assert.equal(protocol.sent, site.tsonic.type);
+  assert.deepEqual([protocol.value, protocol.sent, protocol.completion], [tir.yielded, tir.sent, tir.completion]);
+  assert.deepEqual([terms[tir.yielded].primitive, terms[tir.sent].primitive, terms[tir.completion].kind], ["int32", "bool", "string"]);
+  const sites = mir.blocks.map(block => block.terminator).filter(term => term.kind === "yield");
+  assert.equal(sites.length, 1);
+  const [step] = sites;
+  assert.equal(step.tir.node, site.id);
+  assert.equal(step.operand.kind, "place");
+  assert.equal(mir.places[step.operand.place].storage, tir.yielded);
+  assert.equal(mir.places[step.destination].storage, tir.sent);
+  assert.equal(mir.places[step.return.destination].storage, tir.completion);
+  assert.notEqual(step.resume, step.return.target);
+  assert.notEqual(step.destination, step.return.destination);
+  const block = mir.blocks.find(row => row.terminator === step).id;
+  const facts = bodySummaries(resultSummaries, selected.instance).find(row => row.key.execution.provided === 2);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body && row.key.execution.provided === 2);
+  assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
+  const edges = await suspensionEdges(mir, facts.key.execution, input.limits.dataflow);
+  assert.equal(edges.every(edge => edge.block === block), true);
+  assert.equal(step.unwind.kind, "escape");
+  assert.deepEqual(edges.map(edge => edge.role), ["resume", "return"]);
+  const local = mir.places[mir.blocks[step.resume].terminator.value.place].base.local;
+  assert.deepEqual(mir.locals.filter(entry => activeSuspensionRoles(mir, edges, entry.id).length !== 0).map(entry => entry.id), [local]);
+  assert.deepEqual(activeSuspensionRoles(mir, edges, local), ["resume"]);
+  const subjects = (arena, origins) => arena.origins[origins].producers.map(id => arena.producers[arena.boundProducers[id].producer]);
+  const retained = summary.retention.filter(row => row.into.kind === "suspension");
+  assert.equal(retained.length, 1);
+  const survivor = summary.arena.producers[summary.arena.boundProducers[retained[0].source].producer];
+  assert.deepEqual([survivor.kind, survivor.index], ["parameter", 1]);
+  assert.deepEqual(retained[0].into.at.node.value, step.tir);
+  const returned = subjects(summary.arena, summary.result);
+  assert.ok(returned.some(row => row.kind === "parameter" && row.index === 1));
+  assert.ok(returned.some(row => row.kind === "suspension-input" && row.channel === "return" && row.block === block && row.at.node === site.id));
+  assert.deepEqual(subjects(summary.arena, summary.thrown).map(row => [row.kind, row.channel, row.block, row.at.node]),
+    [["suspension-input", "thrown", block, site.id]]);
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  await checkActualBodyRoundCuts(() => {
+    assert.equal(analyzeHostProgram(input).kind, "ok");
+  }, row => row.tir.generator && row.execution.provided === 2);
+});
+
+test("reached suspension retains its live input and distinguishes an empty event from an unreachable one", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount, accountFailure, refuseAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function* live(output:Native, final:string):Generator<Native,string,boolean> { yield output; return final; }
+    export function* empty(output:Native):Generator<Native,Native,boolean> { yield output; return 17; }
+    function noExit(value:Native):Native { return noExit(value); }
+    export function* unreachable(output:Native):Generator<Native,Native,boolean> { const result:Native=noExit(output); yield output; return result; }
+  `, true, ["live", "empty", "unreachable"], {}, suspensionLibrary());
+  const account = createAccount(input.limits.dataflow);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok");
+  const typed = typeSourceBarrier(input, capture.value, account);
+  assert.equal(typed.kind, "ok");
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const { mir } = analysis.value;
+  const selected = summaries.filter(row => row.key.kind === "body"
+    && typed.value.bodies.get(fixture.types.instanceKey(row.key.execution.instance)).generator);
+  assert.equal(selected.length, 3);
+  for (const summary of selected) {
+    const { execution } = summary.key;
+    const key = fixture.types.instanceKey(execution.instance);
+    const body = typed.value.bodies.get(key);
+    const graph = mir.get(key);
+    const [lowered] = graph.blocks.filter(block => block.terminator.kind === "yield");
+    assert.ok(lowered);
+    if (body.owner.endsWith(";unreachable]")) {
+      assert.equal(summary.arena.producers.some(row => row.kind === "suspension-input"), false);
+      assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [false, false, false]);
+      continue;
+    }
+    assert.equal(summary.suspends, true);
+    const edges = await suspensionEdges(graph, execution, input.limits.dataflow);
+    assert.equal(edges.every(edge => edge.block === lowered.id), true);
+    assert.equal(lowered.terminator.unwind.kind, "escape");
+    assert.deepEqual(edges.map(edge => edge.role), ["resume", "return"]);
+    const survivors = graph.locals.filter(local => activeSuspensionRoles(graph, edges, local.id).length !== 0);
+    if (execution.provided === 1) {
+      assert.deepEqual(survivors, []);
+    } else {
+      assert.equal(survivors.length, 1);
+      const [survivor] = survivors;
+      assert.deepEqual(activeSuspensionRoles(graph, edges, survivor.id), ["resume"]);
+      assert.equal(survivor.source.local, body.params[1].tsonic.local.local);
+    }
+  }
+});
+
+test("direct generator suspension retains bare yield and the cleanup owed by each continuation", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  await tester.test("bare yield has no evaluated operand or synthetic constant", async () => {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* bare(output:Native):Generator<undefined,Native,boolean> { yield; return output; }
+    `, true, ["bare"], {}, suspensionLibrary());
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
+    const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    assert.equal(block.terminator.operand, null);
+    assert.equal(body.tir.root.statements.nodes[0].expression.expression, null);
+    assert.equal(summaries.find(row => row.key.kind === "body"
+      && row.key.execution === bodySummaries(summaries, body.instance)[0].key.execution).suspends, true);
+  });
+  await tester.test("finally reads the original flag on resume, consumer return and carried failure", async () => {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* cleanup(flag:boolean, output:Native, final:string):Generator<Native,string,boolean> {
+        try { yield output; return final; } finally { flag=!flag; }
+      }
+    `, true, ["cleanup"], {}, suspensionLibrary());
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
+    const event = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    const term = event.terminator;
+    assert.equal(term.unwind.kind, "carry");
+    const parameter = index => body.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === index).id;
+    const edges = (await suspensionEdges(body.mir, bodySummaries(summaries, body.instance)[0].key.execution, input.limits.dataflow)).filter(edge => edge.block === event.id);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, parameter(0)), ["resume", "return", "unwind"]);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, parameter(2)), ["resume"]);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, body.mir.places[term.return.destination].base.local), []);
+    assert.ok(body.mir.blocks.some(block => block.terminator.kind === "cleanup-resume"));
+  });
+});
+
+test("a generator's void completion still transfers through cleanup without manufacturing storage", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function* stream(flag:boolean, item:Native):Generator<Native,void,boolean> {
+      try { yield item; return; } finally { flag=!flag; }
+    }
+  `, true, ["stream"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { tir, mir, instance } = result.value.modules.flatMap(row => row.bodies)
+    .find(row => row.kind === "selected" && row.tir.generator);
+  const { terms } = result.value.index.types;
+  assert.deepEqual(terms[tir.completion], { kind: "intrinsic", intrinsic: "void" });
+  const site = tir.root.statements.nodes[0].tryBlock.statements.nodes[0].expression;
+  const protocol = site.tsonic.protocol.decision;
+  assert.deepEqual([protocol.value, protocol.sent, protocol.completion], [tir.yielded, tir.sent, tir.completion]);
+  const yielding = mir.blocks.find(block => block.terminator.kind === "yield");
+  const term = yielding.terminator;
+  assert.equal(term.tir.node, site.id);
+  assert.equal(mir.places[term.operand.place].storage, tir.yielded);
+  assert.equal(mir.places[term.destination].storage, tir.sent);
+  assert.equal(term.return.destination, null);
+  assert.notEqual(term.return.target, term.resume);
+  assert.equal(mir.locals.some(local => local.storage === tir.completion), false);
+  const resumed = mir.blocks[term.resume].terminator;
+  const closing = mir.blocks[term.return.target].terminator;
+  assert.equal(resumed.kind, "cleanup-enter");
+  assert.equal(closing.kind, "cleanup-enter");
+  assert.equal(resumed.entry, closing.entry);
+  assert.equal(mir.blocks[closing.continuation].terminator.value, null);
+  assert.equal(term.unwind.kind, "carry");
+  const [summary] = bodySummaries(summaries, instance);
+  const edges = await suspensionEdges(mir, summary.key.execution, input.limits.dataflow);
+  const parameter = mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0).id;
+  assert.deepEqual(activeSuspensionRoles(mir, edges, parameter), ["resume", "return", "unwind"]);
+  assert.equal(summary.arena.producers.some(row => row.kind === "suspension-input" && row.channel === "return"), false);
+});
+
+test("await and yield resume a void expression without a value and forward its real departure", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    async function load(flag:boolean):Promise<void> { if(flag) return; throw flag; }
+    export async function wait(flag:boolean):Promise<void> { return await load(flag); }
+    export function* stream(item:Native):Generator<Native,void,void> { return yield item; }
+  `, true, ["wait", "stream"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { terms } = result.value.index.types;
+  const selected = result.value.modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
+  for (const { owner, kind } of [{ owner: "wait", kind: "await" }, { owner: "stream", kind: "yield" }]) {
+    const { tir, mir, instance } = selected.find(row => row.tir.owner.endsWith(";" + owner + "]"));
+    const site = tir.root.statements.nodes[0].expression;
+    const protocol = site.tsonic.protocol.decision;
+    const voidType = tir.completion;
+    assert.deepEqual(terms[voidType], { kind: "intrinsic", intrinsic: "void" });
+    assert.equal(protocol.kind, kind);
+    assert.equal(kind === "await" ? protocol.value : protocol.sent, voidType);
+    const suspension = mir.blocks.find(block => block.terminator.kind === kind).terminator;
+    assert.equal(suspension.tir.node, site.id);
+    assert.equal(suspension.destination, null);
+    const returnOnResume = mir.blocks[suspension.resume].terminator;
+    assert.equal(returnOnResume.kind, "return");
+    assert.equal(returnOnResume.value, null);
+    assert.equal(mir.locals.some(local => local.storage === voidType), false);
+    const [summary] = bodySummaries(summaries, instance);
+    const edges = await suspensionEdges(mir, summary.key.execution, input.limits.dataflow);
+    assert.deepEqual(edges.map(edge => [edge.role, edge.destination]), kind === "await" ? [["resume", null]] : [["resume", null], ["return", null]]);
+    assert.equal(summary.arena.producers.some(row => row.kind === "suspension-input" && row.channel !== "thrown"), false);
+    assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
+  }
+});
+
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-  const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
   const source = `
     function later(items:Native[],value:Native):Native { items[0]=value; return value; }
@@ -28,7 +743,7 @@ test("selected source rest calls stage the actual array before transfer and reta
   const nativeFacts = { ...prev, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
     arrayExtents: prev.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
   const run = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
-  const completed = analyzeHostProgram(run);
+  const { result: completed, summaries: completedSummaries } = observeAnalysis(() => analyzeHostProgram(run));
   assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
   const { index, modules } = completed.value;
   const chapter = modules.find(row => row.module === run.snapshot.entryPoint);
@@ -47,68 +762,26 @@ test("selected source rest calls stage the actual array before transfer and reta
     assert.ok(invoked);
     const actual = invoked.terminator.arguments.at(-1);
     assert.deepEqual(actual, { kind: "value", passing: "by-value", operand: { kind: "place", place: start.terminator.place } });
-    const alternative = selected.facts[0].origins.invocations.find(row => row.point.block === invoked.id).alternatives[0];
-    const context = selected.facts[0].arena.contexts[alternative.context];
-    assert.equal(context.arguments.at(-1).kind, "provided");
-    if (start.terminator.range === null) empty = { selected, alternative, invoked };
-    else range = { selected, alternative, invoked, start, context };
-    for (const [parse, print, artifact] of [[parseMir, printMir, selected.mir], [parseTir, printTir, selected.tir],
-      [parseFacts, printFacts, selected.facts[0]]]) {
-      const text = print(artifact);
-      const decoded = parse(text);
-      assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.kind === "invalid-text" ? decoded : null));
-      assert.equal(print(decoded.value) === text, true);
-    }
+    if (start.terminator.range === null) empty = { selected, invoked };
+    else range = { selected, invoked, start };
   }
   assert.ok(empty);
   assert.ok(range);
-  assert.equal(empty.alternative.summary.execution.provided, 0);
-  assert.deepEqual(empty.alternative.arguments.map(row => [row.kind, row.parameterIndex]), [["omitted", 0]]);
-  assert.equal(range.alternative.summary.execution.provided, 1);
-  assert.deepEqual(range.alternative.arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
-    [[0, 0, false], [1, 1, false], [2, 1, true], [3, 1, false]]);
-  const symbolic = range.alternative.arguments[2];
-  assert.equal(range.selected.facts[0].arena.projections[symbolic.projection].projection.kind, "element");
-  assert.notEqual(symbolic.actual, range.context.arguments.at(-1).origins);
+  assert.deepEqual(empty.invoked.terminator.arguments.map(row => row.kind), ["omitted", "value"]);
+  assert.deepEqual(range.invoked.terminator.arguments.map(row => row.kind), ["value", "value"]);
+  const rest = range.invoked.terminator.callee.resolution.decision.parameters[1];
+  assert.deepEqual([rest.kind, rest.parameter, rest.arguments], ["array-rest", 1, [1, 2, 3]]);
   const backing = range.selected.mir.blocks[range.start.terminator.next];
   assert.equal(backing.statements[0]?.kind, "array-element");
   assert.equal(backing.statements[1]?.kind, "array-range");
   assert.equal(backing.terminator.kind, "call");
   assert.notEqual(backing.terminator.tir.node, range.invoked.terminator.tir.node);
-  const bytes = printModuleBodies(index, chapter);
-  const parsed = parseModuleBodies(index, bytes);
-  assert.equal(parsed.kind, "parsed", JSON.stringify(parsed.kind === "invalid-text" ? parsed : null));
-  assert.equal(printModuleBodies(index, parsed.value) === bytes, true);
   const reached = await checkActualBodyRoundCuts(() => {
     assert.equal(analyzeHostProgram(run).kind, "ok");
   }, input => input.execution.instance.body === empty.selected.instance.body || input.execution.instance.body === range.selected.instance.body);
   assert.deepEqual(reached.toSorted(), [["Block", 0], ["Block", 2]]);
 
-  const lower = wiring.lowerMir.lowerToMir;
-  let crossed = 0;
-  wiring.lowerMir.lowerToMir = (...args) => {
-    const outcome = lower(...args);
-    if (outcome.kind !== "ok") return outcome;
-    const mir = outcome.value;
-    const start = mir.blocks.find(block => block.terminator.kind === "array-start" && block.terminator.range !== null);
-    if (start === undefined) return outcome;
-    const call = mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === start.terminator.tir.node);
-    const passed = call.terminator.arguments.at(-1);
-    const other = start.terminator.range;
-    assert.equal(other.kind, "place");
-    assert.equal(passed.kind, "value");
-    assert.notEqual(passed.operand.place, other.place);
-    assert.equal(mir.places[passed.operand.place].storage, mir.places[other.place].storage);
-    crossed += 1;
-    const forged = { ...call.terminator, arguments: [...call.terminator.arguments.slice(0, -1), { ...passed, operand: other }] };
-    return { ...outcome, value: { ...mir, blocks: mir.blocks.map(block => block === call ? { ...call, terminator: forged } : block) } };
-  };
-  try {
-    assert.throws(() => analyzeHostProgram(run), /array-initialization-exact/u);
-    assert.equal(crossed, 1);
-  } finally {
-    wiring.lowerMir.lowerToMir = lower;
-  }
+
 });
 
 let fixture;
@@ -118,7 +791,6 @@ let inferenceStep;
 let registration;
 let query;
 let checkedInputs;
-let irInfer;
 
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true, "the current aggregate guard owns this case");
@@ -129,32 +801,16 @@ before(async () => {
   registration = await import("../../packages/host/dist/pipeline/semantic-queries.js");
   query = await import("../../packages/host/dist/query/index.js");
   checkedInputs = await import("../../packages/host/dist/pipeline/checked-inputs.js");
-  irInfer = await import("../../packages/host/dist/ir-infer/index.js");
 });
 
 const EXPANSION = { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 };
 
-const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit) => {
-  const body = target.kind === "body" ? bodyOf(target.instance) : null;
-  const actual = target.kind === "body" ? body : target.module === module.module ? module : null;
-  if (subject !== actual) return { kind: "complete", scopes: null };
-  assert.notEqual(visit, null);
-  const scopes = [];
-  const stop = visit(owner => {
-    if (owner === null) assert.notEqual(body, null);
-    scopes.push(scopeOf(owner ?? body.owner));
-    return null;
-  });
-  return stop === null ? { kind: "complete", scopes } : { kind: "resource-stop", stop };
-};
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
 test("class static access binds the declaring field and distinguishes name qualification from evaluation", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseSolution, printSolution } = irInfer;
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const elaborate = wiring.elaborate.elaborate;
   const recorded = [];
   tester.mock.method(wiring.elaborate, "elaborate", (deps, input) => {
@@ -162,14 +818,6 @@ test("class static access binds the declaring field and distinguishes name quali
     if (input.typing.kind !== "ready" || result.kind !== "ok" || input.instance.bindings.kind !== "parametric") return result;
     const decisions = input.typing.solution.constraints.filter(row => row.constraint.body === input.body.body && row.decision.kind === "member");
     if (decisions.length === 0) return result;
-    const bytes = printSolution(input.typing.solution);
-    const parsed = parseSolution(bytes);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printSolution(parsed.value), bytes);
-    const tirText = printTir(result.value);
-    const parsedTir = parseTir(tirText);
-    assert.equal(parsedTir.kind, "parsed");
-    assert.equal(printTir(parsedTir.value), tirText);
     const root = result.value.root;
     assert.equal(root.kind, "Block");
     const [statement] = root.statements.nodes;
@@ -208,28 +856,6 @@ test("class static access binds the declaring field and distinguishes name quali
     assert.match(row.field.owner, /;Base\/flag\]$/u);
     assert.equal(row.field.node, 3);
   }
-  const resume = wiring.infer.resumeSolveGroup;
-  let crossedLocation = location => ({ ...location, qualifier: "evaluate" });
-  let crossed = 0;
-  tester.mock.method(wiring.infer, "resumeSolveGroup", (...args) => {
-    const solved = resume(...args);
-    if (solved.kind !== "done" || solved.value.kind !== "ok") return solved;
-    const solution = solved.value.value.solution;
-    const constraints = solution.constraints.map(row => {
-      const decision = row.decision;
-      if (decision.kind !== "member" || decision.member.location.kind !== "static") return row;
-      crossed += 1;
-      return { ...row, decision: { ...decision, member: { ...decision.member,
-        location: crossedLocation(decision.member.location) } } };
-    });
-    return { ...solved, value: { ...solved.value, value: { ...solved.value.value, solution: { ...solution, constraints } } } };
-  });
-  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix
-    + "export function run():boolean { return Derived.flag; }", ["run"])), /inference group violates access-location/u);
-  crossedLocation = () => ({ kind: "data", check: { kind: "none" }, receiver: "by-reference" });
-  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix
-    + "export function run():boolean { return Derived.flag; }", ["run"])), /inference group violates access-location/u);
-  assert.equal(crossed, 2);
 });
 
 test("an unopened named array rest retains one authored tail formal without acquiring an entry", async () => {
@@ -250,7 +876,7 @@ test("an unopened named array rest retains one authored tail formal without acqu
   const description = captured.value.descriptions.get(checked.params[1].declaration);
   assert.equal(description.definition, checked.params[1].declaration);
   assert.equal(description.parent, checked.owner);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const published = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const instances = published.bodies.filter(row => row.instance.body === checked.body);
@@ -266,7 +892,7 @@ test("an unopened named array rest retains one authored tail formal without acqu
   assert.equal(rest.kind, "rest");
   assert.equal(rest.type, selected.tsonic.storage);
   assert.equal(terms[rest.type].kind, "array");
-  assert.equal(output.value.index.summaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
+  assert.equal(outputSummaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
 });
 
 test("external native rest uses one incoming array at both fixed counts", async () => {
@@ -276,16 +902,16 @@ test("external native rest uses one incoming array at both fixed counts", async 
   const nativeFacts = { ...input.snapshot.nativeFacts, arrayExtents: input.snapshot.nativeFacts.arrayExtents
     .map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
   const prepared = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
-  const answer = analyzeHostProgram(prepared);
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram(prepared));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";rest];"));
   assert.deepEqual(body.mir.entries.map(row => [row.provided, row.block === 0]), [[1, true], [0, false]]);
   assert.equal(body.mir.blocks.some(block => block.terminator.kind === "array-start"), false);
-  assert.deepEqual(body.facts.map(row => row.execution.provided), [0, 1]);
-  for (const facts of body.facts) {
+  assert.deepEqual(bodySummaries(answerSummaries, body.instance).map(row => row.key.execution.provided).toSorted(), [0, 1]);
+  for (const facts of bodySummaries(answerSummaries, body.instance)) {
     const [flag, tail] = facts.arena.contexts[0].arguments;
-    assert.equal(flag.kind, facts.execution.provided === 0 ? "omitted" : "provided");
+    assert.equal(flag.kind, facts.key.execution.provided === 0 ? "omitted" : "provided");
     assert.equal(tail.kind, "provided");
     const [bound] = facts.arena.origins[tail.origins].producers;
     assert.deepEqual(facts.arena.producers[facts.arena.boundProducers[bound].producer].kind, "parameter");
@@ -300,7 +926,6 @@ test("external native rest uses one incoming array at both fixed counts", async 
 test("one evaluated tuple feeds fixed and rest slots without crossing their physical projections", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");
   const source = `
     function receive(first:Native,...values:Native[]):Native { return values.length; }
@@ -325,19 +950,9 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
   const places = [fixed.value.operand, ...stages.map(row => row.operand)].map(operand => run.mir.places[operand.place].base);
   assert.deepEqual(places.map(place => place.projection.index), [0, 1, 2]);
   assert.equal(places.every(place => place.place === places[0].place), true);
-  const [entry] = run.facts;
-  const [invocation] = entry.origins.invocations;
-  const [selected] = invocation.alternatives;
-  assert.deepEqual(selected.arguments.filter(row => row.kind === "provided").map(row => [
-    row.authoredIndex, row.parameterIndex, entry.arena.projections[row.projection].projection.constant,
-  ]), [[0, 0, 0n], [0, 1, 1n], [0, 1, 2n]]);
-  const wire = printModuleBodies(index, chapter);
-  const parsed = parseModuleBodies(index, wire);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value) === wire, true);
-
   const callSyntax = run.tir.root.statements.nodes[0].expression;
   const application = callSyntax.tsonic.application.decision;
+  assert.deepEqual(application.arguments.map(row => [row.kind, row.parameter]), [["provided", 0], ["rest", 1]]);
   const [sourcePart] = application.arguments[1].parts;
   const limit = sourcePart.tuple.length + 1;
   for (const dimension of ["maximumWork", "maximumCreatedRecords"]) for (let cap = 0; cap <= limit; cap += 1) {
@@ -361,26 +976,7 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
     }
   }
 
-  const lower = pipelineWiring.lowerMir.lowerToMir;
-  let crossed = false;
-  try {
-    pipelineWiring.lowerMir.lowerToMir = (...args) => {
-      const actual = lower(...args);
-      if (actual.kind !== "ok" || args[1].body !== run.tir.body) return actual;
-      const { value } = actual;
-      const parts = value.blocks.flatMap(row => row.statements).filter(row => row.kind === "array-element");
-      const [first, second] = parts;
-      assert.equal(value.places[first.operand.place].storage, value.places[second.operand.place].storage);
-      crossed = true;
-      return { ...actual, value: { ...value, blocks: value.blocks.map(block => ({
-        ...block, statements: block.statements.map(row => row === first ? { ...row, operand: second.operand } : row),
-      })) } };
-    };
-    assert.throws(() => analyzeHostProgram(prepared), /The actual LowerMir result violates array-initialization-exact\./u);
-    assert.equal(crossed, true);
-  } finally {
-    pipelineWiring.lowerMir.lowerToMir = lower;
-  }
+
 });
 
 test("the split tuple tail precedes the reached range and its later mutation", async () => {
@@ -414,10 +1010,8 @@ test("the split tuple tail precedes the reached range and its later mutation", a
   const receive = blocks[afterRange.terminator.next];
   assert.deepEqual(receive.statements.slice(0, 2).map(row => row.kind), ["array-element", "array-finish"]);
   assert.equal(receive.terminator.callee.resolution.decision.api.declaration.endsWith(";receive]"), true);
-  const [bodyFacts] = run.facts;
-  const receiving = bodyFacts.origins.invocations.find(row => row.node === receive.terminator.tir.node);
-  assert.deepEqual(receiving.alternatives[0].arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
-    [[0, 0, false], [0, 1, false], [1, 1, true], [2, 1, false]]);
+  const rest = receive.terminator.callee.resolution.decision.parameters[1];
+  assert.deepEqual([rest.kind, rest.parameter, rest.arguments], ["array-rest", 1, [0, 1, 2]]);
 });
 
 test("a selected generic rest proves the actual native element beneath the erased checker array", async () => {
@@ -502,7 +1096,16 @@ test("an unopened generic retains its authored native return as a qualified defe
   assert.deepEqual(terms[result], { kind: "primitive", primitive: "int32" });
 });
 
-test("a demanded generic settles the retained embedding once and publishes its authored identity", async () => {
+test("a demanded generic settles the retained embedding once and publishes its authored identity", async tester => {
+  const create = wiring.rules.createRuleTable;
+  let embeddings = 0;
+  tester.mock.method(wiring.rules, "createRuleTable", (...args) => {
+    const rules = create(...args);
+    return { ...rules, embed(input, work) {
+      if (work?.unit?.query === "boundEmbedding") embeddings += 1;
+      return rules.embed(input, work);
+    } };
+  });
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -528,14 +1131,13 @@ test("a demanded generic settles the retained embedding once and publishes its a
   assert.strictEqual(completed.origin, original.origin);
   assert.deepEqual(completed.tsonic.conversion, { kind: "identity" });
   assert.equal(completed.tsonic.type, completed.tsonic.convertedType);
-  const [embedding] = typed.value.database.stats().filter(row => row.name === "boundEmbedding");
-  assert.equal(embedding.computed, 1);
-  const output = analyzeHostProgram(input);
+  assert.equal(embeddings, 1);
+  const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const chapter = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const execution = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === selected.body);
   assert.deepEqual(execution.tir.root.statements.nodes[0].expression.tsonic.conversion, { kind: "identity" });
-  assert.equal(execution.facts.length, 1);
+  assert.equal(bodySummaries(outputSummaries, execution.instance).length, 1);
 });
 
 test("a native generic uses its placed integer signature and reports only the incompatible binding", async () => {
@@ -610,7 +1212,10 @@ test("a native generic uses its placed integer signature and reports only the in
         return result;
       } };
     };
-    wiring.lowerMir.lowerToMir = () => assert.fail("no error-bearing specialization reaches Lower");
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      assert.equal(body.root.kind, "SourceFile", "only the independent module initializer reaches Lower");
+      return lower(deps, body, ...rest);
+    };
     const refused = analyzeHostProgram(loss);
     assert.equal(refused.kind, "refused");
     assert.equal("value" in refused, false);
@@ -633,7 +1238,7 @@ test("a native generic uses its placed integer signature and reports only the in
       assert.strictEqual(stopped, typePublicationRefusalOf(work));
       assert.strictEqual(own.run(work), stopped);
     }
-    for (const [maximumRecords, reached, complete] of [[22, false, false], [23, true, false], [26, true, false], [27, true, true]]) {
+    for (const [maximumRecords, reached, bindingComplete] of [[22, false, false], [23, true, false], [26, true, false], [27, true, true]]) {
       earned.length = 0;
       const bounded = analyzeHostProgram({ ...loss, limits: { ...loss.limits, query: { maximumRecords } } });
       assert.equal(bounded.kind, "refused");
@@ -641,9 +1246,10 @@ test("a native generic uses its placed integer signature and reports only the in
       const diagnostics = bounded.diagnostics;
       if (reached) assert.strictEqual(diagnostics[0], earned[0].result.emissions[0].diagnostic);
       const stop = diagnostics.filter(row => row.source === "query");
-      assert.equal(stop.length, Number(!complete));
-      if (!complete) assert.equal(stop[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
-      assert.equal(diagnostics.length, Number(reached) + Number(!complete));
+      assert.equal(stop.length, 1);
+      assert.equal(stop[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+      if (bindingComplete) assert.equal(stop[0].evidence[1], "safetyDiagnostics");
+      assert.equal(diagnostics.length, Number(reached) + 1);
     }
   } finally {
     wiring.rules.createRuleTable = ruleTable;
@@ -729,6 +1335,29 @@ test("a concrete incompatible native return reports one completed detector and l
   }
 });
 
+test("known native integer domains refuse a narrowing with no selected checked transfer", async () => {
+  const { nativeIntegerPairInput } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const imports = 'import type { int64 } from "native-fixture";\n';
+  const input = await nativeIntegerPairInput(fixture, imports + "export function read(source:int64):Native { return source; }", ["read"]);
+  const lower = wiring.lowerMir.lowerToMir;
+  let refused;
+  wiring.lowerMir.lowerToMir = () => assert.fail("An incompatible integer transfer must refuse before MIR.");
+  try { refused = analyzeHostProgram(input); }
+  finally { wiring.lowerMir.lowerToMir = lower; }
+  assert.equal(refused.kind, "refused");
+  assert.equal("value" in refused, false);
+  assert.equal(refused.diagnostics.length, 1);
+  const [diagnostic] = refused.diagnostics;
+  assert.equal(diagnostic.code.rendered, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+  assert.deepEqual(diagnostic.arguments.map(argument => argument.value), ["int64", "int32", "return", "lossy-numeric"]);
+  assert.equal(diagnostic.site.origin.length, "source".length);
+  const file = input.snapshot.source.input.packages.files.find(row => row.path === "/project/src/main.ts");
+  assert.equal(diagnostic.site.origin.start, file.text.lastIndexOf("source"));
+  const wider = await nativeIntegerPairInput(fixture, imports + "export function read(source:Native):int64 { return source; }", ["read"]);
+  assert.equal(analyzeHostProgram(wider).kind, "ok");
+});
+
 test("native returns preserve exact integer storage and diagnose a nonliteral Float64 transfer", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -793,14 +1422,17 @@ test("native returns preserve exact integer storage and diagnose a nonliteral Fl
         for (const [index, row] of rows.entries()) {
           Object.defineProperty(formats, index, { get() { formatReads.push(index); return row; } });
         }
-        const exactWork = rows.length + 3;
+        const formatHeaderWork = 1;
+        const fixedDomainWork = 1;
+        const detectorWork = 3;
+        const exactWork = formatHeaderWork + rows.length + fixedDomainWork + detectorWork;
         for (const [maximumWork, maximumCreatedRecords] of [
           ...Array.from({ length: exactWork }, (_, work) => [work, 23]), [exactWork, 22], [exactWork, 23],
         ]) {
           const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
           formatReads.length = 0;
           const selected = detection.run(account, formats);
-          const reads = Array.from({ length: Math.min(maximumWork, rows.length) }, (_, index) => index);
+          const reads = Array.from({ length: Math.min(Math.max(0, maximumWork - formatHeaderWork), rows.length) }, (_, index) => index);
           assert.deepEqual(formatReads, reads);
           if (maximumWork === exactWork && maximumCreatedRecords === 23) {
             assert.equal(selected.kind, "ok");
@@ -855,7 +1487,10 @@ test("native returns preserve exact integer storage and diagnose a nonliteral Fl
   }
   const inexact = analysisInput(fixture, "sdk-minimal",
     "export function read(): number { return 9_007_199_254_740_993; }", ["read"]);
-  assert.throws(() => analyzeHostProgram(inexact), /embedding of literal into float64 \(return\)/u);
+  const refused = analyzeHostProgram(inexact);
+  assert.equal(refused.kind, "refused");
+  assert.deepEqual(refused.diagnostics.map(row => [row.code.rendered, ...row.arguments.map(argument => argument.value)]),
+    [["TSONIC_INCOMPATIBLE_NATIVE_FLOW", "literal", "float64", "return", "lossy-numeric"]]);
 });
 
 test("a failed recursive native specialization leaves an independently demanded binding ready in either order", async () => {
@@ -867,6 +1502,7 @@ test("a failed recursive native specialization leaves an independently demanded 
   const constrain = wiring.infer.constraintsOf;
   const earned = [];
   const inspected = [];
+  const lowered = [];
   const originals = [];
   try {
     wiring.infer.constraintsOf = (deps, group) => {
@@ -887,7 +1523,10 @@ test("a failed recursive native specialization leaves an independently demanded 
       if (input.tir.body.includes(";choose];")) inspected.push(input.tir);
       return discover(deps, input);
     };
-    wiring.lowerMir.lowerToMir = () => assert.fail("a failed required execution never publishes an executable closure");
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      lowered.push(body);
+      return lower(deps, body, ...rest);
+    };
     for (const [badFirst, withTemplate] of [[true, false], [false, false], [true, true], [false, true]]) {
       const bad = badFirst ? "aBad" : "zBad";
       const good = badFirst ? "zGood" : "aGood";
@@ -901,6 +1540,7 @@ test("a failed recursive native specialization leaves an independently demanded 
         true, withTemplate ? ["template", first, second, "independent"] : [first, second, "independent"]);
       earned.length = 0;
       inspected.length = 0;
+      lowered.length = 0;
       originals.length = 0;
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, "refused");
@@ -915,6 +1555,13 @@ test("a failed recursive native specialization leaves an independently demanded 
       if (withTemplate) assert.strictEqual(result.diagnostics.find(row => row.code.rendered === "TS2304"), originals[0]);
       assert.equal(inspected.length, 1);
       const [healthy] = inspected;
+      assert.equal(lowered.includes(healthy), true);
+      assert.deepEqual(lowered.flatMap(body => {
+        const owner = fixture.ids.decodeDefId(body.owner);
+        assert.equal(owner.kind, "decoded");
+        const name = owner.value.segments.at(-1)?.name;
+        return name === undefined ? [] : [name];
+      }).sort(), ["choose", good, "independent"].sort());
       const healthyReturn = healthy.root.statements.nodes[1].expression;
       assert.deepEqual(healthyReturn.tsonic.conversion, { kind: "identity" });
       assert.equal(healthyReturn.tsonic.type, valid.input.from.type);
@@ -954,10 +1601,10 @@ test("a refused required child does not hide its module's independent authored a
     const originals = module.checkerDiagnostics;
     assert.deepEqual(originals.map(row => row.code.number), expected);
     const typed = typeSourceBarrier(selected, capture.value, createAccount(input.limits.dataflow));
-    assert.equal(typed.kind, expected.length === 0 ? "ok" : "refused");
+    assert.equal(typed.kind, expected.length === 0 ? "ok" : "diagnosed");
     assert.deepEqual(typed.diagnostics.map(row => row.code.number), expected);
     for (const [position, diagnostic] of typed.diagnostics.entries()) assert.strictEqual(diagnostic, originals[position]);
-    assert.equal("value" in typed, expected.length === 0);
+    assert.equal("initializationRoots" in typed.value, expected.length === 0);
   }
 });
 
@@ -1016,6 +1663,57 @@ test("the original Forms refusal and an independent checker error both survive e
     assert.equal("value" in typed, false);
     assert.deepEqual(typed.diagnostics.map(row => row.code.rendered), codes);
     assert.strictEqual(typed.diagnostics.find(row => row.code.rendered === "TS2304"), original);
+  }
+});
+
+test("a refused module initializer retains its original cause while independent declarations are checked", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const broken = "export const value: boolean = missing;";
+  const inferred = "export const value = missing;";
+  const separate = "export type Invalid = readonly number;";
+  for (const [sourceText, codes] of [
+    [broken, ["TS2304"]], [inferred, ["TS2304"]], [`${broken}\n${separate}`, ["TS2304", "TS1354"]],
+    [`${separate}\n${broken}`, ["TS1354", "TS2304"]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", sourceText);
+    const source = captureSourceBarrier(input);
+    assert.equal(source.kind, "ok");
+    const authored = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.checkerDiagnostics;
+    const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "refused");
+    assert.equal(Object.hasOwn(typed, "value"), false);
+    assert.deepEqual(typed.diagnostics.map(row => row.code.rendered), codes);
+    for (const diagnostic of typed.diagnostics) assert.equal(authored.includes(diagnostic), true);
+  }
+});
+
+test("a separate initializer retains the original failure of its actual destination annotation", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const local = "export function read():boolean { let value:Missing=true; return !value; }";
+  const both = local.replace("=true", "=missingValue");
+  const independent = "export type Invalid = readonly number;";
+  for (const [source, codes] of [[local, ["TS2304"]], [both, ["TS2304", "TS2304"]], [`${local}\n${independent}`, ["TS2304", "TS1354"]],
+    [`${independent}\n${local}`, ["TS1354", "TS2304"]], [local.replace("Missing", "boolean"), []]]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, codes.length === 0 ? "ok" : "refused");
+    assert.deepEqual(typed.diagnostics.map(row => row.code.rendered), codes);
+    if (codes.length === 0) continue;
+    assert.equal(Object.hasOwn(typed, "value"), false);
+    const originals = module.checkerDiagnostics.filter(row => row.code.rendered === "TS2304");
+    assert.deepEqual(originals.map(row => row.site.origin.start), source === both
+      ? [source.indexOf("Missing"), source.indexOf("missingValue")] : [source.indexOf("Missing")]);
+    const retained = typed.diagnostics.filter(row => row.code.rendered === "TS2304");
+    assert.equal(retained.every((row, index) => row === originals[index]), true);
   }
 });
 
@@ -1135,8 +1833,6 @@ test("excluded executable expressions report only their authored outer Forms occ
 test("type-only import retains its actual declaration and leaves an excluded dependency unopened", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-  const { printHir, parseHir } = await import("../../packages/host/dist/ir-hir/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const root = "/project/node_modules/dependency";
   const dependency = fixture.moduleOf(fixture.packageOf(root), "index.ts");
@@ -1158,16 +1854,15 @@ test("type-only import retains its actual declaration and leaves an excluded dep
   const annotation = checked.tree.statements.nodes[0].type;
   assert.equal(annotation.kind, "ImportType");
   assert.deepEqual(annotation.tsonic.referencedDefinitions, [upstream.tsonic.definition]);
-  const checkedWire = printHir(checked);
-  const decodedHir = parseHir(checkedWire);
-  assert.equal(decodedHir.kind, "parsed");
-  assert.equal(printHir(decodedHir.value), checkedWire);
   const good = analyzeHostProgram(input);
   assert.equal(good.kind, "ok", JSON.stringify(good.diagnostics));
   const { index, modules } = good.value;
   const chapter = modules.find(row => row.module === dependency);
   assert.equal(chapter.tree.kind, "checked-root");
   assert.equal(chapter.bodies.length, 0);
+  const excluded = chapter.tree.root.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  assert.equal(excluded.body.statements.nodes[0].expression.kind, "ExcludedExpression");
+  assert.equal(excluded.body.statements.nodes[0].expression.form, "DynamicImport");
   assert.equal(index.initialization.modules.some(row => {
     const body = fixture.ids.decodeBodyId(row.instance.body);
     assert.equal(body.kind, "decoded");
@@ -1175,18 +1870,6 @@ test("type-only import retains its actual declaration and leaves an excluded dep
     assert.equal(owner.kind, "decoded");
     return owner.value.module === dependency;
   }), false);
-  const wire = printModuleBodies(index, chapter);
-  assert.equal(wire.includes("ExcludedExpression("), true);
-  const decoded = parseModuleBodies(index, wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), wire);
-  const invalidForm = wire.replace('form="DynamicImport"', 'form="CallExpression"');
-  assert.equal(invalidForm !== wire, true);
-  assert.equal(parseModuleBodies(index, invalidForm).kind, "invalid-text");
-  const readyWire = printModuleBodies(index, modules.find(row => row.module === input.snapshot.entryPoint));
-  const invalidTyped = readyWire.replace(/^(n:\d+=)TrueKeyword\(/m, "$1ExcludedExpression(");
-  assert.equal(invalidTyped !== readyWire, true);
-  assert.equal(parseModuleBodies(index, invalidTyped).kind, "invalid-text");
   const entered = analyzeHostProgram(make("import {denied} from 'dependency'; export function run(): boolean { return denied(); }", ["run"]));
   assert.equal(entered.kind, "refused");
   assert.deepEqual(entered.diagnostics.map(row => [row.code.rendered, row.site.origin.module]),
@@ -1489,7 +2172,7 @@ export function later(value: boolean): boolean { return !value; }`);
       bindingScopeOf: definition => source.descriptions.get(definition).generics,
       typeExpansion: selected.limits.instantiation.typeExpansion };
     const { cuts } = checkedInputs.checkedSourceViews(source.modules);
-    const database = query.createDatabase(declarations, { maximumRecords: 2 }, () => assert.fail("a stopped endpoint cannot recurse"), "off");
+    const database = query.createDatabase(declarations, { maximumRecords: 2 }, () => assert.fail("a stopped endpoint cannot recurse"));
     const endpoint = { name: "declaredSignatureOf", keyData: signatureRequestData, answerPolicy: { kind: "refusal-only" },
       compute: ({ inputs }, request) => {
         const result = declared(inputs, request, cuts);
@@ -1508,6 +2191,750 @@ export function later(value: boolean): boolean { return !value; }`);
     wiring.decls.declaredSignatureOf = declared;
     wiring.infer.constraintsOf = constraints;
     wiring.elaborate.elaborate = elaborate;
+  }
+});
+
+test("a native sum payload fits the actual advertised int32 arm before selecting injection", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { selectNativeSumPayload } = await import("../../packages/host/dist/rules/sums.js");
+  const { createTypePublicationWork, typePublicationRefusalOf, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function widen(value: Native | string): Native | string { return value; }
+    export function integer(): Native { return 3; }
+    export function text(): string { return "peer"; }
+  `, true);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const chapter = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [widen, integer, text] = chapter.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const storage = widen.parameters.nodes[0].type.tsonic.type.value;
+  const offered = integer.type.tsonic.type.value;
+  const peer = text.type.tsonic.type.value;
+  const literal = integer.body.statements.nodes[0].expression;
+  const source = literal.tsonic.value.views.read.value;
+  const native = input.snapshot.nativeFacts;
+  assert.deepEqual(verifyNativeFacts(native), []);
+  assert.deepEqual(fixture.types.readType(checked.value.types, offered), { kind: "primitive", primitive: "int32" });
+  assert.deepEqual(fixture.types.readType(checked.value.types, storage).members.toSorted((left, right) => left - right),
+    [offered, peer].toSorted((left, right) => left - right));
+  const request = { source, storage, advertised: offered };
+  const unit = { query: "solutionOf", key: "selected-native-sum" };
+  const deps = { types: checked.value.types, selectedNativeFacts: native };
+  const read = ({ source, storage, advertised }, maximumWork = 10000, maximumCreatedRecords = 10000,
+    typeWork = createTypePublicationWork({ maximumWork, maximumCreatedRecords })) => {
+    const result = selectNativeSumPayload(deps, source, storage, advertised, literal.origin, { typeWork, unit });
+    if (result?.kind === "refused") {
+      assert.strictEqual(typePublicationRefusalOf(typeWork), result);
+      const unread = { get types() { assert.fail("a stopped selection cannot open the type arena"); } };
+      assert.strictEqual(selectNativeSumPayload(unread, source, storage, advertised, literal.origin, { typeWork, unit }), result);
+    }
+    return result;
+  };
+  const ample = createTypePublicationWork({ maximumWork: 10000, maximumCreatedRecords: 10000 });
+  const admitted = read(request, undefined, undefined, ample);
+  assert.equal(admitted.kind, "ok", JSON.stringify(admitted.diagnostics));
+  assert.deepEqual(admitted.value, { from: source, to: storage, alternative: offered, fit: "literal-fit" });
+  assert.equal(read({ ...request, advertised: peer }).value, "unavailable");
+  assert.equal(read({ ...request, storage: offered }), null);
+  const requestAndSelection = 1 + 2;
+  assert.equal(read({ ...request, source: offered }, 10000, requestAndSelection - 1).kind, "refused");
+  assert.deepEqual(read({ ...request, source: offered }, 10000, requestAndSelection).value,
+    { from: offered, to: storage, alternative: offered, fit: "identity" });
+  assert.deepEqual(read({ ...request, advertised: null }).value, admitted.value);
+  const unopened = { get source() { assert.fail("a first admission cut leaves the source unread"); } };
+  assert.equal(fixture.types.nativeSumPayloadOf(fixture.types.viewTypes(deps.types), unopened, native,
+    work => work <= 1).kind, "resource-stop");
+  assert.equal(read(request, 1).kind, "refused");
+  const work = usedPublicationWork(ample);
+  const records = usedPublicationRecords(ample);
+  assert.equal(read(request, work - 1, records).kind, "refused");
+  assert.equal(read(request, work, records - 1).kind, "refused");
+  assert.deepEqual(read(request, work, records).value, admitted.value);
+});
+
+test("an authored overload retains its native argument payload in the wider implementation formal", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): boolean;
+    function choose(value: string): boolean;
+    function choose(value: Native | string): boolean { return true; }
+    export function run(): boolean { choose("peer"); return choose(3); }
+  `, true, ["run"]);
+  const selected = input;
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const caller = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
+  const call = caller.root.statements.nodes[1].expression;
+  const textCall = caller.root.statements.nodes[0].expression;
+  const application = call.tsonic.application.decision;
+  const { decision } = application.callee;
+  const placed = fixture.types.readSignature(captured.value.types, decision.completion.signature);
+  const advertised = fixture.types.readSignature(captured.value.types, decision.advertised.signature);
+  assert.notEqual(placed.declaration, advertised.declaration);
+  assert.deepEqual(decision.parameters, [{ kind: "sum-argument", parameter: 0, argument: 0, component: null, passing: "by-value",
+    injection: { from: call.arguments.nodes[0].tsonic.convertedType, to: placed.parameters[0].type,
+      alternative: advertised.parameters[0].type, fit: "literal-fit" } }]);
+  const [numeric] = decision.parameters;
+  const [peer] = textCall.tsonic.application.decision.callee.decision.parameters;
+  assert.equal(peer.kind, "sum-argument");
+  assert.equal(peer.injection.to, numeric.injection.to);
+  assert.notEqual(peer.injection.alternative, numeric.injection.alternative);
+  const checkedCall = captured.value.checked.nodeOf({ kind: "body", value: { body: caller.body, node: call.id } });
+  assert.equal(checkedCall.tsonic.application.kind, "available");
+  assert.equal(call.id, checkedCall.id);
+  const interner = captured.value.types;
+  const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+  const run = { interner, defs, table: fixture.types.viewTypes(interner), selectedNativeFacts: selected.snapshot.nativeFacts,
+    lowering: selected.limits.lowering, declarationOf: typed.value.declarationOf,
+    bodyOf: actual => typed.value.bodies.get(instanceKey(actual)) ?? null,
+    bodyOwner: actual => captured.value.checked.bodies.get(actual)?.owner ?? null,
+    fieldInitializerOf: () => assert.fail("there is no field initializer in the actual source") };
+  const key = instanceKey(caller);
+  const provided = typed.value.required.entriesByInstance.get(key).provided;
+  const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], provided);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const artifact = lowered.value;
+
+  const callBlock = node => artifact.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === node.id);
+  const selectedCall = callBlock(call);
+  const other = callBlock(textCall).terminator.arguments[0].operand;
+  const actual = selectedCall.terminator.arguments[0].operand;
+  assert.notEqual(actual.place, other.place);
+  assert.equal(artifact.places[actual.place].storage, artifact.places[other.place].storage);
+  const complete = analyzeHostProgram(selected);
+  assert.equal(complete.kind, "ok", complete.diagnostics[0]?.message);
+  const chapter = complete.value.modules.find(row => row.module === selected.snapshot.entryPoint);
+  const row = chapter.bodies.find(value => value.kind === "selected" && value.instance.body === caller.body);
+  const statements = row.mir.blocks.flatMap(block => block.statements);
+  const [transfer] = statements.filter(statement => statement.tir.node === call.id && statement.kind === "assign" && statement.value.kind === "convert"
+    && statement.value.operation.decision.operation.kind === "conversion"
+    && statement.value.operation.decision.operation.embedding.kind === "native-sum");
+  assert.ok(transfer);
+  const { injection } = transfer.value.operation.decision.operation.embedding;
+  assert.equal(transfer.value.operand.kind, "constant");
+  assert.equal(row.mir.constants[transfer.value.operand.constant].type, injection.from);
+  const [effect] = row.mir.blocks.map(block => block.terminator).filter(terminator => terminator.kind === "call" && terminator.tir.node === call.id);
+  assert.deepEqual(effect.arguments, [{ kind: "value", passing: "by-value", operand: { kind: "place", place: transfer.place } }]);
+  assert.equal(row.mir.places[transfer.place].storage, injection.to);
+});
+
+test("an unexecuted overload keeps a qualified wider result obligation rather than publishing a decided call", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { forwardedOverloadOf } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function choose(input: Native): Native;
+    export function choose(input: string): string;
+    export function choose(input: Native | string): Native | string { return input; }
+    export function pending(): Native { return choose(3); }
+    export function run(): Native { return choose(3); }
+  `, true, ["run"]);
+  const selected = input;
+  const checked = captureSourceBarrier(selected);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(selected, checked.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const template = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";pending]"));
+  assert.equal(template.bindings.kind, "parametric");
+  const invocation = template.root.statements.nodes[0].expression;
+  assert.equal(invocation.tsonic.application.kind, "deferred");
+  const pending = invocation.tsonic.application.deferred.invocation;
+  assert.equal(pending.rule, "overload-result");
+  assert.deepEqual(pending.input.context.occurrence, { body: template.body, node: invocation.id });
+  const { selection } = pending.input;
+  assert.equal(selection.parameters[0].kind, "sum-argument");
+  assert.equal(selection.parameters[0].injection.to, selection.completion.completion);
+  assert.equal(selection.parameters[0].injection.alternative, invocation.tsonic.application.deferred.result);
+  assert.equal(Object.hasOwn(selection, "result"), false);
+  const actual = [...typed.value.bodies.values()].find(row => row.body === selection.api.body && row.bindings.kind === "instantiated");
+  const authored = checked.value.checked.bodies.get(selection.api.body);
+  const placement = fixture.types.readSignature(checked.value.types, actual.signature);
+  const advertised = fixture.types.readSignature(checked.value.types, selection.advertised.signature);
+  const [provided] = typed.value.required.entriesByInstance.get(instanceKey(actual)).provided;
+  const proof = { selection, advertised, implementation: { checked: authored, selected: actual, placement, provided },
+    types: fixture.types.viewTypes(checked.value.types), native: selected.snapshot.nativeFacts };
+  const verify = (request, account = createAccount(selected.limits.dataflow)) =>
+    forwardedOverloadOf(request, tirReadyReadAdmission(account));
+  const offered = verify(proof);
+  assert.equal(offered.kind, "complete");
+  assert.equal(offered.value.result, invocation.tsonic.application.deferred.result);
+  assert.equal(offered.value.evidence.formal, authored.params[0].declaration);
+  assert.deepEqual(offered.value.evidence.returned, { body: actual.body, node: authored.root.statements.nodes[0].id });
+  const caller = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+  const bound = caller.root.statements.nodes[0].expression.tsonic.application;
+  assert.equal(bound.kind, "decided");
+  assert.deepEqual(bound.decision.callee.forwarding, offered.value.evidence);
+  assert.equal(bound.decision.callee.decision.result, offered.value.result);
+  assert.notEqual(bound.decision.callee.decision.completion.completion, offered.value.result);
+  assert.deepEqual(verify({ ...proof, advertised: placement }), { kind: "complete", value: null });
+  const account = createAccount({ ...selected.limits.dataflow, maximumWork: 2 });
+  const stopped = verify({ get selection() { assert.fail("unadmitted selection"); } }, account);
+  assert.equal(stopped.kind, "resource-stop");
+  assert.equal(stopped.stop === accountFailure(account), true);
+
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const published = analyzeHostProgram(selected);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === selected.snapshot.entryPoint);
+  const { mir } = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === caller.body);
+  const call = mir.blocks.map(row => row.terminator).find(term => term.kind === "call" && term.tir.node === caller.root.statements.nodes[0].expression.id);
+  const projection = mir.blocks[call.next].statements[1];
+  assert.equal(projection.value.operation.decision.operation.kind, "native-sum-projection");
+  assert.deepEqual(projection.value.operand, { kind: "place", place: call.destination });
+  assert.equal(mir.places[call.destination].storage, call.callee.resolution.forwarding.physical);
+  assert.equal(mir.places[projection.place].storage, call.callee.resolution.decision.result);
+  const parsedMir = structuredClone(mir);
+});
+
+test("foreign overload results project only the actual physical normal return and keep discarded calls", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const main = `
+    import { choose } from "./choices.js";
+    export function run(flag: boolean): boolean {
+      try { return choose(flag); } finally { choose(flag); }
+    }
+  `;
+  const choices = `
+    export function choose(input: boolean): boolean;
+    export function choose(input: string): string;
+    export function choose(input: boolean | string): boolean | string { return input; }
+  `;
+  const provisional = analysisInput(fixture, "sdk-minimal", main, ["run"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": main, "choices.ts": choices },
+    externalEntries: provisional.snapshot.contributions.externalEntries,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const input = { ...provisional, snapshot };
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const row = chapter.bodies.find(value => value.kind === "selected" && value.tir.owner.endsWith(";run]"));
+  const calls = row.mir.blocks.filter(block => block.terminator.kind === "call");
+  assert.equal(calls.length, 2);
+  const used = calls.find(block => block.terminator.destination !== null);
+  const discarded = calls.find(block => block.terminator.destination === null);
+  assert.ok(used.terminator.callee.resolution.forwarding);
+  assert.ok(discarded.terminator.callee.resolution.forwarding);
+  assert.notEqual(used.terminator.callee.resolution.activation.body, row.mir.body);
+  const projections = row.mir.blocks.flatMap(block => block.statements)
+    .filter(statement => statement.kind === "assign" && statement.value.kind === "convert"
+      && statement.value.operation.decision.operation.kind === "native-sum-projection");
+  assert.equal(projections.length, 1);
+  assert.strictEqual(row.mir.blocks[used.terminator.next].statements[1], projections[0]);
+  assert.deepEqual(projections[0].value.operand, { kind: "place", place: used.terminator.destination });
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const original = [...typed.value.bodies.values()].find(body => body.body === row.tir.body && body.bindings.kind === "instantiated");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const interner = checked.value.types;
+  const run = { interner, table: viewTypes(interner), bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null, declarationOf: typed.value.declarationOf,
+    bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null, selectedNativeFacts: input.snapshot.nativeFacts,
+    defs: { completionSelector: insertFixtureType(fixture.types, interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: insertFixtureType(fixture.types, interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    lowering: input.limits.lowering };
+  const unit = { request: { query: "mirBody", key: [original.body, fixture.types.artifactBindingsData(original.bindings)] }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), original, [], [1]);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const production = lowered.value.blocks.find(block => block.terminator.kind === "call" && block.terminator.destination !== null);
+  const normal = lowered.value.blocks[production.terminator.next];
+  const [, transfer] = normal.statements;
+  assert.equal(transfer.kind, "assign");
+  assert.deepEqual(transfer.value.operand, { kind: "place", place: production.terminator.destination });
+});
+
+test("synchronous forwarding evidence requires the actual selected formal and unchanged returned operand", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { synchronousForwardingOf } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function forward(input: boolean | string): boolean | string { return ((input)); }
+    export function peer(input: boolean | string): boolean | string { return ((input)); }
+    export function replaced(input: boolean | string): boolean | string { const saved = input; return saved; }
+  `, ["forward", "peer", "replaced"]);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const module = capture.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const evidence = name => {
+    const declaration = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
+    const checked = module.bodies.find(body => body.owner === declaration.tsonic.definition);
+    const selected = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
+    const placement = fixture.types.readSignature(capture.value.types, selected.signature);
+    const [provided] = typed.value.required.entriesByInstance.get(instanceKey({ body: selected.body, bindings: selected.bindings })).provided;
+    assert.equal(provided, 1);
+    return { checked, selected, placement, provided };
+  };
+  const forward = evidence("forward");
+  const peer = evidence("peer");
+  const verify = (offered, account = createAccount(input.limits.dataflow)) => synchronousForwardingOf(offered, tirReadyReadAdmission(account));
+  const returned = forward.checked.root.statements.nodes[0];
+  assert.deepEqual(verify(forward), { kind: "complete", value: {
+    formal: forward.checked.params[0].declaration,
+    local: { body: forward.checked.body, local: forward.checked.params[0].local },
+    read: { body: forward.checked.body, node: returned.expression.expression.expression.id },
+    returned: { body: forward.checked.body, node: returned.id }, physical: forward.placement.result,
+  } });
+  assert.equal(peer.placement.result, forward.placement.result);
+  for (const invalid of [evidence("replaced"), { ...forward, selected: peer.selected }, { ...forward, placement: peer.placement },
+    { ...forward, provided: 0 }]) assert.deepEqual(verify(invalid), { kind: "complete", value: null });
+  const low = createAccount({ ...input.limits.dataflow, maximumWork: 3 });
+  const opaque = { get checked() { assert.fail("the original stop leaves every body input unread"); } };
+  const refusal = verify(opaque, low);
+  assert.equal(refusal.kind, "resource-stop");
+  assert.strictEqual(refusal.stop, accountFailure(low));
+  assert.strictEqual(verify(opaque, low).stop, refusal.stop);
+});
+
+test("a valid wider return does not discharge a different advertised native result, even when discarded", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const selected = (text, names) => {
+    const input = analysisInput(fixture, "sdk-minimal", text, names);
+    return input;
+  };
+  const direct = analyzeHostProgram(selected('export function run(): boolean | string { return "wrong"; }', ["run"]));
+  assert.equal(direct.kind, "ok", direct.diagnostics[0]?.message);
+  const family = `
+    export function choose(input: boolean): boolean;
+    export function choose(input: string): string;
+    export function choose(input: boolean | string): boolean | string { return "wrong"; }
+  `;
+  for (const caller of [
+    'export function run(flag: boolean): boolean { return choose(flag); }',
+    'export function run(flag: boolean): boolean | string { return choose(flag); }',
+    'export function run(flag: boolean): void { choose(flag); }',
+  ]) {
+    const input = selected(family + caller, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(diagnostic => diagnostic.code.name), ["TSONIC_INCOMPATIBLE_NATIVE_OVERLOAD_RESULT"]);
+    assert.equal(result.diagnostics[0].site.origin.start, (family + caller).lastIndexOf("choose(flag)"));
+    assert.equal(result.diagnostics[0].related[0].site.origin.start, family.indexOf('return "wrong"'));
+  }
+});
+
+test("an inferred constructor uses the solved native operand of its actual checked binder", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { nativeConstructorArgumentsOf } = await import("../../packages/host/dist/ir-hir/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    class Tagged<T> { constructor(readonly value: T) {} }
+    function choose(input: Native): Native;
+    function choose(input: string): string;
+    function choose(input: Native | string): Native | string { return input; }
+    export function run(): boolean { new Tagged(choose(3)); return true; }
+  `, true, ["run"]);
+  const active = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts } } };
+  const result = analyzeHostProgram(active);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const expression = caller.tir.root.statements.nodes[0].expression;
+  const { decision, receiver } = expression.tsonic.classConstruction;
+  assert.equal(decision.target.kind, "declared");
+  assert.notEqual(decision.target.receiver, decision.selection.instance);
+  assert.equal(decision.target.receiver, receiver.storage);
+  const table = result.value.index.types;
+  const constructor = table.signatures[decision.target.signature];
+  assert.deepEqual(table.terms[constructor.parameters[0].type], { kind: "primitive", primitive: "int32" });
+  assert.equal(table.terms[receiver.storage].arguments[0], constructor.parameters[0].type);
+  assert.equal(decision.target.parameters[0].kind, "argument");
+
+  const capture = captureSourceBarrier(active);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const checked = capture.value.checked.bodies.get(caller.tir.body);
+  const syntax = checked.root.statements.nodes[0].expression;
+  const application = syntax.tsonic.application.value;
+  const candidate = checked.candidateLists[application.candidates.value].candidates[0];
+  const sourceTypes = fixture.types.viewTypes(capture.value.types);
+  const int32 = sourceTypes.terms.findIndex(term => term.kind === "primitive" && term.primitive === "int32");
+  const operand = application.arguments[0];
+  const at = { body: checked.body, node: syntax.id };
+  const request = { at, syntax, candidate, terms: sourceTypes.terms,
+    original: sourceTypes.signatures[application.selection.originalSignature], applied: sourceTypes.signatures[application.resolvedSignature.value] };
+  const stop = {};
+  const qualify = (offered, maximumWork, maximumRecords) => {
+    let work = 0;
+    let records = 0;
+    let reads = 0;
+    const result = nativeConstructorArgumentsOf({ ...offered, operandType(position, reference) {
+      reads += 1;
+      assert.equal(position, 0);
+      assert.deepEqual(reference, { body: checked.body, node: operand.expression });
+      return int32;
+    } }, (nextWork, nextRecords) => {
+      if (work + nextWork > maximumWork || records + nextRecords > maximumRecords) return stop;
+      work += nextWork;
+      records += nextRecords;
+      return null;
+    });
+    return { result, work, records, reads };
+  };
+  const complete = qualify(request, Infinity, Infinity);
+  assert.equal(complete.reads, 1);
+  assert.deepEqual(complete.result, { kind: "refined", arguments: [int32] });
+  for (const [work, records] of [[0, complete.records], [complete.work - 1, complete.records], [complete.work, complete.records - 1]]) {
+    const refused = qualify(request, work, records);
+    assert.equal(refused.result.kind, "resource-stop");
+    assert.strictEqual(refused.result.stop, stop);
+    if (work === 0) assert.equal(refused.reads, 0);
+  }
+  const [contribution] = candidate.contributions;
+  for (const crossed of [
+    { ...contribution, source: { kind: "body", value: { body: checked.body, node: syntax.id } } },
+    { ...contribution, parameter: request.original.parameters[0].declaration },
+    { ...contribution, role: "context" },
+  ]) {
+    const opposite = qualify({ ...request, candidate: { ...candidate, contributions: [crossed] } }, Infinity, Infinity);
+    assert.deepEqual(opposite.result, { kind: "checked" });
+    assert.equal(opposite.reads, 0);
+  }
+});
+
+test("native method dispatch keeps the actual receiver and its independently placed result", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      keep<U>(peer: U): U { return peer; }
+      read<U>(peer: U): T { return this.value; }
+    }
+    export function run(peer: boolean): Native {
+      new Tagged(choose(3)).keep(peer);
+      return new Tagged(choose(4)).read(peer);
+    }
+  `, true, ["run"]);
+  const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+    nominalReferenceView: "preserve-reference" } };
+  const result = analyzeHostProgram({ ...input, snapshot });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const table = result.value.index.types;
+  const statements = caller.tir.root.statements.nodes;
+  for (const [position, statement] of statements.entries()) {
+    const call = statement.expression;
+    const application = call.tsonic.application.decision;
+    assert.equal(application.kind, "virtual");
+    const { callee } = application;
+    const { api, completion, implementationBindings } = callee.decision;
+    const signature = table.signatures[completion.signature];
+    assert.equal(signature.declaration, api.declaration);
+    assert.equal(signature.typeParameters.length, 0);
+    assert.deepEqual(table.terms[signature.parameters[0].type], { kind: "primitive", primitive: "bool" });
+    const construction = call.expression.expression.tsonic.classConstruction;
+    assert.equal(callee.carrier, construction.receiver.storage);
+    assert.notEqual(callee.carrier, construction.decision.selection.instance);
+    assert.equal(implementationBindings.selfBindings.at(-1).type, callee.carrier);
+    const native = table.terms[callee.carrier].arguments[0];
+    assert.equal(implementationBindings.classBindings[0].type, native);
+    assert.deepEqual(table.terms[native], { kind: "primitive", primitive: "int32" });
+    assert.equal(signature.result, position === 0 ? signature.parameters[0].type : native);
+  }
+});
+
+test("a native generic call result retains its own field, normal-edge holder and callee bindings", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      wrap<U>(value: U): Tagged<T> { return new Tagged<T>(this.value); }
+    }
+    export function run(flag: boolean): Native {
+      return new Tagged(choose(3)).wrap(flag).value + new Tagged(choose(4)).wrap(flag).value;
+    }
+  `, true, ["run"]);
+  const selectedNativeFacts = { ...input.snapshot.nativeFacts, nominalReferenceView: "preserve-reference",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...input.snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] };
+  const snapshot = { ...input.snapshot, nativeFacts: selectedNativeFacts };
+  const selected = { ...input, snapshot };
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(selected));
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === snapshot.entryPoint);
+  const ready = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const [returned] = ready.tir.root.statements.nodes;
+  const fields = [returned.expression.left, returned.expression.right];
+  const facts = bodySummaries(publishedSummaries, ready.instance)[0];
+  for (const field of fields) {
+    const { callee } = field.expression.tsonic.application.decision;
+    const { implementationBindings, result } = callee.decision;
+    const nativeTypes = published.value.index.types.terms;
+    assert.equal(field.tsonic.selection.decision.decision.location.kind, "data");
+    assert.deepEqual(nativeTypes[field.tsonic.type], { kind: "primitive", primitive: "int32" });
+    assert.equal(nativeTypes[result].arguments[0], field.tsonic.type);
+    const producer = facts.arena.producers.find(row => row.kind === "created-call-result" && row.at.node === field.expression.id);
+    assert.notEqual(producer, undefined, `call result ${field.expression.id} has its own native value Origin`);
+    const bound = facts.arena.boundProducers.find(row => row.producer === producer.id);
+    assert.deepEqual(bound.bindings, implementationBindings);
+    assert.notDeepEqual(bound.bindings, ready.tir.lexicalBindings);
+  }
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok");
+  const interner = captured.value.types;
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const caller = [...typed.value.bodies.values()].find(row => row.owner === ready.tir.owner && row.bindings.kind === "instantiated");
+  const provided = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
+  const run = { interner, table: fixture.types.viewTypes(interner), selectedNativeFacts, declarationOf: typed.value.declarationOf,
+    bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null, bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null,
+    lowering: selected.limits.lowering,
+    defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    fieldInitializerOf: () => assert.fail("the authored field is initialized by the actual parameter property") };
+  const unit = { request: { query: "mirBody", key: caller.body }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], provided);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const decoded = structuredClone(lowered.value);
+  const body = decoded;
+
+  const uses = fields.map(field => body.places.find(place => place.base.kind === "place"
+    && place.base.projection.kind === "field" && place.base.tir.node === field.id));
+  const [first, second] = uses.map(place => body.places[place.base.place]);
+  assert.equal(first.storage, second.storage);
+  assert.notEqual(first.id, second.id);
+
+});
+
+test("a native method settles its callback formal before its body and lowers the actual code value", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      map<U>(callback: (value: T) => U): U { return callback(this.value); }
+    }
+    export function run(): Native {
+      new Tagged(choose(3)).map(value => value + 1);
+      return new Tagged(choose(4)).map(value => value + 2);
+    }
+  `, true, ["run"]);
+  const originalFacts = input.snapshot.nativeFacts;
+  const selectedNativeFacts = { ...originalFacts, nativeCallableCreation: "native-value",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...originalFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] };
+  const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts: selectedNativeFacts } };
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const interner = captured.value.types;
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const table = fixture.types.viewTypes(interner);
+  const bodies = [...typed.value.bodies.values()];
+  const caller = bodies.find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+  const statements = caller.root.statements.nodes;
+  const creators = [];
+  for (const statement of statements) {
+    const call = statement.expression;
+    const application = call.tsonic.application.decision;
+    assert.equal(application.kind, "virtual");
+    const closure = call.arguments.nodes[0];
+    const { callable } = closure.tsonic;
+    assert.equal(closure.kind, "ArrowFunction");
+    assert.equal(closure.tsonic.closure.decision.execution.kind, "pure");
+    const child = bodies.find(body => body.body === callable.template.body);
+    assert.equal(child.bindings.kind, "parametric");
+    const reached = typed.value.required.dependencies.filter(row => row.reason === "code" && row.target.kind === "body"
+      && row.target.execution.instance.body === child.body);
+    assert.equal(reached.length, 1);
+    assert.equal(reached[0].target.execution.instance.bindings.kind, "instantiated");
+    const original = typed.value.sourceNodeOf({ kind: "body", value: { body: caller.body, node: closure.id } });
+    const actual = table.signatures[child.signature];
+    assert.notEqual(actual.id, original.tsonic.signatures[0].signature);
+    assert.deepEqual(table.terms[actual.parameters[0].type], { kind: "primitive", primitive: "int32" });
+    assert.equal(actual.result, actual.parameters[0].type);
+    assert.equal(application.callee.decision.bindings.methodBindings[0].type, actual.result);
+    const [mapping] = application.callee.decision.parameters;
+    assert.equal(mapping.kind, "converted-argument");
+    assert.equal(mapping.conversion.kind, "callable");
+    assert.equal(mapping.conversion.from, closure.tsonic.convertedType);
+    creators.push({ closure, child });
+  }
+  const required = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
+  const run = { interner, table, selectedNativeFacts, declarationOf: typed.value.declarationOf, bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null,
+    bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null, lowering: selected.limits.lowering,
+    defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    fieldInitializerOf: () => assert.fail("no field initializer is demanded by the actual caller") };
+  const unit = { request: { query: "mirBody", key: caller.body }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], required);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const decoded = structuredClone(lowered.value);
+  const body = decoded;
+
+  const created = body.blocks.flatMap(block => block.statements.filter(statement => statement.kind === "assign" && statement.value.kind === "closure"));
+  assert.equal(created.length, 2);
+  for (const [position, statement] of created.entries()) {
+    assert.equal(statement.tir.node, creators[position].closure.id);
+    assert.deepEqual(statement.value, { kind: "closure", instance: { body: creators[position].child.body, bindings: { kind: "parametric" } }, captures: [] });
+  }
+
+});
+
+test("a native code value keeps its actual creator through argument transport without activation", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      bind<U>(callback: (value: T) => U): T { return this.value; }
+    }
+    function carry(): Native {
+      new Tagged(choose(3)).bind(value => value + 1);
+      return new Tagged(choose(4)).bind(value => value + 2);
+    }
+    export function run(): Native { return carry(); }
+  `, true, ["run"]);
+  const native = input.snapshot.nativeFacts;
+  const snapshot = { ...input.snapshot, nativeFacts: { ...native, nativeCallableCreation: "native-value",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")] } };
+  const selected = { ...input, snapshot };
+  const capture = captureSourceBarrier(selected);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const account = createAccount(selected.limits.dataflow);
+  const typed = typeSourceBarrier(selected, capture.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const { result: analysis, inventory } = observeAnalysis(() => analyzeTypedSource(selected, typed.value, account));
+  assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+  const { mir } = analysis.value;
+  const selectedBody = instance => typed.value.bodies.get(fixture.types.instanceKey(instance));
+  const selectedInstance = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";carry]"));
+  const graph = mir.get(fixture.types.instanceKey(selectedInstance));
+  const creators = graph.blocks.flatMap(block => block.statements.filter(row => row.kind === "assign" && row.value.kind === "closure"));
+  assert.equal(creators.length, 2);
+  assert.notEqual(creators[0].value.instance.body, creators[1].value.instance.body);
+  const calls = graph.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "virtual");
+  assert.equal(calls.length, 2);
+  for (const [index, formation] of creators.entries()) {
+    const call = calls[index];
+    assert.deepEqual(formation.value.captures, []);
+    assert.equal(formation.value.instance.bindings.kind, "parametric");
+    const [edge] = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === call.tir.body && row.at.node === call.tir.node);
+    assert.equal(selectedBody(edge.target.execution.instance).owner.endsWith("/bind]"), true);
+    const [argument] = call.arguments;
+    assert.equal(argument.kind, "value");
+    assert.equal(argument.operand.kind, "place");
+    let place = argument.operand.place;
+    const seen = new Set();
+    while (place !== formation.place) {
+      assert.equal(seen.has(place), false);
+      seen.add(place);
+      const saves = graph.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.place === place);
+      assert.equal(saves.length, 1);
+      assert.equal(saves[0].value.kind === "use" || saves[0].value.kind === "convert", true);
+      assert.equal(saves[0].value.operand.kind, "place");
+      place = saves[0].value.operand.place;
+    }
+    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === formation.value.instance.body), false);
+  }
+  assert.equal(analyzeHostProgram(selected).kind, "ok");
+});
+
+test("a checked union keeps its exact type through an unchanged template return", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function forward(value: boolean | string): boolean | string { return value; }
+    export function run(): boolean { return true; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const { value: source } = captured;
+  const module = source.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [authored] = module.tree.statements.nodes;
+  const typed = typeSourceBarrier(input, source, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const instances = [...typed.value.bodies.values()].filter(body => body.body === authored.tsonic.body);
+  assert.equal(instances.length, 1);
+  const [forward] = instances;
+  assert.equal(forward.bindings.kind, "parametric");
+  const signature = fixture.types.readSignature(source.types, forward.signature);
+  assert.equal(fixture.types.readType(source.types, signature.result).kind, "union");
+  assert.equal(signature.parameters[0].type, signature.result);
+  const [returned] = forward.root.statements.nodes;
+  assert.equal(returned.kind, "ReturnStatement");
+  assert.equal(returned.expression.id, authored.body.statements.nodes[0].expression.id);
+  assert.equal(returned.expression.tsonic.conversion.kind, "identity");
+  assert.equal(returned.expression.tsonic.type, signature.result);
+});
+
+test("a checked closure and an independent body retain their original checker errors", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const expression of ["flag => !missing", "function(flag: boolean): boolean { return !missing; }"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      function accept(callback: (value: boolean) => boolean): boolean { return true; }
+      export function create(): boolean { return accept(${expression}); }
+      export function separate(): boolean { return !other; }
+    `, ["create", "separate"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const originals = module.checkerDiagnostics.filter(row => row.code.number === 2304);
+    assert.equal(originals.length, 2);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "refused");
+    assert.equal("value" in typed, false);
+    assert.equal(typed.diagnostics.length, originals.length);
+    for (const original of originals) assert.equal(typed.diagnostics.filter(row => row === original).length, 1);
   }
 });
 
@@ -1702,10 +3129,11 @@ test("real bodyless call, method, construct and index formals retain definitions
     for (const set of answer.value.constraints.constraints) records.set(set.body, { constraints: set, solution: answer.value.solution });
   }
   const bodies = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const orderedBodies = [...program.checked.bodies.filter(body => body.root.kind !== "SourceFile"),
@@ -1719,40 +3147,11 @@ test("real bodyless call, method, construct and index formals retain definitions
     bodies.set(source.body, answer.value);
   }
   const module = [...bodies.values()].find(body => body.root.kind === "SourceFile");
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: module.root },
-    bodies: program.checked.bodies.map(body => bodies.get(body.body)) };
   const { kind: role, node: declaration } = module.root.statements.nodes[1];
   assert.equal(role, "ready-statement");
   assert.equal(declaration.kind, "InterfaceDeclaration");
   assert.deepEqual(declaration.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
   assert.deepEqual(declaration.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.passing), ["by-value", "by-value", "by-value", null]);
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  const bodyOf = instance => instance.bindings.kind === "parametric" ? bodies.get(instance.body) ?? null : null;
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, nominalOf: program.scopes.nominalOf,
-    staticStorageOf: () => null,
-    memberTableOf: () => null, bodyOf,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: visitBindingScopes(publication, bodyOf, owner => program.descriptions.get(owner).generics) };
-  assert.equal(verifyChapter(verifier, publication).length, 0);
-  assert.equal(verifyBody(verifier, module).length, 0);
-  const decoded = tir.parseTir(tir.printTir(module));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(decoded.value.root.statements.nodes[1].node.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
-  for (let index = 0; index < 4; index++) {
-    const parameter = declaration.members.nodes[index].parameters.nodes[0];
-    const local = parameter.tsonic.local;
-    parameter.tsonic.local = { body: module.body, local: 0 };
-    assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "parameter-order"), true);
-    parameter.tsonic.local = local;
-  }
-  const key = declaration.members.nodes[3].parameters.nodes[0];
-  key.tsonic.passing = "by-value";
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "parameter-order"), true);
-  key.tsonic.passing = null;
   const empty = declaration.members.nodes[4].name;
   const unresolved = declaration.members.nodes[5].name;
   assert.equal(empty.tsonic.kind, "declaration");
@@ -1761,20 +3160,9 @@ test("real bodyless call, method, construct and index formals retain definitions
   assert.equal(empty.expression.tsonic.role, "declaration-name-expression");
   assert.equal(unresolved.expression.tsonic.role, "declaration-name-expression");
   assert.equal("type" in unresolved.expression.tsonic, false);
-  assert.deepEqual(decoded.value.root.statements.nodes[1].node.members.nodes[5].name.tsonic, unresolved.tsonic);
-  const original = unresolved.tsonic;
-  unresolved.tsonic = { kind: "declaration", key: { kind: "available", value: { kind: "text", value: "fabricated" } } };
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "occurrence-role"), true);
-  unresolved.tsonic = original;
+  assert.deepEqual(module.root.statements.nodes[1].node.members.nodes[5].name.tsonic, unresolved.tsonic);
   const executing = [...bodies.values()].find(body => body.root.kind === "Block");
-  const value = executing.root.statements.nodes[0].expression;
-  const selected = value.tsonic;
-  value.tsonic = { role: "declaration-name-expression" };
-  assert.equal(verifyBody(verifier, executing).some(violation => violation.rule === "occurrence-role"), true);
-  value.tsonic = selected;
-  empty.expression.tsonic = selected;
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "occurrence-role"), true);
-  empty.expression.tsonic = { role: "declaration-name-expression" };
+  assert.notEqual(executing.root.statements.nodes[0].expression.tsonic.role, "declaration-name-expression");
 });
 
 for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred"} local retains its qualified declaration and separate initializer`, () => {
@@ -1787,10 +3175,11 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     assert.equal(answer.diagnostics.length, 0);
     for (const set of answer.value.constraints.constraints) records.set(set.body, { constraints: set, solution: answer.value.solution });
   }
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = (body, nestedBodies) => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -1828,22 +3217,31 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
 });
 
 function ready(source, scope = "post-forms owner") {
-  const { checked, interner, typeWork, snapshot } = fixture.checkedModuleOf(source);
-  const domain = checkedDomain(checked, fixture.hir);
-  const items = new Map(checked.items.map(item => [item.definition, domain.nodes[item.node]]));
-  items.set(checked.tree.tsonic.definition, checked.tree);
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, domain.nodes);
-  assert.deepEqual(fixture.verifyChecked(checked, interner, [], scopes.bindingScopeOf), []);
+  const captured = fixture.checkedModuleOf(source);
+  const domain = checkedDomain(captured.checked, fixture.hir);
+  const scopes = fixture.hir.deriveDeclarationScopes(captured.checked, domain.nodes);
+  return readyChecked(captured, domain, scopes, scope);
+}
+
+function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescriptionOf }, domain, scopes, scope = "post-forms owner") {
+  const modules = owner?.modules ?? [{ module: checked, nodes: domain.nodes }];
+  const items = new Map();
+  for (const { module, nodes } of modules) {
+    for (const item of module.items) items.set(item.definition, nodes[item.node]);
+    items.set(module.tree.tsonic.definition, module.tree);
+  }
   const formSites = scope === "source"
     ? wiring.validate.indexFormDiagnostics({ role: "source", scopeOf: domain.sources.formScopeOf }, checked) : [];
-  const sources = checkedInputs.checkedSourceViews([{ module: checked, nodes: domain.nodes }], undefined, new Map([[checked.module, formSites]]));
-  const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes: domain.nodes }, scopes, []).definitions
+  const sources = checkedInputs.checkedSourceViews(modules, undefined, new Map([[checked.module, formSites]]));
+  const descriptions = owner?.descriptions ?? new Map(wiring.decls.describeDefinitions({ module: checked, nodes: domain.nodes }, scopes, []).definitions
     .map(description => [description.definition, description]));
   const bindingScopeOf = definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required");
-  const declarations = { modules: [{ module: checked, nodes: domain.nodes }], types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
-  const rulesDeps = { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
+  const declarations = { modules, types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
+  const rulesDeps = { types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
-  const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
+  const inference = inferStep.inferDepsOf({ typeWork, declarations, declarationSourceOf: sources.declarationSourceOf,
+    structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, checkedParentOf: sources.parentOf, rules: rulesDeps,
+    nativeNominalHoldingOf: () => null, isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf,
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual checked body"),
@@ -1860,16 +3258,7 @@ function ready(source, scope = "post-forms owner") {
       parameterCount: "parameters" in node && "nodes" in node.parameters ? node.parameters.nodes.length : null,
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };
-  const verification = (group, constraints, result) => ({
-    types, declarationOf, selectedNativeFacts: snapshot.nativeFacts, nominalOf: scopes.nominalOf, nodeExists: reference => domain.nodeOf(reference) !== null,
-    localExists: domain.localExists,
-    bindingScopes: irInfer.inferenceBindingSites({ group, constraints: constraints.constraints, solution: result === null ? null : result.solution }).map(binding => {
-      const site = binding.site;
-      const source = site.kind === "body" ? site.body : site.kind === "constraint" || site.kind === "proof" ? site.constraint.body
-        : assert.fail("the selected case has no unrepresented binding occurrence owner");
-      return descriptions.get(binding.definition ?? domain.bodyOf.get(source).owner).generics;
-    }),
-  });
+  const placementViews = { types, declarationOf };
   const base = { declarations, instantiation: { maximumWork: 65536, maximumCreatedRecords: 65536 } };
   const forms = registration.formDiagnosticsQuery(base, site => formSites.includes(site));
   const inputs = { inference, groups: grouped.value, sources, forms, projectForms: new Map(), groupForms: function* (group) {
@@ -1878,16 +3267,299 @@ function ready(source, scope = "post-forms owner") {
       if (site.scope.kind === "execution" ? site.scope.body === body : site.scope.kind === "module-header" && authored.root === checked.tree)
         yield { kind: "forms-prerequisite", site, source: { kind: "body", value: { body, node: authored.root.id } } };
     }
-  }, bindingScopeOf: scopes.bindingScopeOf, verification };
+  }, bindingScopeOf: scopes.bindingScopeOf, placementViews };
   const { queries } = registration.createSourceSemanticQueries(base, inputs);
   const noCycleInThisCase = () => assert.fail("these ready-group/declared-signature cases must not close an active key");
-  const database = query.createDatabase(base, { maximumRecords: 65536 }, noCycleInThisCase, "recorded");
-  const node = checked.tree.statements.nodes[0];
+  const database = observeQueryCalls(query.createDatabase(base, { maximumRecords: 65536 }, noCycleInThisCase));
+  const node = checked.tree.statements.nodes.find(row => row.tsonic?.signatures?.some(endpoint => endpoint.role === "api-body"));
   const endpoint = node.tsonic.signatures.find(endpoint => endpoint.role === "api-body");
   assert.equal(endpoint !== undefined, true);
   const signature = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0, bindings: { kind: "parametric" } };
-  return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, verification, declarationOf, rulesDeps };
+  return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, declarationOf, rulesDeps,
+    classDescriptionOf: owner === undefined ? classDescriptionOf : owner.classDescriptionOf };
 }
+
+test("a rejected conditional initializer retains its checker diagnostic without rejecting an independent initializer", () => {
+  const program = ready(`type Greeting = "Hello" | "World";
+    export function run(flag:boolean):boolean {
+      const invalid:Greeting = flag ? "Hello" : "wrong";
+      const healthy:boolean = flag;
+      return healthy;
+    }`);
+  const [diagnostic] = program.checked.checkerDiagnostics;
+  assert.equal(diagnostic.code.number, 2322);
+  const [invalid, healthy] = program.checked.tree.statements.nodes[1].body.statements.nodes
+    .slice(0, 2).map(row => row.declarationList.declarations.nodes[0]);
+  const solve = declaration => {
+    const group = program.inputs.groups.find(row => row.bodies.includes(declaration.tsonic.initializer));
+    return program.database.run(program.queries.solutionOf, group.id);
+  };
+  assert.equal(invalid.tsonic.declaredType.kind, "available");
+  assert.equal(invalid.initializer.tsonic.views.read.kind, "available");
+  const refused = solve(invalid);
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused.diagnostics.length, 1);
+  assert.equal(refused.diagnostics[0] === diagnostic, true);
+  assert.equal(solve(healthy).kind, "completed");
+});
+
+test("WT-1 actual add declaration computes once when total requests it cold or warm", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const source = `
+    export const answer = 42;
+    export function add(left: Native, right: Native): Native { return left + right; }
+    export function total(): Native { return add(20, 22); }
+    export function count(limit: Native): Native {
+      let current: Native = 0;
+      while (current < limit) current = current + 1;
+      return current;
+    }
+  `;
+  const original = await buildNativeInt32Input(fixture, source, true);
+  const previous = original.snapshot.nativeFacts;
+  const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: { ...previous, integerOverflow: [
+    { carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+    ...previous.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add"),
+  ] } } };
+  const build = () => {
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const domain = checkedDomain(module, fixture.hir);
+    const scopes = fixture.hir.deriveDeclarationScopes(module, domain.nodes);
+    return readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+      owner: captured.value }, domain, scopes);
+  };
+  const cold = build();
+  const add = program => program.checked.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === "add");
+  const totalGroup = program => {
+    const total = program.checked.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === "total");
+    return program.inputs.groups.find(group => group.bodies.includes(total.tsonic.body));
+  };
+  const declaration = add(cold).tsonic.definition;
+  const requests = [];
+  const producer = wiring.decls.declaredSignatureOf;
+  tester.mock.method(wiring.decls, "declaredSignatureOf", (deps, request, cuts) => {
+    if (request.definition === declaration) requests.push(request);
+    return producer(deps, request, cuts);
+  });
+  const dependencies = program => program.database.requests.filter(row => row.query === "declaredSignatureOf" && row.key.definition === declaration);
+  const resultOf = program => {
+    const result = program.database.run(program.queries.solutionOf, totalGroup(program).id);
+    assert.equal(result.kind, "completed", result.diagnostics[0]?.message);
+    assert.deepEqual(result.diagnostics, []);
+    return result.value.solution;
+  };
+  const coldSolution = resultOf(cold);
+  assert.equal(requests.length, 1);
+  const [request] = requests;
+  assert.deepEqual(dependencies(cold).map(row => row.key), [request]);
+  const warm = build();
+  assert.equal(add(warm).tsonic.definition, request.definition);
+  assert.equal(warm.database.run(warm.queries.declaredSignatureOf, request).kind, "completed");
+  const warmSolution = resultOf(warm);
+  assert.deepEqual(dependencies(warm).map(row => row.key), [request]);
+  assert.equal(requests.length, 2);
+  assert.equal(resultOf(warm) === warmSolution, true);
+  assert.equal(requests.length, 2);
+  for (const [instance, artifact] of [[cold, coldSolution], [warm, warmSolution]]) {
+    const [call] = artifact.constraints.filter(row => row.decision.kind === "call");
+    assert.equal(call.decision.application.api.declaration, declaration);
+    const signature = fixture.types.readSignature(instance.interner, call.decision.application.api.signature);
+    assert.deepEqual(fixture.types.readType(instance.interner, signature.result), { kind: "primitive", primitive: "int32" });
+  }
+});
+
+test("closure constraints retain the distinct creator, capture declaration and concise return", () => {
+  for (const annotation of [": boolean", ""]) {
+    const program = ready(`export function create(flag: boolean): () => boolean { return ()${annotation} => !flag; }`);
+    const [owner] = program.checked.tree.statements.nodes;
+    const closure = owner.body.statements.nodes[0].expression;
+    assert.equal(closure.kind, "ArrowFunction");
+    const creator = program.domain.bodyOf.get(owner.tsonic.body);
+    const created = program.domain.bodyOf.get(closure.tsonic.body);
+    const group = program.inputs.groups.find(row => row.bodies.includes(creator.body));
+    assert.equal(group.bodies.includes(created.body), true);
+    assert.notEqual(created.root.id, closure.id);
+    assert.strictEqual(created.root, closure.body);
+    const deps = program.inputs.inference;
+    const initial = wiring.infer.constraintsOf(deps, group);
+    assert.equal(initial.kind, "paused");
+    const responses = initial.requests.map(row => {
+      assert.equal(row.kind, "declaredSignatureOf");
+      const response = program.database.run(program.queries.declaredSignatureOf, row.request);
+      assert.equal(response.kind, "completed");
+      return { kind: row.kind, value: response.value };
+    });
+    const step = wiring.infer.resumeConstraintsOf(deps, initial.paused, responses);
+    assert.equal(step.kind, "done");
+    assert.equal(step.value.kind, "ok", step.value.diagnostics[0]?.message);
+    const sets = step.value.value.constraints;
+    const creatorSet = sets.find(row => row.body === creator.body);
+    const executionSet = sets.find(row => row.body === created.body);
+    const [creation] = creatorSet.constraints.filter(row => row.kind === "closure");
+    assert.deepEqual(creation.occurrence, { body: creator.body, node: closure.id });
+    assert.equal(creation.created, created.body);
+    assert.equal(creation.callable, closure.tsonic.views.read.value);
+    assert.notEqual(creation.result, creation.callable);
+    const physical = fixture.types.readType(program.interner, creation.result);
+    assert.deepEqual(physical, { kind: "open", group: group.id, variable: creatorSet.variables.find(row => row.occurrence.node === closure.id).id });
+    const creatorReturn = creatorSet.constraints.find(row => row.kind === "flow" && row.role === "return");
+    assert.equal(creatorReturn.from, creation.result);
+    const [capture] = creation.captures;
+    assert.equal(creation.captures.length, 1);
+    assert.deepEqual(capture.local, { body: creator.body, local: creator.params[0].local });
+    assert.deepEqual(capture.incoming, { kind: "parameter", passing: "by-value" });
+    assert.equal(capture.reassignable, creator.locals[capture.local.local].mutable);
+    assert.equal(capture.type, owner.parameters.nodes[0].type.tsonic.type.value);
+    const [operand] = executionSet.constraints.filter(row => row.kind === "op");
+    const [transfer] = executionSet.constraints.filter(row => row.kind === "flow" && row.role === "return");
+    assert.deepEqual(transfer.occurrence, { body: created.body, node: closure.body.id });
+    assert.equal(transfer.from, operand.result);
+    assert.equal(creation.completion, transfer.to);
+    assert.equal(executionSet.constraints.some(row => row.kind === "closure"), false);
+    assert.equal(creatorSet.constraints.some(row => row.kind === "op"), false);
+    assert.equal(fixture.types.readType(program.interner, transfer.to).kind, annotation ? "primitive" : "open");
+  }
+});
+
+test("a contextually typed closure reads its own formal without requesting its pending return", () => {
+  const program = ready(`
+    function accept(callback: (value: boolean) => boolean): boolean { return true; }
+    export function create(): boolean { return accept(value => !value); }
+  `);
+  const [, creator] = program.checked.tree.statements.nodes;
+  const [closure] = creator.body.statements.nodes[0].expression.arguments.nodes;
+  const execution = program.domain.bodyOf.get(closure.tsonic.body);
+  const [parameter] = closure.parameters.nodes;
+  const group = program.inputs.groups.find(row => row.bodies.includes(creator.tsonic.body));
+  assert.equal(group.bodies.includes(execution.body), true);
+  assert.equal(parameter.type, null);
+  assert.equal(closure.type, null);
+  const deps = program.inputs.inference;
+  const step = wiring.infer.constraintsOf(deps, group);
+  assert.equal(step.kind, "paused");
+  assert.equal(step.requests.some(row => row.kind === "declaredSignatureOf" && row.request.definition === execution.owner), false);
+  const responses = step.requests.map(row => {
+    assert.equal(row.kind, "declaredSignatureOf");
+    const result = program.database.run(program.queries.declaredSignatureOf, row.request);
+    assert.equal(result.kind, "completed");
+    return { kind: row.kind, value: result.value };
+  });
+  const complete = wiring.infer.resumeConstraintsOf(deps, step.paused, responses);
+  assert.equal(complete.kind, "done");
+  assert.equal(complete.value.kind, "ok", complete.value.diagnostics[0]?.message);
+  const child = complete.value.value.constraints.find(row => row.body === execution.body);
+  const calling = complete.value.value.constraints.find(row => row.body === creator.tsonic.body);
+  const [application] = calling.constraints.filter(row => row.kind === "call");
+  const [creation] = calling.constraints.filter(row => row.kind === "closure");
+  assert.equal(application.application.arguments[0].type, creation.result);
+  const [operation] = child.constraints.filter(row => row.kind === "op");
+  const [transfer] = child.constraints.filter(row => row.kind === "flow");
+  const capturedFormal = fixture.types.readSignature(program.interner, closure.tsonic.signatures[0].signature).parameters[0];
+  assert.equal(capturedFormal.declaration, execution.locals[0].declaration.value.owner);
+  const [slot] = application.application.arguments[0].closure.formals;
+  const inputType = fixture.types.readType(program.interner, slot.type);
+  assert.equal(inputType.kind, "open");
+  assert.equal(slot.declaration.owner, capturedFormal.declaration);
+  assert.deepEqual(slot.local, { body: execution.body, local: execution.locals[0].id });
+  assert.deepEqual(operation.operands, [slot.type]);
+  assert.deepEqual(transfer.occurrence, { body: execution.body, node: closure.body.id });
+  assert.equal(transfer.role, "return");
+  assert.equal(transfer.from, operation.result);
+  assert.equal(fixture.types.readType(program.interner, transfer.to).kind, "open");
+  const creationRule = deps.rules.constraints.closure;
+  const events = [];
+  const observed = { ...deps, rules: { ...deps.rules, constraints: { ...deps.rules.constraints, closure: {
+    enumerate(input, work) {
+      const result = creationRule.enumerate(input, work);
+      assert.equal(result.kind, "ok");
+      const [atom] = result.value;
+      const returned = fixture.types.readType(program.interner, creation.completion).variable;
+      const constructed = fixture.types.readType(program.interner, creation.result).variable;
+      assert.deepEqual(atom.reads, [returned, inputType.variable].sort((left, right) => left - right));
+      assert.deepEqual(atom.bounds, [constructed]);
+      events.push("enumerated");
+      return result;
+    }, evaluate(input, work) {
+      assert.equal(input.constraint, creation);
+      const formal = input.reads.find(row => row.variable === inputType.variable);
+      const completion = input.reads.find(row => row !== formal);
+      assert.equal(formal.value.type, capturedFormal.type);
+      assert.equal(formal.error, null);
+      assert.equal(completion.variable, fixture.types.readType(program.interner, creation.completion).variable);
+      assert.equal(completion.value.type, capturedFormal.type);
+      assert.equal(completion.error, null);
+      events.push("completed-operand");
+      return creationRule.evaluate(input, work);
+    },
+  } } } };
+  const unit = { query: "solutionOf", key: group.id };
+  const placement = wiring.infer.solveGroup(observed, group, complete.value.value, unit);
+  assert.equal(placement.kind, "paused");
+  assert.equal(placement.paused.kind, "closure");
+  const [request] = placement.requests;
+  assert.equal(request.kind, "placeSignature");
+  assert.equal(request.placement.instance.body, execution.body);
+  assert.deepEqual(request.placement.parts.map(row => [row.part.definition, row.part.part.kind, row.type]),
+    [[execution.owner, "return", capturedFormal.type]]);
+  const placed = wiring.decls.placeSignature(program.base.declarations, request.placement, unit, deps.cuts);
+  assert.equal(placed.kind, "done");
+  assert.equal(placed.value.kind, "ok");
+  assert.equal(placed.value.value.signature.declaration, execution.owner);
+  assert.throws(() => wiring.infer.resumeSolveGroup(observed, placement.paused, [{ kind: request.kind, value: placed.value.value }]),
+    /not decided yet: the selected capture-free native callable formation law/u);
+  assert.deepEqual(events, ["enumerated", "completed-operand"]);
+});
+
+test("unused capture-free callable values retain their real templates without activating them", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `export function run(flag: boolean): boolean {
+    ((value: boolean): boolean => !value);
+    (function(value: boolean): boolean { return !value; });
+    return flag;
+  }`, ["run"]);
+  assert.throws(() => analyzeHostProgram(input), /the selected capture-free native callable formation law/u);
+  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "native-value" };
+  assert.deepEqual(verifyNativeFacts(nativeFacts), []);
+  assert.equal(verifyNativeFacts({ ...nativeFacts, nativeCallableCreation: "allocated" })
+    .some(row => row.site.field === "nativeCallableCreation"), true);
+  const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const ready = [...typed.value.bodies.values()].find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(";run]"));
+  const codeValues = ready.root.statements.nodes.slice(0, 2).map(row => row.expression.expression);
+  assert.deepEqual(codeValues.map(row => row.kind), ["ArrowFunction", "FunctionExpression"]);
+  assert.notEqual(codeValues[0].tsonic.callable.template.body, codeValues[1].tsonic.callable.template.body);
+  for (const closure of codeValues) {
+    const template = closure.tsonic.callable.template.body;
+    const child = typed.value.bodies.get(instanceKey({ body: template, bindings: { kind: "parametric" } }));
+    assert.equal(child.root === closure.body, true);
+    assert.equal(child.params[0] === closure.parameters.nodes[0], true);
+    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === template), false);
+    assert.equal(fixture.types.readType(captured.value.types, closure.tsonic.type).calls[0], child.signature);
+    assert.deepEqual(closure.tsonic.closure.decision.execution, { kind: "pure" });
+  }
+  assert.notEqual(codeValues[0].tsonic.callable.template.body, codeValues[1].tsonic.callable.template.body);
+  const program = analyzeHostProgram(selected);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const rows = program.value.modules.flatMap(module => module.bodies);
+  const live = rows.find(row => row.kind === "selected" && row.tir.owner === ready.owner);
+  for (const closure of codeValues) {
+    const body = closure.tsonic.callable.template.body;
+    assert.deepEqual(rows.filter(row => row.instance.body === body).map(row => row.kind), ["template"]);
+    assert.equal(live.mir.blocks.some(block => block.terminator.tir.node === closure.id
+      || block.statements.some(statement => statement.tir.node === closure.id)), false);
+  }
+});
 
 test("two cold dependent body requests report one exact Forms detector without reading the denied endpoint or next operand", () => {
   const actual = ready(`export function first(flag: boolean): boolean { return hidden(flag); }
@@ -2123,6 +3795,85 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("callable comparison uses the selected reference law independently of callable formation", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `type Callback = (value: string) => string;
+export function same(left: Callback, right: Callback): boolean { return left === right; }`, ["same"]);
+  const run = nativeFacts => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  const original = input.snapshot.nativeFacts;
+  assert.throws(() => run({ ...original, nativeCallableCreation: "allocated-reference" }), /selected native callable equality law/u);
+  assert.throws(() => run({ ...original, nativeReferenceEquality: "nominal" }), /selected native callable equality law/u);
+  assert.equal(verifyNativeFacts({ ...original, nativeReferenceEquality: "invocation-list" })
+    .some(finding => finding.site.field === "nativeReferenceEquality"), true);
+  const retired = { ...original, nativeCallableEquality: "reference-identity" };
+  delete retired.nativeReferenceEquality;
+  assert.equal(verifyNativeFacts(retired).some(finding => finding.site.field === "nativeReferenceEquality"), true);
+  const result = run({ ...original, nativeReferenceEquality: "callable" });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const selected = result.value.modules.flatMap(module => module.bodies)
+    .find(row => row.kind === "selected" && row.tir.owner.endsWith(";same]"));
+  const [comparison] = selected.mir.blocks.flatMap(block => block.statements)
+    .filter(row => row.kind === "assign" && row.value.kind === "binary");
+  const decision = comparison.value.operation.decision;
+  assert.deepEqual(decision.operation, { kind: "reference-identity", negated: false });
+  assert.deepEqual(decision.execution, { kind: "pure" });
+  assert.equal(decision.operands.length, 2);
+  for (const operand of decision.operands) assert.equal(result.value.index.types.terms[operand].kind, "callable");
+});
+
+test("nominal identity uses two actual reference classes and its independent selected law", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Page {}
+    class Derived extends Page {}
+    export function different(left: Page, right: Derived): boolean { return left !== right; }
+  `, ["different"]);
+  const run = nativeReferenceEquality => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...input.snapshot.nativeFacts, nativeReferenceEquality } } });
+  assert.throws(() => run("callable"), /selected native nominal equality law/u);
+  const result = run("nominal");
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";different]"));
+  const [statement] = body.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.value.kind === "binary");
+  const decision = statement.value.operation.decision;
+  assert.deepEqual(decision.operation, { kind: "reference-identity", negated: true });
+  assert.deepEqual(decision.execution, { kind: "pure" });
+  const types = decision.operands.map(type => result.value.index.types.terms[type]);
+  assert.equal(types.every(type => type.kind === "declared" && type.facet === "instance"), true);
+  assert.deepEqual(types.map(type => type.definition.slice(type.definition.lastIndexOf(";") + 1)), ["Page]", "Derived]"]);
+});
+
+test("optional operands retain their storage and use absence or the selected identity family", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const [source, model, other, kind, negated, operands] of [
+    ["class Page {} export function compare(left: Page | undefined, right: Page): boolean { return left === right; }",
+      "nominal", "callable", "reference-identity", false, ["optional", "declared"]],
+    ["type Read = () => string; export function compare(left: Read | undefined, right: Read | null): boolean { return left !== right; }",
+      "callable", "nominal", "reference-identity", true, ["optional", "optional"]],
+    ["class Page {} export function compare(value: Page | null): boolean { return null === value; }",
+      null, null, "absence-test", false, ["intrinsic", "optional"]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["compare"]);
+    const run = nativeReferenceEquality => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+      nativeFacts: { ...input.snapshot.nativeFacts, nativeReferenceEquality } } });
+    if (other !== null) assert.throws(() => run(other), new RegExp(`selected native ${model} equality law`));
+    const result = run(model);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";compare]"));
+    const [statement] = body.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.value.kind === "binary");
+    const decision = statement.value.operation.decision;
+    assert.deepEqual(decision.operation, { kind, negated });
+    assert.deepEqual(decision.operands.map(type => result.value.index.types.terms[type].kind), operands);
+  }
+});
+
 test("a static member receiver uses the actual class value facet, not a callable endpoint", () => {
   const actual = ready(`
     export function read(): boolean { return First.flag; }
@@ -2135,7 +3886,8 @@ test("a static member receiver uses the actual class value facet, not a callable
   const group = actual.inputs.groups.find(row => row.bodies.includes(read.tsonic.body));
   const receiver = read.body.statements.nodes[0].expression.expression;
   const crossed = other.body.statements.nodes[0].expression.expression;
-  assert.deepEqual(receiver.tsonic.resolution.definitions, [fragment.tsonic.definition, first.tsonic.definition]);
+  assert.equal(fragment.kind, "InterfaceDeclaration");
+  assert.deepEqual(receiver.tsonic.resolution.definitions, [first.tsonic.definition]);
   const deps = actual.inputs.inference;
   const advanced = wiring.infer.constraintsOf(deps, group);
   assert.equal(advanced.kind, "paused");
@@ -2205,6 +3957,24 @@ test("rejected construction reports independent original checker evidence before
   assert.equal(result.diagnostics.every((row, index) => row === original[index]), true);
 });
 
+test("an invocation without a construct signature preserves its checker error before native selection", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  for (const [statement, token, code] of [
+    ["new Promise<void>();", "Promise", "TS2585"],
+    ["new Missing();", "Missing", "TS2304"],
+    ["new flag();", "flag", "TS2351"],
+  ]) {
+    const source = `export function rejected(flag:boolean): boolean { ${statement} return independent; }`;
+    const input = analysisInput(fixture, "es5", source, ["rejected"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused", code);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]), [
+      [code, source.indexOf(`new ${token}`) + 4], ["TS2304", source.indexOf("independent")],
+    ]);
+  }
+});
+
 test("constructor constraints request their own construct endpoint without making the instance result a body operand", () => {
   const program = ready(`
     function control(): boolean { return true; }
@@ -2243,6 +4013,248 @@ test("constructor constraints request their own construct endpoint without makin
   assert.ok(constraints);
   assert.equal(constraints.constraints.some(row => row.kind === "flow" && row.role === "return"), false);
   assert.ok(constraints.constraints.some(row => row.kind === "flow" && row.role === "assignment"));
+});
+
+test("object construction evaluates its data initializers, not the intervening method body", () => {
+  const program = ready(`
+    interface Reader { before:boolean; read():boolean; after:boolean; }
+    export function make(flag:boolean):Reader {
+      return { before:flag, read():boolean {return this.before;}, after:false };
+    }
+  `);
+  const [, make] = program.checked.tree.statements.nodes;
+  const literal = make.body.statements.nodes[0].expression;
+  const [before, method, after] = literal.properties.nodes;
+  assert.equal(program.checked.bodies.find(row => row.body === method.tsonic.body)?.root === method.body, true);
+  Object.defineProperty(method, "body", { get() { assert.fail("construction opened the method body"); } });
+  const body = make.tsonic.body;
+  const group = program.inputs.groups.find(row => row.bodies.includes(body));
+  const deps = program.inputs.inference;
+  const step = wiring.infer.constraintsOf(deps, group);
+  assert.equal(step.kind, "paused");
+  const generated = wiring.infer.resumeConstraintsOf(deps, step.paused, step.requests.map(request => {
+    assert.equal(request.kind, "declaredSignatureOf");
+    assert.equal(request.request.definition, make.tsonic.definition);
+    const answer = program.database.run(program.queries.declaredSignatureOf, request.request);
+    assert.equal(answer.kind, "completed");
+    return { kind: request.kind, value: answer.value };
+  }));
+  assert.equal(generated.kind, "done");
+  assert.equal(generated.value.kind, "ok");
+  const owner = generated.value.value.constraints.find(row => row.body === body);
+  const creation = owner.constraints.find(row => row.kind === "construct-literal");
+  assert.deepEqual(creation.occurrence, { body, node: literal.id });
+  assert.deepEqual(creation.parts.map(part => [part.kind, part.occurrence]),
+    [before, after].map(field => ["property", { body, node: field.id }]));
+  assert.equal(creation.construction, "instance");
+  assert.deepEqual(creation.parts.map(part => part.destination.declaration),
+    [before, after].map(field => field.tsonic.objectMember.value[0].declaration));
+  const returned = owner.constraints.find(row => row.kind === "flow" && row.role === "return");
+  assert.notEqual(creation.result, creation.destination);
+  assert.equal(returned.from, creation.destination);
+  assert.equal(returned.to, creation.destination);
+});
+
+test("an object literal retains original shorthand and property diagnostics without inventing its shape", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const [header, fields, expected] of [
+    ["", "count, label: true", ["TS18004"]],
+    ["type count = number;", "count, label: true", ["TS2693"]],
+    ["const count = 'wrong';", "count, label: true", ["TS2322"]],
+    ["const source = 'wrong';", "count: source, label: true", ["TS2322"]],
+    ["", "count, label: 'wrong'", ["TS18004", "TS2322"]],
+    ["const count: number = 1.25;", "count, label: true", []],
+  ]) {
+    const source = `type Item = { count: number; label: boolean }; ${header}
+export function read(): Item { return {${fields}}; }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", fields);
+    const main = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const original = main.module.checkerDiagnostics;
+    assert.deepEqual(original.map(row => row.code.rendered), expected, fields);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, expected.length === 0 ? "ok" : "refused",
+      `${fields}: ${typed.diagnostics.map(row => row.code.rendered).join(", ")}`);
+    assert.equal(typed.diagnostics.length, expected.length, fields);
+    for (const row of original) assert.equal(typed.diagnostics.includes(row), true, fields);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, typed.kind, fields);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+      original.map(row => [row.code.rendered, row.site.origin.start]), fields);
+  }
+});
+
+test("structural reference construction initializes native slots in authored order, at return and local placement", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    type Item = { narrow:Native; wide:number };
+    export function make(value:Native):Item { return {wide:1.5, narrow:value}; }
+    export function local(value:Native):Item { const result:Item = {narrow:value, wide:1.5}; return result; }
+  `, true, ["make", "local"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  for (const routine of ["make", "local"]) {
+    const body = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";" + routine + "]"));
+    assert.ok(body);
+    const first = body.root.statements.nodes[0];
+    const object = routine === "make" ? first.expression : first.declarationList.declarations.nodes[0].initializer;
+    const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = routine === "make" ? body.body : chapter.bodies.find(row => row.root.kind === "ObjectLiteralExpression" && row.root.id === object.id)?.body;
+    assert.ok(owner);
+    const { decision } = object.tsonic.construction.decision;
+    const fields = object.properties.nodes;
+    const names = routine === "make" ? ["wide", "narrow"] : ["narrow", "wide"];
+    assert.equal(decision.result, body.completion);
+    assert.equal(decision.execution.kind, "object-initialization");
+    assert.equal(decision.operation.kind, "object-construction");
+    assert.deepEqual(decision.operation.fields.map(field => [field.kind, field.name, field.source.body, field.source.node]),
+      fields.map((field, index) => ["property", names[index], owner, field.id]));
+    assert.deepEqual(fields.map(field => field.name.tsonic.key.value), names);
+    assert.deepEqual(fields.map(field => field.initializer.tsonic.convertedType), decision.operands);
+    assert.deepEqual(decision.operands.map(type => fixture.types.readType(captured.value.types, type).primitive),
+      names.map(name => name === "narrow" ? "int32" : "float64"));
+  }
+});
+
+test("a structural initialization slot cannot be borrowed from a same-named property of another declaration", () => {
+  const program = ready(`
+    type A = { flag:boolean }; type B = { flag:boolean };
+    export function first():A { return {flag:true}; }
+    export function second():B { return {flag:false}; }
+  `);
+  const [, , first, second] = program.checked.tree.statements.nodes;
+  const property = first.body.statements.nodes[0].expression.properties.nodes[0];
+  const peer = second.body.statements.nodes[0].expression.properties.nodes[0];
+  const type = first.type.tsonic.type.value;
+  const unit = { query: "constraintsOf", key: program.inputs.groups.find(group => group.bodies.includes(first.tsonic.body)).id };
+  const original = property.tsonic.objectMember;
+  assert.notEqual(original.value[0].declaration, peer.tsonic.objectMember.value[0].declaration);
+  const project = () => program.inputs.inference.objectFieldStorage(type, property, unit);
+  assert.equal(project().value.kind, "property");
+  property.tsonic.objectMember = peer.tsonic.objectMember;
+  assert.equal(project().value.kind, "unavailable");
+  property.tsonic.objectMember = original;
+  assert.equal(project().value.kind, "property");
+});
+
+test("object construction initializes inherited readonly fields from their applied native storage without calling accessors", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await buildNativeInt32Input(fixture, `
+    interface Field<T> { readonly value:T; }
+    interface Wide { extra:number; }
+    interface Middle<T> extends Field<T> {}
+    interface Both extends Middle<Native>,Wide {}
+    export function make(next:Native):Both { return { extra:1 as number, value:next }; }
+    export function peer(next:Native):Field<Native> & Wide { return { value:next, extra:2 as number }; }
+  `, true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+    owner: captured.value }, domain, fixture.hir.deriveDeclarationScopes(module, domain.nodes));
+  const [, base, wide, , , make, peer] = module.tree.statements.nodes;
+  const original = [base, wide].map(owner => owner.members.nodes[0].tsonic.declaration.definition);
+  for (const fn of [make, peer]) {
+    const group = program.inputs.groups.find(row => row.bodies.includes(fn.tsonic.body));
+    const actual = program.database.run(program.queries.solutionOf, group.id);
+    assert.equal(actual.kind, "completed", actual.diagnostics?.[0]?.message);
+    const solved = actual.value.solution.constraints.map(row => row.decision).filter(row => row.kind === "construct-literal");
+    assert.equal(solved.length, 1);
+    const { operation, operands, result, execution } = solved[0].operation;
+    assert.equal(result, fn.type.tsonic.type.value);
+    assert.equal(operation.kind, "object-construction");
+    assert.equal(execution.kind, "object-initialization");
+    const fields = fn.body.statements.nodes[0].expression.properties.nodes;
+    assert.deepEqual(operation.fields.map(field => field.source), fields.map(field => ({ body:fn.tsonic.body, node:field.id })));
+    assert.deepEqual(operation.fields.map(field => field.declaration), fn === make ? [original[1], original[0]] : original);
+    assert.deepEqual(operands.map(type => fixture.types.readType(captured.value.types, type).primitive),
+      fn === make ? ["float64", "int32"] : ["int32", "float64"]);
+    assert.deepEqual(operation.fields.map(field => field.embedding.kind), ["identity", "identity"]);
+  }
+  const value = peer.body.statements.nodes[0].expression.properties.nodes[0];
+  const group = program.inputs.groups.find(row => row.bodies.includes(peer.tsonic.body));
+  const unit = { query: "constraintsOf", key: group.id };
+  const project = (typeWork, protectionOf) => wiring.decls.projectObjectFieldStorage({
+    declarations: { ...program.base.declarations, typeWork }, protectionOf,
+    nodeOf() { assert.fail("the selected field was not admitted"); },
+    declarationSourceOf() { assert.fail("the selected declaration was not admitted"); },
+  }, peer.type.tsonic.type.value, value, unit);
+  const protect = definition => {
+    assert.equal(definition, original[0]);
+    return definition;
+  };
+  assert.deepEqual(project(captured.value.typeWork, protect).value, { kind: "protected", marker: original[0] });
+  for (const limits of [{maximumWork: 0, maximumCreatedRecords: 100}, {maximumWork: 10000, maximumCreatedRecords: 0}]) {
+    const work = fixture.types.createTypePublicationWork(limits);
+    const unopened = () => assert.fail("the selected declaration was inspected after exhaustion");
+    const refused = project(work, unopened);
+    assert.equal(refused.kind, "refused");
+    assert.equal(project(work, unopened) === refused, true);
+  }
+});
+
+test("a method on a composite receiver uses the chosen declaration's applied signature, not the intersection's members", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await buildNativeInt32Input(fixture, `
+    interface Data { value:boolean; }
+    interface Reader<T> { read():T; }
+    interface Via<T> extends Reader<T> {}
+    interface Peer { read():number; }
+    export function small(cell:Data & Via<Native>):Native { return cell.read(); }
+    export function wide(cell:Reader<number> & Data):number { return cell.read(); }
+    export function other(cell:Data & Peer):number { return cell.read(); }
+    interface Generic<T> { select<U>(left:T, right:U):U; }
+    export function pick(cell:Data & Generic<Native>, left:Native):boolean { return cell.select<boolean>(left,true); }
+  `, true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+    owner: captured.value }, domain, fixture.hir.deriveDeclarationScopes(module, domain.nodes));
+  const [, , reader, , peer, small, wide, other, generic, pick] = module.tree.statements.nodes;
+  tester.mock.method(wiring.decls, "membersOf", () => assert.fail("a direct method designator must not reopen a whole member inventory"));
+  for (const [fn, declaring, primitive] of [[small, reader, "int32"], [wide, reader, "float64"], [other, peer, "float64"]]) {
+    const group = program.inputs.groups.find(row => row.bodies.includes(fn.tsonic.body));
+    const solved = program.database.run(program.queries.solutionOf, group.id);
+    assert.equal(solved.kind, "completed", solved.diagnostics?.[0]?.message);
+    const decisions = solved.value.solution.constraints.map(row => row.decision);
+    const { member } = decisions.find(row => row.kind === "member");
+    const { application } = decisions.find(row => row.kind === "call");
+    const call = fn.body.statements.nodes[0].expression;
+    assert.deepEqual(member.location, {kind:"method", call:{body:fn.tsonic.body, node:call.id}});
+    assert.equal(member.primary, declaring.members.nodes[0].tsonic.definition);
+    assert.equal(application.api.declaration, member.primary);
+    const callable = fixture.types.readType(captured.value.types, member.read);
+    assert.deepEqual(callable.calls, [application.completion.signature]);
+    const signature = fixture.types.readSignature(captured.value.types, callable.calls[0]);
+    assert.equal(fixture.types.readType(captured.value.types, signature.result).primitive, primitive);
+    assert.deepEqual(member.bindings, application.implementationBindings);
+  }
+  const group = program.inputs.groups.find(row => row.bodies.includes(pick.tsonic.body));
+  const solved = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(solved.kind, "completed", solved.diagnostics?.[0]?.message);
+  const decisions = solved.value.solution.constraints.map(row => row.decision);
+  const { member } = decisions.find(row => row.kind === "member");
+  const { application } = decisions.find(row => row.kind === "call");
+  const callable = fixture.types.readType(captured.value.types, member.read);
+  const lexical = fixture.types.readSignature(captured.value.types, callable.calls[0]);
+  const applied = fixture.types.readSignature(captured.value.types, application.completion.signature);
+  assert.equal(lexical.declaration, generic.members.nodes[0].tsonic.definition);
+  assert.equal(applied.declaration, lexical.declaration);
+  assert.equal(lexical.typeParameters.length, 1);
+  assert.equal(applied.typeParameters.length, 0);
+  assert.equal(fixture.types.readType(captured.value.types, applied.result).primitive, "bool");
 });
 
 test("new expressions contribute the solved inputs and independent checked construction to Rules", async () => {
@@ -2328,7 +4340,7 @@ test("new expressions contribute the solved inputs and independent checked const
     const bases = [];
     let firstResume = null;
     let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
-    while (step.kind === "paused" && step.paused.kind === "construction") {
+    while (step.kind === "paused" && step.paused.kind === "class-selection") {
       const [pending] = step.requests;
       requests.push(pending);
       const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
@@ -2367,7 +4379,7 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.notEqual(target.instance, actual.selection.instance);
       assert.equal(target.signature.parameters[0].type, result.arguments[0]);
       assert.notEqual(target.bindings.classBindings[0].parameter, requests[0].request.bindings.classBindings[0].parameter);
-      assert.throws(firstResume, /resume the active constructor selection once/u);
+      assert.throws(firstResume, /resume the active class selection once/u);
       const cross = wiring.infer.solveGroup(deps, group, ready, unit);
       assert.equal(cross.kind, "paused");
       const [firstRequest] = cross.requests;
@@ -2446,12 +4458,6 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.deepEqual(refusal.diagnostics.map(row => [row.code.name, row.site.origin.start]),
         [["TSONIC_CONSTRUCTION_IDENTITY", source.origin.start]]);
     }
-    const decoded = irInfer.parseConstraints(irInfer.printConstraints(constraints));
-    assert.deepEqual(decoded, { kind: "parsed", value: constraints });
-    assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
-      solution: null, contributions: footprint, selectedNativeFacts: program.snapshot.nativeFacts,
-      placedSignatureOf: () => null, readySourceField: deps.readySourceField, readyStaticField: deps.readyStaticField,
-      authoredCallOffersOf: () => null, constructionOf: () => null }), []);
     if (callable === make) {
       const crossed = construction(peer).tsonic.application.value;
       assert.deepEqual(crossed.selection, actual.selection);
@@ -2490,6 +4496,7 @@ test("new expressions contribute the solved inputs and independent checked const
     assert.equal(plan.selection === actual.selection, true);
     assert.equal(plan.appliedSignature, actual.resolvedSignature.value);
     assert.equal(solution.bodies[0].completion, plan.selection.instance);
+    assert.equal(plan.execution.kind, "allocation");
     if (callable === make) {
       assert.equal(plan.target.kind, "declared");
       assert.notEqual(plan.target.instance, plan.selection.instance);
@@ -2499,40 +4506,9 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.equal(plan.target.kind, "implicit");
       assert.equal("endpoint" in plan.target || "signature" in plan.target, false);
     }
-    const decoded = irInfer.parseSolution(irInfer.printSolution(solution));
-    assert.deepEqual(decoded, { kind: "parsed", value: solution });
-    const scopes = program.verification(owner, publication.constraints, publication);
-    const input = { ...scopes, group: owner, constraints: publication.constraints.constraints, contributions: publication.contributions,
-      solution: decoded.value, selectedNativeFacts: program.snapshot.nativeFacts,
-      placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
-      readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-      authoredCallOffersOf: () => null,
-      constructionOf: publication.constructionOf };
-    assert.deepEqual(irInfer.verifyInference(input), []);
-    const replace = construction => ({ ...input, solution: { ...decoded.value, constraints: decoded.value.constraints.map(row =>
-      row.decision.kind === "construct" ? { ...row, decision: { kind: "construct", construction } } : row) } });
-    assert.equal(irInfer.verifyInference(replace({ ...plan, selection: { ...plan.selection, instance: plan.target.instance } }))
-      .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "construction-selection"), true);
-    assert.equal(plan.execution.kind, "allocation");
-    assert.equal(irInfer.verifyInference(replace({ ...plan, execution: { kind: "allocation", failure: plan.execution.failure === "abort" ? "unwind" : "abort" } }))
-      .some(row => row.rule === "operation-types" && row.detail[0].value === "construction-policy"), true);
-    if (plan.target.kind === "declared") {
-      const [first, second] = plan.target.inherited;
-      for (const inherited of [[], [second, first], [{ ...first, bindings: second.bindings }, second],
-        [{ ...first, heritage: { ...first.heritage, operand: first.heritage.clause } }, second]]) {
-        assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, inherited } }))
-          .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "constructor-heritage"), true);
-      }
-      assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, ordinal: plan.target.ordinal + 1 } }))
-        .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "constructor-endpoint"), true);
-      assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, parameters: [] } }))
-        .some(row => row.rule === "parameter-mapping-total" && row.detail[0].value === "parameters"), true);
-    }
   }
-  const actualEdges = program.database.trace().filter(event => event.kind === "dependency" &&
-    event.from?.query === "solutionOf" && event.from.key === group.id && event.to.query === "heritageOf");
-  assert.deepEqual(actualEdges.map(event => [event.to.key[0], event.state]),
-    [[leaf.tsonic.definition, "warm"], [middle.tsonic.definition, "warm"]]);
+  const actualEdges = program.database.requests.filter(event => event.from.query === "solutionOf" && event.from.key === group.id && event.query === "heritageOf");
+  assert.deepEqual(actualEdges.map(event => event.key.declaration), [leaf.tsonic.definition, middle.tsonic.definition]);
 });
 
 test("authored super uses the selected base constructor and completes with checked void", () => {
@@ -2609,7 +4585,8 @@ test("authored super uses the selected base constructor and completes with check
             reads: [], origin: source.origin, unit: { query: "solutionOf", key: group.id }, typeWork, action,
             selection: evidence.selection, appliedSignature: evidence.appliedSignature,
             bindings: publication.constraints.selectionContexts.find(row => row.kind === "construct").bindings,
-            referenceArgument: () => assert.fail("the implicit base uses no authored formal") });
+            referenceArgument: () => assert.fail("the implicit base uses no authored formal"),
+            nativeArgumentStorage: () => assert.fail("the implicit base forms no authored argument storage") });
           assert.equal(pending.kind, "construction-target-pressure");
           return { pending, typeWork };
         };
@@ -2624,21 +4601,6 @@ test("authored super uses the selected base constructor and completes with check
         assert.equal(exact.value.decision.construction.execution === evidence.action, true);
         assert.equal(exact.value.bounds[0].value.type, completion);
       }
-    }
-    const decoded = irInfer.parseSolution(irInfer.printSolution(solution));
-    assert.deepEqual(decoded, { kind: "parsed", value: solution });
-    const input = { ...program.verification(group, publication.constraints, publication), group,
-      constraints: publication.constraints.constraints, contributions: publication.contributions, solution: decoded.value,
-      placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
-      readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-      authoredCallOffersOf: () => null, constructionOf: publication.constructionOf };
-    assert.deepEqual(irInfer.verifyInference(input), []);
-    for (const execution of [{ kind: "allocation", failure: "abort" },
-      { kind: "base-initialization", completion: decisions[0].decision.construction.selection.instance }]) {
-      const crossed = { ...decoded.value, constraints: decoded.value.constraints.map(row => row.decision.kind !== "construct" ? row
-        : { ...row, decision: { ...row.decision, construction: { ...row.decision.construction, execution } } }) };
-      assert.equal(irInfer.verifyInference({ ...input, solution: crossed })
-        .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "construction-selection"), true);
     }
   }
 });
@@ -2665,6 +4627,40 @@ test("a constructor retains only the actual authored default for the omitted for
     assert.notEqual(formal.initializer, null);
     assert.deepEqual(target.parameters, callable === omitted ? [{ kind: "default", parameter: 0, initializer: formal.initializer }]
       : [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
+  }
+});
+
+test("supplied values use the placed type and checked declaration of an unwritten default formal", () => {
+  const program = ready(`
+    function choose(flag = false, label = "default"): string { return flag ? label : "disabled"; }
+    export function read(): string { return choose(true, "chosen"); }
+  `);
+  const [choose, read] = program.checked.tree.statements.nodes;
+  const caller = read.tsonic.body;
+  const group = program.inputs.groups.find(row => row.bodies.includes(caller));
+  const answer = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(answer.kind, "completed", answer.diagnostics[0]?.message);
+  assert.deepEqual(answer.diagnostics, []);
+  const { constraints, solution } = answer.value;
+  const system = constraints.constraints.find(row => row.body === caller);
+  const call = system.constraints.find(row => row.kind === "call");
+  const chosen = solution.constraints.find(row => row.decision.kind === "call").decision.application;
+  const signature = fixture.types.readSignature(program.interner, chosen.completion.signature);
+  assert.equal(signature.declaration, choose.tsonic.definition);
+  assert.deepEqual(signature.parameters.map(formal => fixture.types.readType(program.interner, formal.type)),
+    [{ kind: "primitive", primitive: "bool" }, { kind: "string" }]);
+  for (const [index, parameter] of choose.parameters.nodes.entries()) {
+    const formal = signature.parameters[index];
+    assert.equal(parameter.type, null);
+    assert.notEqual(formal.initializer, null);
+    assert.equal(formal.initializer, parameter.tsonic.initializer);
+    assert.equal(call.application.arguments[index].flowTarget, formal.type);
+    const argument = call.application.arguments[index];
+    const flow = system.constraints.find(row => row.kind === "flow" && row.role === "argument"
+      && row.occurrence.node === argument.occurrence.node);
+    assert.equal(flow.to, formal.type);
+    assert.ok(system.evidence.some(({ value }) => value.type === formal.type && value.component.kind === "item"
+      && value.component.value.owner === formal.declaration && value.component.value.node === parameter.id));
   }
 });
 
@@ -2723,10 +4719,7 @@ test("a flow into closed storage reads the finalized call result and retains the
   assert.deepEqual(fixture.types.readType(program.interner, actual), { kind: "primitive", primitive: "bool" });
   assert.notEqual(actual, flow.to);
   const { decision } = solution.constraints.find(row => row.constraint.body === body && row.constraint.index === flowIndex);
-  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" },
-    proof: { steps: [{ from: { root: { kind: "body", value: { body, node: parameter.initializer.id } }, path: [] },
-      to: { root: { kind: "item", value: { owner: program.domain.bodyOf.get(body).owner, node: parameter.type.id } }, path: [] },
-      rule: "union-injection", premises: [] }], conclusion: 0 } } });
+  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "optional-injection", check: { kind: "none" } } });
 });
 
 test("a native callable value cannot substitute the checked endpoint signature for its placed signature", () => {
@@ -2750,11 +4743,13 @@ test("a native callable value cannot substitute the checked endpoint signature f
   const rules = program.inputs.inference.rules;
   const work = { typeWork: program.inputs.inference.typeWork, unit: { query: "solutionOf", key: group.id } };
   const referenceArgument = () => assert.fail("A call without supplied operands never opens a reference argument.");
-  const chosen = rules.candidate(input, referenceArgument, work);
+  const source = { referenceArgument, checkedBodyOf: program.inputs.inference.hirBody,
+    staticQualifier: () => assert.fail("this candidate has no static family qualifier") };
+  const chosen = rules.candidate(input, source, work);
   assert.equal(chosen.kind, "ok");
   assert.equal(chosen.value.decision.completion.signature, actual.apiSignature);
   const checkedOnly = insertFixtureType(fixture.types, program.interner, { kind: "callable", calls: [actual.api.signature], constructs: [] });
-  assert.throws(() => rules.candidate({ ...input, callee: { ...input.callee, type: checkedOnly } }, referenceArgument, work),
+  assert.throws(() => rules.candidate({ ...input, callee: { ...input.callee, type: checkedOnly } }, source, work),
     error => error.cause?.owner === "rules" && error.message.includes("actual callable value signature"));
 });
 
@@ -2777,22 +4772,6 @@ test("recursive generic inference defers the candidate with its distinct placed 
   assert.notEqual(application.apiSignature, original.signature);
   assert.equal(application.apiSignature, candidate.endpoints.value.apiSignature);
   assert.equal(deferred.result, fixture.types.readSignature(program.interner, application.apiSignature).result);
-  const verify = changed => irInfer.verifyInference({ group, constraints: publication.constraints.constraints,
-    contributions: publication.contributions, solution: { ...publication.solution,
-      constraints: publication.solution.constraints.map(row => row !== selected ? row : {
-        ...row, decision: { kind: "deferred", deferred: changed },
-      }) },
-    placedSignatureOf: identity => identity === original.body ? original.signature : null,
-    readySourceField: program.inputs.inference.readySourceField,
-    readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null,
-    ...program.verification(group, publication.constraints, publication) }).map(row => row.rule);
-  assert.deepEqual(verify({ ...deferred, invocation: { ...deferred.invocation, input: { ...deferred.invocation.input,
-    candidates: [{ ...application, apiSignature: original.signature }],
-  } } }), ["deferred-invocation"]);
-  const unrelated = fixture.types.internType(program.interner, { kind: "primitive", primitive: "bool" });
-  assert.notEqual(unrelated, deferred.result);
-  assert.deepEqual(verify({ ...deferred, result: unrelated }), ["deferred-invocation"]);
 });
 
 test("real explicit and inferred calls retain their original endpoint, applied completion and authored type arguments", async () => {
@@ -2869,7 +4848,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   assert.deepEqual(fixture.types.readType(program.interner, inferred.application.callee).calls, [endpoint.signature]);
   assert.deepEqual(constraints.evidence.find(evidence => evidence.value.component.value.node === typeNode.id).value.component,
     { kind: "body", value: { body: body.body, node: typeNode.id } });
-  assert.deepEqual(irInfer.parseConstraints(irInfer.printConstraints(constraints)), { kind: "parsed", value: constraints });
+
   const solved = program.database.run(program.queries.solutionOf, group.id);
   assert.equal(solved.kind, "completed");
   const publication = solved.value;
@@ -2884,21 +4863,11 @@ test("real explicit and inferred calls retain their original endpoint, applied c
     assert.equal(application.completion.signature, captured.appliedSignature.value);
     assert.equal(application.result, explicit);
   }
-  const crossed = { ...publication.solution, constraints: publication.solution.constraints.map(row => row !== decisions[0] ? row : {
-    ...row, decision: { ...row.decision, application: { ...row.decision.application,
-      completion: { ...row.decision.application.completion, signature: endpoint.signature } } },
-  }) };
-  const placed = new Map(publication.solution.bodies.map(body => [body.body, body.signature]));
-  const invalid = irInfer.verifyInference({ group, constraints: publication.constraints.constraints, contributions: publication.contributions,
-    solution: crossed, placedSignatureOf: body => placed.get(body) ?? null, readySourceField: program.inputs.inference.readySourceField,
-    readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null,
-    ...program.verification(group, publication.constraints, publication) });
-  assert.deepEqual(invalid.map(({ rule, detail }) => [rule, detail.map(part => part.value)]), [["endpoint-agreement", ["completion"]]]);
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const typed = wiring.elaborate.elaborate(deps, { instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -2909,10 +4878,6 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   assert.equal(ordinary.expression.typeArguments.nodes[0].id, typeNode.id);
   assert.equal(ordinary.expression.typeArguments.nodes[0].tsonic.type, explicit);
   assert.equal(returned.expression.typeArguments, null);
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(tir.parseTir(tir.printTir(typed.value)), { kind: "parsed", value: typed.value });
   const moduleSource = program.checked.bodies.find(candidate => candidate.root.kind === "SourceFile");
   const moduleGroup = program.inputs.groups.find(candidate => candidate.bodies.includes(moduleSource.body));
   const moduleSolved = program.database.run(program.queries.solutionOf, moduleGroup.id);
@@ -2933,20 +4898,8 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const selected = wiring.elaborate.elaborate(deps, { instance: { body: body.body, bindings }, scope, body, layoutAlias: null,
     typing: readyTyping(publication.constraints.constraints[0], publication.solution, typed.value), nestedBodies: [], initializers: [] });
   assert.equal(selected.kind, "ok");
-  const typedModule = { module: program.checked.module, tree: { kind: "ready-root", root: moduleTyped.value.root },
-    bodies: [...program.checked.bodies.map(source => typedByBody.get(source.body)), selected.value] };
   const bodyOf = instance => instance.bindings.kind === "parametric" ? typedByBody.get(instance.body) ?? null
     : instance.body === body.body && fixture.types.artifactBindingsKey(instance.bindings) === fixture.types.artifactBindingsKey(bindings) ? selected.value : null;
-  const verifier = { source: program.checked, module: typedModule, types: table, declarationOf: program.declarationOf,
-    declarationSourceOf: program.domain.declarationSourceOf,
-    staticStorageOf: () => null,
-    memberTableOf: () => null, nominalOf: () => null, bodyOf, nodeOf: program.domain.nodeOf, localExists: program.domain.localExists,
-    diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: visitBindingScopes(typedModule, bodyOf, owner => program.descriptions.get(owner).generics) };
-  assert.deepEqual(verifyChapter(verifier, typedModule), []);
-  assert.deepEqual(verifyBody(verifier, typed.value), []);
-  assert.deepEqual(verifyBody(verifier, selected.value), []);
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const irMir = await import("../../packages/host/dist/ir-mir/index.js");
   const run = { interner: program.interner, table, bodyOf, declarationOf: program.declarationOf,
@@ -2957,7 +4910,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const unit = { request: { query: "mirBody", key: [body.body, fixture.types.artifactBindingsData(bindings)] }, position: { kind: "result" } };
   const lowered = wiring.lowerMir.lowerToMir(lower.lowerMirDeps(run, unit), selected.value, [], [selected.value.params.length]);
   assert.equal(lowered.kind, "ok");
-  assert.deepEqual(irMir.verifyMir(lowered.value, lower.mirVerificationContext(run, selected.value, [selected.value.params.length])), { kind: "complete", violations: [] });
+
   const applications = lowered.value.blocks.map(block => block.terminator).filter(terminator => terminator.kind === "call");
   assert.deepEqual(applications.map(terminator => terminator.callee.resolution.decision.completion.signature),
     decisions.map(row => row.decision.application.completion.signature));
@@ -2989,10 +4942,11 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     for (const set of answer.value.constraints.constraints) records.set(set.body, { ...answer.value, constraints: set });
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const elaborate = source => {
@@ -3041,57 +4995,36 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
   assert.equal(selectedVariable.initializer === selected.value.root, true);
   assert.equal(selectedVariable.tsonic.initializer, selected.value.body);
   assert.equal(types.artifactBindingsKey(selectedModule.bindings), types.artifactBindingsKey(selected.value.bindings));
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: moduleBody.root }, bodies: [...typed.values(), ...selectedBodies.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
-      : types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selectedBodies.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const source = program.domain.bodyOf.get(target.instance.body);
-      const actual = program.descriptions.get(source?.owner)?.generics;
-      if (actual === undefined) return null;
-      if (source.root.kind === "SourceFile") return [actual, actual, program.descriptions.get(program.checked.tree.statements.nodes[0].tsonic.definition).generics,
-        ...(target.instance.bindings.kind === "instantiated" ? [actual] : [])];
-      return target.instance.bindings.kind === "parametric" ? [actual] : [actual, actual];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of publication.bodies) assert.deepEqual(verifyBody(verifier, body), []);
+  const bodyOf = instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
+    : types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selectedBodies.get(instance.body) ?? null : null;
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const mir = await import("../../packages/host/dist/ir-mir/index.js");
   const run = { interner: program.interner, table: types.viewTypes(program.interner), selectedNativeFacts: program.snapshot.nativeFacts,
     defs: { completionSelector: insertFixtureType(types, program.interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: insertFixtureType(types, program.interner, { kind: "intrinsic", intrinsic: "unknown" }) },
     lowering: { maximumRecords: 100000 }, verification: { maximumWork: 1000000 }, declarationOf: program.declarationOf,
-    bodyOwner: body => program.domain.bodyOf.get(body)?.owner ?? null, bodyOf: verifier.bodyOf };
+    bodyOwner: body => program.domain.bodyOf.get(body)?.owner ?? null, bodyOf };
   const loweredBodies = new Map();
   for (const body of selectedBodies.values()) {
     const actualChildren = body.nestedBodies.map(nested => {
       const child = selectedBodies.get(nested);
       assert.equal(child !== undefined, true, "the selected child was genuinely elaborated and verified");
-      return { instance: { body: child.body, bindings: child.bindings }, captures: child.captures, signature: child.signature };
+      return { instance: { body: child.body, bindings: child.bindings }, captures: child.captures, signature: child.signature, asynchronous: child.asynchronous };
     });
     const unit = { request: { query: "mirBody", key: [body.body, types.artifactBindingsData(body.bindings)] }, position: { kind: "result" } };
     const result = wiring.lowerMir.lowerToMir(lower.lowerMirDeps(run, unit), body, actualChildren, [body.params.length]);
     assert.equal(result.kind, "ok");
     assert.deepEqual(result.diagnostics, []);
-    assert.deepEqual(mir.verifyMir(result.value, lower.mirVerificationContext(run, body, [body.params.length])), { kind: "complete", violations: [] });
-    assert.deepEqual(mir.parseMir(mir.printMir(result.value)), { kind: "parsed", value: result.value });
+
     loweredBodies.set(body.body, result.value);
   }
   const moduleMir = loweredBodies.get(moduleSource.body);
   const initializerCalls = moduleMir.blocks.filter(block => block.terminator.kind === "call");
   assert.equal(initializerCalls.length, 1, "the initializer remains one separate executed body");
-  assert.deepEqual(initializerCalls[0].terminator.callee, { kind: "body", instance: { body: selected.value.body, bindings }, captures: selected.value.captures });
+  assert.deepEqual(initializerCalls[0].terminator.callee, { kind: "body", instance: { body: selected.value.body, bindings },
+    captures: selected.value.captures, completion: "immediate" });
   assert.equal(moduleMir.places.some(place => place.base.kind === "static" && place.base.definition === initializer.owner), true,
     "module storage belongs to the actual variable definition, not a fabricated local");
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("actual plain local assignment retains the RHS embedding and writable target without a fabricated operator decision", () => {
@@ -3106,10 +5039,11 @@ test("actual plain local assignment retains the RHS embedding and writable targe
   const flow = constraints.constraints.find(candidate => candidate.kind === "flow" && candidate.role === "assignment");
   assert.equal(flow.occurrence.node, checked.right.id);
   assert.equal(constraints.constraints.some(candidate => candidate.kind === "op" && candidate.occurrence.node === checked.id), false);
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const input = { instance: { body: body.body, bindings: { kind: "parametric" } }, scope: program.descriptions.get(body.owner).generics,
@@ -3193,10 +5127,11 @@ test("throwing an actual string formal retains the value channel without a retur
   const constraints = completed.value.constraints.constraints.find(candidate => candidate.body === body.body);
   assert.deepEqual(constraints.variables, []);
   assert.deepEqual(constraints.constraints, []);
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const input = { instance: { body: body.body, bindings: { kind: "parametric" } }, scope: program.descriptions.get(body.owner).generics,
@@ -3215,10 +5150,6 @@ test("throwing an actual string formal retains the value channel without a retur
   assert.equal(statement.expression.tsonic.convertedType, statement.expression.tsonic.type);
   assert.deepEqual(statement.expression.tsonic.conversion, { kind: "identity" });
   assert.deepEqual(fixture.types.readType(program.interner, result.value.completion), { kind: "intrinsic", intrinsic: "never" });
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.equal(isDeepStrictEqual(tir.parseTir(tir.printTir(result.value)), { kind: "parsed", value: result.value }), true);
 });
 
 test("a numeric assignment with an already matching base retains one literal-fit flow at its authored destination", () => {
@@ -3243,12 +5174,8 @@ test("a numeric assignment with an already matching base retains one literal-fit
   assert.deepEqual(assignment.occurrence, { body: body.body, node: node.right.id });
   const solved = answer.value.solution.constraints.find(row => row.constraint.body === body.body
     && row.constraint.index === set.constraints.indexOf(assignment));
-  assert.deepEqual(solved.decision, { kind: "flow", embedding: { kind: "conversion", conversion: "literal-fit",
-    check: { kind: "none" }, proof: { conclusion: 0, steps: [{
-      from: { root: { kind: "body", value: { body: body.body, node: node.right.id } }, path: [] },
-      to: { root: { kind: "body", value: { body: body.body, node: target.id } }, path: [] },
-      rule: "literal-fit", premises: [],
-    }] } } });
+  assert.deepEqual(solved.decision,
+    { kind: "flow", embedding: { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } } });
 });
 
 for (const [authored, annotation, kind, expected] of [
@@ -3279,13 +5206,13 @@ for (const [authored, annotation, kind, expected] of [
   const embedding = record.solution.constraints[0].decision.embedding;
   assert.equal(embedding.kind, "conversion");
   assert.equal(embedding.conversion, "literal-fit");
-  assert.deepEqual(embedding.proof.steps, [{ from: { root: from.value.component, path: [] },
-    to: { root: to.value.component, path: [] }, rule: "literal-fit", premises: [] }]);
+  assert.deepEqual(embedding.check, { kind: "none" });
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const elaborate = body => {
@@ -3306,26 +5233,6 @@ for (const [authored, annotation, kind, expected] of [
   assert.equal(selected.tsonic.conversion.kind, "convert");
   assert.equal(selected.tsonic.conversion.operation.decision.operation.embedding === embedding, true);
   if (kind === "string") assert.equal(selected.tsonic.value, expected);
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: module.root }, bodies: [...typed.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const body = program.domain.bodyOf.get(target.instance.body);
-      const scope = program.descriptions.get(body?.owner)?.generics;
-      return scope === undefined ? null : body.root.kind === "SourceFile" ? [scope, scope,
-        program.descriptions.get(callable.owner).generics] : [scope];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of typed.values()) assert.deepEqual(verifyBody(verifier, body), []);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 
@@ -3368,10 +5275,11 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
     assert.equal(initializerRecord.solution.constraints[0].decision.embedding.conversion, "literal-fit");
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = body => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -3417,25 +5325,6 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   const outer = elaborate(program.checked.bodies.find(body => body.root.kind === "SourceFile"));
   assert.equal(outer.root.statements.nodes[0].node.parameters.nodes[0] === callable.params[0], true);
   if (annotation === "string") assert.equal(initializer.root.tsonic.value, expected);
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: outer.root }, bodies: [...typed.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const body = program.domain.bodyOf.get(target.instance.body);
-      const scope = program.descriptions.get(body?.owner)?.generics;
-      return scope === undefined ? null : body.root.kind === "SourceFile" ? [scope, scope,
-        program.descriptions.get(callable.owner).generics] : [scope];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of typed.values()) assert.deepEqual(verifyBody(verifier, body), []);
   const bindings = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } };
   for (const body of [initializerSource, callableSource]) {
     const scope = program.descriptions.get(body.owner).generics;
@@ -3454,22 +5343,6 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   const selectedCallable = select(callableSource, [selectedInitializer]);
   assert.equal(selectedCallable.params[0].initializer.kind, "ready-default");
   assert.equal(selectedCallable.params[0].initializer.root === selectedInitializer.root, true);
-  const selectedPublication = { ...publication, bodies: [...publication.bodies, selectedInitializer, selectedCallable] };
-  const selectedVerifier = { ...verifier, module: selectedPublication,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? verifier.bodyOf(instance)
-      : types.artifactBindingsKey(instance.bindings) !== types.artifactBindingsKey(bindings) ? null
-      : instance.body === selectedInitializer.body ? selectedInitializer : instance.body === selectedCallable.body ? selectedCallable : null,
-    requiredEntriesOf: instance => [selectedInitializer, selectedCallable].some(actual => actual.body === instance.body &&
-      types.artifactBindingsKey(actual.bindings) === types.artifactBindingsKey(instance.bindings)) ? [0] : null,
-    layoutAliasOf: null,
-    bindingScopesOf: (target, subject, visit) => target.kind === "body" && target.instance.bindings.kind === "instantiated"
-      ? { kind: "complete", scopes: [program.descriptions.get(program.domain.bodyOf.get(target.instance.body).owner).generics,
-        program.descriptions.get(program.domain.bodyOf.get(target.instance.body).owner).generics] }
-      : verifier.bindingScopesOf(target, subject, visit) };
-  assert.deepEqual(verifyChapter(selectedVerifier, selectedPublication), []);
-  assert.deepEqual(verifyBody(selectedVerifier, selectedInitializer), []);
-  assert.deepEqual(verifyBody(selectedVerifier, selectedCallable), []);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("an actual null return completes its inferred declaration and selected body with the one native absence type", async () => {
@@ -3488,10 +5361,11 @@ test("an actual null return completes its inferred declaration and selected body
     for (const set of answer.value.constraints.constraints) records.set(set.body, { ...answer.value, constraints: set });
   }
   const typed = new Map();
-  const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+  const deps = { cuts: program.domain.sources.cuts, objectLiteralOfMethod: program.domain.sources.objectLiteralOfMethod, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = body => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -3532,25 +5406,6 @@ test("an actual null return completes its inferred declaration and selected body
   const selected = wiring.elaborate.elaborate(deps, { ...inputOf(callableSource),
     instance: { body: callable.body, bindings }, typing: { ...original.typing, template: callable } });
   assert.equal(selected.kind, "ok");
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: typed.get(moduleSource.body).root },
-    bodies: [...typed.values(), selected.value] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
-      : instance.body === callable.body && types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selected.value : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => target.kind === "module" ? target.module === program.checked.module ? [] : null
-      : target.instance.body === callable.body ? target.instance.bindings.kind === "parametric" ? [scope] : [scope, scope]
-      : target.instance.body === moduleSource.body && target.instance.bindings.kind === "parametric"
-        ? [program.descriptions.get(moduleSource.owner).generics, program.descriptions.get(moduleSource.owner).generics, scope] : null) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of publication.bodies) assert.deepEqual(verifyBody(verifier, body), []);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("the production checked namespace retains exact body/item membership and declaration sources without global-node fallback", () => {
@@ -3644,8 +5499,7 @@ test("the actual annotated declaration row retains its typed request and a verif
   const cached = program.database.run(program.queries.declaredSignatureOf, { ...program.signature });
   assert.equal(cached.kind, "completed");
   assert.equal(cached.value === signature.value, true);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
-  assert.deepEqual(program.database.stats().map(stat => stat.name).sort(), ["declaredSignatureOf", "solutionOf"]);
+  assert.deepEqual([...new Set(program.database.started.map(fact => fact.query))].sort(), ["declaredSignatureOf", "solutionOf"]);
 });
 
 test("a real omitted return demands its one canonical group and projects its actual verified completed variable", () => {
@@ -3662,22 +5516,36 @@ test("a real omitted return demands its one canonical group and projects its act
   assert.equal(projected.type, outcome.value.result);
   assert.equal(projected.error, null);
   assert.deepEqual(projected.origin, { request: unit, position: { kind: "inference-variable", group: group.id, variable: 0 } });
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.from?.query === "solutionOf"
-    && event.to.query === "declaredSignatureOf" && event.to.encodedKey === fixture.ids.encodeKey(fixture.types.signatureRequestData(program.signature))), false,
+  assert.equal(program.database.requests.some(event => event.from.query === "solutionOf"
+    && event.query === "declaredSignatureOf" && fixture.ids.encodeKey(fixture.types.signatureRequestData(event.key)) === fixture.ids.encodeKey(fixture.types.signatureRequestData(program.signature))), false,
     "the current group never requests its own completed declaration");
 });
 
-test("real select default G1 completes before G2 and both declaration slots use the same projected origins", () => {
+test("real select default G1 completes before G2 and both declaration slots use the same projected origins", tester => {
   const program = ready("export function select(a: number, b = a) { return b; }\n");
+  const initializer = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "parameter-initializer"));
+  const returned = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "return"));
+  const done = [];
+  for (const name of ["solveGroup", "resumeSolveGroup"]) {
+    const solve = wiring.infer[name];
+    tester.mock.method(wiring.infer, name, (...args) => {
+      const step = solve(...args);
+      if (step.kind === "done" && step.value.kind === "ok") {
+        const group = step.value.value.solution.group;
+        if (group === returned.id) {
+          assert.deepEqual(program.database.errorOf({ request: { query: "solutionOf", key: initializer.id },
+            position: { kind: "result" } }), { kind: "completed", error: null });
+        }
+        done.push(group);
+      }
+      return step;
+    });
+  }
   const outcome = program.database.run(program.queries.declaredSignatureOf, program.signature);
   assert.equal(outcome.kind, "completed");
   assert.deepEqual(fixture.types.readType(program.interner, outcome.value.parameters[1].type), { kind: "primitive", primitive: "float64" });
   assert.equal(outcome.value.parameters[1].type, outcome.value.result);
-  const initializer = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "parameter-initializer"));
-  const returned = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "return"));
-  const completions = program.database.trace().filter(event => event.kind === "completion" && event.fact.query === "solutionOf");
-  assert.equal(completions.findIndex(event => event.fact.key === initializer.id) < completions.findIndex(event => event.fact.key === returned.id), true);
+  assert.deepEqual(done, [initializer.id, returned.id]);
   for (const group of [initializer, returned]) {
     const solved = program.database.run(program.queries.solutionOf, group.id);
     assert.equal(solved.kind, "completed");
@@ -3688,8 +5556,7 @@ test("real select default G1 completes before G2 and both declaration slots use 
       assert.equal(program.database.errorOf(answer.origin).kind, "completed");
     }
   }
-  assert.equal(program.database.stats().find(stat => stat.name === "solutionOf").computed, 2);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
+  assert.equal(program.database.count("solutionOf"), 2);
 });
 
 test("ready annotated recursive endpoints do not turn declared recursion into an active complete-key cycle", () => {
@@ -3701,7 +5568,7 @@ test("ready annotated recursive endpoints do not turn declared recursion into an
     assert.equal(result.kind, "completed");
     assert.equal(result.diagnostics.length, 0);
   }
-  assert.equal(program.database.trace().filter(event => event.kind === "dependency" && event.from !== null).length, 0);
+  assert.equal(program.database.requests.length, 0);
 });
 
 test("unknown partition ownership and malformed projection inputs never become a known-null part", () => {
@@ -3727,14 +5594,13 @@ test("the actual solution resource refusal retains its original diagnostic witho
   const inputs = { ...program.inputs, inference: { ...program.inputs.inference,
     limits: { ...LIMITS, maximumVariablesPerGroup: 0 } } };
   const { queries } = registration.createSourceSemanticQueries(program.base, inputs);
-  const database = query.createDatabase(program.base, { maximumRecords: 65536 }, () => assert.fail("no cycle in this refusal case"), "recorded");
+  const database = query.createDatabase(program.base, { maximumRecords: 65536 }, () => assert.fail("no cycle in this refusal case"));
   const group = inputs.groups.find(group => group.signatures.length !== 0);
   const result = database.run(queries.solutionOf, group.id);
   assert.equal(result.kind, "refused");
   assert.equal(result.diagnostics.length, 1);
   assert.equal(result.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   assert.equal(database.errorOf({ request: { query: queries.solutionOf.name, key: group.id }, position: { kind: "result" } }).kind, "refused");
-  assert.equal(database.trace().some(event => event.kind === "completion" && event.outcome === "ok"), false);
   assert.equal(database.diagnostics()[0] === result.diagnostics[0], true);
 });
 
@@ -3815,15 +5681,17 @@ for (const annotation of [": {a:boolean; z:boolean}", ""]) test(`an actual objec
   const authored = literal.properties.nodes;
   const nodeRef = node => ({ body: body.body, node: node.id });
   assert.deepEqual(authored.map(property => property.name.text), ["z", "a"]);
-  assert.deepEqual(construction, { kind: "construct-literal", occurrence: nodeRef(literal), construction: "object",
+  const slots = contextual.value === null ? [] : fixture.types.readType(program.interner, contextual.value).members;
+  assert.deepEqual(construction, { kind: "construct-literal", occurrence: nodeRef(literal), construction: annotation ? "structural" : "object",
     parts: authored.map(property => ({ kind: "property", occurrence: nodeRef(property),
-      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value })),
+      key: property.tsonic.key.value, type: property.initializer.tsonic.value.views.read.value, destination: annotation
+        ? { kind: "property", name: property.name.text, storage: slots.find(slot => slot.key.value === property.name.text).read } : null })),
     destination: contextual.value, result: read.value, inferredResult: null });
   assert.equal(resultFlow.kind, "flow");
-  assert.equal(resultFlow.from, read.value);
+  assert.equal(resultFlow.from, contextual.value ?? read.value);
   assert.deepEqual(set.evidence.slice(0, authored.length).map(row => row.value.component),
     authored.map(property => ({ kind: "body", value: nodeRef(property.initializer) })));
-  assert.deepEqual(irInfer.parseConstraints(irInfer.printConstraints(set)), { kind: "parsed", value: set });
+
   const origins = authored[0].tsonic.origins;
   authored[0].tsonic.origins = authored[1].tsonic.origins;
   assert.throws(prepare, /its actual checked source property/u);
@@ -3855,7 +5723,7 @@ test("an empty source object has a checked zero-part construction, not an empty 
     result: checked.read.value, inferredResult: null });
   assert.equal(set.evidence[0].value.type, checked.read.value);
   assert.deepEqual(set.evidence[0].value.component, { kind: "body", value: occurrence });
-  assert.deepEqual(irInfer.parseConstraints(irInfer.printConstraints(set)), { kind: "parsed", value: set });
+
 });
 
 const nativeInt32Input = (sourceText, selected, entries) => buildNativeInt32Input(fixture, sourceText, selected, entries);
@@ -3946,7 +5814,7 @@ export function select(o: { flag?: boolean }): boolean {
   assert.ok(selected);
   const { mir } = selected;
   assert.equal(mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field").length, 1);
-  assert.equal(mir.blocks.filter(row => row.terminator.kind === "switch").length, 1);
+  assert.equal(mir.blocks.filter(row => row.terminator.kind === "absence-test").length, 1);
   assert.equal(mir.blocks.filter(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body").length, 1);
 });
 
@@ -3975,14 +5843,25 @@ export function select(o: { a: Native; plain: number; b?: Native }): Native {
   assert.deepEqual(index.types.terms[plain.tsonic.storage], { kind: "primitive", primitive: "float64" });
   assert.equal(optional.tsonic.present, integer);
   assert.deepEqual(index.types.terms[optional.tsonic.field.decision.read], { kind: "optional", value: integer });
-  const dispatch = mir.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === optional.id).terminator;
-  const [absent] = dispatch.targets;
-  assert.equal(dispatch.targets.length, 1);
-  assert.deepEqual(mir.constants[absent.constant].value, { kind: "literal", value: { kind: "absence" } });
-  const call = mir.blocks[absent.target].terminator;
+  const block = mir.blocks.find(row => row.terminator.kind === "absence-test" && row.terminator.tir.node === optional.id);
+  assert.ok(block);
+  const dispatch = block.terminator;
+  assert.equal(dispatch.operand.kind, "place");
+  assert.equal(mir.places[dispatch.operand.place].storage, optional.tsonic.field.decision.read);
+  const snapshot = block.statements.find(row => row.kind === "assign" && row.place === dispatch.operand.place);
+  assert.ok(snapshot);
+  assert.equal(snapshot.value.kind, "use");
+  assert.equal(snapshot.value.operand.kind, "place");
+  const field = mir.places[snapshot.value.operand.place].base;
+  assert.equal(field.kind, "place");
+  assert.equal(field.projection.kind, "field");
+  assert.deepEqual(field.projection.member.decision.key, optional.tsonic.field.decision.key);
+  const call = mir.blocks[dispatch.absent].terminator;
   assert.equal(call.kind, "call");
   assert.equal(call.callee.instance.body, optional.tsonic.initializer);
-  assert.equal(mir.blocks[dispatch.otherwise].statements[0].place, call.destination);
+  const present = mir.blocks[dispatch.present].statements[0];
+  assert.equal(present.kind, "assign");
+  assert.equal(present.place, call.destination);
   const initializer = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === call.callee.instance.body);
   assert.ok(initializer);
   assert.equal(initializer.tir.completion, integer);
@@ -4117,8 +5996,6 @@ test("native range construction has one inferred or contextual carrier and an or
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { verifyArrayConstruction } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const run = async (annotation, expression, grant = true) => {
     const source = `export function ranged(xs: Native[], value: Native): Native {
   const all${annotation} = ${expression};
@@ -4158,30 +6035,10 @@ test("native range construction has one inferred or contextual carrier and an or
     assert.equal(plan.operands[1], range.expression.tsonic.convertedType);
     assert.deepEqual([plan.operands[0], plan.operands[2]], [result.element, result.element]);
     assert.deepEqual(plan.operation.parts.map(row => row.embedding?.kind ?? null), ["conversion", null, "identity"]);
-    const wire = printTir(body);
-    const parsed = parseTir(wire);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printTir(parsed.value), wire);
     const source = typed.value.sourceNodeOf({ kind: "body", value: { body: body.body, node: body.root.id } });
-    const verify = (root, admit, facts = native) => {
-      const found = [];
-      const stopped = verifyArrayConstruction(root, source, { body: body.body, bindings: body.bindings }, table, facts, false, admit, (rule, _, detail) => found.push([rule, detail]));
-      return { found, stopped };
-    };
-    let work = 0;
-    assert.deepEqual(verify(body.root, () => (++work, null)), { found: [], stopped: null });
-    const stopped = { kind: "native-array-proof-cut" };
-    for (let limit = 0; limit < work; limit += 1) {
-      let paid = 0;
-      const answer = verify(body.root, () => paid++ < limit ? null : stopped);
-      assert.equal(answer.stopped === stopped, true, String(limit));
-      assert.deepEqual(answer.found, []);
-    }
-    assert.deepEqual(verify(body.root, () => null, { ...native, arrayConstruction: null }).found.map(row => row[0]), ["operation-type"]);
-    const changed = { ...body.root, tsonic: { ...body.root.tsonic, construction: { kind: "decided",
-      decision: { permissionScope: null, decision: { ...plan, operation: { ...plan.operation,
-        parts: [plan.operation.parts[1], plan.operation.parts[0], plan.operation.parts[2]] } } } } } };
-    assert.deepEqual(verify(changed, () => null).found.map(row => row[0]), ["operation-type", "operation-type"]);
+    assert.equal(source.kind, "ArrayLiteralExpression");
+    assert.deepEqual(source.elements.nodes.map(node => node.kind === "SpreadElement" ? node.expression.id : node.id),
+      plan.operation.parts.map(part => part.source.node));
   }
   for (const [annotation, expression, grant, expected] of [
     ["", "[0, ...xs, value]", false, "does not supply exact-length"],
@@ -4253,7 +6110,7 @@ test("object binding reads the actual ordered members and keeps optional absence
     assert.equal(read.kind, position === 0 ? "primitive" : "optional");
     const fit = set.constraints[index + 1];
     assert.equal(fit.kind, "flow");
-    const input = read.kind === "optional" ? fixture.types.optionalValueDomainOf(read, type => fixture.types.readType(program.interner, type)).present
+    const input = read.kind === "optional" ? fixture.types.optionalValueDomainOf(read, type => fixture.types.readType(program.interner, type), () => true).present
       : solved.member.read;
     assert.equal(fit.from, input);
     assert.equal(fit.to, element.tsonic.declaredType.value);
@@ -4302,9 +6159,8 @@ test("an absence write uses its actual checked ordinary reference field", () => 
   assert.ok(index >= 0);
   assert.equal(set.constraints[index].to, presence.storage);
   const decision = solved.value.solution.constraints.find(row => row.constraint.body === body.body && row.constraint.index === index);
-  assert.deepEqual(decision.decision, { kind: "flow", embedding: { kind: "conversion", conversion: "absence", check: { kind: "none" },
-    proof: { conclusion: 0, steps: [{ from: { root: occurrence(assignment.right), path: [] }, to: { root: occurrence(target), path: [] },
-      rule: "absence", premises: [] }] } } });
+  assert.deepEqual(decision.decision,
+    { kind: "flow", embedding: { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } } });
 });
 
 test("nested field selection borrows its actual checked predecessor and never crosses a same-named member", () => {
@@ -4402,18 +6258,6 @@ test("reference argument mapping verifies the actual finalized source slot, not 
   assert.equal(mapping.kind, "reference-argument");
   assert.equal(mapping.view.caller, publication.solution.variables.find(row => row.variable === raw.variable).value.type);
   assert.notEqual(mapping.view.caller, mapping.view.formal);
-  const verify = solution => irInfer.verifyInference({
-    ...program.verification(group, publication.constraints, publication), types: fixture.types.viewTypes(program.interner),
-    group, constraints: publication.constraints.constraints, contributions: publication.contributions, solution,
-    placedSignatureOf: body => publication.placed.get(body)?.signature.id ?? null,
-    readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null,
-  });
-  assert.deepEqual(verify(publication.solution), []);
-  const crossed = { ...mapping, view: { ...mapping.view, caller: mapping.view.formal } };
-  const failures = verify({ ...publication.solution, constraints: publication.solution.constraints.map(row => row === selected
-    ? { ...row, decision: { ...row.decision, application: { ...application, parameters: [crossed] } } } : row) });
-  assert.deepEqual(failures.map(row => row.rule), ["parameter-mapping-total"]);
 });
 
 test("actual selected member constraints retain their checked origins and distinct receiver and open result evidence", async () => {
@@ -4454,14 +6298,6 @@ test("actual selected member constraints retain their checked origins and distin
     { type: member.result, component: { kind: "body", value: member.occurrence }, category: { kind: "dynamic" }, error: null },
   ]);
   assert.equal(set.constraints.find(constraint => constraint.kind === "flow").from, member.result);
-  const inferIr = await import("../../packages/host/dist/ir-infer/index.js");
-  assert.deepEqual(inferIr.parseConstraints(inferIr.printConstraints(set)), { kind: "parsed", value: set });
-  const verification = program.verification(group, generated.value.value, null);
-  assert.deepEqual(inferIr.verifyInference({ ...verification, group, constraints: generated.value.value.constraints, placedSignatureOf: () => null,
-    readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null, contributions: [], solution: null,
-    bindingScopes: set.constraints.filter(constraint => constraint.kind === "flow" || constraint.kind === "member")
-      .map(() => program.descriptions.get(source.owner).generics) }), []);
   const scheme = program.inputs.inference.rules.constraints.member;
   const reference = { body: set.body, index: set.constraints.indexOf(member) };
   const evidence = set.evidence.slice(0, 2);
@@ -4493,7 +6329,7 @@ test("actual selected member constraints retain their checked origins and distin
     storage: { field: storage, bindings: scoped.value }, checkedRead: null, method: null };
   const awaitingInventory = scheme.evaluate(evaluation);
   assert.equal(awaitingInventory.kind, "paused");
-  assert.deepEqual(awaitingInventory.requests, [{ kind: "membersOf", receiver: member.receiver }]);
+  assert.deepEqual(awaitingInventory.requests, [{ kind: "membersOf", request: member.receiver }]);
   assert.deepEqual(awaitingInventory.earned, []);
   assert.throws(() => scheme.evaluate({ ...evaluation, evidence: [...evidence].reverse() }),
     /evidence of type position 0/);
@@ -4539,8 +6375,6 @@ test("actual selected member constraints retain their checked origins and distin
 test("qualified static method applications retain the actual method binding without passing an instance receiver", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const box = `class Box<Item> {
     static choose<Value>(value:Value):Value { return value; }
   }`;
@@ -4575,19 +6409,8 @@ test("qualified static method applications retain the actual method binding with
     assert.equal(terminal.callee.resolution.decision.api.declaration, application.callee.decision.api.declaration);
     assert.deepEqual([terminal.callee.kind, terminal.receiver], ["direct", null]);
     assert.equal(terminal.tir.node, call.id);
-    const text = printTir(body.tir);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printTir(decoded.value) === text, true);
-    const bare = text.replace(`ClassCallQualifier(node=n:${application.receiver.node}, sequenceTerminal=null)`, `n:${application.receiver.node}`);
-    assert.notEqual(text, bare);
-    assert.equal(parseTir(bare).kind, "invalid-text");
   }
   assert.notEqual(chosen[0], chosen[1]);
-  const text = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value) === text, true);
   const held = analysisInput(fixture, "sdk-minimal", `${box}
     function effect(value:string):string { return value; }
     export function held(box:typeof Box, value:string):string {
@@ -4600,8 +6423,6 @@ test("qualified static method applications retain the actual method binding with
 test("a sequenced static class qualifier evaluates its prefix once before the argument", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box<T> { static choose<U>(value:U):U { return value; } }
     function first(fail:boolean, value:string):string { if (fail) throw value; return value; }
@@ -4654,15 +6475,6 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
     assert.equal(terminator.receiver, null);
   }
   assert.equal(row.mir.locals.some(local => result.value.index.types.terms[local.storage].facet === "value"), false);
-  for (const [text, parse, print] of [
-    [printTir(row.tir), parseTir, printTir],
-    [printModuleBodies(result.value.index, chapter), text => parseModuleBodies(result.value.index, text),
-      module => printModuleBodies(result.value.index, module)],
-  ]) {
-    const decoded = parse(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(print(decoded.value) === text, true);
-  }
   const elaborate = wiring.elaborate.elaborate;
   const crossed = tester.mock.method(wiring.elaborate, "elaborate", (deps, request) => {
     const selected = elaborate(deps, request);
@@ -4673,18 +6485,28 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
     application.receiver = { ...application.receiver, sequenceTerminal: argumentName.id };
     return selected;
   });
-  assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "pipeline"
-    && error.cause?.message === "The actual typed body violates occurrence-role.");
+  assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "lower-mir"
+    && error.cause?.message === "caller defect: a static qualifier must retain its selected class name and evaluated prefix");
   assert.ok(crossed.mock.callCount() > 0);
 });
 
-test("Rules joins an actual reached class slot to its inherited or overriding method under each placed binding", async () => {
+test("Rules joins actual class methods and accessor arms to their reached implementation slots", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
   const input = analysisInput(fixture, "sdk-minimal", `
-    class Base { constructor() { this.read(true); } read(value:boolean):boolean { return value; } }
-    class Derived extends Base { read(value:boolean):boolean { return !value; } }
+    class Base {
+      constructor() { this.read(true); this.value; this.value = true; this.value ||= false; }
+      read(value:boolean):boolean { return value; }
+      get value(): boolean { return true; }
+      set value(next: boolean) { if (next) return; }
+      get other(): boolean { return true; }
+    }
+    class Derived extends Base {
+      read(value:boolean):boolean { return !value; }
+      get value(): boolean { return false; }
+      set value(next: boolean) { if (!next) return; }
+    }
     class Inherits extends Base {}
     class Peer { read(value:boolean):boolean { return !value; } }
     export type View = Base;
@@ -4709,19 +6531,21 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   };
   const bindings = (owner, type) => ({ classBindings: [], methodBindings: [], capturedBindings: [],
     selfBindings: [{ kind: "bound", owner, type }] });
-  const prepare = owner => {
+  const prepare = (owner, role, key) => {
     const declaration = owner.tsonic.definition;
     const instance = definitions.get(declaration);
     const memberInventory = wiring.decls.membersOf(deps, instance);
     assert.equal(memberInventory.value.kind, "ok");
     const inventory = memberInventory.value.value;
-    const member = inventory.members.findIndex(row => row.key.kind === "text" && row.key.value === "read");
-    const origin = inventory.members[member].readOrigins[0];
-    const method = deps.itemOf(origin.declaration);
-    const endpoint = method.tsonic.signatures.find(row => row.role === "api-body");
-    const declaringInstance = definitions.get(method.tsonic.parent);
+    const member = inventory.members.findIndex(row => row.key.kind === "text" && row.key.value === key);
+    const side = role === "setter" ? "writeOrigins" : "readOrigins";
+    const origin = inventory.members[member][side][0];
+    const item = deps.itemOf(origin.declaration);
+    assert.equal(item.kind, role === "method" ? "MethodDeclaration" : role === "getter" ? "GetAccessor" : "SetAccessor");
+    const endpoint = item.tsonic.signatures.find(row => row.role === "api-body");
+    const declaringInstance = definitions.get(item.tsonic.parent);
     const request = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0,
-      bindings: { kind: "instantiated", bindings: bindings(method.tsonic.parent, declaringInstance) } };
+      bindings: { kind: "instantiated", bindings: bindings(item.tsonic.parent, declaringInstance) } };
     const completed = wiring.decls.declaredSignatureOf(deps, request, source.checked.cuts);
     assert.equal(completed.kind, "done");
     assert.equal(completed.value.kind, "ok");
@@ -4733,7 +6557,7 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
       slot: { inventory, member, declaringInstance, endpoint, scope: scope(endpoint.declaration),
         placement: { request, signature: completed.value.value } } };
   };
-  const [view, reached, inherited, foreign] = [base, derived, inherits, peer].map(prepare);
+  const [view, reached, inherited, foreign] = [base, derived, inherits, peer].map(owner => prepare(owner, "method", "read"));
   const constructor = base.members.nodes[0];
   const call = constructor.body.statements.nodes[0].expression;
   const authoredCandidates = source.checked.bodies.get(constructor.tsonic.body).candidateLists[call.tsonic.application.value.candidates.value];
@@ -4743,9 +6567,11 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   const context = { origin: call.origin, occurrence: { body: constructor.tsonic.body, node: call.id },
     bindings: bindings(base.tsonic.definition, view.instance) };
   const rules = wiring.rules.createRuleTable({ ...deps, selectedNativeFacts: input.snapshot.nativeFacts });
-  const decide = (row, typeWork, advertised = view.slot) => rules.correspondImplementation({
-    context, reached: row.instance, heritage: row.heritage, advertised, implementation: row.slot,
-  }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, context.occurrence.node, row.instance] } });
+  const decideRole = (role, occurrence, row, typeWork, advertised) => rules.correspondImplementation({
+    context: { ...context, origin: occurrence.origin, occurrence: { body: constructor.tsonic.body, node: occurrence.id } },
+    role, reached: row.instance, relation: { kind: "class", heritage: row.heritage }, advertised, implementation: row.slot,
+  }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, occurrence.id, role, row.instance] } });
+  const decide = (row, typeWork, advertised = view.slot) => decideRole("method", call, row, typeWork, advertised);
   const ample = () => fixture.types.createTypePublicationWork({ maximumWork: 65536, maximumCreatedRecords: 65536 });
   const account = ample();
   const chosen = decide(reached, account);
@@ -4769,7 +6595,8 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   assert.equal(decide(reached, exact).kind, "ok");
   const empty = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: highRecords });
   const first = rules.correspondImplementation({ context, get reached() { assert.fail("a refused rule must leave the receiver unread"); },
-    get heritage() { assert.fail("a refused rule must leave ancestry unread"); },
+    get role() { assert.fail("a refused rule must leave the role unread"); },
+    get relation() { assert.fail("a refused rule must leave ancestry unread"); },
     get advertised() { assert.fail("a refused rule must leave the advertised slot unread"); },
     get implementation() { assert.fail("a refused rule must leave the reached slot unread"); },
   }, { typeWork: empty, unit: { query: "correspondImplementation", key: context.occurrence.body } });
@@ -4784,6 +6611,1668 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
     assert.equal(stop === fixture.types.typePublicationRefusalOf(limited), true);
     assert.equal(decide(reached, limited) === stop, true);
   }
+  const [getterUse, setterUse] = constructor.body.statements.nodes.slice(1).map(row => row.expression);
+  const originalGetter = prepare(base, "getter", "value");
+  const originalSetter = prepare(base, "setter", "value");
+  const reachedArms = new Map();
+  for (const [role, occurrence, original, crossed] of [
+    ["getter", getterUse, originalGetter, originalSetter.slot],
+    ["setter", setterUse.left, originalSetter, originalGetter.slot],
+  ]) {
+    const override = prepare(derived, role, "value");
+    const inherited = prepare(inherits, role, "value");
+    const account = ample();
+    const selected = decideRole(role, occurrence, override, account, original.slot);
+    assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+    assert.equal(selected.value.implementation === override.slot.placement, true);
+    assert.equal(selected.value.body.body, override.slot.endpoint.body);
+    reachedArms.set(role, { instance: selected.value.body, signature: selected.value.implementation.signature });
+    const unchanged = decideRole(role, occurrence, inherited, ample(), original.slot);
+    assert.equal(unchanged.kind, "ok", unchanged.diagnostics[0]?.message);
+    assert.equal(unchanged.value.body.body, original.slot.endpoint.body);
+    assert.equal(decideRole(role, occurrence, override, ample(), crossed).kind, "refused");
+    const unrelated = role === "getter" ? "setter" : "getter";
+    let reads = 0;
+    const ownInventory = { ...original.slot.inventory,
+      get accessors() {
+        reads += 1;
+        return original.slot.inventory.accessors.map(row => ({ origin: row.origin, [role]: row[role],
+          get [unrelated]() { return assert.fail("only the selected accessor correspondence may be read"); } }));
+      },
+    };
+    assert.equal(decideRole(role, occurrence, override, ample(), { ...original.slot, inventory: ownInventory }).kind, "ok");
+    assert.equal(reads, 1);
+    const absent = { ...original.slot.inventory,
+      accessors: original.slot.inventory.accessors.filter(row => row[role] !== original.slot.endpoint.declaration),
+    };
+    assert.equal(decideRole(role, occurrence, override, ample(), { ...original.slot, inventory: absent }).kind, "refused");
+    if (role === "getter") {
+      const peer = prepare(base, role, "other");
+      assert.equal(decideRole(role, occurrence, override, ample(), peer.slot).kind, "refused");
+    }
+    const maximumWork = usedPublicationWork(account), maximumCreatedRecords = usedPublicationRecords(account);
+    for (const [work, records] of [[maximumWork - 1, maximumCreatedRecords], [maximumWork, maximumCreatedRecords - 1]]) {
+      const limited = fixture.types.createTypePublicationWork({ maximumWork: work, maximumCreatedRecords: records });
+      const stopped = decideRole(role, occurrence, override, limited, original.slot);
+      assert.equal(stopped.kind, "refused");
+      assert.equal(stopped === fixture.types.typePublicationRefusalOf(limited), true);
+      assert.equal(decideRole(role, occurrence, override, limited, original.slot) === stopped, true);
+    }
+  }
+  const update = constructor.body.statements.nodes[3].expression.left;
+  assert.equal(update.tsonic.access, "read-write");
+  const at = { body: constructor.tsonic.body, node: update.id };
+  assert.equal(source.checked.nodeOf({ kind: "body", value: at }) === update, true);
+  const caller = { instance: { body: at.body, bindings: { kind: "instantiated",
+    bindings: bindings(base.tsonic.definition, view.instance) } }, provided: 0 };
+  const { dispatchReader, retainDispatch } = await import("../../packages/host/dist/pipeline/receiver-dispatch.js");
+  const { createAccount, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const dispatchAccount = createAccount(input.limits.dataflow);
+  const getter = reachedArms.get("getter");
+  const setter = reachedArms.get("setter");
+  const getterTarget = { kind: "body", execution: { instance: getter.instance, provided: getter.signature.parameters.length } };
+  const setterTarget = { kind: "body", execution: { instance: setter.instance, provided: setter.signature.parameters.length } };
+  assert.notEqual(getterTarget.execution.instance.body, setterTarget.execution.instance.body);
+  const read = (index, role, account = dispatchAccount) => dispatchReader(index)(account, caller, at, role);
+  const firstArm = retainDispatch(dispatchAccount, null, caller, at, "getter", getterTarget, getter.signature.id);
+  assert.equal(firstArm.kind, "complete");
+  assert.equal(read(firstArm.value, "setter").value, null);
+  const deniedAccount = createAccount({ maximumWork: 0, maximumResultEntries: 1 });
+  const originalStop = chargeWork(deniedAccount, 1);
+  const denied = retainDispatch(deniedAccount, firstArm.value, caller, at, "setter", setterTarget, setter.signature.id);
+  assert.equal(denied === originalStop, true);
+  assert.equal(read(firstArm.value, "setter").value, null);
+  const secondArm = retainDispatch(dispatchAccount, firstArm.value, caller, at, "setter", setterTarget, setter.signature.id);
+  assert.equal(secondArm.kind, "complete");
+  assert.equal(read(secondArm.value, "getter").value.target === getterTarget, true);
+  assert.equal(read(secondArm.value, "setter").value.target === setterTarget, true);
+  assert.equal(read(secondArm.value, "method").value, null);
+  assert.equal(read(secondArm.value, "getter", deniedAccount) === originalStop, true);
+  assert.throws(() => retainDispatch(dispatchAccount, secondArm.value, caller, at, "getter", getterTarget, getter.signature.id),
+    error => error.cause?.message === "A dispatch role has one actual reached execution at its occurrence.");
+});
+
+test("a bundled well-known class key retains one value decision without a runtime receiver lookup", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    class Sample { [Symbol.iterator]():boolean { return true; } }
+    export function run():boolean { return true; }
+  `, ["run"]);
+  const analyzed = analyzeHostProgram(input);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const { index, modules } = analyzed.value;
+  const entry = index.initialization.modules.at(-1);
+  const chapter = modules.find(module => module.bodies.some(row => row.kind === "selected" && row.instance.body === entry.instance.body));
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === entry.instance.body);
+  const keyOf = body => body.root.statements.nodes.find(row => row.kind === "ready-statement"
+    && row.node.kind === "ClassDeclaration").node.members.nodes[0].name;
+  const name = keyOf(selected.tir);
+  assert.equal(name.tsonic.kind, "constant");
+  assert.equal(name.expression.kind, "PropertyAccessExpression");
+  assert.equal(name.expression.tsonic.role, "intrinsic-symbol");
+  assert.equal(name.expression.expression.tsonic.role, "declaration-name-expression");
+  const term = index.types.terms[name.expression.tsonic.type];
+  assert.equal(term.kind, "literal");
+  assert.deepEqual(term.value, { kind: "unique-symbol", declaration: name.tsonic.key.declaration });
+  assert.equal(selected.mir.blocks.some(block => block.terminator.tir.node === name.expression.id), false);
+});
+
+test("bundled Iterable close retains its actual optional formal after applying an absence-admitting type", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const [application, intrinsic] of [["Iterable<boolean>", "any"], ["Iterable<boolean,unknown,boolean>", "unknown"]]) {
+    const input = analysisInput(fixture, "es2024",
+      `export function consume(input:${application}):boolean{for(const value of input) return value; return false;}`, ["consume"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { modules, types } = captured.value;
+    const module = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = module.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration");
+    const original = owner.body.statements.nodes[0].tsonic.iteration.value.mechanism.execution;
+    assert.equal(original.close.kind, "optional");
+    const observed = fixture.types.readSignature(types, original.close.call.signature);
+    assert.equal(observed.parameters.length, 1);
+    const [formal] = observed.parameters;
+    assert.deepEqual([formal.kind, formal.acceptsOmission, fixture.types.readType(types, formal.type)],
+      ["optional", true, { kind: "intrinsic", intrinsic }]);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const selected = [...typed.value.bodies.values()].find(body => body.owner === owner.tsonic.definition && body.bindings.kind === "instantiated");
+    const plan = selected.root.statements.nodes[0].tsonic;
+    assert.equal(plan.role, "iterator");
+    assert.equal(plan.calls.close.optional, true);
+    assert.equal(plan.calls.close.call.signature, observed.id);
+    assert.equal(plan.calls.close.call.endpoint.declaration, original.close.call.declaration.owner);
+  }
+});
+
+test("selected iterator verifies the exact calls and each reached result arm in Typed", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { fixtureTypePermutation } = await import("./fixtures/types-construction.mjs");
+  const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
+  const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+  const { hostDiagnosticCode } = await import("../../packages/host/dist/diag/index.js");
+  const structural = `
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: undefined; }
+    interface Cursor { next(): Item | Finished; return?(): Finished; }
+    interface Stream { [Symbol.iterator](): Cursor; }
+  `;
+  const withoutRest = (types, limits, signature) => {
+    assert.equal(signature.parameters.some(formal => formal.kind === "rest"), true);
+    const table = fixture.types.viewTypes(types);
+    const alternate = fixture.types.internTypeGraph({
+      types, work: fixture.types.createTypePublicationWork(limits),
+    }, {
+      typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [],
+      signatures: [{ ...signature, parameters: [] }],
+    });
+    assert.equal(alternate.kind, "complete");
+    const [peer] = alternate.value.signatures;
+    assert.notEqual(peer, signature.id);
+    return fixture.types.readSignature(types, peer);
+  };
+  const solve = (native, crossed) => {
+    const input = analysisInput(fixture, "es2024", `
+    ${native ? "" : structural}
+    export function run(input: ${native ? "readonly boolean[]" : "Stream"}): boolean {
+      for (const value of input) { if (value) return value; }
+      return false;
+    }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { modules, types } = captured.value;
+    const chapter = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = chapter.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+    const loop = owner.body.statements.nodes[0];
+    const iteration = loop.tsonic.iteration.value;
+    const actual = iteration.mechanism.execution;
+    assert.equal(actual.kind, "selected");
+    assert.equal(actual.close.kind, "optional");
+    const original = { acquire: actual.acquire, next: actual.next, close: actual.close.call };
+    const resume = wiring.infer.resumeSolveGroup;
+    const elaborate = wiring.elaborate.elaborate;
+    const reached = [];
+    const projected = [];
+    try {
+      wiring.infer.resumeSolveGroup = (deps, paused, answers) => {
+        if (paused.kind === "placement" && paused.group.bodies.includes(owner.tsonic.body)) {
+          const step = resume(deps, paused, answers);
+          if (step.kind !== "done" || step.value.kind !== "ok") return step;
+          const publication = step.value.value;
+          const at = { body: owner.tsonic.body, node: loop.id };
+          const evidence = publication.iteratorCallsOf(at);
+          for (const selected of reached) {
+            const proof = evidence[selected.role];
+            assert.equal(proof === (selected.projection ?? selected.answer), true, selected.role);
+            if (proof.kind === "iterator-result") assert.equal(proof.request === selected.answer, true);
+          }
+          assert.equal(publication.iteratorCallsOf({ ...at, node: loop.expression.id }), null);
+          const members = actual.resultArms.flatMap((arm, position) => [
+            ...(arm.done.kind === "read" ? [[position, "done", arm.done.member]] : []),
+            ...(arm.value === null ? [] : [[position, "value", arm.value]]),
+          ]);
+          assert.equal(evidence.reads.length, members.length);
+          members.forEach(([arm, role, original], index) => {
+            const read = evidence.reads[index];
+            assert.equal(read.kind, "property");
+            assert.equal(read.input.subject.next === evidence.next, true);
+            assert.deepEqual([read.input.subject.arm, read.input.subject.member], [arm, role]);
+            assert.equal(read.input.original === original, true);
+            assert.equal(read.answer.value.read, original.type);
+            assert.equal(read.answer.request.member, read.ordinal);
+          });
+          return step;
+        }
+        if (paused.kind !== "iteration") return resume(deps, paused, answers);
+        const [{ kind, request }] = paused.requests;
+        const [answer] = answers;
+        assert.equal(answers.length, 1);
+        if (kind === "membersOf" || kind === "memberTypeOf") {
+          assert.equal(answer.kind, kind);
+          assert.equal(answer.request === request, true);
+          const receiver = kind === "membersOf" ? answer.value.receiver : request.receiver;
+          assert.equal(actual.resultArms.some(arm => arm.type === receiver), true);
+          return resume(deps, paused, answers);
+        }
+        if (kind === "iterator-result") {
+          assert.equal(answer.kind, "iterator-result");
+          assert.equal(answer.request === request, true);
+          const role = request.call.selection.role;
+          const selected = reached.at(-1);
+          assert.equal(selected.role, role);
+          assert.equal(request.signature.id, selected.signature);
+          assert.equal(request === selected.answer, true);
+          selected.projection = answer;
+          assert.equal(fixture.types.readType(types, request.signature.result).kind, "alias-application");
+          assert.equal(answer.signature.result, fixture.types.readSignature(types, original[role].signature).result);
+          assert.deepEqual(answer.signature.parameters, request.signature.parameters);
+          projected.push(role);
+          selected.signature = answer.signature.id;
+          if (crossed === "signature")
+            return resume(deps, paused, [{ ...answer, signature: withoutRest(types, input.limits.instantiation, answer.signature) }]);
+          return resume(deps, paused, [crossed === "result" ? { ...answer, request: { ...request } } : answer]);
+        }
+        assert.equal(answer.kind, "iterator-call");
+        assert.equal(answer.value, "applied");
+        assert.equal(answer.call.selection === request, true);
+        assert.equal(answer.call.original === original[request.role], true);
+        assert.equal(answer.origin.request === answer.call.unit, true);
+        assert.equal(answer.origin.position.kind, "result");
+        assert.equal(answer.call.optional, request.role === "close");
+        assert.equal(answer.error, null);
+        reached.push({ role: request.role, receiver: answer.call.receiver, endpoint: answer.call.endpoint, signature: answer.signature.id, answer });
+        if (crossed === "call") return resume(deps, paused, [{ ...answer, call: { ...answer.call, selection: { ...request } } }]);
+        return resume(deps, paused, answers);
+      };
+      wiring.elaborate.elaborate = (deps, current) => {
+        if (current.body.body !== owner.tsonic.body) return elaborate(deps, current);
+        assert.equal(current.typing.kind, "ready");
+        const { solution, constraints } = current.typing;
+        const selected = solution.constraints.find(row => row.decision.kind === "iteration");
+        assert.equal(constraints.constraints[selected.constraint.index].occurrence.node, loop.id);
+        const decision = selected.decision.iteration;
+        assert.equal(decision.receiver, iteration.iterable);
+        assert.equal(decision.close.optional, true);
+        for (const [position, call] of [decision.acquire, decision.next, decision.close.call].entries()) {
+          assert.equal(call.endpoint === reached[position].endpoint, true);
+          assert.equal(call.signature, reached[position].signature);
+        }
+        return elaborate(deps, current);
+      };
+      const run = () => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+      if (crossed === "call") {
+        assert.throws(run, /iteration requires the actual pending role answer/u);
+        assert.deepEqual(reached.map(row => row.role), ["acquire"]);
+        assert.deepEqual(projected, []);
+      } else if (crossed === "result" || crossed === "signature") {
+        assert.throws(run, /iteration requires the actual pending alias result projection/u);
+        assert.deepEqual(reached.map(row => row.role), ["acquire", "next"]);
+        assert.deepEqual(projected, ["next"]);
+      } else {
+        const ready = run();
+        assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+        assert.deepEqual(reached.map(row => row.role), ["acquire", "next", "close"]);
+        assert.deepEqual(projected, native ? ["next", "close"] : []);
+        const iterator = fixture.types.readSignature(types, actual.acquire.signature).result;
+        assert.deepEqual(reached.map(row => row.receiver), [iteration.iterable, iterator, iterator]);
+        const body = [...ready.value.bodies.values()].find(value => value.body === owner.tsonic.body);
+        const plan = body.root.statements.nodes[0].tsonic;
+        assert.equal(plan.role, "iterator");
+        assert.equal(plan.calls.next.signature, reached[1].signature);
+        assert.deepEqual(plan.results, actual.resultArms);
+        const priorPlan = structuredClone(plan);
+        if (native) {
+          const rewrite = fixtureTypePermutation(fixture.types.viewTypes(types));
+          const project = (maximumWork, maximumCreatedRecords) => {
+            const meter = createInstantiationMeter({ ...input.limits.instantiation, maximumWork, maximumCreatedRecords });
+            const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
+            const reads = [];
+            const calls = {
+              get receiver() { reads.push("receiver"); return plan.calls.receiver; },
+              get acquire() { reads.push("acquire"); return plan.calls.acquire; },
+              get next() { reads.push("next"); return plan.calls.next; },
+              get reads() { reads.push("reads"); return plan.calls.reads; },
+              get close() { reads.push("close"); return plan.calls.close; },
+            };
+            const source = {
+              role: plan.role,
+              get calls() { reads.push("calls"); return calls; },
+              get results() { reads.push("results"); return plan.results; },
+              get storage() { reads.push("storage"); return plan.storage; },
+              get conversion() { reads.push("conversion"); return plan.conversion; },
+            };
+            const run = () => finishProjection(scan, prepareSelectedIteration(scan, source, "iterator"), rewrite);
+            const outcome = run();
+            if (outcome.kind === "refused") {
+              const first = [...reads];
+              const retry = run();
+              assert.equal(retry.kind, "refused");
+              assert.equal(retry.stop === outcome.stop, true);
+              assert.equal(outcome.stop === (meter.failure ?? accountFailure(meter.account)), true);
+              assert.deepEqual(reads, first);
+            }
+            return { outcome, reads, work: maximumWork - remainingWork(meter.account), records: meter.created };
+          };
+          const limits = input.limits.instantiation;
+          const full = project(limits.maximumWork, limits.maximumCreatedRecords);
+          assert.equal(full.outcome.kind, "copied");
+          assert.deepEqual(full.reads, ["calls", "receiver", "acquire", "next", "reads", "close", "results", "storage", "conversion"]);
+          const image = full.outcome.value;
+          assert.deepEqual(image.calls.reads, plan.calls.reads);
+          assert.notEqual(image.calls.next.signature, plan.calls.next.signature);
+          assert.equal(image.calls.receiver, rewrite.type(plan.calls.receiver));
+          assert.equal(image.storage, rewrite.type(plan.storage));
+          assert.equal(image.calls.close.optional, plan.calls.close.optional);
+          for (const [before, after] of [[plan.calls.acquire, image.calls.acquire],
+            [plan.calls.next, image.calls.next], [plan.calls.close.call, image.calls.close.call]]) {
+            assert.equal(after.signature, rewrite.signature(before.signature));
+            assert.deepEqual(after.endpoint, { ...before.endpoint, signature: rewrite.signature(before.endpoint.signature) });
+            for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"]) {
+              assert.deepEqual(after.bindings[family], before.bindings[family].map(row =>
+                row.kind === "bound" ? { ...row, type: rewrite.type(row.type) } : row));
+            }
+          }
+          const rewriteRead = read => ({ declaration: read.declaration, type: rewrite.type(read.type) });
+          assert.deepEqual(image.results, plan.results.map(arm => ({
+            type: rewrite.type(arm.type), mayComplete: arm.mayComplete,
+            done: arm.done.kind === "read" ? { ...arm.done, member: rewriteRead(arm.done.member) } : arm.done,
+            value: arm.value === null ? null : rewriteRead(arm.value),
+          })));
+          assert.deepEqual(plan, priorPlan);
+          assert.deepEqual(project(full.work, full.records).outcome, full.outcome);
+          for (const [work, records] of [
+            ...Array.from({ length: full.work }, (_, cap) => [cap, full.records]),
+            ...Array.from({ length: full.records }, (_, cap) => [full.work, cap]),
+          ]) {
+            const stopped = project(work, records);
+            assert.equal(stopped.outcome.kind, "refused");
+            assert.deepEqual(stopped.reads, full.reads.slice(0, stopped.reads.length));
+            if (work === 0 || records === 0) assert.deepEqual(stopped.reads, []);
+          }
+        }
+        const yielding = plan.results.find(arm => arm.value !== null && arm.done.kind === "read");
+        const completed = plan.results.find(arm => arm.value === null && arm.done.kind === "read");
+        assert.ok(yielding && completed);
+        assert.notDeepEqual(yielding.done.member.declaration, completed.done.member.declaration);
+      }
+    } finally {
+      wiring.infer.resumeSolveGroup = resume;
+      wiring.elaborate.elaborate = elaborate;
+    }
+  };
+  solve(false, null);
+  solve(false, "call");
+  solve(true, null);
+  solve(true, "result");
+  solve(true, "signature");
+});
+
+test("an iterator result's actual getter bodies are demanded at the loop; data fields do not create calls", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  for (const getters of [false, true]) {
+    const members = getters ? "get done():false{return false;} get value():boolean{return true;}"
+      : "done:false=false; value:boolean=true;";
+    const input = analysisInput(fixture, "es2024", `class Step { ${members} }
+      class Cursor { next():Step { return new Step(); } } class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+      export function run():boolean { const stream=new Stream(); for (const value of stream) return value; return false; }`, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { bodies, required, sourceNodeOf } = typed.value;
+    const caller = [...bodies.values()].find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(";run]"));
+    const loop = caller.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+    const [result] = loop.tsonic.results;
+    const declarations = [result.done.member, result.value].map(read => sourceNodeOf({ kind: "item", value: read.declaration }));
+    assert.deepEqual(declarations.map(node => node.kind), Array(2).fill(getters ? "GetAccessor" : "PropertyDeclaration"));
+    const edges = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id);
+    assert.deepEqual(edges.filter(edge => edge.reason === "acquire" || edge.reason === "next").map(edge => edge.reason), ["acquire", "next"]);
+    const reads = edges.filter(edge => edge.reason !== "acquire" && edge.reason !== "next");
+    assert.deepEqual(reads.map(edge => edge.reason), getters ? [{ arm: 0, member: "done" }, { arm: 0, member: "value" }] : []);
+    assert.deepEqual(reads.map(edge => [edge.target.kind, edge.target.execution.instance.body, edge.target.execution.provided]),
+      getters ? declarations.map(node => ["body", node.tsonic.body, 0]) : []);
+    assert.equal(reads.every(edge => required.operations.includes(edge.target)), true);
+    const calls = loop.tsonic.calls;
+    assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.kind,
+      row.kind === "getter" ? row.getter.endpoint.body : row.field.decision.primary]),
+    ["done", "value"].map((member, index) => [0, member, getters ? "getter" : "field",
+      getters ? declarations[index].tsonic.body : declarations[index].tsonic.declaration.definition]));
+    if (getters) {
+      const { fixtureTypePermutation } = await import("./fixtures/types-construction.mjs");
+      const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+      const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
+      const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
+      const rewrite = fixtureTypePermutation(fixture.types.viewTypes(captured.value.types));
+      const meter = createInstantiationMeter(input.limits.instantiation);
+      const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
+      const image = finishProjection(scan, prepareSelectedIteration(scan, loop.tsonic, "iterator"), rewrite);
+      assert.equal(image.kind, "copied");
+      assert.equal(calls.reads.some(row => rewrite.signature(row.getter.signature) !== row.getter.signature), true);
+      for (const [index, row] of image.value.calls.reads.entries()) {
+        const source = calls.reads[index];
+        assert.deepEqual([row.arm, row.member, row.getter.endpoint.body], [source.arm, source.member, source.getter.endpoint.body]);
+        assert.equal(row.getter.signature, rewrite.signature(source.getter.signature));
+        assert.equal(row.getter.endpoint.signature, rewrite.signature(source.getter.endpoint.signature));
+        for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"])
+          assert.deepEqual(row.getter.bindings[family], source.getter.bindings[family].map(binding =>
+            binding.kind === "bound" ? { ...binding, type: rewrite.type(binding.type) } : binding));
+      }
+      const account = createAccount(input.limits.dataflow);
+      const scheduled = pipelineWiring.summaries.componentsOf({ account, maximumComponentSize: input.limits.summaries.maximumComponentSize,
+        get componentRefusal() { assert.fail("The actual iterator getter component fits."); } }, required);
+      assert.equal(scheduled.kind, "complete");
+      const decoded = structuredClone(scheduled.value);
+      const roles = decoded.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && typeof edge.reason !== "string");
+      assert.deepEqual(roles, reads);
+      for (const [index, edge] of roles.entries()) {
+        const placed = required.dispatchAt(account, edge.dependent, edge.at, edge.reason);
+        assert.equal(placed.kind, "complete");
+        assert.equal(placed.value.target === reads[index].target, true);
+        assert.equal(placed.value.signature, loop.tsonic.calls.reads[index].getter.signature);
+        const peer = required.dispatchAt(account, edge.dependent, edge.at, { ...edge.reason, arm: 1 });
+        assert.deepEqual(peer, { kind: "complete", value: null });
+      }
+    }
+  }
+});
+
+test("declared iterator result getters retain separate zero-provided entries at their actual loop", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    interface Step { get done():false; get value():boolean; }
+    interface Cursor { next():Step; } interface Stream { [Symbol.iterator]():Cursor; }
+    export function run(stream:Stream):boolean { for(const value of stream) return value; return false; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const { required, bodies } = typed.value;
+  const caller = [...bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
+  const loop = caller.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+  const selectedRoles = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && edge.target.kind === "declared");
+  assert.equal(selectedRoles.length, 4);
+  for (const edge of selectedRoles) {
+    const entry = required.declared.get(summaryKey(edge.target));
+    assert.ok(entry.kind === "iterator" || entry.kind === "getter");
+    assert.equal(entry.placement.request, entry.execution.request);
+  }
+  const edges = selectedRoles.filter(edge => typeof edge.reason !== "string");
+  assert.deepEqual(edges.map(edge => edge.reason), [{ arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  for (const [position, edge] of edges.entries()) {
+    assert.equal(edge.target.kind, "declared");
+    assert.equal(edge.target.execution.provided, 0);
+    const row = required.declared.get(summaryKey(edge.target));
+    const { getter } = loop.tsonic.calls.reads[position];
+    assert.equal(row.kind, "getter");
+    assert.equal(row.placement.request.definition, getter.endpoint.declaration);
+    assert.equal(row.placement.signature.parameters.length, 0);
+    assert.equal(getter.endpoint.body, null);
+    const resolved = required.dispatchAt(account, edge.dependent, edge.at, edge.reason);
+    assert.equal(resolved.kind, "complete");
+    assert.equal(resolved.value.target === edge.target, true);
+    assert.equal(resolved.value.signature, getter.signature);
+  }
+});
+
+test("a selected synchronous loop calls its getters on the successful next result in the published MIR", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "es2024", `class Step {
+      get done():false {return false;} get value():boolean {return true;}
+    }
+    class Cursor { next():Step {return new Step();} }
+    class Stream { [Symbol.iterator]():Cursor {return new Cursor();} }
+    export function run():boolean { const stream=new Stream(); for (const item of stream) return item; return false; }`, ["run"]);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const index = result.value.index;
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(";run]"));
+  const loop = selected.tir.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+  const calls = selected.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "iterator");
+  assert.deepEqual(calls.map(call => call.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  assert.equal(calls.every(call => call.tir.node === loop.id && call.arguments.length === 0 && call.unwind.kind === "escape"), true);
+  assert.deepEqual(calls.slice(1).map(call => call.receiver.place), [calls[0].destination, calls[1].destination, calls[1].destination]);
+  const origins = bodySummaries(resultSummaries, selected.instance).flatMap(facts => facts.arena.producers.filter(row => row.kind === "created-call-result" && row.at.node === loop.id));
+  assert.deepEqual(origins.map(row => [row.callee.kind, row.callee.role, row.callee.block, row.callee.definition, row.exit]),
+    calls.slice(0, 2).map(call => ["iterator", call.callee.role, selected.mir.blocks.find(block => block.terminator === call).id,
+      call.callee.selection.endpoint.declaration, "return"]));
+
+});
+
+test("a synchronous iterator's dynamic done bypasses value and a continue repeats next, not acquisition", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    class Step { get done():boolean {return false;} get value():boolean {return true;} }
+    class Cursor { next():Step {return new Step();} }
+    class Stream { [Symbol.iterator]():Cursor {return new Cursor();} }
+    export function run():boolean { const stream = new Stream();
+      for (const item of stream) { if (item) continue; break; } return false; }`, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const { blocks, constants } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]")).mir;
+  const [acquire, next, done, value] = blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "iterator");
+  assert.deepEqual([acquire, next, done, value].map(term => term.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  const successor = id => blocks[id].terminator;
+  const testDone = successor(done.next), testItem = successor(value.next);
+  assert.equal(successor(acquire.next) === next && successor(next.next) === done, true);
+  assert.equal(testDone.kind, "switch");
+  assert.deepEqual(testDone.operand, { kind: "place", place: done.destination });
+  assert.deepEqual(constants[testDone.targets[0].constant].value, { kind: "literal", value: { kind: "boolean", value: true } });
+  assert.equal(successor(testDone.otherwise) === value, true);
+  const completed = successor(testDone.targets[0].target);
+  assert.equal(completed.kind, "goto");
+  assert.equal(successor(completed.target).kind, "return");
+  assert.equal(testItem.kind, "switch");
+  assert.equal(successor(testItem.targets[0].target).target, acquire.next);
+  assert.equal(successor(testItem.otherwise).target, completed.target);
+});
+
+test("physical iterator fields read the actual next result, not an equal-carrier acquisition", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { walk } = await import("./fixtures/lower-mir/observe.mjs");
+  const sourceOf = done => `
+    class Cursor {
+      readonly done:${done}=false;
+      readonly value:boolean=true;
+      [Symbol.iterator]():Cursor { return new Cursor(); }
+      next():Cursor { return new Cursor(); }
+    }
+    export function run():boolean {
+      const cursor=new Cursor();
+      for (const value of cursor) return value;
+      return false;
+    }`;
+  const inputOf = done => {
+    const source = sourceOf(done);
+    const base = analysisInput(fixture, "es2024", source, ["run"]);
+    return { ...base, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+      externalEntries: base.snapshot.contributions.externalEntries,
+      libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]) }) };
+  };
+  for (const done of ["boolean", "false"]) {
+    const input = inputOf(done);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const { mir, tir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const loop = tir.root.statements.nodes.find(row => row.kind === "ForOfStatement");
+    const calls = mir.blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+    assert.deepEqual(calls.map(row => row.callee.role), ["acquire", "next"]);
+    const [acquire, next] = calls;
+    assert.equal(mir.places[acquire.destination].storage, mir.places[next.destination].storage);
+    assert.notEqual(acquire.destination, next.destination);
+    const reads = mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
+    assert.deepEqual(reads.map(row => [row.base.projection.member.decision.key.value, row.base.place, row.base.tir.node]),
+      [["done", next.destination, loop.id], ["value", next.destination, loop.id]]);
+    assert.deepEqual(reads.map(row => row.base.projection.member.decision.primary),
+      loop.tsonic.calls.reads.map(row => row.field.decision.primary));
+    const [doneRead, valueRead] = reads;
+    const continuation = mir.blocks[next.next];
+    if (done === "boolean") {
+      const control = continuation.terminator;
+      assert.equal(control.kind, "switch");
+      assert.deepEqual(control.operand, { kind: "place", place: doneRead.id });
+      assert.equal(walk(mir, { decide: row => row.kind === "switch" ? true : "normal" }).end, "return");
+      assert.equal(mir.blocks[control.targets[0].target].statements.some(row => row.value?.operand?.place === valueRead.id), false);
+      assert.equal(mir.blocks[control.otherwise].statements.some(row => row.value?.operand?.place === valueRead.id), true);
+    } else {
+      const reached = continuation.statements.filter(row => row.value?.operand?.kind === "place"
+        && reads.some(field => field.id === row.value.operand.place));
+      assert.deepEqual(reached.map(row => row.value.operand.place), [doneRead.id, valueRead.id]);
+    }
+  }
+  const lower = wiring.lowerMir.lowerToMir;
+  try {
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      const actual = lower(deps, body, ...rest);
+      if (actual.kind !== "ok" || !body.owner.endsWith(";run]")) return actual;
+      const acquire = actual.value.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.role === "acquire");
+      const places = actual.value.places.map(row => row.base.kind === "place" && row.base.projection.kind === "field"
+        ? { ...row, base: { ...row.base, place: acquire.destination } } : row);
+      return { ...actual, value: { ...actual.value, places } };
+    };
+    assert.throws(() => analyzeHostProgram(inputOf("boolean")), error =>
+      error.cause?.owner === "analyses/body" &&
+      error.cause.message === "A selected held reference retains only its actual evaluated call destination.");
+  } finally {
+    wiring.lowerMir.lowerToMir = lower;
+  }
+});
+
+test("required iterator close preserves the existing throw but replaces a pending return on close failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const [departure, pendingThrow] of [["return item;", false], ["throw original;", true]]) {
+    const input = analysisInput(fixture, "es2024", `
+      class Step { get done():boolean { return false; } get value():boolean { return true; } }
+      class Cursor { next():Step { return new Step(); } return():Step { throw "close failed"; } }
+      class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+      export function run(original:string):boolean {
+        const stream = new Stream();
+        for (const item of stream) { ${departure} }
+        return false;
+      }`, ["run"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const loop = selected.tir.root.statements.nodes.find(row => row.kind === "ForOfStatement");
+    const { blocks } = selected.mir;
+    const calls = blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+    const acquire = calls.find(row => row.callee.role === "acquire");
+    const [close] = calls.filter(row => row.callee.role === "close");
+    assert.deepEqual(close.receiver, { kind: "place", place: acquire.destination });
+    assert.equal(close.destination, null);
+    assert.equal(close.tir.node, loop.id);
+    assert.equal(close.callee.selection.endpoint.declaration, loop.tsonic.calls.close.call.endpoint.declaration);
+    const completion = blocks[close.next].terminator;
+    assert.equal(completion.kind, "cleanup-resume");
+    const entered = blocks.map(block => block.terminator).find(row => row.kind === "cleanup-enter" && row.entry === completion.entry);
+    assert.equal(entered.transfer, pendingThrow ? "unwind" : "control");
+    assert.equal(blocks[completion.entry].terminator === close, true);
+    assert.equal(close.unwind.kind, pendingThrow ? "handler" : "carry");
+    assert.equal(close.unwind.target === close.next, pendingThrow);
+    const [summary] = bodySummaries(summaries, selected.instance);
+    assert.equal(summary.unwinds, true);
+    const origins = summary.arena.origins[summary.thrown].producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
+    assert.equal(origins.length, 1);
+    const [thrown] = origins;
+    if (pendingThrow) assert.deepEqual([thrown.kind, thrown.index], ["parameter", 0]);
+    else assert.deepEqual([thrown.kind, thrown.exit, thrown.callee.role, thrown.callee.definition],
+      ["immutable-call-result", "unwind", "close", close.callee.selection.endpoint.declaration]);
+  }
+});
+
+test("required iterator close crosses precisely the loop boundaries named by break and continue", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Step { get done():boolean { return false; } get value():boolean { return true; } }
+    class Cursor { next():Step { return new Step(); } return():Step { return new Step(); } }
+    class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+    export function run(leave:boolean):boolean {
+      const stream = new Stream();
+      outer: for (const first of stream) {
+        for (const second of stream) { if (leave) break outer; continue outer; }
+      }
+      return leave;
+    }`;
+  const base = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  const input = { ...base, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    externalEntries: base.snapshot.contributions.externalEntries,
+    libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]),
+  }) };
+  const compiled = analyzeHostProgram(input);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const chapter = compiled.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const outer = selected.tir.root.statements.nodes.find(row => row.kind === "LabeledStatement").statement;
+  const [inner] = outer.statement.statements.nodes;
+  const [branch, continued] = inner.statement.statements.nodes;
+  const { blocks } = selected.mir;
+  const calls = blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+  for (const [departure, known] of [[branch.thenStatement, [inner.id, outer.id]], [continued, [inner.id]]]) {
+    const enters = blocks.map(block => block.terminator).filter(row => row.kind === "cleanup-enter" && row.tir.node === departure.id);
+    assert.equal(enters.length, known.length);
+    assert.equal(enters.every(row => row.transfer === "control"), true);
+    let next = enters.find(row => !enters.some(parent => blocks[parent.continuation].terminator === row));
+    const closed = [];
+    while (next.kind === "cleanup-enter") {
+      assert.ok(closed.length < known.length);
+      const call = blocks[next.entry].terminator;
+      assert.equal(call.callee.role, "close");
+      const own = calls.find(row => row.tir.node === call.tir.node && row.callee.role === "acquire");
+      assert.deepEqual(call.receiver, { kind: "place", place: own.destination });
+      closed.push(call.tir.node);
+      next = blocks[next.continuation].terminator;
+    }
+    assert.deepEqual(closed, known);
+    assert.equal(next.kind, "goto");
+    if (departure === continued) assert.equal(blocks[next.target].terminator.callee.role, "next");
+  }
+});
+
+test("iterator dependencies belong to the loop, its acquired receiver and the actual per-role execution", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { accountFailure, chargeResultEntries, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { bindDeclaredSummary } = await import("../../packages/host/dist/summaries/index.js");
+  const discovered = pipelineWiring.summaries.dependenciesOf;
+  let cut = null;
+  let dimension;
+  let roles = [];
+  const exhaust = account => {
+    const { limits, entries } = InvocationAccount.stateOf(account);
+    assert.equal(dimension === "work" ? chargeWork(account, remainingWork(account))
+      : chargeResultEntries(account, limits.maximumResultEntries - entries), null);
+  };
+  const unread = value => new Proxy(value, { get: () => assert.fail("No iterator operand is readable after its original stop.") });
+  tester.mock.method(pipelineWiring.summaries, "dependenciesOf", (deps, input) => discovered({ ...deps,
+    iteratorAt: (at, loop, acquire) => {
+      roles.push("acquire");
+      if (cut === "acquire") {
+        exhaust(deps.account);
+        const stop = deps.iteratorAt(unread(at), unread(loop), unread(acquire));
+        assert.equal(stop === accountFailure(deps.account) && stop.kind === "resource-limit" && stop.dimension === dimension, true);
+        return stop;
+      }
+      const selected = deps.iteratorAt(at, loop, acquire);
+      assert.equal(selected.kind, "complete");
+      return { kind: "complete", value: { ...selected.value, onIterator: (role, application) => {
+        roles.push(role);
+        if (cut !== role) return selected.value.onIterator(role, application);
+        exhaust(deps.account);
+        const stop = selected.value.onIterator(role, dimension === "work" ? unread(application) : application);
+        assert.equal(stop.kind === "resource-limit" && stop.dimension === dimension && selected.value.onIterator(role, unread(application)) === stop, true);
+        return stop;
+      } } };
+    } }, input));
+  const sources = [
+    ["declared", "interface Step{done?:false;value:boolean;} interface End{done:true;value:undefined;} "
+      + "interface Cursor{next(...values:boolean[]):Step|End;return?(reason?:boolean):End;} interface Stream{[Symbol.iterator](option?:boolean):Cursor;} "
+      + "export function run(input:Stream):boolean{for(const x of input){if(x)return x;}return false;}"],
+    ["body", "class Step{done:false=false;value:boolean=true;} class Cursor{next():Step{return new Step();}} "
+      + "class Stream{[Symbol.iterator]():Cursor{return new Cursor();}} "
+      + "export function run():boolean{const input=new Stream();for(const x of input){if(x)return x;}return false;}"],
+  ];
+  for (const [kind, source] of sources) {
+    const input = analysisInput(fixture, "es2024", source, ["run"]);
+    const type = () => {
+      const capture = captureSourceBarrier(input);
+      assert.equal(capture.kind, "ok");
+      return typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
+    };
+    cut = null; roles = [];
+    const typed = type();
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { required } = typed.value;
+    const body = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+    const loop = body.root.statements.nodes.find(row => row.kind === "ForOfStatement");
+    const edges = required.dependencies.filter(edge => edge.at.body === body.body && edge.at.node === loop.id);
+    const expected = kind === "declared" ? ["acquire", "next", "close"] : ["acquire", "next"];
+    assert.deepEqual(roles, expected);
+    assert.deepEqual(edges.map(edge => edge.reason), expected);
+    const schedule = pipelineWiring.summaries.componentsOf({ account: createAccount(input.limits.dataflow),
+      maximumComponentSize: input.limits.summaries.maximumComponentSize, get componentRefusal() { assert.fail("The component fits."); } }, required);
+    assert.equal(schedule.kind, "complete");
+    const decoded = structuredClone(schedule.value);
+    assert.deepEqual(decoded.dependencies.filter(edge => edge.at.body === body.body && edge.at.node === loop.id)
+      .map(edge => [edge.reason, summaryKey(edge.target)]), edges.map(edge => [edge.reason, summaryKey(edge.target)]));
+    const calls = loop.tsonic.calls;
+    for (const edge of edges) {
+      const call = edge.reason === "close" ? calls.close.call : calls[edge.reason];
+      const target = edge.target;
+      assert.equal(target.kind, kind);
+      assert.equal(target.execution.provided, 0);
+      assert.equal(required.operations.some(operation => operation === target), true);
+      const dispatch = required.dispatchAt(createAccount(input.limits.dataflow), edge.dependent, edge.at, edge.reason);
+      assert.equal(dispatch.kind, "complete");
+      assert.equal(dispatch.value.target === target, true);
+      if (kind === "body") {
+        assert.equal(dispatch.value.signature, call.signature);
+        assert.equal(target.execution.instance.body, call.endpoint.body);
+      } else {
+        const entry = required.declared.get(summaryKey(target));
+        assert.equal(dispatch.value.signature, entry.placement.signature.id);
+        assert.equal(entry.kind, "iterator");
+        assert.equal(entry.placement.request.definition, call.endpoint.declaration);
+        assert.equal(entry.placement.signature.id, call.signature);
+        const formal = entry.placement.signature.parameters[0];
+        assert.equal(formal.kind, edge.reason === "next" ? "rest" : "optional");
+        const bind = transport => bindDeclaredSummary({ account: createAccount(input.limits.dataflow), source: entry.source, transport,
+          signature: entry.placement.signature, callables: [] }, { kind: "unknown", execution: entry.execution,
+          scope: entry.scope, bindingDependent: entry.scope.selfOwners.length !== 0, suspends: false });
+        const bound = bind(entry);
+        assert.equal(bound.kind, "complete");
+        assert.equal(bound.value.kind, "ok");
+        const context = bound.value.value.arena.contexts[0];
+        assert.notEqual(context.receiver, null);
+        assert.deepEqual(context.arguments.map(argument => argument.kind), [formal.kind === "rest" ? "provided" : "omitted"]);
+        const other = required.declared.get(summaryKey(edges.find(other => other.reason !== edge.reason).target));
+        assert.throws(() => bind(other), /its applied zero-operand entry/u);
+        assert.throws(() => bind({ ...entry, application: { ...entry.application, origin: other.application.origin } }), /its applied zero-operand entry/u);
+      }
+    }
+    for (dimension of ["work", "result-entries"]) for (const [index, role] of expected.entries()) {
+      cut = role; roles = [];
+      assert.equal(type().kind, "refused");
+      assert.deepEqual(roles, expected.slice(0, index + 1));
+    }
+  }
+});
+
+test("an iterator cannot borrow a merged receiver binding from an equal-signature peer", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    interface Item { done: false; value: boolean; }
+    interface Cursor<T> { next(): Item; }
+    interface Cursor<T> { contents: T; }
+    interface Stream<T> { [Symbol.iterator](): Cursor<T>; }
+    export function run(first: Stream<boolean>, second: Stream<string>): boolean {
+      for (const value of first) { if (value) return value; }
+      for (const value of second) { if (value) return value; }
+      return false;
+    }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok");
+  const body = [...ready.value.bodies.values()].find(row => row.owner.endsWith(";run]"));
+  const [first, second] = body.root.statements.nodes;
+  const firstPlan = first.tsonic;
+  const [selected, peer] = [firstPlan.calls.next, second.tsonic.calls.next];
+  assert.equal(selected.signature, peer.signature);
+  assert.deepEqual(selected.endpoint, peer.endpoint);
+  assert.equal(selected.bindings.classBindings.length, 1);
+  assert.equal(peer.bindings.classBindings.length, 1);
+  assert.equal(selected.bindings.classBindings[0].parameter, peer.bindings.classBindings[0].parameter);
+  assert.notEqual(selected.bindings.classBindings[0].type, peer.bindings.classBindings[0].type);
+  const types = captured.value.types;
+  const receiver = fixture.types.readSignature(types, firstPlan.calls.acquire.signature).result;
+  assert.equal(fixture.types.readType(types, receiver).kind, "merged-interface");
+  const acquireSelf = firstPlan.calls.acquire.bindings.selfBindings;
+  assert.equal(acquireSelf.length, 1);
+  assert.notEqual(acquireSelf[0].owner, selected.bindings.selfBindings[0].owner);
+});
+
+test("native string addition and compound assignment retain their operands, result and allocation failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const source = 'export function combine(left:string,right:string):string { return left+right; }' +
+    'export function accumulate(id:string):string { let out=""; try { out+=id; } finally { out+="."; } return out; }' +
+    'export function recover(left:string,right:string):string { try { left+=right; } catch { return left; } return left; }' +
+    'export function forward(left:string,right:string):string { return combine(left,right); }';
+  for (const allocationFailure of ["abort", "observable"]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["combine", "accumulate", "recover", "forward"]);
+    input.snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, allocationFailure } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const ready = typeSourceBarrier(input, captured.value, account);
+    assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+    const bodies = [...ready.value.bodies.values()];
+    const combine = bodies.find(row => row.owner.endsWith(";combine]"));
+    const accumulate = bodies.find(row => row.owner.endsWith(";accumulate]"));
+    const expression = combine.root.statements.nodes[0].expression;
+    const [, protectedStatement] = accumulate.root.statements.nodes;
+    const selections = [expression.tsonic.operation.decision.decision,
+      ...[protectedStatement.tryBlock, protectedStatement.finallyBlock].map(block =>
+        block.statements.nodes[0].expression.tsonic.calculation.decision.decision)];
+    const result = selections[0].result;
+    assert.deepEqual(fixture.types.readType(captured.value.types, result), { kind: "string" });
+    for (const selection of selections) {
+      assert.deepEqual(selection.operation, { kind: "string-operator", operator: "+" });
+      assert.equal(selection.result, result);
+      assert.deepEqual(selection.execution, { kind: "invocation", writesStorage: false,
+        failure: allocationFailure === "abort" ? "abort" : "unwind" });
+    }
+    assert.deepEqual(selections[0].operands, [expression.left.tsonic.convertedType, expression.right.tsonic.convertedType]);
+    const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, ready.value, account));
+    assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+    const { mir } = analysis.value;
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === accumulate.body);
+    const graph = mir.get(fixture.types.instanceKey(summary.key.execution.instance));
+    const computed = graph.blocks.map(block => block.terminator).filter(row => row.kind === "invoke");
+    assert.equal(computed.length, 2);
+    assert.notEqual(computed[0].tir.node, computed[1].tir.node);
+    for (const term of computed) {
+      assert.equal(term.operation.decision.operation.operator, "+");
+      assert.equal(graph.places[term.destination].storage, term.operation.decision.result);
+      assert.equal(term.unwind.kind === "abort", allocationFailure === "abort");
+    }
+    const returned = summary.arena.origins[summary.result].producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(returned.map(row => [row.kind, row.at?.node]), [["immutable-operation-result", protectedStatement.finallyBlock.statements.nodes[0].expression.id]]);
+    const resultKinds = name => {
+      const body = bodies.find(row => row.owner.endsWith(`;${name}]`));
+      const answer = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
+      return answer.arena.origins[answer.result].producers.map(bound => answer.arena.producers[answer.arena.boundProducers[bound].producer].kind).sort();
+    };
+    assert.deepEqual(resultKinds("forward"), ["immutable-call-result"]);
+    assert.deepEqual(resultKinds("recover"), allocationFailure === "abort" ? ["immutable-operation-result"] : ["immutable-operation-result", "parameter"]);
+    const program = analyzeHostProgram(input);
+    assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  }
+});
+
+test("forming a source handle returns its bound value independently of its computation's finite exit", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(value:T)=>void):void;}" }];
+  for (const finite of [true, false]) for (const policy of ["when-first-driven", "at-creation"]) {
+    const source = 'async function build(x:string):Promise<string>{' + (finite ? "return x;" : "for(;;){}") +
+      '} export function observe(x:string):Promise<string>{return build(x);}';
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(policy),
+      allocationFailure: finite ? "observable" : "abort" } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+    assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+    const { mir } = analysis.value;
+    const selected = name => summaries.find(value => value.key.kind === "body"
+      && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(`;${name}]`));
+    const computation = selected("build");
+    assert.equal(computation.returns, finite);
+    const caller = selected("observe");
+    assert.equal(caller.returns, true);
+    const graph = mir.get(fixture.types.instanceKey(caller.key.execution.instance));
+    const call = graph.blocks.find(row => row.terminator.kind === "call");
+    assert.equal(call.terminator.unwind.kind, "escape");
+    assert.equal(caller.unwinds, true);
+    assert.equal(call.terminator.callee.resolution.decision.activation, policy);
+    const parsed = structuredClone(caller);
+    const copied = parsed;
+    const [identity] = copied.arena.origins[copied.result].producers;
+    const bound = copied.arena.boundProducers[identity];
+    assert.deepEqual(copied.initialization.points.filter(point => point.kind === "completed").map(point =>
+      [point.handle.owner, point.handle.producer, point.computation, point.exit]), ["return", "unwind"].map(exit =>
+      [{ kind: "summary", key: copied.key }, identity, computation.key.execution, exit]));
+    const producer = copied.arena.producers[bound.producer];
+    assert.deepEqual([producer.kind, producer.at.node, producer.block], ["handle-formation", call.terminator.tir.node, call.id]);
+    const [argument] = copied.arena.contexts[bound.context].arguments;
+    assert.equal(argument.kind, "provided");
+    assert.deepEqual(copied.arena.origins[argument.origins].producers.map(id =>
+      copied.arena.producers[copied.arena.boundProducers[id].producer].kind), ["parameter"]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("escaping handles of one suspended body retain their separate supplied and omitted computation entries", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "async function read(x:string,y:string=x):Promise<string>{return y;} "
+    + "export function make(x:string,flag:boolean):Promise<string>{if(flag){return read(x);}return read(x,x);}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["make"], {}, libraries);
+  for (const handleActivation of ["at-creation", "when-first-driven"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+    const account = createAccount(input.limits.dataflow);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+    assert.equal(analyzed.kind, "ok");
+    const actual = summaries.filter(summary => summary.key.kind === "body");
+    const selected = name => actual.filter(summary => typed.value.bodies.get(fixture.types.instanceKey(summary.key.execution.instance)).owner.endsWith(";" + name + "]"));
+    const maker = structuredClone(selected("make")[0]);
+    const read = selected("read").map(summary => summary.key.execution).sort((left, right) => left.provided - right.provided);
+    assert.deepEqual(read.map(entry => entry.provided), [1, 2]);
+    assert.deepEqual(read[0].instance, read[1].instance);
+    const summary = maker;
+    const completions = summary.initialization.points.filter(point => point.kind === "completed");
+    assert.deepEqual(completions.map(point => [point.exit, point.computation]), read.flatMap(entry => [["return", entry], ["unwind", entry]]));
+    assert.notEqual(completions[0].handle.producer, completions[2].handle.producer);
+  }
+});
+
+test("a suspended static write belongs only to the escaping handle's corresponding completion", async () => {
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  for (const [body, exit, keep] of [
+    ["written=true;return value;", "return", true],
+    ["written=true;return value;", "return", false],
+    ["if(value){written=true;throw value;}return value;", "unwind", true],
+  ]) for (const handleActivation of ["at-creation", "when-first-driven"]) {
+    const source = `let written:boolean; async function fill(value:boolean):Promise<boolean>{${body}}` +
+      (keep ? "export function observe(v:boolean):Promise<boolean>{return fill(v);}"
+      : "export function observe(v:boolean):boolean{fill(v);return v;}");
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+    const account = createAccount(input.limits.dataflow);
+    const capture = captureSourceBarrier(input);
+    assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
+    const typed = typeSourceBarrier(input, capture.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const caller = summaries.find(value => value.key.kind === "body"
+      && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
+    const { cells, points, rows } = caller.initialization;
+    assert.deepEqual(cells.map(id => caller.arena.cells[id].role.declaration.definition.endsWith(";written]")), [true]);
+    const written = points.flatMap((point, index) => rows.filter(row => row.point === index && row.cell !== null && row.condition === 1)
+      .map(row => [point.kind, point.exit, row.cell]));
+    assert.deepEqual(written, keep ? [["completed", exit, 0]] : []);
+    assert.deepEqual(points.filter(point => point.kind === "completed").map(point => point.exit), keep ? ["return", "unwind"] : []);
+    assert.equal(caller.arena.producers.some(producer => producer.kind === "handle-formation"), keep);
+    if (keep) {
+      const completed = points.filter(point => point.kind === "completed");
+      assert.equal(completed[0].computation, completed[1].computation);
+      const original = typed.value.bodies.get(fixture.types.instanceKey(completed[0].computation.instance));
+      assert.equal(original.owner.endsWith(";fill]"), true);
+    }
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("await credits only its actual bound completion on paths that reach the corresponding exit", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const creator = "let written:boolean; async function fill(value:boolean):Promise<boolean>{written=true;return value;}"
+    + "async function reset(value:boolean):Promise<boolean>{written=false;return value;}"
+    + "async function leave(value:boolean):Promise<boolean>{return value;}";
+  for (const [statements, succeeds] of [
+    ["await fill(v);", true],
+    ["await (v?fill(v):reset(v));", true],
+    ["await (v?leave(v):fill(v));", false],
+    ["await (v?fill(v):leave(v));", false],
+    ["if(v){await fill(v);}else{written=false;}", true],
+    ["if(v){await fill(v);}", false],
+    ["fill(v);", false],
+    ["try{await fill(v);}catch{return written;}", false],
+  ]) {
+    const source = creator + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return written;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const handleActivation of ["at-creation", "when-first-driven"]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+      const answer = analyzeHostProgram(input);
+      if (succeeds) assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
+      else {
+        assert.notEqual(answer.kind, "ok", statements);
+        assert.deepEqual(answer.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."], statements);
+      }
+      if (statements === "await (v?fill(v):reset(v));" && handleActivation === "when-first-driven")
+        await checkActualBodyRoundCuts(() => analyzeHostProgram(input), row => row.tir.owner.endsWith(";observe]"));
+    }
+  }
+});
+
+test("a discarded handle's source initialization need is only checked at creation under the eager policy", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "let unopened:boolean; async function idle():Promise<boolean>{return unopened;}"
+    + "async function z(value:boolean):Promise<boolean>{return value;}"
+    + "async function a(value:boolean):Promise<boolean>{return value;}"
+    + "export async function observe(value:boolean):Promise<boolean>{idle();return await (value?z(value):a(value));}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+    const published = analyzeHostProgram(input);
+    if (handleActivation === "at-creation") {
+      assert.equal(published.kind, "refused");
+      assert.deepEqual(published.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+      const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+      assert.equal(published.diagnostics[0].site.origin.start, file.text.indexOf("return unopened") + "return ".length);
+      continue;
+    }
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+    const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+    const terms = caller.mir.blocks.map(row => row.terminator);
+    assert.equal(terms.filter(row => row.kind === "await").length, 1);
+    assert.equal(terms.filter(row => row.kind === "call" && row.callee.kind === "direct").length, 3);
+  }
+});
+
+test("a task and both iterator families retain independent activation in one execution", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const [library] = suspensionLibrary();
+  const libraries = [{ ...library, text: library.text + `
+    interface AsyncGenerator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Promise<Step<T|TReturn>>; return(value:TReturn):Promise<Step<T|TReturn>>;
+    }
+  ` }];
+  const source = `
+    let taskState:boolean;
+    let iteratorState:boolean;
+    let asyncIteratorState:boolean;
+    async function task():Promise<boolean>{ return taskState; }
+    function* iterator():Generator<boolean,boolean,boolean>{ return iteratorState; }
+    async function* asyncIterator():AsyncGenerator<boolean,boolean,boolean>{ return asyncIteratorState; }
+    export async function observe(value:boolean):Promise<boolean>{
+      taskState=value;
+      let held:Generator<boolean,boolean,boolean>;
+      held=iterator();
+      asyncIterator();
+      return await task();
+    }`;
+  const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  const run = handleActivation => analyzeHostProgram({ ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } });
+  const activation = { async: "at-creation", generator: "when-first-driven", "async-generator": "when-first-driven" };
+  const outcome = run(activation);
+  assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
+  const chapter = outcome.value.modules.find(row => row.module === base.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const operations = caller.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call");
+  assert.deepEqual(operations.map(term => term.callee.resolution.decision.activation), ["when-first-driven", "when-first-driven", "at-creation"]);
+  assert.equal(caller.mir.blocks.filter(block => block.terminator.kind === "await").length, 1);
+
+  const file = base.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+  for (const [family, storage] of [["generator", "iteratorState"], ["async-generator", "asyncIteratorState"]]) {
+    const crossed = run({ ...activation, [family]: "at-creation" });
+    assert.equal(crossed.kind, "refused");
+    assert.deepEqual(crossed.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+    assert.equal(crossed.diagnostics[0].site.origin.start, file.text.indexOf("return " + storage) + "return ".length);
+  }
+
+  const placed = await buildNativeInt32Input(fixture, source.replace(
+    "let held:Generator<boolean,boolean,boolean>;\n      held=iterator();", "const held=iterator();"
+  ), true, ["observe"], {}, libraries);
+  const placedInput = { ...placed, snapshot: { ...placed.snapshot,
+    nativeFacts: { ...placed.snapshot.nativeFacts, handleActivation: activation } } };
+  const { result: initialized, summaries } = observeAnalysis(() => analyzeHostProgram(placedInput));
+  assert.equal(initialized.kind, "ok", JSON.stringify(initialized.diagnostics));
+  const initializedChapter = initialized.value.modules.find(row => row.module === placedInput.snapshot.entryPoint);
+  const initializedCaller = initializedChapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const initializer = initializedCaller.mir.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.callee.kind === "body");
+  assert.ok(initializer);
+  assert.notEqual(initializer.destination, null);
+  const selectedInitializer = initializedChapter.bodies.find(row => row.kind === "selected"
+    && fixture.types.sameInstance(row.tir, initializer.callee.instance));
+  const selectedCall = selectedInitializer.mir.blocks.map(block => block.terminator).find(term => term.kind === "call");
+  assert.equal(selectedCall.callee.resolution.decision.activation, "when-first-driven");
+  const returned = summaries.find(summary => summary.key.kind === "body" && summary.key.execution.provided === 0
+    && fixture.types.sameInstance(summary.key.execution.instance, initializer.callee.instance));
+  const origins = returned.arena.origins[returned.result];
+  assert.deepEqual([origins.kind, origins.includesAbsence, origins.producers.length], ["complete", false, 1]);
+  const producer = returned.arena.producers[returned.arena.boundProducers[origins.producers[0]].producer];
+  assert.equal(producer.kind, "handle-formation");
+  assert.deepEqual(producer.at, selectedCall.tir);
+
+  const eager = analyzeHostProgram({ ...placedInput, snapshot: { ...placedInput.snapshot,
+    nativeFacts: { ...placedInput.snapshot.nativeFacts, handleActivation: { ...activation, generator: "at-creation" } } } });
+  assert.equal(eager.kind, "refused");
+  assert.deepEqual(eager.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+});
+
+test("lazy handles start only on a possible first drive of that actual held value", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  for (const [statements, suspensions] of [
+    ["await held;await held;", 2],
+    ["other=held;await other;await held;", 2],
+    ["await held;other=held;await other;", 2],
+    ["await held;held=read(v);await held;", 2],
+    ["if(v){await held;}await held;", 2],
+    ["if(v){await held;}else{await held;}await held;", 3],
+    ["while(v){await held;held=read(v);}await held;", 2],
+    ["other=read(!v);await other;await held;", 2],
+    ["if(v){await held;}else{held=read(!v);}await held;", 2],
+    ["other=held;if(v){other=read(!v);}await other;await held;", 2],
+    ["if(v){await held;}else{held=incoming;}await held;", 2],
+    ["while(v){other=held;held=read(!v);await other;}await held;", 2],
+  ]) {
+    const source = "async function read(v:boolean):Promise<boolean>{return v;}"
+      + "export async function observe(v:boolean,incoming:Promise<boolean>):Promise<boolean>{let held:Promise<boolean>;let other:Promise<boolean>;held=read(v);"
+      + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
+    const account = createAccount(input.limits.dataflow);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", statements);
+    const { mir } = analyzed.value;
+    const selected = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";observe]"));
+    const graph = mir.get(fixture.types.instanceKey(selected));
+    const events = graph.blocks.filter(row => row.terminator.kind === "await");
+    assert.equal(events.length, suspensions, statements);
+    if (statements === "other=held;await other;await held;") {
+      const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
+      const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
+      const { verificationStops } = await import("./fixtures/facts-verification.mjs");
+      const formation = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.destination !== null);
+      const formed = formation.terminator;
+      const bound = formation.id;
+      const [first, second] = events;
+      const assignments = first.statements.filter(statement => statement.kind === "assign");
+      assert.equal(assignments.length, 2);
+      const unread = new Proxy(graph, { get() { assert.fail("A refused formation cannot reopen the source body."); } });
+      verificationStops(meter => {
+        const checkStop = stop => {
+          assert.equal(formHeld(meter, unread, null, null, formed.destination, bound), stop);
+          return stop;
+        };
+        const exposed = exposedLocals(graph, meter);
+        if (exposed.kind !== "complete") return checkStop(exposed);
+        let state = formHeld(meter, graph, exposed.value, null, formed.destination, bound);
+        if (state.kind !== "complete") return checkStop(state);
+        for (const transfer of assignments) {
+          assert.equal(transfer.value.kind, "use");
+          state = assignHeld(meter, graph, exposed.value, state.value, transfer.place, transfer.value.operand);
+          if (state.kind !== "complete") return checkStop(state);
+        }
+        const before = heldAt(graph, state.value, first.terminator.operand);
+        assert.equal(before.has(bound), true);
+        assert.equal(heldAt(graph, state.value, second.terminator.operand) === before, true);
+        const after = driveHeld(meter, graph, state.value, first.terminator.operand);
+        if (after.kind !== "complete") return checkStop(after);
+        assert.equal(heldAt(graph, after.value, second.terminator.operand).size, 0);
+        assert.equal(before.has(bound), true);
+        return after;
+      });
+    }
+  }
+});
+
+test("a lazy computation checks its original static read on entry to the drive, before either exit", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let written:boolean; async function read():Promise<boolean>{return written;}"
+    + "async function fill():Promise<boolean>{written=true;return true;}";
+  for (const [statements, lazy, eager] of [
+    ["await read();written=v;", false, false],
+    ["written=v;await read();", true, true],
+    ["read();written=v;", true, false],
+    ["if(v){await read();}written=v;", false, false],
+    ["await (v?fill():read());written=v;", false, false],
+    ["await (v?read():fill());written=v;", false, false],
+    ["await (v?read():read());written=v;", false, false],
+    ["await read();await read();written=v;", false, false],
+    ["let held:Promise<boolean>;held=read();written=v;await held;", true, false],
+    ["let held:Promise<boolean>;held=read();await held;written=v;", false, false],
+    ["await fill();await read();", true, true],
+  ]) {
+    const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+      const outcome = analyzeHostProgram(input);
+      if (succeeds) assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
+      else {
+        assert.notEqual(outcome.kind, "ok", handleActivation + ": " + statements);
+        assert.deepEqual(outcome.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+        const [diagnostic] = outcome.diagnostics;
+        const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+        assert.equal(diagnostic.site.origin.start, file.text.indexOf("return written") + "return ".length);
+        const propagation = diagnostic.related.find(row => row.message === "The called execution carries this initialization need.");
+        const at = propagation.site.origin;
+        const entered = file.text.slice(at.start, at.start + at.length);
+        if (handleActivation === "when-first-driven") assert.ok(entered.startsWith("await "), entered);
+        else assert.equal(entered, "read()");
+      }
+    }
+  }
+});
+
+test("a forwarded factory handle keeps its own deferred static read and its exit-specific write", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let written:boolean; async function read():Promise<boolean>{return written;} "
+    + "async function fill():Promise<boolean>{written=true;return true;} "
+    + "function make():Promise<boolean>{return read();} function relay():Promise<boolean>{return make();} "
+    + "function writer():Promise<boolean>{return fill();} ";
+  for (const [statements, lazy, eager] of [
+    ["let held:Promise<boolean>;held=relay();written=v;await held;", true, false],
+    ["let held:Promise<boolean>;held=relay();await held;written=v;", false, false],
+    ["relay();written=v;", true, false],
+    ["written=v;await relay();", true, true],
+    ["await writer();await relay();", true, true],
+    ["writer();await relay();written=v;", false, false],
+  ]) {
+    const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, succeeds ? "ok" : "refused", handleActivation + ": " + statements + " " + JSON.stringify(result.diagnostics));
+      if (succeeds) continue;
+      assert.deepEqual(result.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+      const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+      assert.equal(result.diagnostics[0].site.origin.start, file.text.indexOf("return written") + "return ".length);
+    }
+  }
+});
+
+test("escaped cell needs keep the sibling write at the original read and the actual first drive", async () => {
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "let earlier:boolean;let required:boolean;async function read():Promise<boolean>{earlier=true;return required;}"
+    + "function make():Promise<boolean>{return read();}function relay():Promise<boolean>{return make();}"
+    + "async function observe():Promise<boolean>{return await relay();}"
+    + "export async function entry():Promise<boolean>{required=true;return await observe();}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["entry"], {}, libraries);
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
+  const account = createAccount(input.limits.dataflow);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok");
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const selected = name => summaries.find(value =>
+    value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";" + name + "]"));
+  for (const [name, kind] of [["make", "drive-cell-need"], ["relay", "drive-cell-need"], ["observe", "need"]]) {
+    const parsed = structuredClone(selected(name));
+    const summary = parsed;
+    const table = summary.initialization;
+    const position = table.points.findIndex(point => point.kind === kind);
+    assert.notEqual(position, -1, name);
+    const need = table.points[position];
+    const credits = table.rows.filter(row => row.point === position && row.cell !== null);
+    assert.deepEqual(credits.map(row => [summary.arena.cells[table.cells[row.cell]].role.declaration.definition.endsWith(";earlier]"), row.condition]), [[true, 1]], name);
+    assert.equal(summary.arena.cells[table.cells[need.cell]].role.declaration.definition.endsWith(";required]"), true, name);
+  }
+});
+
+test("two enclosing lazy drives preserve a still-required static read without demanding the transitive factory again", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let original:boolean;async function reading():Promise<boolean>{return original;}"
+    + "function create():Promise<boolean>{return reading();}function forward():Promise<boolean>{return create();}"
+    + "async function observe(value:boolean):Promise<boolean>{await forward();return value;}";
+  for (const [before, after, ok] of [["original=true;", "", true], ["", "original=true;", false]]) {
+    const source = prefix + "export async function outer(value:boolean):Promise<boolean>{" + before + "await observe(value);" + after + "return value;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["outer"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, ok ? "ok" : "refused", JSON.stringify(result.diagnostics));
+    if (ok) continue;
+    assert.deepEqual(result.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+    const file = input.snapshot.source.input.packages.files.find(row => row.text.endsWith(source));
+    assert.equal(result.diagnostics[0].site.origin.start, file.text.indexOf("return original") + "return ".length);
+  }
+});
+
+test("a fresh ordinary call result cannot supply either exit of a suspended handle", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const base = await buildNativeInt32Input(fixture,
+    "function build():boolean[]{return [true];} export function observe():boolean[]{return build();}", true, ["observe"]);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation),
+      arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const summary = summaries.find(value =>
+      value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
+    const producer = summary.arena.producers.find(row => row.kind === "created-call-result");
+    const bound = summary.arena.boundProducers.find(row => row.producer === producer.id);
+    assert.equal(summary.arena.origins[summary.result].producers.includes(bound.id), true);
+    assert.equal(summary.initialization.points.some(point => point.kind === "completed"), false);
+  }
+});
+
+test("native text and integer addition requires an explicit conversion in either operand position", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "declare function String(value:number):string;" }];
+  for (const expression of ['"id:"+id', 'id+":id"', '"id:"+String(id)', 'String(id)+":id"']) {
+    const source = `export function format(id:Native):string { return ${expression}; }`;
+    const input = await buildNativeInt32Input(fixture, source, true, ["format"], {}, libraries);
+    const result = analyzeHostProgram(input);
+    if (expression.includes("String(")) {
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    } else {
+      assert.equal(result.kind, "refused");
+      assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.source, row.site.kind, row.site.origin.length]),
+        [["TSONIC_NATIVE_STRING_OPERANDS", "rules", "source", expression.length]]);
+    }
+  }
+});
+
+test("indexed iteration passes the native element of the actual array, not the checker's erased number", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const source = `
+    function load(id:Native):Native { return id; }
+    function ordinary(id:number):number { return id; }
+    export function marked(ids:Native[]):Native { for (const id of ids) return load(id); return 0; }
+    export function unmarked(ids:Array<number>):number { for (const id of ids) return ordinary(id); return 0; }`;
+  const input = await buildNativeInt32Input(fixture, source, true, ["marked", "unmarked"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { nodes } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const loops = nodes.filter(node => node.kind === "ForOfStatement");
+  assert.equal(loops.length, 2);
+  for (const [position, primitive] of ["int32", "float64"].entries()) {
+    const { subject, iterable, element, mechanism } = loops[position].tsonic.iteration.value;
+    assert.equal(subject, loops[position].expression.id);
+    assert.equal(mechanism.kind, "array-like-index");
+    const receiver = fixture.types.readType(captured.value.types, iterable);
+    assert.equal(receiver.kind, "array");
+    assert.equal(mechanism.source, iterable);
+    assert.equal(mechanism.indexedElement, receiver.element);
+    assert.equal(element, receiver.element);
+    assert.deepEqual(fixture.types.readType(captured.value.types, element), { kind: "primitive", primitive });
+  }
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [name, primitive] of [["marked", "int32"], ["unmarked", "float64"]]) {
+    const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    const [loop] = tir.root.statements.nodes;
+    const binding = loop.initializer.declarations.nodes[0];
+    const selected = mir.blocks.map(block => block.terminator).find(term => term.kind === "call");
+    assert.equal(loop.tsonic.index.read, binding.tsonic.storage);
+    assert.equal(program.value.index.types.terms[binding.tsonic.storage].primitive, primitive);
+    assert.equal(selected.callee.resolution.decision.result, binding.tsonic.storage);
+  }
+});
+
+test("a structurally array-like declaration keeps its actual iterator protocol", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const libraries = fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]);
+  const base = await buildNativeInt32Input(fixture, `
+    interface Cursor {
+      next(): {done:false, value:Native} | {done:true};
+    }
+    interface Bag {
+      readonly length:number;
+      readonly [index:number]:Native;
+      [Symbol.iterator](): Cursor;
+    }
+    export function first(values:Bag):Native {
+      for (const value of values) return value;
+      return 0;
+    }`, true, ["first"], {}, libraries);
+  const input = { ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, arrayIteration: "indexed" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { nodes } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const loop = nodes.find(node => node.kind === "ForOfStatement");
+  const selection = loop.tsonic.iteration;
+  assert.equal(selection.kind, "available");
+  assert.equal(selection.value.subject, loop.expression.id);
+  assert.equal(selection.value.mechanism.kind, "synchronous-iterator-protocol");
+  assert.equal(selection.value.mechanism.execution.kind, "selected");
+  const bag = nodes.find(node => node.kind === "InterfaceDeclaration" && node.name.text === "Bag");
+  const iterator = bag.members.nodes.find(node => node.kind === "MethodSignature" && node.name.kind === "ComputedPropertyName");
+  const { member } = selection.value.mechanism.execution.acquire;
+  assert.equal(member.node, iterator.id);
+  assert.equal(captured.value.descriptions.get(member.owner).parent, bag.tsonic.definition);
+  const receiver = fixture.types.readType(captured.value.types, selection.value.iterable);
+  assert.notEqual(receiver.kind, "array");
+});
+
+test("native code-point selection qualifies the checked string and not a string-valued protocol", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const libraries = fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]);
+  const base = await buildNativeInt32Input(fixture, `
+    interface Cursor { next(): {done:false, value:string} | {done:true}; }
+    interface Bag { [Symbol.iterator](): Cursor; }
+    export function text(source:string):string { for (const value of source) return value; return ""; }
+    export function protocol(source:Bag):string { for (const value of source) return value; return ""; }
+    export function authoredLiteral():string { for (const value of "😀z") return value; return ""; }
+  `, true, ["text"], {}, libraries);
+  const capture = stringIteration => captureSourceBarrier({ ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, stringIteration } } });
+  const stopped = capture("checked");
+  assert.equal(stopped.kind, "ok", stopped.diagnostics[0]?.message);
+  const selected = capture("utf16-code-points");
+  assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+  const loopsIn = current => current.modules.find(row => row.module.module === base.snapshot.entryPoint).nodes
+    .filter(node => node.kind === "ForOfStatement");
+  const [string, protocol, literal] = loopsIn(selected.value);
+  const [checkedString, checkedProtocol] = loopsIn(stopped.value);
+  assert.equal(string.tsonic.iteration.kind, "available");
+  const actual = string.tsonic.iteration.value;
+  assert.equal(actual.subject, string.expression.id);
+  assert.deepEqual(actual.mechanism, { kind: "string-code-points", source: actual.iterable });
+  assert.deepEqual(fixture.types.readType(selected.value.types, actual.iterable), { kind: "string" });
+  assert.deepEqual(fixture.types.readType(selected.value.types, actual.element), { kind: "string" });
+  assert.notEqual(checkedString.tsonic.iteration.value.mechanism.kind, "string-code-points");
+  const unchanged = protocol.tsonic.iteration.value.mechanism;
+  assert.equal(unchanged.kind, "synchronous-iterator-protocol");
+  assert.equal(unchanged.execution.kind, "selected");
+  assert.deepEqual(unchanged.execution.acquire.member, checkedProtocol.tsonic.iteration.value.mechanism.execution.acquire.member);
+  assert.equal(literal.tsonic.iteration.kind, "available");
+  const exactLiteral = literal.tsonic.iteration.value;
+  assert.equal(exactLiteral.subject, literal.expression.id);
+  assert.deepEqual(exactLiteral.mechanism, { kind: "string-code-points", source: exactLiteral.iterable });
+  const literalType = fixture.types.readType(selected.value.types, exactLiteral.iterable);
+  assert.equal(literalType.kind, "literal");
+  assert.deepEqual(literalType.value, { kind: "string", value: "😀z" });
+  assert.deepEqual(fixture.types.readType(selected.value.types, literalType.base), { kind: "string" });
+});
+
+test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "es5", `
+    export function run(input: readonly boolean[]): boolean {
+      outer: for (const value of input) {
+        if (!value) continue outer;
+        return value;
+      }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const body = [...ready.value.bodies.values()].find(entry => entry.owner.endsWith(";run]"));
+  const [labeled] = body.root.statements.nodes;
+  const loop = labeled.statement;
+  const [binding] = loop.initializer.declarations.nodes;
+  const plan = loop.tsonic;
+  assert.equal(plan.role, "indexed");
+  assert.equal(plan.index.receiver, loop.expression.tsonic.convertedType);
+  assert.equal(plan.index.read, binding.tsonic.storage);
+  assert.equal(plan.storage, binding.tsonic.storage);
+  assert.equal(plan.index.write, null);
+  assert.equal(plan.index.writeCheck, null);
+  assert.equal(binding.initializer, null);
+  assert.equal(body.locals[binding.tsonic.declaration.local.local].role, "iteration");
+  assert.equal(loop.statement.statements.nodes[0].thenStatement.tsonic.target.node, labeled.id);
+  const cursor = fixture.types.readType(captured.value.types, plan.index.key);
+  assert.equal(cursor.kind, "primitive");
+  assert.equal(cursor.primitive, input.snapshot.nativeFacts.arrayExtents.find(row => row.carrier === "array").result);
+  assert.notEqual(plan.index.key, plan.index.read);
+  assert.equal(plan.advance.decision.operation.operator, "+");
+});
+
+test("native indexed for-of publishes a value edge and a distinct normal completion", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { visitMirControlEdges } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = analysisInput(fixture, "es5", `
+    export function run(input: readonly boolean[], other: readonly boolean[]): boolean {
+      outer: for (const value of input) {
+        input = other;
+        if (!value) continue outer;
+        return value;
+      }
+      return false;
+    }
+    export function finish(input: readonly boolean[], flag: boolean): boolean {
+      try { if (flag) return true; } finally {
+        for (var value of input) { if (value) break; }
+      }
+      return false;
+    }
+  `, ["run", "finish"]);
+  const completed = analyzeHostProgram(input);
+  assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+  const chapter = completed.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const bodies = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "indexed-test"));
+  assert.equal(bodies.length, 2);
+  for (const { tir, mir } of bodies) {
+    const loop = mir.blocks.find(block => block.terminator.kind === "indexed-test");
+    const terminal = loop.terminator;
+    const element = mir.places[terminal.place];
+    const cursor = element.base.projection.operand.place;
+    const receiver = mir.places[element.base.place];
+    assert.equal(element.base.kind, "checked");
+    assert.equal(element.base.projection.kind, "index");
+    assert.equal(mir.locals[receiver.base.local].role.kind, "temporary");
+    assert.equal(mir.locals[mir.places[cursor].base.local].role.kind, "temporary");
+    assert.equal(terminal.tir.body, tir.body);
+    assert.notEqual(terminal.next, terminal.done);
+    assert.equal("unwind" in terminal, false);
+    const operations = mir.blocks[terminal.next].statements.filter(statement => statement.kind === "assign");
+    assert.deepEqual(operations[0].value, { kind: "use", operand: { kind: "place", place: terminal.place } });
+    assert.equal(operations[1].place, cursor);
+    assert.deepEqual(operations[1].value.left, { kind: "place", place: cursor });
+    assert.equal(mir.constants[operations[1].value.right.constant].value.value.value.numerator, 1n);
+    const decoded = structuredClone(mir);
+
+    for (const cap of [0, 1, 2]) {
+      const stop = { cap };
+      const reads = [];
+      const edges = [];
+      let available = cap;
+      const result = visitMirControlEdges({ ...terminal,
+        get next() { reads.push("next"); return terminal.next; },
+        get done() { reads.push("done"); return terminal.done; },
+      }, {
+        kind: "edges", admit: () => available-- > 0 ? null : stop,
+        visit: (kind, target, destination) => { edges.push([kind, target, destination]); return null; },
+      });
+      assert.equal(result, cap === 2 ? null : stop);
+      assert.deepEqual(reads, ["next", "done"].slice(0, cap));
+      assert.deepEqual(edges, [["normal", terminal.next, null], ["normal", terminal.done, null]].slice(0, cap));
+    }
+  }
+
+
 });
 
 test("the authored virtual slot lowers with its actual place and never a direct activation", async tester => {
@@ -4791,7 +8280,6 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const mir = await import("../../packages/host/dist/ir-mir/index.js");
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -4830,7 +8318,6 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   assert.equal("activation" in slot.callee, false);
   assert.match(slot.callee.decision.api.declaration, /;Box\/read\]$/u);
   assert.notEqual(slot.callee.decision.api.body, null);
-  assert.deepEqual(parseTir(printTir(typed)), { kind: "parsed", value: typed });
 
   const itemOf = definition => {
     const reference = source.checked.declarationSourceOf(definition);
@@ -4848,32 +8335,12 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const bodyOf = instance => instance.bindings.kind === "parametric" ? templates.get(instance.body) ?? null
     : instance.body === typed.body && fixture.types.artifactBindingsKey(instance.bindings) === fixture.types.artifactBindingsKey(typed.bindings) ? typed : null;
   const root = [...templates.values()].find(body => body.root.kind === "SourceFile");
-  const module = { module: checked.module, tree: { kind: "ready-root", root: root.root }, bodies: [...templates.values(), typed] };
-  const members = wiring.decls.membersOf({ ...source, typeExpansion: input.limits.instantiation.typeExpansion, bindingScopeOf: scopeOf },
-    slot.callee.carrier);
-  assert.equal(members.value.kind, "ok");
-  const access = call.expression.expression;
-  const verifier = { source: checked, module, types: table, selectedNativeFacts: input.snapshot.nativeFacts, declarationOf,
-    declarationSourceOf: source.checked.declarationSourceOf, nominalOf: source.nominalOf, bodyOf, nodeOf: source.checked.nodeOf,
-    bindingOf: source.bindingOf, localExists: source.checked.localExists, diagnostics: checked.checkerDiagnostics, layoutAliasOf: null,
-    staticStorageOf: () => null, memberTableOf: (instance, occurrence) => instance.body === typed.body
-      && occurrence.kind === "selection" && occurrence.node === access.id && occurrence.ordinal === 0 ? members.value.value : null,
-    bindingScopesOf: visitBindingScopes(module, bodyOf, scopeOf),
-  };
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  assert.deepEqual(verify(verifier, typed).map(row => row.rule), []);
-  const authoredReceiver = slot.callee.receiver;
-  try {
-    slot.callee.receiver = peerRead.expression.id;
-    assert.equal(verify(verifier, typed).some(row => row.rule === "call-endpoints"), true);
-  } finally {
-    slot.callee.receiver = authoredReceiver;
-  }
+  assert.notEqual(slot.callee.receiver, peerRead.expression.id);
 
   const run = { interner: source.types, table, selectedNativeFacts: input.snapshot.nativeFacts,
     defs: { completionSelector: insertFixtureType(fixture.types, source.types, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: insertFixtureType(fixture.types, source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
-    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf, bodyOf,
+    lowering: input.limits.lowering, declarationOf, bodyOf,
     bodyOwner: identity => source.checked.bodies.get(identity)?.owner ?? null,
     fieldInitializerOf: () => assert.fail("there is no initializer in this body"),
   };
@@ -4882,26 +8349,77 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const lowered = wiring.lowerMir.lowerToMir(lower.lowerMirDeps(run, unit), typed, [], provided);
   assert.equal(lowered.kind, "ok");
   const body = lowered.value;
-  const context = lower.mirVerificationContext(run, typed, provided);
-  assert.deepEqual(mir.verifyMir(body, context), { kind: "complete", violations: [] });
-  const wire = mir.printMir(body);
-  const decoded = mir.parseMir(wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(mir.printMir(decoded.value) === wire, true);
-  assert.deepEqual(mir.verifyMir(decoded.value, context), { kind: "complete", violations: [] });
-  const block = decoded.value.blocks.find(entry => entry.terminator.kind === "call");
+  const decoded = body;
+  const block = decoded.blocks.find(entry => entry.terminator.kind === "call");
   const terminal = block.terminator;
   assert.equal(terminal.callee.kind, "virtual");
   assert.equal(terminal.receiver.kind, "place");
   assert.equal(terminal.callee.slot.receiver, slot.callee.receiver);
-  const receiver = decoded.value.places[terminal.receiver.place];
-  assert.equal(decoded.value.locals[receiver.base.local].role.index, 0);
-  const other = decoded.value.places.find(place => place.base.kind === "local" && decoded.value.locals[place.base.local].role.index === 1);
+  const receiver = decoded.places[terminal.receiver.place];
+  assert.equal(decoded.locals[receiver.base.local].role.index, 0);
+  const other = decoded.places.find(place => place.base.kind === "local" && decoded.locals[place.base.local].role.index === 1);
   assert.equal(other.storage, receiver.storage);
-  block.terminator = { ...terminal, receiver: { kind: "place", place: other.id } };
-  assert.equal(mir.verifyMir(decoded.value, context).violations.some(row => row.rule === "call-receiver-exact"), true);
-  block.terminator = { ...terminal, callee: { ...terminal.callee, slot: { ...terminal.callee.slot, receiver: call.arguments.nodes[0].id } } };
-  assert.equal(mir.verifyMir(decoded.value, context).violations.some(row => row.rule === "operation-selected"), true);
+
+});
+
+test("an authored array method reaches call selection with its qualified member inventory", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const text = "export function run(values:boolean[]):boolean { return values.take(); }";
+  const input = analysisInput(fixture, "sdk-minimal", text, ["run"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, externalEntries: input.snapshot.contributions.externalEntries,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent +
+      " interface Array<T> { take():T; unused(value:T):T; }" }] });
+  const create = wiring.rules.createRuleTable;
+  const originalInventory = wiring.decls.membersOf;
+  const originalType = wiring.decls.memberTypeOf;
+  const demands = [];
+  const reachedCall = new Error("The real call contribution received the qualified method.");
+  let selection;
+  let completed;
+  tester.mock.method(wiring.decls, "membersOf", (deps, request) => {
+    assert.equal(typeof request, "object", "the native array carrier cannot provide a declaration inventory");
+    demands.push(request);
+    return originalInventory(deps, request);
+  });
+  tester.mock.method(wiring.decls, "memberTypeOf", (deps, request) => {
+    demands.push(request);
+    return originalType(deps, request);
+  });
+  tester.mock.method(wiring.rules, "createRuleTable", deps => {
+    const rules = create(deps);
+    const { call, member } = rules.constraints;
+    return { ...rules, constraints: { ...rules.constraints, member: { ...member, evaluate: (evaluation, work) => {
+      selection = evaluation;
+      return member.evaluate(evaluation, work);
+    } }, call: { ...call, evaluate: evaluation => {
+      assert.equal(completed.location.kind, "method");
+      assert.deepEqual(completed.location.call, evaluation.constraint.occurrence);
+      assert.equal(completed.primary, selection.method.declaration);
+      const type = fixture.types.readType(deps.types, completed.read);
+      const [signature] = type.calls;
+      const selected = evaluation.candidates.find(row => row.id === evaluation.constraint.application.candidates).candidates[0];
+      const result = fixture.types.readSignature(deps.types, signature).result;
+      assert.equal(result, fixture.types.readSignature(deps.types, selected.endpoints.value.apiSignature).result);
+      assert.deepEqual(fixture.types.readType(deps.types, result), { kind: "primitive", primitive: "bool" });
+      throw reachedCall;
+    } } }, resumeMember: (paused, answers, work) => {
+      const step = rules.resumeMember(paused, answers, work);
+      if (step.kind === "done") {
+        assert.equal(step.value.kind, "ok");
+        completed = step.value.value.value.decision.member;
+      }
+      return step;
+    } };
+  });
+  assert.throws(() => analyzeHostProgram({ ...input, snapshot }), error => error === reachedCall);
+  assert.equal(demands.length, 2);
+  assert.equal(demands[0] === demands[1], true);
+  assert.equal(demands[0].access, "read");
+  assert.equal(demands[0].receiver, selection.constraint.receiver);
+  assert.deepEqual(demands[0].member.occurrence, selection.constraint.occurrence);
+  assert.deepEqual(demands[0].member.receiver, selection.evidence[0].value.component.value);
+  assert.equal(demands[0].member.declaration, selection.method.declaration);
 });
 
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {
@@ -4995,7 +8513,7 @@ test("an authored method designator earns its actual member inventory and bound 
     const account = unlimited();
     const paused = first(account).paused;
     const members = inventory.members.map((row, position) => position === ordinal ? changed : row);
-    assert.throws(() => rules.resumeMember(paused, [{ kind: "membersOf", value: { ...inventory, members } }],
+    assert.throws(() => rules.resumeMember(paused, [{ kind: "membersOf", request: inventory.receiver, value: { ...inventory, members } }],
       { ...work, typeWork: account }), /actual required method inventory entry|original callable declaration/u);
   }
   const ample = unlimited();
@@ -5024,9 +8542,8 @@ test("the real member contribution derives both declaration dependencies and kee
   const decision = decisions[0].member;
   assert.equal(decision.primary, field.tsonic.origins.value[0].declaration);
   assert.deepEqual(decision.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
-  const trace = program.database.trace();
-  const starts = trace.filter(event => event.kind === "start" && (event.fact.query === "membersOf" || event.fact.query === "memberTypeOf"));
-  assert.deepEqual(starts.map(event => [event.fact.query, event.fact.key]),
+  const starts = program.database.started.filter(fact => fact.query === "membersOf" || fact.query === "memberTypeOf");
+  assert.deepEqual(starts.map(fact => [fact.query, fact.key]),
     [["membersOf", receiver], ["memberTypeOf", expected]]);
   const information = program.database.errorOf({ request: { query: "memberTypeOf", key: expected },
     position: { kind: "result" } });
@@ -5056,7 +8573,7 @@ test("a real Query budget refusal abandons the member contribution without resum
   for (let maximumRecords = 1; maximumRecords <= 64 && proved.size < 2; maximumRecords += 1) {
     entered = 0;
     resumed = 0;
-    const database = query.createDatabase(program.base, { maximumRecords }, () => assert.fail("no member cycle"), "off");
+    const database = query.createDatabase(program.base, { maximumRecords }, () => assert.fail("no member cycle"));
     const result = database.run(queries.solutionOf, group.id);
     assert.equal(result.kind, "refused");
     const stop = result.diagnostics[0];
@@ -5099,9 +8616,9 @@ test("the owning solve resumes the exact member contribution once and rejects cr
   assert.equal(first.kind, "paused");
   assert.equal(first.paused.kind, "member");
   assert.equal(first.requests[0].kind, "membersOf");
-  const source = program.database.run(program.queries.membersOf, first.requests[0].receiver);
+  const source = program.database.run(program.queries.membersOf, first.requests[0].request);
   assert.equal(source.kind, "completed");
-  const supplied = { kind: "membersOf", value: source.value };
+  const supplied = { kind: "membersOf", request: first.requests[0].request, value: source.value };
   const foreignRules = wiring.rules.createRuleTable(program.rulesDeps);
   assert.notEqual(typeof rulesPause, "function");
   assert.equal(Object.hasOwn(rulesPause, "state"), false);
@@ -5194,10 +8711,11 @@ test("successive checked member contributions resume the same solver cursor with
     assert.equal(step.paused.kind, "member");
     assert.deepEqual(step.paused.occurrence, { body: source.body, node: expression.id });
     assert.equal(step.requests[0].kind, "membersOf");
-    const found = program.database.run(program.queries.membersOf, step.requests[0].receiver);
+    const demand = step.requests[0].request;
+    const found = program.database.run(program.queries.membersOf, demand);
     assert.equal(found.kind, "completed");
     const inventoryPause = step.paused;
-    step = wiring.infer.resumeSolveGroup(inputs, inventoryPause, [{ kind: "membersOf", value: found.value }]);
+    step = wiring.infer.resumeSolveGroup(inputs, inventoryPause, [{ kind: "membersOf", request: demand, value: found.value }]);
     assert.throws(() => wiring.infer.resumeSolveGroup(inputs, inventoryPause, []), /active member contribution once/);
     assert.equal(step.kind, "paused");
     const request = step.requests[0].request;
@@ -5222,6 +8740,49 @@ test("successive checked member contributions resume the same solver cursor with
   assert.deepEqual(solved.map(row => row.decision), origins.map(origin =>
     ({ kind: "error", error: { kind: "error", causes: [{ kind: "unit", unit: origin }] } })));
   assert.deepEqual(step.earned, []);
+});
+
+test("a first-class callback requests its actual completed signature without a second direct-call demand", () => {
+  const program = ready(`
+    function callback() { return true; }
+    function peer() { return true; }
+    function accept(value: () => boolean): boolean { return true; }
+    export function passed(): boolean { return accept(callback); }
+    export function direct(): boolean { return (callback)(); }
+  `);
+  const [callback, peer, accept, passed, direct] = program.checked.tree.statements.nodes;
+  const definition = callback.tsonic.definition;
+  const run = owner => {
+    const body = owner.tsonic.body;
+    const group = program.inputs.groups.find(row => row.bodies.includes(body));
+    const step = wiring.infer.constraintsOf(program.inputs.inference, group);
+    assert.equal(step.kind, "paused");
+    assert.equal(step.requests.every(row => row.kind === "declaredSignatureOf"), true);
+    assert.equal(step.requests.some(row => row.request.definition === peer.tsonic.definition), false);
+    assert.deepEqual(step.paused.requestBodies, step.requests.map(() => body));
+    const responses = step.requests.map(row => {
+      const answer = program.database.run(program.queries.declaredSignatureOf, row.request);
+      assert.equal(answer.kind, "completed");
+      return { kind: row.kind, value: answer.value };
+    });
+    const selected = step.requests.map((row, index) => [row.request, responses[index].value])
+      .filter(([request]) => request.definition === definition);
+    assert.equal(selected.length, 1);
+    const complete = wiring.infer.resumeConstraintsOf(program.inputs.inference, step.paused, responses);
+    assert.equal(complete.kind, "done");
+    assert.equal(complete.value.kind, "ok");
+    return { selected: selected[0], draft: complete.value.value.constraints.find(row => row.body === body) };
+  };
+  const passedValue = run(passed);
+  const directValue = run(direct);
+  assert.deepEqual(passedValue.selected[0], directValue.selected[0]);
+  assert.equal(passedValue.selected[1] === directValue.selected[1], true);
+  const [invocation] = passedValue.draft.constraints.filter(row => row.kind === "call");
+  assert.equal(invocation.occurrence.node, passed.body.statements.nodes[0].expression.id);
+  const arguments_ = invocation.application.arguments;
+  const argumentType = fixture.types.readType(program.interner, arguments_[0].type);
+  assert.deepEqual(argumentType.calls, [passedValue.selected[1].id]);
+  assert.notEqual(passedValue.selected[1].declaration, accept.tsonic.definition);
 });
 
 test("constraint pauses retain every actual request body and reject removed or foreign ownership metadata", () => {

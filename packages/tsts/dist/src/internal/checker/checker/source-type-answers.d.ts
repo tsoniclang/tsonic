@@ -40,14 +40,18 @@ export interface SourceTypeAnswerOutput {
 export type CheckerDiagnosticMembership = (diagnostic: Diagnostic) => boolean;
 export declare function sourceTypeAnswer(checker: Checker | undefined, node: Node | undefined, type: Type | undefined, admits?: CheckerDiagnosticMembership): SourceTypeAnswer | undefined;
 export declare function borrowedSourceTypeAnswer(checker: Checker, anchor: Node, type: Type, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer;
+export declare function retainFailedPropertySource(checker: Checker, result: Node, mode: CheckMode, type: Type, property: Symbol | undefined): void;
+export declare function retainFailedReceiverSource(checker: Checker, result: Node, mode: CheckMode, type: Type | undefined, operand: Node | undefined, operandType: Type): void;
 export declare function retainDirectErrorSource(checker: Checker, result: Node, cause: Diagnostic): void;
 export declare function retainHeritageFailure(checker: Checker, operand: Node, cause: Diagnostic | undefined): void;
-export declare function completedCallErrorAnswer(checker: Checker, node: Node | undefined, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer | undefined;
+export declare function completedInvocationErrorAnswer(checker: Checker, node: Node | undefined, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer | undefined;
 export declare function retainErrorOperandSource(checker: Checker, result: Node | undefined, mode: CheckMode, left: Node | undefined, right?: Node): void;
+export declare function directPropertyAnnotation(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedRequiredPropertySource(checker: Checker, property: Symbol, type: Type): Node | undefined;
+export declare function completedRequiredPropertyAnnotation(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedAnnotationSource(checker: Checker, annotation: Node | undefined, type: Type): Node | undefined;
 export declare function originalSignatureDeclaration(checker: Checker, signature: Signature): Node | undefined;
 export declare function signatureReturnAnswer(checker: Checker | undefined, signature: Signature | undefined, type: Type | undefined, admits?: CheckerDiagnosticMembership): SourceTypeAnswer | undefined;
-export declare function directTypeSource(checker: Checker, node: Node | undefined, type: Type): Node | undefined;
+export declare function directTypeSource(checker: Checker, annotation: Node | undefined, type: Type): Node | undefined;
 export {};
 //# sourceMappingURL=source-type-answers.d.ts.map

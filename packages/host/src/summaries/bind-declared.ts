@@ -19,6 +19,11 @@ function validOrdinal(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0);
 }
 
+function declaredSlot(input: DeclaredSummaryInput, physical: boolean): boolean {
+  const { endpoint } = input.execution.request;
+  return endpoint === "api-signature" || physical && endpoint === "api-body" && input.kind === "unknown";
+}
+
 function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, input: DeclaredSummaryInput): DataflowStop | null {
   const start = chargeWork(account, 4);
   if (start !== null) return start;
@@ -38,21 +43,71 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
     if (!parameter.acceptsOmission) minimum = fixed;
   }
   const provided = input.execution.provided;
-  if (!validOrdinal(provided) || provided < minimum || provided > fixed || deps.parameters.length !== signature.parameters.length) {
+  const transport = deps.transport;
+  if (!validOrdinal(provided) || provided < minimum || provided > fixed) {
     throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   }
+  if (transport.kind === "iterator") {
+    const read = chargeWork(account, 9);
+    if (read !== null) return read;
+    const applied = transport.application;
+    const { call } = applied;
+    const request = input.execution.request;
+    const site = deps.source;
+    const original = call.original.declaration;
+    const identity = chargeWork(account, 2 + original.owner.length + request.definition.length);
+    if (identity !== null) return identity;
+    if (signature.kind !== "call" || request.endpoint !== "api-signature" || request.bindings.kind !== "instantiated" || provided !== 0
+      || applied.kind !== "iterator-call" || applied.value !== "applied" || applied.error !== null
+      || applied.origin.request !== call.unit || applied.origin.position.kind !== "result"
+      || site.kind !== "item" || site.value.owner !== original.owner || site.value.node !== original.node
+      || original.owner !== request.definition || call.endpoint.body !== null || call.endpoint.role !== request.endpoint
+      || call.request.endpoint !== request.endpoint || call.request.definition !== request.definition || call.request.ordinal !== request.ordinal
+      || signature.declaration !== request.definition || applied.signature.declaration !== request.definition)
+      throw new TypeError("A declared iterator method uses its applied zero-operand entry.");
+    return null;
+  }
+  if (transport.kind === "bound-method") {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const bindings = input.execution.request.bindings;
+    if (signature.kind !== "call" || signature.receiver !== null
+      || !declaredSlot(input, true)
+      || bindings.kind !== "instantiated" || bindings.bindings.selfBindings.length !== 1 || bindings.bindings.selfBindings[0]?.kind !== "bound")
+      throw new TypeError("A bound method requires its actual declared endpoint and lexical receiver.");
+  }
+  if (transport.kind === "getter" || transport.kind === "setter") {
+    const role = transport.kind;
+    if (signature.kind !== "call" || !declaredSlot(input, transport.receiver === "physical")
+      || transport.receiver === "static" && signature.receiver !== null
+      || provided !== (role === "getter" ? 0 : 1) || signature.parameters.length !== provided)
+      throw new TypeError("A declared accessor uses its exact selected role and provided arity");
+    if (role === "setter") {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const formal = signature.parameters[0];
+      if (formal?.kind !== "required" || formal.initializer !== null || formal.acceptsOmission || formal.passing !== "by-value")
+        throw new TypeError("A declared setter uses its exact required assigned-value formal");
+    }
+    return null;
+  }
+  const { parameters } = transport;
+  if (parameters.length !== signature.parameters.length)
+    throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   let supplied = 0;
-  for (let position = 0; position < deps.parameters.length; position += 1) {
+  for (let position = 0; position < parameters.length; position += 1) {
     const read = chargeWork(account, 2);
     if (read !== null) return read;
-    const mapping = deps.parameters[position];
+    const mapping = parameters[position];
     const parameter = signature.parameters[position];
     if (mapping === undefined || parameter === undefined || mapping.parameter !== position) {
       throw new TypeError("A declared summary retains its ordered parameter mapping");
     }
     switch (mapping.kind) {
       case "argument":
+      case "returned-location":
       case "converted-argument":
+      case "sum-argument":
         if (!validOrdinal(mapping.argument) || position >= provided || mapping.passing !== parameter.passing
           || mapping.component !== null && !validOrdinal(mapping.component) || parameter.kind === "rest") {
           throw new TypeError("A supplied fixed parameter retains its actual passing mode and argument");
@@ -64,8 +119,10 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
           throw new TypeError("A default parameter retains its actual selected initializer");
         }
         break;
-      case "omitted":
-        if (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || position < provided || mapping.type !== parameter.type) {
+      case "omitted": case "native-default":
+        if (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || position < provided
+          || mapping.type !== parameter.type || mapping.kind === "native-default" && (input.execution.request.endpoint !== "api-signature"
+            || parameter.kind !== "optional" || parameter.initializer !== null || parameter.passing !== "by-value")) {
           throw new TypeError("An omitted parameter retains its actual omission capability");
         }
         break;

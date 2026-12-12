@@ -1,8 +1,7 @@
-import type { Diagnostic } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
+import type { BodyId, DefId, LibraryExportIdentity, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
 import type { HirModuleBinding, HirModuleExport } from "../ir-hir/contract.js";
-import type { ArtifactBindings, BodyInstance, ConstValue, ConstantReference, Execution, TypeTable } from "../ir-types/contract.js";
-import type { DependencyInventory, MetadataRecord, ModuleStaticCellRef, Summary } from "../ir-facts/contract.js";
+import type { ArtifactBindings, ConstValue, ConstantReference, DeclarationRequest, Execution, ReceiverAccess, TypeTable } from "../ir-types/contract.js";
+import type { MetadataRecord } from "../ir-facts/contract.js";
 
 export interface PackageExport {
   readonly specifier: string;
@@ -26,10 +25,10 @@ export interface DefinitionNode {
 export interface ModuleRecord {
   readonly module: ModuleId;
   readonly package: PackageId;
+  readonly root: DefinitionNode;
   readonly items: readonly DefinitionNode[];
   readonly exports: readonly HirModuleExport[];
   readonly bindings: readonly HirModuleBinding[];
-  readonly checkerDiagnostics: readonly Diagnostic[];
 }
 
 export type SignatureRecord = {
@@ -39,19 +38,9 @@ export type SignatureRecord = {
   readonly ordinal: number;
   readonly signature: SigId;
 } & (
-  | { readonly kind: "advertised" | "api-signature" }
+  | { readonly kind: "advertised" }
+  | { readonly kind: "api-signature"; readonly provider: LibraryExportIdentity | null }
   | { readonly kind: "api-body"; readonly body: BodyId | null }
-);
-
-export type BodyRecord = {
-  readonly instance: BodyInstance;
-  readonly module: ModuleId;
-  readonly owner: DefId;
-  readonly root: NodeId;
-} & (
-  | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mirLocalCount: number; readonly mirConstantCount: number;
-      readonly mirPlaceCount: number; readonly mirBlockCount: number }
 );
 
 export interface ConstantRecord {
@@ -59,13 +48,17 @@ export interface ConstantRecord {
   readonly value: ConstValue;
 }
 
-export type SupportedProgramSchema = 1;
+export interface NativeNominalRecord {
+  readonly definition: DefId;
+  readonly provider: LibraryExportIdentity;
+  readonly holding: ReceiverAccess;
+}
 
 export interface ResolvedExternalEntry {
   readonly module: ModuleId;
   readonly name: string;
   readonly definitions: readonly [DefId, ...DefId[]];
-  readonly storage: readonly ModuleStaticCellRef[];
+  readonly storage: readonly DeclarationRequest[];
 }
 
 export interface ProgramInitialization {
@@ -76,18 +69,14 @@ export interface ProgramInitialization {
 }
 
 export interface ProgramIndex {
-  readonly schema: number;
-  readonly nativeFactsKey: string;
   readonly rootPackage: PackageId;
   readonly packages: readonly PackageRecord[];
   readonly modules: readonly ModuleRecord[];
   readonly types: TypeTable;
   readonly signatures: readonly SignatureRecord[];
-  readonly bodies: readonly BodyRecord[];
-  readonly dependencyInventory: DependencyInventory;
+  readonly nativeNominals: readonly NativeNominalRecord[];
+  readonly nativeStaticOutputs?: readonly DefId[];
   readonly metadata: readonly MetadataRecord[];
-  readonly summaries: readonly Summary[];
   readonly constants: readonly ConstantRecord[];
-  readonly diagnostics: readonly Diagnostic[];
   readonly initialization: ProgramInitialization;
 }

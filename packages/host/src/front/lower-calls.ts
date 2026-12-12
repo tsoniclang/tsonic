@@ -1,11 +1,11 @@
-import type { NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import type { NodeId, RawComponentId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
+import type { RawArgumentBinding, RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawLexicalCallee, RawNodeRef, RawSignature } from "./contract.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
-import { projectReceiverBindings } from "./lower-call-receiver.js";
+import { callableFieldOf, namespaceCallQualifier, projectLexicalCallBindings, projectReceiverBindings } from "./lower-call-receiver.js";
 import type { CheckedCallSource } from "./lower-call-receiver.js";
 import { convertRawType, originalCallableSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
@@ -55,10 +55,16 @@ function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Constructi
   return { kind: "complete", value: undefined };
 }
 
-function contextualTuplePath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
-  signature: RawSignatureId): ConversionResult<readonly Extract<ComponentSelector, { readonly kind: "tuple-element" }>[]> {
-  const { raw, typeWork } = conversion;
-  const slots: Extract<ComponentSelector, { readonly kind: "tuple-element" }>[] = [];
+type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" | "array-element" }>;
+
+type ProjectionRoot = { readonly kind: "result"; readonly signature: RawSignatureId; readonly source: RawComponentId }
+  | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number };
+
+function inferenceProjectionPath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
+  root: ProjectionRoot): ConversionResult<{ readonly slots: readonly ContextualSlot[]; readonly classSlot: boolean }> {
+  const { raw, typeWork, deps } = conversion;
+  const slots: ContextualSlot[] = [];
+  let classSlot = false;
   let from = source;
   let to = formal;
   while (true) {
@@ -66,27 +72,186 @@ function contextualTuplePath(conversion: TypeConversion, source: RawComponent, f
     if (stop !== null) return stop;
     const sourcePath = from.path;
     const formalPath = to.path;
-    if (sourcePath?.step.kind !== "tuple-element" || formalPath?.step.kind !== "tuple-element"
-      || formalPath.step.index !== sourcePath.step.index || !Number.isSafeInteger(sourcePath.step.index)
-      || sourcePath.step.index < 0 || Object.is(sourcePath.step.index, -0)
+    const sourceStep = sourcePath?.step;
+    const formalStep = formalPath?.step;
+    if (sourceStep?.kind !== "tuple-element" && sourceStep?.kind !== "type-argument" && sourceStep?.kind !== "element"
+      || formalStep?.kind !== sourceStep.kind
+      || ((sourceStep.kind === "tuple-element" || sourceStep.kind === "type-argument")
+        && (!("index" in formalStep) || formalStep.index !== sourceStep.index
+          || !Number.isSafeInteger(sourceStep.index) || sourceStep.index < 0 || Object.is(sourceStep.index, -0)))
+      || sourcePath === null || formalPath === null
       || (sourcePath.prefix !== null && sourcePath.prefix >= from.id) || formalPath.prefix === null || formalPath.prefix >= to.id)
-      return fail("a contextual tuple contribution must retain matching ordered source and formal slots");
+      return fail(sourceStep?.kind === "tuple-element" ? "a contextual tuple contribution must retain matching ordered source and formal slots"
+        : "a contextual result contribution must retain matching ordered source and formal slots");
     const retain = admitTypePublicationStep(typeWork, sourcePath.prefix === null ? 1 : 2, 1);
     if (retain !== null) return retain;
-    slots.push({ kind: "tuple-element", index: sourcePath.step.index });
+    if (sourceStep.kind === "type-argument") {
+      const paid = admitTypePublicationStep(typeWork, 2);
+      if (paid !== null) return paid;
+      if (formalStep.kind !== "type-argument" || !sameSource(formalStep.declaration, sourceStep.declaration))
+        return fail("a contextual class contribution must retain the same actual type parameter on both routes");
+      slots.push({ kind: "type-argument", declaration: deps.definitionOf(sourceStep.declaration), index: sourceStep.index });
+      classSlot = true;
+    } else if (sourceStep.kind === "tuple-element") slots.push({ kind: "tuple-element", index: sourceStep.index });
+    else slots.push({ kind: "array-element" });
     const formalParent = raw.types.components[formalPath.prefix];
     if (formalParent?.id !== formalPath.prefix || !sameSource(formalParent.root, formal.root))
-      return fail("a contextual tuple contribution must retain its actual source and formal roots");
+      return fail("a contextual result contribution must retain its actual source and formal roots");
     to = formalParent;
-    if (sourcePath.prefix === null) break;
+    if (sourcePath.prefix === null) {
+      if (root.kind === "result") return fail("a contextual result path must start at its actual selected inference source");
+      break;
+    }
     const sourceParent = raw.types.components[sourcePath.prefix];
     if (sourceParent?.id !== sourcePath.prefix || !sameSource(sourceParent.root, source.root))
-      return fail("a contextual tuple contribution must retain its actual source and formal roots");
+      return fail("a contextual result contribution must retain its actual source and formal roots");
+    if (root.kind === "result" && sourceParent.id === root.source) break;
     from = sourceParent;
   }
-  if (to.path?.prefix !== null || to.path.step.kind !== "result" || to.path.step.signature !== signature)
-    return fail("a contextual tuple contribution must retain the actual original result selector");
-  return { kind: "complete", value: slots.reverse() };
+  const step = to.path?.step;
+  if (to.path?.prefix !== null || step?.kind !== root.kind || step.signature !== root.signature
+    || root.kind === "parameter" && (step.kind !== "parameter" || step.index !== root.index))
+    return fail("a projected inference contribution must retain its actual original selector");
+  return { kind: "complete", value: { slots: slots.reverse(), classSlot } };
+}
+
+function verifyInferenceProjectionSlots(conversion: TypeConversion, slots: readonly ContextualSlot[], classSlot: boolean,
+  sourceRoot: TyId, formalRoot: TyId, rawFormalRoot: () => RawTypeId | null): ConversionResult<{ readonly source: TyId; readonly formal: TyId }> {
+  const { deps, raw, typeWork } = conversion;
+  let sourceType = sourceRoot;
+  let formalType = formalRoot;
+  let rawFormal: RawCheckedType | undefined;
+  if (classSlot) {
+    const retained = admitTypePublicationStep(typeWork, 2);
+    if (retained !== null) return retained;
+    const id = rawFormalRoot();
+    rawFormal = id === null ? undefined : raw.types.types[id];
+    if (rawFormal === undefined || rawFormal.id !== id)
+      return fail("a contextual class contribution requires its actual raw signature result");
+  }
+  for (const slot of slots) {
+    const stop = admitTypePublicationStep(typeWork, 4);
+    if (stop !== null) return stop;
+    const source = readType(deps.types, sourceType);
+    const formal = readType(deps.types, formalType);
+    if (slot.kind === "tuple-element") {
+      const sourceSlot = source?.kind === "tuple" ? source.elements[slot.index] : undefined;
+      const formalSlot = formal?.kind === "tuple" ? formal.elements[slot.index] : undefined;
+      if (sourceSlot?.kind !== "required" || formalSlot?.kind !== "required")
+        return fail("a contextual tuple contribution must select actual required slots");
+      if (classSlot) {
+        const paid = admitTypePublicationStep(typeWork, 2);
+        if (paid !== null) return paid;
+        const form = rawFormal?.form.kind === "available" ? rawFormal.form.value : undefined;
+        const next = form?.kind === "tuple" ? form.elements[slot.index]?.type : undefined;
+        rawFormal = next === undefined ? undefined : raw.types.types[next];
+        if (rawFormal === undefined || rawFormal.id !== next)
+          return fail("a contextual class contribution must reach its actual original tuple slot");
+      }
+      sourceType = sourceSlot.type;
+      formalType = formalSlot.type;
+      continue;
+    }
+    if (slot.kind === "array-element") {
+      if (source.kind !== "array" || formal.kind !== "array")
+        return fail("an element contribution must retain both actual native arrays");
+      if (classSlot) {
+        const paid = admitTypePublicationStep(typeWork, 4);
+        if (paid !== null) return paid;
+        const captured = rawFormal?.form;
+        let form = captured?.kind === "available" ? captured.value : undefined;
+        if (form?.kind === "merged-interface-backedge") {
+          const opened = admitTypePublicationStep(typeWork, 2);
+          if (opened !== null) return opened;
+          const application = raw.types.types[form.application];
+          const applicationForm = application?.form;
+          const original = applicationForm?.kind === "available" ? applicationForm.value : undefined;
+          if (application?.id !== form.application || original?.kind !== "merged-interface-dependency" || original.group !== form.group)
+            return fail("an array contribution must retain its actual merged application");
+          form = original;
+        }
+        const argument = form?.kind === "declared" && form.nativeArrayReadonly !== null && form.arguments.length === 1
+          ? form.arguments[0]?.argument : undefined;
+        const next = argument?.kind === "available" ? argument.value
+          : form?.kind === "merged-interface-dependency" && form.nativeArrayReadonly !== null && form.arguments.length === 1
+            ? form.arguments[0] : undefined;
+        rawFormal = next === undefined ? undefined : raw.types.types[next];
+        if (rawFormal === undefined || rawFormal.id !== next)
+          return fail("an array contribution must reach its actual original element slot");
+      }
+      sourceType = source.element;
+      formalType = formal.element;
+      continue;
+    }
+    const paid = admitTypePublicationStep(typeWork, 5);
+    if (paid !== null) return paid;
+    const form = rawFormal?.form.kind === "available" ? rawFormal.form.value : undefined;
+    if (form?.kind === "pointer" && source.kind === "pointer" && formal.kind === "pointer") {
+      if (slot.index !== 0 || deps.definitionOf(form.parameter) !== slot.declaration
+        || !directChildOf(slot.declaration, deps.definitionOf(form.declaration)))
+        return fail("a pointer contribution requires its actual declared pointee parameter");
+      rawFormal = raw.types.types[form.pointee];
+      if (rawFormal?.id !== form.pointee) return fail("a pointer contribution requires its actual original pointee");
+      sourceType = source.pointee;
+      formalType = formal.pointee;
+      continue;
+    }
+    if (source?.kind !== "declared" || source.facet !== "instance" || source.extent !== null
+      || formal?.kind !== "declared" || formal.facet !== "instance" || formal.extent !== null || formal.definition !== source.definition
+      || form?.kind !== "declared" || form.facet !== "instance" || form.nativeArrayReadonly !== null
+      || source.arguments.length !== formal.arguments.length || form.parameters.length !== formal.arguments.length
+      || deps.definitionOf(form.declaration) !== formal.definition)
+      return fail("a contextual class contribution requires the same actual declared class and applied argument inventory");
+    const parameter = form.parameters[slot.index];
+    const original = form.arguments[slot.index];
+    const from = source.arguments[slot.index];
+    const to = formal.arguments[slot.index];
+    if (parameter === undefined || deps.definitionOf(parameter) !== slot.declaration || !directChildOf(slot.declaration, formal.definition)
+      || !sameSource(original?.parameter, parameter) || original?.argument.kind !== "available" || from === undefined || to === undefined)
+      return fail("a contextual class contribution requires its actual ordered original parameter and contextual argument");
+    rawFormal = raw.types.types[original.argument.value];
+    if (rawFormal?.id !== original.argument.value)
+      return fail("a contextual class contribution requires its actual original argument row");
+    sourceType = from;
+    formalType = to;
+  }
+  return { kind: "complete", value: { source: sourceType, formal: formalType } };
+}
+
+function lowerProjectedArgument(conversion: TypeConversion, node: Call | Construction, origin: {
+  readonly subject: RawNodeRef; readonly effectiveArgumentIndex: number; readonly parameterIndex: number
+}, argument: RawArgumentBinding | undefined, from: RawComponent, to: RawComponent, declared: RawSignature,
+  signature: Signature, checkedSource: CheckedCallSource, selected: RawTypeId,
+  parameter: TypeBinding["parameter"]): ConversionResult<Pick<Hir.HirInferenceContribution, "type"> & { readonly path: readonly ComponentSelector[] }> {
+  const { deps, raw, typeWork } = conversion;
+  const paid = admitTypePublicationStep(typeWork, 4);
+  if (paid !== null) return paid;
+  const syntax = argument === undefined ? undefined : node.arguments?.nodes[argument.sourceArgumentIndex];
+  const formal = signature.parameters[origin.parameterIndex];
+  if (argument?.parameterIndex !== origin.parameterIndex || argument.effectiveArgumentIndex !== origin.effectiveArgumentIndex
+    || argument.sourceForm !== "value" || argument.parameterForm !== "parameter" || !sameSource(argument.sourceArgument, origin.subject)
+    || syntax === undefined || syntax.kind === "SpreadElement" || !sameSource(origin.subject, { module: raw.module, node: syntax.id })
+    || formal === undefined)
+    return fail("a projected contribution requires the actual written argument and its selected parameter");
+  const path = inferenceProjectionPath(conversion, from, to,
+    { kind: "parameter", signature: declared.id, index: origin.parameterIndex });
+  if (path.kind !== "complete") return path;
+  const type = checkedSource.readOperand(syntax.id);
+  if (type.kind !== "complete") return type;
+  if (type.value.kind !== "available") return fail("a projected contribution requires its actual checked argument value");
+  const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, type.value.value, formal.type,
+    () => declared.parameters[origin.parameterIndex]?.type ?? null);
+  if (leaves.kind !== "complete") return leaves;
+  const output = admitTypePublicationStep(typeWork, 2, 4 + path.value.slots.length);
+  if (output !== null) return output;
+  const binder = readType(deps.types, leaves.value.formal);
+  const selectedType = typeOf(conversion, selected);
+  if (selectedType.kind !== "complete") return selectedType;
+  if (binder.kind !== "param" || binder.parameter !== parameter || selectedType.value !== leaves.value.source)
+    return fail("a projected contribution requires the actual selected argument slot and original binder");
+  return { kind: "complete", value: { type: { kind: "available", value: selectedType.value }, path: [
+    { kind: "parameter", signature: signature.id, index: origin.parameterIndex }, ...path.value.slots,
+  ] } };
 }
 
 function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, original: Signature,
@@ -144,6 +309,70 @@ function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, o
     payload?.kind !== "param" || payload.parameter !== deps.definitionOf(binder))
     return fail("an inference contribution must retain its actual checked omission payload and binder");
   return { kind: "complete", value: undefined };
+}
+
+function checkedCallbackResult(conversion: TypeConversion, signature: RawSignatureId, carrier: TyId): ConversionResult<Signature> {
+  const { deps, typeWork } = conversion;
+  const paid = admitTypePublicationStep(typeWork);
+  if (paid !== null) return paid;
+  const type = readType(deps.types, carrier);
+  if (type.kind !== "callable" && type.kind !== "shape")
+    return fail("a callback contribution must retain its actual callable type");
+  const selected = signatureOf(conversion, signature);
+  if (selected.kind !== "complete") return selected;
+  for (let index = 0; index < type.calls.length; index += 1) {
+    const step = admitTypePublicationStep(typeWork);
+    if (step !== null) return step;
+    if (type.calls[index] !== selected.value) continue;
+    const signature = readSignature(deps.types, selected.value);
+    if (signature?.kind === "call") return { kind: "complete", value: signature };
+    break;
+  }
+  return fail("a callback contribution must retain its actual callable result signature");
+}
+
+function lowerCallbackContribution(conversion: TypeConversion, node: Call | Construction, origin: {
+  readonly subject: RawNodeRef; readonly effectiveArgumentIndex: number; readonly parameterIndex: number
+}, argument: RawArgumentBinding | undefined, from: RawComponent, to: RawComponent,
+  original: RawSignature, signature: Signature, checkedSource: CheckedCallSource, selected: RawTypeId,
+  parameter: TypeBinding["parameter"]): ConversionResult<Pick<Hir.HirInferenceContribution, "type"> & { readonly path: readonly ComponentSelector[] }> {
+  const { deps, raw, typeWork } = conversion;
+  const first = admitTypePublicationStep(typeWork, 4);
+  if (first !== null) return first;
+  const syntax = argument === undefined ? undefined : node.arguments?.nodes[argument.sourceArgumentIndex];
+  const sourcePath = from.path;
+  const formalPath = to.path;
+  if (argument?.parameterIndex !== origin.parameterIndex || argument.effectiveArgumentIndex !== origin.effectiveArgumentIndex
+    || argument.sourceForm !== "value" || argument.parameterForm !== "parameter" || !sameSource(argument.sourceArgument, origin.subject)
+    || syntax === undefined || syntax.kind === "SpreadElement" || !sameSource(origin.subject, { module: raw.module, node: syntax.id })
+    || sourcePath?.prefix !== null || sourcePath.step.kind !== "result"
+    || formalPath?.step.kind !== "result" || formalPath.prefix === null || formalPath.prefix >= to.id)
+    return fail("a callback contribution requires the actual value argument and both selected result paths");
+  const paid = admitTypePublicationStep(typeWork, 2);
+  if (paid !== null) return paid;
+  const parent = raw.types.components[formalPath.prefix];
+  const formal = signature.parameters[origin.parameterIndex];
+  if (parent?.id !== formalPath.prefix || !sameSource(parent.root, to.root) || parent.path?.prefix !== null
+    || parent.path.step.kind !== "parameter" || parent.path.step.signature !== original.id
+    || parent.path.step.index !== origin.parameterIndex || formal === undefined)
+    return fail("a callback contribution requires the actual original parameter selector");
+  const type = checkedSource.readOperand(syntax.id);
+  if (type.kind !== "complete") return type;
+  if (type.value.kind !== "available") return fail("a callback contribution requires its actual checked argument");
+  const offered = checkedCallbackResult(conversion, sourcePath.step.signature, type.value.value);
+  if (offered.kind !== "complete") return offered;
+  const expected = checkedCallbackResult(conversion, formalPath.step.signature, formal.type);
+  if (expected.kind !== "complete") return expected;
+  const output = admitTypePublicationStep(typeWork, 2, 4);
+  if (output !== null) return output;
+  const binder = readType(deps.types, expected.value.result);
+  const selectedType = typeOf(conversion, selected);
+  if (selectedType.kind !== "complete") return selectedType;
+  if (binder.kind !== "param" || binder.parameter !== parameter || selectedType.value !== offered.value.result)
+    return fail("a callback contribution requires the actual selected result and original binder");
+  return { kind: "complete", value: { type: { kind: "available", value: selectedType.value }, path: [
+    { kind: "parameter", signature: signature.id, index: origin.parameterIndex }, { kind: "result", signature: expected.value.id },
+  ] } };
 }
 
 export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawCall,
@@ -212,6 +441,7 @@ interface LoweredCandidate {
   readonly declaration: RawNodeRef;
   readonly instance: TyId | null;
   readonly receiver: NodeId | null;
+  readonly valueMember: boolean;
 }
 
 type LoweredApplicableCall = LoweredCandidate & (
@@ -222,7 +452,8 @@ function lowerConstructSelection(conversion: TypeConversion, candidate: RawCallC
   instance: TyId | null): ConversionResult<Hir.HirConstructSelection> {
   const paid = admitTypePublicationStep(conversion.typeWork, 6, 2);
   if (paid !== null) return paid;
-  const classOwner = candidate.application.classOwner;
+  const application = candidate.application;
+  const classOwner = application.kind === "call" ? null : application.classOwner;
   if (classOwner === null || instance === null)
     return fail("an applicable construction requires its actual target class and instance");
   const original = originalCallableSignature(conversion, offered, offered.declaration);
@@ -266,8 +497,7 @@ function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSi
     if (rawSignature === undefined || rawSignature.id !== id || rawSignature.kind !== "call" ||
       header === null || header === undefined || rawSignature.composition !== null)
       return invalid();
-    const terminal: ConversionResult<RawSignature> = original.receiver === null ? { kind: "complete", value: rawSignature }
-      : originalCallableSignature(conversion, rawSignature, header);
+    const terminal = originalCallableSignature(conversion, rawSignature, header);
     if (terminal.kind !== "complete") return terminal;
     if (terminal.value.target !== null || terminal.value.composition !== null) return invalid();
     const declaration = deps.definitionOf(header);
@@ -324,7 +554,7 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
         return fail("a base initializer must retain its own checked void result");
     }
   }
-  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
+  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, "applicable", call.lexicalCallee);
   if (checked.kind !== "complete") return checked;
   if (mode !== "call") {
     const selection = lowerConstructSelection(conversion, candidate, checked.value.declared, checked.value.instance);
@@ -337,7 +567,8 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
 }
 
 function lowerCandidate(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate,
-  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource): ConversionResult<LoweredCandidate> {
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource,
+  applicability: "applicable" | "rejected", lexical: RawLexicalCallee | null): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
   const slots = verifyAuthoredSlots(conversion, node, candidate);
@@ -351,9 +582,13 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   const application = candidate.application;
   const receiver = application.receiver;
   if (receiver !== null && application.kind !== "call"
-    || receiver === null && application.kind === "call" && application.classArguments.length !== 0)
-    return fail("a call candidate must retain its actual class receiver");
-  if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
+    || receiver === null && application.kind === "call" && application.receiverBindings.kind === "class")
+    return fail("a call candidate must retain its actual receiver");
+  const capturedContributions = candidate.inferenceContributions;
+  if (applicability === "applicable" ? candidate.arguments.kind !== "available" || capturedContributions.kind !== "available"
+    : candidate.arguments.kind !== "unavailable" || candidate.arguments.reason !== "not-provided"
+      || capturedContributions.kind !== "unavailable" || capturedContributions.reason !== "not-provided")
+    return fail("call inference contributions require their actual selected inventory");
   const appliedId = application.signature;
   const applied = raw.types.signatures[appliedId];
   if (applied?.id !== appliedId)
@@ -372,7 +607,8 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
       : declared.typeParameters.value.length === 0 ? appliedId !== originalId : target !== originalId))
     return fail("a selected call must retain its actual declared and applied signature association");
   const definition = deps.definitionOf(original);
-  const owner = constructing && application.classOwner !== null ? deps.definitionOf(application.classOwner) : null;
+  const classOwner = application.kind === "call" ? null : application.classOwner;
+  const owner = classOwner === null ? null : deps.definitionOf(classOwner);
   const paidOwner = owner === null ? null : admitTypePublicationStep(deps.typeWork, 1 + owner.length + definition.length, 5);
   if (paidOwner !== null) return paidOwner;
   let instance = owner !== null && read.kind === "available" ? read.value : null;
@@ -392,23 +628,35 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     baseParameters = form.parameters;
   }
   const result = instance === null ? null : readType(deps.types, instance);
-  if (constructing && (owner === null || result?.kind !== "declared" || result.facet !== "instance" || result.definition !== owner
+  if (application.kind !== "call" && (owner === null || result?.kind !== "declared" || result.facet !== "instance" || result.definition !== owner
     || result.arguments.length !== (application.kind === "base-initialization" ? baseParameters?.length : application.classArguments.length)
-    || application.kind !== "base-initialization" && application.signatureArguments.length !== 0
     || declared.declaration === null && (definition !== owner || !sameSource(applied.owner, original))))
     return fail("a construction candidate requires its actual instantiated class and independent signature");
   const ownConstructor = owner !== null && (declared.declaration === null || directChildOf(definition, owner));
   const classPath = ownConstructor && owner !== null ? decodeDefId(owner) : null;
   const completeClassBindings = classPath?.kind === "decoded" && classPath.value.segments.length === 1;
-  const supplied = application.kind === "base-initialization" ? [] : constructing ? application.classArguments : application.signatureArguments;
+  const supplied = application.kind === "base-initialization" ? [] : application.kind === "construct" ? application.classArguments : application.signatureArguments;
   const authored = node.typeArguments?.nodes ?? [];
   if ((baseParameters === null && (!constructing || ownConstructor) && supplied.length !== declared.typeParameters.value.length)
     || authored.length > supplied.length)
     return fail("selected bindings must cover the actual original signature binder inventory");
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
-  const receiverBindings = application.kind === "call" && receiver !== null
-    ? projectReceiverBindings(conversion, application, receiver, original, bindings, checkedSource) : null;
+  if (lexical !== null && (application.kind !== "call" || appliedId !== originalId))
+    return fail("a lexical call requires its actual unchanged original type signature");
+  const field = application.kind === "call" && declared.receiver.kind === "available" && declared.receiver.value === null
+    ? callableFieldOf(conversion, application, original) : null;
+  if (field !== null && "kind" in field) return field;
+  const namespace = node.kind === "CallExpression" && node.questionDotToken === null && application.kind === "call"
+    && receiver !== null && field === null && lexical === null && declared.receiver.kind === "available" && declared.receiver.value === null
+    && application.receiverBindings.kind !== "class" && application.receiverBindings.kind !== "interface"
+    ? namespaceCallQualifier(conversion, application, original, definition, checkedSource) : null;
+  if (namespace !== null && namespace.kind !== "complete") return namespace;
+  const namespaceQualified = namespace?.value === true;
+  const receiverBindings = application.kind !== "call" ? null
+    : lexical !== null ? projectLexicalCallBindings(conversion, application, original, lexical, bindings, checkedSource)
+    : !namespaceQualified && (receiver !== null || application.receiverBindings.kind !== "unqualified")
+      ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource, field) : null;
   if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {
@@ -416,7 +664,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
       if (row !== null) return row;
       const binder = baseParameters[index];
       const argument = result.arguments[index];
-      if (binder === undefined || argument === undefined || binder.module !== application.classOwner?.module)
+      if (binder === undefined || argument === undefined || binder.module !== classOwner?.module)
         return fail("a base initializer must retain every actual base binding");
       const parameter = deps.definitionOf(binder);
       const identity = admitTypePublicationStep(deps.typeWork, parameter.length + owner.length);
@@ -439,7 +687,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         : "a selected signature binding requires its actual non-defaulted argument");
     const originalBinder = id === undefined ? null : rawSignatureParameter(raw, id);
     const binder = originalBinder?.parameter ?? binding.parameter;
-    if (binder.module !== (constructing ? application.classOwner?.module : original.module)
+    if (binder.module !== (constructing ? classOwner?.module : original.module)
       || !sameSource(binding.parameter, binder) || !sameSource(binding.declaration, binder) || binding.scope !== "local"
       || binders?.has(binder.node) === true)
       return fail("a selected signature binding must retain its actual original parameter");
@@ -476,7 +724,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   if (constructing && (instance === null || readSignature(deps.types, selected.value)?.result !== instance))
     return fail("the selected construct signature must retain its actual checked instance result");
   const contributions: Hir.HirInferenceContribution[] = [];
-  if (candidate.inferenceContributions.value.length !== 0) {
+  if (capturedContributions.kind === "available" && capturedContributions.value.length !== 0) {
     const declaredSignature = signatureOf(conversion, originalId);
     if (declaredSignature.kind !== "complete") return declaredSignature;
     const originalSignature = readSignature(deps.types, declaredSignature.value);
@@ -484,7 +732,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     if (qualifiedFormal?.kind !== "item" || qualifiedFormal.value.owner !== definition || qualifiedFormal.value.node !== original.node)
       return fail("an inference contribution requires the actual declared signature's source occurrence");
     const parameters = candidate.arguments.kind === "available" ? candidate.arguments.value : [];
-    for (const contribution of candidate.inferenceContributions.value) {
+    for (const contribution of capturedContributions.value) {
       const origin = contribution.origin;
       const declaration = contribution.declaration;
       const parameter = declaration?.module === original.module ? binders?.get(declaration.node) : undefined;
@@ -500,36 +748,48 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         return fail("an inference contribution must retain its genuine source and original formal components");
       const qualifiedSource = sourceOccurrence(deps, origin.subject);
       if (qualifiedSource === null) return fail("an inference contribution requires its actual qualified source");
+      const contextualSource = contribution.contextualSource;
+      if (contextualSource !== null && (origin.kind !== "contextual-result" || sourceComponent.path === null))
+        return fail("only a projected contextual result carries a selected contextual source root");
       if (sourceComponent.path !== null) {
-        if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation)
+        if (origin.kind === "argument") {
+          if (sourceComponent.id !== source.component || originalSignature === undefined)
+            return fail("a callback contribution requires its actual source component and original signature");
+          const project = sourceComponent.path.step.kind === "result" ? lowerCallbackContribution : lowerProjectedArgument;
+          const projected = project(conversion, node, origin, parameters[origin.effectiveArgumentIndex],
+            sourceComponent, formalComponent, declared, originalSignature, checkedSource, contribution.source, parameter);
+          if (projected.kind !== "complete") return projected;
+          contributions.push({ parameter, role: "argument", source: qualifiedSource.occurrence,
+            component: { root: qualifiedFormal, path: projected.value.path }, type: projected.value.type });
+          continue;
+        }
+        if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation) || contextualSource === null
           || contextual.kind !== "available" || contextual.value === null || originalSignature === undefined)
           return fail("a projected inference contribution requires its actual contextual result");
-        const path = contextualTuplePath(conversion, sourceComponent, formalComponent, originalId);
+        const paidRoot = admitTypePublicationStep(deps.typeWork, 2);
+        if (paidRoot !== null) return paidRoot;
+        const root = raw.types.types[contextualSource];
+        const component = root === undefined ? undefined : raw.types.components[root.component];
+        if (root?.id !== contextualSource || component?.id !== root.component || !sameSource(component.root, invocation)
+          || component.path?.prefix !== null || component.path.step.kind !== "inference-context" || component.path.step.signature !== originalId)
+          return fail("a projected contextual result requires its actual selected inference source root");
+        const selectedRoot = typeOf(conversion, contextualSource);
+        if (selectedRoot.kind !== "complete") return selectedRoot;
+        const path = inferenceProjectionPath(conversion, sourceComponent, formalComponent, { kind: "result", signature: originalId, source: component.id });
         if (path.kind !== "complete") return path;
-        let sourceType = contextual.value;
-        let formalType = originalSignature.result;
-        for (const slot of path.value) {
-          const stop = admitTypePublicationStep(deps.typeWork, 4);
-          if (stop !== null) return stop;
-          const sourceTuple = readType(deps.types, sourceType);
-          const formalTuple = readType(deps.types, formalType);
-          const sourceSlot = sourceTuple?.kind === "tuple" ? sourceTuple.elements[slot.index] : undefined;
-          const formalSlot = formalTuple?.kind === "tuple" ? formalTuple.elements[slot.index] : undefined;
-          if (sourceSlot?.kind !== "required" || formalSlot?.kind !== "required")
-            return fail("a contextual tuple contribution must select actual required slots");
-          sourceType = sourceSlot.type;
-          formalType = formalSlot.type;
-        }
+        const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, selectedRoot.value, originalSignature.result,
+          () => declared.result.kind === "available" ? declared.result.value : null);
+        if (leaves.kind !== "complete") return leaves;
         const stop = admitTypePublicationStep(deps.typeWork);
         if (stop !== null) return stop;
-        const binder = readType(deps.types, formalType);
+        const binder = readType(deps.types, leaves.value.formal);
         const type = typeOf(conversion, contribution.source);
         if (type.kind !== "complete") return type;
-        if (binder?.kind !== "param" || binder.parameter !== parameter || sourceType !== type.value)
-          return fail("a contextual tuple contribution must name the actual contextual slot and formal binder");
+        if (binder?.kind !== "param" || binder.parameter !== parameter || leaves.value.source !== type.value)
+          return fail("a contextual result contribution must name the actual contextual slot and formal binder");
         contributions.push({ parameter, role: "context", source: qualifiedSource.occurrence,
-          component: { root: qualifiedFormal, path: [{ kind: "result", signature: declaredSignature.value }, ...path.value] },
-          type: { kind: "available", value: sourceType } });
+          component: { root: qualifiedFormal, path: [{ kind: "result", signature: declaredSignature.value }, ...path.value.slots] },
+          type: { kind: "available", value: leaves.value.source } });
         continue;
       }
       const formalPath = formalComponent.path;
@@ -590,7 +850,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     }
   }
   return { kind: "complete", value: { declared, declaredId: originalId, declaration: original, typeArguments, instance,
-    receiver: receiver?.node ?? null,
+    receiver: field === null && !namespaceQualified ? receiver?.node ?? null : null, valueMember: field !== null,
     candidate: { ordinal: candidate.ordinal, declaration: definition,
     appliedSignature: { kind: "available", value: selected.value },
     bindings: constructing ? completeClassBindings && owner !== null && instance !== null
@@ -656,7 +916,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
     }
     const evidence = verifyRejectedEvidence(conversion, candidate, invocation, candidateRoots);
     if (evidence.kind !== "complete") return evidence;
-    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
+    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, "rejected", null);
     if (selected.kind !== "complete") return selected;
     if (ordinal === 0) receiver = selected.value.receiver;
     else if (receiver !== selected.value.receiver) return fail("a rejected call must retain one actual receiver occurrence");

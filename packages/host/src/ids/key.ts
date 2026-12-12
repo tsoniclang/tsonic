@@ -1,4 +1,4 @@
-import type { AdmitIntegerKey, KeyData, KeyRecord } from "./contract.js";
+import type { AdmitIntegerKey, KeyData, KeyRecord, WithAdmittedIntegerWidth } from "./contract.js";
 
 interface KeyPath {
   readonly parent: KeyPath | null;
@@ -25,15 +25,18 @@ export function encodeCanonicalNumber(value: number): string {
   return `F${Object.is(value, -0) ? "-0" : value === Infinity ? "+Infinity" : String(value)}:`;
 }
 
-export const admitIntegerKey: AdmitIntegerKey = (value, work) => {
+export const withAdmittedIntegerWidth: WithAdmittedIntegerWidth = (value, work, admitted) => {
   let width = 8;
   for (;;) {
     const stop = work(width);
     if (stop !== null) return stop;
-    if (BigInt.asIntN(width, value) === value) return work(width) ?? work(8);
+    if (BigInt.asIntN(width, value) === value) return admitted(width);
     width = Math.min(width * 2, Number.MAX_SAFE_INTEGER);
   }
 };
+
+export const admitIntegerKey: AdmitIntegerKey = (value, work) =>
+  withAdmittedIntegerWidth(value, work, width => work(width) ?? work(8));
 
 export function encodeCanonicalKey(key: KeyData): string {
   const output: string[] = [];

@@ -1,14 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDeepStrictEqual } from "node:util";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 
-function verifyTable(fixture, checked, table) {
-  const domain = checkedDomain(checked, fixture.hir);
-  return fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: node => domain.nodeOf(node) !== null, localExists: domain.localExists });
-}
 
 async function captured(source) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -37,9 +30,7 @@ test("actual declared type aliases lower member types, qualified origins and met
   const { fixture, definitions, lower } = await captured(
     "export type Fields = { plain: boolean; readonly frozen: string; method(value: boolean): boolean; };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   assert.equal(alias.kind, "TypeAliasDeclaration");
   assert.equal(alias.type.kind, "TypeLiteral");
@@ -63,18 +54,40 @@ test("actual declared type aliases lower member types, qualified origins and met
   assert.equal(callable.kind, "callable");
   assert.equal(callable.calls.length, 1);
   assert.equal(table.signatures[callable.calls[0]].declaration, origins.get("method"));
-  const parsed = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, checked), true, "the actual checked member tree round-trips unchanged");
+});
+
+test("a method read retains its exact overload group without accepting a same-shaped peer", async () => {
+  const { fixture, raw, lower } = await captured(`
+declare class Operations {
+  static choose(value: boolean): boolean;
+  static choose(value: boolean, other: boolean): boolean;
+  static peer(value: boolean, other: boolean): boolean;
+}
+export function choose(value: boolean, other: boolean): boolean {
+  return Operations.choose(value, other);
+}`);
+  const { checked } = lower();
+  const [owner] = checked.tree.statements.nodes;
+  const [first, second, peer] = owner.members.nodes;
+  const origins = [first, second].map(method => ({ kind: "declared", declaration: method.tsonic.definition }));
+  const access = fixture.hir.indexSyntaxTree(checked.tree).find(node => node?.kind === "PropertyAccessExpression");
+  assert.deepEqual(access.tsonic.origins, { kind: "available", value: origins });
+  const candidates = checked.bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates));
+  assert.equal(candidates.some(candidate => candidate.declaration === second.tsonic.definition), true);
+  assert.equal(candidates.some(candidate => candidate.declaration === peer.tsonic.definition), false);
+
+  const selected = raw.memberUses.find(row => row.kind === "property" && row.occurrence.node === access.id);
+  const replacement = { module: raw.module, node: peer.id };
+  const crossed = { ...raw, memberUses: raw.memberUses.map(row => row !== selected ? row :
+    { ...row, readDeclarations: [row.readDeclarations[0], replacement] }) };
+  assert.throws(() => lower(crossed), /exact selected receiver declarations/u);
 });
 
 test("actual generic and nested member annotations retain their genuine parameter and containing declaration identities", async () => {
   const { fixture, definitions, lower } = await captured(
     "export type Fields<T> = { value: T; nested: { leaf: boolean; }; };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   const parameter = definitions.rows.find(row => row.kind === "TypeParameter");
   assert.equal(parameter !== undefined, true);
@@ -106,9 +119,7 @@ test("actual declared accessors retain separate checked endpoints, read/write ty
   const { fixture, raw, definitions, lower } = await captured(
     "export type Fields = { get accessor(): boolean; set accessor(value: boolean | string); };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   const [getter, setter] = alias.type.members.nodes;
   assert.equal(getter.kind, "GetAccessor");
@@ -136,9 +147,6 @@ test("actual declared accessors retain separate checked endpoints, read/write ty
     assert.equal(signature.owner.value.owner, accessor.tsonic.definition);
     assert.equal(signature.owner.value.node, accessor.id);
   }
-  const parsed = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, checked), true, "actual getter/setter syntax and endpoint records survive the HIR codec");
   const aliasSyntax = raw.tree.statements.nodes[0];
   const unread = new Proxy({}, { get() { assert.fail("an executing accessor payload is never read as a bodyless declaration"); } });
   for (const [changed, message] of [

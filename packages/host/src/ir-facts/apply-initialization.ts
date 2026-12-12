@@ -6,7 +6,7 @@ import type { Condition, ConditionLimits } from "./conditions-data.js";
 import { andConditions, checkConditionLimits, conditionEquals, orConditions, substituteCondition, validateCondition } from "./conditions.js";
 import type { StaticDeclarationKey, StaticInitializationCellOf, StaticInitializationOf } from "./contract.js";
 import type { BoundInitializationCell, BoundInitializationRow, InitializationApplication, InitializationApplicationInput,
-  StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
+  InitializationPoint, StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
 import { admitArtifactIdentity } from "./verification.js";
 
 interface PointRows {
@@ -137,7 +137,7 @@ function prepare(application: InitializationApplication, input: InitializationAp
     if (rows.default < 0)
       throw new TypeError("Every initialization point retains its actual rows and default");
     const selected = required(point);
-    if (selected.kind === "need" && !validIndex(selected.cell, table.cells.length))
+    if ((selected.kind === "need" || selected.kind === "drive-cell-need") && !validIndex(selected.cell, table.cells.length))
       throw new TypeError("A read point selects its actual required source-cell formal");
   }
   return { kind: "complete", value: { application, groups, formals, children, targets, cells: [], referenced, values: new Map(), points: new Map() } };
@@ -283,6 +283,11 @@ export function applyInitialization(input: InitializationApplicationInput, limit
         : cell.kind === "unproven" ? required(required(root.values.get(null)).get(rows.cells.get(point.cell) ?? rows.default))
           : required(required(root.points.get(pointIndex)).get(cell.index));
       result.push({ point, cell, condition });
+    } else if (point.kind === "field-need" || point.kind === "drive-field-need") {
+      const rowStop = grow(limits);
+      if (rowStop !== null) return rowStop;
+      const condition = required(required(root.values.get(null)).get(rows.default));
+      result.push({ point, cell: null, condition });
     } else {
       const values = required(root.points.get(pointIndex));
       const otherwise = required(values.get(null));
@@ -324,20 +329,36 @@ export const staticInitializationCellOf: StaticInitializationCellOf = (summary, 
   return identity ?? { kind: "complete", value: { declaration, key: key.value, source: row.occurrence.at.node } };
 };
 
-export const staticInitializationOf: StaticInitializationOf = (summary, writtenOnEntry, limits) => {
+export const staticInitializationOf: StaticInitializationOf = (summary, writtenOnEntry, limits, phase) => {
   const { account } = limits;
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
   if (initial !== null) return initial;
   const table = summary.initialization;
   const unbound: DataflowResult<StaticInitializationEffect> = { kind: "complete", value: { kind: "unbound" } };
-  if (table.events.length !== 0 || summary.callbacks.length !== 0 || limits.eventCount !== 0) return unbound;
+  const externalRequirement = (point: Extract<InitializationPoint, { readonly kind: "field-need" }>): boolean | DataflowStop => {
+    if (phase !== "external-entry") return false;
+    const read = chargeWork(account, 3);
+    return read ?? (summary.key.kind === "body" && point.subject.kind === "parameter"
+      && validIndex(point.subject.index, summary.key.execution.provided));
+  };
+  if (table.events.length !== 0 || limits.eventCount !== 0) return unbound;
+  const observationalBefore = summary.key.kind === "body" && summary.callbacks.length !== 0
+    && (table.cells.length === 0 || phase === "external-entry");
+  if (summary.callbacks.length !== 0 && !observationalBefore) return unbound;
   if (table.cells.length === 0) {
+    let returned = false;
     for (let index = 0; index < table.points.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const point = table.points[index];
-      if (point?.kind !== "return" && point?.kind !== "unwind") return unbound;
+      if (point?.kind === "return") returned = true;
+      else if (point?.kind === "field-need") {
+        const relative = externalRequirement(point);
+        if (relative !== true) return relative === false ? unbound : relative;
+      }
+      else if (point?.kind !== "unwind" && point?.kind !== "completed" && point?.kind !== "drive-field-need" && point?.kind !== "drive-cell-need" && !(observationalBefore && point?.kind === "before")) return unbound;
     }
+    if (returned !== summary.returns) return unbound;
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
   }
   const cells: BoundInitializationCell[] = [];
@@ -361,12 +382,22 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
   const writes: string[] = [];
   const unmet: UnmetStaticNeed[] = [];
   const unmetKeys = new Set<string>();
+  let returned = false;
   for (let index = 0; index < bound.value.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const row = required(bound.value[index]);
-    if (row.point.kind === "before" || row.point.kind === "completed") return unbound;
-    if (row.point.kind === "unwind") continue;
+    if (row.point.kind === "field-need") {
+      const relative = externalRequirement(row.point);
+      if (relative !== true) return relative === false ? unbound : relative;
+      continue;
+    }
+    if (row.point.kind === "before") {
+      if (!observationalBefore) return unbound;
+      continue;
+    }
+    if (row.point.kind === "unwind" || row.point.kind === "completed" || row.point.kind === "drive-field-need" || row.point.kind === "drive-cell-need") continue;
+    if (row.point.kind === "return" && row.cell === null) returned = true;
     const proved = row.condition.alternatives.length !== 0;
     if (row.cell?.kind !== "cell") {
       if (proved) return unbound;
@@ -391,5 +422,5 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       writes.push(source.key);
     }
   }
-  return { kind: "complete", value: { kind: "bound", writes, unmet } };
+  return returned === summary.returns ? { kind: "complete", value: { kind: "bound", writes, unmet } } : unbound;
 };

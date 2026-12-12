@@ -7,5 +7,18 @@ export interface CompletedTupleFormal {
     readonly binder: Type;
     readonly selected: Type;
 }
+export interface CompletedRestTupleUnion {
+    readonly original: Signature;
+    readonly declaration: Node;
+    readonly selected: Type;
+    readonly arms: readonly CompletedRestTupleArm[];
+}
+interface CompletedRestTupleArm {
+    readonly annotation: Node;
+    readonly original: Type;
+    readonly selected: Type;
+}
 export declare function readCompletedTupleFormal(checker: Checker, signature: Signature, ordinal: number, selected: Type): CompletedTupleFormal | undefined;
+export declare function readCompletedRestTupleUnion(checker: Checker, signature: Signature, ordinal: number, selected: Type): CompletedRestTupleUnion | undefined;
+export {};
 //# sourceMappingURL=signature-formal-evidence.d.ts.map

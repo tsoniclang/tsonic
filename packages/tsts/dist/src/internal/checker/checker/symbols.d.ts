@@ -21,6 +21,7 @@ import type { Number } from "../../jsnum/jsnum.js";
 import type { TypeMapper } from "../mapper.js";
 import type { AccessFlags, ContextFlags, IndexFlags, IndexInfo, InterfaceType, MembersOrExportsResolutionKind, Signature, StructuredType, Type, TypeAlias, TypeFlags, TypeReference } from "../types.js";
 import type { Checker, CheckMode, DeclarationSpaces, ExportCollisionTable, keyBuilder, MappedTypeNameTypeKind, TypeResolution, TypeSystemEntity, TypeSystemPropertyName, WideningContext } from "./state.js";
+import type { IndexedTypeReadSource } from "../types.js";
 import type { Diagnostic } from "../../ast/diagnostic.js";
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getGlobalTypeResolver","kind":"method","status":"implemented","sigHash":"b7162538f53e2dd277927f7a92feb877cea155a3acd551202bdf5db7b187c06d","bodyHash":"ae676d3d0631edb5444cbe7274192e8b34763ec468969261be4dbef03d2d70f9"}
@@ -3055,6 +3056,8 @@ interface ResolvedSourceElementAccessInfoBase {
     readonly sourceDeclaration?: Node;
     readonly selectedSymbol?: Symbol;
     readonly selectedDeclaration?: Node;
+    readonly selectedReadDeclaration?: Node;
+    readonly selectedWriteDeclaration?: Node;
     readonly selectedElementIndex?: number;
     readonly writable: boolean;
     readonly writeFailure?: Diagnostic;
@@ -3794,6 +3797,7 @@ export declare function Checker_lookupSymbolForPrivateIdentifierDeclaration(rece
 export declare function Checker_getPrivateIdentifierPropertyOfType(receiver: GoPtr<Checker>, leftType: GoPtr<Type>, lexicallyScopedIdentifier: GoPtr<Symbol>): GoPtr<Symbol>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkPrivateIdentifierPropertyAccess","kind":"method","status":"implemented","sigHash":"d909c8271107403f30d54f3678fd9ce848a3222424dd133e81bdc0594c0fd99a","bodyHash":"1507f723c6240a904a6f3b56c8e93b0d2ee306f096e59a29429faa1dfe46e5bb"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain the exact published private-name rejection on its actual access expression, keeping the original name token and related reports."}
  *
  * Go source:
  * func (c *Checker) checkPrivateIdentifierPropertyAccess(leftType *Type, right *ast.Node, lexicallyScopedIdentifier *ast.Symbol) bool {
@@ -7158,6 +7162,7 @@ export declare function Checker_resolveObjectTypeMembers(receiver: GoPtr<Checker
  * }
  */
 export declare function Checker_addInheritedMembers(receiver: GoPtr<Checker>, symbols: SymbolTable, baseSymbols: GoSlice<GoPtr<Symbol>>): SymbolTable;
+export declare function readSelectedMethodApplication(checker: Checker, receiver: Type, member: Symbol): Type | null;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveDeclaredMembers","kind":"method","status":"implemented","sigHash":"ebbc7376a9f5c3d77dc74d2dd70a2a736293155bb00cd82acf9a265bcc86c8ea","bodyHash":"cd1ec7855c64058bc9603b1f07627bb05ff875bc20d04a0ee0369143bf077220"}
  *
@@ -8317,7 +8322,7 @@ export declare function Checker_isNamedMember(receiver: GoPtr<Checker>, symbol_:
  * }
  */
 export declare function Checker_instantiateTypeWithAlias(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>): GoPtr<Type>;
-export declare function Checker_instantiateTypeWithAliasAndCapture(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>, capture: ExtensionConditionalCapture | undefined): GoPtr<Type>;
+export declare function Checker_instantiateTypeWithAliasAndCapture(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>, capture: ExtensionConditionalCapture | undefined, indexedSource?: MappedIndexedSource): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getNameTypeFromMappedType","kind":"method","status":"implemented","sigHash":"a4ed7a8b79ace07f0c6c2431b9b9f839191b6aecc586cec199e2a98a43fa79ba","bodyHash":"ac3aef27321eaf6f815ca14850aeaee8cf8d3757d6c487bf3fdc3a685af9a603"}
  *
@@ -9420,6 +9425,15 @@ export declare function Checker_getIndexedAccessType(receiver: GoPtr<Checker>, o
  * }
  */
 export declare function Checker_getIndexedAccessTypeEx(receiver: GoPtr<Checker>, objectType: GoPtr<Type>, indexType: GoPtr<Type>, accessFlags: AccessFlags, accessNode: GoPtr<Node>, alias: GoPtr<TypeAlias>): GoPtr<Type>;
+export type MappedIndexedSource = IndexedTypeSourceOutput & {
+    readonly template: Type;
+};
+type IndexedTypeSourceOutput = {
+    readonly receiver: GoPtr<Type>;
+    readonly index: GoPtr<Type>;
+    value: GoPtr<Node> | IndexedTypeReadSource;
+};
+export declare function indexedAccessTypeEx(receiver: GoPtr<Checker>, objectType: GoPtr<Type>, indexType: GoPtr<Type>, accessFlags: AccessFlags, accessNode: GoPtr<Node>, alias: GoPtr<TypeAlias>, source?: IndexedTypeSourceOutput): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getIndexedAccessTypeOrUndefined","kind":"method","status":"implemented","sigHash":"d3713965735851a9deab87bfb2f9295d6712e67d34c160acab1e88fc8a1a0112","bodyHash":"67cdcb10f24bb41623761bc86627a1638cf3dc86c0448b17d465669ebc7aa244"}
  * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"The public TS-Go operation delegates to an exact worker that can additionally retain the index infos selected by the same check for extension evidence; the ordinary path supplies no collector and source checking is unchanged."}
@@ -10846,6 +10860,7 @@ export declare function Checker_getAwaitedTypeNoAlias(receiver: GoPtr<Checker>, 
  * }
  */
 export declare function Checker_getAwaitedTypeNoAliasEx(receiver: GoPtr<Checker>, t: GoPtr<Type>, errorNode: GoPtr<Node>, diagnosticMessage: GoPtr<Message>, ...args: Array<unknown>): GoPtr<Type>;
+export declare function Checker_getCompletedAwaitedTypeNoAlias(checker: Checker, type: Type): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.isSomeSymbolAssigned","kind":"method","status":"implemented","sigHash":"7abf1804e9a60103cd96133da50bc7289dd901ff9eb3efb31a193b3cdbeca549","bodyHash":"e3ddbf1d040517b8ec6c7ff49ce8ffafec6c5503b6a6954ef77a1f07b92f820b"}
  *

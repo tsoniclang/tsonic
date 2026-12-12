@@ -1,6 +1,7 @@
 import type { bool, int, uint } from "../../../go/scalars.js";
 import type { SelectedCallEvidenceTransactionState } from "./selected-call-evidence-transaction.js";
 import type { BackingConstraintEvidenceState } from "./backing-constraint-evidence.js";
+import type { PromiseResolution } from "./iteration-evidence.js";
 import type { GoComparable, GoConstraint, GoMap, GoPtr, GoSeq, GoSlice } from "../../../go/compat.js";
 import type { Context } from "../../../go/context.js";
 import type { Hasher, Uint128 } from "../../../go/github.com/zeebo/xxh3.js";
@@ -1187,7 +1188,7 @@ export interface Host extends ModuleSpecifierGenerationHost {
 export declare let nextCheckerID: Uint32;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::type::Checker","kind":"type","status":"implemented","sigHash":"e4967269fbe71279dee2e723a062b8b622327a2bcc4a9a6ef1d5a2445b4d0a13","bodyHash":"8aab79756b2cdc4b710a0bc8e9882716aa7b86edf09b3586aab083c9e6c9a6d5"}
- * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"Retain the target-neutral journal, backing constraints and R5-17–18 actual context-widening producer relation on the owning checker; immutable numeric producer identity replaces query registration, and native arena retention is unnecessary for stable JS objects.","goSignatureHash":"sha256:f666d9aff0841e40ecb7aa8984e27a1e1836e4505fc625965ee7566e3fbc0ca2","tsSignatureHash":"sha256:848d49771b6c8c9a116b44391787f868a234e5255d425f7ca8cd574aebfc1f92"}
+ * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"The native promised-type cache stores the selected method and fulfillment role together with its original type instead of discarding them on a warm lookup. Retain the target-neutral journal, backing constraints and R5-17–18 actual context-widening producer relation on the owning checker; immutable numeric producer identity replaces query registration, and native arena retention is unnecessary for stable JS objects.","goSignatureHash":"sha256:f666d9aff0841e40ecb7aa8984e27a1e1836e4505fc625965ee7566e3fbc0ca2","tsSignatureHash":"sha256:0f8b529ccd1e02b89a1b0809133f228adfd916df0e07a9f7a8fc7e7d48d62499"}
  *
  * Go source:
  * Checker struct {
@@ -1563,6 +1564,7 @@ export interface Checker {
     thisExpandoLocations: GoMap<GoPtr<Symbol>, GoPtr<Node>>;
     subtypeReductionCache: GoMap<CacheHashKey, GoSlice<GoPtr<Type>>>;
     cachedTypes: GoMap<CachedTypeKey, GoPtr<Type>>;
+    promisedTypes?: Map<Type, PromiseResolution>;
     contextWidened?: Map<string, Type>;
     cachedSignatures: GoMap<CachedSignatureKey, GoPtr<Signature>>;
     undefinedProperties: GoMap<string, GoPtr<Symbol>>;

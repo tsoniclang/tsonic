@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { analyzeOptionalSource } from "./fixtures/optional-default.mjs";
 
 test("a required prefix and two optional formals keep authored evaluation and provided-count entry order", async () => {
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(
     "export function select(prefix: boolean, value?: boolean, tail?: boolean): boolean | undefined { return tail; }\n"
     + "export function one(): boolean | undefined { return select(false); }\n"
     + "export function two(): boolean | undefined { return select(false, undefined); }\n"
@@ -45,7 +45,6 @@ test("a required prefix and two optional formals keep authored evaluation and pr
     assert.deepEqual(constant.value, { kind: "literal", value: { kind: "absence" } });
   }
 
-  assert.ok(index.dependencyInventory);
   const callers = bodies.filter(body => body !== callee);
   assert.equal(callers.length, 3);
   assert.deepEqual(callers.map(body => body.tir.root.statements.nodes[0].expression.arguments.nodes.length).sort(), [1, 2, 3]);
@@ -66,26 +65,13 @@ test("a required prefix and two optional formals keep authored evaluation and pr
     const evaluations = caller.mir.blocks.flatMap(block => block.statements.filter(evaluatesArgument));
     assert.deepEqual(evaluations.map(statement => statement.tir.node), authoredNodes);
     assert.deepEqual(block.statements.filter(evaluatesArgument), evaluations);
-    const facts = caller.facts[0];
-    const invocation = facts.origins.invocations.find(row => row.node === call.id);
-    assert.equal(invocation.alternatives.length, 1);
-    const [selected] = invocation.alternatives;
-    assert.deepEqual(selected.summary, { kind: "body", execution: { instance: callee.instance, provided } });
-    const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
-    assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [selected.summary]);
+    const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+    assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     assert.equal(edges.some(edge => edge.reason === "initializer"), false);
-    const slots = facts.arena.contexts[selected.context].arguments;
-    assert.equal(slots.length, 3);
     assert.equal(mir.arguments.length, 3);
-    assert.equal(selected.arguments.length, 3);
     for (const [position, formal] of formals.entries()) {
-      const transported = selected.arguments[position];
-      assert.equal(transported.parameter, formal.declaration);
       if (position >= provided) {
         assert.deepEqual(mir.arguments[position], { kind: "omitted" });
-        assert.equal(transported.kind, "omitted");
-        assert.equal(Object.hasOwn(transported, "actual"), false);
-        assert.deepEqual(slots[position], { kind: "omitted" });
       } else {
         assert.equal(authored[position].tsonic.convertedType, formal.type);
         const evaluated = evaluations[position];
@@ -94,15 +80,11 @@ test("a required prefix and two optional formals keep authored evaluation and pr
         assert.equal(evaluated.value.operand.kind, "constant");
         assert.deepEqual(caller.mir.constants[evaluated.value.operand.constant].value, { kind: "literal", value: values[position] });
         assert.deepEqual(mir.arguments[position], { kind: "value", passing: "by-value", operand: { kind: "place", place: evaluated.place } });
-        assert.equal(transported.kind, "provided");
-        assert.equal(transported.authoredIndex, position);
-        assert.deepEqual(slots[position], { kind: "provided", origins: transported.actual });
-        assert.equal(facts.arena.origins[transported.actual].includesAbsence, position === 1);
       }
     }
-    const returned = facts.origins.subjects.find(row => row.role === "return");
-    assert.equal(returned.origins, selected.result);
-    assert.deepEqual(facts.arena.origins[returned.origins].producers, []);
-    assert.equal(facts.arena.origins[returned.origins].includesAbsence, provided !== 3);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const returned = summary.arena.origins[summary.result];
+    assert.deepEqual(returned.producers, []);
+    assert.equal(returned.includesAbsence, provided !== 3);
   }
 });

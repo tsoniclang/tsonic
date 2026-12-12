@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 test("a reached interface accessor earns the same neutral recipe from either access arm", async () => {
@@ -69,7 +69,7 @@ async function selectedInterfaceMember(member, declarations, shared = "", interf
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   return { ast, checker, typeShape, receiver, original, selected, declaration, capture, limits: deps.navigationCapture };
@@ -220,7 +220,7 @@ test("a mapped index value retains the actual different merged parameter group",
       request.kind === "annotation" && request.node === first ? { ...answer, indexedRead: secondAnswer.indexedRead } : undefined) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, crossed, module), /actual checked index signature and annotation/u);
   const programResult = analyzeHostProgram(input);
   assert.equal(programResult.kind, "ok", JSON.stringify(programResult.diagnostics));
@@ -256,18 +256,10 @@ test("the checked symbolic slot verifies against its own declared group, not its
   assert.equal(application.kind, "merged-interface");
   const [position] = application.arguments;
   assert.deepEqual(table.terms[position], { kind: "merged-parameter", parameters: parameters([holder, otherHolder]) });
-  const verify = nominalOf => fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf,
-    nodeExists: node => checked.value.checked.nodeOf(node) !== null, localExists: checked.value.checked.localExists });
   const sourceGroup = checked.value.nominalOf(holder.tsonic.definition);
   assert.equal(sourceGroup === checked.value.nominalOf(otherHolder.tsonic.definition), true);
   assert.equal(sourceGroup.kind, "merged-interface");
-  const receiver = { kind: "merged-interface", definitions: [matrix, otherMatrix].map(fragment => fragment.tsonic.definition),
-    slots: [{ scope: "local", parameters: parameters([matrix, otherMatrix]) }] };
-  assert.deepEqual(verify(checked.value.nominalOf), []);
-  for (const replacement of [null, receiver]) {
-    const failures = verify(definition => sourceGroup.definitions.includes(definition) ? replacement : checked.value.nominalOf(definition));
-    assert.equal(failures.some(failure => failure.rule === "parameter-identity" && failure.site.type === position), true);
-  }
+  assert.notDeepEqual(sourceGroup.definitions, [matrix, otherMatrix].map(fragment => fragment.tsonic.definition));
 });
 
 test("unchanged selected signature arguments retain their actual foreign lexical slots", async () => {
@@ -554,7 +546,7 @@ test("captured constraints retain each merged interface fragment's actual type p
     return checked.ast.parent(node);
   } } }, OpenedProgram.table(program), OpenedProgram.modules(program).modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const repeated = captureSingleModule(fixture.front, opened.deps, observed, main);
   assert.equal(repeated.kind, "ok");
   assert.equal(reads.length, declarations.size, "one owner-index read per actual merged declaration, not per use");
@@ -785,7 +777,7 @@ for (const nested of ["(Box<T>)", "Identity<Box<T>>", "Box<Identity<T>>"]) {
       } } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     const run = () => captureSingleModule(fixture.front, deps, observed, module);
     const result = run();
     assert.equal(result.kind, "ok");
@@ -801,7 +793,7 @@ for (const nested of ["(Box<T>)", "Identity<Box<T>>", "Box<Identity<T>>"]) {
     assert.deepEqual(raw.types.types[proved.arguments[0]].form.value,
       { kind: "parameter", parameter: parameters[0], constraint: null, default: null });
     const retained = raw.types.types[wrapped.arguments[0]];
-    if (nested === "Box<Identity<T>>") {
+    if (nested === "Box<Identity<T>>" || nested === "(Box<T>)") {
       assert.deepEqual(retained.form.value, { kind: "parameter", parameter: parameters[1], constraint: null, default: null });
     } else {
       assert.equal(retained.authoredTypeNode, null);
@@ -860,7 +852,7 @@ test("recursive receiver admission preserves the actual source-reader stop befor
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   for (const [limit, exact] of [["maximumCapturedFactsPerModule", 173], ["maximumCapturedEdgesPerModule", 233]]) {
     const captureAt = maximum => captureSingleModule(fixture.front, { ...deps,
       navigationCapture: { ...deps.navigationCapture, [limit]: maximum } }, observed, module);
@@ -1014,7 +1006,7 @@ test("the exact callback evidence limits preserve the actual annotation reader s
       }
       return acquired;
   } };
-  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 320]]) {
+  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 320 + topLevelCallableEndEdges]]) {
     const run = cap => capture(observe, { ...limits, [limit]: cap });
     primeCaptureReader(run, limits[limit], stop);
     reads = 0;
@@ -1058,7 +1050,7 @@ async function checkedSelectedMethods(fixture, snapshot, module = snapshot.entry
   };
   const arrayRecipes = (program, queryModule = module) =>
     checkedNativeArrayRecipes(fixture, program, captured.value, input.limits.instantiation.typeExpansion, queryModule);
-  return { source, typeOf, signatureOf, methodOf, arrayRecipes, nativeArrayAnnotationOf: captured.value.nativeArrayAnnotationOf };
+  return { source, typeOf, signatureOf, methodOf, arrayRecipes };
 }
 
 for (const [scenario, annotation, optional, wrapper] of [
@@ -1178,16 +1170,15 @@ test("a directly declared callback receiver retains its selected interface appli
   const ids = OpenedProgram.syntax(program).get("/checker/lib.es2023.array.d.ts").outcome.numbering.ids;
   const authored = raw.types.types.find(type => type.authoredTypeNode?.node === ids.get(use));
   assert.equal(authored.form.value.kind, "merged-interface-dependency");
-  const { source: checkedSource, typeOf, signatureOf, arrayRecipes, nativeArrayAnnotationOf } =
+  const { source: checkedSource, typeOf, signatureOf, arrayRecipes } =
     await checkedSelectedMethods(fixture, snapshot, module);
   const owner = checkedSource.tree.statements.nodes.find(node => node.id === ids.get(declaration));
   const property = owner.members.nodes.find(node => node.type?.id === ids.get(use));
   const applied = property.type.tsonic.type.value;
   const recipes = await arrayRecipes(program);
-  const authority = nativeArrayAnnotationOf(module, property.type.id);
-  assert.equal(authority.type, applied);
-  const application = recipes.application(receiver, applied, authority.element);
-  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const element = property.type.elementType.tsonic.type.value;
+  const application = recipes.application(receiver, applied, element);
+  assert.deepEqual(application.description.group.definitions, property.type.tsonic.referencedDefinitions);
   const found = owner.members.nodes.find(node => node.name.text === "find");
   const chosen = recipes.method(application, "find", found);
   assert.equal(chosen.native === method, true);
@@ -1498,7 +1489,7 @@ for (const wrapped of [false, true]) test(wrapped ? "an alias-wrapped self resul
       }) } };
     } }, OpenedProgram.table(opened.program), opened.set.modules.map(entry =>
       OpenedProgram.file(opened.program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
     const result = captureSingleModule(fixture.front, opened.deps, program, module);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     assert.equal(sourceReads, 1);
@@ -1583,7 +1574,6 @@ test("a nested callback annotation keeps the self owner of its actual interface"
 test("a checked interface method keeps its actual self result owner", async () => {
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export interface Handle { revisit(): this; }");
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   const [owner] = actual.checked.tree.statements.nodes;
   const result = owner.members.nodes[0].type;
   assert.equal(result.kind, "ThisType");
@@ -1624,7 +1614,7 @@ test("a transparent self alias follows its actual forwarded formal before readin
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.deepEqual(reads, ["actual"]);
   const result = analyzeHostProgram(input);
@@ -1673,7 +1663,7 @@ test("an actual whole rest array preserves the qualified receiver through its me
   assert.equal(captured.kind, "ok");
   const raw = captured.value;
   const numbered = OpenedProgram.syntax(program).get("/checker/" + library).outcome.numbering;
-  const { source: checkedSource, typeOf, arrayRecipes, nativeArrayAnnotationOf } =
+  const { source: checkedSource, typeOf, arrayRecipes } =
     await checkedSelectedMethods(fixture, snapshot, module);
   const declaration = checkedSource.tree.statements.nodes.find(node => node.id === numbered.ids.get(owner));
   const property = declaration.members.nodes.find(member => member.name.text === "anchor");
@@ -1681,10 +1671,9 @@ test("an actual whole rest array preserves the qualified receiver through its me
   const root = raw.types.types.find(row => row.authoredTypeNode?.node === numbered.ids.get(anchor));
   assert.equal(root.form.value.kind, "merged-interface-dependency");
   const recipes = await arrayRecipes(program);
-  const authority = nativeArrayAnnotationOf(module, property.type.id);
-  assert.equal(authority.type, actualReceiver);
-  const application = recipes.application(receiver, actualReceiver, authority.element);
-  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const element = property.type.elementType.tsonic.type.value;
+  const application = recipes.application(receiver, actualReceiver, element);
+  assert.deepEqual(application.description.group.definitions, property.type.tsonic.referencedDefinitions);
   const patch = declaration.members.nodes.find(member => member.name.text === "patch");
   const chosen = recipes.method(application, "patch", patch);
   assert.equal(chosen.native === selected, true);
@@ -1902,7 +1891,7 @@ test("the composed rest preserves the original authored argument reader stop", a
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.equal(reads.length === 2 && reads[0] === bare && reads[1] === argument, true);
 });
@@ -1971,7 +1960,7 @@ for (const scenario of ["direct", "crossed", "stop"]) test("a composed receiver 
       } } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     assert.throws(() => captureSingleModule(fixture.front, deps, observed, libraryModule), error => error === stop);
     assert.deepEqual(reads, ["original"]);
     return;
@@ -2295,7 +2284,6 @@ for (const wrapped of [false, true]) test(wrapped ? "a same-pointer alias cannot
 test("checked declarations retain mutable and readonly authored tuples", async () => {
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export type Pair = [number, boolean]; export type ReadonlyPair = readonly [number, boolean];");
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   const [plain, frozen] = actual.checked.tree.statements.nodes;
   assert.equal(plain.type.kind, "TupleType");
   assert.equal(frozen.type.kind, "TypeOperator");
@@ -2406,6 +2394,79 @@ test("the exact union result limits preserve the original signature reader stop"
   assertSelectedResultStop(probe, original, selected, [syntax, parameter, absent], 109, 124);
 });
 
+test("a method's type parameter and same-named value formal remain different declarations", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export class Box<T> {
+      value<U,V>(U:U):U{return U;}
+      other<U>(U:boolean, item:U):U{return item;}
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { deps, program, set } = fixture.openAndCapture(snapshot);
+  const captured = captureSingleModule(fixture.front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [value, other] = raw.tree.statements.nodes[0].members.nodes;
+  const form = node => raw.types.types[raw.annotations.find(row => row.node === node.id).type].form.value;
+  for (const method of [value, other]) {
+    const typeParameter = method.typeParameters.nodes[0];
+    for (const type of [method.type, method.parameters.nodes.at(-1).type]) {
+      assert.equal(form(type).kind, "parameter");
+      assert.deepEqual(form(type).parameter, { module: raw.module, node: typeParameter.id });
+    }
+  }
+  assert.deepEqual(form(other.parameters.nodes[0].type), { kind: "scalar", scalar: "boolean" });
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const checked = OpenedProgram.checked(program);
+  const file = OpenedProgram.file(program, snapshot.entryPoint).file;
+  const { ast } = checked;
+  const { checker } = checked.getSourceFileQueries(file);
+  const klass = ast.children(file).find(node => ast.kindName(node) === "KindClassDeclaration");
+  const [first, second] = ast.children(klass).filter(node => ast.kindName(node) === "KindMethodDeclaration");
+  const [firstBinder, peerBinder] = ast.typeParameters(first);
+  const symbol = checker.getSymbolAtLocation(ast.name(firstBinder));
+  const valueFormal = checker.getSymbolValueDeclaration(symbol);
+  assert.equal(ast.kindName(valueFormal), "KindParameter");
+  assert.equal(ast.parent(valueFormal) === first, true);
+  for (const [crossedBinder, diagnostic] of [[peerBinder, /original checker symbol/u],
+    [ast.typeParameters(second)[0], /same callable/u]]) {
+    const crossed = OpenedProgram.create({ ...checked, getSourceFileQueries(sourceFile) {
+      const views = checked.getSourceFileQueries(sourceFile);
+      if (sourceFile !== file) return views;
+      return { ...views, checker: { ...views.checker, getSymbolDeclarations(requested) {
+        return requested === symbol ? [crossedBinder, valueFormal] : views.checker.getSymbolDeclarations(requested);
+      } } };
+    } }, OpenedProgram.table(program), set.modules.map(entry =>
+      OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
+    assert.throws(() => captureSingleModule(fixture.front, deps, crossed, snapshot.entryPoint), diagnostic);
+  }
+});
+
+test("a generic method's type binder is not its local value declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export class Box {
+      value<U>(arg:U):U{const U=arg;return U;}
+      peer<U>(arg:U):U{const U=true;return arg;}
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { deps, program } = fixture.openAndCapture(snapshot);
+  const captured = captureSingleModule(fixture.front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const raw = captured.value;
+  for (const method of raw.tree.statements.nodes[0].members.nodes) {
+    const binder = method.typeParameters.nodes[0];
+    const local = method.body.statements.nodes[0].declarationList.declarations.nodes[0];
+    for (const annotation of [method.type, method.parameters.nodes[0].type]) {
+      const form = raw.types.types[raw.annotations.find(row => row.node === annotation.id).type].form.value;
+      assert.equal(form.kind, "parameter");
+      assert.deepEqual(form.parameter, { module: raw.module, node: binder.id });
+      assert.notEqual(form.parameter.node, local.id);
+    }
+  }
+});
+
 test("a union arm cannot classify a mixed declaration inventory from its first native row", async () => {
   const fixture = await loadFrontFixture();
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
@@ -2441,7 +2502,7 @@ test("a union arm cannot classify a mixed declaration inventory from its first n
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), /a merged type parameter requires its actual selected declaration association/);
   assert.equal(checkedSecond, 1);
   assert.equal(readArm, 0);

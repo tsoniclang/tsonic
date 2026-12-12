@@ -1,16 +1,16 @@
-import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, TextParseResult, UnitRef, Violation } from "../diag/contract.js";
+import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
-import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
-import type { TypeTerm } from "../ir-types/contract.js";
+import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
+import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeSumCarrier, NativeSumCategory, NativeArgumentPassing, NativePrimitive, NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
 
 export type IsModuleBindingKind = (kind: string, hasName: boolean) => boolean;
 export type IsTypeOnlyExportStar = (node: HirNode | null | undefined) => boolean;
-export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef) => HirBindingResolution;
-export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef,
+export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef, meaning: HirBindingMeaning) => HirBindingResolution;
+export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef, meaning: HirBindingMeaning,
   admit: (work: number, records: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: HirBindingResolution }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
@@ -1376,6 +1376,8 @@ export interface MethodDeclaration<P extends Phase> extends NodeHeader {
   readonly tsonic: P["MethodDeclaration"];
 }
 
+export type CheckedOptionalPropertyStorageOf = (node: PropertySignatureDeclaration<CheckedPhase>, unit: UnitRequest) => Result<TyId>;
+
 export interface PropertySignatureDeclaration<P extends Phase> extends NodeHeader {
   readonly kind: "PropertySignature";
   readonly modifiers: ModifierList<P> | null;
@@ -1658,6 +1660,8 @@ export interface PropertyAssignment<P extends Phase> extends NodeHeader {
   readonly initializer: Expression<P>;
   readonly tsonic: P["PropertyAssignment"];
 }
+
+export type ObjectDataProperty<P extends Phase> = PropertyAssignment<P> | ShorthandPropertyAssignment<P>;
 
 export interface ShorthandPropertyAssignment<P extends Phase> extends NodeHeader {
   readonly kind: "ShorthandPropertyAssignment";
@@ -4037,6 +4041,38 @@ export interface HirConstructSelection {
   readonly originalOwner: ItemNodeRef;
 }
 
+export interface NativeConstructorArgumentInput {
+  readonly at: NodeRef;
+  readonly syntax: NewExpression<CheckedPhase>;
+  readonly candidate: HirCandidate;
+  readonly original: Signature;
+  readonly applied: Signature;
+  readonly terms: readonly TypeTerm[];
+  readonly operandType: (position: number, node: NodeRef) => TyId | null;
+}
+
+export type NativeConstructorArgumentsOf = <Stop extends object>(input: NativeConstructorArgumentInput,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "checked" }
+  | { readonly kind: "refined"; readonly arguments: readonly TyId[] }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type CallBindingRead<Value, Stop extends object> = { readonly kind: "complete"; readonly value: Value }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface NativeCallArgumentInput<Stop extends object> {
+  readonly at: NodeRef;
+  readonly call: HirApplication;
+  readonly candidate: HirCandidate;
+  readonly original: Signature;
+  readonly table: TypeTable;
+  readonly checkedLexicalOf: () => CallBindingRead<Signature | null, Stop>;
+  readonly operandTypeOf: (position: number, node: NodeRef) => TyId | null;
+}
+
+export type NativeCallArgumentsOf = <Stop extends object>(input: NativeCallArgumentInput<Stop>,
+  admit: (work: number, records: number) => Stop | null) => CallBindingRead<readonly TypeBinding[] | null, Stop>;
+
 interface HirApplicationFields {
   readonly receiver: NodeId | null;
   readonly arguments: readonly HirArgument[];
@@ -4048,21 +4084,75 @@ interface HirApplicationFields {
 export type HirApplication = HirApplicationFields &
   ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
     | { readonly kind: "base-initialization"; readonly selection: HirConstructSelection | null }
-    | { readonly kind: "call" | "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
+    | { readonly kind: "call"; readonly authoredOffers: HirAuthoredOffers | null; readonly valueOperand: NodeId | null;
+        readonly stringSearch: ItemNodeRef | null }
+    | { readonly kind: "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {
   readonly id: CandidateListId;
   readonly candidates: readonly HirCandidate[];
 }
 
+export type HirAwaitRoute =
+  | { readonly kind: "immediate" }
+  | { readonly kind: "native-promise"; readonly handle: TyId; readonly depth: number }
+  | { readonly kind: "thenable"; readonly member: ItemNodeRef; readonly method: SigId; readonly callback: SigId };
+
+export type CheckedPromiseCompletionOf = <Stop extends object>(
+  route: Extract<HirAwaitRoute, { readonly kind: "native-promise" }>, operand: TyId,
+  types: TypeTable, admit: (work: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: TyId | null } | { readonly kind: "resource-stop"; readonly stop: Stop };
+
 export type HirProtocolFact =
-  | { readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
+  | { readonly kind: "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
       readonly iterator: TyId; readonly element: TyId; readonly completion: TyId; readonly sent: TyId;
       readonly next: SigId; readonly finish: SigId | null; readonly fail: SigId | null }
-  | { readonly kind: "await"; readonly subject: NodeId; readonly completion: TyId }
+  | { readonly kind: "await"; readonly subject: NodeId; readonly completion: TyId; readonly route: HirAwaitRoute }
   | { readonly kind: "yield" | "delegate"; readonly subject: NodeId | null; readonly yielded: TyId;
       readonly sent: TyId; readonly completion: TyId }
   | { readonly kind: "dispose"; readonly subject: NodeId; readonly asynchronous: boolean; readonly signature: SigId };
+
+export interface HirIteratorCall {
+  readonly member: ItemNodeRef;
+  readonly declaration: ItemNodeRef;
+  readonly signature: SigId;
+  readonly declaringApplication: TyId | null;
+}
+
+export interface HirIteratorRead {
+  readonly declaration: ItemNodeRef;
+  readonly type: TyId;
+}
+
+export interface HirIteratorResultArm {
+  readonly type: TyId;
+  readonly done: { readonly kind: "absent" } | { readonly kind: "read"; readonly member: HirIteratorRead; readonly optional: boolean };
+  readonly mayComplete: boolean;
+  readonly value: HirIteratorRead | null;
+}
+
+export type HirIteratorClose =
+  | { readonly kind: "none" }
+  | { readonly kind: "required" | "optional"; readonly call: HirIteratorCall };
+
+export type HirIteratorExecution =
+  | { readonly kind: "type-only" }
+  | { readonly kind: "unavailable"; readonly role: "acquire" | "next" | "result" | "close" }
+  | { readonly kind: "selected"; readonly acquire: HirIteratorCall; readonly next: HirIteratorCall;
+      readonly resultArms: readonly [HirIteratorResultArm, ...HirIteratorResultArm[]]; readonly close: HirIteratorClose };
+
+export type HirIterationAtom =
+  | { readonly kind: "synchronous-iterator-protocol"; readonly source: TyId; readonly execution: HirIteratorExecution }
+  | { readonly kind: "array-like-index"; readonly source: TyId; readonly indexedElement: TyId }
+  | { readonly kind: "string-code-points" | "string-code-unit-index" | "untyped-dynamic-iteration"; readonly source: TyId };
+
+export interface HirIteration {
+  readonly subject: NodeId;
+  readonly iterable: TyId;
+  readonly element: TyId;
+  readonly mechanism: HirIterationAtom | { readonly kind: "union"; readonly alternatives: readonly HirIterationAtom[] }
+    | { readonly kind: "property-key-enumeration" };
+}
 
 export interface HirStoragePlace {
   readonly base:
@@ -4070,7 +4160,7 @@ export interface HirStoragePlace {
     | { readonly kind: "place"; readonly node: NodeId }
     | { readonly kind: "receiver"; readonly node: NodeId };
   readonly step:
-    | { readonly kind: "member"; readonly key: MemberKey; readonly origins: readonly MemberOrigin[] }
+    | { readonly kind: "member"; readonly key: MemberKey; readonly origins: readonly MemberOrigin[]; readonly initialization?: true }
     | { readonly kind: "index"; readonly expression: NodeId }
     | { readonly kind: "deref" }
     | null;
@@ -4078,25 +4168,57 @@ export interface HirStoragePlace {
   readonly write: CapturedFact<TyId | null>;
 }
 
-export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
-export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
+export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace | null>, resolution: HirResolution) => TyId | null;
+export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace | null>, resolution: HirResolution) => TyId | null;
+export type CheckedMemberKeyOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) => MemberKey | null;
 export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) =>
   { readonly read: TyId | null; readonly write: TyId } | null;
+export type SameCheckedMemberTarget = (receiver: NodeId, target: HirStoragePlace, access: HirStoragePlace,
+  admit: (work: number) => boolean) => boolean;
 export type CheckedVariableStorageOf = (declaration: VariableDeclaration<CheckedPhase>) => TyId | null;
 
-export interface CheckedSourceRead extends HirBindingViews {
+export interface CheckedSourceOccurrenceRead {
   readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
-  readonly itemOf: (definition: DefId) => HirNode | null;
   readonly admit: (work: number, records: number) => boolean;
 }
 
-export interface CheckedSourceStorageRead extends CheckedSourceRead {
-  readonly bodyOf: (body: BodyId) => HirBody | null;
-}
-
-export interface CheckedSourceTypeRead extends CheckedSourceRead {
+export interface CheckedGuardRead extends CheckedSourceOccurrenceRead {
   readonly typeOf: (type: TyId) => TypeTerm | undefined;
 }
+
+export interface CheckedGuardEdge {
+  readonly predicate: NodeId;
+  readonly assumed: boolean;
+}
+
+export type VisitCheckedChoice = (term: Extract<TypeTerm, { readonly kind: "union" }>, bases: readonly CheckedNumericBase[],
+  typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,
+  visit: (member: TyId, arm: TypeTerm, category: Exclude<NativeSumCategory, "numeric"> | "number") =>
+    "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
+
+export type CheckedGuardedReadOf = (body: HirBody, node: Identifier<CheckedPhase>, storage: TyId,
+  read: CheckedSourceTypeRead) => { readonly predicate: NodeRef; readonly result: TyId } | null;
+
+export interface CheckedSourceRead extends HirBindingViews, CheckedSourceOccurrenceRead {
+  readonly itemOf: (definition: DefId) => HirNode | null;
+}
+
+export type CheckedUnsafeScopeOf = (body: HirBody, operation: CallExpression<CheckedPhase>,
+  nodeOf: (reference: SourceNodeRef) => HirNode | null, admit: (work: number, records: number) => boolean) => NodeRef | null;
+
+export interface CheckedNativeArgumentRead extends CheckedSourceOccurrenceRead {
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+  readonly returnedLocationOf?: (body: BodyId, producer: NodeId) => NativeResultLocation | null;
+}
+
+export interface CheckedNativeArgumentStorageRead extends CheckedNativeArgumentRead {
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly parentOf: (node: HirNode) => HirNode | null;
+}
+
+export interface CheckedSourceStorageRead extends CheckedSourceRead, CheckedNativeArgumentRead {}
+
+export interface CheckedSourceTypeRead extends CheckedSourceRead, CheckedGuardRead {}
 
 export interface CheckedSourceObjectRead extends CheckedSourceStorageRead, CheckedSourceTypeRead {}
 
@@ -4109,18 +4231,94 @@ export interface CheckedClassStaticField {
 }
 
 export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
-export interface CheckedClassCallQualifier {
+
+export type CheckedClassBaseSourceOf = <Value, Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  read: {
+    readonly admit: () => Stop | null;
+    readonly check: (operand: ExpressionWithTypeArguments<CheckedPhase>) => Stop | null;
+    readonly invalid: (role: "clause" | "base" | "operand") => Value;
+    readonly root: () => Value;
+    readonly base: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Value;
+  },
+) => Value | Stop;
+
+export type CheckedInterfaceHeritageSourcesOf = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | InterfaceDeclaration<CheckedPhase>,
+  read: {
+    readonly admit: () => Stop | null;
+    readonly invalid: (role: "clause" | "interfaces" | "operand") => Stop;
+    readonly visit: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Stop | null;
+  },
+) => Stop | null;
+export interface CheckedClassQualifier {
   readonly node: NodeId;
   readonly sequenceTerminal: NodeId | null;
 }
+export interface CheckedStaticFamilyQualifier {
+  readonly terminal: NodeId;
+  readonly valueDeclaration: DefId;
+  readonly variant: DefId;
+  readonly typeArgumentCount: number;
+}
+export interface CheckedClassQualifierRead extends HirBindingViews {
+  readonly admit: (work: number, records: number) => boolean;
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
+}
+export type CheckedClassQualifierOf = (receiver: Expression<CheckedPhase>, node: NodeId, receiverType: TyId, definition: DefId,
+  family: CheckedStaticFamilyQualifier | null, read: CheckedClassQualifierRead) => CheckedClassQualifier | null;
 export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
-  read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
+  read: CheckedSourceTypeRead, expectedReceiver: TyId | null) => CheckedClassQualifier | null;
+export interface CheckedClassTest {
+  readonly operand: NodeId;
+  readonly qualifier: NodeId;
+  readonly target: ItemNodeRef;
+}
+export type CheckedClassTestOf = (occurrence: NodeRef, read: CheckedSourceTypeRead) => CheckedClassTest | null;
+export interface CheckedCatchClassView {
+  readonly occurrence: NodeRef;
+  readonly storage: TyId;
+  readonly result: TyId;
+  readonly predicate: NodeRef;
+  readonly target: ItemNodeRef;
+  readonly local: LocalRef;
+}
+export type CheckedCatchClassViewOf = (body: HirBody, node: HirNode, read: CheckedSourceTypeRead) => CheckedCatchClassView | null;
 export type ClassQualifierTerminalOf = <P extends Phase>(expression: Expression<P>, admit: () => boolean,
   sequence: (operand: BinaryExpression<P>) => void) => Identifier<P> | null;
 export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type OrdinaryObjectRepresentation = (core: HirCoreCapture) => boolean;
+export type CheckedReferenceClass = (owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  admit: (work: number, records: number) => boolean) => boolean;
+
+export type CheckedInterfacePropertyAccess = (owner: InterfaceDeclaration<CheckedPhase>, property: PropertySignatureDeclaration<CheckedPhase>,
+  admit: (work: number) => boolean) => "readonly" | "writable" | null;
+
+export type CheckedOrdinaryInstanceField = (
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, field: PropertyDeclaration<CheckedPhase>,
+  admit: (work: number) => boolean,
+) => boolean;
+export type CheckedParameterProperty = ParameterDeclaration<CheckedPhase> & { readonly name: Identifier<CheckedPhase> };
+export type ParameterPropertyPlacement = "entry" | "after-base";
+export interface CheckedParameterPropertyRead {
+  readonly admit: (work: number, records: number) => boolean;
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+}
+export type CheckedParameterPropertyPlacementOf = (
+  field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassDeclaration<CheckedPhase>, definition: DefId,
+  read: CheckedParameterPropertyRead,
+) => "entry" | ExpressionWithTypeArguments<CheckedPhase> | null;
+export type VisitCheckedClassKeys = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase>,
+  admit: (work: number) => Stop | null,
+  eligible: (node: HirNode) => boolean,
+  visit: (name: ComputedPropertyName<CheckedPhase>, root: Expression<CheckedPhase>) => Stop | null,
+) => Stop | null;
 export type VisitCheckedClassInitializers = <Stop extends object>(
   owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
   phase: "all-instance-fields" | "unless-derived",
@@ -4133,16 +4331,41 @@ export type CheckedClassMemberTemplateOf = (
 ) => boolean | null;
 
 export type CheckedClassReceiverOwnerOf = (
-  body: HirBody, itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
-) => ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | false | null;
+  body: HirBody, lexicalClass: DefId, itemOf: (definition: DefId) => HirNode | null, admit: (work: number, records?: number) => boolean,
+) => (({ readonly role: "member" | "bound-closure" } | { readonly role: "local-initializer"; readonly member: DefId })
+  & { readonly owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> }) | false | null;
 
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;
 
+export type CheckedInterfaceFormalOf = (body: HirBody, local: LocalRef, storage: TyId,
+  read: CheckedSourceObjectRead, admitsAppliedStorage: (original: TypeTerm) => boolean,
+) => boolean;
+
 export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirCallableEndpoint, result: TyId,
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;
+
+export interface CheckedNominalReferenceRead {
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly admit: (work: number, records: number) => boolean;
+}
+
+export type CheckedDeclaringClassOf = (container: ClassDeclaration<CheckedPhase>, owner: DefId,
+  read: CheckedNominalReferenceRead) => ClassDeclaration<CheckedPhase> | "outside" | null;
+
+export type CheckedNominalReferenceHoldingOf = (result: TyId, read: CheckedNominalReferenceRead) => "reference" | "reference-optional" | null;
+
+export type CheckedOptionalReferenceReturnOf = (body: HirBody, value: HirNode, annotation: ItemNodeRef,
+  from: TyId, to: TyId, read: CheckedSourceObjectRead) => SourceObjectFieldPresence | null;
+
+export type CheckedReferenceFlowOf = (body: HirBody, value: HirNode, role: "initialization" | "return",
+  annotation: ItemNodeRef, from: TyId, to: TyId, read: CheckedSourceObjectRead) => boolean;
+
+export type CheckedReferenceConstructionOf = (body: HirBody, literal: ObjectLiteralExpression<CheckedPhase>, to: TyId,
+  read: CheckedSourceObjectRead, signatureOf: (signature: SigId) => Signature) => boolean;
 
 export interface ReferenceArgumentRequest {
   readonly argument: NodeRef;
@@ -4157,16 +4380,20 @@ export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
 }
 
 export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
+export type CheckedArgumentPlacementOf = (node: HirNode) => CheckedArgumentPlacement | null;
+export type CheckedArgumentOperandOf = (node: CallExpression<CheckedPhase>, placement: CheckedArgumentPlacement, body: BodyId) => Expression<CheckedPhase> | null;
+export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentStorageRead) => "mutable" | "readonly" | NativeResultLocation | null;
 
-export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
+export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) => SourceObjectField | null;
 export interface CheckedSourceObjectFields {
   readonly field: CheckedSourceObjectFieldReader;
-  readonly presence: (operand: HirNode, access: "read" | "write") => SourceObjectFieldPresence | null;
+  readonly presence: (operand: HirNode) => SourceObjectFieldPresence | null;
   readonly ready: (node: NodeId) => SourceObjectField | null;
 }
 export type CheckedSourceObjectFieldsOf = (body: HirBody, read: CheckedSourceObjectRead) => CheckedSourceObjectFields;
 
 export type CheckedBindingKeyOf = (element: BindingElement<CheckedPhase>) => MemberKey | null;
+export type CheckedFieldKeyOf = (field: PropertyDeclaration<CheckedPhase>, admit: (work: number, records: number) => boolean) => MemberKey | null;
 
 export type CheckedSourceBindingFieldOf = (body: HirBody, element: BindingElement<CheckedPhase>, key: MemberKey, field: DefId,
   read: CheckedSourceObjectRead,
@@ -4321,6 +4548,12 @@ export type CheckedImmutableInitializerOf = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly value: CheckedImmutableInitializer | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
+export type CheckedIterationOwnerOf = <Stop extends object>(
+  declaration: VariableDeclaration<CheckedPhase>, local: LocalRef,
+  nodeOf: (node: SourceNodeRef) => HirNode | null, admit: () => Stop | null,
+) => { readonly kind: "complete"; readonly value: ForInOrOfStatement<CheckedPhase> | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
 export type HirUnaryOperator = "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete";
 export type HirBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" | "&" | "|" | "^"
   | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
@@ -4344,7 +4577,7 @@ export interface HirFieldMarkerCapture {
 }
 
 export interface HirMarkerApplication {
-  readonly role: "struct" | "field";
+  readonly role: "struct" | "field" | "default-value";
   readonly occurrence: NodeRef;
   readonly declaration: DefId;
 }
@@ -4377,7 +4610,8 @@ export type HirAddressIntegerCapture =
 export type HirPointerOperationCapture =
   | { readonly family: "typed-location"; readonly operation: "address-of" | "allocate" | "load" | "store"
       | "equal-pointer" | "hash-pointer" | "bind-pointer" | "project-pointer";
-      readonly exportName: string; readonly arguments: readonly SourceNodeRef[]; readonly typeArguments: readonly SourceNodeRef[];
+      readonly exportName: string; readonly declaration: DefId;
+      readonly arguments: readonly SourceNodeRef[]; readonly typeArguments: readonly SourceNodeRef[];
       readonly selection: "applicable" | "conditional-candidates" | "untyped" | "unvisited";
       readonly pointee: "available" | "unvisited" | "not-applicable" | "missing" }
   | { readonly family: "typed-location"; readonly operation: "view"; readonly pointer: SourceNodeRef;
@@ -4431,9 +4665,15 @@ export type HirSafetyCapture = {
       readonly contract: "requires-unsafe" | "safe" }
 );
 
+export interface CheckedArgumentPlacement {
+  readonly role: "argument";
+  readonly mode: NativeArgumentPassing;
+  readonly storageExpression: { readonly kind: "body"; readonly value: NodeRef };
+}
+
 export type HirArgumentPassingCapture =
   | { readonly role: "declaration"; readonly mode: PassingMode }
-  | { readonly role: "argument"; readonly mode: PassingMode; readonly storageExpression: SourceNodeRef };
+  | CheckedArgumentPlacement;
 
 export interface HirFieldBindingCapture {
   readonly occurrence: NodeRef;
@@ -4476,6 +4716,11 @@ export interface HirCoreCarrier {
   readonly core: HirCoreCapture;
 }
 
+export interface CheckedNumericBase {
+  readonly primitive: NativePrimitive;
+  readonly base: "number" | "bigint";
+}
+
 export interface CheckedValue {
   readonly views: HirCheckerViews;
   readonly place: CapturedFact<HirStoragePlace | null>;
@@ -4497,7 +4742,8 @@ export type CheckedLiteral = HirCoreCarrier & (
 );
 
 export type CheckedName = HirCoreCarrier & (
-  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution }
+  | { readonly role: "tuple-label" }
+  | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution; readonly guards?: readonly CheckedGuardEdge[] }
   | { readonly role: "assignment-target"; readonly resolution: HirResolution;
       readonly views: HirCheckerViews; readonly place: CapturedFact<HirStoragePlace>;
       readonly access: "write" | "read-write" }
@@ -4513,7 +4759,7 @@ export type CheckedName = HirCoreCarrier & (
       readonly key: CapturedFact<MemberKey> }
 );
 
-export type CheckedBinary = HirCoreCarrier & (
+export type CheckedBinary = HirCoreCarrier & { readonly operatorDiagnostics?: readonly CheckerDiagnosticRef[] } & (
   | { readonly role: "arithmetic" | "comparison" | "short-circuit" | "sequence"; readonly value: CheckedValue }
   | { readonly role: "assignment"; readonly value: CheckedValue; readonly target: CapturedFact<HirStoragePlace> }
 );
@@ -4544,24 +4790,43 @@ export interface CheckedApplication extends CheckedValue, HirCoreCarrier {
   readonly application: CapturedFact<HirApplication>;
 }
 
-export type CheckedMember = HirCoreCarrier & (
-  | { readonly role: "value"; readonly value: CheckedValue;
-      readonly origins: CapturedFact<readonly MemberOrigin[]>;
-      readonly accessor: CapturedFact<HirApplication | null> }
+export interface CheckedMemberValue extends HirCoreCarrier {
+  readonly role: "value";
+  readonly value: CheckedValue;
+  readonly origins: CapturedFact<readonly MemberOrigin[]>;
+  readonly accessor: CapturedFact<HirApplication | null>;
+  readonly staticFamilyQualifier: CheckedStaticFamilyQualifier | null;
+}
+
+export interface CheckedMemberTarget extends HirCoreCarrier {
+  readonly role: "assignment-target";
+  readonly views: HirCheckerViews;
+  readonly place: CapturedFact<HirStoragePlace>;
+  readonly access: "write" | "read-write";
+  readonly origins: CapturedFact<readonly MemberOrigin[]>;
+  readonly accessor: CapturedFact<HirApplication | null>;
+  readonly staticFamilyQualifier: CheckedStaticFamilyQualifier | null;
+}
+
+export type NumberConstant = "NaN" | "NEGATIVE_INFINITY" | "POSITIVE_INFINITY" | "MAX_VALUE" | "MIN_VALUE";
+
+export type CheckedMember = CheckedMemberValue | CheckedMemberTarget | (HirCoreCarrier & (
+  | { readonly role: "number-constant"; readonly constant: NumberConstant; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "enum-member"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "array-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
-  | { readonly role: "assignment-target"; readonly views: HirCheckerViews;
-      readonly place: CapturedFact<HirStoragePlace>; readonly access: "write" | "read-write";
-      readonly origins: CapturedFact<readonly MemberOrigin[]>;
-      readonly accessor: CapturedFact<HirApplication | null> }
-);
+  | { readonly role: "string-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
+));
+
+export type CheckedNamedElement = (CheckedMemberValue | CheckedMemberTarget) & { readonly key: MemberKey };
+export type CheckedElement = CheckedMemberValue | CheckedMemberTarget | CheckedNamedElement;
 
 export interface CheckedProtocol extends CheckedValue, HirCoreCarrier {
   readonly protocol: CapturedFact<HirProtocolFact>;
 }
 
-export interface CheckedClosure extends CheckedValue, HirCoreCarrier {
+export interface CheckedClosure extends CheckedValue, CheckedCallable {
   readonly body: BodyId;
+  readonly capturesReceiver: boolean;
   readonly captures: readonly LocalRef[];
 }
 
@@ -4584,7 +4849,9 @@ export interface CheckedDeclaration extends CheckedDeclarationFacts {
   readonly definition: DefId;
 }
 
-export interface CheckedCallableType extends CheckedType, CheckedDeclaration {}
+export interface CheckedCallableType extends CheckedType, CheckedDeclaration {
+  readonly signatures: readonly HirCallableEndpoint[];
+}
 
 export interface CheckedFieldSelector extends CheckedDeclaration {
   readonly role: "layout-selector";
@@ -4629,8 +4896,8 @@ export interface CheckedPatternVariable extends HirCoreCarrier {
 
 export interface InferredStorageBound {
   readonly type: TyId;
-  readonly alias: DefId;
-  readonly sources: readonly LocalId[] | null;
+  readonly owner: DefId;
+  readonly sources: readonly NodeId[] | null;
 }
 
 export interface InferredStorageCandidate {
@@ -4646,7 +4913,7 @@ export type CollectInferredStorageSources = (
   bodies: readonly HirBody[],
   signatureOf: (signature: SigId) => Signature | null,
   admit: (work: number) => boolean,
-) => readonly (readonly LocalId[] | null)[] | null;
+) => readonly (readonly NodeId[] | null)[] | null;
 
 export interface EnumValueSource {
   readonly definition: DefId;
@@ -4692,6 +4959,14 @@ export interface CheckedProperty extends HirCoreCarrier {
   readonly origins: CapturedFact<readonly MemberOrigin[]>;
 }
 
+export interface CheckedObjectProperty extends CheckedProperty {
+  readonly objectMember?: CapturedFact<readonly MemberOrigin[]>;
+}
+
+export interface CheckedComputedProperty extends CheckedProperty {
+  readonly directGlobalSymbol: boolean;
+}
+
 export interface CheckedBinding extends HirCoreCarrier {
   readonly declaration: DeclarationTarget | null;
   readonly declaredType: CapturedFact<TyId | null>;
@@ -4702,7 +4977,7 @@ export interface CheckedBindingList extends HirCoreCarrier {
 }
 
 export interface CheckedIteration extends HirCoreCarrier {
-  readonly protocol: CapturedFact<HirProtocolFact | null>;
+  readonly iteration: CapturedFact<HirIteration>;
 }
 
 export interface CheckedModule extends CheckedDeclaration {
@@ -4720,7 +4995,7 @@ export interface CheckedPhase extends Phase {
   readonly Identifier: CheckedName;
   readonly PrivateIdentifier: CheckedName;
   readonly QualifiedName: CheckedName;
-  readonly ComputedPropertyName: CheckedProperty;
+  readonly ComputedPropertyName: CheckedComputedProperty;
   readonly Decorator: null;
   readonly EmptyStatement: null;
   readonly IfStatement: null;
@@ -4730,7 +5005,7 @@ export interface CheckedPhase extends Phase {
   readonly ForInOrOfStatement: CheckedIteration;
   readonly BreakStatement: null;
   readonly ContinueStatement: null;
-  readonly ReturnStatement: null;
+  readonly ReturnStatement: readonly CheckerDiagnosticRef[] | null;
   readonly WithStatement: null;
   readonly SwitchStatement: null;
   readonly CaseBlock: null;
@@ -4776,7 +5051,7 @@ export interface CheckedPhase extends Phase {
   readonly SetAccessorDeclaration: CheckedCallable;
   readonly IndexSignatureDeclaration: CheckedCallable;
   readonly MethodSignatureDeclaration: CheckedCallable;
-  readonly MethodDeclaration: CheckedCallable;
+  readonly MethodDeclaration: CheckedCallable & { readonly objectMember?: CapturedFact<readonly MemberOrigin[]> };
   readonly PropertySignatureDeclaration: CheckedVariable;
   readonly PropertyDeclaration: CheckedVariable;
   readonly SemicolonClassElement: null;
@@ -4798,7 +5073,7 @@ export interface CheckedPhase extends Phase {
   readonly SatisfiesExpression: CheckedExpression;
   readonly ConditionalExpression: CheckedExpression;
   readonly PropertyAccessExpression: CheckedMember;
-  readonly ElementAccessExpression: CheckedMember;
+  readonly ElementAccessExpression: CheckedElement;
   readonly CallExpression: CheckedApplication;
   readonly NewExpression: CheckedApplication;
   readonly MetaProperty: CheckedExpression;
@@ -4810,11 +5085,11 @@ export interface CheckedPhase extends Phase {
   readonly ParenthesizedExpression: CheckedExpression;
   readonly ArrayLiteralExpression: CheckedAggregate;
   readonly ObjectLiteralExpression: CheckedAggregate;
-  readonly SpreadAssignment: null;
-  readonly PropertyAssignment: CheckedProperty;
-  readonly ShorthandPropertyAssignment: CheckedProperty;
+  readonly SpreadAssignment: { readonly keys: readonly string[] };
+  readonly PropertyAssignment: CheckedObjectProperty;
+  readonly ShorthandPropertyAssignment: CheckedObjectProperty;
   readonly DeleteExpression: CheckedExpression;
-  readonly TypeOfExpression: CheckedExpression;
+  readonly TypeOfExpression: CheckedExpression & { readonly numericBases: readonly CheckedNumericBase[] };
   readonly VoidExpression: CheckedExpression;
   readonly AwaitExpression: CheckedProtocol;
   readonly TypeAssertion: CheckedExpression;
@@ -4917,7 +5192,7 @@ export interface HirLocal {
   readonly id: LocalId;
   readonly declaration: SourceNodeRef;
   readonly name: string;
-  readonly role: "parameter" | "binding" | "capture" | "catch";
+  readonly role: "parameter" | "binding" | "capture" | "catch" | "iteration";
   readonly checkerSlot: CapturedFact<TyId>;
   readonly capturedFrom: LocalRef | null;
   readonly mutable: boolean;
@@ -4937,21 +5212,44 @@ export interface HirLexicalScope {
   readonly attributes: readonly HirAttribute[];
 }
 
+export interface HirExecutionChannel {
+  readonly type: TyId;
+  readonly component: TypeComponent;
+}
+
+export type CheckedExecutionChannelsOf = <Stop extends object>(
+  suspension: HirSuspension, original: SigId, applied: Signature, types: TypeTable, admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: { readonly signature: SigId; readonly completion: TyId;
+       readonly yielded: TyId | null; readonly sent: TyId | null } }
+  | { readonly kind: "resource-stop"; readonly stop: Stop } | { readonly kind: "wrong-channel" }
+  | Extract<CapturedFact<HirExecutionChannel>, { readonly kind: "unavailable" }>;
+
+export type HirSuspension =
+  | { readonly kind: "async"; readonly completion: CapturedFact<HirExecutionChannel> }
+  | { readonly kind: "generator" | "async-generator"; readonly yielded: CapturedFact<HirExecutionChannel>;
+      readonly sent: CapturedFact<HirExecutionChannel>; readonly completion: CapturedFact<HirExecutionChannel> };
+
+export type HirExecutionSuspension = HirSuspension | { readonly kind: "placed-async" };
+
 export interface HirBody {
   readonly body: BodyId;
+  readonly initializerDiagnostics?: readonly CheckerDiagnosticRef[];
   readonly owner: DefId;
   readonly params: readonly HirParam[];
   readonly locals: readonly HirLocal[];
   readonly root: BodyRoot<CheckedPhase>;
   readonly captures: readonly LocalRef[];
   readonly scopes: readonly HirLexicalScope[];
-  readonly asynchronous: boolean;
-  readonly generator: boolean;
+  readonly reachesEnd: boolean | null;
+  readonly suspension: HirExecutionSuspension | null;
   readonly candidateLists: readonly HirCandidateList[];
   readonly nestedBodies: readonly BodyId[];
 }
 
 export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
+export type CheckedObjectLiteralOfMethod = <Value>(body: HirBody,
+  accept: (literal: ObjectLiteralExpression<CheckedPhase>, method: MethodDeclaration<CheckedPhase>, owner: BodyId) => Value) => Value | null;
+export type CheckedLocalFreeClosureTemplateOf = (owner: HirNode, body: HirBody, scope: BindingScope) => boolean;
 export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
   number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";
 
@@ -4965,18 +5263,6 @@ export type CheckedParameterHeadersOf = (callable: HirNode, body: HirBody,
 
 export type DeclarationKind = "VariableDeclaration" | "Parameter" | "BindingElement" | "MissingDeclaration" | "FunctionDeclaration" | "ClassDeclaration" | "ClassExpression" | "InterfaceDeclaration" | "TypeAliasDeclaration" | "JSTypeAliasDeclaration" | "EnumMember" | "EnumDeclaration" | "ImportDeclaration" | "JSImportDeclaration" | "NamespaceImport" | "ExportAssignment" | "NamespaceExportDeclaration" | "NamespaceExport" | "ExportSpecifier" | "CallSignature" | "ConstructSignature" | "Constructor" | "GetAccessor" | "SetAccessor" | "IndexSignature" | "MethodSignature" | "MethodDeclaration" | "PropertySignature" | "PropertyDeclaration" | "SemicolonClassElement" | "ClassStaticBlockDeclaration" | "NoSubstitutionTemplateLiteral" | "BinaryExpression" | "ArrowFunction" | "FunctionExpression" | "CallExpression" | "ObjectLiteralExpression" | "SpreadAssignment" | "PropertyAssignment" | "ShorthandPropertyAssignment" | "MappedType" | "TypeLiteral" | "NamedTupleMember" | "FunctionType" | "ConstructorType" | "JsxAttributes" | "JsxAttribute" | "JSDocSignature" | "SourceFile" | "ModuleDeclaration" | "ImportEqualsDeclaration" | "ExportDeclaration" | "ImportClause" | "ImportSpecifier" | "TypeParameter" | "JSDocTypeLiteral";
 
-export type ProofObligation =
-  | { readonly kind: "write-fit"; readonly ordinal: number; readonly occurrence: NodeRef; readonly value: NodeRef;
-      readonly destination: SourceNodeRef; readonly destinationType: TyId }
-  | { readonly kind: "operator"; readonly ordinal: number; readonly occurrence: NodeRef; readonly operator: HirUnaryOperator | HirBinaryOperator;
-      readonly operands: readonly NodeRef[] }
-  | { readonly kind: "index"; readonly ordinal: number; readonly occurrence: NodeRef; readonly receiver: NodeRef; readonly key: NodeRef };
-
-export interface HirDiagnosticRoot {
-  readonly diagnostic: number;
-  readonly owner: SourceNodeRef;
-  readonly obligations: readonly ProofObligation[];
-}
 
 export type ModuleEvaluation = "eager" | "erased" | "deferred";
 
@@ -5009,61 +5295,12 @@ export interface HirModule {
   readonly moduleLinks: readonly HirModuleLink[];
   readonly callableFamilies: readonly HirCallableFamily[];
   readonly checkerDiagnostics: readonly Diagnostic[];
-  readonly obligations: readonly HirDiagnosticRoot[];
 }
 
-export type HirRule = "core-capture-reference" | "core-capture-kind" | "literal-type-child" | "inferred-type-bound" | "node-in-body-range" | "module-owner" | "definition-unique" | "definition-parent" | "definition-reference" | "ordinal-domain"
-  | "body-owner" | "body-unique" | "identity-path-exact" | "node-dense-preorder" | "node-reference" | "lexical-parent"
-  | "origin-range" | "local-dense" | "local-reference" | "capture-owner" | "parameter-order"
-  | "scope-parent" | "literal-exact" | "type-reference" | "signature-reference" | "candidate-original-order"
-  | "candidate-endpoints" | "binding-vector-complete" | "contribution-parameter" | "protocol-kind"
-  | "diagnostic-reference" | "diagnostic-root-owner" | "obligation-complete" | "obligation-order" | "stable-order"
-  | "cross-owner-qualified" | "candidate-list-dense" | "candidate-list-reference" | "export-type-only-star" | "module-link"
-  | "place-base-acyclic" | "place-access-base-in-receiver" | "intrinsic-value-use"
-  | "memory-capture-owner" | "memory-capture-reference" | "memory-layout-acyclic" | "observation-capture-owner" | "binding-capture-owner";
 
-export type HirSite =
-  | { readonly kind: "module"; readonly module: ModuleId }
-  | { readonly kind: "definition"; readonly definition: DefId }
-  | { readonly kind: "node"; readonly node: SourceNodeRef }
-  | { readonly kind: "body"; readonly body: BodyId };
-
-export type PrintHir = (module: HirModule) => string;
-export type ParseHir = (text: string) => TextParseResult<HirModule>;
 
 export type CheckedUnopenedDeclaration =
   | FunctionDeclaration<CheckedPhase> | InterfaceDeclaration<CheckedPhase> | TypeAliasDeclaration<CheckedPhase>;
-
-export interface CheckedWireRequest {
-  readonly role: "source-file" | "unopened-declaration" | "expression" | "layout-descriptor" | "layout-selector";
-  readonly ordinal: number;
-  readonly offset: number;
-}
-
-export interface CheckedWireImage {
-  readonly sourceFileOf: (ordinal: number) => SourceFile<CheckedPhase> | null;
-  readonly declarationOf: (ordinal: number) => CheckedUnopenedDeclaration | null;
-  readonly expressionOf: (ordinal: number) => Expression<CheckedPhase> | null;
-  readonly layoutDescriptorOf: (ordinal: number) => ObjectLiteralExpression<CheckedPhase> | null;
-  readonly layoutSelectorOf: (ordinal: number) => ArrowFunction<CheckedPhase> | null;
-}
-
-export interface ParsedCheckedDeclarations {
-  readonly end: number;
-  readonly finish: (requests: readonly CheckedWireRequest[]) => TextParseResult<ClosedCheckedDeclarations>;
-}
-
-export interface ClosedCheckedDeclarations {
-  readonly materialize: () => CheckedWireImage;
-}
-
-export interface PrintedCheckedDeclarations {
-  readonly text: string;
-  readonly wireOf: (node: HirNode) => number | undefined;
-}
-
-export type ParseCheckedDeclarations = (text: string, offset: number) => TextParseResult<ParsedCheckedDeclarations>;
-export type PrintCheckedDeclarations = (roots: readonly HirNode[]) => PrintedCheckedDeclarations;
 
 export interface HirDeclarationScopes {
   readonly module: HirModule;
@@ -5071,24 +5308,35 @@ export interface HirDeclarationScopes {
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
 }
 export type DeriveDeclarationScopes = (module: HirModule, nodes: readonly HirNode[]) => HirDeclarationScopes;
-export interface NativeArrayAnnotation {
-  readonly type: TyId;
-  readonly element: TyId | null;
-  readonly declarations: readonly DefId[];
+
+export type ReadCallableTypeSignature = <Stop extends object>(
+  declaration: ItemNodeRef,
+  kind: "call" | "construct",
+  type: CapturedFact<TyId>,
+  typeOf: (type: TyId) => TypeTerm | undefined,
+  signatureOf: (signature: SigId) => Signature | undefined,
+  admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly signature: Signature | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type CheckedValueCallOperandOf = (root: Expression<CheckedPhase>,
+  admit: (work: number) => boolean, storedName: (resolution: HirResolution) => boolean) => NodeId | null;
+
+export type CheckedNamespaceCallDesignatorOf = (call: CallExpression<CheckedPhase>) => PropertyAccessExpression<CheckedPhase> | null;
+
+export type IsCalleeWrapper = <P extends Phase>(node: SyntaxNode<P>) => node is
+  ParenthesizedExpression<P> | NonNullExpression<P> | AsExpression<P> | TypeAssertion<P> | SatisfiesExpression<P>;
+
+export interface SyntaxBindingPath<P extends Phase> {
+  readonly length: number;
+  readonly nodeAt: (position: number) => SyntaxNode<P> | undefined;
+  readonly definitionOf: (node: NodeId) => DefId;
 }
-export interface HirVerificationContext {
-  readonly moduleOf: (module: ModuleId) => HirModule | null;
-  readonly types: TypeTable;
-  readonly bodyPathOf: (body: BodyId) => BodyPath | null;
-  readonly definitionPathOf: (definition: DefId) => DefinitionPath | null;
-  readonly bindingScopeOf: (definition: DefId) => BindingScope | null;
-  readonly bindingScopeAt: (node: SourceNodeRef) => BindingScope | null;
-  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
-  readonly nodeOf: (node: SourceNodeRef) => HirNode | null;
-  readonly localExists: (local: LocalRef) => boolean;
-}
-export type VerifyHir = (module: HirModule, context: HirVerificationContext) => readonly Violation<HirRule, HirSite>[];
+
+export type ReadSyntaxBindingScope = <P extends Phase, Stop extends object>(path: SyntaxBindingPath<P>,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "complete"; readonly value: BindingScope }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type OrdinarySyntaxPhase<P extends Phase> = Phase & {
   readonly DefaultInitializer: Expression<P> | null;
   readonly CallArguments: NodeList<Expression<P>>;
@@ -5099,11 +5347,23 @@ export type WalkSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   stopBefore: readonly NodeId[],
 ) => readonly SyntaxNode<P>[];
 
+export type WalkCheckedModuleExecution = (
+  root: SourceFile<CheckedPhase>,
+  stopBefore: readonly NodeId[],
+  classKeys: (owner: ClassDeclaration<CheckedPhase>) => Iterable<Expression<CheckedPhase>> | null,
+) => readonly HirNode[];
+
 export type IndexSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   root: SourceFile<P>,
 ) => readonly SyntaxNode<P>[];
 
 export type UnparenthesizedExpression = <P extends Phase>(node: Expression<P>) => Expression<P>;
+export type CheckedResultLiteralOf = <Stop extends object>(expression: Expression<CheckedPhase>,
+  role: "coalescing-fallback" | "value-result" | "signed-token" | "assertion-value", admit: () => Stop | null) =>
+  { readonly kind: "complete"; readonly value: null; readonly site: null }
+  | { readonly kind: "complete"; readonly value: NumericLiteral<CheckedPhase> | BigIntLiteral<CheckedPhase>;
+      readonly site: NumericLiteral<CheckedPhase> | BigIntLiteral<CheckedPhase> | PrefixUnaryExpression<CheckedPhase> }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type CheckedContextualTupleAssertionOf = <Stop extends object>(
   node: AsExpression<CheckedPhase> | TypeAssertion<CheckedPhase>,
@@ -5651,18 +5911,6 @@ export type PrepareSyntaxStructure = <P extends Phase, Stop>(
   admitList: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null,
 ) => SyntaxCopyResult<SyntaxStructureReceipt<P> | null, Stop>;
 
-export interface SyntaxRootSlot<P extends Phase> {
-  readonly path: string;
-  readonly read: () => SyntaxNode<P>;
-}
-
-export interface SyntaxForest<P extends Phase> {
-  readonly nodes: () => Iterable<SyntaxNode<P>>;
-  readonly wireOf: (node: SyntaxNode<P>) => number | undefined;
-  readonly firstRootSize: number;
-  readonly copy: <Stop, Image>(start: () => SyntaxCopyResult<SyntaxPhaseCopy<P, Stop, Image>, Stop>,
-    beforeNode: (node: SyntaxNode<P>) => Stop | null, image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
-}
 
 
 export type SyntaxCopyResult<Value, Stop> =
@@ -5807,7 +6055,6 @@ export interface SyntaxImage<P extends Phase> {
   readonly statementOf: (node: Statement<P>) => Statement<P> | null;
   readonly typeNodeOf: (node: TypeNode<P>) => TypeNode<P> | null;
   readonly modifierOf: (node: ModifierLike<P>) => ModifierLike<P> | null;
-  readonly sourceFileOf: (node: SourceFile<P>) => SourceFile<P> | null;
   readonly bodyRootOf: (node: SyntaxNode<P>) => BodyRoot<P> | null;
   readonly parameterOf: (node: ParameterDeclaration<P>) => ParameterDeclaration<P> | null;
 }
@@ -5830,10 +6077,6 @@ export interface SyntaxMaterialization<P extends Phase, Image> {
   readonly structure: (node: RetainedSyntaxNode<P>) => SyntaxStructureReceipt<P>;
 }
 
-export type CopySyntaxForest = <Stop, Image>(
-  syntax: SyntaxForest<CheckedPhase>, phase: SyntaxPhaseCopy<CheckedPhase, Stop, Image>,
-  beforeNode: (node: HirNode) => Stop | null, image: Image,
-) => SyntaxCopyResult<SyntaxImage<CheckedPhase>, Stop>;
 
 export type FinishSyntaxCopy<P extends Phase, Stop, Image> = (image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
 
@@ -5841,53 +6084,3 @@ export type PrepareSyntaxCopy = <P extends Phase, Stop, Image>(
   phase: SyntaxPhaseCopy<P, Stop, Image>, beforeNode: (node: SyntaxNode<P>) => Stop | null,
   discover: (prepare: (node: SyntaxNode<P>, ordinal: number) => Stop | null) => SyntaxCopyResult<SyntaxMaterialization<P, Image>, Stop>,
 ) => SyntaxCopyResult<FinishSyntaxCopy<P, Stop, Image>, Stop>;
-
-export interface CheckedProjection<Stop> {
-  readonly admit: (work: number, createdRecords: number) => Stop | null;
-  readonly syntaxNode: (node: HirNode) => Stop | null;
-  readonly type: (type: TyId) => SyntaxCopyResult<TyId, Stop>;
-  readonly signature: (signature: SigId) => SyntaxCopyResult<SigId, Stop>;
-  readonly bindings: (bindings: BindingVector) => SyntaxCopyResult<BindingVector, Stop>;
-  readonly parameter: (parameter: TypeParameter) => SyntaxCopyResult<TypeParameter, Stop>;
-  readonly component: (component: TypeComponent) => SyntaxCopyResult<TypeComponent, Stop>;
-  readonly core: (capture: HirCoreCapture) => SyntaxCopyResult<HirCoreCapture, Stop>;
-}
-
-export interface CheckedModuleImage {
-  readonly module: HirModule;
-  readonly syntax: SyntaxImage<CheckedPhase>;
-}
-
-export interface CheckedContentImage<Stop> {
-  readonly syntax: SyntaxImage<CheckedPhase>;
-  readonly projectModule: (module: HirModule) => SyntaxCopyResult<CheckedModuleImage, Stop>;
-}
-
-export type CopyCheckedContent = <Stop>(
-  forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
-) => SyntaxCopyResult<CheckedContentImage<Stop>, Stop>;
-
-export type ProjectCheckedContent = <Stop, SupplyStop>(
-  candidate: Iterable<SyntaxRootSlot<CheckedPhase>> | null,
-  walk: SyntaxWalkAdmission<CheckedPhase, Stop>, project: CheckedProjection<Stop>,
-  independent: (candidate: SyntaxImage<CheckedPhase> | null) =>
-    SyntaxCopyResult<Iterable<SyntaxRootSlot<CheckedPhase>> | null, Stop | SupplyStop>,
-) => SyntaxCopyResult<CheckedContentImage<Stop> | null, Stop | SupplyStop>;
-
-export type CopyCheckedModule = <Stop>(
-  module: HirModule, forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
-) => SyntaxCopyResult<CheckedModuleImage, Stop>;
-
-export interface SyntaxWalkAdmission<P extends Phase, Stop> {
-  readonly root: () => Stop | null;
-  readonly edge: () => Stop | null;
-  readonly node: (node: SyntaxNode<P>) => Stop | null;
-  readonly initializer: (node: DefaultInitializerOwner<P>) => Stop | null;
-  readonly structure: (node: RetainedSyntaxNode<P>) => Stop | null;
-  readonly list: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null;
-}
-
-export type WalkSyntaxForest = <P extends OrdinarySyntaxPhase<P>, Stop>(
-  roots: Iterable<SyntaxRootSlot<P>>,
-  admission: SyntaxWalkAdmission<P, Stop>,
-) => { readonly kind: "complete"; readonly value: SyntaxForest<P> } | Stop;

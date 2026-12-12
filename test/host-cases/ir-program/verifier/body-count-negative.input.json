@@ -1,8 +1,0 @@
-{
-  "operation": "verify-index-fixture",
-  "change": {
-    "kind": "body-count",
-    "field": "mirConstantCount",
-    "value": -1
-  }
-}

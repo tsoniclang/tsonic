@@ -18,8 +18,8 @@ import type { ExtensionCheckedIterationSelection } from "../internal/checker/che
 import type { ContextFlags, ResolvedCallEvidence, Signature, Type } from "../internal/checker/types.js";
 import type { ResolvedSourceFlowConditionInfo } from "./source-flow-conditions.js";
 export type { ResolvedSourceFlowCondition, ResolvedSourceFlowConditionInfo } from "./source-flow-conditions.js";
-export type { ResolvedSourceCallableCompletionInfo, ResolvedSourceGeneratorInfo, ResolvedSourceResourceManagementInfo, ResolvedSourceWellKnownSymbolInfo, ResolvedSourceYieldInfo, } from "./source-control-flow-evidence.js";
-import type { ResolvedSourceCallableCompletionInfo, ResolvedSourceGeneratorInfo, ResolvedSourceResourceManagementInfo, ResolvedSourceWellKnownSymbolInfo, ResolvedSourceYieldInfo } from "./source-control-flow-evidence.js";
+export type { ResolvedSourceAsyncFunctionInfo, ResolvedSourceAwaitInfo, ResolvedSourceGeneratorInfo, ResolvedSourceResourceManagementInfo, ResolvedSourceWellKnownSymbolInfo, ResolvedSourceYieldInfo, } from "./source-control-flow-evidence.js";
+import type { ResolvedSourceAsyncFunctionInfo, ResolvedSourceAwaitInfo, ResolvedSourceGeneratorInfo, ResolvedSourceResourceManagementInfo, ResolvedSourceWellKnownSymbolInfo, ResolvedSourceYieldInfo } from "./source-control-flow-evidence.js";
 export interface CreateTypeCheckerQueriesOptions {
     readonly sourceFile: GoPtr<SourceFile>;
     readonly context?: Context;
@@ -71,6 +71,7 @@ export type ResolvedSourcePropertyAccessInfo = (PublicSelectedPropertyAccess<Che
 export type ResolvedSourceElementAccessInfo = CheckerResolvedSourceElementAccessInfo & {
     readonly receiver: CheckerResolvedSourceElementAccessInfo["receiver"] & ResolvedSourceReceiverValueEvidence;
     readonly nativeArray: NativeArrayTypeInfo | null;
+    readonly property: TypePropertyHeader | null;
 };
 export type ResolvedSourceIterationInfo = ExtensionCheckedIterationSelection;
 export type ResolvedSourceObjectLiteralElementKind = "property" | "shorthand" | "method" | "get" | "set";
@@ -177,14 +178,16 @@ export interface TypeCheckerQueries {
     readonly acquireResolvedCall: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceCallInfo, Stop>;
     readonly acquireResolvedPropertyAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourcePropertyAccessInfo, Stop>;
     readonly acquireResolvedElementAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceElementAccessInfo, Stop>;
-    readonly getResolvedIterationInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceIterationInfo>;
-    readonly getResolvedObjectLiteralElementInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceObjectLiteralElementInfo>;
+    readonly acquireResolvedIteration: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceIterationInfo, Stop>;
+    readonly acquireResolvedObjectLiteralElement: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceObjectLiteralElementInfo, Stop>;
     readonly getResolvedStorageInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceStorageInfo>;
     readonly acquireResolvedStorage: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceStorageInfo, Stop>;
-    readonly getResolvedCallableCompletionInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceCallableCompletionInfo>;
+    readonly acquireCallableEnd: <Stop extends object>(declaration: GoPtr<Node>, body: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<boolean, Stop>;
     readonly getResolvedFlowConditionInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceFlowConditionInfo>;
-    readonly getResolvedGeneratorInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceGeneratorInfo>;
-    readonly getResolvedYieldInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceYieldInfo>;
+    readonly acquireResolvedGenerator: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceGeneratorInfo, Stop>;
+    readonly acquireResolvedAsyncFunction: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceAsyncFunctionInfo, Stop>;
+    readonly acquireResolvedAwait: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceAwaitInfo, Stop>;
+    readonly acquireResolvedYield: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceYieldInfo, Stop>;
     readonly getResolvedWellKnownSymbolInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceWellKnownSymbolInfo>;
     readonly getResolvedResourceManagementInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceResourceManagementInfo>;
     readonly getReturnTypeOfSignature: (signature: GoPtr<Signature>) => GoPtr<ResolvedSourceTypeInfo>;

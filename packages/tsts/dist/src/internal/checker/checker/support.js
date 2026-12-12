@@ -17,7 +17,8 @@ import { Assert } from "../../debug/debug.js";
 import { All_destructured_elements_are_unused, An_async_iterator_must_have_a_next_method, An_iterator_must_have_a_next_method, A_const_assertion_can_only_be_applied_to_references_to_enum_members_or_string_number_boolean_array_or_object_literals, Compiler_reserves_name_0_when_emitting_private_identifier_downlevel, Conversion_of_type_0_to_type_1_may_be_a_mistake_because_neither_type_sufficiently_overlaps_with_the_other_If_this_was_intentional_convert_the_expression_to_unknown_first, Declaration_name_conflicts_with_built_in_global_identifier_0, Did_you_mean_0, Duplicate_identifier_0_Compiler_reserves_name_1_when_emitting_super_references_in_static_initializers, The_0_property_of_an_async_iterator_must_be_a_method, The_0_property_of_an_iterator_must_be_a_method, This_condition_will_always_return_0, This_syntax_is_not_allowed_when_erasableSyntaxOnly_is_enabled, The_type_returned_by_the_0_method_of_an_async_iterator_must_be_a_promise_for_a_type_with_a_value_property, The_type_returned_by_the_0_method_of_an_iterator_must_have_a_value_property, Type_of_await_operand_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member, We_can_only_write_a_type_for_0_by_adding_a_type_for_the_entire_parameter_here, X_0_is_an_unused_renaming_of_1_Did_you_intend_to_use_it_as_a_type_annotation, } from "../../diagnostics/generated/messages.js";
 import { NewResult } from "../../evaluator/evaluator.js";
 import { Map } from "../../core/core.js";
-import { LinkStore_Get } from "../../core/linkstore.js";
+import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
+import { admitNativeChecker } from "../resource-admission.js";
 import { RelationComparisonResultReportsUnmeasurable, RelationComparisonResultReportsUnreliable } from "../relater.js";
 import { Checker_checkTypeComparableTo, Checker_compareTypesAssignableWorker, Checker_isTypeComparableTo } from "../relater.js";
 import { Checker_isPostSuperFlowNode, Checker_markNodeAssignmentsWorker } from "../flow.js";
@@ -1142,6 +1143,15 @@ export function Checker_error(receiver, location, message, ...args) {
     const diagnostic = NewDiagnosticForNode(location, message, ...args);
     Checker_addDiagnostic(receiver, diagnostic);
     return diagnostic;
+}
+export function retainOccurrenceFailure(checker, occurrence, original) {
+    if (original !== undefined && occurrence !== undefined) {
+        admitNativeChecker(checker, "work");
+        if (LinkStore_TryGet(checker.typeNodeLinks, occurrence)?.declarationFailure === undefined) {
+            admitNativeChecker(checker, "retained");
+            LinkStore_Get(checker.typeNodeLinks, occurrence).declarationFailure = original;
+        }
+    }
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.errorSkippedOnNoEmit","kind":"method","status":"implemented","sigHash":"eccf4deda6506c03ac1cd814106663bb77ea66de5f93cb7bf6f7b406f463d2be","bodyHash":"71393a7fc60e9de9b5ec25e754804e405bb4572c4cc09cebfe29abf835d75982"}

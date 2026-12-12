@@ -2,6 +2,8 @@ import type { Result } from "../diag/contract.js";
 import type { PackageId } from "../ids/contract.js";
 import type {
   EffectFailure,
+  ExtensionKind,
+  ExtensionReference,
   JsonValue,
   PackageSnapshot,
   SelectedSurfaces,
@@ -122,3 +124,24 @@ export type ActivateCapabilities = (
 export interface PluginEffects {
   readonly load: (requests: readonly PluginLoadRequest[]) => Promise<PluginLoadCapture>;
 }
+
+export interface PackageSourceModule {
+  readonly package: PackageId;
+  readonly instantiate: <Kind extends ExtensionKind, Argument, Arguments extends readonly Argument[], Value>(
+    kind: Kind, exportId: string, factory: (...args: Arguments) => Value, ...args: Arguments
+  ) => Result<PackageSourceValue<Kind, Value>>;
+}
+
+export interface PackageSourceValue<Kind extends ExtensionKind, Value> {
+  readonly reference: ExtensionReference;
+  readonly value: { readonly kind: Kind; readonly value: Value };
+}
+
+export type LoadPackageSourceModule = (packageRoot: string, moduleUrl: string) => Promise<Result<PackageSourceModule>>;
+
+export interface PackagePluginInstance {
+  readonly reference: ExtensionReference;
+  readonly plugin: { readonly kind: "target" | "target-capability"; readonly id: string; readonly targetId: string };
+}
+
+export type LoadPackagePlugin = (request: PluginLoadRequest) => Promise<Result<PackagePluginInstance>>;

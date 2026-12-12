@@ -1,12 +1,12 @@
-import type { BodyId, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
-import type { Result, TextParseResult, UnitRequest, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeEvidence, TypeProductionRequest } from "./data.js";
-import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
+import type { BodyId, ItemNodeRef, NodeId, TyId, SigId, DefId, KeyData, Origin } from "../ids/contract.js";
+import type { Result, UnitRequest, Violation } from "../diag/contract.js";
+import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeProductionRequest } from "./data.js";
+import type { DeclaredFacet, DeclaredMemberArms, Member, MemberOrigin, MemberTypeAccess, MemberTypeRequest } from "./data.js";
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
 export type { TypePublicationLimits, TypePublicationStop } from "./work.js";
-import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeHoldingCarrier, PlatformDeclaration,
-  ReceiverAccess, SelectedNativeFacts } from "./native-facts-data.js";
+import type { CheckFailure, NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeConversion, NativeFactsRule, NativeFactsSite, NativeFloatingArithmeticLaw, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, NativeIntegerWidth, PlatformDeclaration,
+  ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedNativeFacts } from "./native-facts-data.js";
 export type * from "./data.js";
 export type * from "./native-facts-data.js";
 
@@ -14,10 +14,10 @@ export type TypeInterner = TypeArena;
 export type TypePublicationWork = PublicationAccount;
 export type CompareIndexSignatures = (left: IndexInventoryEntry, right: IndexInventoryEntry) => number;
 export type CompareMemberKeys = (left: MemberKey, right: MemberKey) => number;
+export type SameAdmittedMemberOrigin = (left: MemberOrigin, right: MemberOrigin, admit: (work: number) => boolean) => boolean;
 export type AdmitMemberKeyEncoding = (value: MemberKey, admit: (work: number) => boolean) => boolean;
 export type CompareAdmittedMemberKeys = (left: MemberKey, right: MemberKey, admit: (work: number) => boolean) => number | null;
 export type FindMemberByKey = (members: readonly Member[], key: MemberKey, admit: (work: number) => boolean) => Member | null;
-export type NativeFactsKey = (facts: SelectedNativeFacts) => string;
 export type NativeCarrierHoldingOf = (facts: readonly NativeCarrierHolding[], carrier: NativeHoldingCarrier) => ReceiverAccess | null;
 export type NativeArrayExtentOf = (facts: readonly NativeArrayExtent[], carrier: NativeArrayCarrier) => NativeIntegerPrimitive | null;
 export type IsNativeIntegerPrimitive = (primitive: NativePrimitive | "boolean" | "string") => primitive is NativeIntegerPrimitive;
@@ -25,42 +25,149 @@ export type IsNativeSignedIntegerPrimitive = (primitive: NativePrimitive) => pri
 export type IsNativeBinaryFloatPrimitive = (primitive: NativePrimitive | "bigint") => primitive is NativeBinaryFloatPrimitive;
 export type FloatingBitsFit = (bits: bigint, format: NativeFloatingFormat) => boolean;
 export type ExactFloat64LiteralFit = (value: ExactRational, format: NativeFloatingFormat) => boolean;
-export type FloatingFormatWidth = (format: NativeFloatingFormat) => 16 | 32 | 64 | null;
+export type NativeFloatingWidth = 16 | 32 | 64;
+export type FloatingFormatWidth = (format: NativeFloatingFormat) => NativeFloatingWidth | null;
+export interface NativeFloatingGeometry {
+  readonly width: NativeFloatingWidth;
+  readonly fraction: number;
+  readonly bias: number;
+}
+export type NativeFloatingGeometryOf = (width: NativeFloatingWidth) => NativeFloatingGeometry;
+export type NativeIntegerFloatingFit =
+  | { readonly kind: "fits"; readonly bits: number; readonly signed: boolean }
+  | { readonly kind: "does-not-fit" }
+  | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
+  | { readonly kind: "resource-stop" };
+export type NativeIntegerFloatingFitOf = (primitive: NativeIntegerPrimitive, format: NativeFloatingFormat,
+  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeIntegerFloatingFit;
+export type NativeIntegerFloatingFlow<Stop> =
+  | { readonly kind: "fits"; readonly format: NativeFloatingFormat; readonly width: NativeFloatingWidth; readonly bits: number; readonly signed: boolean }
+  | { readonly kind: "does-not-fit" | "unavailable" }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeIntegerFloatingFlowOf = <Stop extends object>(
+  from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedLiteralGeometryFacts, admit: (work: number) => Stop | null,
+) => NativeIntegerFloatingFlow<Stop>;
+export type NativeFloatingWidening = "left" | "right";
+export interface SelectedIntegerFlowFacts {
+  readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
+  readonly conversions: readonly NativeConversion[];
+}
+export type NativeIntegerTransfer =
+  | { readonly kind: "fits" }
+  | { readonly kind: "checked"; readonly failure: CheckFailure }
+  | { readonly kind: "lossy" | "unavailable" };
+export type NativeIntegerFlow<Stop> = NativeIntegerTransfer | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeIntegerFlowOf = <Stop extends object>(
+  from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedIntegerFlowFacts, admit: (work: number) => Stop | null,
+) => NativeIntegerFlow<Stop>;
+export type NativeMixedIntegerComparison =
+  | { readonly kind: "selected"; readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "resource-stop" };
+export type NativeMixedIntegerComparisonOf = (left: NativeCarrierResult, right: NativeCarrierResult,
+  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeMixedIntegerComparison;
+export interface NativeFloatingSelectionFacts extends SelectedFloatingArithmeticFacts, SelectedLiteralGeometryFacts {}
+export type NativeFloatingOperandSelection<Stop> =
+  | { readonly kind: "complete"; readonly carrier: NativeBinaryFloatPrimitive; readonly type: TyId;
+      readonly widening: NativeFloatingWidening | null; readonly law: NativeFloatingArithmeticLaw }
+  | { readonly kind: "unavailable"; readonly reason: "not-floating" | "law" | "carry" | "lossy" | "width" }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeFloatingOperandsOf = <Stop extends object>(
+  first: NativeCarrierResult, second: NativeCarrierResult, operator: NativeFloatingOperation,
+  facts: NativeFloatingSelectionFacts, admit: (work: number) => Stop | null,
+) => NativeFloatingOperandSelection<Stop>;
 export type NativeCarrierResult =
   | { readonly kind: "primitive"; readonly type: TyId; readonly primitive: NativePrimitive }
   | { readonly kind: "needs-selected-association"; readonly type: TyId }
   | { readonly kind: "resource-stop" };
 export type NativeCarrierOf = (table: TypeTable, type: TyId,
   typeOf: (type: TyId) => TypeTerm | null | undefined) => NativeCarrierResult;
+export type NativeStringConcatenationOf = (table: TypeTable, operands: readonly TyId[],
+  typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | "mixed-native-scalar" | "unavailable" | "resource-stop";
 export type OptionalValueDomain =
-  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | NativeIntegerPrimitive; readonly present: TyId;
+  | { readonly kind: "optional-value"; readonly payload: "string"; readonly present: TyId; readonly storage: TyId;
+      readonly category: CategoryEvidence }
+  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "pointer" | "callable" | NativeIntegerPrimitive; readonly present: TyId;
       readonly category: CategoryEvidence }
   | { readonly kind: "not-optional-value" }
   | { readonly kind: "resource-stop" };
-export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null) => OptionalValueDomain;
+export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null, admit: NativeLiteralAdmission) => OptionalValueDomain;
+export type NativeCoalescingResult =
+  | { readonly kind: "selected"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic" }
+  | { readonly kind: "literal-fit"; readonly result: TyId; readonly disposition: "dynamic"; readonly inputs: "left" | "right" | "both" }
+  | { readonly kind: "unavailable" | "resource-stop" };
+export type NativeCoalescingResultOf = (left: TyId, right: TyId, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeCoalescingResult;
 export type NativeAbsenceComparisonOf = (left: TypeTerm | undefined, right: TypeTerm | undefined,
-  typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null) => "native-absence" | "unavailable" | "resource-stop";
+  typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null, admit: NativeLiteralAdmission) => "native-absence" | "unavailable" | "resource-stop";
+export type NativeLiteralTypeOf = (type: TyId) => TypeTerm | null | undefined;
+export type NativeLiteralAdmission = (work: number, entries: number) => boolean;
 export interface LiteralCompatibilityReader {
   readonly numericRepresentation: "literal-operand" | "preserve-payload";
-  readonly typeOf: (type: TyId) => TypeTerm | null | undefined;
-  readonly admit: (work: number, entries: number) => boolean;
+  readonly typeOf: NativeLiteralTypeOf;
+  readonly admit: NativeLiteralAdmission;
 }
-export type LiteralCompatibilityResult =
-  | { readonly kind: "compatible" | "incompatible" }
+export interface SelectedLiteralGeometryFacts {
+  readonly floatingFormats: readonly NativeFloatingFormat[];
+  readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
+}
+export interface NativeSumRequest {
+  readonly source: TyId;
+  readonly storage: TyId;
+  readonly advertised: TyId | null;
+}
+export type NativeSumFit = "identity" | "literal-fit" | "callable" | "nominal-reference-view";
+export interface NativeSumInjection {
+  readonly from: TyId;
+  readonly to: TyId;
+  readonly alternative: TyId;
+  readonly fit: NativeSumFit;
+}
+export type NativeSumPayloadResult =
+  | { readonly kind: "selected"; readonly injection: NativeSumInjection }
+  | { readonly kind: "unavailable" | "resource-stop" };
+export type NativeSumAbiFlow = (table: TypeTable, source: TypeTerm, destination: TypeTerm,
+  admit: NativeLiteralAdmission) => "identity" | "subset" | "unavailable" | "resource-stop";
+export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedLiteralGeometryFacts,
+  admit: NativeLiteralAdmission) => NativeSumPayloadResult;
+export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
+export type NativeNumericPeerOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
+export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
+export type NativeSumCategory = "string" | "function" | "object" | "boolean" | "bigint" | "numeric";
+export type VisitNativeSum = (term: TypeTerm | undefined, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission,
+  visit: (alternative: TyId, target: TypeTerm, category: NativeSumCategory) => "continue" | "unavailable" | "resource-stop") => NativeSumCarrier;
+export type NativeStringUnionBaseOf = (term: TypeTerm, member: TyId | null, typeOf: NativeLiteralTypeOf,
+  admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
+type IncompleteLiteralCompatibility =
   | { readonly kind: "malformed-type"; readonly type: TyId }
   | { readonly kind: "resource-stop" }
   | { readonly kind: "needs-selected-evidence"; readonly type: TyId; readonly primitive: NativePrimitive | null;
       readonly requirement: "representation" | "literal-conversion" | "checked-association" };
+export type LiteralCompatibilityResult = { readonly kind: "compatible" | "incompatible" } | IncompleteLiteralCompatibility;
 export type LiteralCompatibilityOf = (table: TypeTable, type: TyId, value: LiteralTypeValue,
-  facts: SelectedNativeFacts, reader: LiteralCompatibilityReader) => LiteralCompatibilityResult;
+  facts: SelectedLiteralGeometryFacts, reader: LiteralCompatibilityReader) => LiteralCompatibilityResult;
+export type NativeOptionalIntegerLiteralFit =
+  | { readonly kind: "compatible"; readonly value: LiteralTypeValue }
+  | { readonly kind: "incompatible" }
+  | IncompleteLiteralCompatibility;
+export type NativeOptionalIntegerLiteralFitOf = (table: TypeTable, from: TyId, to: TyId,
+  facts: SelectedLiteralGeometryFacts, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeOptionalIntegerLiteralFit;
 export type LiteralTypeValuesEqual = (left: LiteralTypeValue, right: LiteralTypeValue) => boolean;
 export type NativeIntegerGeometryResult =
   | { readonly kind: "integer"; readonly bits: number; readonly signed: boolean; readonly minimum: bigint; readonly maximum: bigint }
   | { readonly kind: "not-integer" }
   | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
   | { readonly kind: "resource-stop" };
-export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedNativeFacts,
+export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedLiteralGeometryFacts,
   admit: (work: number, bits: number) => boolean) => NativeIntegerGeometryResult;
+export type NativeFloatingFormatSelection<Stop> =
+  { readonly kind: "complete"; readonly format: NativeFloatingFormat | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeFloatingArithmeticSelection<Stop> =
+  | { readonly kind: "complete"; readonly format: NativeFloatingFormat; readonly law: NativeFloatingArithmeticLaw }
+  | { readonly kind: "complete"; readonly format: null; readonly law: null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeFloatingArithmeticOf = <Stop extends object>(carrier: NativeBinaryFloatPrimitive, operation: NativeFloatingOperation,
+  facts: SelectedFloatingArithmeticFacts, admit: (work: number) => Stop | null) => NativeFloatingArithmeticSelection<Stop>;
 export type PlatformDeclarationKey = (declaration: PlatformDeclaration) => string;
 export type MemberStorageData = (selection: MemberStorageSelection) => KeyData;
 export type VerifyNativeFacts = (facts: SelectedNativeFacts) => readonly Violation<NativeFactsRule, NativeFactsSite>[];
@@ -89,7 +196,7 @@ export interface SignatureRequest {
 }
 
 /**
- * One execution of a bodyless declaration (COMMON-DATA section 1 line 21; K-3367 D): the complete signature request and
+ * One call known by its declaration rather than a reached implementation: the complete signature request and
  * the number of arguments provided. Declared here beside SignatureRequest rather than in data.ts beside Execution,
  * because data.ts does not import this file (this file re-exports data.ts; the module's import graph is acyclic).
  */
@@ -128,30 +235,22 @@ export type TypeTransform<Value> =
 
 export type CreateTypeInterner = () => TypeInterner;
 export type TypeTableAdmissionStop = LimitStop;
-export type TypeTableAdmissionSite = TypeSite | { readonly kind: "table" };
 export interface TypeTableAdmissionWork<Stop extends TypeTableAdmissionStop> {
   readonly work: (count: number) => Stop | null;
   readonly retain: (count: number) => Stop | null;
 }
-export type AdmitTypeTable = <Stop extends TypeTableAdmissionStop>(
-  table: TypeTable, admission: TypeTableAdmissionWork<Stop>,
-) => { readonly kind: "complete"; readonly types: TypeInterner }
-  | { readonly kind: "invalid"; readonly violations: readonly Violation<TypeRule, TypeTableAdmissionSite>[] }
-  | Stop;
 export type FixedTypeTerm = Extract<TypeTerm, { readonly kind:
   "primitive" | "string" | "intrinsic" | "enum" | "param" | "self" | "open" | "error" }>;
 export type InternType = (interner: TypeInterner, term: FixedTypeTerm) => TyId;
 export type ReadType = (interner: TypeInterner, type: TyId) => TypeTerm;
 export type ReadSignature = (interner: TypeInterner, signature: SigId) => Signature;
+export type InstanceGraphRoot = { readonly kind: "signature"; readonly identity: SigId } | { readonly kind: "type"; readonly identity: TyId };
+export type VisitDeclaredInstances = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, root: InstanceGraphRoot,
+  admission: TypeTableAdmissionWork<Stop>, visit: (type: TyId, definition: DefId) => Stop | null) => Stop | null;
 export type FixedFormalCount = (signature: Signature) => number;
 export type ViewTypes = (interner: TypeInterner) => TypeTable;
 export type TypeOf = (type: TyId) => TypeTerm;
 export type SignatureOf = (signature: SigId) => Signature;
-export interface TypePublication {
-  readonly table: TypeTable;
-  readonly types: readonly TyId[];
-  readonly signatures: readonly SigId[];
-}
 export type CreateTypePublicationWork = (limits: TypePublicationLimits) => TypePublicationWork;
 export type AdmitTypePublicationStep = (work: TypePublicationWork, count?: number, retained?: number) => TypePublicationStop | null;
 export type RefuseTypeConstruction = (work: TypePublicationWork, stop: TypePublicationStop, origin: Origin, request: UnitRequest) =>
@@ -177,10 +276,6 @@ export type InternTypeGraph = (deps: TypeGraphDeps, input: TypeGraphInput) => Ty
 export type SourceChoice = { readonly type: TyId; readonly category: CategoryEvidence };
 export type JoinSourceChoice = (deps: TypeGraphDeps, selected: readonly TyId[], limits: TypeExpansionLimits) =>
   TypeTransform<SourceChoice> | TypePublicationStop | { readonly kind: "unavailable"; readonly reason: "non-scalar" | "numeric-inclusion" };
-export type TypePublicationResult =
-  | { readonly kind: "complete"; readonly value: TypePublication; readonly work: number; readonly createdRecords: number }
-  | TypePublicationStop;
-export type ExportTypes = (interner: TypeInterner, limits: TypePublicationLimits) => TypePublicationResult;
 export type Substitute = <Stop extends TypeTableAdmissionStop = never>(
   interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits,
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
@@ -209,24 +304,12 @@ export type SubstituteSignature = <Stop extends TypeTableAdmissionStop = never>(
   mode: SignatureSubstitution,
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
 ) => TypeTransform<readonly SigId[]> | TypePublicationStop | NoInfer<Stop>;
-export type PrintTypes = (table: TypeTable) => string;
-export type ParseTypes = (text: string) => TextParseResult<TypeTable>;
 
-export type TypeRule = "type-reference" | "signature-reference" | "nominal-definition" | "union-order"
-  | "intersection-order" | "member-order" | "member-origins" | "index-order" | "signature-order"
-  | "parameter-order" | "parameter-identity" | "binding-vector-complete" | "tuple-rest-order"
-  | "rational-normalized" | "literal-value-exact" | "extent-exact" | "construction-captures-qualified"
-  | "self-owner" | "self-binding-order"
-  | "projection-owner" | "sum-arm-order" | "evidence-type" | "cross-owner-qualified"
-  | "canonical-representative";
+export type TypeRule = "type-reference" | "binding-vector-complete" | "self-owner" | "self-binding-order";
 export type TypeSite =
-  | { readonly kind: "type"; readonly type: TyId }
-  | { readonly kind: "signature"; readonly signature: SigId }
-  | { readonly kind: "source"; readonly source: SourceNodeRef }
-  | { readonly kind: "binding"; readonly vector: number;
+  { readonly kind: "binding"; readonly vector: number;
       readonly family: "classBindings" | "methodBindings" | "capturedBindings" | "selfBindings" | null;
-      readonly position: number | null }
-  | { readonly kind: "evidence"; readonly position: number; readonly source: SourceNodeRef | null };
+    readonly position: number | null };
 
 export interface BindingScope {
   readonly classParameters: readonly DefId[];
@@ -243,7 +326,18 @@ export type ReadLexicalTypeSupport = <Stop extends TypeTableAdmissionStop>(table
 
 export type RigidBindings = (scope: BindingScope) => BindingVector;
 
-export type ProjectBindingScope = <Stop extends object>(vector: BindingVector, scope: BindingScope,
+export type PrepareClassBindings = <Stop extends object>(caller: BindingVector, scopeOf: (definition: DefId) => BindingScope,
+  admit: (work?: number, entries?: number) => Stop | null, invalid: (message: string) => Stop) =>
+  (instance: TyId, definition: DefId, arguments_: readonly TyId[]) => BindingVector | Stop;
+
+export type VisitNominalInstanceDeclarations = <Stop extends object>(term: TypeTerm | undefined,
+  admit: (work: number) => Stop | false | null, visit: (definition: DefId) => boolean | Stop) => boolean | Stop;
+
+export type IsNominalInstance = (term: TypeTerm) => boolean;
+export type SameNominalInstanceOwner = <Stop extends object>(left: TypeTerm | undefined, right: TypeTerm,
+  admit: (work: number) => Stop | null) => boolean | Stop;
+
+export type ProjectBindingScope = <Stop extends object>(source: BindingVector | { readonly capturedClass: BindingVector }, scope: BindingScope,
   admit: (work: number, entries: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: BindingVector | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
@@ -277,7 +371,9 @@ export interface MemberDescriptionInventory {
 export interface MemberDescriptionRecipe {
   readonly origin: Origin;
   readonly inventory: (unit: UnitRequest) => Result<MemberDescriptionInventory>;
+  readonly header: (unit: UnitRequest, selector: DeclaredMemberArms | MemberKey) => Result<MemberInventoryEntry | null>;
   readonly member: (unit: UnitRequest, selector: number | DeclaredMemberArms, access: MemberTypeAccess) => Result<MemberTypes>;
+  readonly declaresMethod: (unit: UnitRequest, declaration: ItemNodeRef, optional: boolean) => Result<boolean>;
 }
 
 export interface CheckedInterfaceDescription {
@@ -294,16 +390,12 @@ export interface CheckedClassDescription {
 
 export type ClassDescriptionOf = (definition: DefId, facet: DeclaredFacet) => CheckedClassDescription | null;
 
-export interface TypeVerificationInput {
-  readonly table: TypeTable;
-  readonly bindings: readonly BindingVerificationInput[];
-  readonly evidence: readonly TypeEvidence[];
-  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nodeExists: (node: SourceNodeRef) => boolean;
-  readonly localExists: (local: LocalRef) => boolean;
-}
 
-export type VerifyTypes = (input: TypeVerificationInput) => readonly Violation<TypeRule, TypeSite>[];
+export type NativeCallableAbiFlow = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
+  relation: "exact" | "present", admit: (work: number) => Stop | null) => boolean | Stop;
+
+export type NativeSignatureAbiFlow = <Stop extends object>(table: TypeTable, left: Signature | undefined, right: Signature | undefined,
+  admit: (work: number) => Stop | null) => boolean | Stop;
 
 export type VerifyDirectNativeSignature = <Stop extends object>(
   table: TypeTable, original: Signature, checked: Signature, selected: Signature, scope: BindingScope, bindings: BindingVector,

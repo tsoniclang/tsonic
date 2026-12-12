@@ -1,7 +1,7 @@
-import type { Expression, SyntaxCopyResult, SyntaxNode, SyntaxPhaseCopy, SyntaxStructureReceipt } from "../ir-hir/contract.js";
+import type { SyntaxCopyResult, SyntaxNode, SyntaxPhaseCopy, SyntaxStructureReceipt } from "../ir-hir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import { prepareSyntaxStructure } from "../ir-hir/index.js";
-import type { TirChapterSyntax, TypedPhase } from "../ir-tir/contract.js";
+import type { TirTypedSyntax, TypedPhase } from "../ir-tir/contract.js";
 import type { ProjectionInventory } from "./program-values.js";
 import type { InstantiationStop } from "./work.js";
 import { drainProjectionInventory, inventoryFields, inventoryRecord } from "./program-values.js";
@@ -9,12 +9,11 @@ import { chargeInstantiationWork } from "./work.js";
 import type { ChapterNodeShape, ChapterRootSlot, PreparedChapterNodeCopy } from "./syntax-arena.js";
 import { prepareChapterNodeCopy } from "./syntax-arena.js";
 import { prepareCallableHeader, prepareModuleHeader } from "./chapter-projection.js";
-import type { CheckedChapterImage, HeaderOperands } from "./syntax-arena.js";
+import type { HeaderOperands } from "./syntax-arena.js";
 import { chapterBodyRoot } from "./syntax-arena.js";
 import type { AdmittedTirSyntax } from "./instantiate-tir.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
-import type { HirNode } from "../ir-hir/contract.js";
 import type { TirBodyRoot, TirReadyCallable } from "../ir-tir/contract.js";
 import type { ReadSpecializationDefault, TirDefaultOwner } from "./contract.js";
 
@@ -24,12 +23,10 @@ const missingImage: InvariantFailure = { owner: "ir-program", query: null, origi
 export interface ProjectedChapter {
   readonly bodyRootOf: (source: TirBodyRoot) => TirBodyRoot;
   readonly formalOf: (source: AdmittedTirSyntax["params"][number]) => AdmittedTirSyntax["params"][number];
-  readonly layoutRootOf: (source: Expression<TypedPhase>) => Expression<TypedPhase> | null;
 }
 
 export interface PreparedTypedSyntax {
-  readonly checkedRoots: readonly HirNode[];
-  readonly materialize: (rewrite: TypeReferenceRewrite, checked: CheckedChapterImage) => SyntaxCopyResult<ProjectedChapter, InstantiationStop>;
+  readonly materialize: (rewrite: TypeReferenceRewrite) => SyntaxCopyResult<ProjectedChapter, InstantiationStop>;
 }
 
 export interface SpecializationDefaults {
@@ -43,15 +40,13 @@ export function prepareTypedChapter(scan: ProjectionInventory, roots: Iterable<C
   const prepared = prepareTypedNodeCopy(scan, roots, phase, defaults, {
     prepare: (subject, ordinal) => {
       if (subject.kind === "module-root") return prepareModuleHeader(scan, subject.node, ordinal, phase);
-      if (subject.kind === "ready-callable") return prepareCallableHeader(scan, subject.node, ordinal, phase);
-      const stop = inventoryRecord(scan, 1);
-      return stop === null ? { kind: "copied", value: null } : { kind: "refused", stop };
+      return prepareCallableHeader(scan, subject.node, ordinal, phase);
     },
   });
   if (prepared.kind === "refused") return prepared.stop;
   const plan = prepared.value;
-  return { kind: "complete", value: { checkedRoots: plan.checkedRoots, materialize: (rewrite, checked) => {
-    const projected = plan.materialize(rewrite, checked.expressionOf);
+  return { kind: "complete", value: { materialize: rewrite => {
+    const projected = plan.materialize(rewrite);
     if (projected.kind === "refused") return projected;
     const typed = projected.value;
     const owners = defaults?.owners ?? null;
@@ -60,7 +55,7 @@ export function prepareTypedChapter(scan: ProjectionInventory, roots: Iterable<C
       if (selected?.kind !== "Parameter" && selected?.kind !== "BindingElement") return throwInvariant(missingImage);
       owners[position] = selected;
     }
-    const operands: HeaderOperands = { typed, checked, references: rewrite, callableOf: (source: TirReadyCallable) => {
+    const operands: HeaderOperands = { typed, references: rewrite, callableOf: (source: TirReadyCallable) => {
       const header = plan.headerOf(source);
       return header?.kind === "callable" ? header.finish(operands) : throwInvariant(missingImage);
     } };
@@ -74,10 +69,6 @@ export function prepareTypedChapter(scan: ProjectionInventory, roots: Iterable<C
         return root !== null && root.kind !== "SourceFile" ? root : throwInvariant(missingImage);
       },
       formalOf: source => requirePresent(typed.parameterOf(source) ?? undefined, missingImage),
-      layoutRootOf: source => {
-        const target = typed.bodyRootOf(source);
-        return target === null || target.kind === "SourceFile" || target.kind === "Block" ? null : target;
-      },
     } };
   } } };
 }
@@ -468,7 +459,7 @@ function admitSyntaxHeader(scan: ProjectionInventory, node: SyntaxNode<TypedPhas
   }
 }
 
-type NamedSyntax = Extract<TirChapterSyntax, { readonly kind: "module-root" | "ready-callable" | "checked" }>;
+type NamedSyntax = Extract<TirTypedSyntax, { readonly kind: "module-root" | "ready-callable" }>;
 
 interface TypedChapterRoles {
   readonly prepare: (subject: NamedSyntax, ordinal: number) => SyntaxCopyResult<ChapterNodeShape | null, InstantiationStop>;

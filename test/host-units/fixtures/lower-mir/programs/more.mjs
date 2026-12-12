@@ -4,7 +4,7 @@ import { EMPTY_BINDINGS, PURE, T, arrayIteration, bodyId, builders, callee, chec
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 const LESS = native("<", "int32", [T.int32, T.int32], T.bool);
-const CONCAT = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string);
+const CONCAT = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string, invoking("unwind", false));
 const NOT_ABSENT = selected({ kind: "absence-test", negated: true }, [T.unknown], T.bool);
 const direct0 = (b, name, signatureId, result, label, args = [], mappings = [], argumentsOf = () => []) => ({ $: label,
   ...b.call(b.global(name, name, T.unknown), args, result, at => ({ callee: callee(name, signatureId, mappings, result), receiver: null, arguments: argumentsOf(at) })) });
@@ -25,18 +25,22 @@ const compound = (b, local, right, label, calculation, type) => b.expressionStat
 //   function* guarded(): Generator<int32> { try { yield 1; } finally { done(); } }
 const SIG_LOAD = signature("load", [["id", T.int32]], T.unknown);
 const SIG_ALL = signature("all", [["ids", T.int32Array]], T.unknown);
+const SIG_OUT_INITIALIZER = signature("all.out", [], T.string);
 const SIG_TAKE = signature("take", [["n", T.int32]], T.unknown);
+const SIG_I_INITIALIZER = signature("take.i", [], T.int32);
 const SIG_GUARDED = signature("guarded", [], T.unknown);
 const SIG_DONE = signature("done", [], T.void);
 const AWAIT = protocol("await", [step("await", core("await", [T.unknown], T.string, invoking("unwind", true)))], T.string);
 const YIELD = protocol("yield", [], T.int32);
 export function wt9() {
   const b = builders("all");
-  const all = typedBody("all", { signature: SIG_ALL, completion: T.unknown, asynchronous: true,
+  const outInitializer = typedBody("all.out", { role: "initializer", signature: SIG_OUT_INITIALIZER, completion: T.string,
+    root: string(builders("all.out", "initializer"), "") });
+  const all = typedBody("all", { signature: SIG_ALL, completion: T.string, asynchronous: true, nestedBodies: [outInitializer.tir.body],
     locals: [["ids", "parameter", T.int32Array], ["out", "binding", T.string, true], ["id", "binding", T.int32]],
     params: [[0, "required", T.int32Array]],
     root: b.block(
-      b.declare([b.variable(b.declName("out", 1), 1, T.string, string(b, ""))]),
+      b.declare([{ $: "out declaration", ...b.variable(b.declName("out", 1), 1, T.string, string(b, ""), outInitializer.tir.body) }]),
       { $: "try", ...b.tryStatement(
         b.block({ $: "for", ...b.forOf(b.declarationList([b.variable(b.declName("id", 2), 2, T.int32)]), b.id("ids", 0, T.int32Array),
           b.block(compound(b, 1, { $: "await", ...b.awaits(
@@ -46,16 +50,20 @@ export function wt9() {
         null,
         b.block(compound(b, 1, string(b, "."), "out+=.", CONCAT, T.string))) },
       b.returns(b.id("out", 1, T.string))) });
+  all.tir.locals[1].declaration = { kind: "body", value: all.nodeRef("out declaration") };
 
   const t = builders("take");
-  const take = typedBody("take", { signature: SIG_TAKE, completion: T.void, generator: true, yielded: T.int32,
+  const takeInitializer = typedBody("take.i", { role: "initializer", signature: SIG_I_INITIALIZER, completion: T.int32,
+    root: builders("take.i", "initializer").num("0", T.int32) });
+  const take = typedBody("take", { signature: SIG_TAKE, completion: T.void, generator: true, yielded: T.int32, nestedBodies: [takeInitializer.tir.body],
     locals: [["n", "parameter", T.int32], ["i", "binding", T.int32, true]], params: [[0, "required", T.int32]],
     root: t.block(t.forLoop(
-      t.declarationList([t.variable(t.declName("i", 1), 1, T.int32, t.num("0", T.int32))]),
+      t.declarationList([{ $: "i declaration", ...t.variable(t.declName("i", 1), 1, T.int32, t.num("0", T.int32), takeInitializer.tir.body) }]),
       { $: "i<n", ...t.comparison(t.id("i", 1, T.int32), "LessThanToken", t.id("n", 0, T.int32), LESS) },
       { $: "i++", ...t.postfix(t.target("i", 1, T.int32, { kind: "read-write", storage: T.int32, read: T.int32, narrowing: null, evidenceIndex: null }),
-        "PlusPlusToken", T.int32, T.int32, ADD) },
+        "PlusPlusToken", T.int32, T.int32, native("++", "int32", [T.int32], T.int32)) },
       t.expressionStatement({ $: "yield i", ...t.yields(t.id("i", 1, T.int32), T.unknown, YIELD) }))) });
+  take.tir.locals[1].declaration = { kind: "body", value: take.nodeRef("i declaration") };
 
   const g = builders("guarded");
   const guarded = typedBody("guarded", { signature: SIG_GUARDED, completion: T.void, generator: true, yielded: T.int32,
@@ -63,7 +71,7 @@ export function wt9() {
       g.block(g.expressionStatement({ $: "yield 1", ...g.yields(g.num("1", T.int32), T.unknown, YIELD) })),
       null,
       g.block(g.expressionStatement(direct0(g, "done", SIG_DONE, T.void, "done()")))) }) });
-  return { all, take, guarded };
+  return { all, outInitializer, take, takeInitializer, guarded };
 }
 
 // WT-11

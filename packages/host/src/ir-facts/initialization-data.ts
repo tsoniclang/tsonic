@@ -1,8 +1,10 @@
-import type { SourceNodeRef } from "../ids/contract.js";
+import type { PlaceId, ProjectionPathId, SourceNodeRef } from "../ids/contract.js";
 import type { DeclarationRequest, DeclaredExecution, Execution } from "../ir-types/contract.js";
-import type { BoundProducerRef, MirPoint, RelationalOwner, StoreEdge, SummaryKey } from "./relations-data.js";
+import type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, StoreEdge, SummaryKey } from "./relations-data.js";
 import type { Condition } from "./conditions-data.js";
 import type { RelationalArena } from "./arena-data.js";
+
+export type FieldInputSubject = ParameterSlot | { readonly kind: "capture"; readonly index: number };
 
 export type SummaryPosition =
   | { readonly kind: "body"; readonly execution: Execution; readonly point: MirPoint; readonly edge: StoreEdge | null }
@@ -21,9 +23,14 @@ export interface InitializationWitness {
 
 export type InitializationPoint =
   | { readonly kind: "need"; readonly at: SummaryPosition; readonly cell: number; readonly witness: InitializationWitness }
+  | { readonly kind: "field-need"; readonly at: SummaryPosition; readonly subject: FieldInputSubject; readonly path: ProjectionPathId;
+      readonly place: PlaceId | null; readonly witness: InitializationWitness }
   | { readonly kind: "before"; readonly at: SummaryPosition; readonly subject: BoundProducerRef }
+  | { readonly kind: "drive-field-need"; readonly handle: BoundProducerRef; readonly row: number; readonly input: FieldInputSubject;
+      readonly path: ProjectionPathId; readonly read: SourceNodeRef }
+  | { readonly kind: "drive-cell-need"; readonly handle: BoundProducerRef; readonly row: number; readonly cell: number; readonly read: SourceNodeRef }
   | { readonly kind: "return" | "unwind" }
-  | { readonly kind: "completed"; readonly handle: BoundProducerRef; readonly exit: "return" | "unwind" };
+  | { readonly kind: "completed"; readonly handle: BoundProducerRef; readonly computation: Execution; readonly exit: "return" | "unwind" };
 
 export interface InitializationRow {
   readonly point: number;

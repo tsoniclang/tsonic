@@ -1,3 +1,4 @@
+import { computations, observeQueryCalls } from "./fixtures/query-calls.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { Session } from "node:inspector";
@@ -59,6 +60,7 @@ const d = (number, message) => diagnostic(number, `f${number}.ts`, message);
 
 const unitError = construct => (key, cause, data) => ({ value: construct(key, cause, data), positions: [{ position: { kind: "result" }, error: { kind: "error", causes: [cause] } }] });
 const unbounded = { maximumRecords: Number.MAX_SAFE_INTEGER };
+const observedDatabase = (...args) => observeQueryCalls(query.createDatabase(...args));
 const noCycle = () => { throw new Error("this case closes no cycle"); };
 const never = () => { throw new Error("this operation is not reached in this case"); };
 const ok = (value, diagnostics = []) => ({ kind: "done", value: { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics } });
@@ -70,9 +72,7 @@ const limitReached = (maximum, name, encodedKey) => ({ code: { kind: "host", nam
   message: "A compiler resource limit was reached.", arguments: [{ kind: "text", value: "query.maximumRecords" }, { kind: "number", value: maximum }], related: [], fix: null });
 const stoppedAt = (maximum, name, encodedKey) => ({ kind: "refused", diagnostics: [limitReached(maximum, name, encodedKey)] });
 
-const completions = database => database.trace().filter(event => event.kind === "completion").map(event => [event.fact.query, event.outcome]);
-const requests = database => database.trace().filter(event => event.kind === "dependency")
-  .map(event => [event.from === null ? null : event.from.query, event.to.query, event.to.key, event.state]);
+const requests = database => database.requests.map(event => [event.from.query, event.query, event.key]);
 
 function diagnostic(number, path, message) {
   return ({ code: ({ kind: "checker", number, rendered: `TS${number}` }),
@@ -96,7 +96,7 @@ test("a row projects its original typed key once without changing the producer o
     producer: { start: (_, key) => { starts.push(key); return pause([key], key); }, resume: (state, answers) => ok({ state, answer: answers[0] }) },
     route: request => driver.factRoute(target, request, value => value), witness: request => request.definition,
     answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const first = database.run(caller, original);
   assert.equal(first.kind, "completed");
   assert.equal(first.value.state === original, true);
@@ -125,14 +125,14 @@ test("a pause of three requests is three kernel steps in request order and one r
     },
     route: request => driver.factRoute(signature, request.name, value => ({ kind: "signature", value })),
     witness: request => `constraints needs ${request.name}`, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase("session", unbounded, noCycle, "recorded");
+  const database = observedDatabase("session", unbounded, noCycle);
   assert.deepEqual(database.run(constraints, "body"), { kind: "completed", value: "sig:g+sig:h+sig:i", diagnostics: [] });
   assert.equal(starts, 1);
   assert.equal(resumes.length, 1);
   assert.equal(resumes[0][0], state, "the same opaque state, not a copy");
   assert.deepEqual(resumes[0][1], ["g", "h", "i"].map(name => ({ kind: "signature", value: `sig:${name}` })));
-  assert.deepEqual(requests(database), [[null, "constraints", "body", "cold"], ["constraints", "signature", "g", "cold"],
-    ["constraints", "signature", "h", "cold"], ["constraints", "signature", "i", "cold"]]);
+  assert.deepEqual(requests(database), [["constraints", "signature", "g"],
+    ["constraints", "signature", "h"], ["constraints", "signature", "i"]]);
   assert.deepEqual(database.run(constraints, "body"), { kind: "completed", value: "sig:g+sig:h+sig:i", diagnostics: [] });
   assert.equal(starts, 1, "a completed fact is memoised");
 });
@@ -149,12 +149,12 @@ test("a fact and a projection answer alike; a projection is a part of a complete
       ? driver.factRoute(solution, "group", value => ({ kind: "answer", value }))
       : driver.projectionRoute(solution, "group", value => ({ kind: "answer", value: value.parts[request.part] })),
     witness: request => request, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const result = database.run(reader, null);
   assert.deepEqual(result.value, [{ kind: "answer", value: "int32" }, { kind: "answer", value: { parts: { a: "int32", b: "bool" } } },
     { kind: "answer", value: "bool" }]);
   assert.equal(solved, 1);
-  assert.deepEqual(database.stats(), [{ name: "reader", computed: 1, hits: 0 }, { name: "solution", computed: 1, hits: 2 }]);
+  assert.deepEqual(computations(database), [{ name: "reader", computed: 1 }, { name: "solution", computed: 1 }]);
   assert.deepEqual(driver.factRoute(solution, "group", value => value).way, "fact");
   assert.deepEqual(driver.projectionRoute(solution, "group", value => value).way, "projection");
 });
@@ -186,14 +186,14 @@ test("a nested application runs inside its requester, on values only the request
     },
     route: place, witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
   assert.equal(place({ definition: "f", parts: [] }).way, "nested");
-  const database = query.createDatabase("session", unbounded, noCycle, "recorded");
+  const database = observedDatabase("session", unbounded, noCycle);
   assert.deepEqual(database.run(solve, "g1"), { kind: "completed", value: { kind: "placed", value: "shape:f with g1:int32" }, diagnostics: [found] });
   assert.deepEqual(database.run(solve, "g2"), { kind: "completed", value: { kind: "placed", value: "shape:f with g2:int32" }, diagnostics: [found] });
   assert.equal(applied, 2, "applied once per requester: no memo");
   assert.equal(innerResumes, 2);
-  assert.deepEqual(database.stats(), [{ name: "shape", computed: 1, hits: 1 }, { name: "solve", computed: 2, hits: 0 }]);
-  assert.deepEqual(requests(database), [[null, "solve", "g1", "cold"], ["solve", "shape", "f", "cold"],
-    [null, "solve", "g2", "cold"], ["solve", "shape", "f", "warm"]]);
+  assert.deepEqual(computations(database), [{ name: "shape", computed: 1 }, { name: "solve", computed: 2 }]);
+  assert.deepEqual(requests(database), [["solve", "shape", "f"],
+    ["solve", "shape", "f"]]);
   assert.deepEqual(database.diagnostics(), [found, found], "once with each requester's own result");
 });
 
@@ -210,14 +210,14 @@ test("a refused answer abandons the requester: no memo entry, and what it had ea
       route: () => way === "fact" ? driver.factRoute(big, null, value => value)
         : driver.nestedRoute({ start: () => refuse([limit]), resume: never, route: never, witness: never, answer: value => value }),
       witness: () => "f needs big", keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-    const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+    const database = observedDatabase(null, unbounded, noCycle);
     for (let request = 1; request <= 2; request += 1) {
       assert.deepEqual(database.run(f, null), { kind: "refused", diagnostics: [limit] });
       assert.deepEqual(database.diagnostics(), [limit, conflict]);
       assert.equal(starts, request, "the abandoned computation was not memoised");
     }
     assert.equal(resumed, 0);
-    assert.deepEqual(completions(database).filter(([name]) => name === "f"), [["f", "abandoned"], ["f", "abandoned"]]);
+    assert.equal(database.readCompleted(f, null), null);
   }
 });
 
@@ -251,7 +251,7 @@ test("a denied checked declaration lends one completed Forms report to cold and 
     },
     witness: never,
   });
-  const database = query.createDatabase(base, unbounded, noCycle, "recorded");
+  const database = observedDatabase(base, unbounded, noCycle);
   for (const key of prefixes.keys()) {
     const result = database.run(blocked, key);
     assert.equal(result.kind, "refused");
@@ -261,7 +261,8 @@ test("a denied checked declaration lends one completed Forms report to cold and 
   assert.equal(stops.length, 2);
   assert.strictEqual(stops[0], stops[1]);
   assert.equal(stops[0].diagnostics[0].code.rendered, "TSONIC_SOURCE_FORM_UNSUPPORTED");
-  assert.deepEqual(requests(database).filter(([, name]) => name === forms.name).map(([, , , state]) => state), ["cold", "warm"]);
+  assert.equal(requests(database).filter(([, name]) => name === forms.name).length, 2);
+  assert.equal(database.count(forms.name), 1);
   const diagnostics = database.diagnostics();
   assert.equal(diagnostics.length, 3);
   for (const original of [stops[0].diagnostics[0], ...prefixes])
@@ -280,7 +281,7 @@ test("an unavailable route retains its earned prefix without performing a query 
     },
     witness: never,
   });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const result = database.run(blocked, null);
   assert.equal(result.kind, "refused");
   assert.strictEqual(result.diagnostics[0], limit);
@@ -296,7 +297,7 @@ test("an error-valued answer is delivered unchanged; the driver adds, drops and 
   const caller = driver.defineQuery({ name: "caller",
     producer: { start: () => pause([{}], null), resume: (_, answers) => ok(answers[0], [own]) },
     route: () => driver.factRoute(broken, null, value => value), witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const result = database.run(caller, null);
   assert.equal(result.value, errorValue);
   assert.deepEqual(result.diagnostics, [own]);
@@ -314,14 +315,14 @@ test("a result carries only what was earned after the last pause; the complete l
   const row = (name, final) => driver.defineQuery({ name,
     producer: { start: () => pause([{}], null, [found]), resume: () => ok(2, final) },
     route: () => driver.factRoute(answer, null, value => value), witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(row("more", [after]), null), { kind: "completed", value: 2, diagnostics: [found, after] });
   assert.deepEqual(database.diagnostics(), [found, after]);
-  const silent = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const silent = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(silent.run(row("silent", []), null), { kind: "completed", value: 2, diagnostics: [found] },
     "a result that carries nothing does not drop what a pause stated");
   assert.deepEqual(silent.diagnostics(), [found]);
-  const restating = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const restating = observedDatabase(null, unbounded, noCycle);
   assert.throws(() => restating.run(row("restates", [found]), null), error => {
     assert.deepEqual(error.cause, { owner: "pipeline", query: { name: "restates", encodedKey: "N" }, origin: null, message: statedTwice });
     return true;
@@ -339,7 +340,7 @@ test("D-1: each pause states only what was earned since the pause before it; res
     producer: { start: () => pause(["a"], 1, [first]), resume: state => state === 1 ? pause(["b"], 2, later) : ok(0) },
     route: request => request === "a" ? driver.factRoute(base, "a", value => value) : driver.factRoute(big, null, value => value),
     witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.throws(() => database.run(producer("restates", [first, second]), null), error => {
     assert.deepEqual(error.cause, { owner: "pipeline", query: { name: "restates", encodedKey: "N" }, origin: null, message: statedTwice });
     return true;
@@ -348,7 +349,7 @@ test("D-1: each pause states only what was earned since the pause before it; res
   assert.deepEqual(database.run(producer("increments", [second]), null), { kind: "refused", diagnostics: [limit] });
   assert.deepEqual(messages(database), ["stated at the first pause", "stated at the second pause", "limit"],
     "both chunks are kept for the abandoned computation, each diagnostic once");
-  const quiet = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const quiet = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(quiet.run(producer("nothing-new", []), null), { kind: "refused", diagnostics: [limit] });
   assert.deepEqual(messages(quiet), ["stated at the first pause", "limit"], "a pause that earned nothing states nothing and loses nothing");
 });
@@ -368,7 +369,7 @@ test("R1: a requested fact that itself pauses; a projection of a fact that pause
       : way === "projection" ? driver.projectionRoute(middle, "k", value => value.part)
         : driver.projectionRoute(big, null, value => value),
     witness: () => way, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(reader("fact"), null), { kind: "completed", value: "base:k", diagnostics: [found] });
   assert.deepEqual(database.run(reader("projection"), null), { kind: "completed", value: "part of k", diagnostics: [found] });
   const refusing = reader("refused-projection");
@@ -379,7 +380,7 @@ test("R1: a requested fact that itself pauses; a projection of a fact that pause
   }
   assert.deepEqual(messages(database), ["limit", "found before the request", "found before the request", "found before the request"],
     "one object stated by three facts is listed three times until diagnostics are collected by identity");
-  assert.deepEqual(database.stats().filter(row => row.name === "middle"), [{ name: "middle", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(database).filter(row => row.name === "middle"), [{ name: "middle", computed: 1 }]);
 });
 
 test("R1: a nested application that refuses after its own pause; one whose own dependency refuses; one inside another", () => {
@@ -402,7 +403,7 @@ test("R1: a nested application that refuses after its own pause; one whose own d
     const requester = driver.defineQuery({ name: "requester",
       producer: { start: () => { starts += 1; return pause([{}], null, [outer]); }, resume: never },
       route: () => application(kind), witness: () => "requester", keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-    const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+    const database = observedDatabase(null, unbounded, noCycle);
     for (let request = 1; request <= 2; request += 1) {
       assert.deepEqual(database.run(requester, null), { kind: "refused", diagnostics: expectedRefusal }, kind);
       assert.equal(starts, request, `${kind}: not memoised`);
@@ -414,7 +415,7 @@ test("R1: a nested application that refuses after its own pause; one whose own d
     route: () => innermost, witness: never, answer: value => `wrapped ${value}` });
   const top = driver.defineQuery({ name: "top", producer: { start: () => pause([{}], null), resume: (_, answers) => ok(answers[0]) },
     route: () => wrapping, witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(top, null), { kind: "completed", value: "wrapped 21", diagnostics: [inner] });
 });
 
@@ -429,7 +430,7 @@ test("K-3240: three pauses, abandoned at the second and at the third and then co
       resume: state => state === 1 ? pause([2], 2, [e2]) : state === 2 ? pause([3], 3, [e3]) : ok("done", [e4]) },
     route: request => driver.factRoute(gate, [phase, request, request === refuseAt ? phase : null], value => value),
     witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const attempt = at => { refuseAt = at; const result = database.run(three, null); phase += 1; return result; };
   assert.deepEqual(attempt(2), { kind: "refused", diagnostics: [stops[0]] });
   assert.deepEqual(database.diagnostics(), [e1, e2, stops[0]]);
@@ -451,7 +452,7 @@ test("K-3240: three pauses, abandoned at the second and at the third and then co
       resume: (state, answers) => state === 1 ? pause(["nested"], 2, [r2]) : ok(answers[0], [r3]) },
     route: request => request === "plain" ? driver.factRoute(base, "for the requester", value => value) : application,
     witness: () => "requester", keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const nested = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const nested = observedDatabase(null, unbounded, noCycle);
   for (let request = 1; request <= 2; request += 1) {
     assert.deepEqual(nested.run(requester, null), { kind: "refused", diagnostics: [aRefusal] });
     assert.deepEqual(nested.diagnostics(), [r1, r2, a1, aRefusal],
@@ -472,7 +473,7 @@ test("S-1: the restating check is per producer run; the same diagnostic from two
         ? { start: () => pause(["n"], 1), resume: (state, answers) => state === 1 ? pause(["n"], 2) : ok(answers[0]) }
         : { start: () => pause(["n", "n"], 1), resume: (_, answers) => ok(answers[0] + answers[1]) },
       route: () => sameObject, witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-    const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+    const database = observedDatabase(null, unbounded, noCycle);
     assert.deepEqual(database.run(requester, null).diagnostics, [shared, shared],
       `${shape}: two applications each state it once; one listing remains only through uniqueness by identity at collection`);
   }
@@ -480,13 +481,13 @@ test("S-1: the restating check is per producer run; the same diagnostic from two
   const echoing = driver.defineQuery({ name: "echoing", producer: { start: () => pause([{}], null, [mine]), resume: () => ok(0) },
     route: () => driver.nestedRoute({ start: () => ok(1, [mine]), resume: never, route: never, witness: never, answer: value => value }),
     witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  assert.deepEqual(query.createDatabase(null, unbounded, noCycle, "recorded").run(echoing, null).diagnostics, [mine, mine]);
+  assert.deepEqual(observedDatabase(null, unbounded, noCycle).run(echoing, null).diagnostics, [mine, mine]);
   const base = leaf("base", key => ok(key));
   const restatingApplication = driver.defineQuery({ name: "restating-application", producer: { start: () => pause([{}], null), resume: never },
     route: () => driver.nestedRoute({ start: () => pause([{}], null, [shared]), resume: () => ok(1, [shared]),
       route: () => driver.factRoute(base, "k", value => value), witness: () => null, answer: value => value }),
     witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  assert.throws(() => query.createDatabase(null, unbounded, noCycle, "recorded").run(restatingApplication, null), error => {
+  assert.throws(() => observedDatabase(null, unbounded, noCycle).run(restatingApplication, null), error => {
     assert.deepEqual(error.cause, { owner: "pipeline", query: { name: "restating-application", encodedKey: "N" }, origin: null, message: statedTwice });
     return true;
   }, "one application that restates in its result what its own pause stated is the defect");
@@ -508,8 +509,8 @@ test("R1: rows in a cycle that paused with chunks, one through a nested applicat
       route: () => driver.factRoute(a, null, value => value), witness: () => "B needs A", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => "B-error") } });
     const root = driver.defineQuery({ name: "root", producer: { start: () => pause([{}], null, [rootEarned]), resume: (_, answers) => ok(answers[0]) },
       route: () => driver.factRoute(a, null, value => value), witness: () => "root", keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-    const database = query.createDatabase(null, unbounded,
-      cycle => cycle.members.map(() => verdict === "error" ? { kind: "error", data: null, emissions: [], cause, diagnostics: [] } : { kind: "refused", diagnostic: refusal }), "recorded");
+    const database = observedDatabase(null, unbounded,
+      cycle => cycle.members.map(() => verdict === "error" ? { kind: "error", data: null, emissions: [], cause, diagnostics: [] } : { kind: "refused", diagnostic: refusal }));
     if (verdict === "error") {
       assert.deepEqual(database.run(root, null), { kind: "completed", value: "A-error", diagnostics: [rootEarned] });
       assert.deepEqual(database.run(a, null), { kind: "completed", value: "A-error", diagnostics: [a1, a2, n1] });
@@ -532,11 +533,11 @@ test("R1: a row whose final result is refused after a chunk is memoised whole; t
     route: () => driver.factRoute(base, "k", value => value), witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
   const requester = (name, earned) => driver.defineQuery({ name, producer: { start: () => pause([{}], null, [earned]), resume: never },
     route: () => driver.factRoute(refuses, null, value => value), witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(requester("one", r1), null), { kind: "refused", diagnostics: [c1, own] });
   assert.deepEqual(database.run(requester("two", r2), null), { kind: "refused", diagnostics: [c1, own] });
   assert.deepEqual(database.diagnostics(), [c1, own, r1, r2]);
-  assert.deepEqual(database.stats().find(row => row.name === "refuses"), { name: "refuses", computed: 1, hits: 1 });
+  assert.deepEqual(computations(database).find(row => row.name === "refuses"), { name: "refuses", computed: 1 });
 });
 
 test("what a nested application found within a pause is stated with the next kernel request of that pause", () => {
@@ -550,7 +551,7 @@ test("what a nested application found within a pause is stated with the next ker
       ? driver.nestedRoute({ start: () => ok(1, [found]), resume: never, route: never, witness: never, answer: value => value })
       : driver.factRoute(big, null, value => value),
     witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(requester, null), { kind: "refused", diagnostics: [limit] });
   assert.deepEqual(database.diagnostics(), [limit, own, found], "the abandoned requester keeps its own and the application's diagnostics");
 });
@@ -579,15 +580,15 @@ test("MR-1: a paused rule's needs are relayed by its invoker in one batch; the s
     route: request => request.kind === "signature" ? driver.factRoute(signature, request.definition, value => value)
       : driver.factRoute(members, request.type, value => value),
     witness: request => request.kind, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(invoker, null), { kind: "completed",
     value: ["signature:g", "embeds given members:Node and members:Leaf"], diagnostics: [] });
   assert.equal(log.length, 2);
   assert.equal(log[0], "rule start");
   assert.equal(log[1][1], ruleState, "the same rule state");
   assert.deepEqual(log[1][2], ["members:Node", "members:Leaf"]);
-  assert.deepEqual(requests(database).slice(1), [["solve", "signature", "g", "cold"], ["solve", "members", "Node", "cold"],
-    ["solve", "members", "Leaf", "cold"]]);
+  assert.deepEqual(requests(database), [["solve", "signature", "g"], ["solve", "members", "Node"],
+    ["solve", "members", "Leaf"]]);
 });
 
 test("a closing witness borrows the actual pause and resolved prefix; the classifier finalizes its evidence once", () => {
@@ -622,14 +623,14 @@ test("a closing witness borrows the actual pause and resolved prefix; the classi
     const origin = { request: { query: "typed", key: "key" }, position: { kind: "result" } };
     const cause = { kind: "diagnostic", diagnostic: { kind: "host", unit: origin, code: "TSONIC_DECLARATION_CYCLE" } };
     let finalized;
-    const database = query.createDatabase(null, unbounded, cycle => {
+    const database = observedDatabase(null, unbounded, cycle => {
       const member = cycle.members.find(member => member.fact.query === "typed");
       assert.equal(member.witness.request, "closing"); assert.equal(member.witness.paused, state);
       assert.deepEqual(member.witness.answers, [ready]);
       finalized = { state: member.witness.paused, ready: member.witness.answers.slice() };
       return cycle.members.map(member => member.answerPolicy === "refusal-only" ? { kind: "refused", diagnostic: detected }
         : { kind: "error", cause, data: finalized, diagnostics: [detected], emissions: [{ identity: cause.diagnostic, diagnostic: detected }] });
-    }, "recorded");
+    });
     const result = database.run(entry === "typed" ? typed : body, "key");
     assert.equal(result.kind, entry === "typed" ? "completed" : "refused");
     assert.deepEqual(observed, [["first", 0], ["closing", 1]]);
@@ -656,9 +657,9 @@ test("a projection reads the same completed canonical unit position without a se
       assert.equal(result.error, error);
       return { value, error: result.error };
     }), witness: () => null, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(reader, null).value, [{ value: "actual final type", error }]);
-  assert.equal(database.stats().some(row => row.name === "inferred-part"), false);
+  assert.equal(computations(database).some(row => row.name === "inferred-part"), false);
 });
 
 test("rows in a cycle: Query hands over the whole cycle with each row's witness; a row only names its error value for the classified cause", () => {
@@ -672,7 +673,7 @@ test("rows in a cycle: Query hands over the whole cycle with each row's witness;
   for (const first of ["constant", "type"]) {
     const constant = row("constant", () => type, "no constant");
     const type = row("type", () => constant, "no type");
-    const database = query.createDatabase(null, unbounded, cycle => { classified.push(cycle); return cycle.members.map(() => ({ kind: "error", data: null, emissions: [], cause, diagnostics: [] })); }, "recorded");
+    const database = observedDatabase(null, unbounded, cycle => { classified.push(cycle); return cycle.members.map(() => ({ kind: "error", data: null, emissions: [], cause, diagnostics: [] })); });
     const rows = { constant, type };
     assert.deepEqual(database.run(rows[first], "k").value, { error: first === "constant" ? "no constant" : "no type", cause: "classified", key: "k" });
     assert.deepEqual(database.run(constant, "k").value.error, "no constant");
@@ -712,11 +713,11 @@ test("K3374: driver rows retain the registered policy through mixed cycles and n
     assert.equal(body.answerPolicy === refusalOnly, true);
     assert.equal(value.answerPolicy === errorPolicy, true);
     const classified = [];
-    const database = query.createDatabase(null, unbounded, cycle => {
+    const database = observedDatabase(null, unbounded, cycle => {
       classified.push(cycle);
       return cycle.members.map(member => member.answerPolicy === "refusal-only"
         ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause, diagnostics: [] });
-    }, "recorded");
+    });
     const rows = { body, value, outer };
     const result = database.run(rows[first], null);
     if (first === "value") {
@@ -726,8 +727,8 @@ test("K3374: driver rows retain the registered policy through mixed cycles and n
     } else assert.deepEqual(result, { kind: "refused", diagnostics: [bodyEarned, refusal] });
     assert.deepEqual(database.run(outer, null), { kind: "refused", diagnostics: [bodyEarned, refusal] });
     assert.deepEqual(database.run(outer, null), { kind: "refused", diagnostics: [bodyEarned, refusal] });
-    assert.deepEqual(database.stats().find(entry => entry.name === "outer"), {
-      name: "outer", computed: first === "outer" ? 3 : 2, hits: 0 });
+    assert.deepEqual(computations(database).find(entry => entry.name === "outer"), {
+      name: "outer", computed: first === "outer" ? 3 : 2 });
     assert.deepEqual(classified, [{ members: [
       { fact: fact("body", null, "N"), witness: "body needs value", answerPolicy: "refusal-only" },
       { fact: fact("value", null, "N"), witness: "value needs body", answerPolicy: "typed-error" },
@@ -751,7 +752,7 @@ test("one pause of one hundred thousand synchronous nested answers, and one hund
     producer: { start: () => pause([0], 0),
       resume: (state, answers) => { pauses += 1; return state + 1 === count ? ok(answers[0]) : pause([state + 1], state + 1); } },
     route: nested, witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(wide, null), { kind: "completed", value: count + (count - 1) * 2, diagnostics: [] });
   assert.deepEqual(database.run(long, null), { kind: "completed", value: (count - 1) * 2, diagnostics: [] });
   assert.equal(pauses, count);
@@ -764,7 +765,7 @@ test("diagnostics of a nested application stay with a requester that then refuse
     producer: { start: () => pause([{}], null), resume: () => refuse([refusal]) },
     route: () => driver.nestedRoute({ start: () => ok(1, [nestedFound]), resume: never, route: never, witness: never, answer: value => value }),
     witness: never, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const database = query.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(requester, null), { kind: "refused", diagnostics: [nestedFound, refusal] },
     "in the order earned: what the application found, then the requester's refusal");
   assert.deepEqual(database.diagnostics(), [refusal, nestedFound]);
@@ -772,7 +773,7 @@ test("diagnostics of a nested application stay with a requester that then refuse
   const needs = driver.defineQuery({ name: "needs",
     producer: { start: () => pause([{}], null), resume: (_, answers) => ok(answers[0]) },
     route: () => driver.factRoute(needed, "k", value => value), witness: () => null, keyData: key => key, answerPolicy: { kind: "refusal-only" } });
-  const bounded = query.createDatabase(null, { maximumRecords: 7 }, noCycle, "recorded");
-  assert.deepEqual(bounded.run(needs, null), stoppedAt(7, "needed", "S1:k"));
-  assert.deepEqual(bounded.diagnostics(), [limitReached(7, "needed", "S1:k")]);
+  const bounded = observedDatabase(null, { maximumRecords: 3 }, noCycle);
+  assert.deepEqual(bounded.run(needs, null), stoppedAt(3, "needed", "S1:k"));
+  assert.deepEqual(bounded.diagnostics(), [limitReached(3, "needed", "S1:k")]);
 });

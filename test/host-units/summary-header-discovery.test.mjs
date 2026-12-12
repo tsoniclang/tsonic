@@ -32,10 +32,15 @@ function fixture(provided = 0, count = 1) {
   const input = { execution: { instance, provided }, tir: { body, owner, bindings, lexicalBindings: bindings.bindings,
     dependence: "parametric", signature: 0, completion: 0, yielded: null, sent: null, params, locals: [], nestedBodies: [],
     root: { ...syntax(0), parent: null, kind: "Block", statements: { loc: { pos: 0, end: 0 }, nodes: [] }, tsonic: null },
-    captures: [], scopes: [], evidence: [], asynchronous: false, generator: false } };
+    captures: [], scopes: [], evidence: [], reachesEnd: null, asynchronous: false, generator: false } };
   const reads = [];
   const deps = { account: account(), signatureOf: selected => { assert.equal(selected, 0); reads.push("signature"); return signature; },
     callableEntriesAt: () => assert.fail("No callable reference in this body."), calleeAt: () => assert.fail("No surface call in this body."),
+    virtualAt: () => assert.fail("No virtual call in this body."), codeAt: () => assert.fail("No code call in this body."), accessorAt: () => assert.fail("No accessor in this body."),
+    iteratorAt: () => assert.fail("No iterator in this body."),
+    testedClass: () => assert.fail("No class predicate in this body."),
+    allocatedClass: () => assert.fail("No class allocation in this body."),
+    literalMethodAt: () => assert.fail("No literal method in this body."),
     operationEntriesAt: () => assert.fail("No selected operation in this body."),
     initializerAt: (at, initializer) => {
       const header = params.find(parameter => parameter.id === at.node);

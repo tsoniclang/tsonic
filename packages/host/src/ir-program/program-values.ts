@@ -1,37 +1,17 @@
-import type { DefinitionLocation, InstantiationMeter, InstantiationStop, ProgramLookup } from "./work.js";
+import type { InstantiationMeter, InstantiationStop } from "./work.js";
 import { chargeInstantiationWork, emitInstantiationRecord, reserveInstantiationRecord } from "./work.js";
-import { accountFailure, chargeWork } from "../dataflow/index.js";
-import { summaryKey } from "../ir-facts/index.js";
-import type { InvariantFailure, MessageArgument } from "../diag/contract.js";
+import { accountFailure } from "../dataflow/index.js";
+import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot, SyntaxCopyResult } from "../ir-hir/contract.js";
 import type { BindingLookup, TypeReferenceRewrite } from "./canonical-types.js";
-import type { DefId, ModuleId, SigId, TyId } from "../ids/contract.js";
-import { encodeKey } from "../ids/index.js";
-import { artifactBindingsData, artifactBindingsKey, constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
+import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyInstance, Execution, ComponentSelector, PointerEvidence, SelfBinding, SumArmRole, SumEvidence,
+  ArtifactBindings, BindingVector, BodyInstance, ComponentSelector, PointerEvidence, SelfBinding, SumArmRole, SumEvidence,
   TypeBinding, TypeComponent, TypeEvidence, TypeParameter,
 } from "../ir-types/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
-import type { ProgramRule, SummaryArtifactReference } from "./work-data.js";
-import type { BodyRecord, ProgramIndex } from "./data.js";
-import type { SummaryKey } from "../ir-facts/contract.js";
 import type { ReplayTirCandidate, ReplayTirEmbedding } from "./contract.js";
-
-export function programChildRule(
-  group: "tir-valid" | "mir-valid" | "facts-valid" | "metadata-valid" | "summary-valid" | "dependency-inventory-valid", child: string,
-): ProgramRule {
-  return child === "cross-owner-qualified" ? "cross-owner-qualified" : group;
-}
-
-export function admitBindingVector(meter: InstantiationMeter, distinctCount: number): InstantiationStop | null {
-  const limits = meter.limits;
-  if (distinctCount >= limits.maximumBindingVectorsPerArtifact) {
-    return { kind: "resource-limit", dimension: "binding-vectors", maximum: limits.maximumBindingVectorsPerArtifact };
-  }
-  return null;
-}
 
 const missingBinding: InvariantFailure = { owner: "ir-program", query: null, origin: null,
   message: "A requested binding vector must have dense rows." };
@@ -74,6 +54,7 @@ export function createBindingLookup(
 }
 
 export interface SpecializationReplay {
+  readonly body: BodyId;
   readonly candidate: ReplayTirCandidate;
   readonly embedding: ReplayTirEmbedding;
   readonly pending: ((image: TypeReferenceRewrite) => InstantiationStop | null)[];
@@ -179,89 +160,26 @@ export function followingProjection<Source, Value>(
   return source.kind === "refused" ? source : next(source.value);
 }
 
-export function orderProjection<Value>(scan: ProjectionInventory, values: Value[], compare: (left: Value, right: Value) => ProjectionResult<number>):
-  ProjectionResult<Value[]> {
-  return mergeProjection(scan, values, compare, null, false);
-}
-
-export interface OrderedTextRecord<Value> {
-  readonly value: Value;
-  readonly group: string;
-  readonly key: string;
-}
-
-function compareProjectionText(scan: ProjectionInventory, left: string, right: string): ProjectionResult<number> {
-  const stop = chargeWork(scan.meter.account, left.length + right.length);
-  return stop === null ? copiedProjection(compareText(left, right)) : { kind: "refused", stop };
-}
-
-export function orderTextProjection<Value>(
-  scan: ProjectionInventory, values: Value[], keys: (value: Value) => ProjectionResult<OrderedTextRecord<Value>>,
-): ProjectionResult<Value[]> {
-  if (values.length < 2) return copiedProjection(values);
-  let groupsEmpty = true;
-  const prepared = projectRows(scan, values, read => projectRecord(scan, 3, () => {
-    const keyed = keys(read());
-    if (keyed.kind === "copied" && keyed.value.group.length !== 0) groupsEmpty = false;
-    return keyed;
-  }));
-  if (prepared.kind === "refused") return prepared;
-  return followingProjection(mergeProjection(scan, prepared.value,
-    (left, right) => compareProjectionText(scan, left.key, right.key), value => value.group, groupsEmpty),
-  rows => projectRows(scan, rows, read => projectRead(scan, () => copiedProjection(read().value))));
-}
-
-function mergeProjection<Value>(
-  scan: ProjectionInventory, values: Value[], compare: (left: Value, right: Value) => ProjectionResult<number>,
-  groupOf: ((value: Value) => string) | null, groupsEmpty: boolean,
-): ProjectionResult<Value[]> {
+export function orderProjection<Value>(scan: ProjectionInventory, values: Value[],
+  compare: (left: Value, right: Value) => ProjectionResult<number>): ProjectionResult<Value[]> {
   if (values.length < 2) return copiedProjection(values);
   return projectRecord(scan, 0, () => {
     let current = values;
     let scratch: Value[] = [];
-    let currentSpans: (number | undefined)[] | null = null;
-    let scratchSpans: (number | undefined)[] | null = null;
     for (let width = 1; width < current.length; width *= 2) {
-      const keepSpans = groupOf !== null && !groupsEmpty && width * 2 < current.length;
       for (let start = 0; start < current.length; start += width * 2) {
         const middle = Math.min(start + width, current.length);
         const end = Math.min(start + width * 2, current.length);
         let left = start;
         let right = middle;
-        let leftEnd = groupOf === null || groupsEmpty ? middle : left;
-        let rightEnd = groupOf === null || groupsEmpty ? end : right;
-        let spanStart = start;
-        let previousSpan: number | undefined;
         for (let position = start; position < end; position += 1) {
           const stop = chargeInstantiationWork(scan.meter);
           if (stop !== null) return { kind: "refused", stop };
-          let first: Value | undefined;
-          let second: Value | undefined;
-          if (groupOf !== null && !groupsEmpty && left === leftEnd && right === rightEnd) {
-            spanStart = position;
-            previousSpan = keepSpans ? scratchSpans?.[spanStart] : undefined;
-            leftEnd = left === middle ? left : currentSpans?.[left] ?? left + 1;
-            rightEnd = right === end ? right : currentSpans?.[right] ?? right + 1;
-            if (left !== leftEnd && right !== rightEnd) {
-              first = requirePresent(current[left], missingProjection);
-              second = requirePresent(current[right], missingProjection);
-              const primary = compareProjectionText(scan, groupOf(first), groupOf(second));
-              if (primary.kind === "refused") return primary;
-              if (primary.value < 0) rightEnd = right;
-              else if (primary.value > 0) leftEnd = left;
-            }
-          }
-          if (left === leftEnd) {
-            if (second === undefined) second = requirePresent(current[right], missingProjection);
-            scratch[position] = second;
-            right += 1;
-          } else if (right === rightEnd) {
-            if (first === undefined) first = requirePresent(current[left], missingProjection);
-            scratch[position] = first;
-            left += 1;
-          } else {
-            if (first === undefined) first = requirePresent(current[left], missingProjection);
-            if (second === undefined) second = requirePresent(current[right], missingProjection);
+          if (left === middle) scratch[position] = requirePresent(current[right++], missingProjection);
+          else if (right === end) scratch[position] = requirePresent(current[left++], missingProjection);
+          else {
+            const first = requirePresent(current[left], missingProjection);
+            const second = requirePresent(current[right], missingProjection);
             const comparison = compare(first, second);
             if (comparison.kind === "refused") return comparison;
             if (comparison.value <= 0) {
@@ -272,32 +190,11 @@ function mergeProjection<Value>(
               right += 1;
             }
           }
-          if (keepSpans && left === leftEnd && right === rightEnd) {
-            const spanEnd = position + 1;
-            const nonSingleton = spanEnd - spanStart > 1;
-            if (nonSingleton || previousSpan !== undefined) {
-              const boundary = chargeInstantiationWork(scan.meter);
-              if (boundary !== null) return { kind: "refused", stop: boundary };
-              if (scratchSpans === null) {
-                const allocation = emitInstantiationRecord(scan.meter);
-                if (allocation !== null) return { kind: "refused", stop: allocation };
-                scratchSpans = [];
-              }
-              if (previousSpan === undefined) {
-                const entry = reserveInstantiationRecord(scan.meter);
-                if (entry !== null) return { kind: "refused", stop: entry };
-              }
-              scratchSpans[spanStart] = nonSingleton ? spanEnd : undefined;
-            }
-          }
         }
       }
       const previous = current;
       current = scratch;
       scratch = previous;
-      const previousSpans: (number | undefined)[] | null = currentSpans;
-      currentSpans = scratchSpans;
-      scratchSpans = previousSpans;
     }
     return copiedProjection(current);
   });
@@ -400,34 +297,13 @@ function prepareBoundSelf(scan: ProjectionInventory, actual: Extract<SelfBinding
     (owner, type) => ({ kind: "bound", owner, type }));
 }
 
-function prepareOwnedRigid<Owner, Value>(scan: ProjectionInventory, readOwner: () => Owner, build: (owner: Owner) => Value):
-  PreparedReferenceProjection<Value> {
-  const stop = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 2);
-  if (stop !== null) return { kind: "refused", stop };
-  const owner = readOwner();
-  return { kind: "copied", value: () => build(owner) };
-}
-
-interface BindingRowRetention {
-  readonly parameter: (scan: ProjectionInventory, value: TypeBinding) => PreparedReferenceProjection<TypeBinding>;
-  readonly self: (scan: ProjectionInventory, value: SelfBinding) => PreparedReferenceProjection<SelfBinding>;
-}
-
-const borrowedBindingRows: BindingRowRetention = { parameter: prepareTypeBinding, self: prepareSelfBinding };
-const ownedMirBindingRows: BindingRowRetention = {
-  parameter: (scan, value) => value.kind === "bound" ? prepareBoundType(scan, value)
-    : prepareOwnedRigid(scan, () => value.parameter, parameter => ({ kind: "rigid", parameter })),
-  self: (scan, value) => value.kind === "bound" ? prepareBoundSelf(scan, value)
-    : prepareOwnedRigid(scan, () => value.owner, owner => ({ kind: "rigid", owner })),
-};
-
-function prepareBindingVector(scan: ProjectionInventory, bindings: BindingVector, retention: BindingRowRetention):
+export function prepareBindingsProjection(scan: ProjectionInventory, bindings: BindingVector):
   PreparedReferenceProjection<BindingVector> {
   const header = inventoryRecord(scan, 4);
   if (header !== null) return { kind: "refused", stop: header };
   let ready: BindingRowPlan<BindingVector> | undefined;
   scan.pending.push(() => {
-    const prepared = prepareBindingFamilies(scan, bindings, retention);
+    const prepared = prepareBindingFamilies(scan, bindings);
     if (prepared.kind === "refused") return prepared.stop;
     ready = prepared.value;
     return null;
@@ -435,23 +311,15 @@ function prepareBindingVector(scan: ProjectionInventory, bindings: BindingVector
   return { kind: "copied", value: rewrite => requirePresent(ready, denseBindings)(rewrite) };
 }
 
-export function prepareBindingsProjection(scan: ProjectionInventory, bindings: BindingVector): PreparedReferenceProjection<BindingVector> {
-  return prepareBindingVector(scan, bindings, borrowedBindingRows);
-}
-
-export function prepareMirBindingsProjection(scan: ProjectionInventory, bindings: BindingVector): PreparedReferenceProjection<BindingVector> {
-  return prepareBindingVector(scan, bindings, ownedMirBindingRows);
-}
-
-function prepareBindingFamilies(scan: ProjectionInventory, bindings: BindingVector, retention: BindingRowRetention):
+function prepareBindingFamilies(scan: ProjectionInventory, bindings: BindingVector):
   PreparedReferenceProjection<BindingVector> {
-  const selves = prepareBindingFamily(scan, bindings.selfBindings, row => retention.self(scan, row));
+  const selves = prepareBindingFamily(scan, bindings.selfBindings, row => prepareSelfBinding(scan, row));
   if (selves.kind === "refused") return selves;
-  const captured = prepareBindingFamily(scan, bindings.capturedBindings, row => retention.parameter(scan, row));
+  const captured = prepareBindingFamily(scan, bindings.capturedBindings, row => prepareTypeBinding(scan, row));
   if (captured.kind === "refused") return captured;
-  const method = prepareBindingFamily(scan, bindings.methodBindings, row => retention.parameter(scan, row));
+  const method = prepareBindingFamily(scan, bindings.methodBindings, row => prepareTypeBinding(scan, row));
   if (method.kind === "refused") return method;
-  const classes = prepareBindingFamily(scan, bindings.classBindings, row => retention.parameter(scan, row));
+  const classes = prepareBindingFamily(scan, bindings.classBindings, row => prepareTypeBinding(scan, row));
   if (classes.kind === "refused") return classes;
   return { kind: "copied", value: rewrite => ({
       classBindings: classes.value.map(row => row(rewrite)),
@@ -773,90 +641,4 @@ export function prepareEvidenceProjection(scan: ProjectionInventory, read: () =>
     type: rewrite.type(type), component, category, numeric, nominal,
     sum: preparedSum(rewrite), pointer: preparedPointer(rewrite),
   }) };
-}
-
-export function artifactEnvironmentKey(definition: DefId, bindings: ArtifactBindings): string {
-  return encodeKey([definition, artifactBindingsData(bindings)]);
-}
-
-export const summaryBindingsOf = (key: SummaryKey): ArtifactBindings => key.kind === "body"
-  ? key.execution.instance.bindings : key.execution.request.bindings;
-
-export const summaryReferenceOf = (key: SummaryKey): SummaryArtifactReference => key.kind === "body"
-  ? { kind: "summary", target: "body", body: key.execution.instance.body, provided: key.execution.provided }
-  : { kind: "summary", target: "declared", definition: key.execution.request.definition,
-      endpoint: key.execution.request.endpoint, ordinal: key.execution.request.ordinal, provided: key.execution.provided };
-
-export const summaryReferenceKey = (reference: SummaryArtifactReference): string => encodeKey(reference.target === "body"
-  ? [reference.target, reference.body, reference.provided]
-  : [reference.target, reference.definition, reference.endpoint, reference.ordinal, reference.provided]);
-
-export function uniqueRows<Identity, Value>(
-  rows: readonly Value[],
-  identityOf: (row: Value) => Identity,
-): ReadonlyMap<Identity, Value | null> {
-  const result = new Map<Identity, Value | null>();
-  for (const row of rows) {
-    const identity = identityOf(row);
-    result.set(identity, result.has(identity) ? null : row);
-  }
-  return result;
-}
-
-export function programLookup(index: ProgramIndex): ProgramLookup {
-  const definitions: DefinitionLocation[] = [];
-  for (const module of index.modules) {
-    for (const entry of module.items) definitions.push({ module: module.module, entry });
-  }
-  const bodiesByModule = new Map<ModuleId, BodyRecord[]>();
-  for (const record of index.bodies) {
-    const previous = bodiesByModule.get(record.module);
-    if (previous === undefined) bodiesByModule.set(record.module, [record]);
-    else previous.push(record);
-  }
-  const executionsByInstance = new Map<string, Execution[]>();
-  const executions = new Map<string, Execution | null>();
-  for (const operation of index.dependencyInventory.operations) {
-    if (operation.kind !== "body") continue;
-    const execution = operation.execution;
-    const selected = executionKey(execution);
-    executions.set(selected, executions.has(selected) ? null : execution);
-    const key = instanceKey(execution.instance);
-    const previous = executionsByInstance.get(key);
-    if (previous === undefined) executionsByInstance.set(key, [execution]);
-    else previous.push(execution);
-  }
-  return {
-    packages: uniqueRows(index.packages, record => record.id),
-    modules: uniqueRows(index.modules, record => record.module),
-    definitions: uniqueRows(definitions, location => location.entry.definition),
-    bodiesByModule,
-    instances: uniqueRows(index.bodies, record => instanceKey(record.instance)),
-    executions,
-    executionsByInstance,
-    metadata: uniqueRows(index.metadata, record => artifactEnvironmentKey(record.key.definition, record.key.bindings)),
-    summaries: uniqueRows(index.summaries, record => summaryKey(record.key)),
-    constants: uniqueRows(index.constants, record => constantReferenceKey(record.reference)),
-  };
-}
-
-export function textDetail(value: string): MessageArgument {
-  return { kind: "text", value };
-}
-
-export function numberDetail(value: number): MessageArgument {
-  return { kind: "number", value };
-}
-
-export function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-export function compareInstances(left: BodyInstance, right: BodyInstance): number {
-  return compareText(left.body, right.body)
-    || compareText(artifactBindingsKey(left.bindings), artifactBindingsKey(right.bindings));
-}
-
-export function compareExecutions(left: Execution, right: Execution): number {
-  return compareInstances(left.instance, right.instance) || left.provided - right.provided;
 }

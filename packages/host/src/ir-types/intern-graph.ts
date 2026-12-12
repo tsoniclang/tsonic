@@ -2,12 +2,12 @@ import type { InternTypeGraph, TypePublicationStop, TypeTerm, SignatureInput } f
 import type { TyId, SigId } from "../ids/contract.js";
 import { TypeArena } from "./arena.js";
 import { stageGraph } from "./graph-stage.js";
-import { fixedTypeTerm, remapTerm, remapSignature } from "./canonical.js";
+import { remapTerm, remapSignature } from "./canonical.js";
 import { copyType, copySignature } from "./copy.js";
 import { readTypeData, readSignatureData } from "./publication-read.js";
 import { chargeWork, chargeCreated, workLimit, createdLimit } from "./work.js";
 import { signatureIdentifier, required } from "./value.js";
-import { typeText } from "./print.js";
+import { typeTermKey } from "./identity.js";
 
 export const internTypeGraph: InternTypeGraph = (deps, input) => {
   const { work, types } = deps;
@@ -29,26 +29,31 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
   const mappedSignatures: SigId[] = new Array(signatureCount);
   const typeRows = new Map<number, TypeTerm>();
   const signatureRows = new Map<number, SignatureInput>();
+  let snapshotOnly = true;
+  let singletonKey: string | null = null;
   const typeOf = (type: TyId): TyId => {
     if (!Number.isSafeInteger(type) || type < 0 || Object.is(type, -0) || type >= typeBase + typeCount)
       throw new TypeError("ir-types: a graph type reference is outside its snapshot and input domain.");
+    if (type >= typeBase) snapshotOnly = false;
     return type;
   };
   const signatureOf = (signature: SigId): SigId => {
     if (!Number.isSafeInteger(signature) || signature < 0 || Object.is(signature, -0) || signature >= signatureBase + signatureCount)
       throw new TypeError("ir-types: a graph signature reference is outside its snapshot and input domain.");
+    if (signature >= signatureBase) snapshotOnly = false;
     return signature;
   };
   for (let position = 0; position < typeCount; position++) {
     if (!chargeWork(work, 1)) return workLimit(work);
     const value = terms[position];
     if (value === undefined) throw new TypeError("ir-types: a graph type vector must be dense.");
-    const admitted = readTypeData(value, work, "retain", true);
+    const admitted = readTypeData(value, work, true);
     if (admitted.kind === "resource-limit") return admitted;
     const row = copyType(remapTerm(admitted.value, typeOf, signatureOf));
-    if (typeCount === 1 && signatureCount === 0 && fixedTypeTerm(row)) {
+    if (typeCount === 1 && signatureCount === 0 && snapshotOnly) {
       if (!chargeWork(work, 2)) return workLimit(work);
-      const previous = TypeArena.typeKeys(types).get(typeText(row));
+      singletonKey = typeTermKey(row);
+      const previous = TypeArena.typeKeys(types).get(singletonKey);
       if (previous !== undefined) {
         mappedTypes[position] = previous;
         return { kind: "complete", value: { types: mappedTypes, signatures: mappedSignatures } };
@@ -60,22 +65,22 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
     if (!chargeWork(work, 1)) return workLimit(work);
     const value = signatures[position];
     if (value === undefined) throw new TypeError("ir-types: a graph signature vector must be dense.");
-    const admitted = readSignatureData(value, work, "retain");
+    const admitted = readSignatureData(value, work);
     if (admitted.kind === "resource-limit") return admitted;
     signatureRows.set(signatureBase + position, remapSignature(copySignature({ id: signatureIdentifier(signatureBase + position),
       ...admitted.value }), typeOf, signatureOf));
   }
   const grow = (count: number): TypePublicationStop | null => chargeWork(work, count) ? null : workLimit(work);
-  const staged = stageGraph(types, typeRows, signatureRows, {
+  const staged = stageGraph(types, typeRows, signatureRows, singletonKey, {
     phase: "construction",
     step: (count = 1) => grow(count),
     growth: grow,
     type: value => {
-      const admitted = readTypeData(value, work, "retain");
+      const admitted = readTypeData(value, work);
       return admitted.kind === "resource-limit" ? admitted : null;
     },
     signature: value => {
-      const admitted = readSignatureData(value, work, "retain");
+      const admitted = readSignatureData(value, work);
       return admitted.kind === "resource-limit" ? admitted : null;
     },
     beforeMember: null,

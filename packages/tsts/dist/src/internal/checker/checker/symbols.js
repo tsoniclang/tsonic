@@ -2,7 +2,7 @@ import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-ad
 import { interfaceCallOccurrence } from "./interface-call-application.js";
 import { appendSignaturesWithOccurrences, Checker_getSignaturesOfStructuredType } from "./signatures.js";
 import { activeBackingCandidate, checkedComponent, withBackingConstraint } from "./backing-constraint-evidence.js";
-import { Checker_instantiateTypeWorkerWithCapture } from "./types.js";
+import { Checker_checkCallableEnd, Checker_instantiateTypeWorkerWithCapture } from "./types.js";
 import { recordProviderStructuredTypeDemand } from "../../../extensions/provider-materialization-integration.js";
 import { callEvidenceWantedForCallee, retainElementCallCalleeEvidence, retainIdentifierCallCalleeEvidence, retainPropertyCallCalleeEvidence, } from "./call-evidence.js";
 import { NewGoStructMap } from "../../../go/compat.js";
@@ -10,7 +10,7 @@ import { GetNamespaceDeclarationNode, IsImportCall, IsImportOrExportSpecifier } 
 import { Named_imports_from_a_JSON_file_into_an_ECMAScript_module_are_not_allowed_when_module_is_set_to_0 } from "../../diagnostics/generated/messages.js";
 import { isShorthandAmbientModuleSymbol } from "../utilities.js";
 import { Checker_hasSignatures } from "./signatures.js";
-import { Checker_canHaveSyntheticDefault } from "./support.js";
+import { Checker_canHaveSyntheticDefault, retainOccurrenceFailure } from "./support.js";
 import { isESMFormatImportImportingCommonjsFormatFile } from "./state.js";
 import { Checker_cloneTypeAsModuleType, Checker_getSpreadType, Checker_getTypeWithSyntheticDefaultOnly, Checker_isValidSpreadType, Checker_mapTypeEx, Checker_removeType, mapNativeTypeMembers } from "./types.js";
 import * as xxh3 from "../../../go/github.com/zeebo/xxh3.js";
@@ -44,7 +44,7 @@ import { NodeFlagsPossiblyContainsImportMeta, NodeFlagsBlockScoped } from "../..
 import { InternalSymbolNameComputed, InternalSymbolNameAssignmentDeclaration, InternalSymbolNameExportEquals, InternalSymbolNameImportAttributes, InternalSymbolNameExportStar, InternalSymbolNameIndex, InternalSymbolNameMissing, InternalSymbolNameDefault, InternalSymbolNameType, InternalSymbolNameCall, InternalSymbolNameNew, InternalSymbolNameModuleExports, InternalSymbolNamePrefix, InternalSymbolNameThis, InternalSymbolNameConstructor, SymbolName } from "../../ast/symbol.js";
 import { Memoize, IfElse, Find, Filter, Map, Some, Every, GetSpellingSuggestion, ConcatenateSeq, FindLast, LastOrNil, OrElse, CountWhere, AppendIfUnique, FirstOrNil } from "../../core/core.js";
 import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
-import { completedRequiredPropertySource, DeclaredIndexReadSource, directTypeSource, retainErrorOperandSource } from "./source-type-answers.js";
+import { completedRequiredPropertyAnnotation, DeclaredIndexReadSource, directPropertyAnnotation, directTypeSource, retainFailedPropertySource, retainFailedReceiverSource } from "./source-type-answers.js";
 import { Node_TypeArgumentList } from "../../ast/ast.js";
 import { IsNonLocalAlias, GetSourceFileOfNode, GetFirstIdentifier, GetNodeId, NodeKindIs, FindAncestor, FindAncestorOrQuit, FindAncestorFalse, FindAncestorTrue, FindAncestorQuit, ToFindAncestorResult, GetNameOfDeclaration, GetContainingClass, GetContainingFunction, IsAmbientModule, IsGlobalScopeAugmentation, IsExternalModuleAugmentation, IsStatic, IsClassLike, IsClassOrInterfaceLike, IsParameterPropertyDeclaration, IsFunctionLike, GetImmediatelyInvokedFunctionExpression, IsExternalOrCommonJSModule, IsBlockOrCatchScoped, HasStaticModifier, IsAliasSymbolDeclaration, HasAccessorModifier, IsQuestionToken, IsPrivateIdentifierClassElementDeclaration, IsFunctionLikeDeclaration, NodeIsMissing, NodeIsSynthesized, GetRootDeclaration, IsValidTypeOnlyAliasUseSite, IsTypeOnlyImportDeclaration, IsTypeOnlyImportOrExportDeclaration, GetEnclosingBlockScopeContainer, IsAccessor, FindAncestorKind, IsEntityName, IsEntityNameExpression, GetHostSignatureFromJSDoc, HasSyntacticModifier, HasModifier, NodeIsPresent, GetDeclarationOfKind, IsBindingPattern, IsVariableDeclarationInitializedToRequire, IsVariableLike, IsTypeDeclaration, GetExternalModuleName, GetImportAttributes, IsExclusivelyTypeOnlyImportOrExport, IsGlobalSourceFile, GetDeclarationContainer, GetAssignmentDeclarationKind, JSDeclarationKindModuleExports, JSDeclarationKindExportsProperty, FindConstructorDeclaration, GetFirstConstructorWithBody, HasAbstractModifier, IsThisInTypeQuery, SkipParentheses, GetSymbolId, GetModuleInstanceState, ModuleInstanceStateNonInstantiated, ModuleInstanceStateInstantiated, NewHasFileName, IsEnumConst, IsComputedNonLiteralName, GetTextOfPropertyName, IsInfinityOrNaNString, HasDynamicName, HasContextSensitiveParameters, IsAssignmentTarget, IsStringLiteralLike, GetReparsedNodeForNode, GetPropertyNameForPropertyNameNode, IsThisIdentifier, IsPartOfTypeQuery, IsPartOfTypeNode, IsPropertyName, CanHaveSymbol, IsExpression, IsExpressionNode, IsAssertionExpression, IsThisParameter, IsInJSFile, IsOptionalChain, IsNodeDescendantOf, GetSourceFileOfModule, IsJsonSourceFile, ModuleExportNameIsDefault, IsRightSideOfQualifiedNameOrPropertyAccess, GetExternalModuleImportEqualsDeclarationExpression, IsExternalModuleImportEqualsDeclaration, IsDeclarationNameOrImportPropertyName, IsLiteralComputedPropertyDeclarationName, IsLiteralImportTypeNode, IsBindableObjectDefinePropertyCall, IsJsxTagName, IsInExpressionContext, IsExpressionWithTypeArgumentsInClassExtendsClause, IsJSDocNameReferenceContext, GetNodeAtPosition, IsForInOrOfStatement, IsLeftHandSideExpression, IsTypeReferenceType, IsDeclarationName, IsAccessExpression, HasAmbientModifier, IsClassElement, IsCatchClauseVariableDeclarationOrBindingElement, IsObjectLiteralOrClassExpressionMethodOrAccessor, IsPlainJSFile, IsImportOrImportEqualsDeclaration, IsInternalModuleImportEqualsDeclaration, IsJsxOpeningLikeElement, GetCombinedNodeFlags, IsCallOrNewExpression } from "../../ast/utilities.js";
 import { GetNewTargetContainer } from "../../ast/utilities.js";
@@ -102,7 +102,7 @@ import { Checker_getDeclaringClass, Checker_isClassDerivedFromDeclaringClasses, 
 import { Checker_isAssignmentToReadonlyEntity, Checker_isReadonlyAssignmentDeclaration, Checker_isTypeAssignableToKind, Checker_checkInheritedPropertiesAreIdentical, Checker_areDeclarationFlagsIdentical } from "./relations.js";
 import { Checker_isCommonJSRequire, Checker_getThisContainer } from "./support-queries.js";
 import { Checker_getCannotFindNameDiagnosticForName, Checker_reportMergeSymbolError, Checker_isDeprecatedSymbol, Checker_addDeprecatedSuggestion, Checker_checkAndReportErrorForInvalidInitializer, Checker_checkAndReportErrorForMissingPrefix, Checker_checkAndReportErrorForExtendingInterface, Checker_checkAndReportErrorForUsingTypeAsNamespace, Checker_checkAndReportErrorForExportingPrimitiveType, Checker_checkAndReportErrorForUsingNamespaceAsTypeOrValue, Checker_checkAndReportErrorForUsingTypeAsValue, Checker_checkAndReportErrorForUsingValueAsType, Checker_addErrorOrSuggestion, Checker_addTypeOnlyDeclarationRelatedInfo, Checker_getDeprecatedSuggestionNode, Checker_reportDuplicateMemberErrors, Checker_IsDeprecatedDeclaration, Checker_isErrorType, Checker_getCannotResolveModuleNameErrorForSpecificModule, Checker_checkAndReportErrorForResolvingImportAliasToTypeOnlySymbol, Checker_reportErrorsFromWidening, Checker_issueMemberSpecificError } from "./diagnostics.js";
-import { Checker_reportCircularityError } from "./diagnostics.js";
+import { Checker_reportCircularityError, checkMemberReceiver } from "./diagnostics.js";
 import { Checker_symbolReferenced, Checker_errorOrSuggestion, Checker_errorSkippedOnNoEmit, Checker_symbolIsValue } from "./support.js";
 import { getFirstDeclaration, getExcludedSymbolFlags, createDiagnosticForNode, isImmediatelyUsedInInitializerOfBlockScopedVariable, isPropertyImmediatelyReferencedWithinDeclaration, getModuleSpecifierFromNode, isNotOverload, ReferenceHintExportImportEquals, ReferenceHintExportSpecifier, isExportOrExportExpression, findIndexInfo, isLateBindableAST, instantiateList, isConflictingPrivateProperty, CheckModeNormal, CheckModeRestBindingElement, IterationUseDestructuring, UnionReductionLiteral, UnionReductionSubtype, UnusedKindLocal, getTypeReferenceName, isThisless, isInstantiatedModule, getFirstNonAmbientClassOrFunctionDeclaration, DeclarationSpacesNone, DeclarationSpacesExportValue, DeclarationSpacesExportType, DeclarationSpacesExportNamespace, getSymbolPath, getAliasKey, getTypeListKey, isLocalTypeAlias, shouldMarkIdentifierAliasReferenced, ReferenceHintIdentifier, ReferenceHintProperty, compareTypesEqual, isPrototypeProperty, isLiteralType, hasTypeJsonImportAttribute, getVerbatimModuleSyntaxErrorMessage } from "./state.js";
 import { intrinsicTypeKinds, IntrinsicTypeKindUnknown } from "./state.js";
@@ -1457,6 +1457,8 @@ export function Checker_checkAccessorDeclaration(receiver, node) {
         Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver, node, returnType);
     }
     Checker_checkSourceElement(receiver, Node_Body(node));
+    if (node.Kind !== KindGetAccessor)
+        Checker_checkCallableEnd(receiver, node, false);
     Checker_setNodeLinksForPrivateIdentifierScope(receiver, node);
 }
 /**
@@ -5343,7 +5345,7 @@ export function Checker_checkIndexedAccess(receiver, node, checkMode, constructi
     if ((node.Flags & NodeFlagsOptionalChain) !== 0) {
         return Checker_checkElementAccessChain(receiver, node, checkMode, constructionOwner);
     }
-    const sourceReceiverType = Checker_checkNonNullExpression(receiver, Node_Expression(node), constructionOwner);
+    const sourceReceiverType = checkMemberReceiver(receiver, Checker_checkExpression(receiver, Node_Expression(node), constructionOwner), node);
     const selected = selectedElementAccessCapture(receiver, node);
     const result = checkElementAccessExpressionWithEvidence(receiver, node, sourceReceiverType, checkMode, selected);
     if (selected !== undefined) {
@@ -5372,7 +5374,7 @@ export function Checker_checkElementAccessChain(receiver, node, checkMode, const
 function checkElementAccessChainWithEvidence(receiver, node, checkMode, selected, constructionOwner) {
     const exprType = Checker_checkExpression(receiver, Node_Expression(node), constructionOwner);
     const nonOptionalType = Checker_getOptionalExpressionType(receiver, exprType, Node_Expression(node));
-    const sourceReceiverType = Checker_checkNonNullType(receiver, nonOptionalType, Node_Expression(node));
+    const sourceReceiverType = checkMemberReceiver(receiver, nonOptionalType, node);
     const selectedResult = checkElementAccessExpressionWithEvidence(receiver, node, sourceReceiverType, checkMode, selected);
     return Checker_propagateOptionalTypeMarker(receiver, selectedResult, node, nonOptionalType !== exprType);
 }
@@ -5425,7 +5427,7 @@ export function Checker_getResolvedSourceElementAccessInfo(receiver, node, admit
         sourceResultType = checkElementAccessChainWithEvidence(receiver, node, CheckModeNormal, selected);
     }
     else {
-        const sourceReceiverType = Checker_checkNonNullExpression(receiver, Node_Expression(node));
+        const sourceReceiverType = checkMemberReceiver(receiver, Checker_checkExpression(receiver, Node_Expression(node)), node);
         sourceResultType = checkElementAccessExpressionWithEvidence(receiver, node, sourceReceiverType, CheckModeNormal, selected);
     }
     const receiverExpression = Node_Expression(node);
@@ -5444,6 +5446,12 @@ export function Checker_getResolvedSourceElementAccessInfo(receiver, node, admit
     const accessMode = checkedAccessMode(node);
     const receiverSymbol = Checker_getResolvedSymbolOrNil(receiver, receiverExpression);
     const writable = selectedElementAccessIsWritable(receiver, node, selected);
+    const selectedReadDeclaration = selected.sourceSymbol !== undefined && accessMode !== "write"
+        ? selectedSourceMemberDeclaration(receiver, selected, "read")
+        : undefined;
+    const selectedWriteDeclaration = selected.sourceSymbol !== undefined && (accessMode === "write" || accessMode === "read-write")
+        ? selectedSourceMemberDeclaration(receiver, selected, "write")
+        : undefined;
     let writeFailure;
     if (!writable && (accessMode === "write" || accessMode === "read-write") && selected.indexSelections.length === 1) {
         admitNativeChecker(receiver, "work");
@@ -5471,6 +5479,8 @@ export function Checker_getResolvedSourceElementAccessInfo(receiver, node, admit
         ...(selected.sourceDeclaration === undefined ? {} : { sourceDeclaration: selected.sourceDeclaration }),
         ...(selected.selectedSymbol === undefined ? {} : { selectedSymbol: selected.selectedSymbol }),
         ...(selected.selectedDeclaration === undefined ? {} : { selectedDeclaration: selected.selectedDeclaration }),
+        ...(selectedReadDeclaration === undefined ? {} : { selectedReadDeclaration }),
+        ...(selectedWriteDeclaration === undefined ? {} : { selectedWriteDeclaration }),
         ...(selected.selectedElementIndex === undefined ? {} : { selectedElementIndex: selected.selectedElementIndex }),
         writable,
         ...(writeFailure === undefined ? {} : { writeFailure }),
@@ -5500,6 +5510,8 @@ function checkElementAccessExpressionWithEvidence(receiver, node, exprType, chec
     const indexExpression = AsElementAccessExpression(node).ArgumentExpression;
     const indexType = Checker_checkExpression(receiver, indexExpression);
     if (Checker_isErrorType(receiver, objectType) || objectType === receiver.silentNeverType) {
+        if (objectType !== receiver.silentNeverType)
+            retainFailedReceiverSource(receiver, node, checkMode, objectType, Node_Expression(node), objectType);
         return objectType;
     }
     if (isConstEnumObjectType(objectType) && !IsStringLiteralLike(indexExpression)) {
@@ -5516,6 +5528,8 @@ function checkElementAccessExpressionWithEvidence(receiver, node, exprType, chec
     const indexedAccessType = OrElse(getIndexedAccessTypeOrUndefinedWithEvidence(receiver, objectType, effectiveIndexType, accessFlags, node, undefined, selected), receiver.errorType);
     const selectedSymbol = LinkStore_Get(receiver.symbolNodeLinks, node).resolvedSymbol;
     const resultType = Checker_checkIndexedAccessIndexType(receiver, Checker_getFlowTypeOfAccessExpression(receiver, node, selectedSymbol, indexedAccessType, indexExpression, checkMode), node);
+    if (resultType !== undefined && Checker_isErrorType(receiver, resultType) && Checker_isErrorType(receiver, indexedAccessType))
+        retainFailedPropertySource(receiver, node, checkMode, resultType, selectedSymbol);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType)) {
         selected.selected = true;
         if (selected.methodType !== resultType)
@@ -6601,7 +6615,7 @@ export function Checker_checkPropertyAccessExpression(receiver, node, checkMode,
         return Checker_checkPropertyAccessChain(receiver, node, checkMode, constructionOwner);
     }
     const expr = Node_Expression(node);
-    const sourceReceiverType = Checker_checkNonNullExpression(receiver, expr, constructionOwner);
+    const sourceReceiverType = checkMemberReceiver(receiver, Checker_checkExpression(receiver, expr, constructionOwner), node);
     const selected = selectedPropertyAccessCapture(receiver, node);
     const result = checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node, expr, sourceReceiverType, AsPropertyAccessExpression(node).name, checkMode, writeOnly, selected);
     if (selected !== undefined) {
@@ -6622,7 +6636,7 @@ export function Checker_checkPropertyAccessExpression(receiver, node, checkMode,
 export function Checker_checkPropertyAccessChain(receiver, node, checkMode, constructionOwner) {
     const leftType = Checker_checkExpression(receiver, Node_Expression(node), constructionOwner);
     const nonOptionalType = Checker_getOptionalExpressionType(receiver, leftType, Node_Expression(node));
-    const sourceReceiverType = Checker_checkNonNullType(receiver, nonOptionalType, Node_Expression(node));
+    const sourceReceiverType = checkMemberReceiver(receiver, nonOptionalType, node);
     const selected = selectedPropertyAccessCapture(receiver, node);
     const selectedResult = checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node, Node_Expression(node), sourceReceiverType, Node_Name(node), checkMode, false, selected);
     const result = Checker_propagateOptionalTypeMarker(receiver, selectedResult, node, nonOptionalType !== leftType);
@@ -6664,12 +6678,12 @@ export function Checker_getResolvedSourcePropertyAccessInfo(receiver, node) {
     if ((node.Flags & NodeFlagsOptionalChain) !== 0) {
         const leftType = Checker_checkExpression(receiver, Node_Expression(node));
         const nonOptionalType = Checker_getOptionalExpressionType(receiver, leftType, Node_Expression(node));
-        const sourceReceiverType = Checker_checkNonNullType(receiver, nonOptionalType, Node_Expression(node));
+        const sourceReceiverType = checkMemberReceiver(receiver, nonOptionalType, node);
         const selectedResult = checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node, Node_Expression(node), sourceReceiverType, Node_Name(node), CheckModeNormal, false, selected);
         sourceResultType = Checker_propagateOptionalTypeMarker(receiver, selectedResult, node, nonOptionalType !== leftType);
     }
     else {
-        const sourceReceiverType = Checker_checkNonNullExpression(receiver, Node_Expression(node));
+        const sourceReceiverType = checkMemberReceiver(receiver, Checker_checkExpression(receiver, Node_Expression(node)), node);
         sourceResultType = checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node, Node_Expression(node), sourceReceiverType, Node_Name(node), CheckModeNormal, false, selected);
     }
     const receiverExpression = Node_Expression(node);
@@ -6693,10 +6707,10 @@ export function Checker_getResolvedSourcePropertyAccessInfo(receiver, node) {
             ? selected.writeType
             : undefined;
     const selectedReadDeclaration = accessMode === "read" || accessMode === "delete" || accessMode === "read-write"
-        ? selectedPropertyAccessDeclaration(selected, "read")
+        ? selectedSourceMemberDeclaration(receiver, selected, "read")
         : undefined;
     const selectedWriteDeclaration = accessMode === "write" || accessMode === "read-write"
-        ? selectedPropertyAccessDeclaration(selected, "write")
+        ? selectedSourceMemberDeclaration(receiver, selected, "write")
         : undefined;
     admitNativeChecker(receiver, "retained", 3);
     return Object.freeze({
@@ -6723,12 +6737,21 @@ export function Checker_getResolvedSourcePropertyAccessInfo(receiver, node) {
         callCallee: Checker_isMethodAccessForCall(receiver, node),
     });
 }
-function selectedPropertyAccessDeclaration(selected, selectionMode) {
+function selectedSourceMemberDeclaration(receiver, selected, selectionMode) {
+    const symbol = selected.selectedSymbol;
+    if (symbol === undefined || (symbol.Flags & SymbolFlagsAccessor) === 0)
+        return selected.selectedDeclaration;
     const accessorKind = selectionMode === "read" ? KindGetAccessor : KindSetAccessor;
-    return selected.selectedSymbol === undefined
-        ? selected.selectedDeclaration
-        : GetDeclarationOfKind(selected.selectedSymbol, accessorKind)
-            ?? selected.selectedDeclaration;
+    admitNativeChecker(receiver, "work");
+    const declarations = symbol.Declarations;
+    if (declarations !== undefined)
+        for (let index = 0; index < declarations.length; index += 1) {
+            admitNativeChecker(receiver, "work");
+            const declaration = declarations[index];
+            if (declaration?.Kind === accessorKind)
+                return declaration;
+        }
+    return selected.selectedDeclaration;
 }
 function resolvedSourceAccessTypes(accessMode, sourceReadType, sourceWriteType) {
     switch (accessMode) {
@@ -7010,8 +7033,8 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
                 Checker_markLinkedReferences(receiver, node, ReferenceHintProperty, undefined, leftType);
             }
             if (Checker_isErrorType(receiver, apparentType)) {
-                if (node.Kind === KindPropertyAccessExpression && leftType === receiver.errorType)
-                    retainErrorOperandSource(receiver, node, checkMode, left);
+                if (node.Kind === KindPropertyAccessExpression && leftType !== undefined && Checker_isErrorType(receiver, leftType))
+                    retainFailedReceiverSource(receiver, node, checkMode, receiver.errorType, left, leftType);
                 return receiver.errorType;
             }
             retainAnyLikePropertyAccessSelection(selected, node, apparentType, parentSymbol, undefined, writeOnly);
@@ -7090,7 +7113,7 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
         LinkStore_Get(receiver.symbolNodeLinks, node).resolvedSymbol = prop;
         Checker_checkPropertyAccessibility(receiver, node, left.Kind === KindSuperKeyword, IsWriteAccess(node), apparentType, prop);
         if (Checker_isAssignmentToReadonlyEntity(receiver, node, prop, assignmentKind)) {
-            Checker_error(receiver, right, Cannot_assign_to_0_because_it_is_a_read_only_property, Node_Text(right));
+            reportMemberAccessFailure(receiver, node, right, Cannot_assign_to_0_because_it_is_a_read_only_property, Node_Text(right));
             return receiver.errorType;
         }
         if (Checker_isThisPropertyAccessInConstructor(receiver, node, prop)) {
@@ -7118,6 +7141,9 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
         }
     }
     const resultType = Checker_getFlowTypeOfAccessExpression(receiver, node, prop, propType, right, checkMode);
+    if (node.Kind === KindPropertyAccessExpression && resultType !== undefined && Checker_isErrorType(receiver, resultType)
+        && propType !== undefined && Checker_isErrorType(receiver, propType))
+        retainFailedPropertySource(receiver, node, checkMode, resultType, prop);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType) && resultType !== receiver.silentNeverType) {
         if (propType !== resultType)
             selected.methodApplication = undefined;
@@ -7234,6 +7260,7 @@ export function Checker_getPrivateIdentifierPropertyOfType(receiver, leftType, l
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkPrivateIdentifierPropertyAccess","kind":"method","status":"implemented","sigHash":"d909c8271107403f30d54f3678fd9ce848a3222424dd133e81bdc0594c0fd99a","bodyHash":"1507f723c6240a904a6f3b56c8e93b0d2ee306f096e59a29429faa1dfe46e5bb"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain the exact published private-name rejection on its actual access expression, keeping the original name token and related reports."}
  *
  * Go source:
  * func (c *Checker) checkPrivateIdentifierPropertyAccess(leftType *Type, right *ast.Node, lexicallyScopedIdentifier *ast.Symbol) bool {
@@ -7285,19 +7312,24 @@ export function Checker_checkPrivateIdentifierPropertyAccess(receiver, leftType,
     }
     const diagName = DeclarationNameToString(right);
     if (propertyOnType !== undefined) {
+        const access = right?.Parent;
+        const occurrence = IsPropertyAccessExpression(access) && Node_Name(access) === right ? access : undefined;
         const typeValueDecl = propertyOnType.ValueDeclaration;
         const typeClass = GetContainingClass(typeValueDecl);
         if (lexicallyScopedIdentifier !== undefined && lexicallyScopedIdentifier.ValueDeclaration !== undefined) {
             const lexicalValueDecl = lexicallyScopedIdentifier.ValueDeclaration;
             const lexicalClass = GetContainingClass(lexicalValueDecl);
             if (FindAncestor(lexicalClass, (node_) => typeClass === node_) !== undefined) {
-                const diagnostic = Checker_error(receiver, right, The_property_0_cannot_be_accessed_on_type_1_within_this_class_because_it_is_shadowed_by_another_private_identifier_with_the_same_spelling, diagName, Checker_TypeToString(receiver, leftType));
+                const diagnostic = NewDiagnosticForNode(right, The_property_0_cannot_be_accessed_on_type_1_within_this_class_because_it_is_shadowed_by_another_private_identifier_with_the_same_spelling, diagName, Checker_TypeToString(receiver, leftType));
+                const published = Checker_addDiagnostic(receiver, diagnostic);
                 Diagnostic_AddRelatedInfo(diagnostic, createDiagnosticForNode(lexicalValueDecl, The_shadowing_declaration_of_0_is_defined_here, diagName));
                 Diagnostic_AddRelatedInfo(diagnostic, createDiagnosticForNode(typeValueDecl, The_declaration_of_0_that_you_probably_intended_to_use_is_defined_here, diagName));
+                retainOccurrenceFailure(receiver, occurrence, published);
                 return true;
             }
         }
-        Checker_error(receiver, right, Property_0_is_not_accessible_outside_class_1_because_it_has_a_private_identifier, diagName, Checker_symbolToString(receiver, Node_Symbol(typeClass)));
+        const diagnostic = NewDiagnosticForNode(right, Property_0_is_not_accessible_outside_class_1_because_it_has_a_private_identifier, diagName, Checker_symbolToString(receiver, Node_Symbol(typeClass)));
+        retainOccurrenceFailure(receiver, occurrence, Checker_addDiagnostic(receiver, diagnostic));
         return true;
     }
     return false;
@@ -7829,13 +7861,13 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
     if (isSuper) {
         if ((flags & ModifierFlagsAbstract) !== 0) {
             if (errorNode !== undefined) {
-                Checker_error(receiver, errorNode, Abstract_method_0_in_class_1_cannot_be_accessed_via_super_expression, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, Checker_getDeclaringClass(receiver, prop)));
+                reportMemberAccessFailure(receiver, location, errorNode, Abstract_method_0_in_class_1_cannot_be_accessed_via_super_expression, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, Checker_getDeclaringClass(receiver, prop)));
             }
             return false;
         }
         if ((flags & ModifierFlagsStatic) === 0 && Some(prop.Declarations ?? [], isClassInstanceProperty)) {
             if (errorNode !== undefined) {
-                Checker_error(receiver, errorNode, Class_field_0_defined_by_the_parent_class_is_not_accessible_in_the_child_class_via_super, Checker_symbolToString(receiver, prop));
+                reportMemberAccessFailure(receiver, location, errorNode, Class_field_0_defined_by_the_parent_class_is_not_accessible_in_the_child_class_via_super, Checker_symbolToString(receiver, prop));
             }
             return false;
         }
@@ -7848,7 +7880,7 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
         const parentSymbol = Checker_getParentOfSymbol(receiver, prop);
         if (parentSymbol !== undefined && (parentSymbol.Flags & SymbolFlagsClass) !== 0 && Checker_isNodeUsedDuringClassInitialization(receiver, location)) {
             if (errorNode !== undefined) {
-                Checker_error(receiver, errorNode, Abstract_property_0_in_class_1_cannot_be_accessed_in_the_constructor, Checker_symbolToString(receiver, prop), Checker_symbolToString(receiver, parentSymbol));
+                reportMemberAccessFailure(receiver, location, errorNode, Abstract_property_0_in_class_1_cannot_be_accessed_in_the_constructor, Checker_symbolToString(receiver, prop), Checker_symbolToString(receiver, parentSymbol));
             }
             return false;
         }
@@ -7860,7 +7892,7 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
         const declaringClassDeclaration = GetClassLikeDeclarationOfSymbol(Checker_getParentOfSymbol(receiver, prop));
         if (!Checker_isNodeWithinClass(receiver, location, declaringClassDeclaration)) {
             if (errorNode !== undefined) {
-                Checker_error(receiver, errorNode, Property_0_is_private_and_only_accessible_within_class_1, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, Checker_getDeclaringClass(receiver, prop)));
+                reportMemberAccessFailure(receiver, location, errorNode, Property_0_is_private_and_only_accessible_within_class_1, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, Checker_getDeclaringClass(receiver, prop)));
             }
             return false;
         }
@@ -7890,7 +7922,7 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
                 if (classType === undefined) {
                     classType = containingType;
                 }
-                Checker_error(receiver, errorNode, Property_0_is_protected_and_only_accessible_within_class_1_and_its_subclasses, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, classType));
+                reportMemberAccessFailure(receiver, location, errorNode, Property_0_is_protected_and_only_accessible_within_class_1_and_its_subclasses, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, classType));
             }
             return false;
         }
@@ -7909,11 +7941,16 @@ export function Checker_checkPropertyAccessibilityAtLocation(receiver, location,
     }
     if (effectiveContainingType === undefined || !Checker_hasBaseType(receiver, effectiveContainingType, enclosingClass)) {
         if (errorNode !== undefined && effectiveContainingType !== undefined) {
-            Checker_error(receiver, errorNode, Property_0_is_protected_and_only_accessible_through_an_instance_of_class_1_This_is_an_instance_of_class_2, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, enclosingClass), Checker_TypeToString(receiver, effectiveContainingType));
+            reportMemberAccessFailure(receiver, location, errorNode, Property_0_is_protected_and_only_accessible_through_an_instance_of_class_1_This_is_an_instance_of_class_2, Checker_symbolToString(receiver, prop), Checker_TypeToString(receiver, enclosingClass), Checker_TypeToString(receiver, effectiveContainingType));
         }
         return false;
     }
     return true;
+}
+function reportMemberAccessFailure(checker, access, site, message, ...args) {
+    const original = Checker_addDiagnostic(checker, NewDiagnosticForNode(site, message, ...args));
+    if (access !== undefined && (IsPropertyAccessExpression(access) || IsElementAccessExpression(access)))
+        retainOccurrenceFailure(checker, access, original);
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.symbolHasNonMethodDeclaration","kind":"method","status":"implemented","sigHash":"37a1f6d6430cb7479ff53356e52641eb347ac21076c283db53db229f47ebb0ce","bodyHash":"50de700783caad7ad2c66fbb20d1a3c311dbc97924bbe8207076206775e06c13"}
@@ -12639,28 +12676,28 @@ export function Checker_getPropertyOfType(receiver, t, name) {
 export function Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers) {
     return getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers);
 }
-function interfaceMethodTarget(application) {
+function namedMethodTarget(application) {
     if ((application.flags & TypeFlagsObject) === 0)
         return undefined;
     const target = (application.objectFlags & ObjectFlagsReference) !== 0
         ? Type_Target(application)
         : (application.objectFlags & ObjectFlagsClassOrInterface) !== 0 ? application : undefined;
-    return target?.symbol !== undefined && (target.symbol.Flags & SymbolFlagsInterface) !== 0 ? target : undefined;
+    return target?.symbol !== undefined && (target.symbol.Flags & (SymbolFlagsClass | SymbolFlagsInterface)) !== 0 ? target : undefined;
 }
 function resolvedMethodApplication(receiver, application, resolved, name, member) {
     const inherited = resolved.inheritedMethodApplications?.get(name);
     if (inherited !== undefined)
         return inherited ?? undefined;
     admitNativeChecker(receiver, "work");
-    const target = interfaceMethodTarget(application);
+    const target = namedMethodTarget(application);
     return target !== undefined && Type_AsInterfaceType(target)?.declaredMembers?.get(name) === Checker_getTargetSymbol(receiver, member)
         ? application : undefined;
 }
 function selectedMethodApplication(receiver, application) {
     admitNativeChecker(receiver, "work");
-    const target = interfaceMethodTarget(application);
+    const target = namedMethodTarget(application);
     const owner = target === undefined ? undefined : Type_AsInterfaceType(target);
-    if (target === undefined || owner === undefined)
+    if (target?.symbol === undefined || (target.symbol.Flags & SymbolFlagsInterface) === 0 || owner === undefined)
         return undefined;
     if ((application.objectFlags & ObjectFlagsReference) === 0) {
         admitNativeChecker(receiver, "retained", 3);
@@ -13246,6 +13283,10 @@ function inheritedMethodAnchor(receiver, owner, name, member) {
     const structured = Type_AsStructuredType(owner);
     return structured !== undefined && structured.members?.get(name) === member
         ? resolvedMethodApplication(receiver, owner, structured, name, member) : undefined;
+}
+export function readSelectedMethodApplication(checker, receiver, member) {
+    admitNativeChecker(checker, "work");
+    return inheritedMethodAnchor(checker, receiver, member.Name, member) ?? null;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveDeclaredMembers","kind":"method","status":"implemented","sigHash":"ebbc7376a9f5c3d77dc74d2dd70a2a736293155bb00cd82acf9a265bcc86c8ea","bodyHash":"cd1ec7855c64058bc9603b1f07627bb05ff875bc20d04a0ee0369143bf077220"}
@@ -14256,7 +14297,23 @@ export function Checker_getTypeOfMappedSymbol(receiver, symbol_) {
         const templateType = Checker_getTemplateTypeFromMappedType(receiver, OrElse(mappedTarget, mappedType));
         const mappedLinks = LinkStore_Get(receiver.mappedSymbolLinks, symbol_);
         const mapper = appendTypeMapping(Type_AsMappedType(mappedType).__tsgoEmbedded0.mapper, Checker_getTypeParameterFromMappedType(receiver, mappedType), mappedLinks.keyType);
-        let propType = Checker_instantiateType(receiver, templateType, mapper);
+        let indexed = templateType;
+        if (templateType !== undefined && (templateType.flags & TypeFlagsUnion) !== 0) {
+            const arms = Type_Types(templateType);
+            if (arms.length === 2) {
+                const [left, right] = arms;
+                if (left !== undefined && (left.flags & TypeFlagsUndefined) !== 0)
+                    indexed = right;
+                else if (right !== undefined && (right.flags & TypeFlagsUndefined) !== 0)
+                    indexed = left;
+            }
+        }
+        let source;
+        if (indexed !== undefined && (indexed.flags & TypeFlagsIndexedAccess) !== 0) {
+            admitNativeChecker(receiver, "retained");
+            source = { template: indexed, receiver: undefined, index: undefined, value: undefined };
+        }
+        let propType = Checker_instantiateTypeWithAliasAndCapture(receiver, templateType, mapper, undefined, undefined, source);
         if (receiver.strictNullChecks && (symbol_.Flags & SymbolFlagsOptional) !== 0 && !Checker_maybeTypeOfKind(receiver, propType, (TypeFlagsUndefined | TypeFlagsVoid))) {
             propType = Checker_getOptionalType(receiver, propType, true);
         }
@@ -14265,6 +14322,10 @@ export function Checker_getTypeOfMappedSymbol(receiver, symbol_) {
         }
         if (Checker_popTypeResolution(receiver)) {
             if (links.resolvedType === undefined) {
+                if (source?.value !== undefined && "Kind" in source.value && propType !== undefined && propType !== receiver.errorType) {
+                    admitNativeChecker(receiver, "retained");
+                    links.mappedValueSource = source.value;
+                }
                 links.resolvedType = propType;
             }
         }
@@ -15388,7 +15449,7 @@ export function Checker_isNamedMember(receiver, symbol_, id) {
 export function Checker_instantiateTypeWithAlias(receiver, t, m, alias) {
     return Checker_instantiateTypeWithAliasAndCapture(receiver, t, m, alias, undefined);
 }
-export function Checker_instantiateTypeWithAliasAndCapture(receiver, t, m, alias, capture) {
+export function Checker_instantiateTypeWithAliasAndCapture(receiver, t, m, alias, capture, indexedSource) {
     admitNativeChecker(receiver, "work");
     if (t === undefined ||
         m === undefined ||
@@ -15424,8 +15485,8 @@ export function Checker_instantiateTypeWithAliasAndCapture(receiver, t, m, alias
     receiver.TotalInstantiationCount++;
     receiver.instantiationCount++;
     receiver.instantiationDepth++;
-    const result = capture === undefined ? Checker_instantiateTypeWorker(receiver, t, m, alias)
-        : Checker_instantiateTypeWorkerWithCapture(receiver, t, m, alias, capture);
+    const result = capture === undefined && indexedSource === undefined ? Checker_instantiateTypeWorker(receiver, t, m, alias)
+        : Checker_instantiateTypeWorkerWithCapture(receiver, t, m, alias, capture, indexedSource);
     if (index === -1) {
         Checker_popActiveMapper(receiver);
     }
@@ -15530,9 +15591,17 @@ export function Checker_getTypeFromIndexedAccessTypeNode(receiver, node) {
         const indexType = Checker_getTypeFromTypeNode(receiver, AsIndexedAccessTypeNode(node).IndexType);
         const potentialAlias = Checker_getAliasForTypeNode(receiver, node);
         const source = { receiver: objectType, index: indexType, value: undefined };
-        links.resolvedType = indexedAccessTypeEx(receiver, objectType, indexType, AccessFlagsNone, node, potentialAlias, source);
-        if (source.value !== undefined)
-            links.resolvedTypeSource = source.value;
+        const result = indexedAccessTypeEx(receiver, objectType, indexType, AccessFlagsNone, node, potentialAlias, source);
+        const retained = source.value;
+        if (retained !== undefined && node !== undefined) {
+            if ("Kind" in retained) {
+                admitNativeChecker(receiver, "retained", 2);
+                links.resolvedTypeSource = { kind: "indexed-read", annotation: node, properties: [retained] };
+            }
+            else
+                links.resolvedTypeSource = retained;
+        }
+        links.resolvedType = result;
     }
     return links.resolvedType;
 }
@@ -17331,7 +17400,7 @@ export function Checker_getIndexedAccessType(receiver, objectType, indexType) {
 export function Checker_getIndexedAccessTypeEx(receiver, objectType, indexType, accessFlags, accessNode, alias) {
     return indexedAccessTypeEx(receiver, objectType, indexType, accessFlags, accessNode, alias);
 }
-function indexedAccessTypeEx(receiver, objectType, indexType, accessFlags, accessNode, alias, source) {
+export function indexedAccessTypeEx(receiver, objectType, indexType, accessFlags, accessNode, alias, source) {
     const result = getIndexedAccessTypeOrUndefinedWithEvidence(receiver, objectType, indexType, accessFlags, accessNode, alias, undefined, source);
     if (result === undefined) {
         return IfElse(accessNode !== undefined, receiver.errorType, receiver.unknownType);
@@ -17721,7 +17790,11 @@ function getPropertyTypeForIndexTypeWithEvidence(receiver, originalObjectType, o
 }
 function reportIndexLookupFailure(receiver, occurrence, index, fullIndex, diagnostic) {
     const original = Checker_addDiagnostic(receiver, diagnostic);
-    if (original !== undefined && fullIndex === index && !IsTypeAny(index) && IsIndexedAccessTypeNode(occurrence)) {
+    if (original === undefined || fullIndex !== index || IsTypeAny(index))
+        return;
+    if (IsElementAccessExpression(occurrence))
+        retainOccurrenceFailure(receiver, occurrence, original);
+    else if (IsIndexedAccessTypeNode(occurrence)) {
         const links = LinkStore_Get(receiver.typeNodeLinks, occurrence);
         if (links.resolvedType === undefined)
             links.resolutionFailure = original;
@@ -17767,7 +17840,7 @@ function getPropertyTypeForIndexTypeObserved(receiver, originalObjectType, objec
             if (accessExpression !== undefined) {
                 Checker_markPropertyAsReferenced(receiver, prop, accessExpression, Checker_isSelfTypeAccess(receiver, Node_Expression(accessExpression), objectType.symbol));
                 if (Checker_isAssignmentToReadonlyEntity(receiver, accessExpression, prop, getAssignmentTargetKind(accessExpression))) {
-                    Checker_error(receiver, AsElementAccessExpression(accessExpression).ArgumentExpression, Cannot_assign_to_0_because_it_is_a_read_only_property, Checker_symbolToString(receiver, prop));
+                    reportMemberAccessFailure(receiver, accessExpression, AsElementAccessExpression(accessExpression).ArgumentExpression, Cannot_assign_to_0_because_it_is_a_read_only_property, Checker_symbolToString(receiver, prop));
                     return undefined;
                 }
                 if ((accessFlags & AccessFlagsCacheSymbol) !== 0) {
@@ -17789,7 +17862,8 @@ function getPropertyTypeForIndexTypeObserved(receiver, originalObjectType, objec
                 return Checker_getUnionType(receiver, [propType, receiver.undefinedType]);
             }
             if (source !== undefined && propType !== undefined)
-                source.value = completedRequiredPropertySource(receiver, prop, propType);
+                source.value = accessNode === undefined
+                    ? directPropertyAnnotation(receiver, prop, propType) : completedRequiredPropertyAnnotation(receiver, prop, propType);
             return propType;
         }
         if (everyType(objectType, isTupleType) && isNumericLiteralName(propName)) {
@@ -19763,13 +19837,9 @@ export function Checker_getAwaitedTypeNoAlias(receiver, t) {
  * }
  */
 export function Checker_getAwaitedTypeNoAliasEx(receiver, t, errorNode, diagnosticMessage, ...args) {
-    if (IsTypeAny(t)) {
+    const key = awaitedTypeCacheKey(receiver, t);
+    if (key === undefined)
         return t;
-    }
-    if (Checker_isAwaitedTypeInstantiation(receiver, t)) {
-        return t;
-    }
-    const key = { kind: CachedTypeKindAwaitedType, typeId: t.id };
     const cachedAwaitedType = receiver.cachedTypes.get(key);
     if (cachedAwaitedType !== undefined) {
         return cachedAwaitedType;
@@ -19822,6 +19892,18 @@ export function Checker_getAwaitedTypeNoAliasEx(receiver, t, errorNode, diagnost
     }
     receiver.cachedTypes.set(key, t);
     return t;
+}
+function awaitedTypeCacheKey(checker, type) {
+    return IsTypeAny(type) || Checker_isAwaitedTypeInstantiation(checker, type) ? undefined
+        : { kind: CachedTypeKindAwaitedType, typeId: type.id };
+}
+export function Checker_getCompletedAwaitedTypeNoAlias(checker, type) {
+    admitNativeChecker(checker, "work");
+    const key = awaitedTypeCacheKey(checker, type);
+    if (key === undefined)
+        return type;
+    admitNativeChecker(checker, "work");
+    return checker.cachedTypes.get(key);
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.isSomeSymbolAssigned","kind":"method","status":"implemented","sigHash":"7abf1804e9a60103cd96133da50bc7289dd901ff9eb3efb31a193b3cdbeca549","bodyHash":"e3ddbf1d040517b8ec6c7ff49ce8ffafec6c5503b6a6954ef77a1f07b92f820b"}

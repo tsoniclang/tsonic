@@ -26,8 +26,8 @@ export const partition: GroupsOf = (deps, bodies) => {
   let origin: Origin | null = null;
   let stopped: DataflowStop | undefined;
   const refuse = (limit: DataflowStop): Result<readonly InferenceGroup[]> => refused(bodies, limit, origin);
-  const take = (count: number): boolean => {
-    const outcome = chargeWork(account, count);
+  const take = (count: number, records = 0): boolean => {
+    const outcome = chargeWork(account, count) ?? (records === 0 ? null : chargeResultEntries(account, records));
     if (outcome === null) return true;
     stopped = outcome;
     return false;
@@ -166,16 +166,21 @@ export const partition: GroupsOf = (deps, bodies) => {
       excluded.add(present(ready[present(index.get(nested), "a nested body's index")], "a nested body").root.id);
     }
     const seen = new Set<HirNode>();
-    const pending: Iterator<HirNode>[] = [];
+    const pending: (Iterator<HirNode> | ValueNameChildren)[] = [];
     let current: HirNode | null = body.root;
+    let nameMeaning: NameMeaning = "type";
     while (true) {
       if (current === null) {
         const frame = pending.at(-1);
         if (frame === undefined) break;
         if (!take(1)) return stop();
-        const next = frame.next();
+        const valueNames = "children" in frame;
+        const next = (valueNames ? frame.children : frame).next();
         if (next.done === true) pending.pop();
-        else current = next.value;
+        else {
+          current = next.value;
+          nameMeaning = valueNames ? "value" : "type";
+        }
         continue;
       }
       if (!take(1)) return stop();
@@ -190,7 +195,7 @@ export const partition: GroupsOf = (deps, bodies) => {
       if (node.kind === "Identifier") {
         const name = node.tsonic;
         if (name.role === "value" || name.role === "shorthand-value" || name.role === "type-name" || name.role === "assignment-target") {
-          if (!useResolution(position, name.resolution, node.origin)) return stop();
+          if (!useResolution(position, name.resolution, name.role === "type-name" ? nameMeaning : "value", node.origin)) return stop();
         }
       } else if (node.kind === "BinaryExpression") {
         const initializer = compoundStorageInitializer(deps, node, () => take(1));
@@ -205,7 +210,7 @@ export const partition: GroupsOf = (deps, bodies) => {
         }
       } else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
         const member = node.tsonic;
-        if (member.role === "enum-member" || member.role === "array-extent") {
+        if (member.role === "enum-member" || member.role === "number-constant" || member.role === "array-extent" || member.role === "string-extent") {
           if (!take(1)) return stop();
           const target = definitions.get(member.selectedMember.owner);
           if (target !== undefined && !edge(position, target)) return stop();
@@ -217,7 +222,11 @@ export const partition: GroupsOf = (deps, bodies) => {
           }
         }
       }
-      pending.push(iterateChildrenOfSyntax(node));
+      const valueNames = node.kind === "TypeQuery" || node.kind === "ImportType" && node.isTypeOf
+        || node.kind === "QualifiedName" && nameMeaning === "value";
+      if (valueNames && !take(1, 1)) return stop();
+      const children = iterateChildrenOfSyntax(node);
+      pending.push(valueNames ? { children } : children);
     }
   }
   const graph: number[][] = [];
@@ -233,16 +242,24 @@ export const partition: GroupsOf = (deps, bodies) => {
   return groups.kind === "complete" ? { kind: "ok", value: groups.value, diagnostics: [] } : refuse(groups);
 };
 
+type NameMeaning = "type" | "value";
+
+interface ValueNameChildren {
+  readonly children: Iterator<HirNode>;
+}
+
 interface BindingVertex {
   readonly row: HirModuleBinding;
   readonly vertex: number;
-  expanded: boolean;
+  expanded: NameMeaning | "all" | null;
+  alternate: number | null;
+  nearest: HirModuleBinding["target"] | null;
 }
 
 function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definitions: ReadonlyMap<DefId, number>,
   bodyIndices: ReadonlyMap<BodyId, number>, bodiesInOrder: readonly HirBody[], roles: readonly BodyRole[],
-  take: (count: number) => boolean, edge: (from: number, to: number) => boolean):
-  ((from: number, target: HirResolution, origin: Origin) => boolean) | null {
+  take: (count: number, records?: number) => boolean, edge: (from: number, to: number) => boolean):
+  ((from: number, target: HirResolution, meaning: NameMeaning, origin: Origin) => boolean) | null {
   const items = new Map<DefId, Map<NodeId, BindingVertex>>();
   const bodies = new Map<BodyId, Map<NodeId, BindingVertex>>();
   const parameters = new Map<BodyId, ReadonlyMap<LocalId, HirParam>>();
@@ -259,7 +276,7 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
       const occurrence = row.occurrence;
       const node = ordinal(occurrence);
       const entries = occurrence.kind === "item" ? items.get(occurrence.value.owner) : bodies.get(occurrence.value.body);
-      const entry: BindingVertex = { row, vertex: successors.length, expanded: false };
+      const entry: BindingVertex = { row, vertex: successors.length, expanded: null, alternate: null, nearest: null };
       if (entries === undefined) {
         const nodes = new Map([[node, entry]]);
         if (occurrence.kind === "item") items.set(occurrence.value.owner, nodes);
@@ -281,7 +298,7 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
     const target = definitions.get(definition);
     return target === undefined || edge(from, target);
   };
-  return (from, target, origin) => {
+  return (from, target, meaning, origin) => {
     const pending = [{ from, target }];
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
       const actual = next.target;
@@ -289,12 +306,32 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
         case "intrinsic-value": break;
         case "binding": {
           const binding = bindingOf(actual.occurrence);
-          if (!edge(next.from, binding.vertex)) return false;
-          if (binding.expanded) break;
-          if (!take(1)) return false;
-          binding.expanded = true;
-          const nearest = binding.row.target;
-          if (nearest.kind === "available") pending.push({ from: binding.vertex, target: nearest.value });
+          let vertex = binding.vertex;
+          if (binding.expanded === meaning || binding.expanded === "all") {
+            if (!edge(next.from, vertex)) return false;
+            break;
+          }
+          if (binding.expanded === null) {
+            if (!edge(next.from, vertex) || !take(1)) return false;
+            binding.expanded = meaning;
+            binding.nearest = binding.row.target;
+          } else {
+            if (binding.alternate !== null) {
+              if (!edge(next.from, binding.alternate)) return false;
+              break;
+            }
+            if (!take(1, 1)) return false;
+            vertex = successors.length;
+            successors.push(new Set());
+            binding.alternate = vertex;
+            if (!edge(next.from, vertex)) return false;
+          }
+          const nearest = present(binding.nearest ?? undefined, "an acquired nearest binding target");
+          if (nearest.kind === "declaration-meanings") pending.push({ from: vertex, target: nearest[meaning] });
+          else {
+            if (nearest.kind !== "available" || nearest.value.kind !== "binding") binding.expanded = "all";
+            if (nearest.kind === "available") pending.push({ from: vertex, target: nearest.value });
+          }
           break;
         }
         case "declarations":

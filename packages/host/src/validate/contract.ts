@@ -3,8 +3,7 @@ import type { BodyId, ItemNodeRef, ModuleId, NodeRef } from "../ids/contract.js"
 import type { SignatureOf, TypeOf } from "../ir-types/contract.js";
 import type { CheckedTypingCut, HirModule, HirNode } from "../ir-hir/contract.js";
 import type { RuleTable } from "../ir-infer/contract.js";
-import type { TirBody, TirVerifierInput } from "../ir-tir/contract.js";
-import type { BoundLibraries } from "../libraries/contract.js";
+import type { TirBody, TirOperationSource } from "../ir-tir/contract.js";
 
 export type FormsScope =
   | { readonly kind: "module-header"; readonly module: ModuleId }
@@ -12,7 +11,7 @@ export type FormsScope =
   | { readonly kind: "execution"; readonly body: BodyId; readonly root: HirNode };
 
 export interface FormDiagnosticSite {
-  readonly kind: "unsupported-form" | "augmentation-frontier";
+  readonly kind: "unsupported-form" | "augmentation-frontier" | "unsafe-scope-position";
   readonly module: ModuleId;
   readonly report: HirNode;
   readonly cut: HirNode;
@@ -29,8 +28,7 @@ export interface FormsReportDeps {
 }
 
 export interface SafetyDeps {
-  readonly libraries: BoundLibraries;
-  readonly verification: TirVerifierInput;
+  readonly source: TirOperationSource;
 }
 
 export interface ConsistencyDeps<State> {

@@ -27,7 +27,7 @@ stable content/owner identities rather than source basenames that can collide.
       "assemblyName": "Example.App",
       "namespace": "Example.Generated",
       "outputType": "Exe",
-      "targetFramework": "net10.0",
+      "targetFramework": "net11.0",
       "publishAot": true
     }
   }]
@@ -62,13 +62,13 @@ program needs. MSBuild builds their source for the same
 framework as the application and restores their NuGet dependencies. There is
 no separate runtime build command and no precompiled runtime DLL to replace.
 
-The default framework is `net10.0`. Choose another in the C# target entry:
+The minimum and default framework is `net11.0`. To choose a later framework:
 
 ```json
 {
   "id": "csharp",
   "options": {
-    "targetFramework": "net11.0",
+    "targetFramework": "net12.0",
     "outputType": "Exe"
   }
 }
@@ -118,7 +118,7 @@ and emitted C# links it, declare the appropriate build reference as well.
     "options": {
       "projectFile": "native/Example.csproj",
       "providerReferences": {
-        "directories": ["native/bin/Debug/net10.0"]
+        "directories": ["native/bin/Debug/net11.0"]
       }
     }
   }]
@@ -136,7 +136,7 @@ For a project at `native/Example.csproj` and generated files under
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
@@ -157,7 +157,7 @@ source project:
 ```xml
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <DirectoryBuildPropsPath>$(MSBuildThisFileDirectory)../../node_modules/@tsonic/csharp-runtime/Directory.Build.props</DirectoryBuildPropsPath>
     <TsonicRuntimeArtifactsPath>$(MSBuildThisFileDirectory)../../.tsonic/cache/csharp/runtime/</TsonicRuntimeArtifactsPath>
   </PropertyGroup>

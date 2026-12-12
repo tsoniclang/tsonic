@@ -1,6 +1,6 @@
 import type { Result } from "../../diag/contract.js";
 import type { DataflowAccount } from "../../dataflow/contract.js";
-import type { LivenessFacts } from "../../ir-facts/contract.js";
+import type { ExecutionStorageUse } from "../../ir-facts/contract.js";
 import type { MirBody } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 
@@ -13,4 +13,4 @@ export interface StorageUseInput {
   readonly body: MirBody;
 }
 
-export type AnalyzeStorageUse = (deps: StorageUseDeps, input: StorageUseInput) => Result<LivenessFacts>;
+export type AnalyzeStorageUse = (deps: StorageUseDeps, input: StorageUseInput) => Result<ExecutionStorageUse>;

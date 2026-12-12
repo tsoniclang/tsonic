@@ -87,7 +87,7 @@ function indexedSelection(deps: DeclsDeps, site: Site, deferredType: TyId, recei
   if (keys.length > 1) keys.sort(compareMemberKeys);
   const { root, origin, unit } = site;
   return { kind: "paused", paused: { root, origin, unit, kind: "inventory", receiver, keys },
-    requests: [{ kind: "membersOf", receiver }], earned: [] };
+    requests: [{ kind: "membersOf", request: receiver }], earned: [] };
 }
 
 function indexedMember(site: Site, requests: readonly MemberTypeRequest[], next: number,
@@ -128,12 +128,13 @@ function noIndexedMember(inventory: MemberInventory): string {
 }
 
 type KeyCategory = Extract<SourceCategory, "number" | "string" | "symbol">;
+type IndexableKey = Exclude<MemberKey, { readonly kind: "private" }>;
 
-function keyCategory(key: MemberKey): KeyCategory {
+function keyCategory(key: IndexableKey): KeyCategory {
   return key.kind === "text" ? "string" : key.kind;
 }
 
-function keyLiteral(key: MemberKey): LiteralTypeValue {
+function keyLiteral(key: IndexableKey): LiteralTypeValue {
   switch (key.kind) {
     case "text": return { kind: "string", value: key.value };
     case "number": return { kind: "number", value: key.value };
@@ -156,14 +157,15 @@ function keyDomain(deps: DeclsDeps, site: Site, inventory: MemberInventory): Typ
     else return fail("Bound keyof requires the actual effective key domain of its non-scalar index signature.");
   }
   const maximum = deps.typeExpansion.maximumUnionMembers;
-  if (wide.size > maximum || wide.size === 0 && inventory.members.length > maximum)
+  if (wide.size > maximum)
     return exhausted(site, "union-members", maximum);
-  const keys: MemberKey[] = [];
+  const keys: IndexableKey[] = [];
   for (let position = 0; position < inventory.members.length; position++) {
     const stop = stopped();
     if (stop !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stop, site.origin, site.unit) };
     const member = inventory.members[position];
     if (member === undefined) return fail("The actual member inventory is dense.");
+    if (member.key.kind === "private") continue;
     if (wide.has(keyCategory(member.key))) continue;
     if (keys.length + wide.size >= maximum) return exhausted(site, "union-members", maximum);
     keys.push(member.key);
@@ -228,7 +230,7 @@ export const produceType: ProduceType = (deps, request, operator, unit, match) =
     const receiver = projection.source;
     if (deferred(readType(deps.types, receiver))) return complete(site, type, { kind: "dynamic" });
     return { kind: "paused", paused: { ...site, kind: "keys", receiver },
-      requests: [{ kind: "membersOf", receiver }], earned: [] };
+      requests: [{ kind: "membersOf", request: receiver }], earned: [] };
   }
   if (projection.projection.kind === "conditional") {
     const conditional = projection.projection;
@@ -272,7 +274,7 @@ export const resumeProduceType: ResumeProduceType = (deps, paused, answers) => {
     return indexedSelection(deps, paused, paused.projection, paused.receiver, term);
   }
   if (paused.kind === "inventory" || paused.kind === "keys") {
-    if (answer.kind !== "membersOf" || answer.value.receiver !== paused.receiver)
+    if (answer.kind !== "membersOf" || answer.request !== paused.receiver || answer.value.receiver !== paused.receiver)
       return fail("Type production requires the completed inventory of its actual receiver.");
     if (answer.value.completeness.kind !== "complete")
       return unavailable(paused, paused.kind === "keys" ? "Keyof does not have a complete finite property inventory."

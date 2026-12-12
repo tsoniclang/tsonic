@@ -91,19 +91,19 @@ export function sourcePropertyNames(module: ModuleId, names: readonly RawPropert
 }
 
 function sourceShape(node: Hir.SyntaxNode<Hir.SyntaxPhase>):
-  Pick<ModuleDefinitions["sourceOccurrences"][number], "typeSyntax" | "explicitReceiver"> {
-  if (node.kind === "Parameter" && node.name.kind === "Identifier" && node.name.text === "this")
-    return { explicitReceiver: true };
+  Pick<ModuleDefinitions["sourceOccurrences"][number], "typeSyntax" | "explicitReceiver" | "parameterAnnotation"> {
+  if (node.kind === "Parameter") return { ...(node.name.kind === "Identifier" && node.name.text === "this" ? { explicitReceiver: true } : {}),
+    ...(node.type === null ? {} : { parameterAnnotation: node.type.id }) };
   if (node.kind === "TupleType") return { typeSyntax: { kind: "tuple",
-    spreadOperands: node.elements.nodes.map(element => element.kind === "RestType" ? element.type.id : null) } };
+    elements: node.elements.nodes.map(element => element.kind === "RestType" ? { spread: element.type.id } : element.id) } };
   if (node.kind === "ParenthesizedType" || node.kind === "TypeOperator" && node.operator === "ReadonlyKeyword")
     return { typeSyntax: { kind: "tuple-wrapper", target: node.type.id } };
   if (node.kind === "TypeOperator" && node.operator === "KeyOfKeyword") return { typeSyntax: { kind: "keyof", target: node.type.id } };
   if (node.kind === "ConditionalType") return { typeSyntax: {
     kind: "conditional", check: node.checkType.id, extends: node.extendsType.id, whenTrue: node.trueType.id, whenFalse: node.falseType.id } };
-  if (node.kind === "PropertySignature" && node.type !== null)
+  if ((node.kind === "PropertySignature" || node.kind === "PropertyDeclaration") && node.type !== null)
     return { typeSyntax: { kind: "property-annotation", type: node.type.id } };
-  if (node.kind === "IndexedAccessType") return { typeSyntax: { kind: "indexed", index: node.indexType.id } };
+  if (node.kind === "IndexedAccessType") return { typeSyntax: { kind: "indexed", index: node.indexType.id, object: node.objectType.id } };
   if (node.kind === "TypeAliasDeclaration") return { typeSyntax: { kind: "alias", result: node.type.id,
     parameters: node.typeParameters?.nodes.map(parameter => parameter.id) ?? [] } };
   if (node.kind === "MappedType") return { typeSyntax: { kind: "mapped", parameter: node.typeParameter.id,
@@ -235,20 +235,22 @@ function completeModule(plan: IdentityModule): ModuleDefinitions {
 
 export function programIdentities(deps: LowerModuleDefinitionsDeps, inputs: readonly RawModule[]): readonly ModuleDefinitions[] {
   const modules = new Map<ModuleId, IdentityModule>();
-  let classRoots: Map<ModuleId, RawNodeRef[]> | null = null;
-  for (const raw of inputs) for (const description of raw.types.classDescriptions) {
-    const roots = classRoots ??= new Map();
-    const { owner } = description;
-    const existing = roots.get(owner.module);
-    if (existing === undefined) roots.set(owner.module, [owner]);
+  const sourceRoots = new Map<ModuleId, RawNodeRef[]>();
+  function request(owner: RawNodeRef): void {
+    const existing = sourceRoots.get(owner.module);
+    if (existing === undefined) sourceRoots.set(owner.module, [owner]);
     else existing.push(owner);
+  }
+  for (const raw of inputs) {
+    for (const description of raw.types.classDescriptions) request(description.owner);
+    for (const source of raw.types.lexicalTypeSources) request(source);
   }
   for (const raw of inputs) {
     const module = raw.module;
     if (modules.has(module)) throw new TypeError("front: an identity inventory cannot repeat a module");
     const supplied = deps.componentRootsOf(module);
-    const classes = classRoots?.get(module);
-    modules.set(module, planModule({ module: raw, componentRoots: classes === undefined ? supplied : [...supplied, ...classes] }));
+    const sources = sourceRoots.get(module);
+    modules.set(module, planModule({ module: raw, componentRoots: sources === undefined ? supplied : [...supplied, ...sources] }));
   }
   for (const plan of modules.values())
     for (const identity of plan.plans.values()) settleIdentity(identity, modules);

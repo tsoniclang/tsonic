@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { verificationStops } from "./facts-verification.mjs";
 
 export async function applySummaryCases(suite) {
-  const { applySummary, summaryEquals, printSummary, parseSummary } = await import("../../../packages/host/dist/ir-facts/index.js");
+  const { applySummary, summaryEquals } = await import("../../../packages/host/dist/ir-facts/index.js");
   const flow = await import("../../../packages/host/dist/dataflow/index.js");
   const ids = await import("../../../packages/host/dist/ids/index.js");
   const module = ids.encodeModuleId({ package: ids.encodePackageId("summary-application"), path: "main.ts" });
@@ -13,14 +13,14 @@ export async function applySummaryCases(suite) {
   const context = () => ({ id: 0, receiver: null, arguments: [], captures: [] });
   const origin = (id, producers = []) => ({ id, kind: "complete", producers, includesAbsence: false });
   const cell = (id, name) => ({ id, role: { kind: "detached" },
-    occurrence: { kind: "statement", execution: execution(name), point: { block: 0, statement: 0 } }, lifetimes: [] });
+    occurrence: { kind: "statement", execution: execution(name), point: { block: 0, statement: 0 } } });
   const arena = () => ({ cells: [], projections: [], producers: [], boundProducers: [], contexts: [context()], origins: [origin(0)], boundaries: [] });
   const no = () => ({ alternatives: [] });
   const yes = () => ({ alternatives: [[]] });
   const simple = () => {
     const summary = { key: { kind: "body", execution: execution("callee") }, signature: 0, arena: arena(), parameters: [], captures: [],
       result: 0, thrown: 0, writes: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
-      returns: true, unwinds: false, retention: [], callbacks: [], resultCells: [], backing: [], suspends: false, bindingDependent: false,
+      returns: true, unwinds: false, retention: [], callbacks: [], completionValues: [], suspends: false, bindingDependent: false,
       initialization: { cells: [], events: [], conditions: [no(), yes()], points: [{ kind: "return" }],
         rows: [{ point: 0, cell: null, condition: 0 }] } };
     return { summary, callee: structuredClone(summary.key), at: { execution: execution("caller"), point: { block: 0, statement: 0 } },
@@ -56,9 +56,7 @@ export async function applySummaryCases(suite) {
       result: 4, thrown: 0, handle: reference(source, 3), timing: "deferred", shared: [{ target: 0, value: 6 }] },
     { kind: "unknown", subject: reference(source, 1), boundary: { owner: { kind: "summary", key: source.key }, boundary: 0 },
       signatures: [0], constraint: null, invocationOnly: false }];
-    source.resultCells = [{ value: 4, cell: 3, path: null }];
-    source.backing = [{ at, operation: { family: "typed-location", operation: "address-of", at: { body: body("callee"), node: 7 } },
-      pointer: 4, cell: 3, use: { kind: "return" } }];
+    source.completionValues = [{ kind: "cell", exit: "return", value: 4, cell: 3, path: null }];
     source.initialization = { cells: [0, 1], events: [{ kind: "callback", subject: reference(source, 0), exit: "return" }],
       conditions: [no(), yes(), { alternatives: [[0]] }], points: [
         { kind: "need", at, cell: 1, witness: { read: { kind: "body", value: { body: body("callee"), node: 5 } }, via: [] } },
@@ -123,9 +121,7 @@ export async function applySummaryCases(suite) {
     assert.equal(applied.callbacks[0].application.handle.kind, "callee");
     assert.equal(applied.callbacks[1].application, null);
     assert.equal(applied.callbacks[1].source.constraint, null);
-    assert.equal(applied.resultCells[0].cell.same.cell, 3);
-    assert.equal(applied.backing[0].source.operation, input.summary.backing[0].operation);
-    assert.equal(applied.backing[0].cell, applied.resultCells[0].cell);
+    assert.equal(applied.completionValues[0].cell.same.cell, 3);
     assert.equal(applied.retention[0].value.value.origins, 3);
     assert.equal(applied.retention[0].source.at, input.summary.retention[0].at);
     assert.deepEqual(input, before);
@@ -157,7 +153,7 @@ export async function applySummaryCases(suite) {
     assert.deepEqual(complete(applySummary(unused, limits())).parameters[0].values, []);
     verificationStops(account => applySummary(uncertain, { ...limits(), account }));
     const repeated = populated(); repeated.cells[3] = { kind: "fresh", index: 4 };
-    assert.equal(complete(applySummary(repeated, limits())).resultCells[0].cell.same.cell, 4,
+    assert.equal(complete(applySummary(repeated, limits())).completionValues[0].cell.same.cell, 4,
       "identical creator/context syntax does not select a previous activation's cell");
   });
 
@@ -177,7 +173,7 @@ export async function applySummaryCases(suite) {
         value.summary.callbacks[0].subject.owner.key.execution.provided = 0; },
       value => { value.summary.callbacks[0].subject.producer = 50; },
       value => { value.summary.callbacks[0].handle.producer = 50; },
-      value => { value.summary.resultCells[0].cell = 50; }, value => { value.summary.backing[0].cell = 50; },
+      value => { value.summary.completionValues[0].cell = 50; },
       value => { value.summary.contentsOnReturn[0].value = 50; },
       value => { value.summary.captures.push({ index: 1, reads: { kind: "complete", paths: [] }, writes: { kind: "complete", paths: [] } }); },
       value => { value.summary.parameters.push({ slot: { kind: "parameter", index: 5 }, reads: { kind: "complete", paths: [0] }, writes: { kind: "complete", paths: [] } }); },
@@ -194,19 +190,13 @@ export async function applySummaryCases(suite) {
     const original = populated().summary;
     const account = () => limits().account;
     assert.equal(complete(summaryEquals(original, structuredClone(original), account())), true);
-    const encoded = printSummary(original);
-    const decoded = parseSummary(encoded);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printSummary(decoded.value), encoded);
-    assert.equal(complete(summaryEquals(original, decoded.value, account())), true);
     const sparse = populated().summary;
-    sparse.arena.cells = new Array(1);
-    assert.throws(() => printSummary(sparse), TypeError);
+    sparse.arena.cells = new Array(original.arena.cells.length);
+    assert.throws(() => summaryEquals(sparse, original, account()), /actual dense rows/u);
     for (const mutate of [
       value => { value.key.execution.provided = 1; },
       value => { value.signature = 1; },
       value => { value.arena.cells[0].occurrence.point.statement = 1; },
-      value => { value.arena.cells[0].lifetimes.push({ kind: "live", execution: value.key.execution, point: { block: 0, statement: 0 }, local: 0 }); },
       value => { value.arena.boundProducers[0].bindings.selfBindings.push({ kind: "rigid", owner: definition("other") }); },
       value => { value.arena.contexts[0].captures[0].cell = 1; },
       value => { value.arena.origins[0].includesAbsence = true; },
@@ -225,8 +215,7 @@ export async function applySummaryCases(suite) {
       value => { value.initialization.conditions[2].alternatives = [[0], [1]]; },
       value => { value.initialization.points[0].witness.read.value.node = 6; },
       value => { value.initialization.rows[0].condition = 1; },
-      value => { value.resultCells[0].cell = 2; },
-      value => { value.backing[0].operation.operation = "allocate"; },
+      value => { value.completionValues[0].cell = 2; },
       value => { value.returns = false; }, value => { value.unwinds = false; },
       value => { value.suspends = true; }, value => { value.bindingDependent = true; },
     ]) {

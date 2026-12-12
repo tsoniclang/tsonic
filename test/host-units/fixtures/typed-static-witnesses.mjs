@@ -1,19 +1,15 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { readyModuleRoot, readyModuleStatements } from "./chapter-syntax.mjs";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 import { analysisInput } from "./front/analysis-input.mjs";
-import { checkTirBodyAdmissionCuts, tirFixtureAdmission, tirFixtureBodyVerifier } from "./typed-occurrence-witnesses.mjs";
 
 export async function checkCompoundStaticAssignment() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
-  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
-  const { verifyOccurrenceOperation } = await import("../../../packages/host/dist/ir-tir/verify-occurrences.js");
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
   for (const [operator, overflow] of [["^", []], ["+", [{ carrier: "int64", operation: "add", result: "int64", law: "abort" }]]]) {
     const input = analysisInput(fixture, "sdk-minimal", `export let state = 1; export function combine(next = 1) { return state ${operator}= (state = next); }`, ["combine"]);
@@ -67,37 +63,7 @@ export async function checkCompoundStaticAssignment() {
     assert.equal(typed.kind, "ok");
     const exact = typed.value.bodies.get(instanceKey(body.instance));
     const [returned] = exact.root.statements.nodes;
-    const operation = returned.expression.tsonic.calculation;
-    for (const [calculation, detail] of [
-      [null, "compound assignment requires its checked read-write access and calculation"],
-      [{ ...operation, decision: { ...operation.decision, decision: { ...operation.decision.decision,
-        operation: { kind: "boolean-operator", operator: "&&" } } } },
-      "compound assignment calculation differs from its authored operator, operands or storage"],
-    ]) {
-      const findings = [];
-      verifyOccurrenceOperation({ ...returned.expression, tsonic: { ...returned.expression.tsonic, calculation } }, index.types, null, null,
-        (rule, node, message) => findings.push([rule, node.id, message]));
-      assert.deepEqual(findings, [["operation-type", returned.expression.id, detail]]);
-    }
-    const decision = { ...operation.decision.decision, operation: { ...operation.decision.decision.operation, operator: "-" } };
-    const changedExpression = { ...returned.expression, tsonic: { ...returned.expression.tsonic,
-      calculation: { ...operation, decision: { ...operation.decision, decision } } } };
-    const changedTir = { ...exact, root: { ...exact.root, statements: { ...exact.root.statements,
-      nodes: [{ ...returned, expression: changedExpression }] } } };
-    assert.equal(verifyTir(typed.value.verifierOf(module.module), changedTir).some(issue => issue.rule === "operation-type"), true);
-    const context = { selectedNativeFacts: nativeFacts, source: body.tir, requiredEntries: typed.value.required.provided.get(instanceKey(body.instance)), types: index.types, limits: input.limits.mirVerification,
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-    for (const [original, crossed, rule] of [
-      [read, { ...read, value: { kind: "use", operand: { kind: "place", place: calculated } } }, "static-read-exact"],
-      [store, { ...store, place: calculated }, "static-write-exact"],
-    ]) {
-      const changed = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-        statements: block.statements.map(row => row === original ? crossed : row) })) };
-      const verified = verifyMir(changed, context);
-      assert.equal(verified.kind, "complete");
-      assert.equal(verified.violations.some(issue => issue.rule === rule), true);
-    }
+    assert.equal(returned.expression.tsonic.calculation.decision.decision.operation.operator, operator);
   }
 }
 
@@ -106,9 +72,6 @@ export async function checkStaticUpdates() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
-  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
   const source = `export let state = 1;
     export function preUp() { return ++state; }
@@ -120,7 +83,7 @@ export async function checkStaticUpdates() {
     const nativeFacts = { ...input.snapshot.nativeFacts, integerOverflow: ["decrement", "increment"]
       .map(operation => ({ carrier: "int64", operation, result: "int64", law })) };
     const active = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
-    const result = analyzeHostProgram(active);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(active));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -179,41 +142,9 @@ export async function checkStaticUpdates() {
       assert.deepEqual(write.value, { kind: "use", operand: next }, label);
       assert.equal(final.terminator.kind, "return", label);
       assert.deepEqual(final.terminator.value, postfix ? old : next, label);
-      const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+      const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
       assert.deepEqual(summary.contentsOnReturn.map(row => summary.arena.cells[row.target].role.declaration.definition),
         [resolution.declaration.owner], label);
-      if (position !== 1) continue;
-
-      const exact = typed.value.bodies.get(instanceKey(body.instance));
-      const [original] = exact.root.statements.nodes;
-      const operation = original.expression.tsonic.operation;
-      const crossedDecision = { ...decision, operation: { ...decision.operation, operator: "--" } };
-      const crossedExpression = { ...original.expression, tsonic: { ...original.expression.tsonic,
-        operation: { ...operation, decision: { ...operation.decision, decision: crossedDecision } } } };
-      const wrongTir = { ...exact, root: { ...exact.root, statements: { ...exact.root.statements,
-        nodes: [{ ...original, expression: crossedExpression }] } } };
-      assert.equal(verifyTir(typed.value.verifierOf(module.module), wrongTir).some(issue => issue.rule === "operation-type"), true, label);
-      const context = { selectedNativeFacts: nativeFacts, source: body.tir, requiredEntries: typed.value.required.provided.get(instanceKey(body.instance)), types: index.types,
-        limits: active.limits.mirVerification, declarationOf: typed.value.declarationOf,
-        bodyOwner: owner => fixture.ids.decodeBodyId(owner).value.owner,
-        bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-      for (const [originalRow, replacement, rule] of [
-        [read, { ...read, value: { kind: "use", operand: next } }, "static-read-exact"],
-        [write, { ...write, place: calculated }, "static-write-exact"],
-      ]) {
-        const wrongMir = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-          statements: block.statements.map(row => row === originalRow ? replacement : row) })) };
-        const verified = verifyMir(wrongMir, context);
-        assert.equal(verified.kind, "complete", label);
-        assert.equal(verified.violations.some(issue => issue.rule === rule), true, `${label} ${rule}`);
-      }
-      if (law === "abort") {
-        const wrongMir = { ...body.mir, blocks: body.mir.blocks.map(block => block === start
-          ? { ...block, terminator: { ...start.terminator, destination: storage.id } } : block) };
-        const verified = verifyMir(wrongMir, context);
-        assert.equal(verified.kind, "complete", label);
-        assert.equal(verified.violations.some(issue => issue.rule === "static-write-exact"), true, label);
-      }
     }
     const early = analysisInput(fixture, "sdk-minimal", `preUp(); ${source}`);
     const refused = analyzeHostProgram({ ...early, snapshot: { ...early.snapshot, nativeFacts } });
@@ -227,13 +158,8 @@ export async function checkStaticUpdates() {
 export async function checkQualifiedStaticRead() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../../packages/host/dist/ir-program/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
-  const freshAdmission = await tirFixtureAdmission();
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -247,7 +173,7 @@ export async function checkQualifiedStaticRead() {
   for (const fromImport of [false, true]) {
     const provider = moduleOf(fromImport ? "provider" : "main");
     const selected = { ...input, snapshot: snapshot(fromImport, "export const state: boolean = true;") };
-    const result = analyzeHostProgram(selected);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(selected));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const { entries, external } = index.initialization;
@@ -266,68 +192,21 @@ export async function checkQualifiedStaticRead() {
     const load = reader.mir.blocks.flatMap(block => block.statements).find(statement => statement.tir.node === read.id
       && statement.kind === "assign" && statement.value.kind === "use");
     assert.deepEqual(load.value.operand, { kind: "place", place: places[0].id });
-    const [facts] = reader.facts;
-    assert.ok(facts.origins.reads.some(fact => fact.node === read.id && fact.place === places[0].id));
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === reader.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === reader.instance.body);
     const [need] = summary.initialization.points.filter(point => point.kind === "need");
     assert.deepEqual(need.witness, { read: { kind: "body", value: { body: reader.instance.body, node: read.id } }, via: [] });
     assert.deepEqual(summary.arena.cells[need.cell].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "item", value: declaration } } });
-    const typedText = printTir(reader.tir);
-    const parsedTir = parseTir(typedText);
-    assert.equal(parsedTir.kind, "parsed");
-    assert.equal(printTir(parsedTir.value), typedText);
-    const text = printModuleBodies(index, module);
-    const parsed = parseModuleBodies(index, text);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printModuleBodies(index, parsed.value), text);
     if (fromImport) {
       const captured = captureSourceBarrier(selected);
       assert.equal(captured.kind, "ok");
       const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
       assert.equal(typed.kind, "ok");
-      const context = typed.value.verifierOf(moduleOf("main"));
-      assert.equal(checkTirBodyAdmissionCuts(freshAdmission, verifyTirOperation, context, reader.tir).includes("staticStorageOf"), true);
-      const wrongRead = { ...read, tsonic: { ...read.tsonic, resolution: { ...read.tsonic.resolution, aliases: [] } } };
-      const [original] = reader.tir.root.statements.nodes;
-      const wrongTir = { ...reader.tir, root: { ...reader.tir.root, statements: { ...reader.tir.root.statements,
-        nodes: [{ ...original, expression: wrongRead }] } } };
-      assert.equal(verifyTir(context, wrongTir).some(issue => issue.rule === "static-reference-exact"), true);
       const reference = read.tsonic.resolution.aliases[0];
-      assert.ok(context.bindingOf(reference));
-      const sameOccurrence = pair => pair.kind === reference.kind && pair.value.node === reference.value.node
-        && (pair.kind === "item" ? pair.value.owner === reference.value.owner : pair.value.body === reference.value.body);
-      for (const crossedContext of [
-        { ...context, bindingOf: occurrence => {
-          const ready = context.bindingOf(occurrence);
-          return ready === null || !sameOccurrence(occurrence) ? ready
-            : { ...ready, target: { kind: "unavailable", reason: "incomplete-association", causes: [] } };
-        } },
-        { ...context, nodeOf: occurrence => occurrence.kind === "item" && occurrence.value.owner === declaration.owner
-          && occurrence.value.node === declaration.node ? null : context.nodeOf(occurrence) },
-      ]) {
-        const findings = verifyTir(crossedContext, reader.tir);
-        assert.equal(findings.some(issue => issue.rule === "static-reference-exact" && issue.site.node === read.id), true);
-      }
-      const actualDeclaration = context.nodeOf({ kind: "item", value: declaration });
+      assert.ok(captured.value.bindingOf(reference));
+      const actualDeclaration = typed.value.sourceNodeOf({ kind: "item", value: declaration });
       assert.equal(actualDeclaration.kind, "VariableDeclaration");
-      const constant = actualDeclaration.initializer;
-      assert.equal(constant.kind, "TrueKeyword");
-      const crossedSource = structuredClone(context.source);
-      const checkedBody = crossedSource.bodies.find(row => row.body === reader.instance.body);
-      const [checkedReturn] = checkedBody.root.statements.nodes;
-      const { id, parent, origin, loc, flags } = checkedReturn.expression;
-      checkedReturn.expression = { ...constant, id, parent, origin, loc, flags };
-      const findings = verifyTir({ ...context, source: crossedSource }, reader.tir);
-      assert.equal(findings.some(issue => issue.rule === "static-reference-exact" && issue.site.node === read.id), true);
-      const wrongLoad = { ...load, value: { kind: "use", operand: { kind: "place", place: load.place } } };
-      const wrongMir = { ...reader.mir, blocks: reader.mir.blocks.map(block => ({ ...block,
-        statements: block.statements.map(statement => statement === load ? wrongLoad : statement) })) };
-      const verified = verifyMir(wrongMir, { selectedNativeFacts: selected.snapshot.nativeFacts, source: reader.tir, requiredEntries: typed.value.required.provided.get(instanceKey(reader.instance)),
-        types: index.types, limits: selected.limits.mirVerification, declarationOf: typed.value.declarationOf,
-        bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner,
-        bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null });
-      assert.equal(verified.kind, "complete");
-      assert.equal(verified.violations.some(issue => issue.rule === "static-read-exact"), true);
+      assert.equal(actualDeclaration.initializer.kind, "TrueKeyword");
+      assert.equal(typed.value.staticStorageOf(declaration), places[0].storage);
     }
 
     const unwritten = "export let state: boolean;";

@@ -1,4 +1,4 @@
-import type { DefId, LibraryExportIdentity, LibraryModuleIdentity, LibraryTypeId, PackageId } from "../ids/contract.js";
+import type { DefId, LibraryExportIdentity, LibraryModuleIdentity, LibraryTypeId, ModuleId, PackageId } from "../ids/contract.js";
 import type { Result, Violation } from "../diag/contract.js";
 import type { BindingScope, BindingVector, ExactRational, LiteralTypeValue, NativePrimitive, PassingMode, Signature, SignatureRequest } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
@@ -93,24 +93,10 @@ export interface LibraryDeclaration {
   readonly documentation: string | null;
 }
 
-export interface LibraryNamedImport {
-  readonly exportedName: string;
-  readonly localName: string | null;
-  readonly kind: "type" | "value" | "unknown";
-}
-
-export interface LibraryImport {
-  readonly moduleSpecifier: string;
-  readonly defaultImport: string | null;
-  readonly namespaceImport: string | null;
-  readonly typeOnly: boolean;
-  readonly namedImports: readonly LibraryNamedImport[];
-}
-
 export interface LibraryModuleModel {
+  readonly scope: ModuleId;
   readonly identity: LibraryModuleIdentity;
   readonly types: readonly LibraryType[];
-  readonly imports: readonly LibraryImport[];
   readonly exports: readonly LibraryDeclaration[];
 }
 
@@ -118,16 +104,9 @@ export interface LibraryModule extends LibraryModuleModel {
   readonly roles: readonly LibraryRoleEntry[];
 }
 
-export interface LibraryText {
-  readonly fileName: string;
-  readonly sourceText: string;
-  readonly module: LibraryModuleIdentity | null;
-}
-
 export interface SourceLibrary {
   readonly id: string;
   readonly modules: readonly LibraryModule[];
-  readonly declarations: readonly LibraryText[];
 }
 
 export interface LibraryRoleBinding {
@@ -150,42 +129,24 @@ export interface BoundLibraries {
   readonly sourceRoles: readonly LibraryRoleBinding[];
 }
 
-export interface Libraries {
-  readonly sources: readonly SourceLibrary[];
-  readonly sourceRoles: readonly LibraryRoleBinding[];
-  readonly guarantees: readonly AdmittedNativeGuarantee[];
-}
-
 export type BindRoles = (
   catalogue: LibraryCatalogue,
   definitionOfExport: (identity: LibraryExportIdentity) => DefId | null,
 ) => Result<BoundLibraries>;
 
-export interface ProviderLibraryModel {
+export interface ProviderLibraryDocument {
   readonly package: PackageId;
   readonly model: LibraryModuleModel;
-}
-
-export interface ProviderLibraryText {
-  readonly package: PackageId;
-  readonly identity: LibraryModuleIdentity;
-  readonly fileName: string;
-  readonly sourceText: string;
+  readonly origins: readonly ProviderLibraryOrigin[];
 }
 
 export interface ProviderLibraryOrigin {
-  readonly package: PackageId;
   readonly identity: LibraryExportIdentity;
   readonly definition: DefId;
 }
 
-export interface ProviderLibraryCapture {
-  readonly models: readonly ProviderLibraryModel[];
-  readonly texts: readonly ProviderLibraryText[];
-  readonly origins: readonly ProviderLibraryOrigin[];
-}
-
-export type BindProviderLibraries = (capture: ProviderLibraryCapture, data: readonly PackageLibraryData[]) => Result<Libraries>;
+export type BindProviderLibraries = (documents: readonly ProviderLibraryDocument[], data: readonly PackageLibraryData[]) =>
+  Result<readonly AdmittedNativeGuarantee[]>;
 
 export type NativeExportAssociation = { readonly identity: LibraryExportIdentity;
   readonly member: MemberSelection | null } & (
@@ -198,33 +159,28 @@ export type AdmitGuarantees = (
   bound: BoundLibraries,
   declared: readonly LibraryAuthoredSummary[],
   definitionOfExport: (identity: LibraryExportIdentity) => DefId | null,
-) => Result<Libraries>;
+) => Result<readonly AdmittedNativeGuarantee[]>;
 
-export type LibraryRolesOf = (libraries: BoundLibraries, role: LibraryRole) => readonly LibraryRoleBinding[];
-export type LibraryRoleOf = (libraries: LibraryCatalogue, identity: LibraryExportIdentity) => LibraryRole | null;
 export type LibraryExportKey = (identity: LibraryExportIdentity) => string;
 
 export type LibraryRule =
-  | "source-ids-unique" | "module-identities-order" | "module-identities-unique"
+  | "source-ids-unique" | "declaration-scopes-order" | "declaration-scopes-unique"
   | "type-id-dense" | "type-reference-resolves" | "type-parameter-resolves" | "type-parameter-names-unique"
   | "literal-exact" | "declaration-ids-unique" | "member-ids-unique" | "signature-ids-unique"
   | "export-names-unique" | "rest-parameter-last" | "type-family-arity-exact"
   | "role-identities-order" | "role-identities-unique" | "role-export-resolves"
-  | "role-bindings-order" | "role-definition-resolves" | "role-binding-exact" | "text-module-resolves"
-  | "declared-summary-identity-resolves" | "declared-summaries-order"
   | "authored-summary-identity-resolves" | "authored-summaries-order" | "authored-summary-identity-unique"
   | "authored-summary-id-dense" | "authored-summary-reference-resolves" | "authored-summary-path-parent-precedes"
   | "authored-summary-parameter-range" | "authored-summary-capture-range" | "authored-summary-site-integral"
-  | "authored-summary-producer-unique" | "authored-summary-origins-order" | "authored-summary-effects-order"
-  | "summary-binding-definition-exact";
+  | "authored-summary-callback-formal-callable"
+  | "authored-summary-producer-unique" | "authored-summary-origins-order" | "authored-summary-effects-order";
 
 export type LibrarySite =
   | { readonly kind: "catalogue" }
   | { readonly kind: "source"; readonly source: string }
-  | { readonly kind: "module"; readonly module: LibraryModuleIdentity }
-  | { readonly kind: "type"; readonly module: LibraryModuleIdentity; readonly type: LibraryTypeId }
+  | { readonly kind: "module"; readonly module: LibraryModuleIdentity; readonly scope: ModuleId }
+  | { readonly kind: "type"; readonly module: LibraryModuleIdentity; readonly scope: ModuleId; readonly type: LibraryTypeId }
   | { readonly kind: "export"; readonly identity: LibraryExportIdentity }
-  | { readonly kind: "text"; readonly fileName: string }
   | { readonly kind: "authored-summary"; readonly identity: LibraryExportIdentity;
       readonly table: "projection" | "producer" | "origins" | "boundary" | "parameter" | "capture"
         | "write" | "retention" | "callback";
@@ -236,14 +192,3 @@ export type VerifyAuthoredSummaries = (
   catalogue: LibraryCatalogue,
   declared: readonly LibraryAuthoredSummary[],
 ) => readonly Violation<LibraryRule, LibrarySite>[];
-
-export interface LibraryRoleVerificationContext {
-  readonly definitionExists: (definition: DefId) => boolean;
-  readonly definitionOfExport: (identity: LibraryExportIdentity) => DefId | null;
-}
-
-export type VerifyBoundLibraries = (libraries: BoundLibraries,
-  context: LibraryRoleVerificationContext) => readonly Violation<LibraryRule, LibrarySite>[];
-
-export type VerifyLibraries = (libraries: Libraries,
-  context: LibraryRoleVerificationContext) => readonly Violation<LibraryRule, LibrarySite>[];

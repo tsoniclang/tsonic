@@ -4,14 +4,14 @@
 //   export function f(x: int32 | null = next(), y: int32 = x ?? 0): int32 { return (x ?? -1) + y; }
 //   export function calls(): int32 { return f() + f(null) + f(undefined) + f(1) + f(1, 2); }
 // The two parameter defaults are bodies of their own (section 5 part 1 row 3).
-import { SELECTED_BINDINGS, SIG, T, bodyId, builders, callee, defaultMapping, mapped, native, selected, signature, typedBody, typedOperation } from "../typed.mjs";
+import { SELECTED_BINDINGS, T, bodyId, builders, callee, native, selected, signature, typedBody, typedOperation } from "../typed.mjs";
+import { sameInstance } from "../../../../../packages/host/dist/ir-types/index.js";
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 const X_DEFAULT = bodyId("f.x", "default");
 const Y_DEFAULT = bodyId("f.y", "default");
 const SIG_NEXT = signature("next", [], T.int32);
 const SIG_F = signature("f", [["x", T.optInt32, "default", X_DEFAULT], ["y", T.int32, "default", Y_DEFAULT]], T.int32);
-const SIG_CALLS = signature("calls", [], T.int32);
 const SIG_X_DEFAULT = signature("f.x", [], T.optInt32);
 const SIG_Y_DEFAULT = signature("f.y", [], T.int32);
 const coalesce = (b, left, right, type, labels) => ({ $: labels.self, ...b.binary({ $: labels.control, ...left }, "QuestionQuestionToken",
@@ -35,9 +35,7 @@ export function wt4() {
     () => ({ callee: callee("next", SIG_NEXT, [], T.int32), receiver: null, arguments: [] }));
   const xDefault = typedBody("f.x", { role: "default", signature: SIG_X_DEFAULT, completion: T.optInt32,
     root: { $: "next()", ...nextCall, tsonic: at => {
-      const from = { root: { kind: "body", value: dx.nodeRef(at("next()")) }, path: [] };
-      const to = { root: { kind: "body", value: dx.nodeRef(0) }, path: [{ kind: "result", signature: SIG_X_DEFAULT }] };
-      const embedding = { kind: "conversion", conversion: "absence", proof: { steps: [{ from, to, rule: "absence", premises: [] }], conclusion: 0 }, check: { kind: "none" } };
+      const embedding = { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } };
       return { ...nextCall.tsonic(at), convertedType: T.optInt32, conversion: { kind: "convert", role: "return",
         operation: typedOperation(selected({ kind: "conversion", from: T.int32, to: T.optInt32, embedding }, [T.int32], T.optInt32)) } };
     } } });
@@ -51,27 +49,15 @@ export function wt4() {
 
   f.tir.params[0].initializer = { kind: "ready-default", root: xDefault.tir.root };
   f.tir.params[1].initializer = { kind: "ready-default", root: yDefault.tir.root };
+  const defaults = [xDefault.tir, yDefault.tir];
+  f.bodyOf = instance => defaults.find(body => sameInstance(instance, body)) ?? null;
 
   // The ready data Pipeline supplies for the initializer executions f places (section 7 part 1).
   const internal = [
-    { instance: { body: X_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_X_DEFAULT },
-    { instance: { body: Y_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [{ local: { body: bodyId("f"), local: 0 }, capture: "captured-location" }], signature: SIG_Y_DEFAULT },
+    { instance: { body: X_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_X_DEFAULT, asynchronous: false },
+    { instance: { body: Y_DEFAULT, bindings: SELECTED_BINDINGS }, captures: [{ local: { body: bodyId("f"), local: 0 }, capture: "captured-location" }],
+      signature: SIG_Y_DEFAULT, asynchronous: false },
   ];
 
-  const c = builders("calls");
-  const omitted = (parameter, body) => ({ kind: "omitted", parameter, value: { kind: "initializer", instance: { body, bindings: SELECTED_BINDINGS } } });
-  const callF = (label, args, mappings, argumentsOf) => ({ $: label, ...c.call(c.global("f", "f", T.unknown), args, T.int32,
-    at => ({ callee: callee("f", SIG_F, mappings, T.int32), receiver: null, arguments: argumentsOf(at) })) });
-  const one = (label, argument) => callF(label, [{ $: `${label}#0`, ...argument }], [mapped(0, 0), defaultMapping(1, "f.y")],
-    at => [{ kind: "provided", parameter: 0, expression: at(`${label}#0`) }, omitted(1, Y_DEFAULT)]);
-  const sum = (left, right) => c.arithmetic(left, "PlusToken", right, T.int32, ADD);
-  const calls = typedBody("calls", { signature: SIG_CALLS, completion: T.int32,
-    root: c.block(c.returns(sum(sum(sum(sum(
-      callF("f()", [], [defaultMapping(0, "f.x"), defaultMapping(1, "f.y")], () => [omitted(0, X_DEFAULT), omitted(1, Y_DEFAULT)]),
-      one("f(null)", c.keyword("NullKeyword", T.absence))),
-      one("f(undefined)", c.global("undefined", "undefined", T.absence))),
-      one("f(1)", c.num("1", T.int32))),
-      callF("f(1,2)", [{ $: "f(1,2)#0", ...c.num("1", T.int32) }, { $: "f(1,2)#1", ...c.num("2", T.int32) }], [mapped(0, 0), mapped(1, 1)],
-        at => [{ kind: "provided", parameter: 0, expression: at("f(1,2)#0") }, { kind: "provided", parameter: 1, expression: at("f(1,2)#1") }])))) });
-  return { f, xDefault, yDefault, internal, calls, X_DEFAULT, Y_DEFAULT };
+  return { f, xDefault, yDefault, internal, X_DEFAULT, Y_DEFAULT };
 }

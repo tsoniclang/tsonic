@@ -74,14 +74,19 @@ export function signatureVariableRule(deps: RulesDeps): VariableRule {
       const producer = first.value;
       let finalized = producer;
       const term = readType(deps.types, producer.type);
-      if (term.kind === "literal" && term.value.kind === "number")
+      if (term.kind === "literal" && term.value.kind === "number" && input.producers.some(row =>
+        row.value.numeric === null || row.value.numeric.kind === "literal"))
         return notDecidedYet("the selected native default for an inferred numeric literal", null);
-      if (input.variable.kind === "signature" && input.variable.signature.part.kind === "variable") {
-        if (term.kind === "literal" && term.value.kind === "boolean") {
+      if (variable.kind === "signature" && term.kind === "literal") {
+        const part = variable.signature.part.kind;
+        if ((part === "variable" || part === "parameter-initializer" || part === "field")
+          && (term.value.kind === "boolean" || term.value.kind === "string" || term.value.kind === "bigint")
+          || part === "variable" && term.value.kind === "number") {
           const bound = input.inferredTypeBound;
-          if (bound?.kind !== "available") return notDecidedYet("the actual checker bound for an inferred Boolean initializer", null);
+          const family = term.value.kind === "boolean" ? "Boolean" : term.value.kind;
+          if (bound?.kind !== "available") return notDecidedYet(`the actual checker bound for an inferred ${family} initializer`, null);
           if (bound.value === term.base) finalized = { ...producer, type: term.base };
-          else if (bound.value !== producer.type) return notDecidedYet("the native Boolean initializer inside its actual checker bound", null);
+          else if (bound.value !== producer.type) return notDecidedYet(`the native ${family} initializer inside its actual checker bound`, null);
         }
       }
       const value = { value: finalized, error: null };

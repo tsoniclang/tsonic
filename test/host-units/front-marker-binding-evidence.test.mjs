@@ -1,7 +1,315 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
+import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { installedMemoryInput, installedUnsafeMarker } from "./fixtures/front/native-memory.mjs";
 import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { effectsOn, walk } from "./fixtures/lower-mir/observe.mjs";
+
+test("checked unsafe marker scope retains the registered provider and its actual source role", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const input = installedMemoryInput(fixture, `
+    import { grant as permission } from "native:permissions";
+    function grant():void {}
+    export function good(flag:boolean):boolean { permission(); return flag; }
+    export function expression(flag:boolean):boolean { return permission(flag); }
+    export function misplaced(flag:boolean):boolean { grant(); permission(); return flag; }
+  `, ["good", "expression", "misplaced"], permission);
+  const result = captureSourceBarrier(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const module = result.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [, good, expression, misplaced] = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const [block, unary, peer, invalid] = [good.body.statements.nodes[0], expression.body.statements.nodes[0],
+    ...misplaced.body.statements.nodes.slice(0, 2)].map(statement => statement.expression);
+  const captures = [block, unary, invalid].map(node => {
+    const role = node.tsonic.core.safety.value;
+    assert.equal(role.family, "unsafe-context");
+    assert.equal(role.provider, node.tsonic.core.provider.value);
+    assert.equal(role.occurrence.value.node, node.id);
+    return role;
+  });
+  assert.deepEqual(captures.map(role => role.operation), ["remaining-block", "expression", "remaining-block"]);
+  assert.equal(captures[0].firstDirectStatement, true);
+  assert.equal(captures[1].expression.value.node, unary.arguments.nodes[0].id);
+  assert.equal(captures[2].firstDirectStatement, false);
+  assert.equal(peer.tsonic.core.safety.value, undefined);
+});
+
+test("authored block and operand permission lower the actual pointer operations, not the marker", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  for (const [execution, expected] of [
+    ["permit(); store(pointer, value); return load(pointer);", ["pointer-write", "pointer-read"]],
+    ["const saved = pointer; return permit(load(saved));", ["pointer-read"]],
+  ]) {
+    const source = `
+      import { grant as permit } from "native:permissions";
+      import { type Ptr, load, store } from "native-memory";
+      export function use(pointer:Ptr<boolean>, value:boolean):boolean { ${execution} }
+    `;
+    const input = installedMemoryInput(fixture, source, ["use"], permission);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    assert.ok(body);
+    const carrier = result.value.index.types.terms[body.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0).storage];
+    assert.equal(carrier.kind, "pointer");
+    assert.deepEqual(result.value.index.types.terms[carrier.pointee], { kind: "primitive", primitive: "bool" });
+    const terminators = body.mir.blocks.map(block => block.terminator);
+    assert.equal(terminators.some(term => term.kind === "check" || term.kind === "call" && term.callee.kind !== "body"), false);
+    const operations = terminators.filter(term => term.kind === "invoke");
+    assert.deepEqual(operations.map(term => term.operation.decision.operation.kind), expected);
+    assert.equal(operations.every(term => term.unwind.kind === "none" && term.operation.permissionScope !== null), true);
+    assert.equal(operations.at(-1).destination !== null, true);
+    if (expected.length === 2) assert.equal(operations[0].destination, null);
+  }
+});
+
+test("taking a native address preserves the mutable local and does not evaluate a value copy", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const prefix = `import { grant as permit } from "native:permissions";
+    import { type Ptr, address, store } from "native-memory";
+    export function update(flag:boolean):boolean {
+      permit();
+      let cell:boolean=flag;
+      let saved:Ptr<boolean>;
+      let copy:Ptr<boolean>;
+      saved=address(`;
+  const suffix = `); copy=saved; store(copy,!flag); return cell; }`;
+  const qualify = source => installedMemoryInput(fixture, source, ["update"], permission);
+  const valid = qualify(prefix + "cell" + suffix);
+  const captured = captureSourceBarrier(valid);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const chapter = captured.value.modules.find(row => row.module.module === valid.snapshot.entryPoint);
+  const update = chapter.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === "update");
+  const address = chapter.nodes.find(node => node.kind === "CallExpression" && node.expression.kind === "Identifier" && node.expression.text === "address");
+  const operand = address.arguments.nodes[0];
+  assert.equal(address.tsonic.core.pointerOperation.value.arguments[0].value.node, operand.id);
+  assert.equal(operand.tsonic.value.place.kind, "available");
+  assert.deepEqual(operand.tsonic.value.place.value.base.resolution, operand.tsonic.resolution);
+  const compiled = analyzeHostProgram(valid);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const emitted = compiled.value.modules.find(row => row.module === valid.snapshot.entryPoint).bodies.find(row =>
+    row.kind === "selected" && row.instance.body === update.tsonic.body);
+  const { mir } = emitted;
+  const [materialized] = mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "address-of");
+  assert.equal(materialized.tir.node, address.id);
+  const referenced = mir.locals[mir.places[materialized.value.place].base.local];
+  assert.deepEqual(referenced.source, operand.tsonic.resolution.local);
+  assert.equal(emitted.tir.locals[referenced.source.local].name, "cell");
+  const write = mir.blocks.map(block => block.terminator).find(row => row.kind === "invoke" && row.operation.decision.operation.kind === "pointer-write");
+  const returned = mir.blocks.map(block => block.terminator).find(row => row.kind === "return");
+  assert.equal(write.destination, null);
+  assert.equal(returned.value.place, materialized.value.place);
+  assert.equal(mir.blocks.some(block => block.terminator.callee?.resolution?.decision?.api?.declaration === address.tsonic.core.pointerOperation.value.declaration), false);
+  for (const [source, diagnostics] of [
+    [prefix + "!flag" + suffix, [["TSONIC_NATIVE_ADDRESS_STORAGE_REQUIRED", "!flag"]]],
+    [prefix.replace("let cell", "const cell") + "cell" + suffix, [["TSONIC_NATIVE_ADDRESS_STORAGE_REQUIRED", "cell"]]],
+    [prefix.replace("permit();", "") + "cell" + suffix, [
+      ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "address(cell)"], ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "store(copy,!flag)"],
+    ]],
+  ]) {
+    const refused = analyzeHostProgram(qualify(source));
+    assert.equal(refused.kind, "refused");
+    assert.equal("value" in refused, false);
+    assert.deepEqual([...refused.diagnostics].sort((left, right) => left.site.origin.start - right.site.origin.start)
+      .map(({ code, site }) => [code.rendered, source.slice(site.origin.start, site.origin.start + site.origin.length)]), diagnostics);
+  }
+});
+
+test("a guarded optional native pointer keeps the original location and neither accesses nor authorizes absence", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const source = `
+    import { grant as permit } from "native:permissions";
+    import { type Ptr, load, store } from "native-memory";
+    export function update(pointer:Ptr<boolean>|undefined, flag:boolean):boolean {
+      permit();
+      if (pointer === undefined) return false;
+      store(pointer, flag);
+      return load(pointer);
+    }
+  `;
+  const inputOf = text => installedMemoryInput(fixture, text, ["update"], permission);
+  const input = inputOf(source);
+  for (const failure of ["unwind", "abort"]) {
+    const target = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, absentAccessFailure: failure } } };
+    const actual = analyzeHostProgram(target);
+    assert.equal(actual.kind, "ok", actual.diagnostics[0]?.message);
+    const chapter = actual.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const { mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    const values = actual.value.index.types.terms;
+    const parameter = mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 0);
+    const optional = values[parameter.storage];
+    assert.equal(optional.kind, "optional");
+    const pointer = values[optional.value];
+    assert.equal(pointer.kind, "pointer");
+    assert.deepEqual(values[pointer.pointee], { kind: "primitive", primitive: "bool" });
+    const terminators = mir.blocks.map(block => block.terminator);
+    const checks = terminators.filter(row => row.kind === "check");
+    const operations = terminators.filter(row => row.kind === "invoke");
+    assert.equal(checks.length, 0);
+    assert.deepEqual(operations.map(row => row.operation.decision.operation.kind), ["pointer-write", "pointer-read"]);
+    for (const operation of operations) {
+      const place = mir.places[operation.operands[0].place];
+      assert.equal(place.storage, optional.value);
+      assert.equal(place.base.kind, "checked");
+      assert.equal(place.base.projection.kind, "refined");
+      assert.deepEqual(mir.places[place.base.place].base, { kind: "local", local: parameter.id });
+      assert.equal(operation.unwind.kind, "none");
+      assert.equal(operation.operation.permissionScope !== null, true);
+    }
+    const path = absent => effectsOn(walk(mir, { decide: row => row.kind === "switch" ? absent : "normal" }));
+    assert.deepEqual(path(true).map(row => row.kind), []);
+    assert.deepEqual(path(false).map(row => row.kind), ["invoke", "invoke"]);
+  }
+  const unguarded = inputOf(source.replace("if (pointer === undefined) return false;", ""));
+  const deps = { extensions: unguarded.extensions, navigationCapture: unguarded.limits.navigationCapture,
+    literalCapture: unguarded.limits.evaluation };
+  const opened = fixture.front.openCheckedProgram(deps, unguarded.snapshot);
+  assert.equal(opened.kind, "ok", opened.diagnostics[0]?.message);
+  const raw = captureSingleModule(fixture.front, deps, opened.value, unguarded.snapshot.entryPoint);
+  assert.equal(raw.kind, "ok", raw.diagnostics[0]?.message);
+  const rejected = raw.value.calls.filter(row => row.kind === "conditional-candidates");
+  assert.equal(rejected.length, 2);
+  for (const call of rejected) {
+    assert.deepEqual(call.diagnostics.map(row => raw.value.checkerDiagnostics[row.index].code.rendered), ["TS2345"]);
+    assert.equal(raw.value.types.candidates[call.candidates].candidates.every(row =>
+      row.arguments.kind === "unavailable" && row.inferenceContributions.kind === "unavailable"), true);
+  }
+  const captured = captureSourceBarrier(unguarded);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const original = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.checkerDiagnostics;
+  const refused = typeSourceBarrier(unguarded, captured.value, createAccount(unguarded.limits.dataflow));
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused.diagnostics.length, original.length);
+  assert.equal(refused.diagnostics.every((row, index) => row === original[index]), true);
+  const notPermitted = analyzeHostProgram(inputOf(source.replace("permit();", "")));
+  assert.equal(notPermitted.kind, "refused");
+  assert.deepEqual(notPermitted.diagnostics.map(row => row.code.rendered),
+    ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "TSONIC_UNSAFE_CONTEXT_REQUIRED"]);
+});
+
+test("a genuine permission cannot authorize a sibling operand or a misplaced block marker", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  for (const [execution, code] of [
+    ["return permit(flag) || load(pointer);", "TSONIC_UNSAFE_CONTEXT_REQUIRED"],
+    ["const before = flag; permit(); return before || load(pointer);", "TSONIC_UNSAFE_SCOPE_POSITION_INVALID"],
+  ]) {
+    const input = installedMemoryInput(fixture, `
+      import { grant as permit } from "native:permissions";
+      import { type Ptr, load } from "native-memory";
+      export function use(pointer:Ptr<boolean>, flag:boolean):boolean { ${execution} }
+    `, ["use"], permission);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered]), [["validate", code]]);
+  }
+});
+
+test("an admitted unsafe scope does not turn a structural lookalike into a pointer", async () => {
+  const fixture = await loadFrontFixture();
+  const input = installedMemoryInput(fixture, `
+    import { grant as permit } from "native:permissions";
+    import { type Ptr, load } from "native-memory";
+    interface Lookalike { readonly marker:boolean; }
+    export function genuine(pointer:Ptr<boolean>):boolean { permit(); return load(pointer); }
+    export function use(ordinary:Lookalike):boolean { permit(); return load<boolean>(ordinary); }
+  `, ["use"], installedUnsafeMarker(fixture));
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.equal("value" in result, false);
+  assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered]), [["rules", "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE"]]);
+});
+
+test("an installed pointer load and its generic contribution retain the actual written pointee and operands", async () => {
+  const input = installedMemoryInput(await loadFrontFixture(), `
+    import { type Ptr, load as selected } from "native-memory";
+    interface Lookalike<T> { readonly marker:T; }
+    function ordinary(value:Lookalike<boolean>):boolean { return true; }
+    export function read(value:Ptr<boolean>):boolean { return selected(value); }
+    export function peer(value:Lookalike<boolean>):boolean { return ordinary(value); }
+  `, ["read", "peer"]);
+  const { snapshot } = input;
+  const { value, diagnostics, kind } = captureSourceBarrier(input);
+  assert.equal(kind, "ok", diagnostics[0]?.message);
+  const module = value.modules.find(entry => entry.module.module === snapshot.entryPoint).module;
+  const [read, peer] = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration"
+    && (node.name?.text === "read" || node.name?.text === "peer"));
+  const call = read.body.statements.nodes[0].expression;
+  const argument = call.arguments.nodes[0];
+  const annotation = read.parameters.nodes[0].type;
+  const pointer = annotation.tsonic.core.pointerType.value;
+  assert.equal(pointer.kind, "typed-location");
+  assert.equal(pointer.mutability, "readwrite");
+  assert.equal(pointer.pointee.type.kind, "available");
+  assert.equal(pointer.pointee.component.root.value.node, annotation.typeArguments.nodes[0].id);
+  const operation = call.tsonic.core.pointerOperation.value;
+  assert.deepEqual([operation.family, operation.operation, operation.selection, operation.pointee],
+    ["typed-location", "load", "applicable", "available"]);
+  assert.deepEqual(operation.arguments, [{ kind: "body", value: { body: read.tsonic.body, node: argument.id } }]);
+  const body = module.bodies.find(row => row.body === read.tsonic.body);
+  const candidate = body.candidateLists[0].candidates[0];
+  assert.equal(operation.declaration, candidate.declaration);
+  const projected = candidate.contributions.find(row => row.role === "argument");
+  assert.deepEqual(projected.source, operation.arguments[0]);
+  assert.deepEqual(projected.component.path.map(slot => [slot.kind, slot.index]), [["parameter", 0], ["type-argument", 0]]);
+  assert.deepEqual(projected.type, pointer.pointee.type);
+  assert.deepEqual(peer.parameters.nodes[0].type.tsonic.core.pointerType, { kind: "available", value: null });
+  assert.notEqual(peer.body.statements.nodes[0].expression.tsonic.core.pointerOperation.kind, "available");
+});
+
+test("selected pointer reads and writes require source permission at their actual calls, not at an ordinary peer", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    import { type Ptr, load as selectedRead, store as selectedWrite } from "native-memory";
+    export function read(pointer:Ptr<boolean>):boolean { return selectedRead(pointer); }
+    export function write(pointer:Ptr<boolean>, value:boolean):void { selectedWrite(pointer, value); }
+    function ordinary(flag:boolean):boolean { return flag; }
+    export function peer(flag:boolean):boolean { return ordinary(flag); }
+  `;
+  for (const [entry, operation] of [["read", "load"], ["write", "store"]]) {
+    const input = installedMemoryInput(fixture, source, [entry]);
+    const original = captureSourceBarrier(input);
+    assert.equal(original.kind, "ok", original.diagnostics[0]?.message);
+    const module = original.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callable = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === entry);
+    const call = callable.body.statements.nodes[0].expression;
+    assert.equal(call.tsonic.core.pointerOperation.value.operation, operation);
+    const typed = typeSourceBarrier(input, original.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const body = [...typed.value.bodies.values()].find(row => row.body === callable.tsonic.body && row.bindings.kind === "instantiated");
+    const selected = body.root.statements.nodes[0].expression;
+    const use = selected.tsonic.operation.decision;
+    assert.equal(use.permissionScope, null);
+    assert.deepEqual(use.decision.operation, { kind: operation === "load" ? "pointer-read" : "pointer-write" });
+    assert.deepEqual(use.decision.operands, selected.arguments.nodes.map(node => node.tsonic.convertedType));
+    assert.deepEqual(use.decision.execution, { kind: "invocation", failure: "none", writesStorage: operation === "store" });
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered, row.site]), [
+      ["validate", "TSONIC_UNSAFE_CONTEXT_REQUIRED", { kind: "source", origin: call.origin }],
+    ]);
+  }
+  const peer = analyzeHostProgram(installedMemoryInput(fixture, source, ["peer"]));
+  assert.equal(peer.kind, "ok", peer.diagnostics[0]?.message);
+});
 
 for (const fixed of [false, true]) test(`declared extent retains the actual ${fixed ? "fixed-array" : "unrelated call"} marker producer boundary`, async () => {
   const fixture = await loadFrontFixture();
@@ -21,7 +329,7 @@ for (const fixed of [false, true]) test(`declared extent retains the actual ${fi
     otherPackages: [{ root, name: "extent-markers", modules: {
       "index.d.ts": ["declaration", "export interface Buffer<T> { readonly item: T; } export declare function struct<T>(value: T): T;", true],
     } }] });
-  const opened = fixture.openAndCapture(snapshot, [{ reference: registration, value: { kind: "semantics-module", value: manifest } }]);
+  const opened = fixture.openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "semantics-module", value: manifest }] }]);
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const captured = captureSingleModule(fixture.front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");
@@ -67,7 +375,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
   otherPackages: [{ root: markerRoot, name: "binding-markers", modules: {
     "index.d.ts": ["declaration", "export declare function struct<T>(value:T):T; export declare function field<T>():T;", true],
   } }] });
-  const open = () => fixture.openAndCapture(snapshot, [{ reference: registration, value: { kind: "semantics-module", value: manifest } }]);
+  const open = () => fixture.openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "semantics-module", value: manifest }] }]);
   const opened = open();
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const modelModule = fixture.moduleOf(fixture.packageOf("/project"), "src/model.ts");
@@ -292,7 +600,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
         } } };
     } }, OpenedProgram.table(session.program), OpenedProgram.modules(session.program).modules.map(entry =>
       fileEntry(entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(session.program), OpenedProgram.contributions(session.program));
+    OpenedProgram.libraryData(session.program), OpenedProgram.contributions(session.program), OpenedProgram.sourceProfile(session.program));
     return captureSingleModule(fixture.front, { ...session.deps, navigationCapture }, program, module);
   };
   const fieldCall = ast.as.AsPropertyAssignment(properties[1]).Initializer;
@@ -329,7 +637,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
     }, { ...session.deps.navigationCapture, [dimension]: maximum });
     return { reads, capture };
   };
-  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 257], ["maximumCapturedEdgesPerModule", 250]]) {
+  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 257], ["maximumCapturedEdgesPerModule", 254]]) {
     const originalStop = new Error("the first actual checked binding read");
     const unread = readBindingsAt(dimension, firstRead - 1, originalStop);
     assert.equal(unread.reads, 0);

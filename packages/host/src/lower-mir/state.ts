@@ -3,12 +3,13 @@ import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, Origin, PlaceId, TyId } from "../ids/contract.js";
 import { blockId, constId, localId, placeId } from "../ids/index.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
+import type { MemberSelection } from "../ir-tir/contract.js";
 import type {
-  MirBlock, MirBody, MirConstantValue, MirCopyOps, MirEntry, MirKeyedConstant, MirLocal, MirLocalRole, MirLocalStorageMode, MirOperand,
-  MirPlace, MirPlaceBase, MirSite, MirStatement, MirTerminator,
+  MirArrayRange, MirBlock, MirBody, MirConstantValue, MirCopyOps, MirEntry, MirKeyedConstant, MirLocal, MirLocalRole, MirLocalStorageMode, MirOperand,
+  MirPlace, MirPlaceBase, MirSite, MirStatement, MirTerminator, MirTryPart,
 } from "../ir-mir/contract.js";
 import { constantKeyOfMir, projectMirConstantOrdinals, projectMirValues } from "../ir-mir/index.js";
-import type { LowerMirLimits } from "./contract.js";
+import type { LowerMirDeps, LowerMirLimits } from "./contract.js";
 
 const invariant = (message: string): InvariantFailure => ({ owner: "lower-mir", query: null, origin: null, message });
 
@@ -21,7 +22,23 @@ interface OpenBlock {
   readonly id: BlockId;
   readonly site: MirSite;
   readonly statements: (MirStatement | ReadAnchor)[];
+  tryPart: MirTryPart | null;
+  protectedEntry: boolean;
   terminator: MirTerminator | null;
+}
+
+export interface OpenTryRegion {
+  readonly entry: BlockId;
+  readonly enclosing: MirTryPart | null;
+  handler: BlockId | null;
+  cleanup: BlockId | null;
+}
+
+interface OpenCatchBinding {
+  readonly kind: "catch";
+  readonly region: BlockId;
+  readonly exception: PlaceId;
+  original: boolean;
 }
 
 /** The output of one lowering while it grows. It lives for one call and is dropped when the body is assembled. */
@@ -36,7 +53,11 @@ export interface LowerState {
   readonly staticPlaces: Map<DefId, PlaceId>;
   readonly constants: Map<string, MirKeyedConstant>;
   readonly blocks: OpenBlock[];
+  readonly tryRegions: OpenTryRegion[];
   readonly entries: MirEntry[];
+  tryPart: MirTryPart | null;
+  catchBindings: Map<LocalId, OpenCatchBinding> | null;
+  detached: boolean;
   placeChecks: { epoch: number; readonly exposed: ReadonlySet<LocalId>; readonly writes: Map<LocalId, number> } | null;
   records: number;
   /**
@@ -49,7 +70,8 @@ export interface LowerState {
 
 export function createState(body: BodyId, bindings: ArtifactBindings, result: TyId, limits: LowerMirLimits): LowerState {
   return { body, bindings, result, limits, locals: [], places: [], localPlaces: new Map(), staticPlaces: new Map(), constants: new Map(), blocks: [],
-    entries: [], placeChecks: null, records: 0, refused: false, current: null };
+    tryRegions: [], entries: [], tryPart: null, catchBindings: null, detached: false,
+    placeChecks: null, records: 0, refused: false, current: null };
 }
 
 export interface PlaceCheckStamp {
@@ -80,7 +102,23 @@ function checkedCellWrite(state: LowerState, local: LocalId): void {
   if (version !== undefined) checks.writes.set(local, version + 1);
 }
 
+export function markCatchBindingChanged(state: LowerState, local: LocalId): void {
+  const binding = state.catchBindings?.get(local);
+  if (binding !== undefined) binding.original = false;
+}
+
+function changeCatchAtPlace(state: LowerState, place: PlaceId | null): void {
+  if (state.catchBindings === null || place === null) return;
+  let base = state.places[place]?.base;
+  while (base?.kind === "checked" && base.projection.kind === "refined" && base.place < place) {
+    place = base.place;
+    base = state.places[place]?.base;
+  }
+  if (base?.kind === "local") markCatchBindingChanged(state, base.local);
+}
+
 function checkedPlaceWrite(state: LowerState, place: PlaceId | null): void {
+  changeCatchAtPlace(state, place);
   const checks = state.placeChecks;
   if (checks === null || place === null) return;
   const base = state.places[place]?.base;
@@ -110,9 +148,22 @@ export function newLocal(state: LowerState, storage: TyId, role: MirLocalRole, m
 /** A new place, or null when the lowering is refused. */
 export function newPlace(state: LowerState, base: MirPlaceBase, storage: TyId, origin: Origin): PlaceId | null {
   if (!charge(state)) return null;
+  return appendPlace(state, base, storage, origin);
+}
+
+function appendPlace(state: LowerState, base: MirPlaceBase, storage: TyId, origin: Origin): PlaceId {
   const id = placeId(state.places.length);
   state.places.push({ id, base, storage, origin });
   return id;
+}
+
+export function newFieldPlace(state: LowerState, place: PlaceId, member: MemberSelection, storage: TyId,
+  site: MirSite, providerOf: LowerMirDeps["nativeFieldOf"]): PlaceId | null {
+  if (!charge(state)) return null;
+  const definition = member.decision.primary;
+  const provider = definition === null ? null : providerOf?.(definition) ?? null;
+  return appendPlace(state, { kind: "place", place, tir: site.tir,
+    projection: { kind: "field", member, ...(provider === null ? {} : { provider }) } }, storage, site.origin);
 }
 
 /** The one place that is the local itself, or null when the lowering is refused. */
@@ -161,45 +212,79 @@ export function constantOperand(state: LowerState, type: TyId, value: MirConstan
 export function newBlock(state: LowerState, site: MirSite): BlockId | null {
   if (!charge(state)) return null;
   const id = blockId(state.blocks.length);
-  state.blocks.push({ id, site, statements: [], terminator: null });
+  state.blocks.push({ id, site, statements: [], tryPart: null, protectedEntry: false, terminator: null });
   return id;
 }
 
 /** Makes a block the one that receives statements. The previous block must have been terminated. */
-export function enterBlock(state: LowerState, block: BlockId): void {
+export function enterBlock(state: LowerState, block: BlockId, part: MirTryPart | null = state.tryPart): void {
   // After a refusal nothing is entered, ended or added: the caller has one refusal to return, and a state that was
   // cut short is not a defect of the caller.
   if (state.refused) return;
   if (state.current !== null) throwInvariant(invariant("a block was entered while another block was open"));
   const selected = state.blocks[block];
   if (selected === undefined || selected.terminator !== null) return throwInvariant(invariant("a block was entered that cannot receive statements"));
+  selected.tryPart = state.detached ? null : part;
   state.current = selected;
 }
 
 export function buildDetachedBlock(state: LowerState, block: BlockId, build: () => boolean): boolean {
   const current = state.current;
   const checks = state.placeChecks;
+  const detached = state.detached;
   state.current = null;
   state.placeChecks = null;
+  state.detached = true;
   enterBlock(state, block);
   const done = build();
   state.placeChecks = checks;
+  state.detached = detached;
   if (!done) return false;
   if (state.current !== null) return throwInvariant(invariant("a detached block must be terminated before resuming its source"));
   state.current = current;
   return true;
 }
 
-/** Adds a statement to the open block. False when the lowering is refused: nothing was added. */
+export function newTryRegion(state: LowerState, entry: BlockId): OpenTryRegion | null {
+  if (!charge(state)) return null;
+  const region = { entry, enclosing: state.tryPart, handler: null, cleanup: null };
+  state.tryRegions.push(region);
+  return region;
+}
+
+export function enterTryPart(state: LowerState, region: BlockId, kind: MirTryPart["kind"], exception: PlaceId | null): MirTryPart | null {
+  if (!charge(state)) return null;
+  if (kind === "catch" && exception !== null) {
+    const cell = state.places[exception]?.base;
+    if (cell?.kind !== "local" || state.locals[cell.local]?.role.kind !== "exception")
+      return throwInvariant(invariant("a bound catch part requires its actual exception cell"));
+    const binding: OpenCatchBinding = { region, kind, exception, original: true };
+    (state.catchBindings ??= new Map()).set(cell.local, binding);
+    state.tryPart = binding;
+    return binding;
+  }
+  const part: MirTryPart = kind === "catch" ? { region, kind, exception: null } : { region, kind };
+  state.tryPart = part;
+  return part;
+}
+
+export function markProtectedEntry(state: LowerState): void {
+  if (state.current === null) return throwInvariant(invariant("a protected part needs an executing entry"));
+  state.current.protectedEntry = true;
+}
+
+/** Reserves a saved range row for the allocation terminator. */
+export function arrayRange(state: LowerState, operand: MirOperand, part: number): MirArrayRange | null {
+  return charge(state) ? { operand, part } : null;
+}
+
 export function emitStatement(state: LowerState, statement: MirStatement): boolean {
   if (state.refused) return false;
   if (state.current === null) return throwInvariant(invariant("a statement was emitted with no open block"));
   if (!charge(state)) return false;
   state.current.statements.push(statement);
-  if (state.placeChecks !== null) {
-    if (statement.kind === "assign") checkedPlaceWrite(state, statement.place);
-    else if (statement.kind === "storage-live" || statement.kind === "storage-dead") checkedCellWrite(state, statement.local);
-  }
+  if (statement.kind === "assign") checkedPlaceWrite(state, statement.place);
+  else if (statement.kind === "storage-live" || statement.kind === "storage-dead") checkedCellWrite(state, statement.local);
   return true;
 }
 
@@ -213,6 +298,7 @@ export function markRead(state: LowerState): ReadAnchor {
 export function emitAtRead(state: LowerState, anchor: ReadAnchor, statement: MirStatement): boolean {
   if (!charge(state)) return false;
   (anchor.statements ??= []).push(statement);
+  if (statement.kind === "assign") changeCatchAtPlace(state, statement.place);
   return true;
 }
 
@@ -222,6 +308,7 @@ export function emitBeforeTerminator(state: LowerState, block: BlockId, statemen
   if (target === undefined || target.terminator === null) return throwInvariant(invariant("a dominating read needs its actual terminated split block"));
   if (!charge(state)) return false;
   target.statements.push(statement);
+  if (statement.kind === "assign") changeCatchAtPlace(state, statement.place);
   return true;
 }
 
@@ -231,19 +318,22 @@ export function terminate(state: LowerState, terminator: MirTerminator): void {
   if (state.current === null) return throwInvariant(invariant("a terminator was emitted with no open block"));
   state.current.terminator = terminator;
   const checks = state.placeChecks;
-  if (checks !== null) {
-    switch (terminator.kind) {
-      case "call": case "await": case "yield": case "delegate":
-        checks.epoch += 1;
-        checkedPlaceWrite(state, terminator.destination);
-        break;
-      case "switch": checks.epoch += 1; break;
-      case "invoke":
-        if (terminator.operation.decision.execution.kind === "invocation" && terminator.operation.decision.execution.writesStorage) checks.epoch += 1;
-        checkedPlaceWrite(state, terminator.destination);
-        break;
-      default: break;
-    }
+  switch (terminator.kind) {
+    case "call": case "await": case "yield": case "delegate":
+      if (checks !== null) checks.epoch += 1;
+      checkedPlaceWrite(state, terminator.destination);
+      if (terminator.kind === "yield" || terminator.kind === "delegate") changeCatchAtPlace(state, terminator.return.destination);
+      break;
+    case "switch": case "absence-test": if (checks !== null) checks.epoch += 1; break;
+    case "invoke":
+      if (checks !== null && terminator.operation.decision.execution.kind === "invocation" &&
+        terminator.operation.decision.execution.writesStorage) checks.epoch += 1;
+      checkedPlaceWrite(state, terminator.destination);
+      break;
+    case "allocate-reference": changeCatchAtPlace(state, terminator.destination); break;
+    case "interpolate": checkedPlaceWrite(state, terminator.destination); break;
+    case "array-start": changeCatchAtPlace(state, terminator.place); break;
+    default: break;
   }
   state.current = null;
 }
@@ -272,7 +362,10 @@ const ownedEmittedRows: MirCopyOps<never, never> = {
   instance: copied,
   operation: copied,
   callee: copied,
+  indirectCallee: copied,
   virtualCallee: copied,
+  accessorCallee: copied,
+  iteratorCall: copied,
 };
 
 /**
@@ -291,8 +384,9 @@ export function finishBody(state: LowerState): MirBody | null {
       if (record.kind !== "read-anchor") statements.push(projection.statement(() => record, "").value);
       else if (record.statements !== null) for (const saved of record.statements) statements.push(projection.statement(() => saved, "").value);
     }
-    return { ...block.site, id: block.id, statements, terminator: projection.terminator(() => terminator, "").value };
+    return { ...block.site, id: block.id, tryPart: block.tryPart, statements, terminator: projection.terminator(() => terminator, "").value };
   });
   return { body: state.body, bindings: state.bindings, entries: state.entries, locals: state.locals, constants: image.constants,
-    places: state.places.map(place => ({ ...place, base: projection.placeBase(() => place.base).value })), blocks, result: state.result };
+    places: state.places.map(place => ({ ...place, base: projection.placeBase(() => place.base).value })), blocks,
+    tryRegions: state.tryRegions, result: state.result };
 }

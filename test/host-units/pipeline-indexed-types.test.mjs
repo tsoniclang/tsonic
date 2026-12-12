@@ -1,3 +1,5 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -6,7 +8,7 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 
 function bindSourceSemantics(createSourceSemanticDatabase, base, ready, limits) {
   const { database, bind } = createSourceSemanticDatabase(base, limits);
-  return { database, ...bind(ready) };
+  return { database: observeQueryCalls(database), ...bind(ready) };
 }
 
 function rawPosition(raw, id) {
@@ -240,7 +242,7 @@ for (const [operator, definition] of [
       `export type Select<Key extends "done" | "next"> = ${definition};
        export function done(value: Select<"done">): boolean { return value; }
        export function next(value: Select<"next">): string { return value; }`, ["done", "next"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok");
     assert.deepEqual(result.diagnostics, []);
     const { index, modules } = result.value;
@@ -257,9 +259,9 @@ for (const [operator, definition] of [
       assert.deepEqual(index.types.terms[body.tir.params[0].type.tsonic.type], expected[ordinal]);
       assert.deepEqual(index.types.terms[body.tir.completion], expected[ordinal]);
       assert.equal(body.mir.blocks.some(block => block.terminator.kind === "return"), true);
-      assert.deepEqual(body.facts.map(facts => facts.execution.provided), [1]);
-      const summary = index.summaries.find(row => row.key.kind === "body"
-        && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(body.facts[0].execution));
+      assert.deepEqual(bodySummaries(resultSummaries, body.instance).map(facts => facts.key.execution.provided), [1]);
+      const summary = resultSummaries.find(row => row.key.kind === "body"
+        && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(bodySummaries(resultSummaries, body.instance)[0].key.execution));
       assert.equal(summary?.returns, true);
       assert.equal(summary?.unwinds, false);
     }
@@ -279,7 +281,7 @@ test("an actual indexed type retains its object and key until the key is bound",
     assert.equal(node.tsonic.type.kind, "available");
     return node.tsonic.type.value;
   };
-  const { readType, viewTypes, printTypes, parseTypes, substitute } = fixture.types;
+  const { readType, viewTypes, substitute } = fixture.types;
   const original = typeOf(open.type);
   const object = typeOf(open.type.objectType);
   const index = typeOf(open.type.indexType);
@@ -302,7 +304,6 @@ test("an actual indexed type retains its object and key until the key is bound",
   });
   assert.notEqual(rebound[0], rebound[1]);
   const table = viewTypes(types);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
 });
 
 test("the actual checked indexed operator rejects a crossed operand", async () => {
@@ -668,99 +669,23 @@ test("Stage 3 preserves the actual mutable and readonly array declarations witho
   assert.equal(module.bodies.some(body => body.kind === "selected" && body.tir.owner === ready.tsonic.definition), true);
   for (const alias of [mutable, immutable])
     assert.equal(module.bodies.some(body => body.tir.owner === alias.tsonic.definition), false);
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-  const text = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  const [decodedMutable, decodedReadonly] = publishedStatements(decoded.value);
-  assert.deepEqual([decodedMutable.type, decodedReadonly.type, decodedReadonly.type.type].map(node => node.tsonic.declarations),
-    [[expected[0]], [expected[1]], [expected[1]]]);
-  assert.equal(printModuleBodies(index, decoded.value) === text, true);
-  const lower = pipelineWiring.front.lowerModule;
-  for (const field of ["type", "referencedDefinitions", "in-place-declaration", "nativeArrayAnnotationOf"]) {
-    let crossed = false;
-    try {
-      pipelineWiring.front.lowerModule = (...arguments_) => {
-        const checked = lower(...arguments_);
-        if (checked.kind !== "ok" || checked.value.module.module !== snapshot.entryPoint) return checked;
-        const [plain, readonly] = checked.value.module.tree.statements.nodes;
-        crossed = true;
-        if (field === "nativeArrayAnnotationOf")
-          return { ...checked, value: { ...checked.value, nativeArrayAnnotationOf: () => null } };
-        if (field === "in-place-declaration") {
-          const proof = checked.value.nativeArrayAnnotationOf(readonly.type.id);
-          assert.ok(proof);
-          const declarations = readonly.type.tsonic.referencedDefinitions;
-          assert.notEqual(declarations === proof.declarations, true);
-          declarations[0] = plain.type.tsonic.referencedDefinitions[0];
-          assert.deepEqual(proof.declarations, [expected[1]]);
-          return checked;
-        }
-        assert.notDeepEqual(readonly.type.tsonic[field], plain.type.tsonic[field]);
-        readonly.type.tsonic[field] = plain.type.tsonic[field];
-        return checked;
-      };
-      assert.throws(() => analyzeHostProgram(input), /actual Front checked module failed its owning HIR verification barrier: type-reference/u);
-      assert.equal(crossed, true);
-    } finally {
-      pipelineWiring.front.lowerModule = lower;
-    }
-  }
+
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { verifyNativeArrayAnnotation } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const authority = typed.value.verifierOf(snapshot.entryPoint);
-  const moduleBody = authority.module.bodies.find(body => body.root === authority.module.tree.root);
-  assert.ok(moduleBody);
-  const verify = () => verifyTir(authority, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(moduleBody);
-  assert.deepEqual(verify(), { kind: "complete", violations: [] });
-  const [typedMutable, typedReadonly] = publishedStatements(authority.module);
-  for (const target of [typedReadonly.type, typedReadonly.type.type]) {
-    const original = target.tsonic.declarations;
-    target.tsonic.declarations = typedMutable.type.tsonic.declarations;
-    try {
-      const crossed = verify();
-      assert.equal(crossed.kind, "complete");
-      assert.equal(crossed.violations.some(row => row.rule === "cross-owner-qualified"
-        && row.detail.some(part => part.value === "native array annotation must retain its actual checked declaration evidence")), true);
-    } finally {
-      target.tsonic.declarations = original;
-    }
-    const actualType = target.tsonic.type;
-    for (const replacement of [typedMutable.type.tsonic.type, typedMutable.type.elementType.tsonic.type]) {
-      target.tsonic.type = replacement;
-      try {
-        const crossed = verify();
-        assert.equal(crossed.kind, "complete");
-        assert.equal(crossed.violations.some(row => row.rule === "type-closed"
-          && row.detail.some(part => part.value === "native array annotation must retain its actual checked array mode")), true);
-      } finally {
-        target.tsonic.type = actualType;
-      }
-    }
-  }
-  const target = typedReadonly.type;
-  const sourceAnnotation = authority.source.tree.statements.nodes[1].type;
-  const originalDeclarations = target.tsonic.declarations;
-  try {
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true,
-      get() { return assert.fail("The qualified declaration vector is unread before its admission."); } });
-    const header = createAccount({ maximumWork: 0, maximumResultEntries: 100 });
-    assert.equal(verifyNativeArrayAnnotation(target, sourceAnnotation, authority.types, tirReadyReadAdmission(header), assert.fail) === accountFailure(header), true);
-    const declarations = new Array(originalDeclarations.length);
-    Object.defineProperty(declarations, 0, { get() { return assert.fail("The qualified declaration is unread before its admission."); } });
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true, value: declarations });
-    const entry = createAccount({ maximumWork: 1, maximumResultEntries: 100 });
-    assert.equal(verifyNativeArrayAnnotation(target, sourceAnnotation, authority.types, tirReadyReadAdmission(entry), assert.fail) === accountFailure(entry), true);
-  } finally {
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true, writable: true, value: originalDeclarations });
+  const chapter = typed.value.modules.get(snapshot.entryPoint);
+  const [typedMutable, typedReadonly] = publishedStatements(chapter);
+  const checked = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+  const [checkedMutable, checkedReadonly] = checked.tree.statements.nodes;
+  const actual = [typedMutable.type, typedReadonly.type.type];
+  const authored = [checkedMutable.type, checkedReadonly.type.type];
+  for (const [index, type] of actual.entries()) {
+    assert.deepEqual(type.tsonic.declarations, authored[index].tsonic.referencedDefinitions);
+    assert.equal(fixture.types.readType(captured.value.types, type.tsonic.type).readonly, index === 1);
   }
 });
 
@@ -958,14 +883,8 @@ test("a checked mapped tuple key retains its own native narrowing through Types 
   assert.equal(mapped.type.kind, "IndexedAccessType");
   const projection = mapped.type.indexType.tsonic.type;
   assert.equal(projection.kind, "available");
-  const published = fixture.types.exportTypes(result.value.types, input.limits.instantiation);
-  assert.equal(published.kind, "complete");
-  const { table, types } = published.value;
-  const parsed = fixture.types.parseTypes(fixture.types.printTypes(table));
-  assert.equal(parsed.kind, "parsed");
-  assert.deepEqual(parsed.value, table);
-  const terms = table.terms;
-  const index = terms[types[projection.value]];
+  const { terms } = fixture.types.viewTypes(result.value.types);
+  const index = terms[projection.value];
   assert.equal(index.kind, "projection");
   assert.equal(index.projection.kind, "substitution");
   assert.deepEqual(terms[index.source], { kind: "param", parameter: mapped.typeParameter.tsonic.parameter.declaration });
@@ -998,8 +917,6 @@ test("an actual unreduced conditional alias keeps its original definition and se
     kind: "param", parameter: open.typeParameters.nodes[0].tsonic.parameter.declaration,
   });
   assert.deepEqual(terms[closed.tsonic.type], { kind: "string" });
-  const printed = fixture.types.printTypes(result.value.index.types);
-  assert.deepEqual(fixture.types.parseTypes(printed), { kind: "parsed", value: result.value.index.types });
 });
 
 test("a written indexed operator can be the exact child of a conditional alias application", async () => {
@@ -1092,7 +1009,7 @@ test("bound indexed production asks the actual inventory and only the selected r
   assert.equal(second.kind, "completed");
   assert.equal(second.value.type, recur.type.tsonic.type.value);
   assert.deepEqual(second.value.category, { kind: "known", category: "string" });
-  const computed = name => database.stats().find(row => row.name === name)?.computed ?? 0;
+  const computed = name => database.count(name);
   assert.equal(computed("membersOf"), 1);
   assert.equal(computed("memberTypeOf"), 2);
   const rigid = database.run(queries.produceType, { component, bindings: vector({ kind: "rigid", parameter }) });
@@ -1111,7 +1028,7 @@ test("bound indexed production asks the actual inventory and only the selected r
     [crossedBindings, /actual complete checked binding scope/u]]) {
     const isolated = openQueries();
     assert.throws(() => isolated.database.run(isolated.queries.produceType, crossed), message);
-    assert.equal(isolated.database.stats().some(row => row.name === "membersOf"), false);
+    assert.equal(isolated.database.started.some(row => row.query === "membersOf"), false);
   }
   const limited = openQueries({ ...instantiation, maximumWork: 0 });
   const refused = limited.database.run(limited.queries.produceType, request);
@@ -1119,12 +1036,12 @@ test("bound indexed production asks the actual inventory and only the selected r
   assert.equal(refused.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   const refusedAgain = limited.database.run(limited.queries.produceType, requestOf(recur.type.indexType.tsonic.type.value));
   assert.equal(refusedAgain.diagnostics[0] === refused.diagnostics[0], true);
-  assert.equal(limited.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(limited.database.started.some(row => row.query === "membersOf"), false);
 
   const exactWork = 24 + 2 * parameter.length;
   const under = openQueries({ ...instantiation, maximumWork: exactWork - 1, maximumCreatedRecords: 1 });
   assert.equal(under.database.run(under.queries.produceType, request).kind, "refused");
-  assert.equal(under.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(under.database.started.some(row => row.query === "membersOf"), false);
   const exact = openQueries({ ...instantiation, maximumWork: exactWork, maximumCreatedRecords: 1 });
   assert.equal(exact.database.run(exact.queries.produceType, request).kind, "completed");
   assert.equal(exact.database.run(exact.queries.produceType, structuredClone(request)).kind, "completed");
@@ -1179,8 +1096,8 @@ test("bound indexed access selects exact numeric and unique-symbol keys without 
     assert.equal(result.diagnostics[0].code.rendered, "TSONIC_LOCAL_TYPE_UNSUPPORTED");
     assert.deepEqual(result.diagnostics[0].site.origin, open.type.origin);
   }
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 2);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), 2);
 });
 
 test("bound finite numeric indexed reads publish one exact choice after all selected members", async () => {
@@ -1214,7 +1131,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
   const run = ({ database, queries }, type) => database.run(queries.produceType, { component, bindings: {
     classBindings: [{ kind: "bound", parameter, type }], methodBindings: [], capturedBindings: [], selfBindings: [],
   } });
-  const reads = state => state.database.stats().find(row => row.name === "memberTypeOf")?.computed ?? 0;
+  const reads = state => state.database.count("memberTypeOf");
   const state = databaseOf(3);
   for (const alias of [both, equal]) {
     const result = run(state, alias.type.indexType.tsonic.type.value);
@@ -1223,7 +1140,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
     assert.deepEqual(result.value.category, { kind: "known", category: "number" });
   }
   assert.equal(reads(state), 3);
-  assert.equal(state.database.stats().find(row => row.name === "membersOf").computed, 1);
+  assert.equal(state.database.count("membersOf"), 1);
   const isolated = databaseOf(3);
   const missingResult = run(isolated, missing.type.tsonic.type.value);
   assert.equal(missingResult.kind, "refused");
@@ -1233,7 +1150,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
   const refused = run(narrow, both.type.indexType.tsonic.type.value);
   assert.equal(refused.kind, "refused");
   assert.equal(refused.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
-  assert.equal(narrow.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(narrow.database.started.some(row => row.query === "membersOf"), false);
   for (const maximumRecords of [5, 6, 7]) {
     const cut = databaseOf(3, { maximumRecords });
     const result = run(cut, both.type.indexType.tsonic.type.value);
@@ -1286,8 +1203,8 @@ test("bound mixed scalar indexed results match the actual closed cases without r
   const refused = run(needsInclusion.type.tsonic.type.value);
   assert.equal(refused.kind, "refused");
   assert.match(refused.diagnostics[0].message, /lacks exact inclusion evidence/u);
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 6);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), 6);
 });
 
 test("bound indexed access returns the actual numeric or symbol read type with its source category", async () => {
@@ -1326,15 +1243,15 @@ test("bound indexed access returns the actual numeric or symbol read type with i
       category: { kind: "known", category: index % 2 === 0 ? "number" : "symbol" },
       numeric: null, nominal: null, pointer: null, sum: null });
   }
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, closed.length);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), closed.length);
 });
 
 test("an actual direct conditional keeps all four operands without choosing a branch", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { readType, viewTypes, printTypes, parseTypes, substitute } = fixture.types;
+  const { readType, viewTypes, substitute } = fixture.types;
   const input = analysisInput(fixture, "sdk-minimal",
     'export type Choose<T> = T extends false ? "done" : "next";'
     + 'export type Closed = false extends false ? "done" : "next";');
@@ -1360,7 +1277,6 @@ test("an actual direct conditional keeps all four operands without choosing a br
   assert.equal(bound.kind, "complete");
   assert.deepEqual(readType(types, bound.value[0]), { kind: "projection", source: extended, projection });
   const table = viewTypes(types);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
 
   const capture = pipelineWiring.front.captureModules;
   let crossed = false;
@@ -1411,6 +1327,9 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
     export type CombinedIndexKeys = keyof CombinedIndex;
     export type NumericShape = { 1: boolean; "1.5": boolean; 0x20: string; 9007199254740993: boolean };
     export type NumericKeys = keyof NumericShape;
+    class Lexical { #value: string = "private"; "#value": boolean = true; }
+    export type LexicalInstance = Lexical;
+    export type LexicalKeys = keyof Lexical;
     export type Uncertain = unknown;
   `);
   const captured = captureSourceBarrier(input);
@@ -1427,7 +1346,8 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
   const typeOf = name => aliases.get(name).type.tsonic.type.value;
   const { instantiation } = input.limits;
   const openDatabase = maximumUnionMembers => bindSourceSemantics(createSourceSemanticDatabase, {
-    declarations: { modules, types, typeWork, typeExpansion: { ...instantiation.typeExpansion, maximumUnionMembers } }, instantiation,
+    declarations: { modules, types, typeWork, classDescriptionOf: captured.value.classDescriptionOf,
+      typeExpansion: { ...instantiation.typeExpansion, maximumUnionMembers } }, instantiation,
   }, {
     groups: [], sources: checkedSourceViews(modules), bindingScopeOf: definition => descriptions.get(definition).generics,
   }, input.limits.query);
@@ -1456,6 +1376,12 @@ test("bound keyof uses only the exact member inventory and never guesses an inde
       assert.equal(run(state, bound(typeOf(name))).value === result.value, true);
     }
     assert.deepEqual(receivers, ["Shape", "Mixed", "Empty"].map(typeOf));
+
+    const lexical = run(openDatabase(1), bound(typeOf("LexicalInstance")));
+    assert.equal(lexical.kind, "completed");
+    assert.equal(lexical.value.type, typeOf("LexicalKeys"));
+    assert.deepEqual(fixture.types.readType(types, lexical.value.type).value, { kind: "string", value: "#value" });
+    assert.equal(run(openDatabase(0), bound(typeOf("LexicalInstance"))).kind, "refused");
 
     const before = fixture.types.viewTypes(types).terms.length;
     const refused = run(openDatabase(1), bound(typeOf("Budget")));
@@ -1607,7 +1533,7 @@ test("the bound conditional consumes the wired noncoercive match and retains onl
       assert.equal(invocations[ordinal][0] === fixture.types.readType(types, check), true);
       assert.equal(invocations[ordinal][1] === fixture.types.readType(types, pattern), true);
     }
-    assert.equal(database.stats().some(row => row.name === "membersOf" || row.name === "memberTypeOf"), false);
+    assert.equal(database.started.some(row => row.query === "membersOf" || row.query === "memberTypeOf"), false);
   } finally {
     pipelineWiring.rules.matchTypePattern = match;
   }
@@ -1655,7 +1581,7 @@ test("conditional symbol patterns use actual unique declarations without coercin
     assert.equal(result.kind, "completed");
     assert.equal(result.value.type, pattern.type[matches ? "trueType" : "falseType"].tsonic.type.value);
   }
-  assert.equal(database.stats().some(row => row.name === "membersOf" || row.name === "memberTypeOf"), false);
+  assert.equal(database.started.some(row => row.query === "membersOf" || row.query === "memberTypeOf"), false);
 });
 
 test("a nested conditional key completes its own request before any inventory or member read", async () => {

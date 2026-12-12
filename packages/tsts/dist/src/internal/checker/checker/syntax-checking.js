@@ -1,7 +1,7 @@
 import { hasExactProviderConstructorDeclarations } from "../../../extensions/provider-materialization-integration.js";
 import { LiteralConstructionOwner } from "./literal-creation.js";
 import { activeBackingCandidate, checkedComponent, withBackingConstraint } from "./backing-constraint-evidence.js";
-import { retainErrorOperandSource } from "./source-type-answers.js";
+import { retainDirectErrorSource, retainErrorOperandSource } from "./source-type-answers.js";
 import { retainFlowExpressionType } from "./types.js";
 import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-admission.js";
 import { IsAssignmentOperator } from "../../ast/generated/predicates.js";
@@ -24,7 +24,7 @@ import { ScriptTargetES2016, ScriptTargetES2021, CompilerOptions_GetUseDefineFor
 import { Checker_checkExternalEmitHelpers } from "../checker.js";
 import { LanguageFeatureMinimumTarget, ExternalEmitHelpersForAwaitOfIncludes, ExternalEmitHelpersAsyncDelegatorIncludes, ExternalEmitHelpersClassPrivateFieldIn } from "../types.js";
 import { Checker_checkSourceElements, Checker_checkSourceElement, Checker_checkUnusedRenamedBindingElements, Checker_error, Checker_errorOrSuggestion, Checker_reportUnused, Checker_checkNaNEquality, Checker_checkAssertionDeferred, keyBuilder_writeInt, Checker_checkThisBeforeSuper, Checker_checkAssertion } from "./support.js";
-import { Checker_checkReflectCollision, Checker_checkWeakMapSetCollision } from "./support.js";
+import { Checker_checkReflectCollision, Checker_checkWeakMapSetCollision, retainOccurrenceFailure } from "./support.js";
 import { Checker_getSuggestedBooleanOperator, Checker_isSideEffectFree, Checker_isContextSensitive, Checker_isConstContext, Checker_getThisContainer } from "./support-queries.js";
 import { Checker_registerForUnusedIdentifiersCheck, Checker_checkVariableDeclarationList, Checker_checkVariableLikeDeclaration, Checker_checkExternalModuleExports, Checker_checkForDisallowedESSymbolOperand, Checker_getIndexTypeOrString, Checker_checkAccessorDeclaration, Checker_checkUnusedIdentifiers, Checker_reportUnusedVariableDeclarations, Checker_isUnreferencedVariableDeclaration, Checker_getIndexedAccessType, Checker_getTargetOfAliasLikeExpression, Checker_markSymbolOfAliasDeclarationIfTypeOnly, Checker_needCollisionCheckForIdentifier, Checker_getTypeOfSymbol, Checker_getExportSymbolOfValueSymbolIfExported, Checker_getResolvedSymbolOrNil, Checker_isReadonlySymbol, Checker_reportNonexistentProperty, Checker_checkIdentifier, Checker_checkPrivateIdentifierExpression, Checker_checkPropertyAccessExpression, Checker_checkQualifiedName, Checker_checkIndexedAccess, Checker_checkMetaProperty, Checker_getDeclaredTypeOfSymbol, Checker_getSymbolOfDeclaration, Checker_classDeclarationExtendsNull, Checker_GetSymbolAtLocation, Checker_resolveAlias, } from "./symbols.js";
 import { Checker_checkTruthinessExpression, Checker_checkTestingKnownTruthyCallableOrAwaitableOrEnumMemberType, Checker_checkTruthinessOfType, Checker_extractDefinitelyFalsyTypes, Checker_removeDefinitelyFalsyTypes } from "./flow-narrowing.js";
@@ -33,7 +33,7 @@ import { Checker_checkGrammarStatementInAmbientContext, Checker_grammarErrorOnFi
 import { Checker_produceDeferredDiagnostics, Checker_hasParseDiagnostics, Checker_addErrorOrSuggestion, Checker_addDeferredDiagnostic, Checker_isErrorType, Checker_reportOperatorError, Checker_reportOperatorErrorUnless, Checker_IsDeprecatedDeclaration, Checker_invocationError, Checker_resolveErrorCall, } from "./diagnostics.js";
 import { Checker_checkTypeAssignableToAndOptionallyElaborate, Checker_checkTypeAssignableTo, Checker_checkTypeComparableTo, Checker_isTypeAssignableTo, Checker_isTypeSubtypeOf, Checker_isTypeRelatedTo, Checker_areTypesComparable, Checker_getThisTypeOfSignature, } from "../relater.js";
 import { Checker_allTypesAssignableToKind, Checker_checkDestructuringAssignment, Checker_checkAssignmentOperator, Checker_isTypeEqualityComparableTo, Checker_isTypeAssignableToKind, Checker_isTypeAssignableToKindEx, Checker_checkSatisfiesExpression } from "./relations.js";
-import { Checker_checkForOfIterationWithExtensionSelection, Checker_checkIteratedTypeOrElementType, Checker_getNonNullableTypeIfNeeded, Checker_checkNonNullType, Checker_checkNonNullExpression, Checker_getTypeFromTypeNode, Checker_getUnaryResultType, Checker_checkArithmeticOperandType, Checker_bothAreBigIntLike, Checker_checkNullishCoalesceOperands, Checker_checkFunctionExpressionOrObjectLiteralMethodDeferred, Checker_hasTypeFacts, Checker_getTypeFacts, Checker_checkAwaitedType, Checker_isFunctionType, Checker_isEmptyObjectType, Checker_hasEmptyObjectIntersection, Checker_getAwaitedTypeOfPromise, Checker_getRegularTypeOfLiteralType, Checker_getWidenedLiteralLikeTypeForContextualType, Checker_instantiateContextualType, Checker_getContextualType, Checker_checkConstEnumAccess, Checker_getFreshTypeOfLiteralType, Checker_getNumberLiteralType, Checker_getBigIntLiteralType, Checker_getBaseTypeOfLiteralType, Checker_getBaseTypeOfLiteralTypeForComparison, Checker_filterType, Checker_getContextualIterationType, Checker_getYieldedTypeOfYieldExpression, Checker_getIterationTypeOfIterable, Checker_getApparentType, Checker_getStringLiteralType, Checker_checkTemplateExpression, Checker_checkRegularExpressionLiteral, Checker_checkArrayLiteral, Checker_checkObjectLiteral, Checker_checkTaggedTemplateExpression, Checker_checkFunctionExpressionOrObjectLiteralMethod, Checker_checkTypeOfExpression, Checker_checkNonNullAssertion, Checker_checkVoidExpression, Checker_checkConditionalExpression, Checker_GetNonNullableType, Checker_getUnionType, Checker_getUnionTypeEx, Checker_maybeTypeOfKind, Checker_getBaseTypes, } from "./types.js";
+import { Checker_checkForOfIterationWithExtensionSelection, Checker_checkIteratedTypeOrElementType, Checker_getIteratedTypeOrElementType, Checker_getNonNullableTypeIfNeeded, Checker_checkNonNullType, Checker_checkNonNullExpression, Checker_getTypeFromTypeNode, Checker_getUnaryResultType, Checker_checkArithmeticOperandType, Checker_bothAreBigIntLike, Checker_checkNullishCoalesceOperands, Checker_checkFunctionExpressionOrObjectLiteralMethodDeferred, Checker_hasTypeFacts, Checker_getTypeFacts, Checker_checkAwaitedType, Checker_isFunctionType, Checker_isEmptyObjectType, Checker_hasEmptyObjectIntersection, Checker_getAwaitedTypeOfPromise, Checker_getRegularTypeOfLiteralType, Checker_getWidenedLiteralLikeTypeForContextualType, Checker_instantiateContextualType, Checker_getContextualType, Checker_checkConstEnumAccess, Checker_getFreshTypeOfLiteralType, Checker_getNumberLiteralType, Checker_getBigIntLiteralType, Checker_getBaseTypeOfLiteralType, Checker_getBaseTypeOfLiteralTypeForComparison, Checker_filterType, Checker_getContextualIterationType, Checker_getYieldedTypeOfYieldExpression, Checker_getIterationTypeOfIterable, Checker_getApparentType, Checker_getStringLiteralType, Checker_checkTemplateExpression, Checker_checkRegularExpressionLiteral, Checker_checkArrayLiteral, Checker_checkObjectLiteral, Checker_checkTaggedTemplateExpression, Checker_checkFunctionExpressionOrObjectLiteralMethod, Checker_checkTypeOfExpression, Checker_checkNonNullAssertion, Checker_checkVoidExpression, Checker_checkConditionalExpression, Checker_GetNonNullableType, Checker_getUnionType, Checker_getUnionTypeEx, Checker_maybeTypeOfKind, Checker_getBaseTypes, } from "./types.js";
 import { Checker_isReachableFlowNode, Checker_hasMatchingArgument, Checker_getSymbolHasInstanceMethodOfObjectType } from "../flow.js";
 import { Checker_TypeToString } from "../printer.js";
 import { Checker_checkClassExpression, Checker_checkClassExpressionDeferred, Checker_checkThisInStaticClassFieldInitializerInDecoratedClass } from "./classes.js";
@@ -44,7 +44,7 @@ import { Every, FirstOrNil, IfElse, OrElse } from "../../core/core.js";
 import { TextRange_Contains } from "../../core/text.js";
 import { OrderedSet_Add, OrderedSet_Values, OrderedSet_Clear } from "../../collections/ordered_set.js";
 import { Set_Clear } from "../../collections/set.js";
-import { LinkStore_Get } from "../../core/linkstore.js";
+import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
 import { KindBlock, KindVariableDeclarationList, KindReturnStatement, KindCallExpression, KindNewExpression, KindTaggedTemplateExpression, KindDecorator, KindJsxOpeningElement, KindFunctionExpression, KindArrowFunction, KindMethodDeclaration, KindMethodSignature, KindGetAccessor, KindSetAccessor, KindPropertyDeclaration, KindPropertySignature, KindConstructor, KindClassStaticBlockDeclaration, KindClassExpression, KindTypeParameter, KindJsxSelfClosingElement, KindJsxElement, KindTypeAssertionExpression, KindAsExpression, KindVoidExpression, KindBinaryExpression, KindEqualsToken, KindNumericLiteral, KindBigIntLiteral, KindMinusToken, KindPlusToken, KindTildeToken, KindExclamationToken, KindPlusPlusToken, KindMinusMinusToken, KindModuleDeclaration, KindEnumDeclaration, KindIdentifier, KindPrivateIdentifier, KindThisKeyword, KindSuperKeyword, KindNullKeyword, KindStringLiteral, KindNoSubstitutionTemplateLiteral, KindTrueKeyword, KindFalseKeyword, KindTemplateExpression, KindRegularExpressionLiteral, KindArrayLiteralExpression, KindObjectLiteralExpression, KindPropertyAccessExpression, KindQualifiedName, KindElementAccessExpression, KindParenthesizedExpression, KindTypeOfExpression, KindNonNullExpression, KindExpressionWithTypeArguments, KindSatisfiesExpression, KindMetaProperty, KindDeleteExpression, KindAwaitExpression, KindPrefixUnaryExpression, KindPostfixUnaryExpression, KindConditionalExpression, KindSpreadElement, KindOmittedExpression, KindYieldExpression, KindSyntheticExpression, KindJsxExpression, KindJsxFragment, KindJsxAttributes, KindForInStatement, KindForOfStatement, } from "../../ast/generated/kinds.js";
 import { KindAmpersandAmpersandEqualsToken, KindAmpersandAmpersandToken, KindAmpersandEqualsToken, KindAmpersandToken, KindAsteriskAsteriskEqualsToken, KindAsteriskAsteriskToken, KindAsteriskEqualsToken, KindAsteriskToken, KindBarBarEqualsToken, KindBarBarToken, KindBarEqualsToken, KindBarToken, KindCaretEqualsToken, KindCaretToken, KindCommaToken, KindEqualsEqualsEqualsToken, KindEqualsEqualsToken, KindExclamationEqualsEqualsToken, KindExclamationEqualsToken, KindGreaterThanEqualsToken, KindGreaterThanGreaterThanEqualsToken, KindGreaterThanGreaterThanGreaterThanEqualsToken, KindGreaterThanGreaterThanGreaterThanToken, KindGreaterThanGreaterThanToken, KindGreaterThanToken, KindInKeyword, KindInstanceOfKeyword, KindLessThanEqualsToken, KindLessThanLessThanEqualsToken, KindLessThanLessThanToken, KindLessThanToken, KindMinusEqualsToken, KindPercentEqualsToken, KindPercentToken, KindPlusEqualsToken, KindQuestionQuestionEqualsToken, KindQuestionQuestionToken, KindSlashEqualsToken, KindSlashToken, KindUnknown } from "../../ast/generated/kinds.js";
 import { SkipTrivia, TokenToString } from "../../scanner/scanner.js";
@@ -54,7 +54,7 @@ import { NodeCheckFlagsContainsSuperPropertyInStaticInitializer, Type_AsInterfac
 import { The_body_of_an_if_statement_cannot_be_the_empty_statement, X_with_statements_are_not_allowed_in_an_async_function_block, The_with_statement_is_not_supported_All_symbols_in_a_with_block_will_have_type_any, Line_break_not_permitted_here, All_variables_are_unused, Did_you_forget_to_use_await, A_return_statement_can_only_be_used_within_a_function_body, A_return_statement_cannot_be_used_inside_a_class_static_block, Not_all_code_paths_return_a_value, Setters_cannot_return_a_value, Return_type_of_constructor_signature_must_be_assignable_to_the_instance_type_of_the_class, Catch_clause_variable_type_annotation_must_be_any_or_unknown_if_specified, Catch_clause_variable_cannot_have_an_initializer, Cannot_redeclare_identifier_0_in_catch_clause, Unused_label, Duplicate_label_0, A_default_clause_cannot_appear_more_than_once_in_a_switch_statement, Fallthrough_case_in_switch, The_left_hand_side_of_a_for_in_statement_cannot_be_a_destructuring_pattern, The_left_hand_side_of_a_for_in_statement_must_be_of_type_string_or_any, The_left_hand_side_of_a_for_in_statement_must_be_a_variable_or_a_property_access, The_left_hand_side_of_a_for_in_statement_may_not_be_an_optional_property_access, The_right_hand_side_of_a_for_in_statement_must_be_of_type_any_an_object_type_or_a_type_parameter_but_here_has_type_0, The_left_hand_side_of_a_for_of_statement_must_be_a_variable_or_a_property_access, The_left_hand_side_of_a_for_of_statement_may_not_be_an_optional_property_access, X_for_await_loops_cannot_be_used_inside_a_class_static_block, The_return_type_of_an_async_function_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member, The_operand_of_a_delete_operator_must_be_optional, Type_of_await_operand_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member, X_await_has_no_effect_on_the_type_of_this_expression, An_arithmetic_operand_must_be_of_type_any_number_bigint_or_an_enum_type, The_operand_of_an_increment_or_decrement_operator_must_be_a_variable_or_a_property_access, The_operand_of_an_increment_or_decrement_operator_may_not_be_an_optional_property_access, The_right_hand_side_of_an_instanceof_expression_must_be_either_of_type_any_a_class_function_or_other_type_assignable_to_the_Function_interface_type_or_an_object_type_with_a_Symbol_hasInstance_method, X_yield_expression_implicitly_results_in_an_any_type_because_its_containing_generator_lacks_a_return_type_annotation, X_super_must_be_called_before_accessing_this_in_the_constructor_of_a_derived_class, X_super_cannot_be_referenced_in_a_computed_property_name, Super_calls_are_not_permitted_outside_constructors_or_in_nested_functions_inside_constructors, X_super_can_only_be_referenced_in_members_of_derived_classes_or_object_literal_expressions, X_super_property_access_is_permitted_only_in_a_constructor_member_function_or_member_accessor_of_a_derived_class, X_super_must_be_called_before_accessing_a_property_of_super_in_the_constructor_of_a_derived_class, X_super_can_only_be_referenced_in_a_derived_class, X_super_cannot_be_referenced_in_constructor_arguments, X_this_cannot_be_referenced_in_a_computed_property_name, X_this_cannot_be_referenced_in_a_module_or_namespace_body, X_this_cannot_be_referenced_in_current_location, The_containing_arrow_function_captures_the_global_value_of_this, X_this_implicitly_has_type_any_because_it_does_not_have_a_type_annotation, An_outer_value_of_this_is_shadowed_by_this_container, The_operand_of_a_delete_operator_must_be_a_property_reference, The_operand_of_a_delete_operator_cannot_be_a_private_identifier, The_operand_of_a_delete_operator_cannot_be_a_read_only_property, The_left_hand_side_of_an_instanceof_expression_must_be_of_type_any_an_object_type_or_a_type_parameter, An_object_s_Symbol_hasInstance_method_must_return_a_boolean_value_for_it_to_be_used_on_the_right_hand_side_of_an_instanceof_expression, Type_0_may_represent_a_primitive_value_which_is_not_permitted_as_the_right_operand_of_the_in_operator, Untyped_function_calls_may_not_accept_type_arguments, Cannot_create_an_instance_of_an_abstract_class, Only_a_void_function_can_be_called_with_the_new_keyword, A_function_that_is_called_with_the_new_keyword_cannot_have_a_this_type_that_is_void, The_0_operator_cannot_be_applied_to_type_symbol, Operator_0_cannot_be_applied_to_type_1, } from "../../diagnostics/generated/messages.js";
 import { Exponentiation_cannot_be_performed_on_bigint_values_unless_the_target_option_is_set_to_es2016_or_later, JSX_expressions_must_have_one_parent_element, Left_side_of_comma_operator_is_unused_and_has_no_side_effects, The_0_operator_is_not_allowed_for_boolean_types_Consider_using_1_instead, The_left_hand_side_of_an_arithmetic_operation_must_be_of_type_any_number_bigint_or_an_enum_type, The_right_hand_side_of_an_arithmetic_operation_must_be_of_type_any_number_bigint_or_an_enum_type, This_condition_will_always_return_0_since_JavaScript_compares_objects_by_reference_not_value, This_operation_can_be_simplified_This_shift_is_identical_to_0_1_2 } from "../../diagnostics/generated/messages.js";
 import { Checker_checkGrammarModifiers } from "../grammarchecks.js";
-import { ContextFlagsNone, TypeFlagsAnyOrUnknown, TypeFlagsNonPrimitive, TypeFlagsInstantiableNonPrimitive, TypeFlagsNever, TypeFlagsPrimitive, TypeFlagsESSymbolLike, TypeFlagsBigIntLike, TypeFlagsUnion, TypeFlagsBooleanLike, TypeFlagsNumberLike, TypeFlagsStringLike, } from "../types.js";
+import { ContextFlagsNone, TypeFlagsAnyOrUnknown, TypeFlagsNonPrimitive, TypeFlagsInstantiableNonPrimitive, TypeFlagsNever, TypeFlagsObject, TypeFlagsPrimitive, TypeFlagsESSymbolLike, TypeFlagsBigIntLike, TypeFlagsUnion, TypeFlagsBooleanLike, TypeFlagsNumberLike, TypeFlagsStringLike, } from "../types.js";
 import { SymbolFlagsBlockScopedVariable, SymbolFlagsOptional, SymbolFlagsFunction, SymbolFlagsMethod } from "../../ast/generated/flags.js";
 import { IsEnumMember, IsIfStatement } from "../../ast/generated/predicates.js";
 import { Checker_getInferenceContext, Checker_maybeTypeOfKindConsideringBaseConstraint } from "./inference.js";
@@ -1726,15 +1726,18 @@ export function Checker_resolveNewExpression(receiver, node, candidatesOutArray,
     return Checker_resolveNewExpressionWithEvidence(receiver, node, candidatesOutArray, checkMode, undefined, constructionOwner);
 }
 export function Checker_resolveNewExpressionWithEvidence(receiver, node, candidatesOutArray, checkMode, output, constructionOwner) {
-    let expressionType = Checker_checkNonNullExpression(receiver, Node_Expression(node), constructionOwner);
+    const callee = Node_Expression(node);
+    const sourceCalleeType = Checker_checkNonNullExpression(receiver, callee, constructionOwner);
     const selectedOutput = output;
-    if (expressionType === receiver.silentNeverType) {
+    if (sourceCalleeType === receiver.silentNeverType) {
         return receiver.silentNeverSignature;
     }
-    const sourceCalleeType = expressionType;
-    expressionType = Checker_getApparentType(receiver, expressionType);
+    const expressionType = Checker_getApparentType(receiver, sourceCalleeType);
     if (Checker_isErrorType(receiver, expressionType)) {
-        return Checker_resolveErrorCall(receiver, node, constructionOwner);
+        const recovery = Checker_resolveErrorCall(receiver, node, constructionOwner);
+        if (sourceCalleeType === receiver.errorType)
+            retainErrorOperandSource(receiver, node, checkMode, callee);
+        return recovery;
     }
     if (IsTypeAny(expressionType)) {
         if ((Node_TypeArguments(node) ?? []).length !== 0) {
@@ -1751,13 +1754,13 @@ export function Checker_resolveNewExpressionWithEvidence(receiver, node, candida
             return Checker_resolveErrorCall(receiver, node, constructionOwner);
         }
         if (someSignature(constructSignatures, (signature) => (signature.flags & SignatureFlagsAbstract) !== 0)) {
-            Checker_error(receiver, node, Cannot_create_an_instance_of_an_abstract_class);
+            retainOccurrenceFailure(receiver, node, Checker_error(receiver, node, Cannot_create_an_instance_of_an_abstract_class));
             return Checker_resolveErrorCall(receiver, node, constructionOwner);
         }
         if (expressionType["symbol"] !== undefined) {
             const valueDeclaration = GetClassLikeDeclarationOfSymbol(expressionType["symbol"]);
             if (valueDeclaration !== undefined && HasModifier(valueDeclaration, ModifierFlagsAbstract)) {
-                Checker_error(receiver, node, Cannot_create_an_instance_of_an_abstract_class);
+                retainOccurrenceFailure(receiver, node, Checker_error(receiver, node, Cannot_create_an_instance_of_an_abstract_class));
                 return Checker_resolveErrorCall(receiver, node, constructionOwner);
             }
         }
@@ -1798,8 +1801,11 @@ export function Checker_resolveNewExpressionWithEvidence(receiver, node, candida
         }
         return signature;
     }
-    Checker_invocationError(receiver, Node_Expression(node), expressionType, SignatureKindConstruct, undefined);
-    return Checker_resolveErrorCall(receiver, node, constructionOwner);
+    const original = Checker_invocationError(receiver, callee, expressionType, SignatureKindConstruct, undefined);
+    const recovery = Checker_resolveErrorCall(receiver, node, constructionOwner);
+    if (original !== undefined && recovery === receiver.unknownSignature && checkMode === CheckModeNormal && receiver.flowLoopStack.length === 0)
+        retainDirectErrorSource(receiver, node, original);
+    return recovery;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveInstanceofExpression","kind":"method","status":"implemented","sigHash":"2d8f498ac5bffc3bf268aafddf73dca51418ef3592e08a635521fde73a6011a6","bodyHash":"b9fc552852c48b36d318f94bc4427992fe15a5a0abdfe2c866ee0a2fc7201f99"}
@@ -2086,10 +2092,30 @@ export function Checker_checkDeleteExpressionMustBeOptional(receiver, expr, symb
  */
 export function Checker_checkAwaitExpression(receiver, node, constructionOwner) {
     Checker_checkGrammarAwaitOrAwaitUsing(receiver, node);
-    const operandType = Checker_checkExpression(receiver, Node_Expression(node), constructionOwner);
+    const expression = Node_Expression(node);
+    const operandType = Checker_checkExpression(receiver, expression, constructionOwner);
     const awaitedType = Checker_checkAwaitedType(receiver, operandType, true, node, Type_of_await_operand_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member);
     if (awaitedType === operandType && !Checker_isErrorType(receiver, awaitedType) && (operandType.flags & TypeFlagsAnyOrUnknown) === 0) {
         Checker_addErrorOrSuggestion(receiver, false, createDiagnosticForNode(node, X_await_has_no_effect_on_the_type_of_this_expression));
+    }
+    if (node !== undefined && receiver !== undefined && receiver.saveDeferredDiagnostics && receiver.flowLoopStack.length === 0) {
+        admitNativeChecker(receiver, "work", 2);
+        const previous = LinkStore_TryGet(receiver.nodeLinks, node);
+        const route = operandType === undefined ? undefined : (operandType.flags & TypeFlagsPrimitive) !== 0 && operandType === awaitedType
+            ? "immediate" : (operandType.flags & TypeFlagsObject) !== 0 && operandType !== awaitedType ? receiver.promisedTypes?.get(operandType) : undefined;
+        if (expression === undefined || operandType === undefined || awaitedType === undefined || Checker_isErrorType(receiver, operandType)
+            || Checker_isErrorType(receiver, awaitedType) || route === undefined || route !== "immediate" && route.kind === "unselected") {
+            if (previous !== undefined)
+                delete previous.completedAwait;
+        }
+        else {
+            const known = previous?.completedAwait;
+            if (known?.expression !== expression || known.operandType !== operandType || known.completion !== awaitedType || known.route !== route) {
+                admitNativeChecker(receiver, "retained", previous === undefined ? 3 : 1);
+                const links = previous ?? LinkStore_Get(receiver.nodeLinks, node);
+                links.completedAwait = { expression, operandType, completion: awaitedType, route };
+            }
+        }
     }
     return awaitedType;
 }
@@ -2263,6 +2289,7 @@ function checkSpreadExpressionWithIteration(receiver, node, checkMode, onIterati
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkYieldExpression","kind":"method","status":"implemented","sigHash":"ca5351ce5b1396a25f75d6b3f3665519cc09ba0f1c550fec2775a1fa0cd8b7e8","bodyHash":"f74258dfa6dabc87032d5f3162d9e7cdb7e79fffda3d5920dc3f9b8f2711db4d"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retains the original checked yield operand, enclosing generator and channel results on its completed node link; the service does not recheck the expression."}
  *
  * Go source:
  * func (c *Checker) checkYieldExpression(node *ast.Node) *Type {
@@ -2364,24 +2391,55 @@ export function Checker_checkYieldExpression(receiver, node) {
     if (returnType !== undefined && yieldedType !== undefined) {
         Checker_checkTypeAssignableToAndOptionallyElaborate(receiver, yieldedType, signatureYieldType, OrElse(expression, node), expression, undefined, undefined);
     }
-    if (yieldExpr.AsteriskToken !== undefined) {
+    const delegated = yieldExpr.AsteriskToken !== undefined;
+    let result;
+    if (delegated) {
         const use = IfElse(isAsync, IterationUseAsyncYieldStar, IterationUseYieldStar);
-        return OrElse(Checker_getIterationTypeOfIterable(receiver, use, IterationTypeKindReturn, yieldExpressionType, expression), receiver.anyType);
+        result = OrElse(Checker_getIterationTypeOfIterable(receiver, use, IterationTypeKindReturn, yieldExpressionType, expression), receiver.anyType);
     }
-    if (returnType !== undefined) {
-        return OrElse(Checker_getIterationTypeOfGeneratorFunctionReturnType(receiver, IterationTypeKindNext, returnType, isAsync), receiver.anyType);
+    else if (returnType !== undefined) {
+        result = OrElse(Checker_getIterationTypeOfGeneratorFunctionReturnType(receiver, IterationTypeKindNext, returnType, isAsync), receiver.anyType);
     }
-    let t = Checker_getContextualIterationType(receiver, IterationTypeKindNext, fn);
-    if (t === undefined) {
-        t = receiver.anyType;
-        if (receiver.noImplicitAny && !expressionResultIsUnused(node)) {
-            const contextualType = Checker_getContextualType(receiver, node, ContextFlagsNone);
-            if (contextualType === undefined || IsTypeAny(contextualType)) {
-                Checker_error(receiver, node, X_yield_expression_implicitly_results_in_an_any_type_because_its_containing_generator_lacks_a_return_type_annotation);
+    else {
+        result = Checker_getContextualIterationType(receiver, IterationTypeKindNext, fn);
+        if (result === undefined) {
+            result = receiver.anyType;
+            if (receiver.noImplicitAny && !expressionResultIsUnused(node)) {
+                const contextualType = Checker_getContextualType(receiver, node, ContextFlagsNone);
+                if (contextualType === undefined || IsTypeAny(contextualType)) {
+                    Checker_error(receiver, node, X_yield_expression_implicitly_results_in_an_any_type_because_its_containing_generator_lacks_a_return_type_annotation);
+                }
             }
         }
     }
-    return t;
+    if (node !== undefined && receiver.saveDeferredDiagnostics && receiver.flowLoopStack.length === 0) {
+        const checker = receiver;
+        admitNativeChecker(checker, "work");
+        const previous = LinkStore_TryGet(checker.nodeLinks, node);
+        const delegatedWith = delegated ? signatureNextType : null;
+        if (result === undefined || yieldedType === undefined || yieldExpressionType === undefined || delegatedWith === undefined
+            || Checker_isErrorType(checker, result) || Checker_isErrorType(checker, yieldedType) || Checker_isErrorType(checker, yieldExpressionType)) {
+            if (previous !== undefined)
+                delete previous.completedYield;
+        }
+        else {
+            const known = previous?.completedYield;
+            if (known?.declaration !== fn || known.expression !== expression || known.delegatedWith !== delegatedWith
+                || known.operandType !== yieldExpressionType || known.sourceYieldType !== yieldedType || known.sourceResumeType !== result) {
+                admitNativeChecker(checker, "retained", previous === undefined ? 3 : 1);
+                const links = previous ?? LinkStore_Get(checker.nodeLinks, node);
+                links.completedYield = { declaration: fn, expression, delegatedWith, operandType: yieldExpressionType, sourceYieldType: yieldedType, sourceResumeType: result };
+            }
+        }
+    }
+    return result;
+}
+export function Checker_getCompletedYieldSource(checker, sourceFile, node) {
+    admitNativeChecker(checker, "work");
+    if (sourceFile === undefined || LinkStore_TryGet(checker.sourceFileLinks, sourceFile)?.typeChecked !== true)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    return LinkStore_TryGet(checker.nodeLinks, node)?.completedYield;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkSyntheticExpression","kind":"method","status":"implemented","sigHash":"7cbd4943e113fa60511df02fbbbe56f90581c06a697b669465101d2e6262f5ee","bodyHash":"5609af72ff2c44b3fd37768ca83202104f6c7b6a08a172956a651de91d5b5fd2"}
@@ -3381,17 +3439,50 @@ export function keyBuilder_writeNode(receiver, node) {
  * }
  */
 export function Checker_checkRightHandSideOfForOf(receiver, statement) {
-    const use = IfElse(AsForInOrOfStatement(statement).AwaitModifier !== undefined, IterationUseForAwaitOf, IterationUseForOf);
-    return Checker_checkIteratedTypeOrElementType(receiver, use, Checker_checkNonNullExpression(receiver, Node_Expression(statement)), receiver.undefinedType, Node_Expression(statement));
-}
-export function Checker_getResolvedSourceIterationInfo(receiver, statement) {
-    if (receiver === undefined || statement === undefined) {
-        return undefined;
+    const checker = receiver;
+    const data = AsForInOrOfStatement(statement);
+    const expression = data.Expression;
+    const asynchronous = data.AwaitModifier !== undefined;
+    const use = asynchronous ? IterationUseForAwaitOf : IterationUseForOf;
+    const iterable = Checker_checkNonNullExpression(checker, expression);
+    if (iterable === undefined || expression === undefined || statement === undefined) {
+        return Checker_checkIteratedTypeOrElementType(checker, use, iterable, checker.undefinedType, expression);
     }
-    if (statement.Kind === KindSpreadElement) {
+    const element = IsTypeAny(iterable) ? iterable
+        : Checker_getIteratedTypeOrElementType(checker, use, iterable, checker.undefinedType, expression, true);
+    if (checker.saveDeferredDiagnostics && checker.flowLoopStack.length === 0) {
+        admitNativeChecker(checker, "work");
+        const previous = LinkStore_TryGet(checker.nodeLinks, statement);
+        if (element === undefined || Checker_isErrorType(checker, iterable) || Checker_isErrorType(checker, element)) {
+            if (previous !== undefined)
+                delete previous.completedForOf;
+        }
+        else {
+            const iterationKind = asynchronous ? "for-await-of" : "for-of";
+            const known = previous?.completedForOf;
+            if (known?.expression !== expression || known.iterationKind !== iterationKind
+                || known.sourceIterableType !== iterable || known.sourceElementType !== element) {
+                admitNativeChecker(checker, "retained", previous === undefined ? 3 : 1);
+                const links = previous ?? LinkStore_Get(checker.nodeLinks, statement);
+                links.completedForOf = { expression, iterationKind, sourceIterableType: iterable, sourceElementType: element };
+            }
+        }
+    }
+    return element ?? checker.anyType;
+}
+export function Checker_getCompletedForOfSource(checker, sourceFile, statement) {
+    admitNativeChecker(checker, "work");
+    if (sourceFile === undefined || LinkStore_TryGet(checker.sourceFileLinks, sourceFile)?.typeChecked !== true)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    return LinkStore_TryGet(checker.nodeLinks, statement)?.completedForOf;
+}
+export function Checker_getResolvedSourceIterationInfo(receiver, sourceFile, statement, kind) {
+    if (kind === KindSpreadElement) {
         let selection;
         checkSpreadExpressionWithIteration(receiver, statement, CheckModeNormal, (sourceIterableType, sourceElementType) => {
-            selection = freezeExtensionCheckedIterationSelection({
+            admitNativeChecker(receiver, "retained", 2);
+            selection = freezeExtensionCheckedIterationSelection(receiver, {
                 subject: { kind: "spread", node: statement },
                 sourceIterableType,
                 sourceElementType,
@@ -3399,7 +3490,7 @@ export function Checker_getResolvedSourceIterationInfo(receiver, statement) {
         });
         return selection;
     }
-    if (statement.Kind === KindForInStatement) {
+    if (kind === KindForInStatement) {
         const data = AsForInOrOfStatement(statement);
         const sourceIterableType = Checker_getNonNullableTypeIfNeeded(receiver, Checker_checkExpression(receiver, data?.Expression));
         if (sourceIterableType === undefined) {
@@ -3420,21 +3511,26 @@ export function Checker_getResolvedSourceIterationInfo(receiver, statement) {
         }
         return sourceElementType === undefined
             ? undefined
-            : createExtensionForInIterationSelection(statement, sourceIterableType, sourceElementType);
+            : createExtensionForInIterationSelection(receiver, statement, sourceIterableType, sourceElementType);
     }
-    if (statement.Kind !== KindForOfStatement) {
+    if (kind !== KindForOfStatement) {
         return undefined;
     }
-    const data = AsForInOrOfStatement(statement);
-    const sourceIterableType = Checker_checkNonNullExpression(receiver, data?.Expression);
-    if (sourceIterableType === undefined) {
+    const source = Checker_getCompletedForOfSource(receiver, sourceFile, statement);
+    if (source === undefined)
         return undefined;
-    }
-    const iterationKind = data?.AwaitModifier === undefined ? "for-of" : "for-await-of";
-    const selection = Checker_checkForOfIterationWithExtensionSelection(receiver, statement, iterationKind, sourceIterableType, receiver.undefinedType, data?.Expression).selection;
-    return selection === undefined
-        ? undefined
-        : freezeExtensionCheckedIterationSelection(selection);
+    admitNativeChecker(receiver, "work");
+    const known = source.selection;
+    if (known !== undefined)
+        return known;
+    admitNativeChecker(receiver, "work", 4);
+    const selection = Checker_checkForOfIterationWithExtensionSelection(receiver, statement, source.expression, source.iterationKind, source.sourceIterableType, receiver.undefinedType).selection;
+    if (selection === undefined || selection.sourceElementType !== source.sourceElementType)
+        return undefined;
+    const completed = freezeExtensionCheckedIterationSelection(receiver, selection);
+    admitNativeChecker(receiver, "retained");
+    source.selection = completed;
+    return completed;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getCombinedNodeFlagsCached","kind":"method","status":"implemented","sigHash":"6e0f8babf8a548b470b3aeccea0de8d5192f0c7988d0e886f7d1e939f6091dd5","bodyHash":"196fd65918de5902e70a802ba9d2f4e9b0885daf3e1ad7a3d86b58174bfa42c2"}

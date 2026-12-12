@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { test } from "node:test";
@@ -5,11 +6,9 @@ import { loadFrontFixture, navigationCapture } from "./fixtures/front/checked-mo
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
-import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
+import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { instanceKey, internType, viewTypes } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
 
 const limits = {
   navigationCapture, query: { maximumRecords: 100000 },
@@ -20,9 +19,9 @@ const limits = {
     maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 },
   summaries: { maximumIterationsPerComponent: 100, maximumComponentSize: 128 },
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
-  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
+  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
-  lowering: { maximumRecords: 10000 }, mirVerification: { maximumWork: 100000 },
+  lowering: { maximumRecords: 10000 },
 };
 
 async function inputs(source) {
@@ -36,14 +35,10 @@ async function inputs(source) {
 test("bare choose(false) embeds its actual literal in the selected formal and reaches the public supplied entry", async () => {
   const input = await inputs("export function choose(flag: boolean = true): boolean { return flag; }\n"
     + "export function call(): boolean { return choose(false); }");
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
   const bodies = module.bodies.filter(row => row.kind === "selected" && row.tir.root.kind === "Block");
   const callee = bodies.find(row => row.tir.params.length === 1);
   const caller = bodies.find(row => row.tir.params.length === 0);
@@ -67,10 +62,8 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.equal(conversion.kind, "selected");
   assert.deepEqual(conversion.execution, { kind: "pure" });
   assert.equal(conversion.operation.kind, "conversion");
-  assert.deepEqual(conversion.operation.embedding, { kind: "conversion", conversion: "literal-fit", check: { kind: "none" },
-    proof: { steps: [{ from: { root: { kind: "body", value: { body: caller.instance.body, node: literal.id } }, path: [] },
-      to: { root: { kind: "item", value: { owner: formal.declaration, node: parameter.type.id } }, path: [] },
-      rule: "literal-fit", premises: [] }], conclusion: 0 } });
+  assert.deepEqual(conversion.operation, { kind: "conversion", from: literal.tsonic.type, to: formal.type,
+    embedding: { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } } });
 
   const mir = caller.mir.blocks.find(block => block.terminator.kind === "call").terminator;
   assert.equal(mir.callee.kind, "direct");
@@ -84,17 +77,10 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.equal(conversions[0].value.operand.kind, "constant");
   assert.deepEqual(caller.mir.constants[conversions[0].value.operand.constant].value,
     { kind: "literal", value: { kind: "boolean", value: false } });
-  const facts = caller.facts[0];
-  const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-  assert.deepEqual(alternative.summary.execution, { instance: callee.instance, provided: 1 });
-  assert.equal(alternative.arguments[0].kind, "provided");
-  assert.equal(alternative.arguments[0].authoredIndex, 0);
-  assert.deepEqual(facts.arena.contexts[alternative.context].arguments,
-    [{ kind: "provided", origins: alternative.arguments[0].actual }]);
-  assert.equal(facts.arena.origins[alternative.arguments[0].actual].includesAbsence, false);
-  assert.ok(index.dependencyInventory);
-  const callerEdges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
-  assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target), [alternative.summary]);
+  assert.ok(resultInventory);
+  const callerEdges = resultInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+  assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target),
+    [{ kind: "body", execution: { instance: callee.instance, provided: 1 } }]);
   assert.equal(callerEdges.some(edge => edge.reason === "initializer"), false);
   assert.deepEqual(callerEdges.filter(edge => edge.reason === "activation"), []);
 });
@@ -137,18 +123,17 @@ test("actual string literals select the present optional alternative and keep th
     assert.equal(decision.kind, "selected");
     assert.deepEqual(decision.execution, { kind: "pure" });
     assert.equal(decision.operation.kind, "conversion");
-    assert.equal(decision.operation.embedding.conversion, "union-injection");
+    assert.equal(decision.operation.embedding.conversion, "optional-injection");
     assert.deepEqual(decision.operation.embedding.check, { kind: "none" });
     const instance = { body: caller.body, bindings: caller.bindings };
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table, defs,
-      lowering: input.limits.lowering, verification: input.limits.mirVerification,
+      lowering: input.limits.lowering,
       declarationOf: typed.declarationOf, bodyOwner: body => body === selected.body ? selected.owner : null,
       bodyOf: target => typed.bodies.get(instanceKey(target)) ?? null };
     assert.deepEqual(caller.nestedBodies, []);
     const lowered = lowerToMir(lowerMirDeps(run, { request: { query: "mirBody", key: instanceKey(instance) },
-      position: { kind: "result" } }), caller, [], typed.required.provided.get(instanceKey(instance)));
+      position: { kind: "result" } }), caller, [], typed.required.entriesByInstance.get(instanceKey(instance))?.provided);
     assert.equal(lowered.kind, "ok");
-    assert.deepEqual(verifyMir(lowered.value, mirVerificationContext(run, caller, typed.required.provided.get(instanceKey(instance)))), { kind: "complete", violations: [] });
     const mir = lowered.value;
     const block = mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
     assert.equal(block.terminator.callee.kind, "direct");

@@ -631,6 +631,13 @@ policy.
   remain checked source evidence. Generated runtime behavior follows the
   selected target's semantics under the target-native contract above; source
   syntax does not authorize JavaScript coercions or runtime emulation.
+- Postfix non-null assertion does not test its operand at runtime. Evaluate
+  `next()!` exactly as `next()`, even when its result is discarded. Preserve
+  absence wherever the selected representation can carry it. If a required
+  native value boundary cannot represent a possible absence, diagnose that
+  boundary at compile time; do not widen the public ABI, inject a check or
+  substitute a default. An actual source guard or dereference is a runtime
+  operation in its own right and retains its effects.
 - Abstract declarations and readonly class fields are supported source
   annotations in both C# and Rust. Preserve their checker restrictions without
   introducing runtime freezing or weakening abstract implementation checks.

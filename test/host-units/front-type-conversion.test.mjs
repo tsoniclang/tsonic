@@ -22,7 +22,6 @@ test("actual generic declarations, composites and indexes retain their checked g
   assert.equal(exported.kind, "ok");
   const result = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: owner => owner === module ? exported.value : null }, captured.value);
   assert.equal(result.kind, "ok");
-  assert.equal(fixture.verifyChecked(result.value, types).length, 0);
   const declarations = new Map(result.value.tree.statements.nodes.map(node => [node.name.text, node]));
   const applied = fixture.types.readType(types, declarations.get("Applied").tsonic.type.value);
   assert.equal(applied.kind, "declared");

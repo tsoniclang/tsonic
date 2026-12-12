@@ -11,6 +11,7 @@ import { admitTypePublicationStep, encodeSelectorPath, internType, internTypeGra
 import type { DeclaredSignatureErrorData, DeclaredSignaturePause, DeclsDeps, DeclsModule, DeclsStep } from "./contract.js";
 
 type SignatureStep = DeclsStep<Signature, DeclaredSignaturePause>;
+type SignatureAssembly = { readonly request: SignatureRequest; readonly signature: Signature; readonly parts: readonly InferredPartRequest[] };
 
 const defect = (request: SignatureRequest, origin: Origin | null, message: string): InvariantFailure =>
   ({ owner: "decls", query: { name: "declaredSignatureOf", encodedKey: signatureRequestKey(request) }, origin, message });
@@ -48,19 +49,39 @@ export function moduleOf(inputs: DeclsDeps, definition: DefId, unit: UnitRequest
   return checked;
 }
 
-export function endpointOf(inputs: DeclsDeps, request: SignatureRequest): Endpoint {
+function declarationNode(inputs: DeclsDeps, request: SignatureRequest): HirNode {
   const checked = moduleOf(inputs, request.definition, { query: "declaredSignatureOf", key: signatureRequestData(request) });
   const item = findAscending(checked.module.items, request.definition, entry => entry.definition);
   if (item === undefined) return throwInvariant(defect(request, null, "the definition is not a declaration entry of its module"));
   const node = checked.nodes[item.node];
   if (node === undefined || !Object.is(node.id, item.node))
     return throwInvariant(defect(request, null, "the definition's declaration entry names a node the module does not have"));
+  return node;
+}
+
+function propertyRole(node: HirNode, request: SignatureRequest): "getter" | "setter" | null {
+  return node.kind !== "PropertyDeclaration" && node.kind !== "PropertySignature" || request.endpoint !== "api-signature" ? null
+    : request.ordinal === 0 ? "getter" : request.ordinal === 1 ? "setter" : null;
+}
+
+function authoredEndpoint(node: HirNode, request: SignatureRequest): Endpoint {
   const payload = node.tsonic;
   if (payload === null || !("signatures" in payload)) return throwInvariant(defect(request, node.origin, `a ${node.kind} has no endpoints`));
   const selected = payload.signatures.filter(endpoint => endpoint.role === request.endpoint)[request.ordinal];
   if (selected === undefined)
     return throwInvariant(defect(request, node.origin, `the definition has no ${request.endpoint} endpoint at ordinal ${request.ordinal}`));
   return { endpoint: selected, node, origin: node.origin };
+}
+
+export function endpointOf(inputs: DeclsDeps, request: SignatureRequest): Endpoint {
+  const node = declarationNode(inputs, request);
+  const role = propertyRole(node, request);
+  if (role !== null) {
+    const property = inputs.nativeProperties?.ready(request.definition);
+    const endpoint = property?.node === node ? property[role] : null;
+    if (endpoint != null) return { endpoint, node, origin: node.origin };
+  }
+  return authoredEndpoint(node, request);
 }
 
 export function inferredParts(request: SignatureRequest, endpoint: Endpoint, signature: Signature): readonly InferredPartRequest[] {
@@ -145,7 +166,7 @@ export function prepareSignatureError(inputs: DeclsDeps, request: SignatureReque
   if (data.unavailable.length === 0 || data.ready.length + data.unavailable.length !== answers.length)
     return throwInvariant(defect(request, selected.origin, "Every signature part requires actual ready evidence or its classified unavailability."));
   const signature = assembleSignatureType(inputs, data.state, answers.map(answer => requirePresent(answer,
-    defect(request, selected.origin, "A classified signature part has no answer."))), selected, unit, () => {});
+    defect(request, selected.origin, "A classified signature part has no answer."))), selected, unit, null, () => {});
   return signature.kind === "refused" ? signature : { kind: "ok", value: { ...data, signature: signature.value }, diagnostics: [] };
 }
 
@@ -185,9 +206,9 @@ export function finishTypeTransform<Value>(inputs: Pick<DeclsDeps, "typeWork">, 
   return { kind: "ok", value: transformed.value, diagnostics: [] };
 }
 
-export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: ArtifactBindings, signature: Signature,
-  origin: Origin, unit: UnitRequest): Result<Signature> {
-  if (bindings.kind === "parametric") return { kind: "ok", value: signature, diagnostics: [] };
+export function admitSignatureBindings(inputs: DeclsDeps, definition: DefId, bindings: ArtifactBindings,
+  origin: Origin, unit: UnitRequest): Extract<Result<never>, { kind: "refused" }> | null {
+  if (bindings.kind === "parametric") return null;
   const reserve = admitTypePublicationStep(inputs.typeWork, 1, 2);
   if (reserve !== null) return refuseTypeConstruction(inputs.typeWork, reserve, origin, unit);
   const scope = inputs.bindingScopeOf(definition);
@@ -196,6 +217,12 @@ export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: Ar
   if (verified.kind === "resource-stop") return refuseTypeConstruction(inputs.typeWork, verified.stop, origin, unit);
   if (verified.violations.length !== 0)
     return throwInvariant({ owner: "decls", query: null, origin, message: "Signature bindings must match the actual declaring scope." });
+  return null;
+}
+
+export function applySignatureBindings(inputs: DeclsDeps, bindings: ArtifactBindings, signature: Signature,
+  origin: Origin, unit: UnitRequest): Result<Signature> {
+  if (bindings.kind === "parametric") return { kind: "ok", value: signature, diagnostics: [] };
   const transformed = finishTypeTransform(inputs,
     substituteSignature(inputs.types, [signature.id], bindings.bindings, inputs.typeExpansion, "selected", inputs.typeWork), origin, unit);
   if (transformed.kind === "refused") return transformed;
@@ -207,15 +234,32 @@ export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: Ar
 export function declaredSignatureOf(inputs: DeclsDeps, request: SignatureRequest, cuts: CheckedTypingCuts): SignatureStep {
   const cut = cuts.declaration(request.definition);
   if (cut !== null) return { kind: "done", value: { kind: "refused", diagnostics: cut.diagnostics } };
-  const selected = endpointOf(inputs, request);
+  const node = declarationNode(inputs, request);
+  const role = propertyRole(node, request);
+  let selected: Endpoint;
+  if (role === null) selected = authoredEndpoint(node, request);
+  else {
+    const unit = { query: "declaredSignatureOf", key: signatureRequestData(request) };
+    const read = admitTypePublicationStep(inputs.typeWork, 1 + request.definition.length);
+    if (read !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, read, node.origin, unit) };
+    const property = inputs.nativeProperties?.prepare(request.definition);
+    if (property != null && "kind" in property) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, property, node.origin, unit) };
+    if (property?.node !== node) return throwInvariant(defect(request, node.origin, "a native accessor requires its actual checked property"));
+    const opened = property.endpoint(role, unit);
+    if (opened.kind === "refused") return { kind: "done", value: opened };
+    selected = { node, endpoint: opened.value, origin: node.origin };
+  }
   const { endpoint, origin } = selected;
-  const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, endpoint.signature), origin,
-    { query: "declaredSignatureOf", key: signatureRequestData(request) });
-  if (bound.kind === "refused") return { kind: "done", value: bound };
-  const signature = bound.value;
+  const unit = { query: "declaredSignatureOf", key: signatureRequestData(request) };
+  const failure = admitSignatureBindings(inputs, request.definition, request.bindings, origin, unit);
+  if (failure !== null) return { kind: "done", value: failure };
+  const signature = readSignature(inputs.types, endpoint.signature);
   const [first, ...rest] = inferredParts(request, selected, signature);
-  if (first === undefined) return { kind: "done", value: { kind: "ok", ...signatureValue(inputs,
-    { query: "declaredSignatureOf", key: signatureRequestData(request) }, signature, new Map()), diagnostics: [], emissions: [] } };
+  if (first === undefined) {
+    const bound = applySignatureBindings(inputs, request.bindings, signature, origin, unit);
+    return { kind: "done", value: bound.kind === "refused" ? bound
+      : { kind: "ok", ...signatureValue(inputs, unit, bound.value, new Map()), diagnostics: [], emissions: [] } };
+  }
   const parts: readonly [InferredPartRequest, ...InferredPartRequest[]] = [first, ...rest];
   return { kind: "paused", requests: parts, paused: { request, signature, parts }, earned: [] };
 }
@@ -234,8 +278,9 @@ export function constructSignature(inputs: DeclsDeps, signature: SignatureInput,
   return { kind: "ok", diagnostics: [], value: readSignature(inputs.types, requirePresent(result.value.signatures[0], HOLE)) };
 }
 
-function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDeps, paused: DeclaredSignaturePause,
-  answers: readonly Answer[], selected: Endpoint, unit: UnitRequest, retain: (slot: number | "result", answer: Answer) => void): Result<Signature> {
+function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDeps, paused: SignatureAssembly,
+  answers: readonly Answer[], selected: Endpoint, unit: UnitRequest, contextual: ReadonlyMap<number, TyId> | null,
+  retain: (slot: number | "result", answer: Answer) => void): Result<Signature> {
   const { request, signature, parts } = paused;
   const { origin, node } = selected;
   const hasChannels = callableChannels(node);
@@ -253,6 +298,8 @@ function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDe
     const part = asked.part.part;
     switch (part.kind) {
       case "parameter-initializer":
+        if (contextual?.has(part.index) === true)
+          return throwInvariant(defect(request, origin, "A placed formal must have one actual parameter-type producer."));
         parameterTypes.set(part.index, answer.type);
         retain(part.index, answer);
         break;
@@ -268,17 +315,18 @@ function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDe
   const parameterStop = admitTypePublicationStep(inputs.typeWork, signature.parameters.length);
   if (parameterStop !== null) return refuseTypeConstruction(inputs.typeWork, parameterStop, origin, unit);
   const parameters = signature.parameters.map((parameter, index) => {
-    const type = parameterTypes.get(index);
+    const type = parameterTypes.get(index) ?? contextual?.get(index);
     return type === undefined ? parameter : { ...parameter, type };
   });
-  return constructSignature(inputs, { declaration: signature.declaration, owner: signature.owner, composition: signature.composition,
+  const assembled = constructSignature(inputs, { declaration: signature.declaration, owner: signature.owner, composition: signature.composition,
     kind: signature.kind, typeParameters: signature.typeParameters, receiver: signature.receiver, parameters, result }, unit, origin);
+  return assembled.kind === "refused" ? assembled : applySignatureBindings(inputs, request.bindings, assembled.value, origin, unit);
 }
 
-export function assembleSignature(inputs: DeclsDeps, paused: DeclaredSignaturePause, answers: readonly SignaturePartValue[],
-  selected: Endpoint, unit: UnitRequest): Result<UnitValue<Signature>> {
+export function assembleSignature(inputs: DeclsDeps, paused: SignatureAssembly, answers: readonly SignaturePartValue[],
+  selected: Endpoint, unit: UnitRequest, contextual: ReadonlyMap<number, TyId> | null): Result<UnitValue<Signature>> {
   const errors = new Map<number | "result", ErrorValue>();
-  const signature = assembleSignatureType(inputs, paused, answers, selected, unit, (slot, answer) => {
+  const signature = assembleSignatureType(inputs, paused, answers, selected, unit, contextual, (slot, answer) => {
     if (answer.error !== null) errors.set(slot, answer.error);
   });
   return signature.kind === "refused" ? signature : { kind: "ok", value: signatureValue(inputs, unit, signature.value, errors), diagnostics: [] };
@@ -289,6 +337,6 @@ export function resumeDeclaredSignatureOf(inputs: DeclsDeps, paused: DeclaredSig
   const selected = endpointOf(inputs, paused.request);
   const stop = admitTypePublicationStep(inputs.typeWork, answers.length);
   if (stop !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, stop, selected.origin, unit) };
-  const result = assembleSignature(inputs, paused, answers.map(answer => resolvePart(answer, unit)), selected, unit);
+  const result = assembleSignature(inputs, paused, answers.map(answer => resolvePart(answer, unit)), selected, unit, null);
   return { kind: "done", value: result.kind === "refused" ? result : { kind: "ok", ...result.value, diagnostics: [], emissions: [] } };
 }

@@ -1,7 +1,7 @@
 import type { InvariantFailure } from "../diag/contract.js";
-import type { SigId } from "../ids/contract.js";
+import type { DefId, ItemNodeRef, NodeRef, SigId, TyId } from "../ids/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { TirBody, TirClassReceiver } from "../ir-tir/contract.js";
+import type { TirBody, TirReceiver } from "../ir-tir/contract.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { ProjectionInventory } from "./program-values.js";
@@ -26,10 +26,12 @@ export interface PreparedTirBody {
 
 const missingParameter: InvariantFailure = { owner: "ir-program", query: null, origin: null,
   message: "TIR must retain its actual dense formal inventory." };
+const missingReceiver: InvariantFailure = { owner: "ir-program", query: null, origin: null,
+  message: "TIR must retain its actual selected receiver owner." };
 
 export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   { readonly kind: "complete"; readonly value: PreparedTirBody } | InstantiationStop {
-  const header = inventoryRecord(scan, 18);
+  const header = inventoryRecord(scan, 19);
   if (header !== null) return header;
   const params: AdmittedTirSyntax["params"] = [];
   scan.pending.push(() => {
@@ -67,29 +69,50 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   const sent = value.sent;
   const sentStop = inventoryType(scan, sent);
   if (sentStop !== null) return sentStop;
-  let receiverDeclaration: TirClassReceiver["declaration"] | undefined;
-  let receiverStorage: TirClassReceiver["storage"] | undefined;
-  if ("classReceiver" in value) {
-    const retained = inventoryRecord(scan, 3);
+  let receiverRole: TirReceiver["role"] | null = null;
+  let receiverStorage: TyId | null = null;
+  let receiverDeclaration: ItemNodeRef | null = null;
+  let receiverLiteral: NodeRef | null = null;
+  let receiverMember: DefId | null = null;
+  if ("receiver" in value) {
+    const retained = inventoryRecord(scan, 4);
     if (retained !== null) return retained;
-    const { declaration, storage } = value.classReceiver;
+    const receiver = value.receiver;
+    const { storage, role } = receiver;
     const receiverType = inventoryType(scan, storage);
     if (receiverType !== null) return receiverType;
-    receiverDeclaration = declaration;
+    receiverRole = role;
     receiverStorage = storage;
+    if (role === "object-method") {
+      const room = inventoryFields(scan, 1);
+      if (room !== null) return room;
+      receiverLiteral = receiver.literal;
+      receiverMember = receiver.member;
+    } else {
+      receiverDeclaration = receiver.declaration;
+      if (role === "local-initializer") {
+        const field = inventoryFields(scan, 1);
+        if (field !== null) return field;
+        receiverMember = receiver.member;
+      }
+    }
   }
   const stop = drainProjectionInventory(scan);
   if (stop !== null) return stop;
-  const { root, body, owner, dependence, nestedBodies, captures, scopes, asynchronous, generator } = value;
+  const { root, body, owner, dependence, nestedBodies, captures, scopes, reachesEnd, asynchronous, generator } = value;
   return { kind: "complete", value: {
     roots: { root, params },
     project: (rewrite, root, params, bindings, placement) => ({
-      root, params, bindings, body, owner, dependence, nestedBodies, captures, scopes, asynchronous, generator,
+      root, params, bindings, body, owner, dependence, nestedBodies, captures, scopes, reachesEnd, asynchronous, generator,
       lexicalBindings: lexical.value(rewrite), signature: placement.kind === "selected" ? placement.signature : rewrite.signature(signature),
       completion: rewrite.type(completion),
       yielded: yielded === null ? null : rewrite.type(yielded), sent: sent === null ? null : rewrite.type(sent),
-      ...(receiverDeclaration === undefined || receiverStorage === undefined ? {} :
-        { classReceiver: { declaration: receiverDeclaration, storage: rewrite.type(receiverStorage) } }),
+      ...(receiverRole === null || receiverStorage === null ? {} : receiverRole === "object-method" ?
+        { receiver: { role: receiverRole, storage: rewrite.type(receiverStorage), literal: requirePresent(receiverLiteral ?? undefined, missingReceiver),
+          member: requirePresent(receiverMember ?? undefined, missingReceiver) } } : receiverRole === "local-initializer" ?
+        { receiver: { role: receiverRole, storage: rewrite.type(receiverStorage), declaration: requirePresent(receiverDeclaration ?? undefined, missingReceiver),
+          member: requirePresent(receiverMember ?? undefined, missingReceiver) } } :
+        { receiver: { role: receiverRole, storage: rewrite.type(receiverStorage), declaration: requirePresent(receiverDeclaration ?? undefined, missingReceiver) } }),
       locals: locals(rewrite), evidence: evidence(rewrite),
     }),
   } };

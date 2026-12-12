@@ -40,30 +40,43 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     retention.push({ source: bound, at: { kind: "declared", execution: input.execution, source: deps.source }, into: { kind: "external", boundary } });
     return origin;
   };
-  if (deps.signature.receiver !== null) {
+  const provide = (index: number): DataflowStop | null => {
+    const origin = formal("parameter", index);
+    if (typeof origin !== "number") return origin;
+    const keep = chargeResultEntries(account, 2);
+    if (keep !== null) return keep;
+    argumentsOrigins.push({ kind: "provided", origins: origin });
+    return null;
+  };
+  const transport = deps.transport;
+  const physicalReceiver = transport.kind === "getter" || transport.kind === "setter" ? transport.receiver === "physical"
+    : deps.signature.receiver !== null || transport.kind !== "ordinary";
+  if (physicalReceiver) {
     const row = formal("receiver", 0);
     if (typeof row !== "number") return row;
     receiver = row;
   }
-  for (let index = 0; index < deps.parameters.length; index += 1) {
+  if (transport.kind === "setter") {
+    const stop = provide(0);
+    if (stop !== null) return stop;
+  } else if (transport.kind !== "getter") for (let index = 0;
+    index < (transport.kind === "iterator" ? deps.signature.parameters.length : transport.parameters.length); index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    const mapping = deps.parameters[index];
-    if (mapping === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
-    if (mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument"
-      || mapping.kind === "rest" || mapping.kind === "array-rest") {
-      const origin = formal("parameter", mapping.parameter);
-      if (typeof origin !== "number") return origin;
-      const keep = chargeResultEntries(account, 2);
-      if (keep !== null) return keep;
-      argumentsOrigins.push({ kind: "provided", origins: origin });
+    const parameter = transport.kind === "iterator" ? deps.signature.parameters[index] : transport.parameters[index];
+    if (parameter === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
+    if (parameter.kind === "argument" || parameter.kind === "returned-location" || parameter.kind === "reference-argument"
+      || parameter.kind === "converted-argument" || parameter.kind === "sum-argument"
+      || parameter.kind === "rest" || parameter.kind === "array-rest") {
+      const stop = provide(index);
+      if (stop !== null) return stop;
       continue;
     }
     const keep = chargeResultEntries(account, 10);
     if (keep !== null) return keep;
     const effects: EffectPaths = { kind: "complete", paths: [] };
-    producers.push({ id: producerId(producers.length), kind: "parameter", index: mapping.parameter, path: null });
-    parameters.push({ slot: { kind: "parameter", index: mapping.parameter }, reads: effects, writes: effects });
+    producers.push({ id: producerId(producers.length), kind: "parameter", index, path: null });
+    parameters.push({ slot: { kind: "parameter", index }, reads: effects, writes: effects });
     argumentsOrigins.push({ kind: "omitted" });
   }
   const callbacks: CallbackExchange[] = [];
@@ -95,7 +108,7 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     arena: { cells: [], projections: [], producers, boundProducers, origins, boundaries,
       contexts: [{ id: context, receiver, arguments: argumentsOrigins, captures: [] }] },
     parameters, captures: [], result: originsId(0), thrown: originsId(0), writes: [], retention,
-    callbacks, resultCells: [], backing: [], suspends: input.suspends, bindingDependent: input.bindingDependent,
+    callbacks, completionValues: [], suspends: input.suspends, bindingDependent: input.bindingDependent,
     concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: true,
     initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points, rows: points.map((_point, point) => ({ point, cell: null, condition: 0 })) } } };

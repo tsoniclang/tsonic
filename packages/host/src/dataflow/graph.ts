@@ -1,3 +1,5 @@
+import type { InvariantFailure } from "../diag/contract.js";
+import { throwInvariant } from "../diag/index.js";
 import type { BlockId } from "../ids/contract.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirFixedControlEdge } from "../ir-mir/contract.js";
 import { isMirCompletionControl, prepareMirExecutionGraph, visitMirControlEdges } from "../ir-mir/index.js";
@@ -18,9 +20,13 @@ export interface GraphView<Value> {
 
 export interface MirGraphView extends GraphView<MirBlock> {
   readonly qualified: boolean;
-  readonly startOf: (block: BlockId) => number;
+  readonly entry: number;
   readonly originalPositionOf: (node: GraphNode<MirBlock>) => number;
 }
+
+const missingEntry: InvariantFailure = {
+  owner: "dataflow", query: null, origin: null, message: "the body offers no entry for the supplied count",
+};
 
 export function requireCallerValue<Value>(value: Value | undefined, name: string): Value {
   if (value === undefined) throw new TypeError(`${name} is missing`);
@@ -88,7 +94,7 @@ function createGraphRows<Row extends {}, Value>(
   return { kind: "complete", value: { nodes, byIndex } };
 }
 
-function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<Value>, visit: (index: number | undefined) => void) => DataflowStop | null,
+function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<Value>, visit: (index: number | undefined) => null) => DataflowStop | null,
   meter: DataflowAccount): DataflowStop | null {
   for (const node of graph.nodes) {
     const rowStop = takeWork(meter);
@@ -97,6 +103,7 @@ function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<
       const target = graphNode(graph, index, "edge target");
       node.successors.push(target);
       target.predecessors.set(node.index, node);
+      return null;
     });
     if (edgeStop !== null) return edgeStop;
   }
@@ -129,7 +136,18 @@ function executionRoots(body: MirBody, meter: DataflowAccount): DataflowResult<B
   return { kind: "complete", value: roots };
 }
 
-function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: DataflowAccount): DataflowResult<MirGraphView> {
+function executionEntry(body: MirBody, provided: number, meter: DataflowAccount): DataflowResult<BlockId> {
+  const entries = body.entries;
+  for (let index = 0; index < entries.length; index += 1) {
+    const stopped = takeWork(meter);
+    if (stopped !== null) return stopped;
+    const entry = requireCallerValue(entries[index], "MIR execution entry");
+    if (Object.is(entry.provided, provided)) return { kind: "complete", value: entry.block };
+  }
+  return throwInvariant(missingEntry);
+}
+
+function completionGraph(body: MirBody, physical: GraphView<MirBlock>, provided: number, meter: DataflowAccount): DataflowResult<MirGraphView> {
   const capacity = takeEntries(meter, 2);
   if (capacity !== null) return capacity;
   const controls: MirFixedControlEdge[][] = [];
@@ -138,14 +156,15 @@ function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: Da
     if (blockRoom !== null) return blockRoom;
     const edges: MirFixedControlEdge[] = [];
     const stopped = visitMirControlEdges(node.value.terminator, { kind: "topology", admit: () => takeWork(meter) ?? takeEntries(meter, 1),
-      visit: (kind, target) => { edges.push({ kind, target, destination: null }); } });
+      visit: (kind, target) => { edges.push({ kind, target, destination: null }); return null; } });
     if (stopped !== null) return stopped;
     controls[node.index] = edges;
   }
-  const offered = executionRoots(body, meter);
+  const offered = executionEntry(body, provided, meter);
   if (offered.kind !== "complete") return offered;
-  const roots = offered.value;
-  const prepared = prepareMirExecutionGraph(body, roots, block => requireCallerValue(controls[block], "MIR ordered successors"),
+  const rootRoom = takeEntries(meter, 2);
+  if (rootRoom !== null) return rootRoom;
+  const prepared = prepareMirExecutionGraph(body, [offered.value], block => requireCallerValue(controls[block], "MIR ordered successors"),
     (work, records) => takeWork(meter, work) ?? takeEntries(meter, records));
   if (prepared.kind === "resource-stop") return prepared.stop;
   if (prepared.kind === "invalid") throw new TypeError(`Invalid cleanup graph at block ${prepared.block}: ${prepared.reason}`);
@@ -161,27 +180,24 @@ function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: Da
     return null;
   }, meter);
   if (wired !== null) return wired;
-  const starts = new Map<BlockId, number>();
-  for (let index = 0; index < roots.length; index += 1) {
-    const stopped = takeWork(meter) ?? takeEntries(meter, 1);
-    if (stopped !== null) return stopped;
-    starts.set(requireCallerValue(roots[index], "original MIR root"), requireCallerValue(prepared.roots[index], "qualified MIR root"));
-  }
-  return { kind: "complete", value: { ...graph.value, qualified: true, startOf: root => requireCallerValue(starts.get(root), "qualified MIR entry"),
+  return { kind: "complete", value: { ...graph.value, qualified: true, entry: requireCallerValue(prepared.roots[0], "qualified MIR entry"),
     originalPositionOf: node => node.value.id } };
 }
 
-export function buildMirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<MirGraphView> {
+export function buildMirGraph(body: MirBody, provided: number, meter: DataflowAccount): DataflowResult<MirGraphView> {
   let qualified = false;
   const graph = createGraphRows(body.blocks, block => {
     qualified ||= isMirCompletionControl(block.terminator);
     return block;
   }, meter);
   if (graph.kind !== "complete") return graph;
-  if (qualified) return completionGraph(body, graph.value, meter);
+  if (qualified) return completionGraph(body, graph.value, provided, meter);
   const wired = wireGraph(graph.value, ({ value: block }, visit) =>
     visitMirControlEdges(block.terminator, { kind: "targets", admit: () => takeWork(meter), visit }), meter);
-  return wired ?? { kind: "complete", value: { ...graph.value, qualified: false, startOf: block => block, originalPositionOf: node => node.index } };
+  if (wired !== null) return wired;
+  const offered = executionEntry(body, provided, meter);
+  if (offered.kind !== "complete") return offered;
+  return { kind: "complete", value: { ...graph.value, qualified: false, entry: offered.value, originalPositionOf: node => node.index } };
 }
 
 export function predecessorsOfGraph(
@@ -227,6 +243,7 @@ export function mirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<
         if (kind !== "normal") (roles ??= new Map()).set(occurrence, kind);
         occurrence += 1;
         row.push(target);
+        return null;
       } });
     if (stopped !== null) return stopped;
     successors.push(row);

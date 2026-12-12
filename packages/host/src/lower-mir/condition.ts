@@ -33,14 +33,14 @@ export function logicalCondition(lowering: Lowering, source: Expression<TypedPha
   let node = source;
   while (node.kind === "ParenthesizedExpression") {
     const payload = executingValue(node.tsonic, node.origin);
-    if (payload.conversion.kind !== "identity" || payload.narrowing?.kind === "narrowed") return null;
+    if (payload.conversion.kind !== "identity" || payload.narrowing !== null && payload.narrowing.kind !== "identity") return null;
     checkDemand(lowering, payload, node);
     node = node.expression;
   }
   if (node.kind !== "BinaryExpression") return null;
   const payload = node.tsonic;
   if (payload.role !== "short-circuit" || payload.selection.kind === "coalesce"
-    || payload.conversion.kind !== "identity" || payload.narrowing?.kind === "narrowed") return null;
+    || payload.conversion.kind !== "identity" || payload.narrowing !== null && payload.narrowing.kind !== "identity") return null;
   const type = lowering.typeOf(rawType(payload));
   if (type.kind !== "primitive" || type.primitive !== "bool") return null;
   return node;

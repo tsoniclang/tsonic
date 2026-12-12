@@ -1,12 +1,17 @@
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../../dataflow/contract.js";
 import type { ErrorValue, UnitRef, UnitRequest, UnitResult } from "../../diag/contract.js";
-import type { BodyId, DefId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../../ids/contract.js";
-import type { AnalysisLimits, BodyFacts, LivenessFacts, ModuleStaticCellRef, ObservationFact, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../../ids/contract.js";
+import type { AnalysisLimits, DeclaredExecutionRole, ExecutionDispatchSelection, ExecutionStorageUse, ModuleStaticCellRef, ObservationFact, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
 import type { MirBody, MirEntry } from "../../ir-mir/contract.js";
 import type { ResolvedCallee, TirBody } from "../../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, ConstantReference, ConstValue, Execution, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyEntrySelection, BodyInstance, ConstantReference, ConstValue, Execution, ExecutionDispatchRole, MemberKey, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
 
 export type ReadyEnumValueOf = (account: DataflowAccount, reference: Extract<ConstantReference, { readonly context: "enum-member" }>) => DataflowResult<ConstValue | null>;
+
+export interface DispatchedCallResult {
+  readonly dispatched: ExecutionDispatchSelection;
+  readonly result: TyId;
+}
 
 export interface BodyRoundEnvironment {
   readonly types: TypeTable;
@@ -17,9 +22,15 @@ export interface BodyRoundEnvironment {
   readonly bindingScopeOf: (definition: DefId) => BindingScope | null;
   readonly staticModuleBindingsOf: (module: ModuleId) => ArtifactBindings | null;
   readonly staticTypeOf: (declaration: SourceNodeRef) => TyId | null;
+  readonly sourceOriginOf: (account: DataflowAccount, reference: SourceNodeRef) => DataflowResult<Origin | null>;
+  readonly initializerFieldKeyOf: (account: DataflowAccount, field: ItemNodeRef) => DataflowResult<MemberKey | null>;
+  readonly authoredInstanceField: (account: DataflowAccount, definition: DefId, allocation: SourceNodeRef | null) =>
+    DataflowResult<"instance" | "outside" | null>;
   readonly carrierHoldingOf: (account: DataflowAccount, carrier: NativeHoldingCarrier) => DataflowResult<ReceiverAccess | null>;
-  readonly sourceObjectHolding: (account: DataflowAccount, local: LocalRef, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
-  readonly sourceResultHolding: (account: DataflowAccount, callee: ResolvedCallee) => DataflowResult<"reference" | "reference-optional" | null>;
+  readonly nativeNominalHoldingOf: ((account: DataflowAccount, definition: DefId) => DataflowResult<ReceiverAccess | null>) | null;
+  readonly sourceObjectHolding: (account: DataflowAccount, instance: BodyInstance, local: LocalRef, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
+  readonly sourceNominalHoldingOf: (account: DataflowAccount, type: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
+  readonly sourceCallResultOf: (account: DataflowAccount, callee: ResolvedCallee | DispatchedCallResult) => DataflowResult<"reference" | "reference-optional" | "handle" | null>;
   readonly sourceObjectFields: (account: DataflowAccount, body: BodyId) => DataflowResult<(node: NodeId) => DataflowResult<SourceObjectField | null>>;
   readonly observationOf: (account: DataflowAccount, instance: BodyInstance, at: NodeRef) => DataflowResult<ObservationFact | null>;
   readonly enumValueOf: ReadyEnumValueOf;
@@ -39,24 +50,21 @@ export type RoundCallRead = SummaryAnswer | RoundLeast
 
 export interface BodyRoundDeps extends BodyRoundEnvironment {
   readonly summaryOf: (key: SummaryKey, admittedKey: string) => RoundCallRead;
-  readonly declaredAt: (at: NodeRef) => Extract<SummaryKey, { readonly kind: "declared" }> | null;
+  readonly declaredAt: (at: NodeRef, role: DeclaredExecutionRole) =>
+    Extract<SummaryKey, { readonly kind: "declared" }> | null;
+  readonly dispatchAt: (at: NodeRef, role: ExecutionDispatchRole) => DataflowResult<ExecutionDispatchSelection | null>;
+  readonly entryPlacementAt: (at: NodeRef, entry: BodyEntrySelection) => DataflowResult<Execution | null>;
   readonly account: DataflowAccount;
   readonly unit: UnitRequest;
 }
 
-export interface BodyRoundInput {
+export interface BodyRoundInput extends ExecutionStorageUse {
   readonly execution: Execution;
   readonly mir: MirBody;
   readonly tir: TirBody;
-  readonly liveness: LivenessFacts;
 }
 
-export interface BodyRoundValue {
-  readonly facts: BodyFacts;
-  readonly summary: Summary;
-}
-
-export type BodyRoundResult = DataflowResult<UnitResult<BodyRoundValue | ErrorValue>>;
+export type BodyRoundResult = DataflowResult<UnitResult<Summary | ErrorValue>>;
 export type AnalyzeBodyRound = (deps: BodyRoundDeps, input: BodyRoundInput) => BodyRoundResult;
 
 export interface InitializationProofDeps {

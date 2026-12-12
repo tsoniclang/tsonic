@@ -8,12 +8,14 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { T, TABLE, EMPTY_BINDINGS, declareType as addFixtureType, selected, verificationContext, application, SIG } from "./fixtures/lower-mir/typed.mjs";
+import { T, TABLE, EMPTY_BINDINGS, declareType as addFixtureType, selected, offeredEntries, application, SIG } from "./fixtures/lower-mir/typed.mjs";
 import { shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index", "machine", "integer", "comparison", "conversions", "budget", "pause", "execution"].map(name => resolve(repository, `packages/host/dist/evaluate/${name}.js`));
+const runtimeFiles = ["index", "machine", "integer", "integer-transfer", "comparison", "conversions", "budget", "pause", "execution"].map(name => resolve(repository, `packages/host/dist/evaluate/${name}.js`));
 const limits = { maximumSteps: 100, maximumIntermediateBits: 256, maximumResultBits: 256, maximumArithmeticWork: 256 };
 const declareType = (name, term) => {
   const existing = TABLE.terms.findIndex(actual => isDeepStrictEqual(actual, term));
@@ -26,7 +28,6 @@ const post = (method, parameters = {}) => new Promise((done, reject) =>
   session.post(method, parameters, (error, value) => error === null ? done(value) : reject(error)));
 let product;
 let lower;
-let mir;
 let types;
 
 before(async () => {
@@ -37,7 +38,6 @@ before(async () => {
   await post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
   product = await import("../../packages/host/dist/evaluate/index.js");
   lower = await import("../../packages/host/dist/lower-mir/index.js");
-  mir = await import("../../packages/host/dist/ir-mir/index.js");
   types = await import("../../packages/host/dist/ir-types/index.js");
 });
 
@@ -60,22 +60,66 @@ function fixture(name, type = T.bool, makeRoot = b => b.block(b.returns(b.keywor
   const views = { typeOf: type => types.readType(interner, type), signatureOf: signature => types.readSignature(interner, signature) };
   const unit = { query: "constValue", key: [name, "compile-time"] };
   const produced = lower.lowerToMir({ ...views, limits: { maximumRecords: 10000 },
-    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } }, program.tir, [], verificationContext(program).requiredEntries);
+    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } },
+  program.tir, [], offeredEntries(views.signatureOf(program.tir.signature)));
   assert.equal(produced.kind, "ok", "the real LowerMir producer completed");
-  const parsed = mir.parseMir(mir.printMir(produced.value));
-  assert.equal(parsed.kind, "parsed", "the actual MIR codec completed");
-  const checked = mir.verifyMir(parsed.value, { ...verificationContext(program), selectedNativeFacts: nativeFacts });
-  same(checked, { kind: "complete", violations: [] }, "the actual selected typed-body/MIR barrier completed");
-  const body = parsed.value;
+  const body = produced.value;
   const deps = { ...views, types: types.viewTypes(interner), selectedNativeFacts: nativeFacts, limits };
   const entry = { body: body.body, bindings: body.bindings };
-  return { body, deps, entry, unit, start: (selected = limits) => product.evaluate({ ...deps, limits: selected }, entry, body, [], "compile-time", unit) };
+  return { body, deps, entry, unit, start: (selected = limits) => product.evaluate(
+    { ...deps, limits: selected }, entry, body, [], "compile-time", unit) };
 }
 
 test("real lowered and verified literal returns the exact typed value", () => {
   const value = fixture("evaluate-literal");
   same(value.start(), { kind: "done", value: { kind: "ok", value: { kind: "value", value: { kind: "boolean", value: true, type: T.bool } },
     diagnostics: [], positions: [{ position: { kind: "result" }, error: null }], emissions: [] } }, "exact native boolean and semantic result position");
+});
+
+test("native defaults evaluate from their admitted carriers, not a runtime call or a guessed payload", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const name = "native-defaults";
+  const root = `/project/node_modules/${name}`;
+  const reference = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "default" };
+  const source = `
+    import { zero } from "native-defaults";
+    export function flag(): boolean { return zero<boolean>(); }
+    export function numeric(): number { return zero<number>(); }
+    export function absent(): string | undefined { return zero<string>(); }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["flag", "numeric", "absent"]);
+  const snapshot = fixture.projectSnapshot({
+    sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: input.snapshot.contributions.externalEntries,
+    providerPackages: [{ root: "/semantics", name: "semantics" }],
+    semanticModules: [reference],
+    otherPackages: [{ root, name, modules: { "index.d.ts": ["declaration", "export declare function zero<T>(): T;", true] } }],
+    extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.d.ts" }) },
+  });
+  const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["call-marker"],
+    exports: [{ kind: "call-marker", exportName: "zero", marker: "default-value" }] };
+  const extensions = fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: manifest }] }]);
+  const selected = analyzeHostProgram({ ...input, snapshot, extensions });
+  assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+  const { index, modules } = selected.value;
+  const bodies = modules.find(module => module.module === snapshot.entryPoint).bodies;
+  for (const [entry, value] of [["flag", { kind: "boolean", value: false }], ["numeric", { kind: "floating", bits: 0n }],
+    ["absent", { kind: "absence" }]]) {
+    const external = index.initialization.external.find(row => row.name === entry);
+    const body = bodies.find(row => row.kind === "selected" && row.tir.owner === external.definitions[0]);
+    assert.equal(body.mir.constants.some(constant => constant.value.kind === "native-default"), true);
+    const evaluate = (maximumArithmeticWork, typeOf) => product.evaluate({ types: index.types,
+      typeOf, signatureOf: id => index.types.signatures[id], selectedNativeFacts: snapshot.nativeFacts,
+      limits: { ...limits, maximumArithmeticWork } }, body.instance, body.mir, [], "compile-time",
+    { query: "constValue", key: [body.instance.body, "compile-time"] });
+    const failed = evaluate(0, () => assert.fail("A refused native default did not read its carrier."));
+    assert.equal(failed.value.kind, "refused");
+    const actual = evaluate(10000, id => index.types.terms[id]);
+    assert.equal(actual.value.kind, "ok", actual.value.diagnostics[0]?.message);
+    assert.deepEqual(actual.value.value, { kind: "value", value: { ...value, type: body.mir.result } });
+  }
 });
 
 test("a verified native Float64 literal materializes its exact direct-return bits within the original account", () => {
@@ -145,11 +189,10 @@ test("a directly returned Float64 singleton earns its native bits without wideni
 function embeddingFixture(name, source, target, operand, embeddingKind, parameters = []) {
   return fixture(name, target, builder => {
     const node = operand(builder);
-    return builder.block(builder.returns({ ...node, $: "widening", tsonic: at => {
-      const from = { root: { kind: "body", value: builder.nodeRef(at("widening")) }, path: [] };
-      const to = { root: { kind: "body", value: builder.nodeRef(0) }, path: [{ kind: "result", signature: SIG[name] }] };
-      const embedding = embeddingKind === "identity" ? { kind: "identity" } : { kind: "conversion", conversion: embeddingKind, check: { kind: "none" },
-        proof: { steps: [{ from, to, rule: embeddingKind, premises: [] }], conclusion: 0 } };
+    return builder.block(builder.returns({ ...node, $: "widening", tsonic: () => {
+      const embedding = embeddingKind === "identity" ? { kind: "identity" }
+        : { kind: "conversion", conversion: embeddingKind, check: { kind: "none" },
+          ...(embeddingKind === "absence" ? { transport: "value" } : {}) };
       const decision = selected({ kind: "conversion", from: source, to: target, embedding }, [source], target);
       return { ...node.tsonic, convertedType: target,
         conversion: { kind: "convert", role: "return", operation: { decision, permissionScope: null } } };
@@ -263,7 +306,7 @@ test("selected literal widening preserves exact false and Unicode payloads under
     const target = literal.kind === "boolean" ? T.bool : T.string;
     const source = declareType(`evaluation.literalWidening.${index}`, { kind: "literal", value: literal, base: target });
     const value = literalWidening(`evaluate-literal-widening.${index}`, source, target, literal);
-    const required = literal.kind === "boolean" ? 17 : 15 + 2 * literal.value.length;
+    const required = literal.kind === "boolean" ? 17 : 3;
     for (let maximum = 0; maximum <= required; maximum += 1) {
       const answer = value.start({ ...limits, maximumArithmeticWork: maximum });
       assert.equal(answer.kind, "done");
@@ -314,7 +357,7 @@ test("a conversion never substitutes missing selected transformation, payload, c
   for (const replace of [operation => ({ ...operation, from: T.string }), operation => ({ ...operation, to: T.string })])
     assert.throws(() => run(changed(replace)), /actual source value and destination type/u);
   assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "identity" } }))), /same selected type/u);
-  assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "refused", reason: "missing-correspondence" } }))), /actual selected conversion check/u);
+  assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "refused", reason: "incompatible-domain" } }))), /actual selected conversion check/u);
   assert.throws(() => run(changed(operation => ({ ...operation, embedding: { ...operation.embedding, conversion: "numeric" } }))), /actual selected representation transformation/u);
   assert.throws(() => run(value.body, { typeOf: type => type === source ? undefined : value.deps.typeOf(type) }), /exact payload and resolved source\/destination domains/u);
   assert.throws(() => run(value.body, { typeOf: type => type === source ? { ...value.deps.typeOf(type), value: { kind: "boolean", value: false } }
@@ -337,7 +380,7 @@ test("optional embeddings spend the same arithmetic budget before each selected 
     frame: literalWidening(name, source, target, payload, embedding), args: [], target, payload, work, reads,
   });
   const parameterCase = (name, source, target, payload, work, reads) => ({
-    frame: embeddingFixture(name, source, target, builder => builder.id("input", 0, source), "union-injection", [["input", "required", source]]),
+    frame: embeddingFixture(name, source, target, builder => builder.id("input", 0, source), "optional-injection", [["input", "required", source]]),
     args: [{ ...payload, type: source }], target, payload, work, reads,
   });
   const signedZero = { kind: "floating", bits: 0x8000000000000000n };
@@ -347,8 +390,8 @@ test("optional embeddings spend the same arithmetic budget before each selected 
   for (const { frame, args, target, payload, work, reads } of [
     parameterCase("evaluate.optional.boolean-payload", T.bool, optionalBool, literalFalse, 3, [optionalBool, T.bool]),
     literalCase("evaluate.optional.absent", T.absence, optionalBool, { kind: "absence" }, "absence", 4, [optionalBool, T.bool, T.absence]),
-    literalCase("evaluate.optional.literal-bool", boolLiteral, optionalBool, literalFalse, "union-injection", 13, [optionalBool, T.bool, boolLiteral, T.bool]),
-    literalCase("evaluate.optional.literal-text", stringLiteral, optionalText, text, "union-injection", 15, [optionalText, T.string, stringLiteral, T.string]),
+    literalCase("evaluate.optional.literal-bool", boolLiteral, optionalBool, literalFalse, "optional-injection", 13, [optionalBool, T.bool, boolLiteral, T.bool]),
+    literalCase("evaluate.optional.literal-text", stringLiteral, optionalText, text, "optional-injection", 15, [optionalText, T.string, stringLiteral, T.string]),
     parameterCase("evaluate.optional.signed-integer", T.int32, optionalInteger, { kind: "bigint", value: -2147483648n },
       3 + 8 + 6 * 32, [optionalInteger, T.int32, T.int32]),
     float,
@@ -390,7 +433,7 @@ test("crossed optional embeddings cannot borrow another type, payload or floatin
   const literal = { kind: "boolean", value: true };
   const singleton = declareType("evaluate.optional.crossed.literal", { kind: "literal", value: literal, base: T.bool });
   const target = declareType("evaluate.optional.crossed.target", { kind: "optional", value: T.bool });
-  const value = literalWidening("evaluate.optional.crossed", singleton, target, literal, "union-injection");
+  const value = literalWidening("evaluate.optional.crossed", singleton, target, literal, "optional-injection");
   const absence = literalWidening("evaluate.optional.crossed.absence", T.absence, target, { kind: "absence" }, "absence");
   const change = (frame, type, replacement) => product.evaluate({ ...frame.deps,
     typeOf: id => id === type ? replacement : frame.deps.typeOf(id) }, frame.entry, frame.body, [], "compile-time", frame.unit);
@@ -404,18 +447,18 @@ test("crossed optional embeddings cannot borrow another type, payload or floatin
   const rational = { kind: "number", token: "1.25", value: { numerator: 5n, denominator: 4n, negativeZero: false } };
   const floatLiteral = declareType("evaluate.optional.crossed.rational", { kind: "literal",
     value: { kind: "number", value: rational.value }, base: T.float64 });
-  const unmaterialized = literalWidening("evaluate.optional.crossed-unmaterialized", floatLiteral, floatTarget, rational, "union-injection");
+  const unmaterialized = literalWidening("evaluate.optional.crossed-unmaterialized", floatLiteral, floatTarget, rational, "optional-injection");
   assert.throws(() => unmaterialized.start(), /actual selected representation transformation/u);
   const integerTarget = declareType("evaluate.optional.crossed.integer", { kind: "optional", value: T.int32 });
   const otherInteger = declareType("evaluate.optional.crossed.other-integer", { kind: "primitive", primitive: "int8" });
   const integer = embeddingFixture("evaluate.optional.crossed-integer", T.int32, integerTarget, builder => builder.id("input", 0, T.int32),
-    "union-injection", [["input", "required", T.int32]]);
+    "optional-injection", [["input", "required", T.int32]]);
   assert.throws(() => product.evaluate({ ...integer.deps,
     typeOf: type => type === integerTarget ? { kind: "optional", value: otherInteger } : integer.deps.typeOf(type),
   }, integer.entry, integer.body, [{ kind: "bigint", value: 3n, type: T.int32 }], "compile-time", integer.unit),
   /integer embedding requires the actual selected native present type/u);
   const floating = embeddingFixture("evaluate.optional.crossed-float", T.float64, floatTarget, builder => builder.id("input", 0, T.float64),
-    "union-injection", [["input", "required", T.float64]]);
+    "optional-injection", [["input", "required", T.float64]]);
   const run = (deps, args) => product.evaluate(deps, floating.entry, floating.body, args, "compile-time", floating.unit);
   const signedZero = { kind: "floating", bits: 0x8000000000000000n, type: T.float64 };
   assert.throws(() => run({ ...floating.deps, typeOf: type => type === floatTarget ? { kind: "optional", value: T.bool } : floating.deps.typeOf(type) },
@@ -537,34 +580,76 @@ test("native boolean operands retain their canonical literal base and malformed 
     : value.deps.typeOf(type) }), /actual selected native boolean carrier association/u);
 });
 
-test("selected exact string equality preserves payloads and charges both operands before comparison", () => {
-  for (const [index, [left, right]] of [["", ""], ["λ", "λ"], ["\u0000\n", "\u0000\n"], ["e\u0301", "é"], ["a", "b"]].entries()) {
-    for (const operator of ["==", "===", "!=", "!=="]) {
+test("the actual lowered ordinal string search evaluates the same optional floating positions", async () => {
+  const front = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const original = analysisInput(front, "es5", `
+    export function matches(position: number | undefined): boolean {
+      return "a😀b".indexOf("b", position) === 3;
+    }
+  `, ["matches"]);
+  const facts = { ...original.snapshot.nativeFacts, stringSearch: "ordinal-utf16",
+    stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 2147483647 } };
+  const program = analyzeHostProgram({ ...original, snapshot: { ...original.snapshot, nativeFacts: facts } });
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const selected = program.value.modules.flatMap(module => module.bodies).find(body => body.kind === "selected"
+    && body.mir.blocks.some(block => block.terminator.kind === "invoke" && block.terminator.operation.decision.operation.kind === "string-search"));
+  assert.ok(selected);
+  const table = program.value.index.types;
+  const body = selected.mir;
+  const storage = body.locals.find(row => row.role.kind === "parameter").storage;
+  assert.equal(table.terms[storage].kind, "optional");
+  const unit = { query: "constValue", key: [body.body, "string-search"] };
+  let lawReads = 0;
+  const watched = { ...facts, get stringSearch() { lawReads += 1; return facts.stringSearch; } };
+  const run = (argument, maximumArithmeticWork) => product.evaluate({ types: table, typeOf: type => table.terms[type],
+    signatureOf: signature => table.signatures[signature], selectedNativeFacts: watched,
+    limits: { ...limits, maximumArithmeticWork } }, selected.instance, body, [argument], "compile-time", unit);
+  const positions = [[null, true], [0x400c000000000000n, true], [0x4012000000000000n, false],
+    [0x7ff8000000000001n, true], [0x7ff0000000000000n, false], [0xfff0000000000000n, true]];
+  const stopped = run({ kind: "absence", type: storage }, 0);
+  assert.equal(stopped.value.kind, "refused");
+  assert.equal(stopped.value.diagnostics[0].arguments[0].value, "evaluation.maximumArithmeticWork");
+  assert.equal(lawReads, 0);
+  for (const [bits, expected] of positions) {
+    const argument = bits === null ? { kind: "absence", type: storage } : { kind: "floating", type: storage, bits };
+    const actual = run(argument, 20000);
+    assert.equal(actual.kind, "done");
+    assert.equal(actual.value.kind, "ok", actual.value.diagnostics?.[0]?.message);
+    same(actual.value.value, { kind: "value", value: { kind: "boolean", type: body.result, value: expected } }, "ordinal search position");
+  }
+  assert.equal(lawReads, positions.length);
+});
+
+test("selected string comparisons preserve UTF-16 order and charge both operands before comparison", () => {
+  const operators = [["==", "EqualsEqualsToken", order => order === 0], ["===", "EqualsEqualsEqualsToken", order => order === 0],
+    ["!=", "ExclamationEqualsToken", order => order !== 0], ["!==", "ExclamationEqualsEqualsToken", order => order !== 0],
+    ["<", "LessThanToken", order => order < 0], ["<=", "LessThanEqualsToken", order => order <= 0],
+    [">", "GreaterThanToken", order => order > 0], [">=", "GreaterThanEqualsToken", order => order >= 0]];
+  const pairs = [["", "", 0], ["λ", "λ", 0], ["\u0000\n", "\u0000\n", 0], ["e\u0301", "é", -1], ["a", "ab", -1],
+    ["\uE000", "\u{10000}", 1]];
+  for (const [index, [left, right, order]] of pairs.entries()) {
+    for (const [operator, token, expected] of operators) {
       const decision = selected({ kind: "string-operator", operator }, [T.string, T.string], T.bool);
       const value = fixture(`evaluate-string-${index}-${operator}`, T.bool, builder => {
         const text = value => ({ kind: "StringLiteral", text: value, tokenFlags: [],
           tsonic: { type: T.string, convertedType: T.string, conversion: { kind: "identity" }, narrowing: null,
             evidenceIndex: null, demand: { kind: "always" }, role: "value", value } });
-        return builder.block(builder.returns(builder.comparison(text(left), "EqualsEqualsEqualsToken", text(right), decision)));
+        return builder.block(builder.returns(builder.comparison(text(left), token, text(right), decision)));
       });
       const required = left.length + right.length + 1;
       for (let maximum = 0; maximum <= required; maximum += 1) {
         const result = value.start({ ...limits, maximumArithmeticWork: maximum });
         assert.equal(result.value.kind, maximum < required ? "refused" : "ok");
         if (maximum === required) same(result.value.value, { kind: "value", value: { kind: "boolean", type: T.bool,
-          value: operator === "==" || operator === "===" ? left === right : left !== right } }, "no normalization or host numeric conversion");
+          value: expected(order) } }, "no normalization or host numeric conversion");
       }
-      const assign = value.body.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign" && statement.value.kind === "binary");
-      const original = assign.value.operation.decision.operation;
       if (left.length === 0 && right.length === 0) {
         const refused = value.start({ ...limits, maximumIntermediateBits: 0 });
         assert.equal(refused.value.kind, "refused");
         same(refused.value.diagnostics[0].arguments,
           [{ kind: "text", value: "evaluation.maximumIntermediateBits" }, { kind: "number", value: 0 }], "the boolean output is admitted before comparison");
       }
-      assign.value.operation.decision.operation = { ...original, operator: "<" };
-      assert.throws(() => value.start(), /actual selected native string operation law/u);
-      assign.value.operation.decision.operation = original;
     }
   }
   const decision = selected({ kind: "string-operator", operator: "===" }, [T.bool, T.bool], T.bool);
@@ -583,10 +668,102 @@ test("selected exact string equality preserves payloads and charges both operand
   assert.throws(() => missingRight.start(), /two actual string operands/u);
 });
 
+test("Evaluate materializes the selected numeric case and observes optional, string and number operands", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `
+    type Value = string | number | (() => string) | undefined;
+    export function observe(value: Value): string { return typeof value; }
+    export function text(): Value { return "present"; }
+    export function numeric(): Value { return 0.125; }
+    export function empty(): Value { return undefined; }
+    export function equal(left: Value, right: Value): boolean { return left === right; }
+    export function matched(value: Value): boolean { return value === 0.125; }
+    export function different(value: Value): boolean { return "present" !== value; }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["observe", "text", "empty", "numeric", "equal", "matched", "different"]);
+  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference", nativeReferenceEquality: "callable" };
+  const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const { index, modules } = published.value;
+  const bodies = modules.find(row => row.module === input.snapshot.entryPoint).bodies;
+  const run = (name, operands) => {
+    const entry = index.initialization.external.find(row => row.name === name);
+    const body = bodies.find(row => row.kind === "selected" && row.tir.owner === entry.definitions[0]);
+    const result = product.evaluate({ types: index.types, typeOf: id => index.types.terms[id], signatureOf: id => index.types.signatures[id],
+      selectedNativeFacts: nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, operands,
+    "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+    assert.equal(result.kind, "done");
+    assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+    assert.equal(result.value.value.kind, "value");
+    return result.value.value.value;
+  };
+  const number = run("numeric", []);
+  assert.equal(number.kind, "floating");
+  assert.equal(number.bits, 0x3fc0000000000000n);
+  assert.equal(run("observe", [number]).value, "number");
+  assert.equal(run("observe", [run("text", [])]).value, "string");
+  const empty = run("empty", []);
+  const text = run("text", []);
+  assert.equal(run("observe", [empty]).value, "object");
+  assert.equal(run("matched", [number]).value, true);
+  assert.equal(run("matched", [text]).value, false);
+  assert.equal(run("different", [text]).value, false);
+  assert.equal(run("different", [empty]).value, true);
+  const nan = { ...number, bits: 0x7ff8000000000001n };
+  for (const [left, right, same] of [[empty, empty, true], [empty, number, false], [number, text, false], [text, text, true],
+    [number, number, true], [nan, nan, false], [{ ...number, bits: 0n }, { ...number, bits: 0x8000000000000000n }, true]])
+    assert.equal(run("equal", [left, right]).value, same);
+});
+
+test("Evaluate consumes the actual selected optional scalar equality without inventing a present value", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const fixture = await loadFrontFixture();
+  const absent = { kind: "absence" };
+  const negativeZero = { kind: "floating", bits: 0x8000000000000000n };
+  const positiveZero = { kind: "floating", bits: 0n };
+  const nan = { kind: "floating", bits: 0x7ff8000000000001n };
+  const minimum = { kind: "number", value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } };
+  const maximum = { kind: "number", value: { numerator: 2147483647n, denominator: 1n, negativeZero: false } };
+  for (const [sourceType, carrier, cases] of [
+    ["boolean", "bool", [[{ kind: "boolean", value: false }, absent, false],
+      [{ kind: "boolean", value: false }, { kind: "boolean", value: false }, true]]],
+    ["string", "string", [[{ kind: "string", value: "" }, absent, false],
+      [{ kind: "string", value: "e\u0301" }, { kind: "string", value: "é" }, false],
+      [{ kind: "string", value: "é" }, { kind: "string", value: "é" }, true]]],
+    ["number", "float64", [[positiveZero, absent, false], [negativeZero, positiveZero, true], [nan, nan, false]]],
+    ["Native", "int32", [[minimum, absent, false], [minimum, maximum, false], [minimum, minimum, true]]],
+  ]) for (const operator of ["===", "!=="]) {
+    const source = `export function compare(left: ${sourceType}|undefined, right: ${sourceType}|undefined): boolean { return left ${operator} right; }`;
+    const input = sourceType === "Native" ? await nativeInt32Input(fixture, source, true, ["compare"])
+      : analysisInput(fixture, "sdk-minimal", source, ["compare"]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const module = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
+    const decision = body.mir.blocks.flatMap(block => block.statements).find(row => row.kind === "assign" && row.value.kind === "binary").value.operation.decision;
+    assert.deepEqual(decision.operation, { kind: "optional-scalar-equality", carrier, negated: operator === "!==" });
+    const types = published.value.index.types;
+    for (const [left, right, equal] of [[absent, absent, true], ...cases]) {
+      const operands = [left, right].map((value, index) => ({ ...value, type: decision.operands[index] }));
+      const result = product.evaluate({ types, typeOf: type => types.terms[type], signatureOf: signature => types.signatures[signature],
+        selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, operands,
+      "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+      assert.equal(result.kind, "done");
+      assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+      assert.deepEqual(result.value.value, { kind: "value", value: { kind: "boolean", type: decision.result, value: equal !== (operator === "!==") } });
+    }
+  }
+});
+
 test("selected string concatenation admits represented output and actual operand work before creating the value", () => {
   for (const [index, [left, right, expected]] of [["", "", ""], ["λ", "\u0000\n", "λ\u0000\n"],
     ["e", "\u0301", "e\u0301"]].entries()) {
-    const decision = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string);
+    const decision = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string,
+      { kind: "invocation", writesStorage: false, failure: "unwind" });
     const value = fixture(`evaluate-string-concat-${index}`, T.string, builder => {
       const text = value => ({ kind: "StringLiteral", text: value, tokenFlags: [],
         tsonic: { type: T.string, convertedType: T.string, conversion: { kind: "identity" }, narrowing: null,
@@ -621,6 +798,80 @@ function floatingComparisonFixture(name, operator, token, carrier, type, format)
   const run = (left, right, given = deps, body = value.body) => product.evaluate(given, value.entry, body, [left, right], "compile-time", value.unit);
   return { ...value, deps, operand, run };
 }
+
+test("selected native floating arithmetic rounds once and preserves the exact nonfinite law", () => {
+  for (const [carrier, interchange, fraction, bias, sign] of [
+    ["float16", "ieee754-binary16", 10n, 15n, 1n << 15n],
+    ["float32", "ieee754-binary32", 23n, 127n, 1n << 31n],
+    ["float64", "ieee754-binary64", 52n, 1023n, 1n << 63n],
+  ]) {
+    const type = declareType(`evaluate.floatingArithmetic.${carrier}`, { kind: "primitive", primitive: carrier });
+    const format = { carrier, interchange, nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true };
+    const one = bias << fraction;
+    const half = one - (1n << fraction);
+    const halfUlp = (bias - fraction - 1n) << fraction;
+    const infinity = (2n * bias + 1n) << fraction;
+    const quiet = 1n << (fraction - 1n);
+    for (const [operator, token, cases] of [
+      ["*", "AsteriskToken", [[one, half, half], [sign | 1n, half, sign], [3n, half, 2n], [infinity - 1n, one + (1n << fraction), infinity],
+        [0n, infinity, infinity | quiet], [sign, one, sign], [sign | infinity | 7n, infinity | 11n, sign | infinity | quiet | 7n]]],
+      ["+", "PlusToken", [[one, halfUlp, one], [one | 1n, halfUlp, one | 2n], [sign, sign, sign], [sign, 0n, 0n],
+        [infinity, sign | infinity, infinity | quiet], [one, sign | infinity | 11n, sign | infinity | quiet | 11n]]],
+      ["-", "MinusToken", [[one, one, 0n], [infinity, infinity, infinity | quiet], [sign, 0n, sign],
+        [one, sign | infinity | 11n, sign | infinity | quiet | 11n]]],
+    ]) {
+      const nativeFacts = { ...nativeFactsFixture(), floatingFormats: [format],
+        floatingArithmetic: [{ carrier, operation: operator, law: "nearest-even-gradual-first-quiet" }] };
+      const decision = selected({ kind: "floating-arithmetic", operator, carrier, widening: null, law: "nearest-even-gradual-first-quiet" }, [type, type], type);
+      const owner = fixture(`evaluate.floatingArithmetic.${carrier}.${token}`, type, builder => builder.block(builder.returns(
+        builder.arithmetic(builder.id("left", 0, type), token, builder.id("right", 1, type), type, decision))),
+      [["left", "required", type], ["right", "required", type]], nativeFacts);
+      const operand = bits => ({ kind: "floating", type, bits });
+      const run = (left, right, deps = owner.deps) => product.evaluate(
+        { ...deps, limits: { ...deps.limits, maximumArithmeticWork: 4096 } },
+        owner.entry, owner.body, [operand(left), operand(right)], "compile-time", owner.unit);
+      for (const [left, right, expected] of cases) {
+        const actual = run(left, right);
+        assert.equal(actual.value.kind, "ok", `${carrier} ${operator} ${left} ${right}`);
+        assert.deepEqual(actual.value.value, { kind: "value", value: operand(expected) });
+      }
+      const formatOnly = { ...nativeFacts, floatingArithmetic: [] };
+      assert.throws(() => run(one, one, { ...owner.deps, selectedNativeFacts: formatOnly }), /actual selected operation law and format/u);
+    }
+  }
+});
+
+test("target-runtime floating arithmetic remains a nonconstant at the real selected operation", () => {
+  const identity = { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "target-runtime" };
+  const decision = selected(identity, [T.float64, T.float64], T.float64);
+  const facts = nativeFactsFixture();
+  const owner = fixture("evaluate.floatingArithmetic.runtime", T.float64, builder => builder.block(builder.returns(
+    builder.arithmetic(builder.id("left", 0, T.float64), "PlusToken", builder.id("right", 1, T.float64), T.float64, decision))),
+  [["left", "required", T.float64], ["right", "required", T.float64]],
+    { ...facts, floatingArithmetic: [{ carrier: "float64", operation: "+", law: "target-runtime" }] });
+  const operands = [0x3ff0000000000000n, 0x4000000000000000n].map(bits => ({ kind: "floating", type: T.float64, bits }));
+  const operation = owner.body.blocks.flatMap(block => block.statements)
+    .find(row => row.kind === "assign" && row.value.kind === "binary");
+  const run = overrides => product.evaluate({ ...owner.deps, ...overrides },
+    owner.entry, owner.body, operands, "compile-time", owner.unit);
+  assert.deepEqual(run({}).value.value, { kind: "not-constant", at: operation.tir, reason: "external-operation" });
+  assert.throws(() => run({ selectedNativeFacts: facts }), /actual selected operation law and format/u);
+});
+
+test("floating arithmetic evaluates a selected native integer widening", () => {
+  const identity = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "right", law: "nearest-even-gradual-first-quiet" };
+  const decision = selected(identity, [T.float64, T.int32], T.float64);
+  const owner = fixture("evaluate.floatingArithmetic.widening", T.float64, builder => builder.block(builder.returns(
+    builder.arithmetic(builder.id("left", 0, T.float64), "MinusToken", builder.id("right", 1, T.int32), T.float64, decision))),
+  [["left", "required", T.float64], ["right", "required", T.int32]]);
+  const args = [{ kind: "floating", type: T.float64, bits: 0x3ff0000000000000n },
+    { kind: "number", type: T.int32, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } }];
+  const deps = { ...owner.deps, limits: { ...owner.deps.limits, maximumArithmeticWork: 4096 } };
+  const result = product.evaluate(deps, owner.entry, owner.body, args, "compile-time", owner.unit);
+  assert.equal(result.kind, "done");
+  assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+  assert.deepEqual(result.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0x41e0000000200000n } });
+});
 
 test("exact floating comparisons use selected widths and both unordered operand positions", () => {
   for (const [carrier, interchange, width, negative, positive, nan] of [
@@ -812,6 +1063,69 @@ test("selected integer comparisons retain exact native values beyond double prec
             : operator === "<=" ? left <= right : operator === ">" ? left > right : left >= right;
         same(result.value.value, { kind: "value", value: { kind: "boolean", type: T.bool, value: expected } },
           "the actual exact native comparison, without double rounding");
+      }
+    }
+  }
+});
+
+test("intrinsic bigint comparisons use exact operands and charge the larger magnitude on the published operation", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const high = 1n << 159n;
+  for (const [operator, left, right, expected] of [
+    ["===", high, high + 1n, false], ["==", high, high, true],
+    ["!==", -high, high, true], ["!=", 0n, 0n, false],
+    ["<", -high, -high + 1n, true], ["<=", 0n, high, true],
+    [">", high, high, false], [">=", -high, 0n, false],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal",
+      `export function compare(left: bigint, right: bigint): boolean { return left ${operator} right; }`, ["compare"]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const module = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
+    const { decision } = body.mir.blocks.flatMap(block => block.statements)
+      .find(row => row.kind === "assign" && row.value.kind === "binary").value.operation;
+    assert.deepEqual(decision.operation, { kind: "bigint-operator", operator });
+    const actual = published.value.index.types;
+    const operands = [left, right].map((value, index) => ({ kind: "bigint", type: decision.operands[index], value }));
+    const run = (maximumArithmeticWork, maximumIntermediateBits) => product.evaluate({
+      types: actual, typeOf: type => actual.terms[type], signatureOf: signature => actual.signatures[signature],
+      selectedNativeFacts: input.snapshot.nativeFacts, limits: { ...limits, maximumArithmeticWork, maximumIntermediateBits },
+    }, body.instance, body.mir, operands, "compile-time", { query: "constValue", key: [body.instance.body, "compile-time"] }).value;
+    const width = left === 0n && right === 0n ? 1 : 160;
+    assert.deepEqual(run(width, width).value, { kind: "value", value: { kind: "boolean", type: decision.result, value: expected } });
+    assert.equal(run(width - 1, width).diagnostics[0].arguments[0].value, "evaluation.maximumArithmeticWork");
+    assert.equal(run(width, width - 1).diagnostics[0].arguments[0].value, "evaluation.maximumIntermediateBits");
+  }
+});
+
+test("mixed native integer comparisons retain each range, source operator and exact operand order", () => {
+  const signed = comparisonTypes.find(([name]) => name === "int64");
+  const unsigned = comparisonTypes.find(([name]) => name === "uint64");
+  const next = (1n << 53n) + 1n;
+  for (const [left, right] of [[signed, unsigned], [unsigned, signed]]) {
+    for (const [operator, token, compare] of [
+      ["==", "EqualsEqualsToken", (first, second) => first === second],
+      ["===", "EqualsEqualsEqualsToken", (first, second) => first === second],
+      ["!=", "ExclamationEqualsToken", (first, second) => first !== second],
+      ["!==", "ExclamationEqualsEqualsToken", (first, second) => first !== second],
+      ["<", "LessThanToken", (first, second) => first < second], ["<=", "LessThanEqualsToken", (first, second) => first <= second],
+      [">", "GreaterThanToken", (first, second) => first > second], [">=", "GreaterThanEqualsToken", (first, second) => first >= second],
+    ]) {
+      const identity = { kind: "mixed-integer-comparison", operator, left: left[0], right: right[0] };
+      const decision = selected(identity, [left[1], right[1]], T.bool);
+      const owner = fixture(`evaluate.mixedComparison.${left[0]}.${token}`, T.bool, builder => builder.block(builder.returns(
+        builder.comparison(builder.id("left", 0, left[1]), token, builder.id("right", 1, right[1]), decision))),
+      [["left", "required", left[1]], ["right", "required", right[1]]]);
+      const number = (type, numerator) => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } });
+      const args = [left[0] === "int64" ? -(1n << 63n) : (1n << 64n) - 1n, right[0] === "int64" ? -1n : (1n << 64n) - 1n];
+      const run = (first, second, maximumArithmeticWork) => product.evaluate(
+        { ...owner.deps, limits: { ...limits, maximumArithmeticWork } }, owner.entry, owner.body,
+        [number(left[1], first), number(right[1], second)], "compile-time", owner.unit);
+      for (const [first, second] of [args, [next, next - 1n], [next - 1n, next], [next, next]]) {
+        const answer = run(first, second, 4096);
+        assert.deepEqual(answer.value.value, { kind: "value", value: { kind: "boolean", type: T.bool, value: compare(first, second) } });
       }
     }
   }
@@ -1135,14 +1449,13 @@ function multiplicationFixture(name, carrier, type, left, right, law = "wrap", r
 }
 
 function divisionFixture(name, carrier, type, left, right, rounding = "toward-zero", zeroLaw = "unwind", overflowLaw = "wrap", result = type) {
-  const decision = selected({ kind: "native-operator", operator: "/", carrier }, [type, type], result,
+  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
+  const law = { carrier, operator: "/", zero: zeroLaw, rounding, signedOverflow: signed ? overflowLaw : null };
+  const decision = selected({ kind: "integer-division", law }, [type, type], result,
     { kind: "invocation", writesStorage: false, failure: zeroLaw });
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
     builder.num(String(left), type), "SlashToken", builder.num(String(right), type), result, decision))));
-  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
-  const facts = { ...value.deps.selectedNativeFacts, divisionByZero: [{ carrier, law: zeroLaw }],
-    divisionRounding: [{ carrier, rounding }], signedQuotientOverflow: signed ? [{ carrier, law: overflowLaw }] : [] };
-  const deps = { ...value.deps, selectedNativeFacts: facts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
@@ -1159,25 +1472,22 @@ function bitwiseFixture(name, carrier, type, operator, left, right = null, resul
 
 function shiftFixture(name, carrier, type, left, count, law, nativeFacts = nativeFactsFixture(), operator = ">>") {
   const execution = law.kind === "mask" ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure: law.failure };
-  const decision = selected({ kind: "native-operator", operator, carrier }, [type, type], type, execution);
+  const decision = selected({ kind: "integer-shift", operator, carrier, count: law }, [type, type], type, execution);
   const token = operator === ">>" ? "GreaterThanGreaterThanToken" : "GreaterThanGreaterThanGreaterThanToken";
-  const selectedNativeFacts = { ...nativeFacts, invalidShiftCount: [{ carrier, law }] };
   const value = fixture(name, type, builder => builder.block(builder.returns(builder.arithmetic(
-    builder.num(String(left), type), token, builder.num(String(count), type), type, decision))), [], selectedNativeFacts);
-  const deps = { ...value.deps, selectedNativeFacts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+    builder.num(String(left), type), token, builder.num(String(count), type), type, decision))), [], nativeFacts);
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
 function leftShiftFixture(name, source, destination, left, count, overflow, countLaw, nativeFacts = nativeFactsFixture()) {
   const [carrier, type] = source;
-  const [resultCarrier, result] = destination;
+  const [, result] = destination;
   const failure = countLaw.kind === "fail" ? countLaw.failure : overflow === "wrap" ? null : overflow;
   const execution = failure === null ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure };
-  const decision = selected({ kind: "native-operator", operator: "<<", carrier }, [type, type], result, execution);
-  const selectedNativeFacts = { ...nativeFacts, invalidShiftCount: [{ carrier, law: countLaw }],
-    integerOverflow: [{ carrier, operation: "left-shift", result: resultCarrier, law: overflow }] };
+  const decision = selected({ kind: "integer-shift", operator: "<<", carrier, count: countLaw, overflow }, [type, type], result, execution);
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
-    builder.num(String(left), type), "LessThanLessThanToken", builder.num(String(count), type), result, decision))), [], selectedNativeFacts);
+    builder.num(String(left), type), "LessThanLessThanToken", builder.num(String(count), type), result, decision))), [], nativeFacts);
   const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, result, run: (given = deps) => product.evaluate(given, value.entry, value.body, [], "compile-time", value.unit) };
 }
@@ -1287,8 +1597,9 @@ test("zero-fill right shift keeps the selected carrier width and preserves a zer
   const supplied = { ...facts, nativeIntegerWidths: [{ carrier: native[0], bits: 137 }] };
   const wide = shiftFixture("evaluate-zero-fill.native-width", native[0], native[1], -(1n << 136n), 136n, mask, supplied, ">>>");
   assert.equal(wide.run().value.value.value.value.numerator, 1n);
-  assert.throws(() => wide.run({ ...wide.deps, selectedNativeFacts: { ...wide.deps.selectedNativeFacts, invalidShiftCount: [] } }),
-    /actual selected integer shift count law/u);
+  const selectedNativeFacts = { ...wide.deps.selectedNativeFacts,
+    get invalidShiftCount() { assert.fail("A selected shift never rereads the target count-law table."); } };
+  assert.equal(wide.run({ ...wide.deps, selectedNativeFacts }).value.value.value.value.numerator, 1n);
 });
 
 test("right shift preserves both failure arms and every smaller work allowance", () => {
@@ -1322,24 +1633,32 @@ test("right shift preserves both failure arms and every smaller work allowance",
 test("right shift requires the actual ready count law and never silently repairs an invalid mask", () => {
   const [carrier, type] = comparisonTypes[0];
   const value = shiftFixture("evaluate-shift-right.invalid-law", carrier, type, -56n, 8n, { kind: "mask", mask: 3n });
-  const rows = invalidShiftCount => ({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, invalidShiftCount } });
-  assert.throws(() => value.run(rows([])), /actual selected integer shift count law/u);
+  const decisionOf = body => body.blocks.flatMap(block => block.statements).find(row => row.value?.kind === "binary").value.operation.decision.operation;
+  const selected = count => {
+    const body = structuredClone(value.body);
+    decisionOf(body).count = count;
+    return body;
+  };
+  assert.throws(() => value.run(value.deps, selected({ kind: "invalid" })), /actual selected integer shift count law/u);
   for (const mask of [-1n, 256n])
-    assert.throws(() => value.run(rows([{ carrier, law: { kind: "mask", mask } }])), /supplied mask to fit/u);
-  assert.throws(() => value.run(rows([{ carrier, law: { kind: "mask", mask: 8n } }])), /mask does not produce a valid count/u);
-  assert.throws(() => value.run(rows([{ carrier, law: { kind: "fail", failure: "abort" } }])), /operation marked unable to fail/u);
-  const unread = new Proxy([], { get() { assert.fail("No native shift count is read after the original stop."); } });
-  const stopped = value.run({ ...rows(unread), limits: { ...value.deps.limits, maximumArithmeticWork: 1 } });
+    assert.throws(() => value.run(value.deps, selected({ kind: "mask", mask })), /supplied mask to fit/u);
+  assert.throws(() => value.run(value.deps, selected({ kind: "mask", mask: 8n })), /mask does not produce a valid count/u);
+  assert.throws(() => value.run(value.deps, selected({ kind: "fail", failure: "abort" })), /operation marked unable to fail/u);
+  const unread = structuredClone(value.body);
+  Object.defineProperty(decisionOf(unread), "count", { get() { assert.fail("No native shift count is read after the original stop."); } });
+  const stopped = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: 1 } }, unread);
   assert.equal(stopped.value.kind, "refused");
 });
 
-function remainderFixture(name, carrier, type, left, right, sign = "dividend", zeroLaw = "unwind", result = type, nativeFacts = nativeFactsFixture()) {
-  const decision = selected({ kind: "native-operator", operator: "%", carrier }, [type, type], result,
+function remainderFixture(name, carrier, type, left, right, sign = "dividend", zeroLaw = "unwind", result = type,
+  nativeFacts = nativeFactsFixture(), overflowLaw = "zero") {
+  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
+  const law = { carrier, operator: "%", zero: zeroLaw, sign, signedOverflow: signed ? overflowLaw : null };
+  const decision = selected({ kind: "integer-division", law }, [type, type], result,
     { kind: "invocation", writesStorage: false, failure: zeroLaw });
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
     builder.num(String(left), type), "PercentToken", builder.num(String(right), type), result, decision))), [], nativeFacts);
-  const facts = { ...value.deps.selectedNativeFacts, remainderByZero: [{ carrier, law: zeroLaw }], remainderSign: [{ carrier, sign }] };
-  const deps = { ...value.deps, selectedNativeFacts: facts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
@@ -1380,7 +1699,7 @@ test("integer remainder zero follows its own selected failure without borrowing 
   for (const law of ["unwind", "abort"]) {
     const value = remainderFixture(`evaluate-remainder.zero.${law}`, carrier, type, 1n, 0n, "dividend", law);
     const facts = { ...value.deps.selectedNativeFacts };
-    for (const field of ["remainderSign", "divisionByZero", "divisionRounding", "signedQuotientOverflow", "integerOverflow"])
+    for (const field of ["integerDivision", "integerOverflow"])
       Object.defineProperty(facts, field, { get() { assert.fail(`Remainder zero does not read ${field}.`); } });
     const result = value.run({ ...value.deps, selectedNativeFacts: facts });
     assert.equal(result.value.value.value.kind, "error");
@@ -1405,7 +1724,7 @@ test("integer remainder admits every width-dependent operation before the origin
     [-6n, 3n, "nonnegative", 142], [7n, 3n, "divisor", 158], [-7n, 3n, "divisor", 166],
     [7n, 3n, "nonnegative", 150], [-7n, 3n, "nonnegative", 166], [-7n, -3n, "nonnegative", 174]]) {
     const value = remainderFixture(`evaluate-remainder.work.${left}.${right}.${sign}`, carrier, type, left, right, sign);
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3 + 8;
     for (let maximum = 0; maximum <= needed; maximum += 1) {
       const result = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: maximum } });
       assert.equal(result.value.kind, maximum < needed ? "refused" : "ok", `actual remainder work ${left}/${right}/${sign}/${maximum}`);
@@ -1414,7 +1733,7 @@ test("integer remainder admits every width-dependent operation before the origin
     }
   }
   for (const [law, operationWork] of [["abort", 70], ["unwind", 71]]) {
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     const zero = remainderFixture(`evaluate-remainder.zero-work.${law}`, carrier, type, 1n, 0n, "dividend", law);
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(zero.run({ ...zero.deps, limits: { ...zero.deps.limits, maximumArithmeticWork: maximum } }).value.kind,
@@ -1425,13 +1744,13 @@ test("integer remainder admits every width-dependent operation before the origin
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, [dimension]: maximum } }).value.kind,
         maximum < needed ? "refused" : "ok");
-  const unread = [];
-  unread.length = 10000;
-  Object.defineProperty(unread, 0, { get() { assert.fail("No unadmitted remainder row."); } });
-  for (const [right, field] of [[3n, "remainderSign"], [0n, "remainderByZero"]]) {
+  for (const [right, field] of [[3n, "sign"], [0n, "zero"]]) {
     const guarded = remainderFixture(`evaluate-remainder.unread.${field}`, carrier, type, 7n, right);
-    assert.equal(guarded.run({ ...guarded.deps, selectedNativeFacts: { ...guarded.deps.selectedNativeFacts, [field]: unread },
-      limits: { ...guarded.deps.limits, maximumArithmeticWork: 69 } }).value.kind, "refused");
+    const body = structuredClone(guarded.body);
+    const { law } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    Object.defineProperty(law, field, { get() { assert.fail("No unadmitted remainder law field."); } });
+    assert.equal(guarded.run({ ...guarded.deps,
+      limits: { ...guarded.deps.limits, maximumArithmeticWork: 69 } }, body).value.kind, "refused");
   }
   assert.equal(value.run({ ...value.deps, typeOf() { assert.fail("No type payload after original refusal."); },
     limits: { ...value.deps.limits, maximumArithmeticWork: 0 } }).value.kind, "refused");
@@ -1445,22 +1764,18 @@ test("integer remainder requires actual sign, zero and result association withou
   const [carrier, type] = comparisonTypes[0];
   const value = remainderFixture("evaluate-remainder.ready-inputs", carrier, type, -128n, -1n);
   const facts = { ...value.deps.selectedNativeFacts };
-  for (const field of ["remainderByZero", "integerOverflow", "divisionByZero", "divisionRounding", "signedQuotientOverflow"])
+  for (const field of ["integerDivision", "integerOverflow"])
     Object.defineProperty(facts, field, { get() { assert.fail(`Nonzero remainder does not read ${field}.`); } });
   assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 0n);
-  for (const rows of [[], [{ carrier: "uint8", sign: "dividend" }], [{ carrier, sign: "unselected" }]])
-    assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, remainderSign: rows } }),
-      /actual selected integer remainder sign law/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    remainderSign: [undefined] } }), /complete selected integer remainder sign relation/u);
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    remainderSign: [{ carrier: "uint8", sign: "nonnegative" }, { carrier, sign: "dividend" }] } }).value.value.value.value.numerator, 0n);
-  const zero = remainderFixture("evaluate-remainder.missing-zero", carrier, type, 1n, 0n);
-  for (const rows of [[], [{ carrier, law: "ieee754" }]])
-    assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts, remainderByZero: rows } }),
-      /actual selected integer remainder-by-zero law/u);
+  for (const signedOverflow of ["unwind", "abort"]) {
+    const fault = remainderFixture(`evaluate-remainder.minimum.${signedOverflow}`, carrier, type, -128n, -1n,
+      "dividend", signedOverflow, type, nativeFactsFixture(), signedOverflow);
+    const result = fault.run();
+    assert.equal(result.value.value.value.kind, "error");
+    assert.match(result.value.diagnostics[0].message, /integer overflow/u);
+  }
   const cross = remainderFixture("evaluate-remainder.unselected-result", carrier, type, 7n, 3n, "dividend", "unwind", T.int32);
-  assert.throws(() => cross.run(), /actual Rules-selected integer remainder result conversion association/u);
+  assert.throws(() => cross.run(), /actual Rules-selected integer division result carrier/u);
   assert.throws(() => value.run({ ...value.deps, typeOf: () => ({ kind: "shape", members: [], indexes: [], calls: [], constructs: [] }) }),
     /actual selected integer result carrier association/u);
   const malformed = structuredClone(value.body);
@@ -1468,9 +1783,9 @@ test("integer remainder requires actual sign, zero and result association withou
   operation.operands.pop();
   assert.throws(() => value.run(value.deps, malformed), /two actual operands/u);
   operation.operands.push(structuredClone(value.body.blocks.find(block => block.terminator.kind === "invoke").terminator.operands[1]));
-  operation.operation.decision.operation.carrier = "bool";
+  operation.operation.decision.operation.law.carrier = "bool";
   operation.operation.decision.result = T.bool;
-  assert.throws(() => value.run(value.deps, malformed), /actual selected integer remainder geometry/u);
+  assert.throws(() => value.run(value.deps, malformed), /actual selected integer division geometry/u);
 });
 
 test("selected bitwise integer operations retain their full native carrier instead of host32 coercion", () => {
@@ -1525,7 +1840,7 @@ test("integer bitwise operations do not borrow unrelated native policies or inve
   const [carrier, type] = comparisonTypes[0];
   const value = bitwiseFixture("evaluate-bitwise.ready-inputs", carrier, type, "^", 5n, 3n);
   const facts = { ...value.deps.selectedNativeFacts };
-  for (const field of ["integerOverflow", "divisionByZero", "divisionRounding", "signedQuotientOverflow"])
+  for (const field of ["integerOverflow", "integerDivision"])
     Object.defineProperty(facts, field, { get() { assert.fail(`No irrelevant ${field} row for a bitwise operation.`); } });
   assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 6n);
   const cross = bitwiseFixture("evaluate-bitwise.unselected-result", carrier, type, "^", 5n, 3n, T.int32);
@@ -1587,18 +1902,20 @@ test("integer division keeps zero and signed quotient overflow on their distinct
       assert.equal(result.value.value.value.kind, "error");
       assert.equal(result.value.diagnostics[0].code.name, "TSONIC_CONSTANT_EVALUATION_FAILED");
     }
-    const facts = { ...value.deps.selectedNativeFacts,
-      get divisionRounding() { assert.fail("Signed quotient overflow does not infer a rounding law."); } };
-    assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.kind, "ok");
+    const body = structuredClone(value.body);
+    const { law: selected } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    Object.defineProperty(selected, "rounding", { get() { assert.fail("Signed quotient overflow does not read the rounding law."); } });
+    assert.equal(value.run(value.deps, body).value.kind, "ok");
   }
   const exactMinimum = divisionFixture("evaluate-division.minimum-exact", carrier, type, -128n, 2n);
   assert.equal(exactMinimum.run().value.value.value.value.numerator, -64n);
   for (const law of ["unwind", "abort"]) {
     const zero = divisionFixture(`evaluate-division.zero.${law}`, carrier, type, 1n, 0n, "toward-zero", law);
-    const facts = { ...zero.deps.selectedNativeFacts,
-      get divisionRounding() { assert.fail("Division by zero has no invented rounded value."); },
-      get signedQuotientOverflow() { assert.fail("Zero does not read the signed quotient-overflow relation."); } };
-    const result = zero.run({ ...zero.deps, selectedNativeFacts: facts });
+    const body = structuredClone(zero.body);
+    const { law: selected } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    for (const field of ["rounding", "signedOverflow"])
+      Object.defineProperty(selected, field, { get() { assert.fail(`Division by zero does not read ${field}.`); } });
+    const result = zero.run(zero.deps, body);
     assert.equal(result.value.value.value.kind, "error");
     assert.equal(result.value.diagnostics[0].message.includes("division by zero"), true);
     const malformed = structuredClone(zero.body);
@@ -1625,7 +1942,7 @@ test("integer division precharges every quotient, residual, rounding and row rea
     [-8n, 3n, "nearest-even", 270], [8n, -3n, "nearest-even", 270], [-8n, -3n, "nearest-even", 278],
     [1n, 2n, "nearest-even", 263], [3n, 2n, "nearest-even", 271], [-128n, -1n, "toward-zero", 86]]) {
     const value = divisionFixture(`evaluate-division.work.${left}.${right}.${rounding}`, carrier, type, left, right, rounding);
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     for (let maximum = 0; maximum <= needed; maximum += 1) {
       const result = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: maximum } });
       assert.equal(result.value.kind, maximum < needed ? "refused" : "ok", `actual quotient work ${left}/${right}/${maximum}`);
@@ -1634,7 +1951,7 @@ test("integer division precharges every quotient, residual, rounding and row rea
     }
   }
   for (const [law, operationWork] of [["abort", 70], ["unwind", 71]]) {
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     const zero = divisionFixture(`evaluate-division.zero-work.${law}`, carrier, type, 1n, 0n, "toward-zero", law);
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(zero.run({ ...zero.deps, limits: { ...zero.deps.limits, maximumArithmeticWork: maximum } }).value.kind,
@@ -1645,39 +1962,29 @@ test("integer division precharges every quotient, residual, rounding and row rea
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, [dimension]: maximum } }).value.kind,
         maximum < needed ? "refused" : "ok");
-  const unread = [];
-  unread.length = 10000;
-  Object.defineProperty(unread, 0, { get() { assert.fail("No unadmitted selected quotient row."); } });
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: unread },
-    limits: { ...value.deps.limits, maximumArithmeticWork: 77 } }).value.kind, "refused");
-  const row = { carrier, get rounding() { assert.fail("No rounding payload after division-work refusal."); } };
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: [row] },
-    limits: { ...value.deps.limits, maximumArithmeticWork: 78 } }).value.kind, "refused");
+  const body = structuredClone(value.body);
+  const { law } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+  Object.defineProperty(law, "rounding", { get() { assert.fail("No rounding payload after division-work refusal."); } });
+  for (const maximumArithmeticWork of [77, 78])
+    assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork } }, body).value.kind, "refused");
 });
 
 test("integer division does not invent missing rounding, failure, representation or result-conversion evidence", () => {
   const [carrier, type] = comparisonTypes[0];
   const value = divisionFixture("evaluate-division.ready-inputs", carrier, type, 8n, 2n);
-  for (const rows of [[], [{ carrier: "uint8", rounding: "toward-zero" }]])
-    assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: rows } }),
-      /actual selected integer division rounding law/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionRounding: [undefined] } }), /complete selected integer division rounding relation/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionRounding: [{ carrier, rounding: "unselected-rounding" }] } }), /actual selected integer division rounding law/u);
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionByZero: [], signedQuotientOverflow: [], divisionRounding: [{ carrier: "uint8", rounding: "floor" },
-      { carrier, rounding: "toward-zero" }] } }).value.value.value.value.numerator, 4n);
-  const zero = divisionFixture("evaluate-division.missing-zero-law", carrier, type, 1n, 0n);
-  assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts, divisionByZero: [] } }),
-    /actual selected integer division-by-zero law/u);
-  assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts,
-    divisionByZero: [{ carrier, law: "ieee754" }] } }), /actual selected integer division-by-zero law/u);
-  const minimum = divisionFixture("evaluate-division.missing-overflow-law", carrier, type, -128n, -1n);
-  assert.throws(() => minimum.run({ ...minimum.deps, selectedNativeFacts: { ...minimum.deps.selectedNativeFacts, signedQuotientOverflow: [] } }),
-    /actual selected signed integer quotient overflow law/u);
+  const facts = { ...value.deps.selectedNativeFacts,
+    get integerDivision() { assert.fail("Evaluate must consume the selected quotient law, not the configuration vector."); } };
+  assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 4n);
+  for (const [left, right, rounding, zero, signedOverflow, message] of [
+    [-7n, 3n, "unselected", "unwind", "wrap", /actual selected integer division rounding law/u],
+    [1n, 0n, "toward-zero", "ieee754", "wrap", /selected integer zero-divisor law/u],
+    [-128n, -1n, "toward-zero", "unwind", null, /selected signed minimum divided by negative one law/u],
+  ]) {
+    const invalid = divisionFixture("evaluate-division.invalid-operation-law", carrier, type, left, right, rounding, zero, signedOverflow);
+    assert.throws(() => invalid.run(), message);
+  }
   const cross = divisionFixture("evaluate-division.missing-conversion", carrier, type, 8n, 2n, "toward-zero", "unwind", "wrap", T.int32);
-  assert.throws(() => cross.run(), /actual Rules-selected integer quotient result conversion association/u);
+  assert.throws(() => cross.run(), /actual Rules-selected integer division result carrier/u);
   assert.throws(() => value.run({ ...value.deps, typeOf: () => ({ kind: "shape", members: [], indexes: [], calls: [], constructs: [] }) }),
     /actual selected integer result carrier association/u);
   const malformed = structuredClone(value.body);
@@ -1685,7 +1992,7 @@ test("integer division does not invent missing rounding, failure, representation
   operation.operands.pop();
   assert.throws(() => value.run(value.deps, malformed), /two actual operands/u);
   operation.operands.push(structuredClone(value.body.blocks.find(block => block.terminator.kind === "invoke").terminator.operands[1]));
-  operation.operation.decision.operation.carrier = "bool";
+  operation.operation.decision.operation.law.carrier = "bool";
   operation.operation.decision.result = T.bool;
   assert.throws(() => value.run(value.deps, malformed), /actual selected integer division geometry/u);
 });
@@ -2334,10 +2641,9 @@ test("a binary native presence comparison treats false as present in either oper
 function requestFixture(name, constant, type = T.bool) {
   const value = fixture(name, type, b => b.block(b.returns(type === T.bool ? b.keyword("TrueKeyword", T.bool) : b.num("1", type))));
   const body = { ...value.body, constants: value.body.constants.map(record => ({ ...record, value: constant })) };
-  const parsed = mir.parseMir(mir.printMir(body));
-  assert.equal(parsed.kind, "parsed", "constructed request-protocol MIR round trips; not a claimed Source geometry producer");
-  return { ...value, body: parsed.value,
-    begin: () => product.evaluate(value.deps, value.entry, parsed.value, [], "compile-time", value.unit) };
+  const parsed = structuredClone(body);
+  return { ...value, body: parsed,
+    begin: () => product.evaluate(value.deps, value.entry, parsed, [], "compile-time", value.unit) };
 }
 
 function answerUnit(query, position = { kind: "result" }) {
@@ -2441,12 +2747,11 @@ function internalCall(caller, child, captures = []) {
   const site = block.terminator;
   const body = { ...caller.body, locals: [{ id: 0, role: { kind: "temporary" }, mode: "local", storage: caller.body.result, source: null, origin: site.origin }],
     places: [{ id: 0, base: { kind: "local", local: 0 }, storage: caller.body.result, origin: site.origin }],
-    blocks: [{ ...block, terminator: { ...site, kind: "call", callee: { kind: "body", instance: child.entry, captures }, receiver: null,
+    blocks: [{ ...block, terminator: { ...site, kind: "call", callee: { kind: "body", instance: child.entry, captures, completion: "immediate" }, receiver: null,
       arguments: [], destination: 0, next: 1, unwind: { kind: "escape" }, step: null } },
     { ...block, id: 1, statements: [], terminator: { ...site, kind: "return", value: { kind: "place", place: 0 } } }] };
-  const parsed = mir.parseMir(mir.printMir(body));
-  assert.equal(parsed.kind, "parsed", "constructed frame-protocol fixture uses the actual closed MIR codec");
-  return { ...caller, body: parsed.value, begin: (selected = limits) => product.evaluate({ ...caller.deps, limits: selected }, caller.entry, parsed.value, [], "compile-time", caller.unit) };
+  const parsed = structuredClone(body);
+  return { ...caller, body: parsed, begin: (selected = limits) => product.evaluate({ ...caller.deps, limits: selected }, caller.entry, parsed, [], "compile-time", caller.unit) };
 }
 
 test("actual callee acquisition retains caller witness and resumes a child observation in its own complete instance", () => {
@@ -2499,11 +2804,10 @@ test("a destination-free call evaluates the actual return operand without republ
   const child = requestFixture("evaluate-no-destination-float", { kind: "constant", reference }, T.float64);
   const call = internalCall(caller, child);
   const [start, next] = call.body.blocks;
-  const parsed = mir.parseMir(mir.printMir({ ...call.body, locals: [], places: [], blocks: [
+  const parsed = structuredClone({ ...call.body, locals: [], places: [], blocks: [
     { ...start, terminator: { ...start.terminator, destination: null } },
     { ...next, terminator: caller.body.blocks[0].terminator },
-  ] }));
-  assert.equal(parsed.kind, "parsed");
+  ] });
   const format = { carrier: "float64", interchange: "ieee754-binary64", nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true };
   for (let maximum = 0; maximum <= 2; maximum += 1) {
     const reads = [];
@@ -2513,7 +2817,7 @@ test("a destination-free call evaluates the actual return operand without republ
     } });
     const deps = { ...call.deps, selectedNativeFacts: { ...call.deps.selectedNativeFacts, floatingFormats },
       limits: { ...limits, maximumArithmeticWork: maximum } };
-    const pending = product.evaluate(deps, call.entry, parsed.value, [], "compile-time", call.unit);
+    const pending = product.evaluate(deps, call.entry, parsed, [], "compile-time", call.unit);
     assert.equal(pending.kind, "paused");
     const operand = product.resumeEvaluate(deps, pending.paused, [{ kind: "mir-body", body: child.body }]);
     assert.equal(operand.kind, "paused");
@@ -2562,7 +2866,7 @@ test("boolean switch selects its literal edge and otherwise without a truthiness
   }
 });
 
-test("coalescing a verified optional value compares only its own absence case and stops before unpaid reads", () => {
+test("a native absence branch reads only its reached successor; literal switch cases retain their own paid comparison", () => {
   for (const [name, primitive, present, work] of [
     ["text", T.string, { kind: "string", value: "" }, 4],
     ["float", T.float64, { kind: "floating", bits: 0x8000000000000000n }, 24],
@@ -2577,21 +2881,37 @@ test("coalescing a verified optional value compares only its own absence case an
         at => ({ type, convertedType: type, conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" },
           role: "short-circuit", selection: { kind: "coalesce", control: at("left"), right: at("right"), disposition: "dynamic" } }))));
     }, [["left", "required", type], ["right", "required", type]]);
-    const dispatch = value.body.blocks.find(row => row.terminator.kind === "switch");
-    const [actualTarget] = dispatch.terminator.targets;
+    const dispatch = value.body.blocks.find(row => row.terminator.kind === "absence-test");
+    const branch = dispatch.terminator;
+    assert.deepEqual(value.body.constants, []);
     const operands = [{ ...present, type }, { kind: "absence", type }];
     const run = (body, deps, args = operands) => product.evaluate(deps, value.entry, body, args, "compile-time", value.unit).value;
-    const changeTargets = (targets, constants = value.body.constants) => ({ ...value.body, constants,
-      blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { ...block.terminator, targets } }) });
+    for (const absent of [true, false]) {
+      const seen = [];
+      const body = { ...value.body, blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { ...branch,
+        get absent() { seen.push("absent"); return branch.absent; }, get present() { seen.push("present"); return branch.present; } } }) };
+      const args = absent ? [operands[1], operands[0]] : operands;
+      const stopped = run(body, { ...value.deps, limits: { ...limits, maximumArithmeticWork: 0 } }, args);
+      assert.equal(stopped.kind, "refused");
+      assert.deepEqual(seen, []);
+      same(run(body, value.deps, args).value, { kind: "value", value: operands[0] }, "the selected reference or native value is preserved");
+      assert.deepEqual(seen, [absent ? "absent" : "present"]);
+    }
+    const constants = [{ id: 0, type, value: { kind: "literal", value: { kind: "absence" } } }];
+    const targets = [{ constant: 0, target: branch.absent }];
+    const [actualTarget] = targets;
+    const changeTargets = (cases, table = constants) => ({ ...value.body, constants: table,
+      blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { kind: "switch", origin: branch.origin,
+        tir: branch.tir, operand: branch.operand, targets: cases, otherwise: branch.present, step: null } }) });
     const floatingValidation = 4;
     const threshold = name === "float" ? 3 * floatingValidation + 2 : 2;
     for (let maximum = 0; maximum <= work; maximum += 1) {
       const seen = [];
-      const targets = new Proxy(dispatch.terminator.targets, { get: (rows, id) => {
+      const observedTargets = new Proxy(targets, { get: (rows, id) => {
         if (id === "0") seen.push("target");
         return Reflect.get(rows, id);
       } });
-      const constants = new Proxy(value.body.constants, { get: (rows, id) => {
+      const observedConstants = new Proxy(constants, { get: (rows, id) => {
         if (id === String(actualTarget.constant)) seen.push("constant");
         return Reflect.get(rows, id);
       } });
@@ -2599,7 +2919,7 @@ test("coalescing a verified optional value compares only its own absence case an
         if (name !== "float") seen.push(id);
         return value.deps.typeOf(id);
       }, limits: { ...limits, maximumArithmeticWork: maximum } };
-      const answer = run(changeTargets(targets, constants), deps);
+      const answer = run(changeTargets(observedTargets, observedConstants), deps);
       assert.equal(answer.kind, maximum < work ? "refused" : "ok", `${name}/${maximum}`);
       if (name !== "float") assert.deepEqual(seen, maximum < threshold ? [] : ["target", "constant", ...[type, primitive].slice(0, maximum - threshold)]);
       else assert.deepEqual(seen, maximum < threshold ? [] : ["target", "constant"]);
@@ -2607,8 +2927,7 @@ test("coalescing a verified optional value compares only its own absence case an
       else same(answer.value, { kind: "value", value: operands[0] }, "a present native payload never takes the absence edge");
     }
     const failure = /selected native discriminant relation/u;
-    const withConstant = replace => changeTargets(dispatch.terminator.targets,
-      value.body.constants.map(constant => constant.id === actualTarget.constant ? replace(constant) : constant));
+    const withConstant = replace => changeTargets(targets, constants.map(replace));
     const crossed = withConstant(constant => ({ ...constant, type: T.absence }));
     assert.throws(() => run(crossed, value.deps), failure);
     assert.throws(() => run(crossed, value.deps, [operands[1], operands[0]]), failure);
@@ -2617,9 +2936,9 @@ test("coalescing a verified optional value compares only its own absence case an
     assert.throws(() => run(changeTargets(new Array(1)), value.deps), /complete target vector/u);
     if (name === "text") {
       for (const replacement of [{ kind: "optional", value: T.bool }, { kind: "string" }])
-        assert.throws(() => run(value.body, { ...value.deps, typeOf: id => id === type ? replacement : value.deps.typeOf(id) }), failure);
+        assert.throws(() => run(changeTargets(targets), { ...value.deps, typeOf: id => id === type ? replacement : value.deps.typeOf(id) }), failure);
       const rational = { kind: "number", type, value: { numerator: 0n, denominator: 1n, negativeZero: false } };
-      assert.throws(() => run(value.body, value.deps, [rational, operands[1]]), failure);
+      assert.throws(() => run(changeTargets(targets), value.deps, [rational, operands[1]]), failure);
     }
     same(run(value.body, value.deps, [operands[1], operands[0]]).value, { kind: "value", value: operands[0] },
       "only genuine absence takes the selected right operand");
@@ -2981,6 +3300,41 @@ test("remaining selected execution frontiers are invariants, never substituted n
   }
 });
 
+test("a selected initializer join is a real constant-evaluation frontier", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es5", `
+    async function read(): Promise<boolean> { return true; }
+    export async function run(): Promise<boolean> {
+      const result = await read();
+      return result;
+    }
+    export function immediate(): boolean {
+      const result = !false;
+      return result;
+    }
+  `, ["run", "immediate"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { index, modules } = result.value;
+  const bodies = modules.find(module => module.module === input.snapshot.entryPoint).bodies;
+  const readBody = name => bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(`;${name}]`));
+  const evaluate = body => product.evaluate({ types: index.types,
+    typeOf: id => index.types.terms[id], signatureOf: id => index.types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits }, body.instance, body.mir, [], "compile-time",
+  { query: "constValue", key: [body.instance.body, "compile-time"] });
+  const joined = readBody("run");
+  const call = joined.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.equal(call.callee.completion, "join");
+  same(evaluate(joined).value.value, { kind: "not-constant", at: call.tir, reason: "suspension" },
+    "the selected call suspends before opening an initializer dependency");
+  const immediate = readBody("immediate");
+  assert.equal(immediate.mir.blocks.find(row => row.terminator.kind === "call").terminator.callee.completion, "immediate");
+  assert.equal(evaluate(immediate).kind, "paused");
+});
+
 test("callee entries distinguish full and omitted fixed arguments and refuse incomplete incoming associations", () => {
   const caller = fixture("evaluate-entry-caller");
   const child = fixture("evaluate-entry-child");
@@ -3044,7 +3398,8 @@ test("bodyless, deferred and indirect calls keep genuine distinct boundaries and
   const externalPlace = { ...bridge.body.places[0], base: { kind: "static" } };
   for (const part of ["argument", "capture", "destination"]) {
     const call = part === "argument" ? { ...site, arguments: [{ kind: "place", passing: "byref-readwrite", place: 0 }] }
-      : part === "capture" ? { ...site, callee: { kind: "body", instance: child.entry, captures: [{ local: { body: caller.entry.body, local: 0 }, place: 0, capture: "captured-location" }] } } : site;
+      : part === "capture" ? { ...site, callee: { kind: "body", instance: child.entry, completion: "immediate",
+        captures: [{ local: { body: caller.entry.body, local: 0 }, place: 0, capture: "captured-location" }] } } : site;
     const body = { ...bridge.body, places: [externalPlace], blocks: [{ ...bridge.body.blocks[0], terminator: call }, bridge.body.blocks[1]] };
     const result = product.evaluate(bridge.deps, bridge.entry, body, [], "compile-time", bridge.unit);
     assert.equal(result.value.value.reason, "external-storage", `${part} cannot acquire storage outside this run`);

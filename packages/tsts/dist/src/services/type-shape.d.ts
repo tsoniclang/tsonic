@@ -1,7 +1,7 @@
 import type { GoPtr } from "../go/compat.js";
 import type { TypeIndexedAccessComponents, TypeIndexedAccessSelection } from "./type-indexed-access.js";
 import type { TypeKeyOfComponents, TypeSubstitutionComponents, TypeTemplateLiteralComponents } from "./type-dependent-operands.js";
-import { type CompletedTupleFormal } from "./signature-formal-evidence.js";
+import { type CompletedRestTupleUnion, type CompletedTupleFormal } from "./signature-formal-evidence.js";
 import { type RetainedTypeAliasApplication, type TypeAliasApplicationInfo } from "./type-applications.js";
 import type { Node, SourceFile } from "../internal/ast/ast.js";
 import type { Symbol } from "../internal/ast/symbol.js";
@@ -11,7 +11,7 @@ import type { CheckerDiagnosticMembership, ResolvedSourceTypeInfo } from "../int
 import type { Context } from "../go/context.js";
 import type { Checker } from "../internal/checker/checker/state.js";
 import type { Signature, Type } from "../internal/checker/types.js";
-export type { CompletedTupleFormal } from "./signature-formal-evidence.js";
+export type { CompletedRestTupleUnion, CompletedTupleFormal } from "./signature-formal-evidence.js";
 export interface TypeIndexInfo {
     readonly keyType: GoPtr<Type>;
     readonly valueType: GoPtr<Type>;
@@ -46,6 +46,7 @@ export interface TypeConditionalComponents {
     readonly falseBranch: TypeConditionalBranch | undefined;
 }
 export interface TypeMappedPropertyInfo {
+    readonly valueSource?: Node;
     readonly keyType: GoPtr<Type>;
     readonly syntheticOrigin: GoPtr<Symbol>;
     readonly declaration: GoPtr<Node>;
@@ -169,6 +170,7 @@ export interface TypeShapeQueries {
     readonly getInstantiatedBaseTypes: (type: GoPtr<Type>) => readonly Type[] | undefined;
     readonly getKeyOfComponents: (type: GoPtr<Type>) => TypeKeyOfComponents | undefined;
     readonly getSubstitutionComponents: (type: GoPtr<Type>) => TypeSubstitutionComponents | undefined;
+    readonly isNoInferApplication: (annotation: Node, selected: Type) => boolean;
     readonly getTemplateLiteralComponents: (type: GoPtr<Type>) => TypeTemplateLiteralComponents | undefined;
     readonly getTupleInfo: (type: GoPtr<Type>) => TypeTupleInfo | undefined;
     readonly getObjectPropertyInfo: (type: GoPtr<Type>, name: string) => TypePropertyInfo | null | undefined;
@@ -182,6 +184,7 @@ export interface TypeShapeQueries {
     readonly getSignatureParameterInfos: (signature: GoPtr<Signature>) => readonly TypeSignatureParameterInfo[];
     readonly acquireSignatureParameters: <Stop extends object>(signature: GoPtr<Signature>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<readonly TypeSignatureParameterInfo[], Stop>;
     readonly acquireCompletedTupleFormal: <Stop extends object>(signature: Signature, ordinal: number, selected: Type, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<CompletedTupleFormal, Stop>;
+    readonly acquireCompletedRestTupleUnion: <Stop extends object>(signature: Signature, ordinal: number, selected: Type, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<CompletedRestTupleUnion, Stop>;
     readonly getSignatureThisParameterInfo: (signature: GoPtr<Signature>) => TypeSignatureThisParameterInfo | undefined;
     readonly getReturnTypeOfSignature: (signature: GoPtr<Signature>) => GoPtr<ResolvedSourceTypeInfo>;
     readonly getIndexInfos: (type: GoPtr<Type>) => readonly TypeIndexInfo[];
@@ -195,4 +198,5 @@ export interface TypeShapeQueries {
     readonly getNonNullableType: (type: GoPtr<Type>) => GoPtr<Type>;
 }
 export declare function createTypeShapeQueries(program: GoPtr<Program>, defaultOptions: CreateTypeShapeQueriesOptions): TypeShapeQueries;
+export declare function completedTypeArgument(checker: Checker, type: Type, parameter: Type): GoPtr<Type>;
 //# sourceMappingURL=type-shape.d.ts.map

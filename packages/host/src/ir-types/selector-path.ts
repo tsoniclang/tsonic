@@ -21,6 +21,7 @@ function memberKeyData(key: MemberKey): readonly KeyData[] {
     case "text": return [key.kind, key.value];
     case "number": return [key.kind, key.value.numerator, key.value.denominator, key.value.negativeZero];
     case "symbol": return [key.kind, key.declaration];
+    case "private": return [key.kind, key.owner, key.name];
   }
 }
 
@@ -30,7 +31,7 @@ function originKey(origin: MemberOrigin): readonly KeyData[] {
     case "class-prototype": return [origin.kind, origin.owner];
     case "intrinsic": return [origin.kind, origin.symbol];
     case "source-member": return [origin.kind, origin.occurrence.body, origin.occurrence.node];
-    case "mapped": return [origin.kind, sourceKey(origin.owner), memberKeyData(origin.key)];
+    case "spread": case "mapped": return [origin.kind, sourceKey(origin.owner), memberKeyData(origin.key)];
   }
 }
 

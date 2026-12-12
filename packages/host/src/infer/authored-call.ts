@@ -5,7 +5,7 @@ import { isCallableFamilyPair } from "../ir-hir/index.js";
 import type { AuthoredExecutableOffers, CallOfferPressure, ContributionOutcome } from "../ir-infer/contract.js";
 import type { BindingVector, Signature } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, refuseTypeConstruction } from "../ir-types/index.js";
-import type { GroupSolution, InferDeps, InferPaused, InferStep, SelectAuthoredOffer, SolveRequest } from "./contract.js";
+import type { GroupSolution, InferDeps, InferPaused, InferStep, SelectAuthoredOffer, SettleArguments, SolveRequest } from "./contract.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 import { issueOfferSolve } from "./solve-pause.js";
 import type { OfferRequest } from "./solve-pause.js";
@@ -16,19 +16,23 @@ const EMPTY: BindingVector = { classBindings: [], methodBindings: [], capturedBi
 
 export function selectAuthoredCall<State>(deps: InferDeps<State>, authored: AuthoredExecutableOffers, pressure: CallOfferPressure,
   occurrence: NodeRef, origin: Origin, unit: UnitRequest, takeEarned: () => readonly Diagnostic[],
+  settle: SettleArguments<AfterOffer<State>>,
   finish: (result: Result<ContributionOutcome>) => AfterOffer<State>): AfterOffer<State> {
   return selectAuthoredOffer<ContributionOutcome, AfterOffer<State>>(deps, authored, pressure, occurrence, origin, unit,
     (request, resume) => {
       const paused = issueOfferSolve(deps, occurrence, request, { resume });
       return { kind: "paused", requests: paused.requests, paused, earned: takeEarned() };
-    }, ({ decision, selectedCandidate }) => {
-      if (decision?.kind !== "call" || decision.application.candidate !== selectedCandidate)
+    }, settle, ({ decision, selectedCandidate }) => {
+      const selection = decision?.kind === "call" ? decision.application
+        : decision?.kind === "deferred" && decision.deferred.invocation.rule === "overload-result"
+          ? decision.deferred.invocation.input.selection : null;
+      if (selection === null || selection.candidate !== selectedCandidate)
         return callerDefect(PORT, "an ordered selection must settle the reached header and its actual implementation");
-      return decision.application;
+      return selection;
     }, finish);
 }
 
-export const selectAuthoredOffer: SelectAuthoredOffer = (deps, authored, pressure, occurrence, origin, unit, read, applicationOf, finish) => {
+export const selectAuthoredOffer: SelectAuthoredOffer = (deps, authored, pressure, occurrence, origin, unit, read, settle, applicationOf, finish) => {
   const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
   const stopped = admit(0);
   if (stopped !== null) return finish(refuseTypeConstruction(deps.typeWork, stopped, origin, unit));
@@ -87,8 +91,7 @@ export const selectAuthoredOffer: SelectAuthoredOffer = (deps, authored, pressur
     const headerMember = deps.callableFamilyOf(declaration);
     if (headerMember?.kind !== "header" || headerMember.ordinal !== position || headerMember.family !== family)
       return callerDefect(PORT, "native priority must retain the actual authored declaration at the reached position");
-    return open(declaration, "advertised", signature, (advertised, header) => {
-      const fit = pressure.applicable(header);
+    return open(declaration, "advertised", signature, (advertised, header) => settle(pressure.applicable(header), fit => {
       if (fit.kind === "refused") return finish(fit);
       if (!fit.value) return reach(position + 1);
       return open(family.implementation, "api-body", null, (api, implementation) => {
@@ -98,16 +101,17 @@ export const selectAuthoredOffer: SelectAuthoredOffer = (deps, authored, pressur
           return callerDefect(PORT, "the applicable advertised endpoint and executable endpoint must belong to the same checked family");
         const selectedOffer = { ordinal: position, declaration, advertised, advertisedSignature: header.id,
           api, apiSignature: implementation.id, bindings: EMPTY };
-        const result = pressure.select(selectedOffer);
-        if (result.kind === "ok") {
-          const application = applicationOf(result.value);
-          if (application.candidate !== position || application.advertised !== advertised || application.api !== api
-            || application.completion.signature !== implementation.id)
-            return callerDefect(PORT, "an ordered selection must settle the reached header and its actual implementation");
-        }
-        return finish(result);
+        return settle(pressure.select(selectedOffer), result => {
+          if (result.kind === "ok") {
+            const application = applicationOf(result.value);
+            if (application.candidate !== position || application.advertised !== advertised || application.api !== api
+              || application.completion.signature !== implementation.id)
+              return callerDefect(PORT, "an ordered selection must settle the reached header and its actual implementation");
+          }
+          return finish(result);
+        });
       });
-    });
+    }));
   };
   return reach(0);
 };

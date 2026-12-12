@@ -25,11 +25,11 @@ Tsonic installation.
 
 | Item | Contract |
 | --- | --- |
-| SDK | An installed .NET 10-or-later SDK supporting the selected framework |
-| Default target framework | `net10.0` |
+| SDK | An installed .NET 11-or-later SDK supporting the selected framework |
+| Default target framework | `net11.0` |
 | Generated SDK | `Microsoft.NET.Sdk` |
-| Stable language dialect | C# 14 |
-| Optional preview dialect | C# 15 preview |
+| Stable language dialect | C# 15 |
+| Optional preview dialect | SDK preview features, only by explicit request |
 
 The selected SDK must support `targetFramework`; its matching .NET runtime and
 required reference packs must also be installed. Tsonic follows native SDK
@@ -46,10 +46,10 @@ dotnet --list-sdks
 dotnet --list-runtimes
 ```
 
-The default is `net10.0`. To target .NET 11, set
-`target.options.targetFramework` to `net11.0` in `tsonic.json` and select a suitable
-SDK. Later frameworks use the same setting; an unavailable framework is an error,
-not a reason to substitute .NET 10. C# language dialect remains a separate option.
+The minimum and default is `net11.0`. To target a later framework, set
+`target.options.targetFramework` in `tsonic.json` and select a suitable SDK.
+An unavailable framework is an error, not a reason to substitute another one.
+Stable C# 15 supports native union declarations without any preview flags.
 
 The C# npm runtimes ship source projects. MSBuild builds them for the selected
 framework and caches outputs outside `node_modules`. Installing another framework
@@ -57,7 +57,7 @@ does not require a differently precompiled Tsonic runtime package.
 
 Release verification can exercise several installed SDKs against the same npm
 installation. For example, maintainers can set `TSONIC_CSHARP_FRAMEWORK_MATRIX`
-to a JSON array of `{ "framework": "net11.0", "sdk": "11.0.100-rc.1.26425.128" }`
+to a JSON array of `{ "framework": "net11.0", "sdk": "11.0.100" }`
 records when running `node scripts/release/verify-packed-install.mjs`. Use exact
 SDK versions present on that machine. Each selection runs the native, JS and
 Node source-runtime closure, repeats the build, and checks that installed

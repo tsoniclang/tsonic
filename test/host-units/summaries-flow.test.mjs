@@ -18,12 +18,12 @@ const readyStatement = node => ({ kind: "ready-statement", node });
 const root = statements => node("SourceFile", 0, { statements: { nodes: statements }, endOfFileToken: node("EndOfFile", 1, { tsonic: null }),
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
-const dependencyDeps = current => ({ account: current, signatureOf: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
-  initializerAt: unexpected, operationEntriesAt: unexpected });
+const dependencyDeps = current => ({ account: current, signatureOf: unexpected, allocatedClass: unexpected, testedClass: unexpected, literalMethodAt: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
+  virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, iteratorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };
 
-test("constructed dependency unit discovers actual offered activation rows and skips its nested execution", () => {
+test("dependency discovery distinguishes actual callable use from closure formation and declaration", () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const selected = { kind: "body", execution: { instance: { ...execution.instance,
     body: encodeBodyId({ owner: definition, role: "function", ordinal: 0 }) }, provided: 2 } };
@@ -32,20 +32,25 @@ test("constructed dependency unit discovers actual offered activation rows and s
   const closure = node("FunctionExpression", 2, { modifiers: null, asteriskToken: null, name: null, typeParameters: null,
     parameters: { nodes: [] }, type: null, fullSignature: null,
     body: nested,
-    tsonic: { callable: { definition, template: { body: selected.execution.instance.body } } } });
+    tsonic: { callable: { definition, template: { body: selected.execution.instance.body } },
+      closure: { kind: "decided", decision: { carrier: 0, captures: [], execution: { kind: "pure" } } } } });
   const statement = node("ExpressionStatement", 4, { expression: closure, tsonic: null });
+  const formed = dependenciesOf(dependencyDeps(account()), { execution, tir: tir(root([readyStatement(statement)])) });
+  assert.deepEqual(formed, { kind: "complete", value: { operations: [key], dependencies: [] } });
+  const name = node("Identifier", 5, { tsonic: { role: "value", resolution: { kind: "definition", definition } } });
+  const named = { ...statement, expression: name };
   const current = account();
   let reads = 0;
   const result = dependenciesOf({ ...dependencyDeps(current), callableEntriesAt: (at, requested) => {
     reads += 1;
-    assert.deepEqual(at, { body: execution.instance.body, node: 2 });
+    assert.deepEqual(at, { body: execution.instance.body, node: 5 });
     assert.equal(requested, definition);
     return [selected];
-  } }, { execution, tir: tir(root([readyStatement(statement)])) });
+  } }, { execution, tir: tir(root([readyStatement(named)])) });
   assert.equal(result.kind, "complete");
   assert.equal(reads, 1);
   assert.deepEqual(result.value.operations, [key, selected]);
-  assert.deepEqual(result.value.dependencies, [{ dependent: execution, at: { body: execution.instance.body, node: 2 }, reason: "activation", target: selected }]);
+  assert.deepEqual(result.value.dependencies, [{ dependent: execution, at: { body: execution.instance.body, node: 5 }, reason: "activation", target: selected }]);
   const declaration = { ...closure, kind: "FunctionDeclaration",
     tsonic: { definition, parameters: [], signatures: [], template: { body: selected.execution.instance.body } } };
   assert.deepEqual(dependenciesOf(dependencyDeps(account()), { execution, tir: tir(root([{ kind: "ready-callable", node: declaration }])) }),
@@ -76,12 +81,11 @@ test("constructed dependency ready readers preserve their original refusal befor
   const resolved = { decision: { api: { declaration: definition }, advertised: { declaration: definition } }, activation: execution.instance };
   const application = arguments_ => ({ callee: resolved, arguments: arguments_ });
   const selected = decision => ({ kind: "decided", decision });
-  const callable = node("FunctionExpression", 2, { body: node("Block", 3, {}), tsonic: { callable: { definition } } });
   const name = node("Identifier", 2, { tsonic: { role: "value", resolution: { kind: "definition", definition } } });
   const call = arguments_ => node("CallExpression", 2, { tsonic: { application: selected(application(arguments_)) } });
   const operation = node("PrefixUnaryExpression", 2, { tsonic: { role: "value", operation: selected({ decision: { operation: { kind: "core" } } }) } });
   const cases = [
-    ["callableEntriesAt", callable], ["callableEntriesAt", name], ["calleeAt", call([])],
+    ["callableEntriesAt", name], ["calleeAt", call([])],
     ["initializerAt", node("VariableDeclaration", 2, { initializer: null, tsonic: { initializer: execution.instance.body } })],
     ["initializerAt", call([{ kind: "omitted", value: { kind: "initializer", instance: execution.instance } }])],
     ["operationEntriesAt", operation],
@@ -110,22 +114,22 @@ test("constructed convergence unit borrows terminal original error result and ru
   const unit = { query: "constructed-body", key: [execution.instance.body, execution.provided] };
   const error = { kind: "error", causes: [{ kind: "unit", unit: { request: { query: "actual-upstream", key: "one" }, position: { kind: "result" } } }] };
   const result = { kind: "ok", value: error, positions: [{ position: { kind: "result" }, error }], diagnostics: [], emissions: [] };
-  const liveness = { execution };
+  const suspensionEdges = [];
   let storageCalls = 0, rounds = 0;
   const mir = { body: execution.instance.body, bindings };
   const typed = tir(root([]));
-  const received = convergeComponent({ resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+  const received = convergeComponent({ account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
     analyzeStorageUse: (deps, input) => {
       storageCalls += 1;
       assert.equal(deps.account, current);
       assert.equal(input.execution, execution);
       assert.equal(input.body, mir);
-      return { kind: "ok", value: liveness, diagnostics: [] };
+      return { kind: "ok", value: { suspensionEdges }, diagnostics: [] };
     }, analyzeBodyRound: (deps, input) => {
       rounds += 1;
       assert.equal(deps.account, current);
       assert.equal(deps.unit, unit);
-      assert.equal(input.liveness, liveness);
+      assert.equal(input.suspensionEdges, suspensionEdges);
       return { kind: "complete", value: result };
     } }, { inventory, component: 0, members: [{ execution, mir, tir: typed, unit }], outside: [], maximumIterations: 1, iterationRefusal: refusal });
   assert.equal(received.kind, "complete");
@@ -137,7 +141,7 @@ test("constructed convergence unit borrows terminal original error result and ru
 
 test("private convergence cannot stabilize a propagated ground whose actual detector disappeared", () => {
   const selected = executionKey(execution);
-  const unit = { query: "bodyFactsOf", key: selected };
+  const unit = { query: "bodySummaryOf", key: selected };
   const source = node => ({ request: unit, position: { kind: "execution-source-node", execution: selected,
     node: { body: execution.instance.body, node } } });
   const tentative = source(2);
@@ -151,10 +155,10 @@ test("private convergence cannot stabilize a propagated ground whose actual dete
     let liveness = 0;
     const offered = [];
     const observed = [];
-    const result = convergeComponent({ resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+    const result = convergeComponent({ account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
       analyzeStorageUse: () => {
         liveness += 1;
-        return { kind: "ok", value: { execution }, diagnostics: [] };
+        return { kind: "ok", value: { suspensionEdges: [] }, diagnostics: [] };
       }, analyzeBodyRound: deps => {
         const seen = deps.summaryOf(key, summaryKey(key));
         observed.push(seen);
@@ -198,7 +202,7 @@ test("private convergence cannot stabilize a propagated ground whose actual dete
 test("constructed convergence unit refuses zero iterations and original enclosing stop without a round", () => {
   const current = account();
   const inventory = componentsOf({ account: current, maximumComponentSize: 1, componentRefusal: refusal }, { operations: [key], dependencies: [] }).value;
-  const deps = { resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+  const deps = { account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
     analyzeStorageUse: unexpected, analyzeBodyRound: unexpected };
   const input = { inventory, component: 0, members: [{ execution, mir: { body: execution.instance.body, bindings }, tir: tir(root([])),
     unit: { query: "constructed-body", key: "one" } }], outside: [], maximumIterations: 0, iterationRefusal: refusal };

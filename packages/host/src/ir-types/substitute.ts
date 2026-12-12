@@ -483,7 +483,7 @@ function transform<Stop extends TypeTableAdmissionStop>(
     environment.visits += count;
     return commitment.work(count);
   };
-  const staged = stageGraph<ExpansionStop | Stop>(storage, typeRows, signatureRows, {
+  const staged = stageGraph<ExpansionStop | Stop>(storage, typeRows, signatureRows, null, {
     phase: "expansion",
     step: admit,
     growth: commitment.work,

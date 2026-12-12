@@ -6,14 +6,15 @@ import type { MirBody, MirOperand, MirSite, MirTerminator, MirUnwind } from "../
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { BodyInstance, ConstValue, ExactRational } from "../ir-types/contract.js";
-import { isNativeIntegerPrimitive, nativeCarrierOf, sameInstance } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeCarrierOf, nativeFloatingGeometryOf, sameInstance, visitNativeSum } from "../ir-types/index.js";
 import type { Evaluate, EvaluateDeps, EvaluationStep, ResumeEvaluate } from "./contract.js";
 import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task, UnwindSignal } from "./pause.js";
-import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
+import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedFloatingWidth, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
 import { current, enterUnwind, finish, notConstant, takeCarriedFailure, transferCleanup } from "./execution.js";
 import { EvaluationSuspension } from "./pause.js";
-import { nativeNumericOperation } from "./integer.js";
-import { packFloat64Literal, selectedConversion } from "./conversions.js";
+import { integerDivision, nativeNumericOperation } from "./integer.js";
+import { binaryFloating } from "./comparison.js";
+import { floatingSignBit, nativeFloatingParts, packFloat64Literal, selectedConversion } from "./conversions.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 
@@ -94,6 +95,19 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
       evaluationFault(machine, site.origin, "Constant evaluation reached a read of unwritten storage.");
       return;
     }
+    const selected = frame.body.places[operand.place];
+    if (selected?.base.kind === "checked" && selected.base.projection.kind === "refined" && value.type !== selected.storage) {
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const parent = frame.body.places[selected.base.place];
+      if (parent === undefined || parent.storage !== value.type || value.kind === "absence")
+        return fail("A native present view requires the actual present value of its checked parent.", site.origin);
+      const domain = selectedOptionalDomain(machine, value.type, site.origin);
+      if (domain.kind === "resource-stop") return;
+      if (domain.kind !== "optional-value" || domain.present !== selected.storage)
+        return fail("A native present view requires its actual selected optional carrier.", site.origin);
+      put(machine, { ...value, type: selected.storage }, site);
+      return;
+    }
     put(machine, value, site);
     return;
   }
@@ -106,6 +120,44 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
       else if (selected.value.kind === "bigint") put(machine, { kind: "bigint", value: selected.value.value, type: constant.type }, site);
       else put(machine, { ...selected.value, type: constant.type }, site);
       return;
+    case "number-constant": {
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const type = machine.deps.typeOf(constant.type);
+      if (type.kind !== "primitive" || type.primitive !== "float64")
+        return fail("A standard numeric constant requires its selected binary64 type.", site.origin);
+      const format = selectedFloatingFormat(machine, type.primitive, site.origin);
+      if (format === null) return;
+      const name = selected.constant;
+      if (format.interchange !== "ieee754-binary64" || name === "NaN") return notConstant(machine, site, "external-operation");
+      const bits = name === "POSITIVE_INFINITY" ? 0x7ff0000000000000n : name === "NEGATIVE_INFINITY" ? 0xfff0000000000000n
+        : name === "MAX_VALUE" ? 0x7fefffffffffffffn : 1n;
+      put(machine, { kind: "floating", type: constant.type, bits }, site);
+      return;
+    }
+    case "native-default": {
+      const type = constant.type;
+      const carrier = nativeCarrierOf(machine.deps.types, type, id =>
+        arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(id) : null);
+      if (carrier.kind === "resource-stop") return;
+      if (carrier.kind === "primitive") {
+        if (carrier.primitive === "bool") put(machine, { kind: "boolean", value: false, type }, site);
+        else if (carrier.primitive === "char") put(machine, { kind: "string", value: "\0", type }, site);
+        else if (isNativeIntegerPrimitive(carrier.primitive))
+          putNumber(machine, { numerator: 0n, denominator: 1n, negativeZero: false }, type, site, "authored");
+        else if (isNativeBinaryFloatPrimitive(carrier.primitive)) {
+          if (selectedFloatingFormat(machine, carrier.primitive, site.origin) !== null)
+            put(machine, { kind: "floating", bits: 0n, type }, site);
+        } else notConstant(machine, site, "external-operation");
+        return;
+      }
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const storage = machine.deps.typeOf(carrier.type);
+      if (storage.kind === "optional" || storage.kind === "string" || storage.kind === "callable"
+        || storage.kind === "intrinsic" && storage.intrinsic === "absence") put(machine, { kind: "absence", type }, site);
+      else if (storage.kind === "intrinsic" && storage.intrinsic === "bigint") put(machine, { kind: "bigint", value: 0n, type }, site);
+      else notConstant(machine, site, "external-operation");
+      return;
+    }
     case "constant":
       machine.pending = { request: { kind: "const-value", reference: selected.reference }, type: constant.type, site, call: null };
       return;
@@ -158,12 +210,17 @@ function unwindValue(machine: Machine, failure: MirUnwind, signal: UnwindSignal)
   if (local !== null) store(machine, local, signal.value);
 }
 
-function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "switch" }>): void {
+function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "switch" | "absence-test" }>): void {
   const frame = current(machine);
   const operand = frame.values[0];
   if (operand === undefined) return fail("A verified branch must have its actual discriminant.", terminator.origin);
-  frame.block = terminator.otherwise;
   frame.statement = 0;
+  if (terminator.kind === "absence-test") {
+    if (!arithmetic(machine, 1, terminator.origin)) return;
+    frame.block = operand.kind === "absence" ? terminator.absent : terminator.present;
+    return;
+  }
+  frame.block = terminator.otherwise;
   for (let position = 0; position < terminator.targets.length; position += 1) {
     if (!arithmetic(machine, 2, terminator.origin)) return;
     const target = terminator.targets[position];
@@ -178,7 +235,7 @@ function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { rea
       const domain = selectedOptionalDomain(machine, operand.type, terminator.origin);
       if (domain.kind === "resource-stop") return;
       const integral = operand.kind === "bigint" || operand.kind === "number" && operand.value.denominator === 1n && !operand.value.negativeZero;
-      if (domain.kind !== "optional-value" || (integral ? !isNativeIntegerPrimitive(domain.payload)
+      if (domain.kind !== "optional-value" || domain.payload === "pointer" || domain.payload === "callable" || (integral ? !isNativeIntegerPrimitive(domain.payload)
         : domain.payload !== (operand.kind === "floating" ? "float64" : operand.kind)))
         return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
       continue;
@@ -193,8 +250,11 @@ function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { rea
 function call(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "call" }>): void {
   const frame = current(machine);
   const callee = terminator.callee;
+  if (callee.kind === "structural-property") { notConstant(machine, terminator, "external-operation"); return; }
   if (callee.kind === "indirect") return fail("Evaluate needs the actual selected callable value and its environment.", terminator.origin);
   if (callee.kind === "virtual") return fail("Evaluate needs the actual virtual slot implementation of its receiver.", terminator.origin);
+  if (callee.kind === "iterator") return fail("Evaluate needs the iterator method reached from its actual receiver.", terminator.origin);
+  if (callee.kind === "accessor") return fail("Evaluate needs the actual selected accessor implementation and receiver.", terminator.origin);
   const instance = callee.kind === "body" ? callee.instance
     : callee.kind === "construction" ? callee.execution.instance : callee.resolution.activation;
   if (instance === null) { notConstant(machine, terminator, "external-operation"); return; }
@@ -289,7 +349,7 @@ function execute(machine: Machine): void {
     if (task.kind === "read") read(machine, task.operand, task.site);
     else if (task.kind === "jump") { current(machine).block = task.block; current(machine).statement = 0; }
     else if (task.kind === "apply") apply(machine, task.operation, task.site, task.unwind);
-    else if (task.kind === "switch") selectBranch(machine, task.terminator);
+    else if (task.kind === "branch") selectBranch(machine, task.terminator);
     else if (task.kind === "call") call(machine, task.terminator);
     else if (task.kind === "throw") {
       const value = requirePresent(current(machine).values.at(-1), { owner: "evaluate", query: null, origin: task.site.origin,
@@ -329,15 +389,17 @@ function execute(machine: Machine): void {
           break;
         default: return fail("Evaluate has not implemented this selected rvalue.", statement.origin);
       }
-    } else return fail("Evaluate has not implemented staged native array storage.", statement.origin);
+    } else return fail(statement.kind === "initialize-property" ? "Evaluate has not implemented native reference initialization."
+      : "Evaluate has not implemented staged native array storage.", statement.origin);
     return;
   }
   const terminator = block.terminator;
   if (!step(machine, terminator.origin)) return;
   switch (terminator.kind) {
     case "goto": frame.block = terminator.target; frame.statement = 0; return;
+    case "interpolate": return fail("Native runtime formatting is not a constant evaluation operation.", terminator.origin);
     case "array-start": return fail("Evaluate has not implemented staged native array storage.", terminator.origin);
-    case "class-allocate": return fail("Evaluate has not implemented native class allocation.", terminator.origin);
+    case "allocate-reference": return fail("Evaluate has not implemented native reference allocation.", terminator.origin);
     case "return":
       if (terminator.value === null) returnValue(machine, null, terminator);
       else frame.work.push({ kind: "return", site: terminator }, { kind: "read", operand: terminator.value, site: terminator });
@@ -349,6 +411,10 @@ function execute(machine: Machine): void {
     case "unwind-propagate": unwindValue(machine, terminator.unwind, takeCarriedFailure(frame, terminator)); return;
     case "await": case "yield": case "delegate": notConstant(machine, terminator, "suspension"); return;
     case "call":
+      if (terminator.callee.kind === "body" && terminator.callee.completion === "join") {
+        notConstant(machine, terminator, "suspension");
+        return;
+      }
       frame.work.push({ kind: "call", terminator });
       for (let position = terminator.arguments.length - 1; position >= 0; position -= 1) {
         const argument = terminator.arguments[position];
@@ -358,7 +424,7 @@ function execute(machine: Machine): void {
       if (terminator.receiver !== null) frame.work.push({ kind: "read", operand: terminator.receiver, site: terminator });
       if (terminator.callee.kind === "indirect") frame.work.push({ kind: "read", operand: terminator.callee.operand, site: terminator });
       return;
-    case "switch": frame.work.push({ kind: "switch", terminator }, { kind: "read", operand: terminator.operand, site: terminator }); return;
+    case "switch": case "absence-test": frame.work.push({ kind: "branch", terminator }, { kind: "read", operand: terminator.operand, site: terminator }); return;
     case "invoke":
       frame.work.push({ kind: "jump", block: terminator.next });
       if (terminator.destination !== null) {
@@ -381,11 +447,8 @@ function execute(machine: Machine): void {
 
 function stringOperation(
   machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "string-operator" }>,
-  result: ConstValue["type"], site: MirSite,
+  result: ConstValue["type"], site: MirSite, values: readonly ConstValue[],
 ): void {
-  if (operation.operator !== "+" && operation.operator !== "==" && operation.operator !== "!=" && operation.operator !== "===" && operation.operator !== "!==")
-    return fail("Evaluate needs the actual selected native string operation law.", site.origin);
-  const values = current(machine).values;
   const left = values[0];
   const right = values[1];
   if (values.length !== 2 || left?.kind !== "string" || right?.kind !== "string")
@@ -400,11 +463,65 @@ function stringOperation(
     put(machine, { kind: "string", type: result, value: left.value + right.value }, site);
     return;
   }
-  const equal = left.value === right.value;
-  put(machine, { kind: "boolean", type: result,
-    value: operation.operator === "==" || operation.operator === "===" ? equal : !equal }, site);
+  let comparison: boolean;
+  switch (operation.operator) {
+    case "==": case "===": comparison = left.value === right.value; break;
+    case "!=": case "!==": comparison = left.value !== right.value; break;
+    case "<": comparison = left.value < right.value; break;
+    case "<=": comparison = left.value <= right.value; break;
+    case ">": comparison = left.value > right.value; break;
+    case ">=": comparison = left.value >= right.value; break;
+  }
+  put(machine, { kind: "boolean", type: result, value: comparison }, site);
 }
 
+function optionalScalarEquality(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "optional-scalar-equality" }>,
+  result: ConstValue["type"], site: MirSite, values: readonly ConstValue[]): void {
+  const left = values[0];
+  const right = values[1];
+  if (values.length !== 2 || left === undefined || right === undefined)
+    return fail("Optional scalar equality requires both actual operands.", site.origin);
+  if (machine.deps.limits.maximumIntermediateBits < 1) { limit(machine, "maximumIntermediateBits", site.origin); return; }
+  const carrier = operation.carrier === "bool" ? "boolean" : operation.carrier;
+  let optional = false;
+  const present = (input: ConstValue): ConstValue | null => {
+    const domain = selectedOptionalDomain(machine, input.type, site.origin);
+    if (domain.kind === "resource-stop") return null;
+    if (domain.kind === "not-optional-value") {
+      if (input.kind === "absence") return fail("An absent scalar operand must retain its selected optional type.", site.origin);
+      return input;
+    }
+    if (domain.payload !== carrier) return fail("Optional scalar equality requires its actual selected present carrier.", site.origin);
+    optional = true;
+    return input.kind === "absence" ? input : { ...input, type: domain.present };
+  };
+  const first = present(left);
+  if (first === null) return;
+  const second = present(right);
+  if (second === null) return;
+  if (!optional) return fail("Optional scalar equality requires an actual optional operand.", site.origin);
+  scalarEquality(machine, operation.carrier, operation.negated, first, second, result, site);
+}
+
+function scalarEquality(machine: Machine, carrier: Extract<OperationIdentity, { readonly kind: "optional-scalar-equality" }>["carrier"] | "bigint",
+  negated: boolean, first: ConstValue, second: ConstValue, result: TyId, site: MirSite): void {
+  if (first.kind === "absence" || second.kind === "absence") {
+    if (arithmetic(machine, 1, site.origin))
+      put(machine, { kind: "boolean", type: result, value: (first.kind === second.kind) !== negated }, site);
+  } else if (carrier === "string") {
+    stringOperation(machine, { kind: "string-operator", operator: negated ? "!==" : "===" }, result, site, [first, second]);
+  } else if (carrier === "bool") {
+    if (first.kind !== "boolean" || second.kind !== "boolean") return fail("A lifted Boolean comparison requires both actual Boolean payloads.", site.origin);
+    if (arithmetic(machine, 2, site.origin))
+      put(machine, { kind: "boolean", type: result, value: (first.value === second.value) !== negated }, site);
+  } else {
+    const operator = negated ? "!==" : "===";
+    const value = nativeNumericOperation(machine, carrier === "bigint"
+      ? { kind: "bigint-operator", operator } : { kind: "native-operator", carrier, operator },
+      result, site, null, [first, second]);
+    if (value !== null) put(machine, value, site);
+  }
+}
 
 function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): boolean {
   const selected = nativeCarrierOf(machine.deps.types, type, current => {
@@ -417,9 +534,121 @@ function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): bool
   return true;
 }
 
+function sumEquality(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-sum-equality" }>,
+  result: TyId, site: MirSite, values: readonly ConstValue[]): void {
+  if (!arithmetic(machine, 2, site.origin)) return;
+  const [left, right] = values;
+  if (values.length !== 2 || left === undefined || right === undefined)
+    return fail("A selected choice comparison requires both operands.", site.origin);
+  if (machine.deps.limits.maximumIntermediateBits < 1) { limit(machine, "maximumIntermediateBits", site.origin); return; }
+  if (left.kind === "absence" || right.kind === "absence") {
+    put(machine, { kind: "boolean", type: result, value: (left.kind === right.kind) !== operation.negated }, site);
+    return;
+  }
+  const admit = (work: number) => arithmetic(machine, work, site.origin);
+  const represented = (value: ConstValue): TyId | "unavailable" | "resource-stop" => {
+    if (!admit(1)) return "resource-stop";
+    let term = machine.deps.typeOf(value.type);
+    if (term.kind === "optional") {
+      if (!admit(1)) return "resource-stop";
+      term = machine.deps.typeOf(term.value);
+    }
+    if (term.kind !== "union") return operation.alternative ?? "unavailable";
+    let member: TyId | null = null;
+    const choice = visitNativeSum(term, machine.deps.typeOf, admit, (candidate, arm, category) => {
+      const matches = category === "numeric" && arm.kind === "primitive"
+        ? isNativeBinaryFloatPrimitive(arm.primitive) ? value.kind === "floating" : value.kind === "bigint" || value.kind === "number"
+        : category === value.kind;
+      if (!matches) return "continue";
+      if (member !== null) return "unavailable";
+      member = candidate;
+      return "continue";
+    });
+    return choice === "resource-stop" || choice === "unavailable" ? choice : member ?? "unavailable";
+  };
+  const first = represented(left);
+  if (first === "resource-stop") return;
+  if (first === "unavailable") return notConstant(machine, site, "external-operation");
+  const second = represented(right);
+  if (second === "resource-stop") return;
+  if (second === "unavailable") return notConstant(machine, site, "external-operation");
+  if (first !== second) {
+    put(machine, { kind: "boolean", type: result, value: operation.negated }, site);
+    return;
+  }
+  if (!admit(3)) return;
+  const term = machine.deps.typeOf(first);
+  const carrier = term.kind === "string" ? "string" : term.kind === "intrinsic" && term.intrinsic === "bigint" ? "bigint"
+    : term.kind === "literal" && term.value.kind === "boolean" ? "bool" : term.kind === "primitive" ? term.primitive : null;
+  if (carrier === null || carrier !== "string" && carrier !== "bool" && carrier !== "bigint"
+    && !isNativeIntegerPrimitive(carrier) && !isNativeBinaryFloatPrimitive(carrier))
+    return notConstant(machine, site, "external-operation");
+  scalarEquality(machine, carrier, operation.negated, { ...left, type: first }, { ...right, type: second }, result, site);
+}
+
+function searchPosition(machine: Machine, value: ConstValue | undefined, length: number, site: MirSite): number | null {
+  if (!arithmetic(machine, 1, site.origin)) return null;
+  if (value === undefined || value.kind === "absence") return 0;
+  const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  const storage = read(value.type);
+  if (storage === null) return null;
+  const selected = nativeCarrierOf(machine.deps.types, storage.kind === "optional" ? storage.value : value.type, read);
+  if (selected.kind === "resource-stop") return null;
+  if (selected.kind !== "primitive") return fail("A search position requires its actual native numeric carrier.", site.origin);
+  if (isNativeIntegerPrimitive(selected.primitive)) {
+    if (!arithmetic(machine, 128, site.origin)) return null;
+    const integer = value.kind === "bigint" ? value.value : value.kind === "number" && value.value.denominator === 1n ? value.value.numerator : null;
+    if (integer === null) return fail("A verified integer search position requires its actual integer payload.", site.origin);
+    return integer <= 0n ? 0 : integer >= BigInt(length) ? length : Number(integer);
+  }
+  if (!isNativeBinaryFloatPrimitive(selected.primitive)) return fail("A search position requires its native binary floating carrier.", site.origin);
+  const floating = value.kind === "floating" ? value : value.kind === "number" && selected.primitive === "float64"
+    ? materializeFloat64(machine, value.value, selected.type, site, machine.pendingNumericLiterals?.get(value)?.source ?? "observation")
+    : fail("A floating search position requires its actual numeric payload.", site.origin);
+  if (floating === null) return null;
+  if (floating.kind !== "floating") return fail("A selected floating search position requires its encoded bits.", site.origin);
+  const width = selectedFloatingWidth(machine, selected.primitive, floating.bits, site.origin);
+  if (width === null || !arithmetic(machine, width * 4, site.origin)) return null;
+  const { fraction, bias } = nativeFloatingGeometryOf(width);
+  const selectedValue = nativeFloatingParts(floating.bits, floatingSignBit(width), 1n << BigInt(fraction), fraction);
+  const { negative, exponent, fraction: tail, magnitude } = selectedValue;
+  if (negative) return 0;
+  if (exponent === 2 * bias + 1) return tail === 0n ? length : 0;
+  const shift = exponent - bias;
+  if (shift < 0) return 0;
+  if (shift >= 31) return length;
+  return Math.min(length, Math.trunc(Number(magnitude) * 2 ** (shift - fraction)));
+}
+
+function stringSearch(machine: Machine, result: TyId, site: MirSite, unwind: MirUnwind | null): void {
+  if (!arithmetic(machine, 3, site.origin)) return;
+  const values = current(machine).values;
+  const [receiver, needle, position] = values;
+  const extent = machine.deps.selectedNativeFacts.stringExtent;
+  if (unwind === null || values.length < 2 || values.length > 3 || needle?.kind !== "string" || extent === null
+    || machine.deps.selectedNativeFacts.stringSearch !== "ordinal-utf16")
+    return fail("Evaluate needs the selected ordinal search and its actual string operands.", site.origin);
+  if (receiver?.kind === "absence") {
+    unwindValue(machine, unwind, { kind: "native", site, description: "An absent native string receiver was used." });
+    return;
+  }
+  if (receiver?.kind !== "string" || receiver.value.length > extent.maximumCodeUnits)
+    return fail("A selected search requires its actual native UTF-16 receiver.", site.origin);
+  const length = receiver.value.length;
+  const start = searchPosition(machine, position, length, site);
+  if (start === null) return;
+  const size = needle.value.length;
+  const attempts = Math.max(0, length - start - size + 1);
+  const remaining = machine.deps.limits.maximumArithmeticWork - machine.arithmetic;
+  if (size !== 0 && attempts > Math.floor(remaining / size)) { limit(machine, "maximumArithmeticWork", site.origin); return; }
+  if (!arithmetic(machine, attempts * size, site.origin)) return;
+  const found = receiver.value.indexOf(needle.value, start);
+  putNumber(machine, { numerator: BigInt(found), denominator: 1n, negativeZero: false }, result, site, "observation");
+}
+
 function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply" }>["operation"], site: MirSite, unwind: MirUnwind | null): void {
   const operation = selected.decision.operation;
-  if (operation.kind === "library" || operation.kind === "core") {
+  if (operation.kind === "library" || operation.kind === "core" || operation.kind === "utf16-string-iteration") {
     notConstant(machine, site, "external-operation");
     return;
   }
@@ -427,19 +656,79 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     put(machine, { kind: "absence", type: selected.decision.result }, site);
     return;
   }
-  if (operation.kind === "conversion") {
-    const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values);
+  if (operation.kind === "runtime-category") {
+    if (!arithmetic(machine, 1, site.origin)) return;
+    const values = current(machine).values;
+    const value = values[0];
+    if (unwind !== null || values.length !== 1 || value === undefined || value.type !== selected.decision.operands[0]
+      || operation.present !== "union" || value.kind === "unique-symbol" || value.kind === "error")
+      return fail("A constant category requires the actual selected union payload.", site.origin);
+    let category: string = value.kind === "absence" ? "object" : value.kind;
+    if (value.kind === "number" || value.kind === "floating") {
+      let base: "number" | "bigint" | null = null;
+      for (let index = 0; index < operation.numericBases.length; index += 1) {
+        if (!arithmetic(machine, 1, site.origin)) return;
+        const row = operation.numericBases[index];
+        if (row === undefined || isNativeBinaryFloatPrimitive(row.primitive) !== (value.kind === "floating")) continue;
+        if (base !== null && base !== row.base) return notConstant(machine, site, "external-operation");
+        base = row.base;
+      }
+      if (base === null) return notConstant(machine, site, "external-operation");
+      category = base;
+    }
+    put(machine, { kind: "string", type: selected.decision.result, value: category }, site);
+    return;
+  }
+  if (operation.kind === "conversion" || operation.kind === "native-sum-projection") {
+    const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values, unwind);
+    if (value !== null) put(machine, value, site);
+    return;
+  }
+  if (operation.kind === "floating-arithmetic") {
+    const values = current(machine).values;
+    const left = values[0], right = values[1];
+    if (values.length !== 2 || left === undefined || right === undefined || unwind !== null)
+      return fail("A selected floating arithmetic operation requires exactly two operands and its pure continuation.", site.origin);
+    const value = binaryFloating(machine, operation, selected.decision.result, site, left, right);
+    if (value !== null) put(machine, value, site);
+    return;
+  }
+  if (operation.kind === "integer-division") {
+    if (!arithmetic(machine, 1, site.origin)) return;
+    const value = integerDivision(machine, operation.law, selected.decision.result, site, unwind, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;
   }
   const nativeBoolean = operation.kind === "native-operator" && operation.carrier === "bool" && operation.operator === "!";
-  if (operation.kind === "native-operator" && !nativeBoolean) {
+  if (operation.kind === "mixed-integer-comparison" || operation.kind === "bigint-operator"
+    || operation.kind === "integer-shift" || operation.kind === "native-operator" && !nativeBoolean) {
     const value = nativeNumericOperation(machine, operation, selected.decision.result, site, unwind, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;
   }
   if (operation.kind === "string-operator") {
-    stringOperation(machine, operation, selected.decision.result, site);
+    stringOperation(machine, operation, selected.decision.result, site, current(machine).values);
+    return;
+  }
+  if (operation.kind === "string-search") { stringSearch(machine, selected.decision.result, site, unwind); return; }
+  if (operation.kind === "native-sum-equality") {
+    sumEquality(machine, operation, selected.decision.result, site, current(machine).values);
+    return;
+  }
+  if (operation.kind === "optional-scalar-equality") {
+    optionalScalarEquality(machine, operation, selected.decision.result, site, current(machine).values);
+    return;
+  }
+  if (operation.kind === "string-extent") {
+    if (!arithmetic(machine, 2, site.origin)) return;
+    const extent = machine.deps.selectedNativeFacts.stringExtent;
+    const values = current(machine).values;
+    const receiver = values[0];
+    if (extent === null || extent.unit !== "utf16-code-unit" || values.length !== 1 || receiver?.kind !== "string")
+      return fail("Evaluate needs the actual selected UTF-16 string value and extent law.", site.origin);
+    const length = receiver.value.length;
+    if (length > extent.maximumCodeUnits) return fail("An evaluated string exceeded its selected native extent domain.", site.origin);
+    putNumber(machine, { numerator: BigInt(length), denominator: 1n, negativeZero: false }, selected.decision.result, site, "observation");
     return;
   }
   if (!nativeBoolean && operation.kind !== "boolean-operator" && operation.kind !== "absence-test") return fail("Evaluate needs the actual selected native operation law.", site.origin);

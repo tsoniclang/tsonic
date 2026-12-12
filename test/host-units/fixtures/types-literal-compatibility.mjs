@@ -99,6 +99,38 @@ export async function literalCompatibilityCases(suite, types) {
       assert.deepEqual(check([{ kind }], number(0n)), { kind: "needs-selected-evidence", type: 0, primitive: null, requirement: "checked-association" });
   });
 
+  await suite.test("portable native integer bounds admit literals but cannot supply the exact arithmetic width", () => {
+    for (const [primitive, minimum, maximum] of [["native-int", -(1n << 31n), (1n << 31n) - 1n],
+      ["native-uint", 0n, (1n << 32n) - 1n]]) {
+      const terms = [{ kind: "primitive", primitive }];
+      let admitted = 0;
+      let readAt = null;
+      const supplied = { ...facts, nativeIntegerWidths: [{ carrier: primitive, bits: {
+        get minimum() { readAt = admitted; return 32; },
+      } }] };
+      assert.deepEqual(types.nativeIntegerGeometryOf(primitive, supplied, () => true), { kind: "missing-native-width", carrier: primitive });
+      assert.equal(readAt, null);
+      const read = maximumWork => types.literalCompatibilityOf(table(terms), 0, number(maximum), supplied, {
+        numericRepresentation: "literal-operand", typeOf: id => terms[id],
+        admit: work => { if (admitted + work > maximumWork) return false; admitted += work; return true; },
+      });
+      assert.equal(read(1000).kind, "compatible");
+      const first = readAt;
+      assert.ok(first > 0);
+      admitted = 0;
+      readAt = null;
+      assert.equal(read(first - 1).kind, "resource-stop");
+      assert.equal(readAt, null);
+      for (const value of [minimum, maximum]) assert.equal(check(terms, number(value), 0, supplied).kind, "compatible");
+      for (const value of [minimum - 1n, maximum + 1n]) assert.equal(check(terms, number(value), 0, supplied).kind, "incompatible");
+      const literal = number(maximum);
+      const optional = [...terms, { kind: "literal", value: literal, base: 0 }, { kind: "optional", value: 0 }];
+      const injected = types.nativeOptionalIntegerLiteralFitOf(table(optional), 1, 2, supplied, id => optional[id], () => true);
+      assert.equal(injected.kind, "compatible");
+      assert.equal(injected.value === literal, true);
+    }
+  });
+
   await suite.test("structural readers keep malformed references, recursive dependency and original resource stop distinct", () => {
     assert.deepEqual(check([], boolean), { kind: "malformed-type", type: 0 });
     assert.deepEqual(check([undefined], boolean), { kind: "malformed-type", type: 0 });
@@ -150,12 +182,15 @@ export async function literalCompatibilityCases(suite, types) {
       [number(0n, 2n), false], [number(1n, 1n, true), false]];
     for (const [value, exact] of values) {
       assert.equal(types.exactFloat64LiteralFit(value.value, format), exact);
-      assert.equal(check(terms, value, 0, selected).kind, exact ? "compatible" : "needs-selected-evidence");
+      assert.equal(check(terms, value, 0, selected).kind, exact ? "compatible" : "incompatible");
     }
     const other = { ...format, carrier: "float32", interchange: "ieee754-binary32" };
     assert.equal(types.exactFloat64LiteralFit(number(0n).value, other), false);
     assert.equal(types.exactFloat64LiteralFit(number(0n).value, { ...format, interchange: other.interchange }), false);
     assert.equal(check(terms, number(0n), 0, facts).kind, "needs-selected-evidence");
+    assert.equal(check(terms, number(1n, 10n), 0, facts).kind, "needs-selected-evidence");
+    assert.equal(check(terms, number(0n), 0, { ...facts, floatingFormats: [{ ...format, interchange: other.interchange }] })
+      .kind, "needs-selected-evidence");
     const unread = { get floatingFormats() { assert.fail("Retaining an existing payload must not select materialization."); } };
     assert.deepEqual(types.literalCompatibilityOf(table(terms), 0, number(5n, 4n), unread, {
       numericRepresentation: "preserve-payload", typeOf: id => terms[id], admit: () => true,
@@ -163,20 +198,25 @@ export async function literalCompatibilityCases(suite, types) {
     assert.equal(types.literalCompatibilityOf(table(terms), 0, number(5n, 4n), unread, {
       typeOf: id => terms[id], admit: () => true,
     }).kind, "needs-selected-evidence", "the old unqualified reader cannot authorize binary64 fit");
-    const selectedFormats = [other, format];
-    for (let allowance = 0; allowance <= 8; allowance += 1) {
+    for (const [value, settled] of [[number(0n), "compatible"], [number(1n, 10n), "incompatible"]]) for (let allowance = 0; allowance <= 8; allowance += 1) {
       let remaining = allowance;
       const reads = [];
+      const fields = [];
+      const selectedFormats = [other, { ...format,
+        get carrier() { fields.push("carrier"); return format.carrier; },
+        get interchange() { fields.push("interchange"); return format.interchange; },
+      }];
       const admit = (work, entries) => { remaining -= work + entries; return remaining >= 0; };
       const formats = new Proxy(selectedFormats, { get(rows, key) {
         if (key === "0" || key === "1") reads.push(Number(key));
         return Reflect.get(rows, key);
       } });
-      const result = types.literalCompatibilityOf(table(terms), 0, number(0n), { ...facts, floatingFormats: formats }, {
+      const result = types.literalCompatibilityOf(table(terms), 0, value, { ...facts, floatingFormats: formats }, {
         numericRepresentation: "literal-operand", admit, typeOf: id => admit(1, 0) ? terms[id] : null,
       });
-      assert.equal(result.kind, allowance === 8 ? "compatible" : "resource-stop");
+      assert.equal(result.kind, allowance === 8 ? settled : "resource-stop");
       assert.deepEqual(reads, [0, 1].slice(0, Math.max(0, allowance - 6)));
+      assert.deepEqual(fields, allowance === 8 ? ["carrier", "interchange"] : []);
     }
   });
 }

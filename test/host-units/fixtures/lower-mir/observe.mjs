@@ -4,7 +4,7 @@
 
 import { transferMirCompletion } from "../../../../packages/host/dist/ir-mir/index.js";
 
-const EFFECT_KINDS = new Set(["call", "invoke", "await", "yield", "delegate", "throw", "check", "class-allocate"]);
+const EFFECT_KINDS = new Set(["call", "invoke", "await", "yield", "delegate", "throw", "check", "allocate-reference"]);
 
 export const blockOf = (mir, id) => {
   const block = mir.blocks.find(candidate => candidate.id === id);
@@ -25,9 +25,10 @@ export function edgesOf(terminator) {
     ? [{ edge: "unwind", target: terminator.unwind.target }] : [];
   switch (terminator.kind) {
     case "goto": return [{ edge: "normal", target: terminator.target }];
+    case "absence-test": return [{ edge: "absent", target: terminator.absent }, { edge: "present", target: terminator.present }];
     case "switch": return [...terminator.targets.map(target => ({ edge: "case", constant: target.constant, target: target.target })),
       { edge: "otherwise", target: terminator.otherwise }];
-    case "call": case "invoke": case "check": case "class-allocate": return [{ edge: "normal", target: terminator.next }, ...unwind];
+    case "call": case "invoke": case "check": case "allocate-reference": return [{ edge: "normal", target: terminator.next }, ...unwind];
     case "await": return [{ edge: "resume", target: terminator.resume }, ...unwind];
     case "yield": case "delegate": return [{ edge: "resume", target: terminator.resume },
       { edge: "return", target: terminator.return.target }, ...unwind];
@@ -95,6 +96,10 @@ export function walk(mir, { entry = 0, decide = () => "normal", limit = 2000 } =
       continue;
     }
     const choice = decide(point, mir);
+    if (terminator.kind === "absence-test") {
+      current = choice === null ? terminator.absent : terminator.present;
+      continue;
+    }
     if (terminator.kind === "switch") {
       const target = terminator.targets.find(candidate => constantValue(mir, candidate.constant) === choice);
       current = target === undefined ? terminator.otherwise : target.target;
@@ -198,7 +203,7 @@ export function operandPlacesOf(item) {
     }
   } else {
     switch (record.kind) {
-      case "switch": case "await": case "throw": operands.push(record.operand); break;
+      case "absence-test": case "switch": case "await": case "throw": operands.push(record.operand); break;
       case "return": if (record.value !== null) operands.push(record.value); break;
       case "yield": if (record.operand !== null) operands.push(record.operand); break;
       case "delegate": operands.push(record.iterator); break;

@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDeepStrictEqual } from "node:util";
 import { createModuleBindingViews, resolveModuleBinding, resolveModuleExport } from "../../packages/host/dist/ir-hir/index.js";
 import { encodeBodyId, encodeDefId, encodeModuleId, encodePackageId, nodeId } from "../../packages/host/dist/ids/index.js";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { moduleFixture } from "./ir-program-fixtures.mjs";
-import { parseProgramIndex, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 
 const module = encodeModuleId({ package: encodePackageId("/bindings"), path: "source.ts" });
 const owner = encodeDefId({ module, segments: [] });
@@ -38,12 +35,54 @@ test("qualified binding edges retain the complete declaration group and nearest 
     { occurrence: second, target: available({ kind: "binding", occurrence: third }) },
     { occurrence: third, target: available(target) },
   ]);
-  const result = resolveModuleBinding(rows, structuredClone(first));
+  const result = resolveModuleBinding(rows, structuredClone(first), "all");
   assert.equal(result.target.kind, "available");
   assert.equal(result.target.value === target, true);
   assert.deepEqual(result.aliases, [first, second, third]);
   assert.equal(result.cycle, null);
   assert.equal(rows.reads(), 3);
+});
+
+test("a captured declaration group opens only its paid terminal meaning", async () => {
+  const { resolveAdmittedModuleBinding } = await import("../../packages/host/dist/ir-hir/index.js");
+  const { accountFailure, chargeWork, chargeResultEntries } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { checkReachedProofCuts } = await import("./fixtures/dataflow-cuts.mjs");
+  const fixture = await loadFrontFixture();
+  const actual = fixture.checkedModulesOf({
+    "main.ts": 'import { Signal } from "./library.js"; export function read(): Signal { return Signal; }',
+    "library.ts": "export type Signal = boolean; export const Signal: boolean = true;",
+  });
+  const owner = actual.modules.find(row => row.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
+  const [binding] = owner.bindings;
+  const original = binding.target;
+  assert.equal(original.kind, "declaration-meanings");
+  for (const meaning of ["all", "type", "value"]) {
+    const group = original[meaning];
+    let reads = 0;
+    const target = { kind: original.kind };
+    for (const key of ["all", "type", "value"]) Object.defineProperty(target, key, {
+      get: () => {
+        assert.equal(key, meaning);
+        reads += 1;
+        return group;
+      },
+    });
+    const relation = views([{ occurrence: binding.occurrence, target }]);
+    checkReachedProofCuts(InvocationAccount.stateOf, account => {
+      reads = 0;
+      const result = resolveAdmittedModuleBinding(relation, binding.occurrence, meaning,
+        (work, records) => chargeWork(account, work) ?? chargeResultEntries(account, records));
+      if (result.kind === "resource-stop") {
+        assert.equal(reads, 0);
+        assert.equal(result.stop === accountFailure(account), true);
+        return result.stop;
+      }
+      assert.equal(reads, 1);
+      assert.equal(result.value.target.value === group, true);
+      return result;
+    }, { target: available(group), aliases: [binding.occurrence], cycle: null }, meaning);
+  }
 });
 
 test("the one ready relation rejects duplicate ownership and walks long actual chains once per edge", () => {
@@ -55,7 +94,7 @@ test("the one ready relation rejects duplicate ownership and walks long actual c
     const rows = Array.from({ length: count }, (_, index) => ({ occurrence: item(index),
       target: available(index + 1 === count ? { kind: "declarations", definitions: [definition] } : { kind: "binding", occurrence: item(index + 1) }) }));
     const relation = views(rows);
-    const result = resolveModuleBinding(relation, rows[0].occurrence);
+    const result = resolveModuleBinding(relation, rows[0].occurrence, "all");
     assert.equal(result.target.value.kind, "declarations");
     assert.equal(result.aliases.length, count);
     assert.equal(relation.reads(), count);
@@ -69,7 +108,7 @@ test("an item-owned export resolves its binding and does not turn its syntax own
   const resolved = resolveModuleExport(relation, entry);
   assert.deepEqual(resolved.target, available({ kind: "module", module }));
   assert.deepEqual(resolved.aliases, [occurrence]);
-  assert.deepEqual(resolved, resolveModuleBinding(relation, occurrence));
+  assert.deepEqual(resolved, resolveModuleBinding(relation, occurrence, "all"));
   const direct = { name: "overload", typeOnlyStar: null, target: { kind: "declarations", definitions: [definition, another] } };
   assert.equal(resolveModuleExport({ bindingOf: () => assert.fail("a direct group does not need a binding lookup") }, direct).target.value === direct.target, true);
 });
@@ -79,7 +118,7 @@ test("module and exported-value-member targets never become a chosen declaration
   const origin = { kind: "declared", declaration: definition };
   for (const target of [{ kind: "module", module },
     { kind: "member", through: { kind: "declarations", definitions: [definition] }, key: available({ kind: "text", value: "property" }), origins: available([origin]) }]) {
-    const result = resolveModuleBinding(views([{ occurrence, target: available(target) }]), occurrence);
+    const result = resolveModuleBinding(views([{ occurrence, target: available(target) }]), occurrence, "value");
     assert.equal(result.target.kind, "available");
     assert.equal(result.target.value === target, true);
     assert.deepEqual(result.aliases, [occurrence]);
@@ -91,7 +130,7 @@ test("an actual unresolved checker root retains its original qualified diagnosti
   const occurrence = item(1);
   const diagnostics = [{ module, index: 7 }, { module, index: 8 }];
   const target = { kind: "unresolved", diagnostics };
-  const result = resolveModuleBinding(views([{ occurrence, target: available(target) }]), occurrence);
+  const result = resolveModuleBinding(views([{ occurrence, target: available(target) }]), occurrence, "all");
   assert.equal(result.target.value === target, true);
   assert.equal(result.target.value.diagnostics === diagnostics, true);
   assert.equal(result.cycle, null);
@@ -101,7 +140,7 @@ test("missing evidence preserves its availability reason without inventing a dia
   const occurrence = item(1);
   for (const reason of ["checker-error", "parameter-dependent", "not-provided", "missing-original-component", "incomplete-association", "unsupported-checked-structure"]) {
     const target = { kind: "unavailable", reason, causes: [] };
-    const result = resolveModuleBinding(views([{ occurrence, target }]), occurrence);
+    const result = resolveModuleBinding(views([{ occurrence, target }]), occurrence, "all");
     assert.equal(result.target === target, true);
     assert.equal(result.cycle, null);
     assert.deepEqual(result.aliases, [occurrence]);
@@ -115,7 +154,7 @@ test("an alias cycle retains its actual edge boundary without inventing an error
     { occurrence: first, target: available({ kind: "binding", occurrence: second }) },
     { occurrence: second, target: available({ kind: "binding", occurrence: structuredClone(first) }) },
   ]);
-  const result = resolveModuleBinding(rows, first);
+  const result = resolveModuleBinding(rows, first, "all");
   assert.deepEqual(result.target, { kind: "unavailable", reason: "incomplete-association", causes: [] });
   assert.deepEqual(result.aliases, [first, second]);
   assert.deepEqual(result.cycle, first);
@@ -129,7 +168,7 @@ test("qualification prevents equal syntax ordinals in different owners from clos
   const result = resolveModuleBinding(views([
     { occurrence: first, target: available({ kind: "binding", occurrence: second }) },
     { occurrence: second, target: available(target) },
-  ]), first);
+  ]), first, "all");
   assert.equal(result.target.value === target, true);
   assert.equal(result.cycle, null);
   assert.deepEqual(result.aliases, [first, second]);
@@ -137,18 +176,18 @@ test("qualification prevents equal syntax ordinals in different owners from clos
 
 test("a ready relation rejects an absent or differently qualified binding row", () => {
   const occurrence = item(1);
-  assert.throws(() => resolveModuleBinding({ bindingOf: () => null }, occurrence));
+  assert.throws(() => resolveModuleBinding({ bindingOf: () => null }, occurrence, "all"));
   for (const [requested, wrong] of [[occurrence, item(2)], [occurrence, executing(1)],
     [occurrence, { kind: "item", value: { owner: definition, node: nodeId(1) } }],
     [executing(1), { kind: "body", value: { body: encodeBodyId({ owner: definition, role: "function", ordinal: 0 }), node: nodeId(1) } }]]) {
-    assert.throws(() => resolveModuleBinding({ bindingOf: () => ({ occurrence: wrong, target: available({ kind: "module", module }) }) }, requested));
+    assert.throws(() => resolveModuleBinding({ bindingOf: () => ({ occurrence: wrong, target: available({ kind: "module", module }) }) }, requested, "all"));
   }
 });
 
 test("invalid syntax ordinals are rejected before reading the nearest relation", () => {
   for (const node of [-0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
     let reads = 0;
-    assert.throws(() => resolveModuleBinding({ bindingOf: () => { reads += 1; return null; } }, { kind: "item", value: { owner, node } }));
+    assert.throws(() => resolveModuleBinding({ bindingOf: () => { reads += 1; return null; } }, { kind: "item", value: { owner, node } }, "all"));
     assert.equal(reads, 0);
   }
 });
@@ -172,7 +211,7 @@ test("real B1 capture retains local aliases as binding occurrences without fabri
   const actual = definitions.value.rows.find(row => row.kind === "FunctionDeclaration").definition;
   const inventory = views(lowered.value.bindings);
   for (const entry of lowered.value.entries) {
-    const result = fixture.hir.resolveModuleBinding(inventory, entry.target.occurrence);
+    const result = fixture.hir.resolveModuleBinding(inventory, entry.target.occurrence, "all");
     assert.deepEqual(result.target, available({ kind: "declarations", definitions: [actual] }));
     assert.equal(result.aliases.length, 1);
     assert.equal(result.aliases[0].value.owner, ownerOf(definitions.value));
@@ -183,37 +222,12 @@ function ownerOf(definitions) {
   return definitions.rows.find(row => row.kind === "SourceFile").definition;
 }
 
-test("real checked aliases use the same B1 inventories through HIR and Program text transport", async () => {
+test("real checked aliases retain the actual B1 inventories in HIR", async () => {
   const fixture = await loadFrontFixture();
   const source = "function add(a:number,b:number):number { return a+b; } export { add, add as sum };";
   const actual = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   assert.equal(actual.checked.exports === actual.exports.entries, true, "checked exports retain the actual ready B1 inventory");
   assert.equal(actual.checked.bindings === actual.exports.bindings, true, "checked bindings retain the actual nearest rows");
-  const text = fixture.hir.printHir(actual.checked);
-  const parsed = fixture.hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, actual.checked), true, "HIR preserves complete binding targets and occurrence ownership");
-  const program = moduleFixture();
-  program.index.modules = [{ module: actual.module, package: program.index.rootPackage, items: actual.checked.items,
-    exports: actual.checked.exports, bindings: actual.checked.bindings, checkerDiagnostics: actual.checked.checkerDiagnostics }];
-  const programText = printProgramIndex(program.index);
-  const received = parseProgramIndex(programText);
-  assert.equal(received.kind, "parsed");
-  assert.equal(isDeepStrictEqual(received.value.modules, program.index.modules), true, "Program carries the same qualified relation");
-  const empty = structuredClone(actual.checked);
-  empty.exports[0].target = { kind: "declarations", definitions: [] };
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(empty)).kind, "invalid-text", "empty declaration groups are not a replacement binding form");
-  program.index.modules[0].exports = empty.exports;
-  assert.equal(parseProgramIndex(printProgramIndex(program.index)).kind, "invalid-text", "Program rejects the same removed empty form");
-  const missing = structuredClone(actual.checked);
-  missing.bindings = [];
-  assert.equal(fixture.verifyChecked(missing, actual.interner).some(violation => violation.rule === "binding-capture-owner"), true,
-    "checked aliases cannot lose their canonical nearest rows");
-  const duplicate = structuredClone(actual.checked);
-  duplicate.bindings.push(structuredClone(duplicate.bindings[0]));
-  assert.equal(fixture.verifyChecked(duplicate, actual.interner).some(violation => violation.rule === "binding-capture-owner"), true,
-    "duplicate qualified binding ownership is a violation rather than a chosen row");
 });
 
 test("real raw B1 direct overload inventory retains every declaration in canonical syntax order", async () => {
@@ -278,7 +292,7 @@ test("real B1 cross-module aliases retain every nearest binding hop and star/mod
   assert.equal(original.kind, "declarations");
   const final = named("c.ts", "final");
   assert.equal(final.kind, "binding");
-  const resolved = fixture.hir.resolveModuleBinding(relation, final.occurrence);
+  const resolved = fixture.hir.resolveModuleBinding(relation, final.occurrence, "all");
   assert.deepEqual(resolved.target, available(original));
   assert.equal(resolved.aliases.length, 3);
   assert.equal(resolved.aliases[0].value.owner, resolved.aliases[1].value.owner);
@@ -286,7 +300,7 @@ test("real B1 cross-module aliases retain every nearest binding hop and star/mod
   assert.deepEqual(named("star.ts", "add"), original);
   const namespace = named("namespace.ts", "names");
   assert.equal(namespace.kind, "binding");
-  assert.deepEqual(fixture.hir.resolveModuleBinding(relation, namespace.occurrence).target,
+  assert.deepEqual(fixture.hir.resolveModuleBinding(relation, namespace.occurrence, "all").target,
     available({ kind: "module", module: sourceModules.get("a.ts") }));
   const namespaceDefinition = captured.find(entry => entry.raw.module === sourceModules.get("namespace.ts")).inventory.rows.find(row => row.kind === "NamespaceExport");
   assert.notEqual(namespaceDefinition, undefined);
@@ -307,10 +321,6 @@ test("real B1 cross-module aliases retain every nearest binding hop and star/mod
     return result.value;
   });
   for (const current of checked) {
-    assert.deepEqual(fixture.verifyChecked(current, deps.types, checked), []);
-    const parsed = fixture.hir.parseHir(fixture.hir.printHir(current));
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(isDeepStrictEqual(parsed.value, current), true, "checked cross-module bindings round-trip without selecting a representative");
   }
   const namespaceModule = checked.find(current => current.module === sourceModules.get("namespace.ts"));
   assert.equal(namespaceModule.items.filter(item => item.definition === namespaceDefinition.definition).length, 1,

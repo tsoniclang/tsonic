@@ -3,7 +3,11 @@
 // composed pipeline import it, so there is one copy of the path. The built modules are imported when loadFrontFixture is called,
 // so a case that measures coverage starts its measurement first.
 import assert from "node:assert/strict";
+import { decodeBodyId, decodeDefId } from "../../../../packages/host/dist/ids/index.js";
+import { createModuleBindingViews } from "../../../../packages/host/dist/ir-hir/index.js";
 import { nativeFactsFixture } from "../native-facts.mjs";
+
+export const topLevelCallableEndEdges = 1 + 2 + 1 + 2 + 2 + 1;
 
 export const navigationCapture = { maximumCallableExpressionDepth: 64, maximumCallableSelectionDepth: 64, maximumCallableAliasDeclarations: 64,
   maximumCallableReceiverDeclarations: 64, maximumCallableReceiverSteps: 64, maximumCallableMemberReferences: 64, maximumLexicalEnvironmentSteps: 64,
@@ -11,7 +15,6 @@ export const navigationCapture = { maximumCallableExpressionDepth: 64, maximumCa
   maximumCapturedEdgesPerModule: 100000 };
 const literalCapture = { maximumIntermediateBits: 4096, maximumResultBits: 4096, maximumArithmeticWork: 100000 };
 const byId = (left, right) => left.id < right.id ? -1 : 1;
-const arrayAuthorities = new WeakMap();
 
 export function captureSingleModule(front, deps, program, module) {
   const result = front.captureModules(deps, program, [module]);
@@ -32,17 +35,30 @@ export function identifySingleModule(front, { module, componentRoots }) {
   return { ...result, value: result.value[0] };
 }
 
-export function lowerSingleCheckedModule(front, deps, raw) {
-  const result = front.lowerModule(deps, raw);
+function lowerSingleModule(front, deps, raw) {
+  const scopes = new Map();
+  const checkedBindings = { bindingOf: occurrence => {
+    const owner = occurrence.kind === "item" ? occurrence.value.owner : decodeBodyId(occurrence.value.body).value.owner;
+    const { module } = decodeDefId(owner).value;
+    let scope = scopes.get(module);
+    if (scope === undefined) {
+      const exported = deps.exportsOf(module);
+      if (exported === null) return null;
+      scope = createModuleBindingViews([exported.bindings]);
+      scopes.set(module, scope);
+    }
+    return scope.bindingOf(occurrence);
+  } };
+  const result = front.lowerModule({ ...deps, checkedBindings,
+    checkerDiagnosticOf: ref => ref.module === raw.module ? raw.checkerDiagnostics[ref.index] ?? null : null }, raw);
   if (result.kind !== "ok") return result;
   assert.equal(result.value.module.module, raw.module);
-  let readers = arrayAuthorities.get(deps.types);
-  if (readers === undefined) {
-    readers = new Map();
-    arrayAuthorities.set(deps.types, readers);
-  }
-  readers.set(raw.module, result.value.nativeArrayAnnotationOf);
-  return { ...result, value: result.value.module };
+  return result;
+}
+
+export function lowerSingleCheckedModule(front, deps, raw) {
+  const result = lowerSingleModule(front, deps, raw);
+  return result.kind === "ok" ? { ...result, value: result.value.module } : result;
 }
 
 export function rawComponentPath(components, component) {
@@ -93,22 +109,21 @@ export async function loadFrontFixture() {
   const snapshots = await import("../../../../packages/host/dist/snapshot/index.js");
   const types = await import("../../../../packages/host/dist/ir-types/index.js");
   const hir = await import("../../../../packages/host/dist/ir-hir/index.js");
-  const { checkedSourceViews } = await import("../../../../packages/host/dist/pipeline/checked-inputs.js");
   const sdk = await import("@tsonic/tsts");
   const packageOf = root => ids.encodePackageId(root);
   const moduleOf = (owner, path) => ids.encodeModuleId({ package: owner, path });
   const bundled = () => sdk.getBundledLibraryClosure(["lib.es2024.d.ts"]).map(library => ({ name: library.name, text: library.text }));
 
   /** A verifier-valid snapshot: a project package with source modules, a package holding the bundled libraries, and packages of providers. */
-  function projectSnapshot({ sourceFiles, libraries, providerPackages = [], declarationProviders = [], compilerExtensions = [], requiredProviderModules = [],
-    otherPackages = [], extraFiles = {}, installedDeclarations = "none", semanticModules = [], externalEntries = [] }) {
+  function captureProject({ sourceFiles, libraries, providerPackages = [], declarationProviders = [], compilerExtensions = [], requiredProviderModules = [],
+    otherPackages = [], extraFiles = {}, installedDeclarations = "none", semanticModules = [], safetyProviders = [], externalEntries = [] }) {
     const project = packageOf("/project");
     const checker = packageOf("/checker");
     const packages = [
       { id: project, name: null, version: null, packageRoot: "/project", sourceRoot: "/project/src", manifestPath: null, dependencies: [], exports: [], pluginEntry: null, libraryEntry: null },
       { id: checker, name: "checker-libraries", version: "1.0.0", packageRoot: "/checker", sourceRoot: "/checker", manifestPath: "/checker/package.json", dependencies: [], exports: [], pluginEntry: null, libraryEntry: null },
-      ...providerPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
-        manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: `${entry.root}/plugin.js`, libraryEntry: null })),
+      ...providerPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: entry.version ?? "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
+        manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: entry.pluginEntry ?? `${entry.root}/plugin.js`, libraryEntry: null })),
       ...otherPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
         manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: null, libraryEntry: null })),
     ].sort(byId);
@@ -123,6 +138,17 @@ export async function loadFrontFixture() {
       files.push({ kind: "virtual", path: `/checker/${library.name}`, text: library.text, owner: checker });
     }
     const otherRoots = [];
+    const declarationModules = [];
+    for (const entry of providerPackages) {
+      const owner = packageOf(entry.root);
+      for (const { fileName, text } of entry.declarations ?? []) {
+        const id = moduleOf(owner, fileName);
+        const path = `${entry.root}/${fileName}`;
+        modules.push({ id, package: owner, path, role: "declaration" });
+        files.push({ kind: "virtual", owner, path, text });
+        declarationModules.push(id);
+      }
+    }
     for (const entry of otherPackages) {
       for (const [name, [role, text, rooted]] of Object.entries(entry.modules)) {
         modules.push({ id: moduleOf(packageOf(entry.root), name), package: packageOf(entry.root), path: `${entry.root}/${name}`, role });
@@ -138,16 +164,21 @@ export async function loadFrontFixture() {
         components: packages.map(entry => ({ representative: entry.id, packages: [entry.id], dependencies: [] })) },
       roots: [...Object.keys(sourceFiles).map(name => moduleOf(project, `src/${name}`)), ...otherRoots].sort(),
       currentDirectory: "/project", caseSensitive: true,
-      declarationModules: [], declarationPolicy: { bundledLibraries: libraries.map(library => ({ name: library.name, module: moduleOf(checker, library.name) }))
+      declarationModules: declarationModules.sort(), declarationPolicy: { bundledLibraries: libraries.map(library => ({ name: library.name, module: moduleOf(checker, library.name) }))
         .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0), installedDeclarations },
     };
     return {
-      source: preparedSource(input),
+      source: { input },
       entryPoint: moduleOf(project, `src/${Object.keys(sourceFiles)[0]}`),
       selection: { target: { id: "native", surfaces: [], options: { kind: "record", fields: [] } }, providerId: "native-provider", capabilityIds: [], surfaceIds: [] },
-      contributions: { requiredProviderModules, compilerExtensions, declarationProviders, semanticModules, safetyProviders: [], dataLayouts: [], externalEntries },
+      contributions: { requiredProviderModules, compilerExtensions, declarationProviders, semanticModules, safetyProviders, dataLayouts: [], externalEntries },
       nativeFacts: nativeFactsFixture(),
     };
+  }
+
+  function projectSnapshot(options) {
+    const project = captureProject(options);
+    return { ...project, source: preparedSource(project.source.input) };
   }
 
   function preparedSource(input) {
@@ -217,7 +248,10 @@ export async function loadFrontFixture() {
     }
     for (const entry of raw.exports) if (entry.typeOnlyStar !== null) yield entry.typeOnlyStar;
     for (const table of raw.types.members) for (const member of table.members) {
-      for (const origin of member.origins) if (origin.kind === "source-member") yield origin.occurrence;
+      for (const origin of member.origins) {
+        if (origin.kind === "source-member") yield origin.occurrence;
+        else if (origin.kind === "spread") yield origin.declaration;
+      }
     }
   }
 
@@ -235,10 +269,11 @@ export async function loadFrontFixture() {
     const lowerDeps = lowerDepsFor(definitions.value, interner, sourceText);
     const exported = front.lowerModuleExports(lowerDeps, raw.value);
     assert.equal(exported.kind, "ok", "lowerModuleExports");
-    const checked = lowerSingleCheckedModule(front, { ...lowerDeps, exportsOf: actual => actual === module ? exported.value : null }, raw.value);
+    const checked = lowerSingleModule(front, { ...lowerDeps, exportsOf: actual => actual === module ? exported.value : null }, raw.value);
     assert.equal(checked.kind, "ok", "lowerModule");
     return { module, snapshot, raw: raw.value, definitions: definitions.value, interner, typeWork: lowerDeps.typeWork,
-      exports: exported.value, checked: checked.value };
+      exports: exported.value, checked: checked.value.module, classDescriptionOf: (definition, facet) =>
+        checked.value.classDescriptions.find(row => row.definition === definition && row.facet === facet) ?? null };
   }
 
   function captureModulesOf(snapshot, modules = snapshot.source.input.packages.modules) {
@@ -297,32 +332,6 @@ export async function loadFrontFixture() {
     return { modules, interner, snapshot, captured, deps };
   }
 
-  /**
-   * The HIR verifier's violations of a checked module. The checked module holds the interner's own type and signature
-   * identities, so the table it is verified against is the interner's rows in that numbering, read back one by one; the
-   * publication gives only the row counts (its table is renumbered canonically, and Pipeline has no publication step yet).
-   */
-  function verifyChecked(checked, interner, otherModules = [], bindingScopeOf = () =>
-    ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }), source = checked) {
-    const published = types.exportTypes(interner, { maximumWork: 1000000, maximumCreatedRecords: 100000 });
-    assert.equal(published.kind, "complete");
-    const table = { terms: published.value.types.map((unusedValue, position) => types.readType(interner, position)),
-      signatures: published.value.signatures.map((unusedValue, position) => types.readSignature(interner, position)) };
-    const modules = new Map([source, ...otherModules].map(module => [module.module, module]));
-    const domain = checkedSourceViews([...modules.values()].map(module => ({ module, nodes: hir.indexSyntaxTree(module.tree) })));
-    return hir.verifyHir(checked, {
-      moduleOf: actual => modules.get(actual) ?? null,
-      types: table,
-      bodyPathOf: body => { const decoded = ids.decodeBodyId(body); return decoded.kind === "decoded" ? decoded.value : null; },
-      definitionPathOf: identity => { const decoded = ids.decodeDefId(identity); return decoded.kind === "decoded" ? decoded.value : null; },
-      bindingScopeOf, bindingScopeAt: reference => {
-        const owner = reference.kind === "item" ? reference.value.owner : domain.bodies.get(reference.value.body)?.owner;
-        return owner === undefined ? null : bindingScopeOf(owner);
-      }, nominalOf: () => null, nodeOf: domain.nodeOf,
-      nativeArrayAnnotationOf: (module, node) => arrayAuthorities.get(interner)?.get(module)?.(node) ?? null,
-      localExists: domain.localExists,
-    });
-  }
 
   async function captureSyntaxOf(sourceText, module) {
     const { captureNode } = await import("../../../../packages/host/dist/front/syntax-capture.js");
@@ -351,6 +360,6 @@ export async function loadFrontFixture() {
       numbering: { nodes, ids: numbers, parents, excluded: null } }, file, null).tree;
   }
 
-  return { front, ids, snapshots, types, hir, sdk, packageOf, moduleOf, bundled, projectSnapshot, preparedSource, openAndCapture,
-    openedModule, lowerDepsFor, checkedModuleOf, captureModulesOf, checkedModulesOf, verifyChecked, captureSyntaxOf };
+  return { front, ids, snapshots, types, hir, sdk, packageOf, moduleOf, bundled, captureProject, projectSnapshot, preparedSource, openAndCapture,
+    openedModule, lowerDepsFor, checkedModuleOf, captureModulesOf, checkedModulesOf, captureSyntaxOf };
 }

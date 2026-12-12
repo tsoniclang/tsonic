@@ -1,9 +1,9 @@
 import type { Diagnostic, InvariantFailure, UnitRef, UnitResult } from "../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { ClassifyCycle, CycleAnswerCapability, CycleMember, CycleOutcome, Database, FactKey, Query, QueryComputation, QueryContext, QueryDependency, QueryLimits, QueryRefusal, QueryRequest, QueryScheduler, RunResult, TraceEvent, TraceRecording } from "./contract.js";
+import type { ClassifyCycle, CycleAnswerCapability, CycleMember, CycleOutcome, Database, FactKey, Query, QueryComputation, QueryContext, QueryDependency, QueryLimits, QueryRefusal, QueryRequest, QueryScheduler, RunResult } from "./contract.js";
 import type { Chunks, CompletedUnit, Kept, MemoTable } from "./memo.js";
-import { completedUnit, composeResult, existingQueryMemo, leastFact, queryMemo, readDetectorDiagnostic, readUnitError, retainDiagnostics, snapshotDiagnostics, snapshotStatistics, snapshotTrace, validateUnits } from "./memo.js";
+import { completedUnit, composeResult, existingQueryMemo, leastFact, queryMemo, readDetectorDiagnostic, readUnitError, retainDiagnostics, snapshotDiagnostics, validateUnits } from "./memo.js";
 
 interface Settlement {
   readonly units: number;
@@ -48,7 +48,7 @@ function chunkRecords(chunks: readonly (readonly Diagnostic[])[]): number {
 }
 
 export function createQueryDatabase<Inputs, Witness, ErrorData>(
-  inputs: Inputs, limits: QueryLimits, classifyCycle: ClassifyCycle<Witness, ErrorData>, recording: TraceRecording,
+  inputs: Inputs, limits: QueryLimits, classifyCycle: ClassifyCycle<Witness, ErrorData>,
 ): Database<Inputs, Witness, ErrorData> {
   const maximumRecords = limits.maximumRecords;
   if (!Number.isSafeInteger(maximumRecords) || maximumRecords < 0 || Object.is(maximumRecords, -0)) {
@@ -59,9 +59,6 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
   const activeKeys = new Map<string, Set<string>>();
   const published: Diagnostic[] = [];
   const abandoned = new Map<string, Map<string, Kept>>();
-  const trace: TraceEvent[] = [];
-  const recorded = recording === "recorded";
-  const eventUnit = recorded ? 1 : 0;
   let records = 0;
   let running = false;
   let exhaustion: QueryRefusal | undefined;
@@ -117,12 +114,11 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
         kept.set(frame.fact.encodedKey, { progress: frame.steps, chunks: frame.chunks, earned: frame.earned, refusing: frame.refusing });
       }
     }
-    if (recorded) trace.push({ kind: "completion", fact: frame.fact, outcome: "abandoned" });
   }
 
   function discard(frame: Frame<Witness, ErrorData>): void {
     leave(frame);
-    records -= 1 + eventUnit + chunkRecords(frame.chunks);
+    records -= 1 + chunkRecords(frame.chunks);
   }
 
   function activeFrame(name: string, encodedKey: string): number {
@@ -156,7 +152,7 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
   }
 
   function enter<Key, Value>(query: Query<Inputs, Key, Value, Witness, ErrorData>, key: Key,
-    accept: (value: Value, diagnostics: readonly Diagnostic[]) => void, boundary: Boundary, from: FactKey | null): void {
+    accept: (value: Value, diagnostics: readonly Diagnostic[]) => void, boundary: Boundary): void {
     const data = query.keyData(key);
     const encodedKey = encodeKey(data);
     const fact: FactKey = ({ query: query.name, key: data, encodedKey });
@@ -168,43 +164,29 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
     };
     const cached = entry.answers.get(encodedKey);
     if (cached !== undefined) {
-      if (recorded) {
-        const to = cached.fact;
-        if (!admit(1, to, boundary)) return;
-        trace.push({ kind: "dependency", from, to, state: "warm" });
-      }
-      entry.counter.hits += 1;
       deliver(cached.result);
       return;
     }
     const keys = activeKeys.get(query.name);
     if (keys !== undefined && keys.has(encodedKey)) {
       const head = activeFrame(query.name, encodedKey);
-      if (recorded) {
-        const to = requirePresent(frames[head], completionFailure).fact;
-        if (!admit(1, to, boundary)) return;
-        trace.push({ kind: "dependency", from, to, state: "active" });
-      }
       closeCycle(head, boundary);
       return;
     }
-    if (!admit(1 + 3 * eventUnit, fact, boundary)) return;
-    if (recorded) trace.push({ kind: "dependency", from, to: fact, state: "cold" }, { kind: "start", fact });
+    if (!admit(1, fact, boundary)) return;
     const entered = keys ?? new Set<string>();
     activeKeys.set(query.name, entered);
     entered.add(encodedKey);
     const compute = query.compute;
     let next: () => QueryComputation<Inputs, Value, Witness, ErrorData> = () => {
-      entry.counter.computed += 1;
       return compute({ inputs, fact, get, errorOf }, key);
     };
-    const complete = (answer: CompletedUnit<Value>, outcome: "ok" | "refused" | "cycle-ok" | "cycle-refused"): void => {
+    const complete = (answer: CompletedUnit<Value>): void => {
       const result = answer.result;
       publish(result.diagnostics);
       entry.answers.set(encodedKey, answer);
       records -= chunkRecords(frame.chunks);
       forget(fact);
-      if (recorded) trace.push({ kind: "completion", fact, outcome });
     };
     const frame: Frame<Witness, ErrorData> = {
       fact,
@@ -234,7 +216,7 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
         return ({
           units: completionRecords(frame.chunks, classified),
           prepare: () => { answer = completedUnit(fact, composeResult<Value>(frame.chunks, classified)); return answer; },
-          commit: () => { complete(requirePresent(answer, completionFailure), classified.kind === "ok" ? "cycle-ok" : "cycle-refused"); },
+          commit: () => { complete(requirePresent(answer, completionFailure)); },
           deliver: () => { deliver(requirePresent(answer, completionFailure).result); },
         });
       },
@@ -259,7 +241,7 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
                 catch (error) { records -= units; throw error; }
                 frame.earned = [];
               }
-              enter(dependency, dependencyKey, value => { next = () => resume(value); }, boundary, fact);
+              enter(dependency, dependencyKey, value => { next = () => resume(value); }, boundary);
             } });
           } finally { open = false; }
           if (!requested) throw new TypeError("query: a dependency step must schedule exactly one request");
@@ -278,7 +260,7 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
           let answer: CompletedUnit<Value>;
           try { answer = completedUnit(fact, composeResult(frame.chunks, step)); validateUnits(memo, [answer]); }
           catch (error) { records -= units; throw error; }
-          complete(answer, answer.result.kind);
+          complete(answer);
           leave(frame);
           deliver(answer.result);
         }
@@ -304,7 +286,7 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
     try {
       enter(query, key, (value, diagnostics) => {
         result.value = ({ kind: "completed", value, diagnostics });
-      }, boundary, null);
+      }, boundary);
       for (let frame = frames.at(-1); frame !== undefined && boundary.stop === null; frame = frames.at(-1)) frame.advance();
       const stop = boundary.stop;
       if (stop !== null) {
@@ -327,6 +309,5 @@ export function createQueryDatabase<Inputs, Witness, ErrorData>(
   }
 
   return ({ inputs, run, readCompleted, errorOf, isRecordLimitRefusal: refusal => refusal === exhaustion,
-    diagnostics: () => snapshotDiagnostics(published, abandoned), stats: () => snapshotStatistics(memo),
-    trace: () => snapshotTrace(trace) });
+    diagnostics: () => snapshotDiagnostics(published, abandoned) });
 }

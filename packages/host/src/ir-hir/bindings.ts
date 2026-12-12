@@ -1,7 +1,7 @@
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { CreateModuleBindingViews, HirModuleBinding, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
-import type { HirBindingResolution, HirBindingViews } from "./binding-data.js";
+import type { HirBindingMeaning, HirBindingResolution, HirBindingViews } from "./binding-data.js";
 
 export const isModuleBindingKind: IsModuleBindingKind = (kind, hasName) => {
   switch (kind) {
@@ -49,7 +49,7 @@ export const createModuleBindingViews: CreateModuleBindingViews = tables => {
   } };
 };
 
-export function resolveModuleBindingOn<Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef,
+export function resolveModuleBindingOn<Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef, meaning: HirBindingMeaning,
   admit: (work: number, records: number) => Stop | null): HirBindingResolution | Stop {
   const setup = admit(1, 3);
   if (setup !== null) return setup;
@@ -84,6 +84,11 @@ export function resolveModuleBindingOn<Stop extends object>(views: HirBindingVie
     } else known.add(node);
     aliases.push(entry.occurrence);
     const target = entry.target;
+    if (target.kind === "declaration-meanings") {
+      const finish = admit(1, 2);
+      if (finish !== null) return finish;
+      return { target: { kind: "available", value: target[meaning] }, aliases, cycle: null };
+    }
     if (target.kind === "unavailable") {
       const finish = admit(1, 1);
       if (finish !== null) return finish;
@@ -99,9 +104,9 @@ export function resolveModuleBindingOn<Stop extends object>(views: HirBindingVie
 }
 
 const resolvedView = (): null => null;
-export const resolveModuleBinding: ResolveModuleBinding = (views, occurrence) => resolveModuleBindingOn<never>(views, occurrence, resolvedView);
-export const resolveAdmittedModuleBinding: ResolveAdmittedModuleBinding = (views, occurrence, admit) => {
-  const result = resolveModuleBindingOn(views, occurrence, (work, records) => {
+export const resolveModuleBinding: ResolveModuleBinding = (views, occurrence, meaning) => resolveModuleBindingOn<never>(views, occurrence, meaning, resolvedView);
+export const resolveAdmittedModuleBinding: ResolveAdmittedModuleBinding = (views, occurrence, meaning, admit) => {
+  const result = resolveModuleBindingOn(views, occurrence, meaning, (work, records) => {
     const stop = admit(work, records);
     if (stop === null) return null;
     const refusal: { readonly kind: "resource-stop"; readonly stop: typeof stop } = { kind: "resource-stop", stop };
@@ -112,5 +117,5 @@ export const resolveAdmittedModuleBinding: ResolveAdmittedModuleBinding = (views
 
 export const resolveModuleExport: ResolveModuleExport = (views, entry) => {
   if (entry.target.kind === "declarations") return { target: { kind: "available", value: entry.target }, aliases: [], cycle: null };
-  return resolveModuleBinding(views, entry.target.occurrence);
+  return resolveModuleBinding(views, entry.target.occurrence, "all");
 };

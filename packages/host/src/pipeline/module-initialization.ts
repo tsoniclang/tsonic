@@ -9,9 +9,14 @@ function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
 }
 
+interface ModuleInitializationPlan {
+  readonly roots: readonly SourceFile<CheckedPhase>[];
+  readonly includes: (module: ModuleId) => boolean;
+}
+
 export function planModuleInitialization(entryPoint: ModuleId, source: SourceBarrier,
   externalEntries: readonly { readonly module: ModuleId }[],
-  account: DataflowAccount): DataflowResult<readonly SourceFile<CheckedPhase>[]> {
+  account: DataflowAccount): DataflowResult<ModuleInitializationPlan> {
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
   if (start !== null) return start;
   const positions = new Map<ModuleId, number>();
@@ -91,10 +96,11 @@ export function planModuleInitialization(entryPoint: ModuleId, source: SourceBar
   }
   const ordered = orderGraph({ successors }, roots, account);
   if (ordered.kind !== "complete") return ordered;
-  for (let index = 0; index < ordered.value.postorder.length; index += 1) {
+  const { postorder, reachable } = ordered.value;
+  for (let index = 0; index < postorder.length; index += 1) {
     const next = chargeWork(account, 1);
     if (next !== null) return next;
-    const position = ordered.value.postorder[index];
+    const position = postorder[index];
     if (position === undefined) return fail("The actual runtime dependency traversal is dense.");
     if (deferred.has(position)) return fail("A reached deferred module link requires its actual deferred activation.");
     const ready = source.modules[position];
@@ -103,5 +109,10 @@ export function planModuleInitialization(entryPoint: ModuleId, source: SourceBar
     if (admit !== null) return admit;
     plan.push(ready.module.tree);
   }
-  return { kind: "complete", value: plan };
+  const retain = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+  if (retain !== null) return retain;
+  return { kind: "complete", value: { roots: plan, includes: module => {
+    const position = positions.get(module);
+    return position !== undefined && reachable[position] === true;
+  } } };
 }

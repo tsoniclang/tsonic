@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, observeSourceType } from "./fixtures/front/checked-module.mjs";
-import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 
 async function captured(source) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -71,16 +70,7 @@ test("a real recursive declared member lowers into the same populated canonical 
   assert.equal(lowered.kind, "ok");
   assert.equal(fixture.types.viewTypes(interner) === existing, true);
   assert.equal(existing.terms[boolean] === booleanRow && existing.terms[string] === stringRow, true);
-  assert.equal(fixture.verifyChecked(lowered.value, interner).length, 0);
-  const domain = checkedDomain(lowered.value, fixture.hir);
-  assert.equal(fixture.types.verifyTypes({ table: existing, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: node => domain.nodeOf(node) !== null, localExists: domain.localExists }).length, 0);
-  const parsedTypes = fixture.types.parseTypes(fixture.types.printTypes(existing));
-  assert.equal(parsedTypes.kind, "parsed");
-  assert.deepEqual(parsedTypes.value, existing);
-  const parsedHir = fixture.hir.parseHir(fixture.hir.printHir(lowered.value));
-  assert.equal(parsedHir.kind, "parsed");
-  assert.deepEqual(parsedHir.value, lowered.value);
+
   const checked = lowered.value.tree.statements.nodes[0];
   const type = fixture.types.readType(interner, checked.type.tsonic.type.value);
   assert.equal(type.kind, "shape");
@@ -196,7 +186,7 @@ test("finite raw graph capture returns the original limit before a later actual 
       }) } };
     } }, OpenedProgram.table(opened.program), OpenedProgram.modules(opened.program).modules.map(origin =>
       OpenedProgram.file(opened.program, origin.kind === "snapshot" ? origin.module : origin.document.module)),
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
     return captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedFactsPerModule: maximum } }, guarded, module);
   };

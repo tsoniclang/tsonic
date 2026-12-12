@@ -1,12 +1,11 @@
 import type { SourceNodeRef, NodeRef, ItemNodeRef, LocalRef, TyId, SigId, DefId } from "../ids/contract.js";
-import type { TypeTerm, Signature, SignatureInput, Member, MemberInventoryEntry, MemberKey, MemberOrigin, ConstructionDefinition, TypeComponent, ComponentSelector, SumFamily, SumArmRole, TypeParameter, SignatureParameter, TupleElement, ExactRational, LiteralTypeValue, FixedExtent, TypeProjection, IndexSignature } from "./data.js";
+import type { TypeTerm, SignatureInput, Member, MemberInventoryEntry, MemberKey, MemberOrigin, ConstructionDefinition, TypeComponent, ComponentSelector, SumFamily, SumArmRole, TypeParameter, SignatureParameter, TupleElement, ExactRational, LiteralTypeValue, FixedExtent, TypeProjection, IndexSignature } from "./data.js";
 import { isNativePrimitive } from "./native-facts.js";
 
 interface SignatureComposition { readonly kind: "union" | "intersection"; readonly signatures: readonly SigId[] }
 
 export type PublicationRecord = { readonly field?: string } & (
   | { readonly kind: "type"; readonly value: TypeTerm }
-  | { readonly kind: "signature"; readonly value: Signature }
   | { readonly kind: "signature-input"; readonly value: SignatureInput }
   | { readonly kind: "member"; readonly value: Member }
   | { readonly kind: "member-header"; readonly value: MemberInventoryEntry }
@@ -62,13 +61,13 @@ export function publicationWork(selected: PublicationRecord): number | undefined
         case "primitive": case "intrinsic": case "union": case "intersection": case "optional":
         case "enum": case "param": case "merged-parameter": case "self": case "source-environment": return 2;
         case "string": case "error": return 1;
-        case "literal": case "template-literal": case "array": case "tuple": case "fixed-array": case "callable":
+        case "literal": case "template-literal": case "array": case "tuple": case "fixed-array": case "pointer": case "callable":
         case "construction-reference": case "merged-interface": case "alias-application": case "projection": case "open": return 3;
         case "shape": case "declared": return 5;
       }
       return undefined;
-    case "member-key": return 2;
-    case "origin": return selected.value.kind === "mapped" ? 3 : 2;
+    case "member-key": return selected.value.kind === "private" ? 3 : 2;
+    case "origin": return selected.value.kind === "mapped" || selected.value.kind === "spread" ? 3 : 2;
     case "source": case "node": case "item-node": case "local": case "construction":
     case "component": case "extent": case "composition": return 2;
     case "template-span": return 2;
@@ -84,7 +83,7 @@ export function publicationWork(selected: PublicationRecord): number | undefined
         case "signature-tail": case "tuple-slice": return 4;
       }
       return undefined;
-    case "signature": case "member": return 9;
+    case "member": return 9;
     case "member-header": return 7;
     case "signature-input": return 8;
     case "family": return 4;
@@ -106,7 +105,7 @@ export function publicationScalarField(selected: PublicationRecord): string | nu
       if (value.kind === "template-literal" && (!Array.isArray(value.spans) || value.spans.length === 0)) return "spans";
       return null;
     }
-    case "signature": case "signature-input":
+    case "signature-input":
       return selected.value.kind !== "call" && selected.value.kind !== "construct" ? "kind" : null;
     case "literal": return selected.value.kind === "bigint" && typeof selected.value.value !== "bigint" ? "value" : null;
     case "extent": return typeof selected.value.length !== "bigint" ? "length" : null;
@@ -129,10 +128,10 @@ export function publicationReferences(selected: PublicationRecord): number {
   switch (selected.kind) {
     case "type":
       switch (selected.value.kind) {
-        case "literal": case "optional": case "array": case "fixed-array": case "projection": return 1;
+        case "literal": case "optional": case "array": case "fixed-array": case "pointer": case "projection": return 1;
         default: return 0;
       }
-    case "signature": case "signature-input": return 1 + Number(selected.value.receiver !== null);
+    case "signature-input": return 1 + Number(selected.value.receiver !== null);
     case "member": return Number(selected.value.read !== null) + Number(selected.value.write !== null);
     case "type-parameter": return Number(selected.value.constraint !== null) + Number(selected.value.default !== null);
     case "index-signature": return 2 + Number(selected.value.write !== null);
@@ -165,6 +164,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
         case "array": return { children: [] };
         case "tuple": return { children: [{ kind: "tuple-element-array", field: "elements", value: value.elements }] };
         case "fixed-array": return { children: [{ kind: "extent", value: value.extent }] };
+        case "pointer": return { children: [] };
         case "shape": return { children: [{ kind: "member-array", field: "members", value: value.members }, { kind: "index-signature-array", field: "indexes", value: value.indexes }, { kind: "signature-id-array", field: "calls", value: value.calls }, { kind: "signature-id-array", field: "constructs", value: value.constructs }] };
         case "source-environment": return { children: [{ kind: "member-header-array", field: "members", value: value.members }] };
         case "callable": return { children: [{ kind: "signature-id-array", field: "calls", value: value.calls }, { kind: "signature-id-array", field: "constructs", value: value.constructs }] };
@@ -183,10 +183,6 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
       }
       return undefined;
     }
-    case "signature": {
-      const value = selected.value;
-      return { children: [value.owner === null ? { kind: "scalar" } : { kind: "source", value: value.owner }, value.composition === null ? { kind: "scalar" } : { kind: "composition", value: value.composition }, { kind: "type-parameter-array", field: "typeParameters", value: value.typeParameters }, { kind: "signature-parameter-array", field: "parameters", value: value.parameters }] };
-    }
     case "signature-input": {
       const value = selected.value;
       return { children: [value.owner === null ? { kind: "scalar" } : { kind: "source", value: value.owner }, value.composition === null ? { kind: "scalar" } : { kind: "composition", value: value.composition }, { kind: "type-parameter-array", field: "typeParameters", value: value.typeParameters }, { kind: "signature-parameter-array", field: "parameters", value: value.parameters }] };
@@ -200,7 +196,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
       switch (value.kind) {
         case "text": return { children: [] };
         case "number": return { children: [{ kind: "rational", field: "value", value: value.value }] };
-        case "symbol": return { children: [] };
+        case "symbol": case "private": return { children: [] };
       }
       return undefined;
     }
@@ -211,7 +207,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
         case "class-prototype": return { children: [] };
         case "intrinsic": return { children: [] };
         case "source-member": return { children: [{ kind: "node", value: value.occurrence }] };
-        case "mapped": return { children: [{ kind: "source", value: value.owner }, { kind: "member-key", value: value.key }] };
+        case "spread": case "mapped": return { children: [{ kind: "source", value: value.owner }, { kind: "member-key", value: value.key }] };
       }
       return undefined;
     }

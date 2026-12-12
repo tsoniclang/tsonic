@@ -221,8 +221,3 @@ export interface Violation<Rule extends string, Site> {
   readonly site: Site;
   readonly detail: readonly MessageArgument[];
 }
-
-export type TextParseResult<Value> =
-  | { readonly kind: "parsed"; readonly value: Value }
-  | { readonly kind: "invalid-text"; readonly offset: number; readonly line: number;
-      readonly column: number; readonly expected: readonly string[]; readonly found: string | null };

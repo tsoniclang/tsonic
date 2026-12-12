@@ -7,7 +7,7 @@ const copySource = (value: SourceNodeRef): SourceNodeRef => value.kind === "body
 const copyKey = (value: MemberKey): MemberKey => value.kind === "number"
   ? { ...value, value: { ...value.value } } : { ...value };
 
-const copyOrigin = (value: MemberOrigin): MemberOrigin => value.kind === "mapped"
+const copyOrigin = (value: MemberOrigin): MemberOrigin => value.kind === "mapped" || value.kind === "spread"
   ? { ...value, owner: copySource(value.owner), key: copyKey(value.key) }
   : value.kind === "source-member" ? { ...value, occurrence: { ...value.occurrence } } : { ...value };
 
@@ -48,7 +48,7 @@ function copyComponent(value: TypeComponent): TypeComponent {
 
 export function copyType(value: TypeTerm): TypeTerm {
   switch (value.kind) {
-    case "primitive": case "string": case "intrinsic": case "optional": case "array":
+    case "primitive": case "string": case "intrinsic": case "optional": case "array": case "pointer":
     case "enum": case "self": case "open": case "error": return { ...value };
     case "literal": return { ...value, value: value.value.kind === "number"
       ? { ...value.value, value: { ...value.value.value } } : { ...value.value } };

@@ -602,6 +602,7 @@ export declare function Checker_checkNaNEquality(receiver: GoPtr<Checker>, error
  * }
  */
 export declare function Checker_error(receiver: GoPtr<Checker>, location: GoPtr<Node>, message: GoPtr<Message>, ...args: Array<unknown>): GoPtr<Diagnostic>;
+export declare function retainOccurrenceFailure(checker: Checker, occurrence: GoPtr<Node>, original: GoPtr<Diagnostic>): void;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.errorSkippedOnNoEmit","kind":"method","status":"implemented","sigHash":"eccf4deda6506c03ac1cd814106663bb77ea66de5f93cb7bf6f7b406f463d2be","bodyHash":"71393a7fc60e9de9b5ec25e754804e405bb4572c4cc09cebfe29abf835d75982"}
  *

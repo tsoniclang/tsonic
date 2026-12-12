@@ -1,7 +1,7 @@
 import { requirePresent } from "../diag/index.js";
 import type { BlockId, BodyId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
 import type { BindingPattern, Block, CaseBlock, NodeHeader, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import type { MirCleanupTransfer, MirClosureCapture, MirUnwind } from "../ir-mir/contract.js";
+import type { MirCallee, MirCallArgument, MirCleanupTransfer, MirClosureCapture, MirUnwind } from "../ir-mir/contract.js";
 import type { TirNode, TypedBinding, TypedPhase } from "../ir-tir/contract.js";
 import { layoutBindingOf } from "../ir-tir/index.js";
 import type { TypeTerm } from "../ir-types/contract.js";
@@ -9,7 +9,7 @@ import type { InternalBodyInput } from "./contract.js";
 import type { CleanupScope, HandlerScope, LocalScope, Lowering, ProtectedScope, Work } from "./model.js";
 import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
 import { exposeLocal, holdReceiver, popOperand, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
-import { buildDetachedBlock, constantOperand, emitStatement, enterBlock, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
+import { buildDetachedBlock, constantOperand, emitStatement, enterBlock, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 
 export function beginLocalScope(lowering: Lowering): LocalScope {
   const scope: LocalScope = { kind: "block", parent: lowering.scope, locals: [] };
@@ -40,28 +40,34 @@ function leaveLocalScopesFrom(lowering: Lowering, start: LocalScope | null, targ
   return true;
 }
 
-export function cleanupEntry(lowering: Lowering, scope: CleanupScope): BlockId | null {
-  scope.entry ??= newBlock(lowering.state, siteOf(lowering.body, scope.block));
+export function cleanupEntry(lowering: Lowering, scope: CleanupScope, node: NodeHeader, transfer: MirCleanupTransfer): BlockId | null {
+  if (scope.kind === "iterator" && transfer === "unwind") {
+    scope.unwindEntry ??= newBlock(lowering.state, siteOf(lowering.body, node));
+    return scope.unwindEntry;
+  }
+  scope.entry ??= newBlock(lowering.state, siteOf(lowering.body, scope.kind === "finally" ? scope.block : node));
   return scope.entry;
 }
 
 export function leaveProtectedScopes(lowering: Lowering, target: ProtectedScope | null, locals: LocalScope | null,
   node: NodeHeader, transfer: MirCleanupTransfer): boolean {
   let currentLocals = lowering.scope;
+  let part = lowering.state.tryPart;
   const site = siteOf(lowering.body, node);
   for (let scope = lowering.protection; scope !== target; scope = scope.outer) {
     if (scope === null) return callerDefect("a control transfer leaves an unrelated protected scope", node.origin);
+    if ("region" in scope) part = scope.region.enclosing;
     const cleanup = scope.cleanup;
     if (cleanup === null) continue;
     if (!leaveLocalScopesFrom(lowering, currentLocals, scope.locals, node)) return false;
     currentLocals = scope.locals;
-    const entry = cleanupEntry(lowering, cleanup);
+    const entry = cleanupEntry(lowering, cleanup, scope.node, scope.phase === "cleanup" ? "control" : transfer);
     if (entry === null) return false;
     const continuation = newBlock(lowering.state, site);
     if (continuation === null) return false;
     terminate(lowering.state, scope.phase === "cleanup" ? { ...site, kind: "cleanup-discard", entry, target: continuation }
       : { ...site, kind: "cleanup-enter", entry, continuation, transfer });
-    enterBlock(lowering.state, continuation);
+    enterBlock(lowering.state, continuation, part);
   }
   return leaveLocalScopesFrom(lowering, currentLocals, locals, node);
 }
@@ -71,7 +77,8 @@ function handlerEntry(lowering: Lowering, handler: HandlerScope): BlockId | null
   return handler.entry;
 }
 
-function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: ProtectedScope | null, handler: HandlerScope | null): MirUnwind | null {
+function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: ProtectedScope | null, handler: HandlerScope | null,
+  route: Extract<MirUnwind, { readonly kind: "carry" }>["route"]): MirUnwind | null {
   const target = handler === null ? null : handlerEntry(lowering, handler);
   if (handler !== null && target === null) return null;
   const site = siteOf(lowering.body, node);
@@ -82,18 +89,20 @@ function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: Prot
     terminate(lowering.state, { ...site, kind: "unwind-propagate", unwind });
     return true;
   })) return null;
-  return { kind: "carry", target: landing };
+  return { kind: "carry", target: landing, route };
 }
 
 export function unwindToHandler(lowering: Lowering, node: NodeHeader): MirUnwind | null {
   let chosen = lowering.protection;
   let crossesCleanup = false;
+  let crossesIterator = false;
   while (chosen !== null && (chosen.phase !== "try" || chosen.handler === null)) {
     crossesCleanup ||= chosen.cleanup !== null;
+    crossesIterator ||= chosen.cleanup?.kind === "iterator";
     chosen = chosen.outer;
   }
   const handler = chosen?.handler ?? null;
-  if (crossesCleanup) return unwindThroughCleanup(lowering, node, chosen, handler);
+  if (crossesCleanup) return unwindThroughCleanup(lowering, node, chosen, handler, crossesIterator ? "iterator" : "lexical");
   if (handler === null) return { kind: "escape" };
   const state = lowering.state;
   const target = handlerEntry(lowering, handler);
@@ -139,7 +148,7 @@ export function nextDeclaration(lowering: Lowering, pending: Extract<Work, { rea
   return true;
 }
 
-function localBinding(lowering: Lowering, node: NodeHeader, selected: TypedBinding, role: "binding" | "catch"): LocalRef {
+function localBinding(lowering: Lowering, node: NodeHeader, selected: TypedBinding, role: "binding" | "catch" | "iteration"): LocalRef {
   if (selected.declaration.kind !== "local") return notLoweredYet(`a variable declaration of kind ${selected.declaration.kind}`, node.origin);
   const source = selected.declaration.local;
   const actual = lowering.body.locals[source.local];
@@ -172,6 +181,17 @@ export function declareCatchLocal(lowering: Lowering, scope: LocalScope, node: V
   if (type.kind !== "intrinsic" || type.intrinsic !== "unknown")
     return callerDefect("an exception destination retains its actual selected unknown storage", node.origin);
   const local = startLexicalLocal(lowering, scope, node, localBinding(lowering, node, selected, "catch"), selected.storage, "exception");
+  return local === null ? null : placeOfLocal(lowering.state, local);
+}
+
+export function declareIterationLocal(lowering: Lowering, scope: LocalScope, node: VariableDeclaration<TypedPhase>,
+  lexical: boolean): PlaceId | null {
+  const selected = namedBindingOf(node);
+  if (node.initializer !== null || selected.initializer !== null)
+    return callerDefect("an iteration declaration cannot have an ordinary initializer", node.origin);
+  const source = localBinding(lowering, node, selected, "iteration");
+  const local = lexical ? startLexicalLocal(lowering, scope, node, source, selected.storage, "user")
+    : requirePresent(lowering.localOf.get(source.local), failure("a function-scoped iteration has no entry storage", node.origin));
   return local === null ? null : placeOfLocal(lowering.state, local);
 }
 
@@ -219,38 +239,46 @@ export function prepareCaseLocals(lowering: Lowering, block: CaseBlock<TypedPhas
 
 export function prepareFunctionLocals(lowering: Lowering): boolean {
   if (lowering.body.root.kind === "SourceFile") return true;
+  const prepareList = (list: VariableDeclarationList<TypedPhase>, role: "binding" | "iteration"): boolean => {
+    if (list.tsonic.role !== "ordinary" || list.flags.includes("Let") || list.flags.includes("Const")) return true;
+    for (const declaration of list.declarations.nodes) {
+      if (declaration.kind !== "VariableDeclaration") return callerDefect("a missing variable declaration", declaration.origin);
+      if (layoutBindingOf(declaration.initializer) !== null) continue;
+      for (const { node, binding } of storageBindings(declaration)) {
+        const source = localBinding(lowering, node, binding, "role" in declaration.tsonic ? "binding" : role);
+        if (lowering.localOf.has(source.local)) continue;
+        const local = newLocal(lowering.state, binding.storage, { kind: "user" }, "local", source, node.origin);
+        if (local === null) return false;
+        lowering.localOf.set(source.local, local);
+        if (!emitStatement(lowering.state, { ...siteOf(lowering.body, node), kind: "storage-live", local })) return false;
+      }
+    }
+    return true;
+  };
   const pending: TirNode[] = [lowering.body.root];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    if (node.kind === "VariableDeclarationList") {
-      if (node.tsonic.role !== "ordinary" || node.flags.includes("Let") || node.flags.includes("Const")) continue;
-      for (const declaration of node.declarations.nodes) {
-        if (declaration.kind !== "VariableDeclaration") return callerDefect("a missing variable declaration", declaration.origin);
-        if (layoutBindingOf(declaration.initializer) !== null) continue;
-        for (const { node, binding } of storageBindings(declaration)) {
-          const source = localBinding(lowering, node, binding, "binding");
-          if (lowering.localOf.has(source.local)) continue;
-          const local = newLocal(lowering.state, binding.storage, { kind: "user" }, "local", source, node.origin);
-          if (local === null) return false;
-          lowering.localOf.set(source.local, local);
-          if (!emitStatement(lowering.state, { ...siteOf(lowering.body, node), kind: "storage-live", local })) return false;
-        }
-      }
-      continue;
-    }
     switch (node.kind) {
       case "Block": case "CaseClause": case "DefaultClause":
         for (let index = node.statements.nodes.length - 1; index >= 0; index -= 1)
           pending.push(requirePresent(node.statements.nodes[index], failure("a statement list has a hole", node.origin)));
         break;
-      case "VariableStatement": pending.push(node.declarationList); break;
+      case "VariableStatement":
+        if (!prepareList(node.declarationList, "binding")) return false;
+        break;
       case "IfStatement":
         if (node.elseStatement !== null) pending.push(node.elseStatement);
         pending.push(node.thenStatement);
         break;
       case "LabeledStatement": case "WhileStatement": case "DoStatement": pending.push(node.statement); break;
-      case "ForStatement": case "ForInStatement": case "ForOfStatement":
+      case "ForStatement":
+        if (node.initializer?.kind === "VariableDeclarationList"
+          && !prepareList(node.initializer, "binding")) return false;
         pending.push(node.statement);
-        if (node.initializer !== null && node.initializer.kind === "VariableDeclarationList") pending.push(node.initializer);
+        break;
+      case "ForInStatement": case "ForOfStatement":
+        if (node.tsonic.role !== "indexed" && node.tsonic.role !== "property-keys") break;
+        if (node.initializer.kind === "VariableDeclarationList" && !prepareList(node.initializer, "iteration")) return false;
+        pending.push(node.statement);
         break;
       case "TryStatement":
         if (node.finallyBlock !== null) pending.push(node.finallyBlock);
@@ -267,24 +295,32 @@ export function prepareFunctionLocals(lowering: Lowering): boolean {
   return true;
 }
 
-function initializerOf(lowering: Lowering, node: NodeHeader, body: BodyId): InternalBodyInput {
+export function internalBodyOf(lowering: Lowering, node: NodeHeader, body: BodyId): InternalBodyInput {
   if (lowering.internalOf === null) {
     const index = new Map<BodyId, InternalBodyInput>();
     for (const input of lowering.internal) {
-      if (index.has(input.instance.body)) return callerDefect("ambiguous supplied initializer executions", node.origin);
+      if (index.has(input.instance.body)) return callerDefect("ambiguous supplied internal executions", node.origin);
       index.set(input.instance.body, input);
     }
     lowering.internalOf = index;
   }
   return requirePresent(lowering.internalOf.get(body),
-    failure("caller defect: a placed initializer has no supplied execution data", node.origin));
+    failure("caller defect: a nested body has no supplied execution data", node.origin));
 }
 
 function preparePattern(lowering: Lowering, node: VariableDeclaration<TypedPhase>, lexical: boolean): boolean {
   if (node.name.kind === "Identifier" || node.initializer === null)
     return callerDefect("a destructuring declaration must retain its actual source and ordered pattern", node.origin);
+  const hasDestination = preparePatternBindings(lowering, node.name, lexical);
+  if (hasDestination === null) return false;
+  lowering.work.push(hasDestination ? { kind: "pattern-value", node: node.name } : { kind: "discard", node, read: null },
+    { kind: "expression", node: node.initializer });
+  return true;
+}
+
+function preparePatternBindings(lowering: Lowering, pattern: BindingPattern<TypedPhase>, lexical: boolean): boolean | null {
   let hasDestination = false;
-  for (const { node: element, binding } of patternBindings(node.name)) {
+  for (const { node: element, binding } of patternBindings(pattern)) {
     hasDestination = true;
     if (binding.declaration.kind === "definition") {
       if (lowering.body.root.kind !== "SourceFile") return callerDefect("a static binding must belong to its module execution", element.origin);
@@ -294,15 +330,13 @@ function preparePattern(lowering: Lowering, node: VariableDeclaration<TypedPhase
     if (lexical) {
       const scope = requirePresent(lowering.scope ?? undefined, failure("a lexical pattern lacks its actual scope", element.origin));
       if (scope.kind !== "case") {
-        if (startLexicalLocal(lowering, scope, element, source, binding.storage, "user") === null) return false;
+        if (startLexicalLocal(lowering, scope, element, source, binding.storage, "user") === null) return null;
         continue;
       }
     }
     requirePresent(lowering.localOf.get(source.local), failure("a pattern binding lacks its preallocated local", element.origin));
   }
-  lowering.work.push(hasDestination ? { kind: "pattern-value", node: node.name } : { kind: "discard", node, read: null },
-    { kind: "expression", node: node.initializer });
-  return true;
+  return hasDestination;
 }
 
 function bindingDestination(lowering: Lowering, element: NodeHeader, binding: TypedBinding): PlaceId | null {
@@ -314,6 +348,24 @@ function bindingDestination(lowering: Lowering, element: NodeHeader, binding: Ty
   return place !== null && saveBeforeStore(lowering, place, local) ? place : null;
 }
 
+export function emitMemberCall(lowering: Lowering, node: NodeHeader, callee: MirCallee, receiver: PlaceId | null,
+  arguments_: readonly MirCallArgument[], destination: PlaceId | null, continuation: NodeHeader): boolean {
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
+  if (next === null) return false;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
+    callee, receiver: receiver === null ? null : { kind: "place", place: receiver },
+    arguments: arguments_, destination, next, unwind, step: null });
+  enterBlock(lowering.state, next);
+  return true;
+}
+
+export function readStructuralProperty(lowering: Lowering, node: NodeHeader, name: string, receiver: PlaceId, destination: PlaceId): boolean {
+  return emitMemberCall(lowering, node, { kind: "structural-property", role: "getter", name }, receiver, [], destination, node);
+}
+
 function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPhase>, holder: PlaceId): boolean {
   const { state } = lowering;
   for (const element of pattern.elements.nodes) {
@@ -323,24 +375,27 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const site = siteOf(lowering.body, element);
     const read = binding.field.decision.read;
     const location = binding.field.decision.location;
-    if (read === null || location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none")
-      return callerDefect("a field binding must read its selected stable reference-held member", element.origin);
-    const field = newPlace(state, { kind: "place", place: holder, projection: { kind: "field", member: binding.field }, tir: site.tir }, read, site.origin);
+    if (read === null || location.kind !== "structural-property" && (location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none"))
+      return callerDefect("an object binding must read its selected property or stable reference-held field", element.origin);
+    const field = location.kind === "data" ? newFieldPlace(state, holder, binding.field, read, site, lowering.nativeFieldOf) : null;
+    if (location.kind === "data" && field === null) return false;
     const destination = bindingDestination(lowering, element, binding);
-    if (field === null || destination === null) return false;
+    if (destination === null) return false;
+    const load = (target: PlaceId): boolean => {
+      if (field !== null) return emitStatement(state, { ...site, kind: "assign", place: target, value: { kind: "use", operand: { kind: "place", place: field } }, step: null });
+      const key = binding.field.decision.key;
+      return key.kind === "text" ? readStructuralProperty(lowering, element, key.value, holder, target)
+        : notLoweredYet("a structural property binding without a selected native name", element.origin);
+    };
     if (binding.present === null) {
       if (binding.storage !== read) return callerDefect("a direct binding reads its actual destination type", element.origin);
-      if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: { kind: "use", operand: { kind: "place", place: field } }, step: null }))
-        return false;
+      if (!load(destination)) return false;
       continue;
     }
     if (binding.initializer === null || binding.present !== binding.storage)
       return callerDefect("a conditional binding requires its independently placed initializer and present type", element.origin);
     const snapshot = temporary(lowering, read, site);
-    if (snapshot === null || !emitStatement(state, { ...site, kind: "assign", place: snapshot,
-      value: { kind: "use", operand: { kind: "place", place: field } }, step: null })) return false;
-    const absence = constantOperand(state, read, { kind: "literal", value: { kind: "absence" } });
-    if (absence === null) return false;
+    if (snapshot === null || !load(snapshot)) return false;
     const absent = newBlock(state, site);
     if (absent === null) return false;
     const present = newBlock(state, site);
@@ -350,8 +405,7 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const view = newPlace(state, { kind: "checked", place: snapshot, projection: { kind: "refined" }, tir: site.tir },
       binding.present, site.origin);
     if (view === null) return false;
-    terminate(state, { ...site, kind: "switch", operand: { kind: "place", place: snapshot },
-      targets: [{ constant: absence.constant, target: absent }], otherwise: present, step: null });
+    terminate(state, { ...site, kind: "absence-test", operand: { kind: "place", place: snapshot }, absent, present });
     enterBlock(state, present);
     if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: { kind: "use", operand: { kind: "place", place: view } }, step: null }))
       return false;
@@ -384,6 +438,16 @@ export function finishPatternValue(lowering: Lowering, pattern: BindingPattern<T
     }
   }
   if (source.operand.kind !== "place") return callerDefect("a prepared tuple must remain a place", pattern.origin);
+  return assignTuplePattern(lowering, pattern, source.operand.place);
+}
+
+export function bindIterationTuple(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId, lexical: boolean): boolean {
+  if (pattern.kind !== "ArrayBindingPattern") return callerDefect("an indexed tuple requires its actual fixed array pattern", pattern.origin);
+  const destination = preparePatternBindings(lowering, pattern, lexical);
+  return destination === null ? false : !destination || assignTuplePattern(lowering, pattern, place);
+}
+
+function assignTuplePattern(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId): boolean {
   interface ProjectionFrame {
     readonly pattern: BindingPattern<TypedPhase>;
     readonly place: PlaceId;
@@ -396,7 +460,7 @@ export function finishPatternValue(lowering: Lowering, pattern: BindingPattern<T
       return callerDefect("a fixed binding must retain its actual tuple slot inventory", node.origin);
     return { pattern: node, place, tuple, index: 0 };
   };
-  const pending = [open(pattern, source.operand.place)];
+  const pending = [open(pattern, place)];
   for (let frame = pending.at(-1); frame !== undefined; frame = pending.at(-1)) {
     const { pattern: current, place: root, tuple, index } = frame;
     if (index === current.elements.nodes.length) { pending.pop(); continue; }
@@ -482,7 +546,9 @@ export function executePlacedBlock(lowering: Lowering, node: NodeHeader, body: B
 
 function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceId | null, storage: TyId | null, initializer: BodyId): boolean {
   const site = siteOf(lowering.body, node);
-  const input = initializerOf(lowering, node, initializer);
+  const input = internalBodyOf(lowering, node, initializer);
+  if (input.asynchronous && !lowering.body.asynchronous)
+    return callerDefect("a joined initializer requires its actual asynchronous enclosing execution", node.origin);
   const signature = lowering.signatureOf(input.signature);
   if (storage === null) {
     const completion = lowering.typeOf(signature.result);
@@ -490,11 +556,11 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
       return callerDefect("a placed static block requires void completion without a destination", node.origin);
   } else if (signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== storage)
     return callerDefect("an initializer signature differs from its selected destination", node.origin);
-  const receiver = input.classReceiver;
+  const receiver = input.receiver;
   let receiverPlace = null;
   if (receiver !== undefined) {
-    const physical = lowering.body.classReceiver;
-    if (lowering.receiver === null || physical?.storage !== receiver.storage
+    const physical = lowering.body.receiver;
+    if (lowering.receiver === null || physical?.storage !== receiver.storage || physical.role === "object-method" || receiver.role === "object-method"
       || physical.declaration.owner !== receiver.declaration.owner || physical.declaration.node !== receiver.declaration.node)
       return callerDefect("a placed initializer uses its actual enclosing class receiver", node.origin);
     receiverPlace = placeOfLocal(lowering.state, lowering.receiver);
@@ -514,7 +580,8 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
   if (next === null) return false;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
-  terminate(lowering.state, { ...site, kind: "call", callee: { kind: "body", instance: input.instance, captures },
+  terminate(lowering.state, { ...site, kind: "call",
+    callee: { kind: "body", instance: input.instance, captures, completion: input.asynchronous ? "join" : "immediate" },
     receiver: receiverPlace === null ? null : { kind: "place", place: receiverPlace }, arguments: [], destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
   return true;

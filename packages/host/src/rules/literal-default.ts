@@ -1,26 +1,18 @@
-import type { Result } from "../diag/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
-import type { Origin } from "../ids/contract.js";
-import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
+import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, EqualityContributionScheme, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
 import type { CategoryEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, nativeNumericPeerOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
+import type { TypePublicationStop } from "../ir-types/contract.js";
 import { fitsFloat64, nativeNumericLiteralFit } from "./embed.js";
+import { storageRefusal } from "./errors.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
-
-function storageRefusal(origin: Origin, name: "TSONIC_NATIVE_STORAGE_CARRIER_CONFLICT" | "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT",
-  message: string): Result<never> {
-  const code = hostDiagnosticCode(name);
-  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
-    site: { kind: "source", origin }, source: "rules", evidence: [], message, arguments: [], related: [], fix: null }] };
-}
 
 export function literalVariableRule(deps: RulesDeps): VariableRule {
   return {
     finalize: input => {
       const { variable, default: fallback } = input;
-      if (variable.kind !== "literal" || fallback?.rule !== "literal-native-default" || fallback.type !== null
+      if (variable.kind !== "literal" || fallback?.rule !== "literal-native-default"
         || fallback.variable !== variable.id || fallback.occurrence.body !== variable.occurrence.body
         || fallback.occurrence.node !== variable.occurrence.node)
         return callerDefect("a literal default requires its actual checked occurrence and inference variable", null);
@@ -28,16 +20,25 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
         || input.demands.some(demand => demand.contribution.role.kind !== "equality" || demand.contribution.role.direction !== "left-to-right"))
         return notDecidedYet("a literal default with separately supplied bounds", null);
       const authored = variable.value;
-      if (authored.kind !== "number") return notDecidedYet("the native default for a non-number literal", null);
+      if (authored.kind !== "number" && authored.kind !== "bigint" || (authored.kind === "number") !== (fallback.type === null))
+        return callerDefect("a numeric literal default must keep its own source carrier policy", null);
       const required = input.demands[0];
       if (required !== undefined) {
-        const category: CategoryEvidence = { kind: "known", category: "number" };
+        const intrinsic = required.value.category.kind === "known" && required.value.category.category === "bigint";
+        const category: CategoryEvidence = { kind: "known", category: intrinsic ? "bigint" : "number" };
         return { kind: "ok", diagnostics: [], value: { error: null, value: {
           type: required.value.type, component: { kind: "body", value: variable.occurrence }, category,
-          numeric: { kind: "literal", producer: variable.occurrence, category, authored }, nominal: null, sum: null, pointer: null,
+          numeric: intrinsic ? null : { kind: "literal", producer: variable.occurrence, category, authored }, nominal: null, sum: null, pointer: null,
         } } };
       }
-      const integral = /^(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)$/u.test(authored.token);
+      if (authored.kind === "bigint") {
+        if (fallback.type === null) return callerDefect("a bigint literal default requires its original checked carrier", null);
+        return { kind: "ok", diagnostics: [], value: { error: null, value: {
+          type: fallback.type, component: { kind: "body", value: variable.occurrence }, category: { kind: "known", category: "bigint" },
+          numeric: null, nominal: null, sum: null, pointer: null,
+        } } };
+      }
+      const integral = !authored.value.negativeZero && /^[+-]?(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)$/u.test(authored.token);
       if (integral) {
         const geometry = nativeIntegerGeometryOf("int64", deps.selectedNativeFacts, () => true);
         if (geometry.kind !== "integer") return callerDefect("the signed integral literal default requires the actual int64 domain", null);
@@ -57,27 +58,34 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       } } };
     },
     check: (input, work) => {
-      if (input.variable.kind !== "literal" || input.variable.value.kind !== "number" || input.bound.kind !== "demand"
+      if (input.variable.kind !== "literal" || input.variable.value.kind !== "number" && input.variable.value.kind !== "bigint" || input.bound.kind !== "demand"
         || input.bound.contribution.role.kind !== "equality" || input.bound.contribution.role.direction !== "left-to-right")
         return notDecidedYet("a separate bound on a literal with a native default", null);
       const { origin } = input;
       if (input.final.value.type !== input.bound.value.type)
-        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_CARRIER_CONFLICT", "The compound writes require different native carriers for this storage.");
+        return storageRefusal(origin, "carrier-conflict");
       const stopped = admitTypePublicationStep(work.typeWork);
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
       const type = readType(deps.types, input.final.value.type);
-      if (type.kind !== "primitive")
+      if (type.kind !== "primitive" && !(type.kind === "intrinsic" && type.intrinsic === "bigint"))
         return callerDefect("a literal storage demand names its selected numeric carrier", origin);
-      const fit = nativeNumericLiteralFit(deps, input.variable.value, input.final.value.type, work);
+      let literal = input.variable.value;
+      if (literal.kind === "number" && literal.value.negativeZero && literal.value.numerator === 0n
+        && type.kind === "primitive" && isNativeIntegerPrimitive(type.primitive)) {
+        const admitted = admitTypePublicationStep(work.typeWork, 1, 2);
+        if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
+        literal = { ...literal, value: { ...literal.value, negativeZero: false } };
+      }
+      const fit = nativeNumericLiteralFit(deps, literal, input.final.value.type, work);
       if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
       if (fit !== "literal-fit")
-        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", "The authored literal does not fit its required native carrier.");
+        return storageRefusal(origin, "inexact-literal");
       return { kind: "ok", value: { kind: "satisfied", embedding: { kind: "identity" } }, diagnostics: [] };
     },
   };
 }
 
-export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<EqualityConstraint> {
+export function storageEqualityScheme(deps: RulesDeps): EqualityContributionScheme {
   const operands = (left: InferenceValue | undefined, right: InferenceValue | undefined, constraint: EqualityConstraint) => {
     if (left?.value.type !== constraint.left || right?.value.type !== constraint.right)
       return callerDefect("an equality has the actual operand and literal storage positions", null);
@@ -95,7 +103,7 @@ export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<Equalit
         reads: from === null ? [] : [from], bounds: [into], constraint: reference,
       }] };
     },
-    evaluate: ({ constraint, contribution, reads, evidence }) => {
+    evaluate: ({ constraint, contribution, reads, evidence, origin }, work) => {
       const positions = operands(evidence[0], evidence[1], constraint);
       const from = variableOf(deps, constraint.left, constraint.occurrence, null);
       const into = variableOf(deps, constraint.right, constraint.occurrence, null);
@@ -108,13 +116,46 @@ export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<Equalit
       const error = source.error ?? destination?.error ?? null;
       if (error !== null)
         return { kind: "ok", diagnostics: [], value: { bounds: [], selectedCandidate: null, decision: { kind: "error", error } } };
-      const offered = readType(deps.types, source.value.type);
-      const native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64");
+      let selected = source.value;
+      let stopped: TypePublicationStop | null = constraint.sourceView === "optional-present" ? admitTypePublicationStep(work.typeWork) : null;
+      if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
+      const offered = readType(deps.types, selected.type);
+      const usePresent = constraint.sourceView === "optional-present"
+        || constraint.sourceView === "scalar-equality" && offered.kind === "union"
+        || (constraint.sourceView === "scalar-equality" || constraint.sourceView === "destination-literal") && offered.kind === "optional";
+      let native: boolean;
+      if (usePresent) {
+        const peer = nativeNumericPeerOf(offered, type => readType(deps.types, type),
+          (steps, records) => (stopped ??= admitTypePublicationStep(work.typeWork, steps, records)) === null);
+        if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
+        native = peer !== null && peer !== "resource-stop";
+        if (peer !== null && peer !== "resource-stop") {
+          const retained = admitTypePublicationStep(work.typeWork, 1, 2);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
+          const intrinsic = readType(deps.types, peer).kind === "intrinsic";
+          selected = { type: peer, component: selected.component, category: { kind: "known", category: intrinsic ? "bigint" : "number" },
+            numeric: null, nominal: null, sum: null, pointer: null };
+        }
+      } else if (offered.kind === "literal" && offered.value.kind === "bigint" && constraint.sourceView !== "destination-literal") {
+        const read = admitTypePublicationStep(work.typeWork);
+        if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin(), work.unit);
+        const base = readType(deps.types, offered.base);
+        native = base.kind === "intrinsic" && base.intrinsic === "bigint";
+        if (native) {
+          const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
+          selected = { ...selected, type: offered.base };
+        }
+      } else {
+        native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64")
+          || offered.kind === "intrinsic" && offered.intrinsic === "bigint";
+      }
       const bounds: readonly VariableBound[] = native && destination === null
-        ? [{ contribution: contribution.key, variable: into, kind: "demand", value: source.value, error: null }]
+        ? [{ contribution: contribution.key, variable: into, kind: "demand", value: selected, error: null }]
         : [];
       return { kind: "ok", diagnostics: [], value: { bounds, selectedCandidate: null,
-        decision: { kind: "eq", equivalent: destination === null ? native : source.value.type === destination.value.type } } };
+        decision: { kind: "eq", equivalent: destination === null ? native
+          : (!usePresent || native) && selected.type === destination.value.type } } };
     },
   };
 }
@@ -125,8 +166,11 @@ export const defaultScheme: ConstraintScheme<DefaultConstraint> = {
       const variable = variables[constraint.variable];
       if (constraint.type === null || variable?.kind !== "signature" || variable.signature.part.kind !== "return")
         return callerDefect("a no-value default requires its actual signature result variable and checked type", null);
-    } else if (constraint.rule !== "literal-native-default" || constraint.type !== null) {
-      return notDecidedYet("a default other than an unannotated native literal", null);
+    } else {
+      const variable = variables[constraint.variable];
+      if (constraint.rule !== "literal-native-default" || variable?.kind !== "literal"
+        || (variable.value.kind === "number") !== (constraint.type === null))
+        return notDecidedYet("a default other than an unannotated native literal", null);
     }
     return { kind: "ok", diagnostics: [], value: [{
       key: { node: constraint.occurrence, candidate: null, role: { kind: "default" } },

@@ -1,4 +1,4 @@
-import type { BodyId, LocalId, LocalRef } from "../ids/contract.js";
+import type { BodyId, LocalId, LocalRef, NodeId } from "../ids/contract.js";
 import type { PassingMode, Signature } from "../ir-types/contract.js";
 import type { CheckedPhase, CollectInferredStorageSources, Expression, InferredStorageCandidate } from "./contract.js";
 import { writableRootStorageOf } from "./storage.js";
@@ -6,17 +6,19 @@ import { unparenthesizedExpression } from "./walk.js";
 
 interface StorageDraft {
   readonly candidate: InferredStorageCandidate;
-  readonly incoming: Set<LocalId>;
+  readonly incoming: Set<NodeId>;
   writes: number;
   open: boolean;
 }
 
-function inputLocal(expression: Expression<CheckedPhase>, candidate: InferredStorageCandidate): LocalId | null {
+function inputOccurrence(expression: Expression<CheckedPhase>, candidate: InferredStorageCandidate, initial: boolean): NodeId | null {
   const input = unparenthesizedExpression<CheckedPhase>(expression);
-  if (input.kind !== "Identifier" || input.tsonic.role !== "value" || input.tsonic.resolution.kind !== "local"
-    || input.tsonic.resolution.local.body !== candidate.local.body || input.tsonic.value.views.read.kind !== "available"
+  if ((input.kind !== "Identifier" && input.kind !== "PropertyAccessExpression") || input.tsonic.role !== "value"
+    || input.tsonic.value.views.read.kind !== "available"
     || input.tsonic.value.views.read.value !== candidate.type) return null;
-  return input.tsonic.resolution.local.local;
+  if (input.kind === "Identifier" && (input.tsonic.resolution.kind !== "local" || input.tsonic.resolution.local.body !== candidate.local.body
+    || initial && input.tsonic.resolution.local.local >= candidate.local.local)) return null;
+  return input.id;
 }
 
 function canReplace(mode: PassingMode | undefined): boolean {
@@ -32,9 +34,9 @@ export const collectInferredStorageSources: CollectInferredStorageSources = (can
     if (!admit(1)) return null;
     const candidate = candidates[index];
     if (candidate === undefined) throw new TypeError("Inferred storage candidates must be dense.");
-    const initial = inputLocal(candidate.initializer, candidate);
+    const initial = inputOccurrence(candidate.initializer, candidate, true);
     const draft: StorageDraft = { candidate, incoming: new Set(), writes: 0,
-      open: initial === null || initial >= candidate.local.local };
+      open: initial === null };
     if (initial !== null) draft.incoming.add(initial);
     const locals = byBody.get(candidate.local.body) ?? new Map<LocalId, StorageDraft>();
     if (locals.has(candidate.local.local)) throw new TypeError("An inferred storage candidate must name one local slot.");
@@ -72,7 +74,7 @@ export const collectInferredStorageSources: CollectInferredStorageSources = (can
         draft.open = true;
         continue;
       }
-      const source = inputLocal(node.right, draft.candidate);
+      const source = inputOccurrence(node.right, draft.candidate, false);
       if (source === null) draft.open = true;
       else {
         draft.incoming.add(source);
@@ -106,7 +108,7 @@ export const collectInferredStorageSources: CollectInferredStorageSources = (can
       }
     }
   }
-  const result: (readonly LocalId[] | null)[] = [];
+  const result: (readonly NodeId[] | null)[] = [];
   for (const { open, writes, incoming } of drafts) {
     if (open || writes !== 0) result.push(null);
     else {

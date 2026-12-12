@@ -92,25 +92,12 @@ export interface QueryContext<Inputs, Witness, ErrorData> {
   ) => QueryDependency<Inputs, Value, Witness, ErrorData>;
 }
 
-export interface QueryStat {
-  readonly name: string;
-  readonly computed: number;
-  readonly hits: number;
-}
-
-export type TraceEvent =
-  | { readonly kind: "dependency"; readonly from: FactKey | null; readonly to: FactKey;
-      readonly state: "cold" | "warm" | "active" }
-  | { readonly kind: "start"; readonly fact: FactKey }
-  | { readonly kind: "completion"; readonly fact: FactKey;
-      readonly outcome: "ok" | "refused" | "abandoned" | "cycle-ok" | "cycle-refused" };
-
 export interface QueryLimits {
   /**
    * The bound on the records one database retains. A request that does not fit ends its run as refused with one
    * resource-limit diagnostic. A database reports its bound once: the diagnostic names the first fact that met it,
    * and every later run that meets the bound, at whatever fact, is refused with that same diagnostic. Records include
-   * registered query definitions/counters, active/completed/kept facts, trace events, retained diagnostic-chunk and
+   * registered query definitions, active/completed/kept facts, retained diagnostic-chunk and
    * snapshot-element references, completed diagnostic references
    * and their published references, and answer-position/emission indexes. Producer payloads are borrowed: each frame
    * retains only its current terminal earned/refusing vectors without copying them; abandoned attempts preserve
@@ -137,12 +124,8 @@ export interface Database<Inputs, Witness, ErrorData> {
   readonly isRecordLimitRefusal: (refusal: QueryRefusal) => boolean;
   readonly errorOf: (unit: UnitRef) => UnitErrorRead;
   readonly diagnostics: () => readonly Diagnostic[];
-  readonly stats: () => readonly QueryStat[];
-  readonly trace: () => readonly TraceEvent[];
 }
 
-export type TraceRecording = "recorded" | "off";
-
 export type CreateDatabase = <Inputs, Witness, ErrorData>(
-  inputs: Inputs, limits: QueryLimits, classifyCycle: ClassifyCycle<Witness, ErrorData>, trace: TraceRecording,
+  inputs: Inputs, limits: QueryLimits, classifyCycle: ClassifyCycle<Witness, ErrorData>,
 ) => Database<Inputs, Witness, ErrorData>;

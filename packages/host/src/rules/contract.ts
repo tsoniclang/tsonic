@@ -4,15 +4,13 @@ import type {
   ApplicationDecision, BoundEmbedding, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
   EmbeddingDecision, IndexDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralFitInput,
   MemoryEquivalentInput, OperationDecision, OperatorInput,
-  ProtocolInput, ReadReferenceArgument, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
+  CandidateSource, ReferenceHoldingOf, ReachedProtocolInput, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
 } from "../ir-infer/contract.js";
-import type { Libraries } from "../libraries/contract.js";
 import type { MemberSuspension } from "./member-pause.js";
 
 // No synchronous readers of members, signatures, attributes, constants or produced types: a rule's answers arrive in its
 // input (COMPONENTS §3 part 9).
 export interface RulesDeps {
-  readonly libraries: Libraries;
   readonly selectedNativeFacts: SelectedNativeFacts;
   readonly types: TypeInterner;
   readonly typeExpansion: TypeExpansionLimits;
@@ -40,6 +38,7 @@ export type TypePatternMatch = (check: TypeTerm, pattern: TypeTerm) => TypePatte
 export type LookupIndex = (
   deps: RulesDeps,
   input: IndexInput,
+  work: RuleWork,
 ) => Result<RuleOutcome<IndexDecision>>;
 
 export type ConstructLiteral = (
@@ -51,7 +50,7 @@ export type ConstructLiteral = (
 export type DecideCandidate = (
   deps: RulesDeps,
   input: CandidateInput,
-  referenceArgument: ReadReferenceArgument,
+  source: CandidateSource,
   work: RuleWork,
 ) => Result<RuleOutcome<ApplicationDecision>>;
 
@@ -68,7 +67,8 @@ export type LiteralFit = (
 
 export type Protocols = (
   deps: RulesDeps,
-  input: ProtocolInput,
+  input: ReachedProtocolInput,
+  work: RuleWork,
 ) => Result<RuleOutcome<OperationDecision>>;
 
 export type Refinement = (
@@ -89,6 +89,8 @@ export type Core = (
 export type DecideClosure = (
   deps: RulesDeps,
   input: ClosureInput,
+  referenceHolding: ReferenceHoldingOf,
+  work: RuleWork,
 ) => Result<RuleOutcome<ClosureDecision>>;
 
 export type DecideCaptureModes = (

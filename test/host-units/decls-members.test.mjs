@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import { fixtureTypeWork, insertFixtureType, insertFixtureSignature } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -19,6 +20,215 @@ let ids;
 let definition;
 let origin;
 let source;
+
+test("iterator result getters qualify the original result member before its endpoint at every resource cut", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    interface Step { get done():boolean; get value():boolean; }
+    interface Cursor { next():Step; } interface Stream { [Symbol.iterator]():Cursor; }
+    export function run(stream:Stream):boolean { for(const value of stream) return value; return false; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const saved = new Map();
+  const qualify = pipelineWiring.decls.qualifyAccessorArm;
+  tester.mock.method(pipelineWiring.decls, "qualifyAccessorArm", (deps, selection, unit) => {
+    const answer = qualify(deps, selection, unit);
+    if ("result" in selection) saved.set(selection.result.member, { deps, selection, unit });
+    return answer;
+  });
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  assert.deepEqual([...saved.keys()], ["done", "value"]);
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  for (const [role, { deps, selection, unit }] of saved) {
+    const peer = saved.get(role === "done" ? "value" : "done").selection;
+    assert.equal(peer.receiver, selection.receiver);
+    const run = (typeWork, reads, request) => qualify({ ...deps, declarations: { ...deps.declarations, typeWork },
+      nodeOf: reference => { reads.push(reference.kind + ":" + reference.value.node); return deps.nodeOf(reference); },
+      declarationSourceOf: definition => { reads.push(definition); return deps.declarationSourceOf(definition); },
+    }, request, unit);
+    const ample = fixture.types.createTypePublicationWork(limits);
+    const opened = [];
+    const ready = run(ample, opened, selection);
+    assert.equal(ready.kind, "ok");
+    assert.equal(ready.value.arm.endpoint.declaration, selection.origins[0].declaration);
+    assert.equal(ready.value.arm.selection === selection, true);
+    assert.throws(() => run(fixture.types.createTypePublicationWork(limits), [], { ...selection, result: peer.result }),
+      /cannot borrow the other result member/u);
+    assert.throws(() => run(fixture.types.createTypePublicationWork(limits), [], { ...selection, origins: peer.origins }),
+      /independently checked declaration/u);
+    for (const [dimension, exact] of [["maximumWork", usedPublicationWork(ample)], ["maximumCreatedRecords", usedPublicationRecords(ample)]]) {
+      assert.equal(run(fixture.types.createTypePublicationWork({ ...limits, [dimension]: exact }), [], selection).kind, "ok");
+      for (let cap = 0; cap < exact; ++cap) {
+        const account = fixture.types.createTypePublicationWork({ ...limits, [dimension]: cap });
+        const reads = [];
+        const stop = run(account, reads, selection);
+        assert.equal(stop.kind, "refused", role + ":" + dimension + ":" + cap);
+        assert.deepEqual(reads, opened.slice(0, reads.length));
+        if (cap === 0) assert.deepEqual(reads, []);
+        const retry = [];
+        assert.equal(run(account, retry, new Proxy(selection, { get: () => assert.fail("A sticky refusal cannot read the next getter.") })) === stop, true);
+        assert.deepEqual(retry, []);
+      }
+    }
+  }
+});
+
+test("selected iterator calls qualify their actual receiver and endpoint without opening an absent arm", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    class Result { done: boolean = false; value: boolean = true; }
+    class Cursor { next(): Result { return new Result(); } }
+    class Stream { [Symbol.iterator](): Cursor { return new Cursor(); } }
+    interface Item { done: boolean; value: boolean; }
+    interface OtherCursor { next(): Item; return?(): Item; }
+    interface OtherStream { [Symbol.iterator](): OtherCursor; }
+    export function read(input: Stream): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function other(input: OtherStream): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function immutable(input: readonly boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function peer(input: readonly boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function mutable(input: boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value;
+  const module = checked.modules.find(entry => entry.module.module === input.snapshot.entryPoint).module;
+  const functions = module.tree.statements.nodes.filter(statement => statement.kind === "FunctionDeclaration");
+  const qualities = (callable, role) => {
+    const loop = callable.body.statements.nodes[0];
+    return { occurrence: { body: callable.tsonic.body, node: loop.id }, role, origin: loop.origin };
+  };
+  const declarationsOf = typeWork => ({
+    declarations: { ...checked, typeWork, typeExpansion: input.limits.instantiation.typeExpansion,
+      bindingScopeOf: definition => checked.descriptions.get(definition).generics },
+    nodeOf: checked.checked.nodeOf,
+    declarationSourceOf: checked.checked.declarationSourceOf,
+    protectionOf: () => null,
+  });
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  const read = (qualification, request) => declarations.qualifyIteratorCall(qualification, request,
+    { query: "qualifyIteratorCall", key: [request.occurrence.body, request.occurrence.node, request.role] });
+  const [concrete, structural, immutable, peer, mutable] = functions;
+  for (const callable of functions) {
+    const loop = callable.body.statements.nodes[0];
+    const iteration = loop.tsonic.iteration.value;
+    const receipt = iteration.mechanism.execution;
+    const typeWork = fixture.types.createTypePublicationWork(limits);
+    for (const role of ["acquire", "next", "close"]) {
+      const request = qualities(callable, role);
+      const completed = read(declarationsOf(typeWork), request);
+      assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+      if (role === "close" && receipt.close.kind === "none") {
+        assert.equal(completed.value.kind, "unavailable");
+        continue;
+      }
+      assert.equal(completed.value.kind, "qualified", role);
+      const bound = completed.value.call;
+      assert.equal(bound.selection === request, true);
+      assert.equal(bound.original === (role === "close" ? receipt.close.call : receipt[role]), true);
+      assert.equal(bound.receiver, role === "acquire" ? iteration.iterable
+        : fixture.types.viewTypes(checked.types).signatures[receipt.acquire.signature].result);
+      assert.equal(bound.endpoint.declaration, bound.original.declaration.owner);
+      assert.equal(bound.request.definition, bound.endpoint.declaration);
+      assert.equal(bound.endpoint.role, callable === concrete ? "api-body" : "api-signature");
+      assert.equal(bound.endpoint.body === null, callable !== concrete);
+      assert.equal(bound.optional, role === "close");
+      if (callable !== concrete && callable !== structural && role !== "acquire") {
+        const actual = bound.original.declaringApplication;
+        assert.notEqual(actual, null);
+        const lexical = fixture.types.readType(checked.types, actual);
+        assert.equal(lexical.kind, "declared");
+        const method = checked.checked.nodeOf({ kind: "item", value: bound.original.declaration });
+        assert.equal(lexical.definition, method.tsonic.parent);
+        const { bindings } = bound.request.bindings;
+        assert.deepEqual(bindings.classBindings.map(row => row.type), lexical.arguments);
+        assert.equal(bindings.selfBindings[0].type, bound.receiver);
+      }
+    }
+  }
+  const arrayRequest = qualities(immutable, "acquire");
+  const peerRequest = qualities(peer, "acquire");
+  const mutableRequest = qualities(mutable, "acquire");
+  const receipt = key => checked.checkedArrayIteratorOf(key, () => null).value;
+  assert.equal(receipt(arrayRequest).carrier, receipt(peerRequest).carrier);
+  assert.notEqual(receipt(arrayRequest).declaration, receipt(mutableRequest).declaration);
+  const crossed = declarationsOf(fixture.types.createTypePublicationWork(limits));
+  assert.throws(() => read({
+    ...crossed,
+    declarations: { ...crossed.declarations,
+      checkedArrayIteratorOf: (_selection, admit) => checked.checkedArrayIteratorOf(peerRequest, admit) },
+  }, arrayRequest), /own checked acquisition/u, "equal-carrier acquisition cannot borrow its peer's checked application");
+  const arraySample = fixture.types.createTypePublicationWork(limits);
+  const exactReceipt = declarationsOf(arraySample);
+  assert.equal(read({
+    ...exactReceipt,
+    declarations: { ...exactReceipt.declarations, checkedArrayIteratorOf: (request, admit) => {
+      const answer = checked.checkedArrayIteratorOf(request, admit);
+      if (answer.kind !== "complete") return answer;
+      const { description } = answer.value;
+      return { ...answer, value: { ...answer.value, description: { ...description, recipe: { ...description.recipe,
+        inventory: () => assert.fail("an exact selected method must not open the receiver's unrelated inventory"),
+      } } } };
+    } },
+  }, arrayRequest).value.kind, "qualified");
+  const arrayCut = fixture.types.createTypePublicationWork({ maximumWork: usedPublicationWork(arraySample) - 1,
+    maximumCreatedRecords: usedPublicationRecords(arraySample) });
+  const stopped = declarationsOf(arrayCut);
+  const firstStop = read(stopped, arrayRequest);
+  assert.equal(firstStop.kind, "refused");
+  assert.equal(firstStop === fixture.types.typePublicationRefusalOf(arrayCut), true);
+  assert.equal(read({ ...stopped, declarations: { ...stopped.declarations,
+    checkedArrayIteratorOf: () => assert.fail("the stopped owner cannot reopen the independent array receipt") } }, arrayRequest) === firstStop, true);
+  const request = qualities(concrete, "next");
+  const ample = fixture.types.createTypePublicationWork(limits);
+  assert.equal(read(declarationsOf(ample), request).value.kind, "qualified");
+  const exact = { maximumWork: usedPublicationWork(ample), maximumCreatedRecords: usedPublicationRecords(ample) };
+  assert.equal(read(declarationsOf(fixture.types.createTypePublicationWork(exact)), request).value.kind, "qualified");
+  for (const maximum of [{ ...exact, maximumWork: exact.maximumWork - 1 },
+    { ...exact, maximumCreatedRecords: exact.maximumCreatedRecords - 1 }]) {
+    const work = fixture.types.createTypePublicationWork(maximum);
+    const deps = declarationsOf(work);
+    const refused = read(deps, request);
+    assert.equal(refused.kind, "refused");
+    assert.equal(refused === fixture.types.typePublicationRefusalOf(work), true);
+    assert.equal(read({ ...deps, nodeOf: () => assert.fail("a stopped request must not reopen the occurrence") }, request) === refused, true);
+  }
+  assert.throws(() => read(declarationsOf(fixture.types.createTypePublicationWork(limits)),
+    { ...request, origin: qualities(structural, "next").origin }), /actual synchronous checked occurrence/u);
+  const marker = { kind: "actual Forms marker" };
+  const marked = declarationsOf(fixture.types.createTypePublicationWork(limits));
+  const skipped = read({ ...marked, protectionOf: () => marker, nodeOf: node => {
+    assert.equal(node.kind, "body", "the blocked endpoint's syntax remains unread");
+    return marked.nodeOf(node);
+  } }, qualities(structural, "close"));
+  assert.equal(skipped.value.kind, "protected");
+  assert.equal(skipped.value.marker === marker, true);
+});
 
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -131,6 +341,15 @@ test("native class facet inventories bind their own instance arguments and leave
   };
   const first = prepare();
   const { box, peer, deps } = first;
+  const recipe = deps.classDescriptionOf(box.tsonic.definition, "value").recipe;
+  const headerUnit = { query: "membersOf", key: first.value };
+  const named = recipe.header(headerUnit, { access: "read", read: box.members.nodes[1].tsonic.declaration.definition });
+  assert.equal(named.kind, "ok");
+  assert.deepEqual(named.value.key, { kind: "text", value: "later" });
+  assert.equal(recipe.header(headerUnit, named.value.key).value === named.value, true);
+  assert.equal(recipe.header(headerUnit, { kind: "text", value: "absent" }).value, null);
+  assert.equal(recipe.header(headerUnit, { access: "read", read: peer.members.nodes[0].tsonic.declaration.definition }).value, null);
+  assert.deepEqual(phase.observed, []);
   const valueInventory = answer(deps, first.value);
   assert.deepEqual(valueInventory.members.map(row => row.key.value), ["chosen", "later"]);
   assert.deepEqual(valueInventory.members[0].origins, [{ kind: "declared", declaration: box.members.nodes[0].tsonic.declaration.definition }]);
@@ -161,6 +380,10 @@ test("native class facet inventories bind their own instance arguments and leave
     const stopped = declarations.memberTypeOf(cut.deps, { ...request, receiver: cut.booleanBox }).value;
     assert.equal(stopped.kind, "refused");
     assert.strictEqual(declarations.membersOf(cut.deps, cut.booleanBox).value, stopped);
+    const stoppedRecipe = cut.deps.classDescriptionOf(cut.box.tsonic.definition, "instance").recipe;
+    const unread = { get access() { assert.fail("a stopped lookup cannot open the selector"); } };
+    assert.equal(stoppedRecipe.header(headerUnit, unread) === stopped, true);
+    assert.equal(stoppedRecipe.member(headerUnit, unread, "read") === stopped, true);
     assert.deepEqual(phase.observed.map(row => row.slice(0, 2)), prefix);
   }
 });
@@ -284,6 +507,32 @@ test("memberTypeOf reads only the requested declared structural member, without 
   for (const member of [-0, -1, 0.5, inventory.members.length])
     assert.throws(() => declarations.memberTypeOf(deps, { receiver, member, access: "read" }), /actual member of the receiver inventory/);
   assert.throws(() => declarations.memberTypeOf(deps, { receiver, member: 0 }), /requires its exact access/);
+});
+
+test("memberTypeOf uses the closed mapped receiver and the requested property arm", async () => {
+  const fixture = await loadFrontFixture();
+  const actual = fixture.checkedModuleOf(`
+    type Slots<Value> = { [Key in "id"]: Value };
+    type View<Value> = { readonly [Key in "id"]: Value };
+    export function accept(first: Slots<boolean>, second: Slots<string>, view: View<string>): void {}
+  `);
+  const routine = actual.checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const deps = { types: actual.interner, typeWork: fixtureTypeWork(types),
+    get modules() { throw new Error("a projected slot has no backing declaration to read"); } };
+  const parameters = routine.parameters.nodes.map(parameter => parameter.type.tsonic.type.value);
+  const selected = parameters.map(receiver => {
+    const member = types.readType(actual.interner, receiver).members[0];
+    assert.equal(member.origins[0].kind, "mapped");
+    const answer = declarations.memberTypeOf(deps, { receiver, member: 0, access: "read-write" }).value;
+    assert.equal(answer.kind, "ok");
+    assert.deepEqual(answer.value, { access: "read-write", read: member.read, write: member.write });
+    return answer.value;
+  });
+  assert.notEqual(selected[0].read, selected[1].read);
+  assert.equal(selected[0].read, selected[0].write);
+  assert.equal(selected[1].read, selected[1].write);
+  assert.equal(selected[2].read, selected[1].read);
+  assert.equal(selected[2].write, null);
 });
 
 test("memberTypeOf does not guess an inference result, unretained association, or missing original error cause", async () => {
@@ -505,6 +754,32 @@ function nativeRequest(source, module, statement) {
   return { node, request };
 }
 
+test("a native array member uses the element of its actual receiver annotation despite checker erasure", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture,
+    "export function inspect(integers:Native[], floats:number[], named:Array<Native>) { integers.inspect; floats.inspect; named.inspect; }",
+    true, [], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent },
+      { name: "lib.es2023.array.d.ts", text: "interface Array<T> { readonly inspect:T; }" }]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const deps = { ...captured.value, typeExpansion: input.limits.instantiation.typeExpansion };
+  const [integers, floats, named] = [0, 1, 2].map(position => nativeRequest(deps, input.snapshot.entryPoint, position).request);
+  assert.equal(integers.member.declaration, floats.member.declaration);
+  assert.equal(integers.receiver, named.receiver);
+  for (const [request, primitive] of [[integers, "int32"], [floats, "float64"], [named, "int32"]]) {
+    const array = types.readType(deps.types, request.receiver);
+    assert.equal(array.kind, "array");
+    assert.deepEqual(types.readType(deps.types, array.element), { kind: "primitive", primitive });
+    const selected = declarations.memberTypeOf(deps, request).value;
+    assert.equal(selected.kind, "ok");
+    assert.equal(selected.value.read, array.element);
+  }
+  assert.throws(() => declarations.memberTypeOf(deps, { ...integers, receiver: floats.receiver }),
+    /crossed receiver, selection or role/u);
+});
+
 test("native member type demand follows both actual Checked occurrences and their independent declaration applications", async tester => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -531,6 +806,12 @@ test("native member type demand follows both actual Checked occurrences and thei
   assert.notDeepEqual(types.memberTypeRequestData(left), types.memberTypeRequestData(right));
   assert.equal(new Set(selected.map(row => ids.encodeKey(types.memberTypeRequestData(row.request)))).size, 4);
   for (const { node, request } of selected) {
+    const inventory = declarations.membersOf(deps, request).value;
+    assert.equal(inventory.kind, "ok");
+    assert.equal(inventory.value.receiver, request.receiver);
+    const entry = inventory.value.members.find(row => row.readOrigins.some(origin => origin.declaration === request.member.declaration));
+    assert.equal(entry.key.value, node.name.text);
+    assert.equal(entry.kind, node.name.text === "marker" ? "property" : "method");
     const choice = declarations.memberTypeOf(deps, request);
     assert.equal(choice.kind, "done");
     assert.equal(choice.value.kind, "ok");
@@ -564,6 +845,13 @@ test("native member type demand follows both actual Checked occurrences and thei
     } };
   } };
   assert.throws(() => declarations.memberTypeOf(crossed, left), /crossed receiver, selection or role/u);
+  assert.throws(() => declarations.membersOf(crossed, left), /crossed receiver, selection or role/u);
+  const coldWork = types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 10000 });
+  const coldDeps = { ...deps, typeWork: coldWork, checkedArrayMemberOf: () => assert.fail("stopped inventory opens no selection") };
+  const stoppedInventory = declarations.membersOf(coldDeps, left).value;
+  assert.equal(stoppedInventory.kind, "refused");
+  assert.equal(stoppedInventory === types.typePublicationRefusalOf(coldWork), true);
+  assert.equal(declarations.membersOf(coldDeps, right).value === stoppedInventory, true);
   assert.throws(() => declarations.memberTypeOf(deps, { ...left, access: "write" }), /crossed receiver, selection or role/u);
   assert.throws(() => declarations.memberTypeOf(deps, { ...left, member: 0 }), /actual retained typed member inventory/u);
 
@@ -607,21 +895,33 @@ test("native member type demand follows both actual Checked occurrences and thei
   const registered = registration.createSourceSemanticQueries(base, { inference: liveInference, groups: liveGroups,
     sources: checkedSourceViews(liveDeclarations.modules), forms: registration.formDiagnosticsQuery(base, () => false),
     projectForms: new Map(), groupForms: () => assert.fail("No Forms dependency in an independent member type demand"),
-    bindingScopeOf: liveInference.bindingScopeOf, verification: () => assert.fail("No solve during an independent member type demand") });
-  const database = createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand"), "recorded");
+    bindingScopeOf: liveInference.bindingScopeOf,
+    placementViews: {
+      get types() { return assert.fail("No solve during an independent member type demand"); },
+      declarationOf: () => assert.fail("No placement declaration during an independent member type demand"),
+    } });
+  const database = observeQueryCalls(createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand")));
   const memberQuery = registered.queries.memberTypeOf;
+  const inventoryQuery = registered.queries.membersOf;
   const exactCopy = request => ({ ...request, member: { ...request.member, occurrence: { ...request.member.occurrence },
     receiver: { ...request.member.receiver } } });
   const live = [0, 1].map(index => nativeRequest(liveDeclarations, input.snapshot.entryPoint, index));
   for (const { request } of live) {
+    const inventory = database.run(inventoryQuery, request);
+    assert.equal(inventory.kind, "completed");
+    assert.equal(database.run(inventoryQuery, exactCopy(request)).value === inventory.value, true);
+    assert.deepEqual(database.errorOf({ request: { query: "membersOf", key: types.memberTypeRequestData(request) },
+      position: { kind: "result" } }), { kind: "completed", error: null });
     const first = database.run(memberQuery, request);
     assert.equal(first.kind, "completed");
     const warm = database.run(memberQuery, exactCopy(request));
     assert.equal(warm.kind, "completed");
     assert.equal(warm.value === first.value, true);
   }
-  const starts = database.trace().filter(row => row.kind === "start" && row.fact.query === "memberTypeOf");
-  assert.deepEqual(starts.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const starts = database.started.filter(row => row.query === "memberTypeOf");
+  assert.deepEqual(starts.map(row => row.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const inventories = database.started.filter(row => row.query === "membersOf");
+  assert.deepEqual(inventories.map(row => row.key), live.map(row => types.memberTypeRequestData(row.request)));
   const completed = live.map(({ request }) => {
     const value = database.run(memberQuery, request).value;
     const origin = { request: { query: "memberTypeOf", key: types.memberTypeRequestData(request) }, position: { kind: "result" } };
@@ -629,7 +929,7 @@ test("native member type demand follows both actual Checked occurrences and thei
     return { kind: "memberTypeOf", request: exactCopy(request), value, origin, error: null };
   });
   const rules = table({ types: liveDeclarations.types, typeExpansion: input.limits.instantiation.typeExpansion,
-    selectedNativeFacts: input.snapshot.nativeFacts, libraries: capture.value.libraries });
+    selectedNativeFacts: input.snapshot.nativeFacts });
   const { request: original, node } = live[0];
   const emptyBindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const reader = (receiver, occurrence, work) => rules.member({ context: { occurrence, bindings: emptyBindings, origin: node.origin },

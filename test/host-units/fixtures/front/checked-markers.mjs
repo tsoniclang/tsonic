@@ -11,10 +11,10 @@ export async function captureCheckedMarkers() {
     + 'export const Plain: Layout = { flag: true };';
   const root = "/project/node_modules/marker-fixture";
   const registration = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "semantics" };
-  const extensions = fixture.front.createCheckerExtensions([{ reference: registration, value: { kind: "semantics-module", value: {
+  const extensions = fixture.front.createCheckerExtensions([{ reference: registration, outputs: [{ kind: "semantics-module", value: {
     moduleSpecifier: "marker-fixture", packageName: "marker-fixture", packageVersion: "1.0.0", capabilities: ["call-marker"],
     exports: [{ kind: "call-marker", exportName: "struct", marker: "struct" }, { kind: "call-marker", exportName: "field", marker: "field" }],
-  } } }]);
+  } }] }]);
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     providerPackages: [{ root: "/semantics", name: "semantics" }], semanticModules: [registration],

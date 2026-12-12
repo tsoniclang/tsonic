@@ -3,13 +3,13 @@ import type { ModuleId, PackageId } from "../ids/contract.js";
 import type { SelectedNativeFacts } from "../ir-types/contract.js";
 import type { HostProgram } from "../ir-program/contract.js";
 import type {
-  CheckerExtensions, CompilerLimits, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot, PreparedImportSource,
+  CapturedTargetProject, CheckerExtensions, CompilerLimits, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot,
+  PreparedImportSource, SelectedHostRequest, TargetSourceContributions,
 } from "../pipeline/contract.js";
 import type {
   Artifact,
   ArtifactLimits,
   ArtifactReconstruction,
-  ArtifactUpdate,
   PublishedOutput,
   PublishedTarget,
   PublicationLimits,
@@ -63,14 +63,31 @@ export interface TargetSessionInput {
 
 export interface TargetArtifacts {
   readonly artifacts: readonly Artifact[];
-  readonly roots: readonly string[];
-  readonly contracts: readonly ArtifactUpdate[];
 }
 
 export type TargetHandoff = (
   program: HostProgram,
   options: TargetOptions,
 ) => Result<TargetArtifacts>;
+
+export interface PreparedTargetSession {
+  readonly supplySource: () => Result<TargetSourceContributions>;
+  readonly handoff: TargetHandoff;
+}
+
+export interface PreparedTargetRequest extends SelectedHostRequest {
+  readonly targetModule: PackageId;
+  readonly capabilityModules: readonly PackageId[];
+  readonly source: CapturedTargetProject;
+}
+
+export interface PreparedTargetPack {
+  readonly package: PackageId;
+  readonly capabilityModules: readonly PackageId[];
+  readonly withSession: <Value>(selection: SelectedTarget, compile: (session: PreparedTargetSession) => Result<Value>) => Result<Value>;
+}
+
+export type CompilePreparedTarget = (request: PreparedTargetRequest, pack: PreparedTargetPack) => Result<TargetArtifacts>;
 
 export interface TargetFailure {
   readonly targetId: string;

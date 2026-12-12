@@ -11,7 +11,7 @@ export async function applyInitializationCases(suite) {
   const location = producer => ({ owner: { kind: "body", execution }, producer });
   const symbolicCell = index => ({ kind: "parameter", index });
   const arena = roles => ({ cells: roles.map((role, id) => ({ id, role,
-    occurrence: { kind: "entry", execution, local: id }, lifetimes: [] })),
+    occurrence: { kind: "entry", execution, local: id } })),
     projections: [], producers: [], contexts: [], boundProducers: [], origins: [], boundaries: [] });
   const event = { kind: "callback", subject: location(0), exit: "return" };
   const no = () => ({ alternatives: [] });
@@ -51,13 +51,12 @@ export async function applyInitializationCases(suite) {
     const normal = { kind: "return" };
     const base = { key: { kind: "body", execution }, callbacks: [], returns: true, arena: {
       ...arena([]), cells: [{ id: 0, role: { kind: "static", declaration },
-        occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: { owner: definition, node: 1 } } } },
-        lifetimes: [] }],
+        occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: { owner: definition, node: 1 } } } } }],
     }, initialization: { cells: [0], events: [], conditions: [no(), yes()], points: [need, need, normal],
       rows: [0, 1, 2].flatMap(point => [{ point, cell: null, condition: 0 }, { point, cell: 0, condition: point === 2 ? 1 : 0 }]) } };
     const resources = () => ({ ...limits(), eventCount: 0 });
     const invoke = (value = base, checked = null, actual = resources()) =>
-      staticInitializationOf(value, key => checked?.has(key) === true, actual);
+      staticInitializationOf(value, key => checked?.has(key) === true, actual, "module");
     const first = complete(invoke());
     assert.deepEqual(first.unmet, [{ declaration, at, witness }]);
     assert.equal(first.writes.length, 1);
@@ -91,7 +90,7 @@ export async function applyInitializationCases(suite) {
       summary => { summary.initialization.cells = [1]; },
       summary => { summary.arena.cells[0].role = symbolicCell(0); },
       summary => { summary.initialization.points[2] = { kind: "before", at, subject: location(0) }; },
-      summary => { summary.initialization.points[2] = { kind: "completed", handle: location(0), exit: "return" }; },
+      summary => { summary.initialization.points[2] = { kind: "completed", handle: location(0), computation: execution, exit: "return" }; },
       summary => { summary.initialization.rows[4].condition = 1; },
       summary => { summary.returns = false; },
     ]) {
@@ -105,7 +104,7 @@ export async function applyInitializationCases(suite) {
     const stoppedReader = staticInitializationOf(base, () => {
       flow.refuseAccount(abandoned.account, refusal);
       return true;
-    }, abandoned);
+    }, abandoned, "module");
     assert.equal(stoppedReader, refusal);
     const { work, entries } = InvocationAccount.stateOf(exact.account);
     for (const [dimension, needed] of [["work", work], ["result-entries", entries]]) {
@@ -134,9 +133,8 @@ export async function applyInitializationCases(suite) {
       error => error instanceof TypeError && error.message === "Initialization requires canonical source completion conditions");
   });
 
-  await suite.test("the canonical initialization codec retains every distinct read point and its source-cell selector", async () => {
-    const { printInitializationTable } = await import("../../../packages/host/dist/ir-facts/print.js");
-    const { parseInitializationTable } = await import("../../../packages/host/dist/ir-facts/parse.js");
+  await suite.test("initialization equality distinguishes actual read points and source-cell selectors", async () => {
+    const { initializationEquals } = await import("../../../packages/host/dist/ir-facts/summary-equals.js");
     const key = { kind: "declared", execution: { request: { definition, endpoint: "api-body", ordinal: 2,
       bindings: { kind: "parametric" } }, provided: 1 } };
     const source = { kind: "body", value: { body, node: 0 } };
@@ -149,22 +147,25 @@ export async function applyInitializationCases(suite) {
       { kind: "before", at, subject: location(0) },
     ]);
     points.push({ kind: "return" }, { kind: "unwind" },
-      { kind: "completed", handle: { owner: { kind: "summary", key }, producer: 1 }, exit: "return" },
-      { kind: "completed", handle: location(0), exit: "unwind" });
+      { kind: "completed", handle: { owner: { kind: "summary", key }, producer: 1 }, computation: execution, exit: "return" },
+      { kind: "completed", handle: location(0), computation: execution, exit: "unwind" });
     const table = { cells: [2, 0, 1, 3, 4, 5],
       events: [{ kind: "callback", subject: location(0), exit: "return" },
         { kind: "handle", subject: { owner: { kind: "summary", key }, producer: 1 }, exit: "unwind" }],
       conditions: [no(), yes(), { alternatives: [[0], [1]] }], points,
       rows: points.flatMap((_point, point) => [{ point, cell: null, condition: 0 }, { point, cell: 0, condition: 2 }]) };
-    const text = printInitializationTable(table);
-    const parsed = parseInitializationTable(text);
-    assert.equal(parsed.kind, "parsed");
-    assert.deepEqual(parsed.value, table);
-    assert.equal(printInitializationTable(parsed.value), text);
-    for (const changed of [text.replace("cell=0, witness", "witness"), text.replace("edge=null", "edge=\"other\""),
-      text.replace("conditions=[", "conditions=missing["), text.replace("BoundProducerRef(", "ProducerRef("),
-      text.trimEnd().slice(0, -1), text + "unexpected"])
-      assert.equal(parseInitializationTable(changed).kind, "invalid-text");
+    const compare = changed => initializationEquals(table, changed, limits().account);
+    assert.deepEqual(compare(structuredClone(table)), { kind: "complete", value: true });
+    for (const alter of [
+      value => { value.points[0].cell += 1; },
+      value => { value.points[2].at.edge = "unwind"; },
+      value => { value.points[0].witness.via[0].row += 1; },
+      value => { value.events[0].subject.producer += 1; },
+    ]) {
+      const changed = structuredClone(table);
+      alter(changed);
+      assert.deepEqual(compare(changed), { kind: "complete", value: false });
+    }
   });
 
   await suite.test("private initialization result slots use the signed completion default only through actual supplied cell bindings", () => {
@@ -175,7 +176,8 @@ export async function applyInitializationCases(suite) {
     selected.table.cells = [0, 1];
     selected.binding.cells = [{ kind: "cell", index: 1 }, { kind: "cell", index: 2 }];
     selected.table.points = [{ kind: "before", at, subject: location(0) }, { kind: "return" }, { kind: "unwind" },
-      { kind: "completed", handle: location(1), exit: "return" }, { kind: "completed", handle: location(1), exit: "unwind" }];
+      { kind: "completed", handle: location(1), computation: execution, exit: "return" },
+      { kind: "completed", handle: location(1), computation: execution, exit: "unwind" }];
     selected.table.rows = selected.table.points.map((_point, point) => ({ point, cell: null, condition: 0 }));
     const rows = complete(bindInitialization(input(selected), limits()));
     assert.deepEqual(rows, selected.table.points.flatMap((point, index) => [
@@ -240,7 +242,7 @@ export async function applyInitializationCases(suite) {
     importing.binding.events = [{ kind: "never" }];
     assert.deepEqual(complete(bindInitialization(input(importing), limits())),
       [{ point: { kind: "return" }, cell: null, condition: no() }]);
-    for (const point of [{ kind: "unwind" }, { kind: "completed", handle: location(0), exit: "unwind" }]) {
+    for (const point of [{ kind: "unwind" }, { kind: "completed", handle: location(0), computation: execution, exit: "unwind" }]) {
       const child = simple(); child.table.points = [point];
       complete(bindInitialization(input(wrapper([child])), limits()));
     }

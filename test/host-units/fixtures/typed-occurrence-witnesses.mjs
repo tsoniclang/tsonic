@@ -4,71 +4,6 @@ import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { captureSingleModule, loadFrontFixture } from "./front/checked-module.mjs";
 import { analysisInput } from "./front/analysis-input.mjs";
 
-export async function tirFixtureAdmission() {
-  const { tirReadyReadAdmission } = await import("../../../packages/host/dist/ir-program/index.js");
-  return () => tirReadyReadAdmission(createAccount({ maximumWork: 1000000, maximumResultEntries: 1000000 }));
-}
-
-export async function tirFixtureVerifier(verify) {
-  const admission = await tirFixtureAdmission();
-  return (input, subject) => {
-    const result = verify(input, subject, admission());
-    assert.equal(result.kind, "complete");
-    return result.violations;
-  };
-}
-
-export const tirFixtureBodyVerifier = verify => tirFixtureVerifier((input, subject, admit) => verify(input, admit)(subject));
-
-export const suppliedTirScopes = read => target => ({ kind: "complete", scopes: read(target) });
-
-export function checkTirAdmissionCuts(freshAdmission, invoke) {
-  const original = Object.freeze({ kind: "refused", diagnostics: [] });
-  function run(maximum) {
-    const admit = freshAdmission();
-    const reads = [];
-    let requests = 0;
-    let refused = false;
-    const stop = invoke(request => {
-      assert.equal(refused, false, "no request follows the original admission refusal");
-      if (requests++ === maximum) {
-        refused = true;
-        return original;
-      }
-      return admit(request);
-    }, reader => {
-      assert.equal(refused, false, `${reader} must stay unread after the original refusal`);
-      reads.push(reader);
-    });
-    return { stop, requests, reads };
-  }
-  const complete = run(Infinity);
-  assert.equal(complete.stop, null);
-  assert.ok(complete.requests > 0);
-  for (let maximum = 0; maximum < complete.requests; maximum += 1) {
-    const cut = run(maximum);
-    assert.equal(cut.stop === original, true, `original refusal at request ${maximum}`);
-    assert.equal(cut.requests, maximum + 1);
-    assert.deepEqual(cut.reads, complete.reads.slice(0, cut.reads.length));
-  }
-  return complete.reads;
-}
-
-export function checkTirVerifierAdmissionCuts(freshAdmission, verify, input, subject) {
-  return checkTirAdmissionCuts(freshAdmission, (admit, read) => {
-    const observed = { ...input,
-      bodyOf: instance => { read("bodyOf"); return input.bodyOf(instance); },
-      bindingScopesOf: (...request) => { read("bindingScopesOf"); return input.bindingScopesOf(...request); },
-      staticStorageOf: declaration => { read("staticStorageOf"); return input.staticStorageOf(declaration); },
-      memberTableOf: (...request) => { read("memberTableOf"); return input.memberTableOf(...request); },
-    };
-    const result = verify(observed, subject, admit);
-    return result.kind === "resource-stop" ? result.stop : null;
-  });
-}
-
-export const checkTirBodyAdmissionCuts = (freshAdmission, verify, input, subject) =>
-  checkTirVerifierAdmissionCuts(freshAdmission, (observed, body, admit) => verify(observed, admit)(body), input, subject);
 
 export async function checkCommaSequence() {
   const fixture = await loadFrontFixture();
@@ -76,8 +11,6 @@ export async function checkCommaSequence() {
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function combine(first: boolean, next: boolean): boolean {
@@ -128,10 +61,6 @@ export async function checkCommaSequence() {
   const comma = returned.expression.expression;
   const type = comma.left.tsonic.convertedType;
   assert.notEqual(type, comma.right.tsonic.convertedType);
-  const wrong = { ...comma, tsonic: { ...comma.tsonic, type, convertedType: type } };
-  const changed = { ...exact, root: { ...exact.root, statements: { ...exact.root.statements,
-    nodes: [{ ...returned, expression: { ...returned.expression, expression: wrong } }] } } };
-  assert.equal(verifyTir(typed.value.verifierOf(module.module), changed).some(issue => issue.rule === "operation-type"), true);
 
   const control = `export let unset: boolean;
     export function stop(flag: boolean): boolean { throw flag; }
@@ -147,7 +76,13 @@ export async function checkCommaSequence() {
     module: input.snapshot.entryPoint, start: returning.lastIndexOf("unset"), length: "unset".length, derived: [],
   } });
 
-  for (const body of ["return ((value), flag);", "(value); return flag;"]) {
+  const effectFree = `export function sample(flag: boolean): boolean { let value: boolean; return ((value), flag); }`;
+  const invalid = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", effectFree, ["sample"]));
+  assert.equal(invalid.kind, "refused");
+  assert.equal(Object.hasOwn(invalid, "value"), false);
+  assert.deepEqual(invalid.diagnostics.map(row => row.code.rendered), ["TS2695"]);
+
+  for (const body of ["return (flag = (value), flag);", "(value); return flag;"]) {
     const text = `export function sample(flag: boolean): boolean { let value: boolean; ${body} }`;
     const missing = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, ["sample"]));
     assert.equal(missing.kind, "refused");
@@ -166,7 +101,6 @@ export async function checkCoalescingAssignment() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { verifyOccurrenceOperation } = await import("../../../packages/host/dist/ir-tir/verify-occurrences.js");
   for (const absent of ["null", "undefined"]) {
     const optional = `boolean | ${absent}`;
     const input = analysisInput(fixture, "sdk-minimal", `
@@ -190,23 +124,16 @@ export async function checkCoalescingAssignment() {
       assert.equal(assignment.tsonic.calculation, null);
       assert.deepEqual(assignment.tsonic.selection, { kind: "coalesce", control: assignment.left.id, right: assignment.right.id, disposition: "dynamic" });
       assert.deepEqual(assignment.right.tsonic.demand, { kind: "selected", control: assignment.left.id, when: "absent" });
-      const wrongRight = { ...assignment.right, tsonic: { ...assignment.right.tsonic, convertedType: types.terms[type].value } };
-      const findings = [];
-      verifyOccurrenceOperation({ ...assignment, right: wrongRight }, types, null, null,
-        (rule, node, detail) => findings.push([rule, node.id, detail]));
-      assert.deepEqual(findings, [["operation-type", assignment.id,
-        "conditional assignment requires its read-write storage and only its selected RHS embedding"]]);
       const entry = body.mir.blocks[body.mir.entries.find(row => row.provided === body.tir.params.length).block];
       const snapshots = entry.statements.filter(row => row.kind === "assign" && row.tir.node === assignment.left.id);
       assert.equal(snapshots.length, 1);
       const [snapshot] = snapshots;
-      assert.equal(entry.terminator.kind, "switch");
+      assert.equal(entry.terminator.kind, "absence-test");
       assert.deepEqual(entry.terminator.operand, { kind: "place", place: snapshot.place });
-      const [absence] = entry.terminator.targets;
-      assert.deepEqual(body.mir.constants[absence.constant].value, { kind: "literal", value: { kind: "absence" } });
+      assert.notEqual(entry.terminator.absent, entry.terminator.present);
       const stores = body.mir.blocks.flatMap(block => block.statements.flatMap(row =>
         row.kind === "assign" && row.tir.node === assignment.id && row.place === snapshot.value.operand.place ? [block.id] : []));
-      assert.deepEqual(stores, [absence.target]);
+      assert.deepEqual(stores, [entry.terminator.absent]);
       const constant = value => value === null ? { kind: "absence", type } : { kind: "boolean", type, value };
       const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
         selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
@@ -228,8 +155,6 @@ export async function checkOptionalEmbedding() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -258,7 +183,7 @@ export async function checkOptionalEmbedding() {
       .filter(row => row.kind === "assign" && row.value.kind === "convert").map(row => row.value.operation.decision.operation);
     assert.equal(types.terms[resultType].kind, "optional");
     assert.equal(operation.to, resultType);
-    assert.equal(operation.embedding.conversion, name.startsWith("absent") ? "absence" : "union-injection");
+    assert.equal(operation.embedding.conversion, name.startsWith("absent") ? "absence" : "optional-injection");
     assert.deepEqual(operation.embedding.check, { kind: "none" });
     if (name === "absentNull" || name === "absentBoolUndefined") absenceEndpoints.push([operation.from, operation.to]);
     if (name === "absentBoolUndefined") {
@@ -266,25 +191,6 @@ export async function checkOptionalEmbedding() {
       const read = returned.expression;
       const resolution = read.tsonic.resolution;
       assert.deepEqual(resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
-      const printed = printTir(body.tir);
-      const decoded = parseTir(printed);
-      assert.equal(decoded.kind, "parsed");
-      assert.deepEqual(decoded.value.root.statements.nodes[0].expression.tsonic.resolution, resolution);
-      assert.equal(printTir(decoded.value), printed);
-      const captured = captureSourceBarrier(input);
-      assert.equal(captured.kind, "ok");
-      const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-      assert.equal(typed.kind, "ok");
-      const context = typed.value.verifierOf(module.module);
-      const present = types.terms[resultType].value;
-      for (const phase of [
-        { ...read.tsonic, type: present },
-        { role: "assignment-target", resolution, access: { kind: "write", storage: operation.from } },
-      ]) {
-        const changed = { ...body.tir, root: { ...body.tir.root, statements: { ...body.tir.root.statements,
-          nodes: [{ ...returned, expression: { ...read, tsonic: phase } }] } } };
-        assert.equal(verifyTir(context, changed).some(issue => issue.rule === "intrinsic-value-use" && issue.site.node === read.id), true);
-      }
     }
     const unit = { query: "constValue", key: [body.instance, "compile-time"] };
     if (name === "unavailableBits") {
@@ -315,8 +221,6 @@ export async function checkLabelledTransfers() {
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
-  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const input = analysisInput(fixture, "sdk-minimal", `
     export function advance(flag: boolean, again: boolean, keep: boolean): boolean {
       outer: for (; flag; flag = false) {
@@ -348,7 +252,6 @@ export async function checkLabelledTransfers() {
   assert.equal(source.kind, "ok");
   const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const verifier = typed.value.verifierOf(module.module);
   const frontDeps = { extensions: input.extensions, navigationCapture: input.limits.navigationCapture };
   const opened = fixture.front.openCheckedProgram(frontDeps, input.snapshot);
   assert.equal(opened.kind, "ok");
@@ -377,35 +280,13 @@ export async function checkLabelledTransfers() {
     const name = declaration.name.text;
     const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.signatures[0].body);
     const original = [...typed.value.bodies.values()].find(row => row.body === body.instance.body && row.bindings.kind === "instantiated");
-    const parsed = parseTir(printTir(original));
-    assert.equal(parsed.kind, "parsed");
-    const decodedVerifier = { ...verifier, module: { ...verifier.module,
-      bodies: verifier.module.bodies.map(row => row === original ? parsed.value : row) } };
-    assert.deepEqual(verifyTir(decodedVerifier, parsed.value), []);
-    const { labels, transfers } = transferNodes(parsed.value.root, name);
+    const { labels, transfers } = transferNodes(original.root, name);
     for (const [occurrence, owner] of [...labels.map(label => [label, label]), ...transfers]) {
       const target = { body: body.instance.body, node: owner.id };
       assert.deepEqual(occurrence.tsonic.target, target);
       assert.deepEqual(occurrence.label.tsonic, { role: "label", target });
       assert.equal(captured.value.checkerViews.some(row => row.node.node === occurrence.label.id), false);
       assert.equal(captured.value.references.some(row => row.occurrence.node === occurrence.label.id), false);
-    }
-    if (labels.length > 1) {
-      const [transfer, expected] = transfers[0];
-      const crossed = { body: body.instance.body, node: labels.find(label => label !== expected).id };
-      for (const fields of [[transfer], [transfer.label], [transfer, transfer.label]]) {
-        const saved = fields.map(field => field.tsonic);
-        for (const field of fields) field.tsonic = { ...field.tsonic, target: crossed };
-        assert.equal(verifyTir(decodedVerifier, parsed.value).some(row => row.rule === "node-reference" && row.site.node === transfer.id), true);
-        for (const [index, field] of fields.entries()) field.tsonic = saved[index];
-      }
-      const crossedSource = structuredClone(verifier.source);
-      const sourceBody = crossedSource.bodies.find(row => row.body === body.instance.body);
-      const [[checkedTransfer]] = transferNodes(sourceBody.root, name).transfers;
-      const sourceCallable = crossedSource.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === name);
-      checkedTransfer.label.tsonic = sourceCallable.parameters.nodes[0].name.tsonic;
-      const findings = verifyTir({ ...decodedVerifier, source: crossedSource }, parsed.value);
-      assert.equal(findings.some(row => row.rule === "node-reference" && row.site.node === transfer.id), true);
     }
     const literal = value => ({ kind: "boolean", type: body.tir.completion, value });
     for (const flag of [false, true]) for (const second of [false, true]) for (const keep of [false, true]) {
@@ -428,7 +309,6 @@ export async function checkVoidOperand() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { evaluate, resumeEvaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { verifyOccurrenceOperation } = await import("../../../packages/host/dist/ir-tir/verify-occurrences.js");
   const source = `
     function act(flag: boolean, message: string): boolean { if (flag) return flag; throw message; }
     function effect(flag: boolean, message: string): void { if (flag) return; throw message; }
@@ -465,17 +345,6 @@ export async function checkVoidOperand() {
     assert.deepEqual(selected.operands, [expression.expression.tsonic.convertedType]);
     assert.deepEqual(types.terms[selected.operands[0]], callee === effect
       ? { kind: "intrinsic", intrinsic: "void" } : { kind: "primitive", primitive: "bool" });
-    for (const invalid of ["operation", "execution", "result", "operand"]) {
-      const changed = structuredClone(expression);
-      const decision = changed.tsonic.operation.decision.decision;
-      if (invalid === "operation") decision.operation = { kind: "type-query" };
-      if (invalid === "execution") decision.execution = { kind: "invocation", writesStorage: false, failure: "unwind" };
-      if (invalid === "result") changed.tsonic.type = changed.tsonic.convertedType = decision.result = body.tir.params[0].tsonic.storage;
-      if (invalid === "operand") decision.operands[0] = expression.tsonic.type;
-      const findings = [];
-      verifyOccurrenceOperation(changed, types, null, null, rule => findings.push(rule));
-      assert.deepEqual(findings, ["operation-type"], invalid);
-    }
     assert.equal(body.mir.blocks.length, 2);
     const [entry, continuation] = body.mir.blocks;
     const call = entry.terminator;

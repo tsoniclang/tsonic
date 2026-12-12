@@ -1,15 +1,147 @@
 import assert from "node:assert/strict";
-import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { nativeFactsFixture, sameHandleActivation } from "./fixtures/native-facts.mjs";
 
 const issue = (rule, field, index) => ({ rule, site: { field, index }, detail: [{ kind: "text", value: field }] });
 
 export async function nativeFactsCases(suite, product) {
+  await suite.test("concatenation proves both selected native string carriers before admitting the result", () => {
+    const literal = (base, value) => ({ kind: "literal", base, value: { kind: "string", value } });
+    const terms = [{ kind: "string" }, literal(0, "λ"), literal(1, "λ"), literal(1, "."),
+      { kind: "primitive", primitive: "int32" }, literal(4, "λ")];
+    const table = { terms, signatures: [] };
+    const check = operands => product.nativeStringConcatenationOf(table, operands, index => terms[index], () => true);
+    assert.equal(check([2, 1]), 0);
+    assert.equal(check([1, 1]), 0);
+    for (const operands of [[2, 4], [4, 2]]) assert.equal(check(operands), "mixed-native-scalar");
+    for (const operands of [[2, 3], [4, 4], [5, 0], [5, 4], [2, 6], [0], [0, 0, 0]]) assert.equal(check(operands), "unavailable");
+    const reached = cap => {
+      const reads = [];
+      let work = 0;
+      const admit = units => (work += units) <= cap;
+      const pair = [2, 0];
+      Object.defineProperty(pair, 1, { get() { reads.push("second"); return 0; } });
+      const result = product.nativeStringConcatenationOf(table, pair, index => {
+        if (!admit(1)) return null;
+        reads.push(index);
+        return terms[index];
+      }, admit);
+      return { reads, result, work };
+    };
+    const exact = reached(Infinity);
+    assert.deepEqual(exact.reads, [2, 1, 0, "second", 0]);
+    assert.equal(reached(exact.work).result, 0);
+    for (let cap = 0; cap < exact.work; cap += 1) {
+      const limited = reached(cap);
+      assert.equal(limited.result, "resource-stop");
+      assert.deepEqual(limited.reads, exact.reads.slice(0, limited.reads.length));
+    }
+  });
+  await suite.test("integer flow proves whole-domain containment or uses only the selected out-of-range check", () => {
+    const term = primitive => ({ kind: "primitive", primitive });
+    const stop = {};
+    const noConversion = { nativeIntegerWidths: [], get conversions() { return assert.fail("conversion rows not demanded"); } };
+    for (const [source, target] of [["int32", "int64"], ["uint32", "int64"], ["uint64", "uint128"]])
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), noConversion, () => null), { kind: "fits" });
+    for (const [source, target] of [["float64", "int32"], ["int32", "bool"], ["int32", "int32"]])
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), noConversion, () => assert.fail("not a conversion")), { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFlowOf(term("native-int"), term("int64"), noConversion, () => null), { kind: "unavailable" });
+    for (const [source, target] of [["int64", "int32"], ["uint64", "int64"], ["int8", "uint128"]]) {
+      const profile = { nativeIntegerWidths: [], conversions: [] };
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), profile, () => null), { kind: "lossy" });
+      let missingLawWork = 0;
+      const missingLawCut = product.nativeIntegerFlowOf(term(source), term(target), noConversion,
+        count => (missingLawWork += count) > 2 ? stop : null);
+      assert.equal(missingLawCut.kind === "resource-stop" && missingLawCut.stop === stop, true);
+      for (const kind of ["wrap", "saturate", "constant", "not-applicable"])
+        assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target),
+          { ...profile, conversions: [{ from: source, to: target, outOfRange: { kind } }] }, () => null), { kind: "lossy" });
+      for (const failure of ["abort", "unwind"]) {
+        for (let cap = 0; cap <= 6; cap += 1) {
+          const reads = [];
+          const facts = { nativeIntegerWidths: [], get conversions() {
+            reads.push("vector");
+            return [{ get from() { reads.push("foreign"); return target; }, get to() { return assert.fail("foreign pair"); } },
+              { get from() { reads.push("pair"); return source; }, to: target, get outOfRange() { reads.push("law"); return { kind: "fail", failure }; },
+                get rounding() { return assert.fail("already integral"); } }];
+          } };
+          let spent = 0;
+          const result = product.nativeIntegerFlowOf(term(source), term(target), facts, count => (spent += count) > cap ? stop : null);
+          if (cap < 6) assert.equal(result.kind === "resource-stop" && result.stop === stop, true);
+          else assert.deepEqual(result, { kind: "checked", failure });
+          assert.deepEqual(reads, ["vector", "foreign", "pair", "law"].slice(0, Math.max(0, cap - 2)));
+        }
+      }
+    }
+  });
+  await suite.test("a portable integer destination admits known domains without acquiring exact width", () => {
+    const term = primitive => ({ kind: "primitive", primitive });
+    const stop = {};
+    for (let cap = 0; cap <= 5; cap += 1) {
+      const reads = [];
+      const nativeIntegerWidths = [
+        { get carrier() { reads.push("other"); return "native-uint"; }, get bits() { return assert.fail("other carrier"); } },
+        { get carrier() { reads.push("target"); return "native-int"; },
+          bits: { get minimum() { reads.push("minimum"); return 32; } } },
+      ];
+      const facts = { nativeIntegerWidths, get conversions() { return assert.fail("no selected range law"); } };
+      let work = 0;
+      const result = product.nativeIntegerFlowOf(term("int32"), term("native-int"), facts,
+        count => (work += count) > cap ? stop : null);
+      if (cap === 5) assert.deepEqual(result, { kind: "fits" });
+      else assert.equal(result.kind === "resource-stop" && result.stop === stop, true);
+      assert.deepEqual(reads, ["other", "target", "minimum"].slice(0, Math.max(0, cap - 2)));
+      if (cap !== 5) continue;
+      assert.deepEqual(product.nativeIntegerFlowOf(term("int64"), term("native-int"), facts, () => null), { kind: "unavailable" });
+      assert.deepEqual(product.nativeIntegerFlowOf(term("native-int"), term("int64"), facts, () => null), { kind: "unavailable" });
+      assert.deepEqual(product.nativeIntegerGeometryOf("native-int", facts, () => true),
+        { kind: "missing-native-width", carrier: "native-int" });
+    }
+    for (const [bits, kind] of [[32, "lossy"], [64, "fits"]]) {
+      const facts = { nativeIntegerWidths: [{ carrier: "native-int", bits }], conversions: [] };
+      assert.deepEqual(product.nativeIntegerFlowOf(term("int64"), term("native-int"), facts, () => null), { kind });
+    }
+    const signedness = { nativeIntegerWidths: [
+      { carrier: "native-int", bits: { minimum: 32 } }, { carrier: "native-uint", bits: { minimum: 32 } },
+    ], get conversions() { return assert.fail("portable signedness loss cannot select a width-dependent conversion"); } };
+    for (const [source, target] of [["int32", "native-uint"], ["native-int", "uint32"], ["native-int", "native-uint"]]) {
+      let exact = 0;
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), signedness, count => { exact += count; return null; }),
+        { kind: "lossy" });
+      for (let cap = 0; cap < exact; ++cap) {
+        let work = 0;
+        assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), signedness, count => (work += count) > cap ? stop : null),
+          { kind: "resource-stop", stop });
+      }
+    }
+  });
   await suite.test("binary floating membership is exact and does not include another numeric representation", () => {
     for (const carrier of ["float16", "float32", "float64"])
       assert.equal(product.isNativeBinaryFloatPrimitive(carrier), true, carrier);
     for (const carrier of ["bool", "char", "decimal", "bigint", "native-int", "native-uint",
       "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128"])
       assert.equal(product.isNativeBinaryFloatPrimitive(carrier), false, carrier);
+  });
+
+  await suite.test("mixed integer comparison pays each reached platform width before the actual row", () => {
+    const source = { kind: "primitive", type: 0, primitive: "native-int" };
+    const target = { kind: "primitive", type: 1, primitive: "native-uint" };
+    for (let limit = 0; limit <= 5; limit += 1) {
+      const reads = [];
+      const nativeIntegerWidths = new Proxy([{ carrier: "native-int", bits: 41 }, { carrier: "native-uint", bits: 79 }], {
+        get(rows, name, receiver) {
+          if (name === "0" || name === "1") reads.push(name);
+          return Reflect.get(rows, name, receiver);
+        },
+      });
+      let used = 0;
+      const result = product.nativeMixedIntegerComparisonOf(source, target, { nativeIntegerWidths }, work => (used += work) <= limit);
+      assert.deepEqual(result, limit === 5 ? { kind: "selected", left: "native-int", right: "native-uint" } : { kind: "resource-stop" });
+      assert.deepEqual(reads, ["0", "0", "1"].filter((_, index) => [2, 4, 5][index] <= limit));
+    }
+    const noWidth = { nativeIntegerWidths: [] };
+    assert.deepEqual(product.nativeMixedIntegerComparisonOf(source, target, noWidth, () => true), { kind: "unavailable" });
+    for (const other of [source, { ...target, primitive: "float64" }, { kind: "needs-selected-association", type: 1 }])
+      assert.deepEqual(product.nativeMixedIntegerComparisonOf(source, other, noWidth, () => assert.fail("no integer pair")), { kind: "unavailable" });
   });
 
   await suite.test("selected integer geometry owns exact fixed and supplied native widths without a target-geometry guess", () => {
@@ -163,29 +295,19 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(facts.nativeIntegerWidths[0].bits, 128);
     assert.equal(facts.geometry.layouts[0].layout.addressWidth, 32);
-    assert.equal(product.nativeFactsKey(facts), product.nativeFactsKey(structuredClone(facts)));
-    const before = structuredClone(facts);
-    for (const field of ["divisionByZero", "remainderByZero", "signedQuotientOverflow"]) {
-      const changed = structuredClone(facts);
-      changed[field].at(-1).law = changed[field].at(-1).law === "unwind" ? "abort" : "unwind";
-      assert.notEqual(product.nativeFactsKey(changed), product.nativeFactsKey(facts), field);
-    }
-    assert.deepEqual(facts, before, "keying and validation never mutate supplied evidence");
     const declaration = facts.geometry.layouts[0].declaration;
     for (const field of Object.keys(declaration)) assert.notEqual(product.platformDeclarationKey({ ...declaration, [field]: "other" }), product.platformDeclarationKey(declaration), field);
   });
 
-  await suite.test("canonical facts identity observes every scalar, table and exact native-width value", () => {
+  await suite.test("native facts admit independently selected scalar, table and exact native-width values", () => {
     const original = nativeFactsFixture();
-    const originalKey = product.nativeFactsKey(original);
     const alternatives = { arrayIndexFailure: "abort", tupleIndexFailure: "unwind", fixedArrayIndexFailure: "abort",
       stringIndexFailure: "unwind", absentAccessFailure: "abort", typeTestFailure: "unwind", allocationFailure: "abort",
-      handleActivation: "at-creation", destinationCheck: "after-value", byPlaceArgumentCheck: "before-later-arguments",
+      handleActivation: sameHandleActivation("at-creation"), destinationCheck: "after-value", byPlaceArgumentCheck: "before-later-arguments",
       cleanupFailure: "preserve-pending", derivedFieldInitialization: "before-base", constructionIdentity: "unavailable" };
     for (const [field, value] of Object.entries(alternatives)) {
       const changed = { ...original, [field]: value };
       assert.deepEqual(product.verifyNativeFacts(changed), []);
-      assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
     }
     const changes = {
       carrierHolding: row => { row.holding = row.holding === "by-reference" ? "in-place" : "by-reference"; },
@@ -193,8 +315,7 @@ export async function nativeFactsCases(suite, product) {
       nativeIntegerWidths: row => { row.bits = 64; },
       floatingFormats: row => { row.nanPayloadObservable = false; },
       integerOverflow: row => { row.result = "int128"; },
-      divisionRounding: row => { row.rounding = "floor"; },
-      remainderSign: row => { row.sign = "divisor"; },
+      integerDivision: row => { row.sign = "divisor"; },
       invalidShiftCount: row => { row.law.mask = 127n; },
       conversions: row => { row.positiveInfinity.value += 1n; },
     };
@@ -202,8 +323,53 @@ export async function nativeFactsCases(suite, product) {
       const changed = structuredClone(original);
       change(changed[field][0]);
       assert.deepEqual(product.verifyNativeFacts(changed), []);
-      assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
     }
+  });
+
+  await suite.test("suspension activation is required independently for each checked family", () => {
+    const original = nativeFactsFixture();
+    const selection = { async: "at-creation", generator: "when-first-driven", "async-generator": "when-first-driven" };
+    assert.deepEqual(product.verifyNativeFacts({ ...original, handleActivation: selection }), []);
+    const families = Object.keys(selection);
+    const findings = value => product.verifyNativeFacts({ ...original, handleActivation: value }).map(row => row.site.field);
+    for (const invalid of ["when-first-driven", undefined, null, []])
+      assert.deepEqual(findings(invalid), ["handleActivation"]);
+    for (const family of families) {
+      const { [family]: removed, ...remaining } = selection;
+      assert.equal(removed, selection[family]);
+      assert.deepEqual(findings(remaining), ["handleActivation." + family]);
+      assert.deepEqual(findings({ ...selection, [family]: "on-resume" }), ["handleActivation." + family]);
+    }
+  });
+
+  await suite.test("declared structural member storage distinguishes addressable fields from native properties", () => {
+    const original = nativeFactsFixture();
+    const { declaredStructuralMember, ...missing } = original;
+    assert.equal(declaredStructuralMember, "field");
+    assert.deepEqual(product.verifyNativeFacts(original), []);
+    assert.deepEqual(product.verifyNativeFacts({ ...original, declaredStructuralMember: "property" }), []);
+    for (const malformed of [missing, { ...original, declaredStructuralMember: "dynamic" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "declaredStructuralMember", null)]);
+  });
+
+  await suite.test("array iteration policy is a required closed selection", () => {
+    const original = nativeFactsFixture();
+    const { arrayIteration, ...missing } = original;
+    assert.equal(arrayIteration, "checked");
+    assert.deepEqual(product.verifyNativeFacts(original), []);
+    assert.deepEqual(product.verifyNativeFacts({ ...original, arrayIteration: "indexed" }), []);
+    for (const malformed of [missing, { ...original, arrayIteration: "iterator" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "arrayIteration", null)]);
+  });
+
+  await suite.test("native string iteration is an independent required closed selection", () => {
+    const original = nativeFactsFixture();
+    const { stringIteration, ...missing } = original;
+    assert.equal(stringIteration, "checked");
+    for (const arrayIteration of ["checked", "indexed"])
+      assert.deepEqual(product.verifyNativeFacts({ ...original, arrayIteration, stringIteration: "utf16-code-points" }), []);
+    for (const malformed of [missing, { ...original, stringIteration: "code-unit-index" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "stringIteration", null)]);
   });
 
   await suite.test("array construction is selected independently of storage, extent and allocation", () => {
@@ -211,7 +377,6 @@ export async function nativeFactsCases(suite, product) {
     const grant = { kind: "exact-length", extentFailure: "unwind", rangeCopy: "contiguous" };
     const selected = { ...original, arrayConstruction: grant };
     assert.deepEqual(product.verifyNativeFacts(selected), []);
-    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(original));
     for (const opposite of [
       { ...selected, arrayConstruction: { ...grant, extentFailure: "abort" } },
       { ...selected, allocationFailure: "abort" },
@@ -219,7 +384,6 @@ export async function nativeFactsCases(suite, product) {
       { ...selected, arrayExtents: nativeFactsFixture({ arrayExtent: "int32" }).arrayExtents },
     ]) {
       assert.deepEqual(product.verifyNativeFacts(opposite), []);
-      assert.notEqual(product.nativeFactsKey(opposite), product.nativeFactsKey(selected));
     }
     const { arrayConstruction, ...missing } = selected;
     void arrayConstruction;
@@ -262,46 +426,39 @@ export async function nativeFactsCases(suite, product) {
     for (const operation of ["add", "subtract", "multiply", "negate", "increment", "decrement", "left-shift"]) {
       for (const law of ["wrap", "unwind", "abort"]) {
         const facts = nativeFactsFixture(); facts.integerOverflow[0] = { carrier: "uint128", operation, result: "uint128", law };
-        facts.signedQuotientOverflow[0] = { carrier: "native-int", law };
+        facts.integerDivision = [{ ...facts.integerDivision[1], carrier: "native-int", signedOverflow: law }];
         assert.deepEqual(product.verifyNativeFacts(facts), []);
       }
     }
-    for (const carrier of ["bigint", "decimal", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int128", "uint128", "native-int", "native-uint"]) {
-      const facts = nativeFactsFixture(); facts.divisionByZero = [{ carrier, law: "unwind" }];
-      facts.remainderByZero = [{ carrier, law: "abort" }];
-      assert.deepEqual(product.verifyNativeFacts(facts), []);
-    }
-    for (const carrier of ["float16", "float32", "float64"]) {
+    for (const carrier of ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]) {
+      const signed = carrier.includes("int") && !carrier.includes("uint");
       const facts = nativeFactsFixture();
-      facts.divisionByZero = [{ carrier, law: "ieee754" }];
-      facts.remainderByZero = [{ carrier, law: "ieee754" }];
-      assert.deepEqual(product.verifyNativeFacts(facts), []);
-    }
-    for (const carrier of ["int8", "int16", "int32", "int64", "int128", "native-int"]) {
-      const facts = nativeFactsFixture(); facts.signedQuotientOverflow[0].carrier = carrier;
+      facts.integerDivision = facts.integerDivision.map(row => ({ ...row, carrier, signedOverflow: signed ? row.signedOverflow : null }));
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const rounding of ["toward-zero", "floor", "ceiling", "nearest-even", "nearest-away"]) {
-      const facts = nativeFactsFixture(); facts.divisionRounding[0].rounding = rounding;
+      const facts = nativeFactsFixture(); facts.integerDivision[1].rounding = rounding;
       facts.conversions[0].rounding = rounding;
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const sign of ["dividend", "divisor", "nonnegative"]) {
-      const facts = nativeFactsFixture(); facts.remainderSign[0].sign = sign;
+      const facts = nativeFactsFixture(); facts.integerDivision[0].sign = sign;
+      assert.deepEqual(product.verifyNativeFacts(facts), []);
+    }
+    for (const signedOverflow of ["zero", "abort", "unwind"]) {
+      const facts = nativeFactsFixture(); facts.integerDivision[0].signedOverflow = signedOverflow;
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const result of [{ kind: "wrap" }, { kind: "saturate" }, { kind: "constant", value: 9007199254740993n }, { kind: "fail", failure: "unwind" }]) {
       const facts = nativeFactsFixture(); facts.conversions[0].outOfRange = result;
       facts.invalidShiftCount[0].law = { kind: "fail", failure: "abort" };
       assert.deepEqual(product.verifyNativeFacts(facts), []);
-      assert.equal(typeof product.nativeFactsKey(facts), "string");
     }
     const identity = nativeFactsFixture();
     identity.conversions = [{ from: "int64", to: "int64", rounding: "toward-zero",
       outOfRange: { kind: "not-applicable" }, notANumber: { kind: "not-applicable" },
       positiveInfinity: { kind: "not-applicable" }, negativeInfinity: { kind: "not-applicable" } }];
     assert.deepEqual(product.verifyNativeFacts(identity), []);
-    assert.equal(typeof product.nativeFactsKey(identity), "string");
     identity.conversions[0].to = "bigint";
     assert.deepEqual(product.verifyNativeFacts(identity), []);
   });
@@ -312,7 +469,6 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(product.nativeCarrierHoldingOf(rows, "array"), "in-place");
     assert.equal(product.nativeCarrierHoldingOf(rows, "fixed-array"), "by-reference");
-    assert.notEqual(product.nativeFactsKey(facts), product.nativeFactsKey(nativeFactsFixture()));
     assert.equal(product.nativeCarrierHoldingOf(rows.filter(row => row.carrier !== "fixed-array"), "fixed-array"), null);
     const array = rows[0];
     const duplicate = [array, ...rows];
@@ -326,7 +482,6 @@ export async function nativeFactsCases(suite, product) {
     const selected = { ...facts, carrierHolding: [...rows, tuple] };
     assert.deepEqual(product.verifyNativeFacts(selected), []);
     assert.equal(product.nativeCarrierHoldingOf(selected.carrierHolding, "tuple"), "in-place");
-    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(facts));
     const ambiguous = [...selected.carrierHolding, { ...tuple, holding: "by-reference" }];
     assert.equal(product.nativeCarrierHoldingOf(ambiguous, "tuple"), null);
     assert.deepEqual(product.verifyNativeFacts({ ...selected, carrierHolding: ambiguous }), [issue("native-fact-unique", "carrierHolding", rows.length + 1)]);
@@ -335,24 +490,28 @@ export async function nativeFactsCases(suite, product) {
   await suite.test("closed native facts reject missing fields, unknown laws and malformed rows without fallback", () => {
     assert.deepEqual(product.verifyNativeFacts(undefined), [issue("native-fact-value", "nativeFacts", null)]);
     const facts = nativeFactsFixture();
+    assert.deepEqual(product.verifyNativeFacts({ ...facts, extentMember: "Length" }), []);
     for (const field of Object.keys(facts).filter(field => !Array.isArray(facts[field]) && field !== "geometry")) {
-      assert.deepEqual(product.verifyNativeFacts({ ...facts, [field]: "unknown" }), [issue("native-fact-value", field, null)], field);
+      const invalid = field === "extentMember" ? "" : "unknown";
+      assert.deepEqual(product.verifyNativeFacts({ ...facts, [field]: invalid }), [issue("native-fact-value", field, null)], field);
     }
     const changes = {
       carrierHolding: [{ carrier: "unknown", holding: "in-place" }, { carrier: "bool", holding: "unknown" }],
       floatingFormats: [{ carrier: "int64", interchange: "ieee754-binary64", nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true },
         ...[{ interchange: "unknown" }, { nanSignObservable: "yes" }, { nanPayloadObservable: 1 }, { signalingNaNObservable: null }]
           .map(change => ({ ...facts.floatingFormats[0], ...change }))],
-      nativeIntegerWidths: [{ carrier: "int64", bits: 64 }, ...[0, -1, NaN, Infinity, 1.5].map(bits => ({ carrier: "native-int", bits }))],
+      nativeIntegerWidths: [{ carrier: "int64", bits: 64 }, ...[0, -1, NaN, Infinity, 1.5, {}, { minimum: 0 },
+        { minimum: 1.5 }, { minimum: "32" }, null, []].map(bits => ({ carrier: "native-int", bits }))],
       integerOverflow: [{ carrier: "bool", operation: "add", result: "int64", law: "wrap" },
         { carrier: "int64", operation: "unknown", result: "int64", law: "wrap" },
         { carrier: "int64", operation: "add", result: "unknown", law: "wrap" },
         { carrier: "int64", operation: "add", result: "int64", law: "unknown" }],
-      divisionByZero: [{ carrier: "unknown", law: "unwind" }, { carrier: "int64", law: "ieee754" }, { carrier: "float64", law: "unknown" }],
-      remainderByZero: [{ carrier: "bool", law: "unwind" }, { carrier: "int64", law: "ieee754" }, { carrier: "float64", law: "unknown" }],
-      signedQuotientOverflow: [{ carrier: "uint64", law: "wrap" }, { carrier: "int64", law: "unknown" }],
-      divisionRounding: [{ carrier: "bool", rounding: "floor" }, { carrier: "int64", rounding: "unknown" }],
-      remainderSign: [{ carrier: "bool", sign: "dividend" }, { carrier: "int64", sign: "unknown" }],
+      integerDivision: [
+        ...[{ carrier: "float64" }, { carrier: "bigint" }, { carrier: "decimal" }, { carrier: "uint64" }, { zero: "ieee754" },
+          { signedOverflow: null }, { signedOverflow: "wrap" }, { sign: "unknown" }, { operator: "+" }]
+          .map(change => ({ ...facts.integerDivision[0], ...change })),
+        ...[{ signedOverflow: "zero" }, { rounding: "unknown" }].map(change => ({ ...facts.integerDivision[1], ...change })),
+      ],
       invalidShiftCount: [{ carrier: "float64", law: { kind: "fail", failure: "unwind" } }, { carrier: "int64", law: null },
         { carrier: "int64", law: { kind: "mask", mask: -1n } }, { carrier: "int64", law: { kind: "mask", mask: 1 } },
         { carrier: "int64", law: { kind: "unknown" } }, { carrier: "int64", law: { kind: "fail", failure: "unknown" } }],
@@ -421,17 +580,154 @@ export async function nativeFactsCases(suite, product) {
           signalingNaNObservable: false }), true);
       }
       for (const bits of [-1n, 1n << width, 1n << 4096n, 0, undefined]) assert.equal(product.floatingBitsFit(bits, format), false);
-      const key = product.nativeFactsKey(facts);
-      for (const field of ["nanSignObservable", "nanPayloadObservable", "signalingNaNObservable"]) {
-        const changed = { ...facts, floatingFormats: [{ ...format, [field]: false }] };
-        assert.notEqual(product.nativeFactsKey(changed), key, field);
-      }
-      assert.notEqual(product.nativeFactsKey({ ...facts, floatingFormats: [] }), key);
     }
     assert.equal(product.floatingBitsFit(0n, { ...facts.floatingFormats[0], interchange: "unknown" }), false);
     assert.equal(product.floatingFormatWidth({ ...facts.floatingFormats[0], interchange: "unknown" }), null);
     facts.floatingFormats = ["float16", "float32", "float64"].map(carrier => ({ ...facts.floatingFormats[0], carrier }));
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(product.verifyNativeFacts({ ...facts, floatingFormats: [...facts.floatingFormats].reverse() }).filter(row => row.rule === "native-fact-order").length, 2);
+  });
+
+  await suite.test("floating arithmetic selects its exact operation law before opening the matching format", () => {
+    const facts = nativeFactsFixture();
+    const exact = facts.floatingFormats[0];
+    const original = { kind: "resource-limit" };
+    const observed = [];
+    const readRows = (rows, label) => new Proxy(rows, { get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/u.test(key)) observed.push(`${label}:${key}`);
+      return Reflect.get(target, key, receiver);
+    } });
+    const selected = {
+      get floatingArithmetic() { observed.push("law"); return readRows(facts.floatingArithmetic, "law"); },
+      get floatingFormats() { observed.push("format"); return readRows(facts.floatingFormats, "format"); },
+    };
+    const reads = ["law", "law:0", "law:1", "law:2", "format", "format:0"];
+    for (let maximum = 0; maximum <= reads.length; maximum += 1) {
+      let work = 0;
+      observed.length = 0;
+      const result = product.nativeFloatingArithmeticOf("float64", "*", selected, units => {
+        if (work + units > maximum) return original;
+        work += units;
+        return null;
+      });
+      assert.deepEqual(observed, reads.slice(0, maximum));
+      if (maximum < reads.length) assert.equal(result.stop, original);
+      else assert.deepEqual(result, { kind: "complete", format: exact, law: "nearest-even-gradual-first-quiet" });
+    }
+    const formatOnly = { floatingArithmetic: [], get floatingFormats() { assert.fail("no format read without the selected law"); } };
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", formatOnly, () => null), { kind: "complete", format: null, law: null });
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", { ...facts,
+      floatingFormats: [{ ...exact, interchange: "ieee754-binary32" }] }, () => null), { kind: "complete", format: null, law: null });
+    const runtime = { ...facts, floatingArithmetic: [{ ...facts.floatingArithmetic[0], law: "target-runtime" }] };
+    assert.deepEqual(product.verifyNativeFacts(runtime), []);
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", runtime, () => null),
+      { kind: "complete", format: exact, law: "target-runtime" });
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "+", runtime, () => null),
+      { kind: "complete", format: null, law: null });
+    for (const operation of ["/", "%"]) {
+      const selected = { ...facts, floatingArithmetic: [{ carrier: "float64", operation, law: "target-runtime" }] };
+      assert.deepEqual(product.verifyNativeFacts(selected), []);
+      assert.deepEqual(product.nativeFloatingArithmeticOf("float64", operation, selected, () => null),
+        { kind: "complete", format: exact, law: "target-runtime" });
+      const crossed = { ...facts, floatingArithmetic: [{ carrier: "float64", operation, law: "nearest-even-gradual-first-quiet" }] };
+      assert.deepEqual(product.verifyNativeFacts(crossed), [issue("native-fact-value", "floatingArithmetic", 0)]);
+      assert.deepEqual(product.nativeFloatingArithmeticOf("float64", operation, crossed, () => null),
+        { kind: "complete", format: null, law: null });
+    }
+    const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
+    assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
+  });
+
+  await suite.test("floating widening admits a complete native integer domain and preserves its original first read cuts", () => {
+    const facts = nativeFactsFixture();
+    const format = facts.floatingFormats[0];
+    for (const [primitive, bits, signed, fits] of [
+      ["int32", 32, true, true], ["uint32", 32, false, true], ["int64", 64, true, false],
+      ["native-int", 54, true, true], ["native-uint", 54, false, false], ["native-int", 55, true, false],
+    ]) {
+      const policy = { ...facts, nativeIntegerWidths: [{ carrier: primitive, bits }] };
+      const actual = product.nativeIntegerFloatingFitOf(primitive, format, policy, () => true);
+      assert.deepEqual(actual, fits ? { kind: "fits", bits, signed } : { kind: "does-not-fit" });
+    }
+    assert.deepEqual(product.nativeIntegerFloatingFitOf("native-int", format, { ...facts, nativeIntegerWidths: [] }, () => true),
+      { kind: "missing-native-width", carrier: "native-int" });
+    const required = ["format", "row", "bits"];
+    for (let maximum = 0; maximum <= 3; maximum += 1) {
+      const reads = [];
+      const profile = { ...format, get interchange() { reads.push("format"); return format.interchange; } };
+      const domain = { ...facts, nativeIntegerWidths: [
+        { get carrier() { reads.push("row"); return "native-int"; }, get bits() { reads.push("bits"); return 54; } },
+      ] };
+      let remainder = maximum;
+      const result = product.nativeIntegerFloatingFitOf("native-int", profile, domain, work => {
+        if (work > remainder) return false;
+        remainder -= work;
+        return true;
+      });
+      assert.deepEqual(reads, maximum === 0 ? [] : maximum < 3 ? required.slice(0, 1) : required);
+      assert.deepEqual(result, maximum === 3 ? { kind: "fits", bits: 54, signed: true } : { kind: "resource-stop" });
+    }
+  });
+
+  await suite.test("floating arithmetic requires the exact selected integer width, not its portable literal bound", () => {
+    const facts = nativeFactsFixture();
+    const floating = { kind: "primitive", primitive: "float64", type: 0 };
+    const integer = { kind: "primitive", primitive: "native-int", type: 1 };
+    const exact = { ...facts, nativeIntegerWidths: [{ carrier: "native-int", bits: 32 }] };
+    const portable = { ...facts, nativeIntegerWidths: [{ carrier: "native-int", bits: {
+      get minimum() { assert.fail("An arithmetic widening cannot read the portable literal domain"); },
+    } }] };
+    const stop = { kind: "resource-limit" };
+    for (const [left, right, widening] of [[integer, floating, "left"], [floating, integer, "right"]]) {
+      let total = 0;
+      const select = (profile, admit) => product.nativeFloatingOperandsOf(left, right, "*", profile, admit);
+      assert.deepEqual(select(exact, count => { total += count; return null; }),
+        { kind: "complete", carrier: "float64", type: floating.type, widening, law: "nearest-even-gradual-first-quiet" });
+      for (let maximum = 0; maximum < total; ++maximum) {
+        let remaining = maximum;
+        const result = select(exact, count => { if (remaining < count) return stop; remaining -= count; return null; });
+        assert.equal(result.kind, "resource-stop");
+        assert.equal(result.stop === stop, true);
+      }
+      assert.deepEqual(select(portable, () => null), { kind: "unavailable", reason: "width" });
+    }
+  });
+
+  await suite.test("integer flow selects the actual interchange without opening an arithmetic law or rereading its format", () => {
+    const facts = nativeFactsFixture();
+    const reads = [];
+    const stop = { kind: "resource-limit" };
+    const term = primitive => ({ kind: "primitive", primitive });
+    const format = { ...facts.floatingFormats[0],
+      get interchange() { reads.push("interchange"); return "ieee754-binary64"; } };
+    const formats = [format];
+    Object.defineProperty(formats, 0, { get() { reads.push("row"); return format; } });
+    const profile = {
+      get floatingFormats() { reads.push("table"); return formats; },
+      get nativeIntegerWidths() { assert.fail("fixed-width input must not open pointer width rows"); },
+      get floatingArithmetic() { assert.fail("pure embedding must not open an arithmetic law"); },
+    };
+    for (let maximum = 0; maximum <= 3; maximum += 1) {
+      reads.length = 0;
+      let work = 0;
+      const result = product.nativeIntegerFloatingFlowOf(term("int32"), term("float64"), profile, amount => {
+        if (work + amount > maximum) return stop;
+        work += amount;
+        return null;
+      });
+      assert.deepEqual(reads, maximum === 0 ? [] : maximum === 1 ? ["table"] : ["table", "row", "interchange"]);
+      if (maximum < 3) assert.equal(result.stop, stop);
+      else {
+        const { format: selected, ...geometry } = result;
+        assert.equal(selected, format);
+        assert.deepEqual(geometry, { kind: "fits", width: 64, bits: 32, signed: true });
+      }
+    }
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int64"), term("float64"), facts, () => null), { kind: "does-not-fit" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int32"), term("float32"), facts, () => null), { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int32"), term("float64"), { ...facts, floatingFormats: [] }, () => null),
+      { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("float64"), term("int32"), profile, () => assert.fail("not a candidate")),
+      { kind: "unavailable" });
   });
 }

@@ -1,12 +1,12 @@
 import type { NodeId, RawSignatureId, RawTypeId, SigId, TyId } from "../ids/contract.js";
 import { encodeBodyId, sigId, tyId } from "../ids/index.js";
 import type { LiteralTypeValue, SignatureInput, SignatureParameter, TypeEvidence, TypeGraphMapping, TypeGraphResult, TypePublicationStop, TypePublicationWork, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareIndexSignatures, internTypeGraph, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, compareIndexSignatures, internTypeGraph, readType, viewTypes } from "../ir-types/index.js";
 import type { ConvertedCheckedType, LowerDeps, ModuleSourceOccurrence, RawCheckedType, RawComponent, RawFact, RawModule, RawNodeRef, RawNumericLiteral, RawSignature, RawTypeForm } from "./contract.js";
 import { lowerMemberHeader, lowerMembers } from "./lower-members.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import type { MemberKeyLowering } from "./bindings.js";
-import { captureBigintLiteral, captureCheckerBigint, captureCheckerNumber, captureNumericLiteral } from "./literals.js";
+import { captureBigintLiteral, captureCheckerBigint, captureCheckerNumber, captureNumericLiteral, fixedExtentOf } from "./literals.js";
 import type { LiteralStop } from "./literals.js";
 
 export type ConversionStop = TypePublicationStop | LiteralStop;
@@ -57,7 +57,7 @@ interface TypeGraph {
   readonly types: Map<RawTypeId, TypeHandle>;
   readonly signatures: Map<RawSignatureId, SignatureHandle>;
   readonly preparedTypes: PreparedType[];
-  readonly pending: Dependency[];
+  readonly pending: (Dependency | { readonly kind: "fixed-array"; readonly position: number; readonly element: TyId; readonly extent: TyId })[];
   readonly terms: TypeTerm[];
   readonly signatureInputs: SignatureInput[];
   typeCount: number;
@@ -208,7 +208,7 @@ function indexedAliasDependency(graph: TypeGraph, component: RawComponent, alias
 }
 
 function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawComponent,
-  operator: RawNodeRef | null, kind: "IndexedAccessType" | "ConditionalType" | "TypeOperator" | "MappedType",
+  operator: RawNodeRef | null, kind: "IndexedAccessType" | "ConditionalType" | "TypeOperator" | "MappedType" | "TypeReference",
   root: ModuleSourceOccurrence): ModuleSourceOccurrence | TypePublicationStop | null {
   if (operator === null || !sameSource(row.authoredTypeNode, operator)) return null;
   const { deps, raw, typeWork } = graph.conversion;
@@ -217,7 +217,8 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
   if (original?.kind !== kind) return null;
   let syntax = original;
   let cursor = component;
-  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "union-member" || cursor.path?.step.kind === "intersection-member") {
+  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "tuple-element" ||
+    cursor.path?.step.kind === "union-member" || cursor.path?.step.kind === "intersection-member") {
     const stop = admitTypePublicationStep(typeWork);
     if (stop !== null) return stop;
     if (syntax.parent === null) return null;
@@ -226,6 +227,8 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
     const role = cursor.path.step;
     if (role.kind === "argument-place") {
       if (parent?.typeSyntax?.kind !== "type-reference" || parent.typeSyntax.arguments[role.index] !== syntax.node) return null;
+    } else if (role.kind === "tuple-element") {
+      if (parent?.typeSyntax?.kind !== "tuple" || parent.typeSyntax.elements[role.index] !== syntax.node) return null;
     } else {
       const compound = role.kind === "union-member" ? "union" : "intersection";
       if (parent?.typeSyntax?.kind !== compound) return null;
@@ -257,7 +260,7 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
   let endpoint: RawCheckedType | undefined;
   if (step.kind === "parameter") {
     const parameter = signature.parameters[step.index];
-    if (parameter?.component !== cursor.id || parameter.kind !== "required") return null;
+    if (parameter?.component !== cursor.id) return null;
     endpoint = raw.types.types[parameter.type];
     declaration = parameter.declaration;
   } else {
@@ -266,12 +269,16 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
     declaration = signature.declaration;
   }
   if (declaration === null || declaration.module !== operator.module || endpoint?.component !== cursor.id ||
-    !sameSource(endpoint.authoredTypeNode, { module: operator.module, node: syntax.node })) return null;
-  return syntax.parent === declaration.node ? original : null;
+    syntax.parent !== declaration.node) return null;
+  if (endpoint.authoredTypeNode !== null)
+    return sameSource(endpoint.authoredTypeNode, { module: operator.module, node: syntax.node }) ? original : null;
+  if (step.kind !== "parameter") return null;
+  const read = admitTypePublicationStep(typeWork);
+  if (read !== null) return read;
+  return sourceOccurrence(deps, declaration)?.parameterAnnotation === syntax.node ? original : null;
 }
 
-function authoredOperandAt(raw: RawModule, id: RawTypeId, expected: RawNodeRef): RawCheckedType | null {
-  const operand = raw.types.types[id];
+function authoredOperandAt(raw: RawModule, id: RawTypeId, expected: RawNodeRef, operand = raw.types.types[id]): RawCheckedType | null {
   if (operand?.id !== id || !sameSource(operand.authoredTypeNode, expected)) return null;
   const component = raw.types.components[operand.component];
   return component?.path === null && sameSource(component.root, expected) ? operand : null;
@@ -363,7 +370,7 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
   }
   const form = row.form.value;
   const native = row.primitive.kind === "available" ? row.primitive.value : null;
-  let term: TypeTerm;
+  let term: TypeTerm | null;
   const dependencies: Dependency[] = [];
   const reference = (id: RawTypeId): TyId => typeReference(graph, id, dependencies);
   if (native !== null) term = { kind: "primitive", primitive: native.primitive };
@@ -454,6 +461,15 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       term = { kind: "alias-application", declaration: deps.definitionOf(applied.declaration), arguments: argumentsOf };
     else if (applied.nativeArrayReadonly !== null) term = nativeArrayTerm(applied.nativeArrayReadonly, argumentsOf);
     else term = { kind: "merged-interface", definitions: applied.group.evidence.declarations.map(deps.definitionOf), arguments: argumentsOf };
+  } else if (form.kind === "pointer") {
+    const stopped = admitTypePublicationStep(graph.conversion.typeWork);
+    if (stopped !== null) { graph.failure = stopped; return stopped; }
+    const child = raw.types.types[form.pointee];
+    const location = child === undefined ? undefined : raw.types.components[child.component];
+    const owned = isIndexedChild(component, location, "argument-place", 0, graph.conversion.typeWork);
+    if (typeof owned !== "boolean") { graph.failure = owned; return owned; }
+    if (!owned || child?.id !== form.pointee) throw new TypeError("front: a selected pointer must retain its actual pointee slot");
+    term = { kind: "pointer", pointee: reference(form.pointee), mutability: form.mutability };
   } else if (form.kind === "declared") {
     if (form.arguments.length !== form.parameters.length)
       throw new TypeError("front: declared arguments must retain their actual ordered parameter associations");
@@ -468,9 +484,28 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       if (argument?.kind !== "available") throw new TypeError("front: declared type conversion requires its actual selected checked argument");
       argumentsOf.push(reference(argument.value));
     }
-    if (form.extent.kind !== "available" || form.extent.value !== null)
+    if (form.extent.kind !== "available")
       throw new TypeError("front: declared type conversion requires its actual selected extent association");
-    term = form.nativeArrayReadonly !== null ? nativeArrayTerm(form.nativeArrayReadonly, argumentsOf)
+    if (form.extent.value !== null) {
+      const stop = admitTypePublicationStep(graph.conversion.typeWork, 3, 1);
+      if (stop !== null) { graph.failure = stop; return stop; }
+      const [element, extent] = argumentsOf;
+      const length = form.arguments[1]?.argument;
+      if (form.facet !== "instance" || form.nativeArrayReadonly !== null || literal !== null || element === undefined || extent === undefined ||
+        argumentsOf.length !== 2 || length?.kind !== "available" || length.value !== form.extent.value)
+        throw new TypeError("front: a fixed array requires its actual selected extent association");
+      for (const [index, argument] of form.arguments.entries()) {
+        const paid = admitTypePublicationStep(graph.conversion.typeWork);
+        if (paid !== null) { graph.failure = paid; return paid; }
+        const child = argument.argument.kind === "available" ? raw.types.types[argument.argument.value] : undefined;
+        const owned = isIndexedChild(component, child === undefined ? undefined : raw.types.components[child.component],
+          "argument-place", index, graph.conversion.typeWork);
+        if (typeof owned !== "boolean") { graph.failure = owned; return owned; }
+        if (!owned || argument.scope !== "local") throw new TypeError("front: a fixed array requires its own ordered arguments");
+      }
+      graph.pending.push({ kind: "fixed-array", position: handle.position, element, extent });
+      term = null;
+    } else term = form.nativeArrayReadonly !== null ? nativeArrayTerm(form.nativeArrayReadonly, argumentsOf)
       : { kind: "declared", definition: deps.definitionOf(form.declaration), facet: form.facet, extent: null, arguments: argumentsOf };
   } else if (form.kind === "enum") term = { kind: "enum", definition: deps.definitionOf(form.declaration) };
   else if (form.kind === "tuple") {
@@ -511,7 +546,8 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
           const child = sourceOccurrence(deps, { module: authored.module, node: tuple.typeSyntax.target });
           tuple = child?.parent === tuple.node && child.node > tuple.node ? child : null;
         }
-        if (tuple?.typeSyntax?.kind !== "tuple" || tuple.typeSyntax.spreadOperands[index] !== operand.node)
+        const element = tuple?.typeSyntax?.kind === "tuple" ? tuple.typeSyntax.elements[index] : undefined;
+        if (typeof element !== "object" || element.spread !== operand.node)
           throw new TypeError("front: a variadic tuple slot requires the actual authored spread at its ordinal");
       }
       elements.push({ kind: element.kind, declaration: element.declaration, type: reference(type) });
@@ -619,29 +655,52 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       }
     } else {
       const conditional = sourceOccurrence(deps, form.operator)?.typeSyntax;
-      if (conditional?.kind !== "conditional" || module !== component.root.module || component.path !== null
-        || source.kind !== "TypeReference" || !sameSource(row.authoredTypeNode, component.root))
+      const use = authoredOperator(graph, row, component, row.authoredTypeNode, "TypeReference", source);
+      if (use?.kind === "resource-limit") { graph.failure = use; return use; }
+      if (conditional?.kind !== "conditional" || module !== component.root.module || use === null)
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
-      const direct = source.node === conditional.whenTrue;
-      if (source.parent !== (direct ? form.operator.node : conditional.whenTrue))
+      let child = use;
+      while (child.node !== conditional.whenTrue) {
+        const read = admitTypePublicationStep(work);
+        if (read !== null) { graph.failure = read; return read; }
+        const parent = child.parent === null ? null : sourceOccurrence(deps, { module, node: child.parent });
+        if (parent === null || parent.node >= child.node || parent.node === form.operator.node)
+          throw new TypeError("front: a lexical substitution requires its actual conditional branch occurrence");
+        if (parent.typeSyntax?.kind === "indexed" && parent.typeSyntax.index !== child.node && parent.typeSyntax.object !== child.node)
+          throw new TypeError("front: a lexical substitution requires its actual checked index occurrence");
+        child = parent;
+      }
+      if (child.parent !== form.operator.node)
         throw new TypeError("front: a lexical substitution requires its actual conditional branch occurrence");
+      let check = conditional.check;
+      let extended = conditional.extends;
       const baseStop = admitTypePublicationStep(work);
       if (baseStop !== null) { graph.failure = baseStop; return baseStop; }
-      const base = authoredOperandAt(raw, form.base, { module, node: conditional.check })?.form;
+      const baseRow = raw.types.types[form.base];
+      const written = baseRow?.authoredTypeNode;
+      if (written == null || written.module !== module)
+        throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
+      while (written.node !== check) {
+        const read = admitTypePublicationStep(work, 2);
+        if (read !== null) { graph.failure = read; return read; }
+        const left = sourceOccurrence(deps, { module, node: check })?.typeSyntax;
+        const right = sourceOccurrence(deps, { module, node: extended })?.typeSyntax;
+        const leftElement = left?.kind === "tuple" && left.elements.length === 1 ? left.elements[0] : undefined;
+        const rightElement = right?.kind === "tuple" && right.elements.length === 1 ? right.elements[0] : undefined;
+        if (typeof leftElement !== "number" || typeof rightElement !== "number" ||
+          leftElement <= check || rightElement <= extended)
+          throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
+        check = leftElement;
+        extended = rightElement;
+      }
+      const base = authoredOperandAt(raw, form.base, { module, node: check }, baseRow)?.form;
       if (base?.kind !== "available" || base.value.kind !== "parameter")
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
       const constraintStop = admitTypePublicationStep(work);
       if (constraintStop !== null) { graph.failure = constraintStop; return constraintStop; }
-      const constraint = authoredOperandAt(raw, form.constraint, { module, node: conditional.extends })?.form;
+      const constraint = authoredOperandAt(raw, form.constraint, { module, node: extended })?.form;
       if (constraint?.kind !== "available")
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
-      if (!direct) {
-        const indexedStop = admitTypePublicationStep(work);
-        if (indexedStop !== null) { graph.failure = indexedStop; return indexedStop; }
-        const indexed = sourceOccurrence(deps, { module, node: conditional.whenTrue })?.typeSyntax;
-        if (indexed?.kind !== "indexed" || indexed.index !== source.node)
-          throw new TypeError("front: a lexical substitution requires its actual checked index occurrence");
-      }
     }
     term = { kind: "projection", source: reference(form.base), projection: { kind: "substitution", constraint: reference(form.constraint) } };
   } else if (form.kind === "mapped-projection") {
@@ -704,19 +763,20 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
     else if (scalar === "null" || scalar === "undefined") term = { kind: "intrinsic", intrinsic: "absence" };
     else term = { kind: "intrinsic", intrinsic: scalar };
   } else throw new TypeError("front: unexpected checked type form");
-  if (literal === null) graph.terms[handle.position] = term;
-  else {
+  if (term !== null && literal === null) graph.terms[handle.position] = term;
+  else if (term !== null && literal !== null) {
     const base = graph.typeCount;
     graph.typeCount += 1;
     graph.terms[base] = term;
     graph.terms[handle.position] = { kind: "literal", value: literal, base: tyId(graph.typeBase + base) };
   }
   const scalar = form.kind === "scalar" ? form.scalar : null;
-  const category = scalar === "number" ? "number" : scalar === "string" ? "string" : scalar === "boolean" ? "boolean" : scalar === "bigint" ? "bigint"
+  const category = native !== null ? native.runtimeBase
+    : scalar === "number" ? "number" : scalar === "string" ? "string" : scalar === "boolean" ? "boolean" : scalar === "bigint" ? "bigint"
     : scalar === "null" || scalar === "undefined" ? "absence" : scalar === "object" ? "object" : scalar === "symbol" ? "symbol" : null;
   const prepared: PreparedType = { handle, evidence: { type: handle.reference, component: source.occurrence,
     category: category === null ? { kind: "dynamic" } : { kind: "known", category }, numeric: null, sum: null,
-    nominal: term.kind === "enum" ? term.definition : null, pointer: null } };
+    nominal: term?.kind === "enum" ? term.definition : null, pointer: null } };
   graph.preparedTypes.push(prepared);
   handle.prepared = true;
   scheduleDependencies(graph, dependencies);
@@ -741,6 +801,16 @@ function scheduleDependencies(graph: TypeGraph, dependencies: Dependency[]): voi
 
 function completeGraph(graph: TypeGraph): TypeGraphResult | CheckedFailure | LiteralStop {
   for (let next = graph.pending.pop(); next !== undefined; next = graph.pending.pop()) {
+    if (next.kind === "fixed-array") {
+      const paid = admitTypePublicationStep(graph.conversion.typeWork, 2, 2);
+      if (paid !== null) return paid;
+      const term = next.extent < graph.typeBase ? readType(graph.conversion.deps.types, next.extent)
+        : graph.terms[next.extent - graph.typeBase];
+      const extent = term?.kind === "literal" ? fixedExtentOf(term.value) : null;
+      if (extent === null) throw new TypeError("front: a fixed array requires a checked nonnegative integer extent");
+      graph.terms[next.position] = { kind: "fixed-array", element: next.element, extent };
+      continue;
+    }
     if (next.handle.prepared) continue;
     if (next.kind === "type") prepareType(graph, next.handle);
     else prepareSignature(graph, next.handle);

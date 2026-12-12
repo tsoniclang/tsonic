@@ -1,85 +1,73 @@
 import type { Origin } from "../ids/contract.js";
 import type { MirSite, MirUnwind } from "../ir-mir/contract.js";
-import type { OperationIdentity } from "../ir-infer/contract.js";
-import type { ConstValue, NativeIntegerGeometryResult, NativeIntegerOperation, NativeOverflowLaw, NativePrimitive, NativeRounding } from "../ir-types/contract.js";
+import type { IntegerShiftOperation, OperationIdentity } from "../ir-infer/contract.js";
+import type { ConstValue, NativeIntegerDivisionLaw, NativeIntegerGeometryResult, NativeIntegerOperation, NativeOverflowLaw, NativePrimitive, NativeRounding } from "../ir-types/contract.js";
 import { isNativeBinaryFloatPrimitive, nativeCarrierOf, nativeIntegerGeometryOf } from "../ir-types/index.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
-import { arithmetic, evaluationFault, limit } from "./budget.js";
+import { arithmetic, integerBits, limit } from "./budget.js";
 import { compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
-import { enterUnwind } from "./execution.js";
+import { integerFault, integerValue } from "./integer-transfer.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 type NativeNumericSelection = Extract<OperationIdentity, { readonly kind: "native-operator" }>;
 const fail = (message: string, origin: Origin): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
 
-function integerValue(
-  machine: Machine, value: ConstValue, carrier: NativePrimitive,
-  geometry: Extract<NativeIntegerGeometryResult, { readonly kind: "integer" }>, site: MirSite,
-): bigint | null {
-  const selected = nativeCarrierOf(machine.deps.types, value.type, type => {
-    if (!arithmetic(machine, 1, site.origin)) return null;
-    return machine.deps.typeOf(type);
-  });
-  if (selected.kind === "resource-stop") return null;
-  if (selected.kind !== "primitive" || selected.primitive !== carrier)
-    return fail("A selected integer operation requires its actual operand carrier association.", site.origin);
-  const integer = value.kind === "bigint" ? value.value
-    : value.kind === "number" && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
-  if (integer === null) return fail("A selected integer operation requires its actual integral operand.", site.origin);
-  if (!arithmetic(machine, geometry.bits, site.origin) || !arithmetic(machine, geometry.bits, site.origin)) return null;
-  if (integer < geometry.minimum || integer > geometry.maximum)
-    return fail("A selected integer operation operand must fit its supplied native carrier.", site.origin);
-  return integer;
+function comparisonOperand(values: readonly ConstValue[], position: 0 | 1, site: MirSite): ConstValue {
+  return requirePresent(values[position], { owner: "evaluate", query: null, origin: site.origin,
+    message: position === 0 ? "The comparison has its actual left operand." : "The comparison has its actual right operand." });
 }
 
 function compareNumbers(
-  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" }>,
+  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" | "bigint-operator" | "mixed-integer-comparison" }>,
   result: ConstValue["type"], site: MirSite, values: readonly ConstValue[],
 ): ConstValue | null {
   if (!isNumericComparison(operation.operator))
     return fail("Evaluate needs the actual selected native operation law.", site.origin);
   if (values.length !== 2)
     return fail("A selected integer comparison requires its two actual operands.", site.origin);
-  const left = requirePresent(values[0], { owner: "evaluate", query: null, origin: site.origin, message: "The comparison has its actual left operand." });
-  const right = requirePresent(values[1], { owner: "evaluate", query: null, origin: site.origin, message: "The comparison has its actual right operand." });
-  if (isNativeBinaryFloatPrimitive(operation.carrier))
-    return compareFloating(machine, operation.operator, operation.carrier, result, site, left, right);
-  const geometry = nativeIntegerGeometryOf(operation.carrier, machine.deps.selectedNativeFacts, (work, bits) => {
+  const left = comparisonOperand(values, 0, site);
+  if (operation.kind === "bigint-operator") {
+    if (left.kind !== "bigint") return fail("A bigint comparison requires a bigint left operand.", site.origin);
+    const leftValue = left.value;
+    const maximum = machine.deps.limits.maximumIntermediateBits;
+    const first = integerBits(leftValue, maximum);
+    if (first === null) {
+      limit(machine, "maximumIntermediateBits", site.origin);
+      return null;
+    }
+    const right = comparisonOperand(values, 1, site);
+    if (right.kind !== "bigint") return fail("A bigint comparison requires a bigint right operand.", site.origin);
+    const rightValue = right.value;
+    const second = integerBits(rightValue, maximum);
+    if (second === null) {
+      limit(machine, "maximumIntermediateBits", site.origin);
+      return null;
+    }
+    if (!arithmetic(machine, Math.max(1, first, second), site.origin)) return null;
+    return { kind: "boolean", type: result, value: compareOrdered(operation.operator, leftValue, rightValue) };
+  }
+  if (operation.kind === "native-operator" && isNativeBinaryFloatPrimitive(operation.carrier))
+    return compareFloating(machine, operation.operator, operation.carrier, result, site, left, comparisonOperand(values, 1, site));
+  const geometryOf = (carrier: NativePrimitive) => nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) => {
     if (!arithmetic(machine, work, site.origin)) return false;
     return bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin);
   });
+  const firstCarrier = operation.kind === "native-operator" ? operation.carrier : operation.left;
+  const geometry = geometryOf(firstCarrier);
   if (geometry.kind === "resource-stop") return null;
   if (geometry.kind !== "integer") return fail("Evaluate requires the actual selected integer comparison geometry.", site.origin);
-  const first = integerValue(machine, left, operation.carrier, geometry, site);
+  const first = integerValue(machine, left, firstCarrier, geometry, site);
   if (first === null) return null;
-  const second = integerValue(machine, right, operation.carrier, geometry, site);
-  if (second === null || !arithmetic(machine, geometry.bits, site.origin)) return null;
+  const secondCarrier = operation.kind === "native-operator" ? operation.carrier : operation.right;
+  const secondGeometry = operation.kind === "native-operator" ? geometry : geometryOf(secondCarrier);
+  if (secondGeometry.kind === "resource-stop") return null;
+  if (secondGeometry.kind !== "integer" || operation.kind === "mixed-integer-comparison" && firstCarrier === secondCarrier)
+    return fail("Evaluate requires the two selected native integer comparison domains.", site.origin);
+  const second = integerValue(machine, comparisonOperand(values, 1, site), secondCarrier, secondGeometry, site);
+  if (second === null || !arithmetic(machine, Math.max(geometry.bits, secondGeometry.bits), site.origin)) return null;
   return { kind: "boolean", type: result, value: compareOrdered(operation.operator, first, second) };
-}
-
-function integerFault(machine: Machine, law: Exclude<NativeOverflowLaw, "wrap">, unwind: MirUnwind | null, site: MirSite,
-  reason: "overflow" | "division-by-zero" | "remainder-by-zero" | "invalid-shift-count"): null {
-  const fault = reason === "overflow" ? "integer overflow"
-    : reason === "division-by-zero" ? "integer division by zero"
-    : reason === "remainder-by-zero" ? "integer remainder by zero" : "invalid integer shift count";
-  if (unwind === null || unwind.kind === "none") return fail(`An ${fault} reached an operation marked unable to fail.`, site.origin);
-  if ((law === "abort") !== (unwind.kind === "abort")) return fail(`The ${fault} and its selected failure arm disagree.`, site.origin);
-  if (law === "abort") evaluationFault(machine, site.origin, `A process-ending ${fault} occurred during constant evaluation.`);
-  else enterUnwind(machine, unwind, { kind: "native", description: fault, site });
-  return null;
-}
-
-function carrierRow<Row extends { readonly carrier: NativePrimitive | "bigint" }>(machine: Machine, rows: readonly Row[],
-  carrier: NativePrimitive, name: string, site: MirSite): Row | null {
-  for (let position = 0; position < rows.length; position += 1) {
-    if (!arithmetic(machine, 1, site.origin)) return null;
-    const row = rows[position];
-    if (row === undefined) return fail(`Evaluate needs the complete selected ${name} relation.`, site.origin);
-    if (row.carrier === carrier) return row;
-  }
-  return fail(`Evaluate needs the actual selected ${name} law.`, site.origin);
 }
 
 function quadraticWork(machine: Machine, width: number, site: MirSite): boolean {
@@ -88,22 +76,23 @@ function quadraticWork(machine: Machine, width: number, site: MirSite): boolean 
   return arithmetic(machine, width * width, site.origin);
 }
 
-function shiftCount(machine: Machine, carrier: NativePrimitive, bits: number, right: bigint, site: MirSite,
+function shiftCount(machine: Machine, operation: IntegerShiftOperation, bits: number, right: bigint, site: MirSite,
   unwind: MirUnwind | null): bigint | null {
-  const row = carrierRow(machine, machine.deps.selectedNativeFacts.invalidShiftCount, carrier, "integer shift count", site);
-  if (row === null || !arithmetic(machine, bits, site.origin)) return null;
+  if (!arithmetic(machine, 1, site.origin) || !arithmetic(machine, bits, site.origin)) return null;
   const width = BigInt(bits);
   const negative = right < 0n;
   if (!negative && !arithmetic(machine, bits, site.origin)) return null;
   let count = right;
   if (negative || count >= width) {
-    const law = row.law;
+    const law = operation.count;
     if (law.kind === "fail") return integerFault(machine, law.failure, unwind, site, "invalid-shift-count");
+    if (law.kind !== "mask") return fail("Evaluate needs the actual selected integer shift count law.", site.origin);
     if (!arithmetic(machine, bits, site.origin)) return null;
-    if (law.mask < 0n || BigInt.asUintN(bits, law.mask) !== law.mask)
+    const mask = law.mask;
+    if (mask < 0n || BigInt.asUintN(bits, mask) !== mask)
       return fail("An integer shift requires its supplied mask to fit the selected carrier.", site.origin);
     if (!arithmetic(machine, bits, site.origin)) return null;
-    count &= law.mask;
+    count &= mask;
     if (!arithmetic(machine, bits, site.origin)) return null;
     if (count >= width) return fail("The supplied shift-count mask does not produce a valid count.", site.origin);
   }
@@ -119,7 +108,8 @@ function rightShiftValue(machine: Machine, left: bigint, count: bigint, bits: nu
   return arithmetic(machine, bits, site.origin) ? encoded >> count : null;
 }
 
-function bitwiseIntegers(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"], site: MirSite, unwind: MirUnwind | null,
+function bitwiseIntegers(machine: Machine, operation: NativeNumericSelection | Extract<IntegerShiftOperation, { readonly operator: ">>" | ">>>" }>,
+  result: ConstValue["type"], site: MirSite, unwind: MirUnwind | null,
   values: readonly ConstValue[]): ConstValue | null {
   const unary = operation.operator === "~";
   if (values.length !== (unary ? 1 : 2)) return fail("A selected integer bitwise operation requires its actual operand inventory.", site.origin);
@@ -148,8 +138,8 @@ function bitwiseIntegers(machine: Machine, operation: NativeNumericSelection, re
     const right = integerValue(machine, requirePresent(values[1], { owner: "evaluate", query: null, origin: site.origin,
       message: "The bitwise integer operation has its actual second operand." }), operation.carrier, input, site);
     if (right === null) return null;
-    if (operation.operator === ">>" || operation.operator === ">>>") {
-      const count = shiftCount(machine, operation.carrier, input.bits, right, site, unwind);
+    if (operation.kind === "integer-shift") {
+      const count = shiftCount(machine, operation, input.bits, right, site, unwind);
       if (count === null) return null;
       const shifted = rightShiftValue(machine, left, count, input.bits, operation.operator === ">>>" && input.signed, site);
       if (shifted === null) return null;
@@ -213,34 +203,34 @@ function roundQuotient(machine: Machine, quotient: bigint, left: bigint, right: 
   return negative ? quotient - 1n : quotient + 1n;
 }
 
-function divideIntegers(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"], site: MirSite,
+export function integerDivision(machine: Machine, law: NativeIntegerDivisionLaw, result: ConstValue["type"], site: MirSite,
   unwind: MirUnwind | null, values: readonly ConstValue[]): ConstValue | null {
   if (values.length !== 2) return fail("A selected integer division requires its two actual operands.", site.origin);
+  if (!arithmetic(machine, 1, site.origin)) return null;
+  const carrier = law.carrier;
   const selected = nativeCarrierOf(machine.deps.types, result, type => {
     if (!arithmetic(machine, 1, site.origin)) return null;
     return machine.deps.typeOf(type);
   });
   if (selected.kind === "resource-stop") return null;
   if (selected.kind !== "primitive") return fail("Evaluate needs the actual selected integer result carrier association.", site.origin);
-  if (selected.primitive !== operation.carrier)
-    return fail("Evaluate needs the actual Rules-selected integer quotient result conversion association.", site.origin);
-  const input = nativeIntegerGeometryOf(operation.carrier, machine.deps.selectedNativeFacts, (work, bits) => {
+  if (selected.primitive !== carrier)
+    return fail("Evaluate needs the actual Rules-selected integer division result carrier.", site.origin);
+  const input = nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) => {
     if (!arithmetic(machine, work, site.origin)) return false;
     return bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin);
   });
   if (input.kind === "resource-stop") return null;
   if (input.kind !== "integer") return fail("Evaluate needs the actual selected integer division geometry.", site.origin);
-  const left = integerValue(machine, requirePresent(values[0], { owner: "evaluate", query: null, origin: site.origin,
-    message: "The integer division has its actual left operand." }), operation.carrier, input, site);
+  const left = integerValue(machine, comparisonOperand(values, 0, site), carrier, input, site);
   if (left === null) return null;
-  const right = integerValue(machine, requirePresent(values[1], { owner: "evaluate", query: null, origin: site.origin,
-    message: "The integer division has its actual right operand." }), operation.carrier, input, site);
+  const right = integerValue(machine, comparisonOperand(values, 1, site), carrier, input, site);
   if (right === null || !arithmetic(machine, input.bits, site.origin)) return null;
   if (right === 0n) {
-    const zero = carrierRow(machine, machine.deps.selectedNativeFacts.divisionByZero, operation.carrier, "integer division-by-zero", site);
-    if (zero === null) return null;
-    if (zero.law === "ieee754") return fail("Evaluate needs the actual selected integer division-by-zero law.", site.origin);
-    return integerFault(machine, zero.law, unwind, site, "division-by-zero");
+    if (!arithmetic(machine, 2, site.origin)) return null;
+    const zero = law.zero;
+    if (zero !== "unwind" && zero !== "abort") return fail("Evaluate needs the selected integer zero-divisor law.", site.origin);
+    return integerFault(machine, zero, unwind, site, law.operator === "/" ? "division-by-zero" : "remainder-by-zero");
   }
   if (input.signed) {
     if (!arithmetic(machine, input.bits, site.origin)) return null;
@@ -248,56 +238,24 @@ function divideIntegers(machine: Machine, operation: NativeNumericSelection, res
     if (minimum) {
       if (!arithmetic(machine, input.bits, site.origin)) return null;
       if (right === -1n) {
-        const overflow = carrierRow(machine, machine.deps.selectedNativeFacts.signedQuotientOverflow,
-          operation.carrier, "signed integer quotient overflow", site);
-        if (overflow === null) return null;
-        if (overflow.law !== "wrap") return integerFault(machine, overflow.law, unwind, site, "overflow");
-        return { kind: "number", type: result, value: { numerator: input.minimum, denominator: 1n, negativeZero: false } };
+        if (!arithmetic(machine, 2, site.origin)) return null;
+        const overflow = law.signedOverflow;
+        if (overflow === "unwind" || overflow === "abort") return integerFault(machine, overflow, unwind, site, "overflow");
+        const quotient = law.operator === "/";
+        if (quotient ? overflow !== "wrap" : overflow !== "zero")
+          return fail("Evaluate needs the selected signed minimum divided by negative one law.", site.origin);
+        return { kind: "number", type: result, value: { numerator: quotient ? input.minimum : 0n, denominator: 1n, negativeZero: false } };
       }
     }
   }
-  const rounding = carrierRow(machine, machine.deps.selectedNativeFacts.divisionRounding, operation.carrier, "integer division rounding", site);
-  if (rounding === null || !quadraticWork(machine, input.bits, site)) return null;
-  const quotient = roundQuotient(machine, left / right, left, right, input.bits, rounding.rounding, site);
-  if (quotient === null) return null;
-  return { kind: "number", type: result, value: { numerator: quotient, denominator: 1n, negativeZero: false } };
-}
-
-function remainderIntegers(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"], site: MirSite,
-  unwind: MirUnwind | null, values: readonly ConstValue[]): ConstValue | null {
-  if (values.length !== 2) return fail("A selected integer remainder requires its two actual operands.", site.origin);
-  const selected = nativeCarrierOf(machine.deps.types, result, type => {
-    if (!arithmetic(machine, 1, site.origin)) return null;
-    return machine.deps.typeOf(type);
-  });
-  if (selected.kind === "resource-stop") return null;
-  if (selected.kind !== "primitive") return fail("Evaluate needs the actual selected integer result carrier association.", site.origin);
-  if (selected.primitive !== operation.carrier)
-    return fail("Evaluate needs the actual Rules-selected integer remainder result conversion association.", site.origin);
-  const input = nativeIntegerGeometryOf(operation.carrier, machine.deps.selectedNativeFacts, (work, bits) => {
-    if (!arithmetic(machine, work, site.origin)) return false;
-    return bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin);
-  });
-  if (input.kind === "resource-stop") return null;
-  if (input.kind !== "integer") return fail("Evaluate needs the actual selected integer remainder geometry.", site.origin);
-  const left = integerValue(machine, requirePresent(values[0], { owner: "evaluate", query: null, origin: site.origin,
-    message: "The integer remainder has its actual left operand." }), operation.carrier, input, site);
-  if (left === null) return null;
-  const right = integerValue(machine, requirePresent(values[1], { owner: "evaluate", query: null, origin: site.origin,
-    message: "The integer remainder has its actual right operand." }), operation.carrier, input, site);
-  if (right === null || !arithmetic(machine, input.bits, site.origin)) return null;
-  if (right === 0n) {
-    const zero = carrierRow(machine, machine.deps.selectedNativeFacts.remainderByZero, operation.carrier, "integer remainder-by-zero", site);
-    if (zero === null) return null;
-    if (zero.law === "ieee754") return fail("Evaluate needs the actual selected integer remainder-by-zero law.", site.origin);
-    return integerFault(machine, zero.law, unwind, site, "remainder-by-zero");
+  if (!arithmetic(machine, 2, site.origin) || !quadraticWork(machine, input.bits, site)) return null;
+  if (law.operator === "/") {
+    const quotient = roundQuotient(machine, left / right, left, right, input.bits, law.rounding, site);
+    return quotient === null ? null : { kind: "number", type: result, value: { numerator: quotient, denominator: 1n, negativeZero: false } };
   }
-  const row = carrierRow(machine, machine.deps.selectedNativeFacts.remainderSign, operation.carrier, "integer remainder sign", site);
-  if (row === null) return null;
-  const sign = row.sign;
+  const sign = law.sign;
   if (sign !== "dividend" && sign !== "divisor" && sign !== "nonnegative")
     return fail("Evaluate needs the actual selected integer remainder sign law.", site.origin);
-  if (!quadraticWork(machine, input.bits, site)) return null;
   let integer = left % right;
   if (sign !== "dividend") {
     if (!arithmetic(machine, input.bits, site.origin)) return null;
@@ -442,20 +400,21 @@ function unaryIntegerIdentity(machine: Machine, operation: NativeNumericSelectio
 }
 
 function binaryIntegers(
-  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" }>,
+  machine: Machine, operation: NativeNumericSelection | Extract<IntegerShiftOperation, { readonly operator: "<<" }>,
   result: ConstValue["type"], site: MirSite, unwind: MirUnwind | null, values: readonly ConstValue[],
 ): ConstValue | null {
   const subtract = operation.operator === "-";
   const multiply = operation.operator === "*";
-  const shift = operation.operator === "<<";
+  const shift = operation.kind === "integer-shift";
   const selected = nativeCarrierOf(machine.deps.types, result, type => {
     if (!arithmetic(machine, 1, site.origin)) return null;
     return machine.deps.typeOf(type);
   });
   if (selected.kind === "resource-stop") return null;
   if (selected.kind !== "primitive") return fail("Evaluate needs the actual selected integer result carrier association.", site.origin);
-  const law = overflowLaw(machine, operation.carrier, selected.primitive,
-    shift ? "left-shift" : multiply ? "multiply" : subtract ? "subtract" : "add", site);
+  if (shift && !arithmetic(machine, 1, site.origin)) return null;
+  const law = shift ? operation.overflow
+    : overflowLaw(machine, operation.carrier, selected.primitive, multiply ? "multiply" : subtract ? "subtract" : "add", site);
   if (law === null) return null;
   if (values.length !== 2) return fail("A selected binary integer operation requires its two actual operands.", site.origin);
   const geometryOf = (carrier: NativePrimitive): NativeIntegerGeometryResult => nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) => {
@@ -476,7 +435,7 @@ function binaryIntegers(
   if (output.kind === "resource-stop") return null;
   if (output.kind !== "integer") return fail("Evaluate needs the actual selected integer result geometry.", site.origin);
   if (shift) {
-    const count = shiftCount(machine, operation.carrier, input.bits, right, site, unwind);
+    const count = shiftCount(machine, operation, input.bits, right, site, unwind);
     if (count === null) return null;
     const integer = shiftLeft(machine, left, count, input.bits, output, law, site, unwind);
     return integer === null ? null : { kind: "number", type: result, value: { numerator: integer, denominator: 1n, negativeZero: false } };
@@ -554,8 +513,13 @@ function binaryIntegers(
   return { kind: "number", type: result, value: { numerator: integer, denominator: 1n, negativeZero: false } };
 }
 
-export function nativeNumericOperation(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"],
+export function nativeNumericOperation(machine: Machine, operation: NativeNumericSelection | IntegerShiftOperation
+  | Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" | "bigint-operator" }>, result: ConstValue["type"],
   site: MirSite, unwind: MirUnwind | null, values: readonly ConstValue[]): ConstValue | null {
+  if (operation.kind === "mixed-integer-comparison" || operation.kind === "bigint-operator")
+    return compareNumbers(machine, operation, result, site, values);
+  if (operation.kind === "integer-shift") return operation.operator === "<<"
+    ? binaryIntegers(machine, operation, result, site, unwind, values) : bitwiseIntegers(machine, operation, result, site, unwind, values);
   if (operation.operator === "++" || operation.operator === "--") {
     const operand = values.length === 1 ? values[0] : undefined;
     if (operand === undefined) return fail("A selected integer update requires its one actual operand.", site.origin);
@@ -568,12 +532,9 @@ export function nativeNumericOperation(machine: Machine, operation: NativeNumeri
     return operation.operator === "-" ? unaryIntegerArithmetic(machine, operation, result, site, unwind, value)
       : unaryIntegerIdentity(machine, operation, result, site, value);
   }
-  return operation.operator === "+" || operation.operator === "-" || operation.operator === "*" || operation.operator === "<<"
+  return operation.operator === "+" || operation.operator === "-" || operation.operator === "*"
       ? binaryIntegers(machine, operation, result, site, unwind, values)
-    : operation.operator === "/" ? divideIntegers(machine, operation, result, site, unwind, values)
-    : operation.operator === "%" ? remainderIntegers(machine, operation, result, site, unwind, values)
     : operation.operator === "&" || operation.operator === "|" || operation.operator === "^" || operation.operator === "~"
-      || operation.operator === ">>" || operation.operator === ">>>"
       ? bitwiseIntegers(machine, operation, result, site, unwind, values)
     : compareNumbers(machine, operation, result, site, values);
 }

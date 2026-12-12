@@ -1,8 +1,8 @@
-import type { BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
-import type { BindingVector } from "../ir-types/contract.js";
+import type { BlockId, BodyId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
+import type { BindingVector, IteratorExecutionRole } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { LogicalCellRow } from "./cells-data.js";
-import type { RelationalOwner, RelationalSite } from "./relations-data.js";
+import type { RelationalOwner, RelationalSite, SummaryKey } from "./relations-data.js";
 
 export interface ProducerRef {
   readonly owner: RelationalOwner;
@@ -32,17 +32,34 @@ export interface ProjectionPath {
   readonly projection: Projection;
 }
 
+export interface CallResultOrigin {
+  readonly kind: "created-call-result" | "immutable-call-result" | "open-call-result";
+  readonly at: NodeRef;
+  readonly exit: "return" | "unwind";
+  readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" }
+    | { readonly kind: "structural-property"; readonly role: "getter" | "setter"; readonly block: BlockId }
+    | { readonly kind: "accessor"; readonly role: "getter" | "setter"; readonly definition: DefId; readonly block: BlockId }
+    | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly definition: DefId; readonly block: BlockId };
+}
+
 export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathId | null } & (
   | { readonly kind: "allocation"; readonly at: RelationalSite }
+  | { readonly kind: "code-value"; readonly at: NodeRef; readonly block: BlockId; readonly statement: number; readonly creator: BodyId }
+  | { readonly kind: "immutable-string"; readonly text: string }
+  | { readonly kind: "immutable-string-read"; readonly at: NodeRef; readonly place: PlaceId }
+  | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId; readonly callableReceiver?: OriginsId }
+  | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
+  | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
+  | { readonly kind: "stored-call-value"; readonly at: NodeRef; readonly block: BlockId; readonly callee: SummaryKey;
+    readonly source: BoundProducerId; readonly completion: "created-call-result" | "immutable-call-result" | null; readonly callableReceiver?: OriginsId }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }
   | { readonly kind: "local"; readonly local: LocalRef }
   | { readonly kind: "shared"; readonly definition: DefId }
   | { readonly kind: "cell-content"; readonly cell: number; readonly phase: "entry" | "uncontrolled" }
-  | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly channel: "sent" | "return" | "thrown" }
-  | { readonly kind: "call-result"; readonly at: NodeRef;
-      readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" } }
+  | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly block: BlockId; readonly channel: "awaited" | "sent" | "return" | "thrown" }
+  | CallResultOrigin
 );
 
 export interface CaptureLocation {

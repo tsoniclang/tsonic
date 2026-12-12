@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../../packages/host/dist/dataflow/account.js";
+import { observeAnalysis } from "./analysis-observations.mjs";
 
 export const conditionRefusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "constructed condition bound" },
   severity: "error", site: { kind: "none" }, source: null, evidence: [], message: "constructed condition bound", arguments: [], related: [], fix: null }] };
@@ -29,4 +30,28 @@ export function verificationStops(invoke) {
       assert.equal("violations" in result, false);
     }
   }
+}
+
+export async function projectedCellInput(fixture, store, binding, { formal = "choice:boolean", result = "item.flag" } = {}) {
+  const { analysisInput } = await import("./front/analysis-input.mjs");
+  return analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    function make(${formal}):Box { let item:Box; item = new Box(); ${store} return item; }
+    export function use(choice:boolean):boolean { ${binding} return ${result}; }
+  `, ["use"]);
+}
+
+export async function analyzeProjectedCellInput(input) {
+  const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../../packages/host/dist/pipeline/analysis-barrier.js");
+  const ready = result => {
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    return result.value;
+  };
+  const captured = ready(captureSourceBarrier(input));
+  const account = createAccount(input.limits.dataflow);
+  const typed = ready(typeSourceBarrier(input, captured, account));
+  const { result, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed, account));
+  return { typed, account, actual: ready(result), summaries };
 }

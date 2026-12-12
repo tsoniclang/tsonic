@@ -1,51 +1,33 @@
+import { admitNativeChecker } from "../resource-admission.js";
 import { Type_Target, TypeFlagsNever } from "../types.js";
 export const sourceIterationEvidenceLimits = Object.freeze({
     maxUnionAlternatives: 4_096,
     maxUnionDepth: 64,
 });
-export function freezeExtensionCheckedIterationSelection(selection) {
+export function freezeExtensionCheckedIterationSelection(checker, selection) {
     switch (selection.iterationKind) {
         case undefined:
-            return Object.freeze({
-                subject: Object.freeze({ ...selection.subject }),
-                sourceIterableType: selection.sourceIterableType,
-                sourceElementType: selection.sourceElementType,
-            });
+            break;
         case "for-in":
-            return Object.freeze({
-                subject: Object.freeze({ ...selection.subject }),
-                iterationKind: selection.iterationKind,
-                sourceIterableType: selection.sourceIterableType,
-                sourceElementType: selection.sourceElementType,
-                mechanism: Object.freeze({ kind: "property-key-enumeration" }),
-            });
+            Object.freeze(selection.mechanism);
+            break;
         case "for-of":
-            return Object.freeze({
-                subject: Object.freeze({ ...selection.subject }),
-                iterationKind: selection.iterationKind,
-                sourceIterableType: selection.sourceIterableType,
-                sourceElementType: selection.sourceElementType,
-                mechanism: freezeForOfIterationMechanism(selection.mechanism),
-            });
+            freezeForOfIterationMechanism(checker, selection.mechanism);
+            break;
         case "for-await-of":
-            return Object.freeze({
-                subject: Object.freeze({ ...selection.subject }),
-                iterationKind: selection.iterationKind,
-                sourceIterableType: selection.sourceIterableType,
-                sourceElementType: selection.sourceElementType,
-                mechanism: freezeForAwaitOfIterationMechanism(selection.mechanism),
-            });
+            freezeForAwaitOfIterationMechanism(checker, selection.mechanism);
+            break;
     }
-    throw new Error("A checked iteration selection requires a supported subject and loop kind.");
+    Object.freeze(selection.subject);
+    return Object.freeze(selection);
 }
-export function freezeExtensionCheckedYieldStarResult(result, asynchronous) {
-    return Object.freeze({
-        sourceIterableType: result.sourceIterableType,
-        iterationTypes: Object.freeze({ ...result.iterationTypes }),
-        mechanism: asynchronous
-            ? freezeForAwaitOfIterationMechanism(result.mechanism)
-            : freezeForOfIterationMechanism(result.mechanism),
-    });
+export function freezeExtensionCheckedYieldStarResult(checker, result, asynchronous) {
+    if (asynchronous)
+        freezeForAwaitOfIterationMechanism(checker, result.mechanism);
+    else
+        freezeForOfIterationMechanism(checker, result.mechanism);
+    Object.freeze(result.iterationTypes);
+    return Object.freeze(result);
 }
 function hasIterationTypes(iterationTypes) {
     return iterationTypes.yieldType !== undefined
@@ -64,7 +46,7 @@ export function extensionIterationTypesMatch(left, right) {
         && left.returnType === right.returnType
         && left.nextType === right.nextType;
 }
-export function captureKnownIterableInstantiation(capture, sourceIterableType, iterationTypes) {
+export function captureKnownIterableInstantiation(capture, sourceIterableType, iterationTypes, execution) {
     if (sourceIterableType === undefined || !hasIterationTypes(iterationTypes)) {
         return;
     }
@@ -72,23 +54,29 @@ export function captureKnownIterableInstantiation(capture, sourceIterableType, i
     if (iterableTargetType === undefined) {
         return;
     }
+    admitNativeChecker(capture.checker, "work");
     const iterableSymbol = iterableTargetType.symbol;
+    const declarations = captureIterationDeclarations(capture.checker, iterableSymbol);
+    admitNativeChecker(capture.checker, "work");
+    const valueDeclaration = iterableSymbol?.ValueDeclaration;
+    admitNativeChecker(capture.checker, "retained", 3);
     const protocol = {
         resolutionKind: "known-iterable-instantiation",
         sourceIterableType,
         iterationTypes: snapshotIterationTypes(iterationTypes),
         iterableTargetType,
         iterableSymbol,
-        iterableValueDeclaration: iterableSymbol?.ValueDeclaration,
-        iterableDeclarations: iterableSymbol?.Declarations?.slice() ?? [],
+        iterableValueDeclaration: valueDeclaration,
+        iterableDeclarations: declarations,
     };
     capture.mechanism = {
         kind: "synchronous-iterator-protocol",
         sourceIterableType,
         protocol,
+        execution,
     };
 }
-export function captureSelectedIteratorMember(capture, sourceIterableType, iteratorMethodSymbol, iteratorMethodType, iteratorType, iterationTypes) {
+export function captureSelectedIteratorMember(capture, sourceIterableType, iteratorMethodSymbol, iteratorMethodType, iteratorType, iterationTypes, execution) {
     if (sourceIterableType === undefined
         || iteratorMethodSymbol === undefined
         || iteratorMethodType === undefined
@@ -96,13 +84,17 @@ export function captureSelectedIteratorMember(capture, sourceIterableType, itera
         || !hasIterationTypes(iterationTypes)) {
         return;
     }
+    const declarations = captureIterationDeclarations(capture.checker, iteratorMethodSymbol);
+    admitNativeChecker(capture.checker, "work");
+    const valueDeclaration = iteratorMethodSymbol.ValueDeclaration;
+    admitNativeChecker(capture.checker, "retained", 3);
     const protocol = {
         resolutionKind: "selected-iterator-member",
         sourceIterableType,
         iterationTypes: snapshotIterationTypes(iterationTypes),
         iteratorMethodSymbol,
-        iteratorMethodValueDeclaration: iteratorMethodSymbol.ValueDeclaration,
-        iteratorMethodDeclarations: iteratorMethodSymbol.Declarations?.slice() ?? [],
+        iteratorMethodValueDeclaration: valueDeclaration,
+        iteratorMethodDeclarations: declarations,
         iteratorMethodType,
         iteratorType,
     };
@@ -110,7 +102,21 @@ export function captureSelectedIteratorMember(capture, sourceIterableType, itera
         kind: "synchronous-iterator-protocol",
         sourceIterableType,
         protocol,
+        execution,
     };
+}
+function captureIterationDeclarations(checker, symbol) {
+    admitNativeChecker(checker, "work");
+    const declarations = symbol?.Declarations;
+    admitNativeChecker(checker, "retained");
+    const complete = [];
+    const count = declarations?.length ?? 0;
+    for (let position = 0; position < count; position += 1) {
+        admitNativeChecker(checker, "work");
+        admitNativeChecker(checker, "retained");
+        complete.push(declarations[position]);
+    }
+    return Object.freeze(complete);
 }
 function withFinalIterationTypes(protocol, iterationTypes) {
     if (protocol.resolutionKind === "known-iterable-instantiation") {
@@ -144,12 +150,11 @@ export function setExtensionProtocolMechanismKind(capture, kind, iterationTypes)
         capture.mechanism = undefined;
         return;
     }
+    if (kind === "synchronous-iterator-protocol")
+        return;
+    admitNativeChecker(capture.checker, "retained", 3);
     const protocol = withFinalIterationTypes(mechanism.protocol, iterationTypes);
     if (kind === "asynchronous-iterator-protocol") {
-        capture.mechanism = { kind, sourceIterableType: mechanism.sourceIterableType, protocol };
-        return;
-    }
-    if (kind === "synchronous-iterator-adapted-to-async") {
         capture.mechanism = { kind, sourceIterableType: mechanism.sourceIterableType, protocol };
         return;
     }
@@ -168,71 +173,109 @@ function isForAwaitOfAtomicIterationMechanism(mechanism) {
         || mechanism.kind === "string-code-unit-index-adapted-to-async"
         || mechanism.kind === "untyped-dynamic-iteration";
 }
-export function isForOfIterationMechanism(mechanism) {
-    return mechanism.kind === "union"
-        ? mechanism.alternatives.every(isForOfAtomicIterationMechanism)
-        : isForOfAtomicIterationMechanism(mechanism);
+export function isForOfIterationMechanism(mechanism, checker) {
+    return mechanism.kind !== "union" ? isForOfAtomicIterationMechanism(mechanism)
+        : everyIterationAlternative(checker, mechanism.alternatives, isForOfAtomicIterationMechanism);
 }
-export function isForAwaitOfIterationMechanism(mechanism) {
-    return mechanism.kind === "union"
-        ? mechanism.alternatives.every(isForAwaitOfAtomicIterationMechanism)
-        : isForAwaitOfAtomicIterationMechanism(mechanism);
+export function isForAwaitOfIterationMechanism(mechanism, checker) {
+    return mechanism.kind !== "union" ? isForAwaitOfAtomicIterationMechanism(mechanism)
+        : everyIterationAlternative(checker, mechanism.alternatives, isForAwaitOfAtomicIterationMechanism);
 }
-function appendForOfAlternatives(destination, mechanism) {
-    const alternatives = mechanism.kind === "union" ? mechanism.alternatives : [mechanism];
-    for (const alternative of alternatives) {
+function everyIterationAlternative(checker, alternatives, accepts) {
+    for (let position = 0; position < alternatives.length; position += 1) {
+        admitNativeChecker(checker, "work");
+        if (!accepts(alternatives[position]))
+            return false;
+    }
+    return true;
+}
+function appendForOfAlternatives(checker, destination, mechanism) {
+    if (mechanism.kind !== "union") {
+        if (!isForOfAtomicIterationMechanism(mechanism))
+            return false;
+        admitNativeChecker(checker, "retained");
+        destination.push(mechanism);
+        return true;
+    }
+    const alternatives = mechanism.alternatives;
+    for (let position = 0; position < alternatives.length; position += 1) {
+        admitNativeChecker(checker, "work");
+        const alternative = alternatives[position];
         if (!isForOfAtomicIterationMechanism(alternative)) {
             return false;
         }
+        admitNativeChecker(checker, "retained");
         destination.push(alternative);
     }
     return true;
 }
-function appendForAwaitOfAlternatives(destination, mechanism) {
-    const alternatives = mechanism.kind === "union" ? mechanism.alternatives : [mechanism];
-    for (const alternative of alternatives) {
+function appendForAwaitOfAlternatives(checker, destination, mechanism) {
+    if (mechanism.kind !== "union") {
+        if (!isForAwaitOfAtomicIterationMechanism(mechanism))
+            return false;
+        admitNativeChecker(checker, "retained");
+        destination.push(mechanism);
+        return true;
+    }
+    const alternatives = mechanism.alternatives;
+    for (let position = 0; position < alternatives.length; position += 1) {
+        admitNativeChecker(checker, "work");
+        const alternative = alternatives[position];
         if (!isForAwaitOfAtomicIterationMechanism(alternative)) {
             return false;
         }
+        admitNativeChecker(checker, "retained");
         destination.push(alternative);
     }
     return true;
 }
 export function combineExtensionProtocolMechanisms(capture, children, forAwaitOf) {
-    if (capture.budget.exhausted || children.some((child) => child.mechanism === undefined)) {
+    if (capture.budget.exhausted) {
         capture.mechanism = undefined;
         return;
     }
     if (forAwaitOf) {
+        admitNativeChecker(capture.checker, "retained");
         const alternatives = [];
-        for (const child of children) {
-            if (!appendForAwaitOfAlternatives(alternatives, child.mechanism)) {
+        for (let position = 0; position < children.length; position += 1) {
+            admitNativeChecker(capture.checker, "work");
+            const mechanism = children[position].mechanism;
+            if (mechanism === undefined || !appendForAwaitOfAlternatives(capture.checker, alternatives, mechanism)) {
                 capture.mechanism = undefined;
                 return;
             }
         }
-        capture.mechanism = alternatives.length === 1
-            ? alternatives[0]
-            : alternatives.length === 0
-                ? undefined
-                : { kind: "union", alternatives: [alternatives[0], ...alternatives.slice(1)] };
+        capture.mechanism = combinedMechanism(capture.checker, alternatives);
         return;
     }
+    admitNativeChecker(capture.checker, "retained");
     const alternatives = [];
-    for (const child of children) {
-        if (!appendForOfAlternatives(alternatives, child.mechanism)) {
+    for (let position = 0; position < children.length; position += 1) {
+        admitNativeChecker(capture.checker, "work");
+        const mechanism = children[position].mechanism;
+        if (mechanism === undefined || !appendForOfAlternatives(capture.checker, alternatives, mechanism)) {
             capture.mechanism = undefined;
             return;
         }
     }
-    capture.mechanism = alternatives.length === 1
-        ? alternatives[0]
-        : alternatives.length === 0
-            ? undefined
-            : { kind: "union", alternatives: [alternatives[0], ...alternatives.slice(1)] };
+    capture.mechanism = combinedMechanism(capture.checker, alternatives);
+}
+function nonempty(values) {
+    return values.length !== 0;
+}
+function combinedMechanism(checker, alternatives) {
+    if (!nonempty(alternatives))
+        return undefined;
+    if (alternatives.length === 1) {
+        admitNativeChecker(checker, "work");
+        return alternatives[0];
+    }
+    admitNativeChecker(checker, "retained");
+    return { kind: "union", alternatives };
 }
 export function createChildExtensionIterationCapture(capture) {
-    return { budget: capture.budget, mechanism: undefined };
+    admitNativeChecker(capture.checker, "retained");
+    return { checker: capture.checker, executable: capture.executable, budget: capture.budget, mechanism: undefined };
 }
 function setFallbackMechanism(capture, alternatives, forAwaitOf) {
     if (capture.budget.exhausted || alternatives.length === 0) {
@@ -240,47 +283,53 @@ function setFallbackMechanism(capture, alternatives, forAwaitOf) {
         return;
     }
     if (forAwaitOf) {
+        admitNativeChecker(capture.checker, "retained");
         const typed = [];
         for (const alternative of alternatives) {
             if (!isForAwaitOfAtomicIterationMechanism(alternative)) {
                 capture.mechanism = undefined;
                 return;
             }
+            admitNativeChecker(capture.checker, "retained");
             typed.push(alternative);
         }
-        capture.mechanism = typed.length === 1
-            ? typed[0]
-            : { kind: "union", alternatives: [typed[0], ...typed.slice(1)] };
+        capture.mechanism = combinedMechanism(capture.checker, typed);
         return;
     }
+    admitNativeChecker(capture.checker, "retained");
     const typed = [];
     for (const alternative of alternatives) {
         if (!isForOfAtomicIterationMechanism(alternative)) {
             capture.mechanism = undefined;
             return;
         }
+        admitNativeChecker(capture.checker, "retained");
         typed.push(alternative);
     }
-    capture.mechanism = typed.length === 1
-        ? typed[0]
-        : { kind: "union", alternatives: [typed[0], ...typed.slice(1)] };
+    capture.mechanism = combinedMechanism(capture.checker, typed);
 }
 export function captureExtensionArrayOrStringIteration(capture, forAwaitOf, arrayType, selectedIndexType, stringType) {
+    admitNativeChecker(capture.checker, "retained");
     const alternatives = [];
     if (stringType !== undefined) {
+        admitNativeChecker(capture.checker, "retained", 2);
         alternatives.push(forAwaitOf
             ? { kind: "string-code-unit-index-adapted-to-async", sourceIterableType: stringType }
             : { kind: "string-code-unit-index", sourceIterableType: stringType });
     }
     if (arrayType !== undefined && selectedIndexType !== undefined && (arrayType.flags & TypeFlagsNever) === 0) {
+        admitNativeChecker(capture.checker, "retained", 2);
         alternatives.push(forAwaitOf
             ? { kind: "array-like-index-adapted-to-async", sourceIterableType: arrayType, selectedIndexType }
             : { kind: "array-like-index", sourceIterableType: arrayType, selectedIndexType });
     }
     setFallbackMechanism(capture, alternatives, forAwaitOf);
 }
-export function createExtensionIterationProtocolSelectionCapture() {
+export function createExtensionIterationProtocolSelectionCapture(checker, executable) {
+    admitNativeChecker(checker, "retained", 2);
     return {
+        checker,
+        executable,
         budget: {
             remainingUnionAlternatives: sourceIterationEvidenceLimits.maxUnionAlternatives,
             exhausted: false,
@@ -288,7 +337,8 @@ export function createExtensionIterationProtocolSelectionCapture() {
         mechanism: undefined,
     };
 }
-export function createExtensionForInIterationSelection(statement, sourceIterableType, sourceElementType) {
+export function createExtensionForInIterationSelection(checker, statement, sourceIterableType, sourceElementType) {
+    admitNativeChecker(checker, "retained", 3);
     return Object.freeze({
         subject: Object.freeze({ kind: "for-in", node: statement }),
         iterationKind: "for-in",
@@ -297,87 +347,59 @@ export function createExtensionForInIterationSelection(statement, sourceIterable
         mechanism: Object.freeze({ kind: "property-key-enumeration" }),
     });
 }
-function freezeForOfIterationMechanism(mechanism) {
+function freezeForOfIterationMechanism(checker, mechanism) {
     if (mechanism.kind === "union") {
-        const alternatives = [
-            freezeForOfAtomicIterationMechanism(mechanism.alternatives[0]),
-            ...mechanism.alternatives.slice(1).map(freezeForOfAtomicIterationMechanism),
-        ];
-        return Object.freeze({
-            kind: "union",
-            alternatives: Object.freeze(alternatives),
-        });
+        const alternatives = mechanism.alternatives;
+        for (let position = 0; position < alternatives.length; position += 1) {
+            admitNativeChecker(checker, "work");
+            freezeForOfAtomicIterationMechanism(alternatives[position]);
+        }
+        Object.freeze(alternatives);
+        return Object.freeze(mechanism);
     }
     return freezeForOfAtomicIterationMechanism(mechanism);
 }
-function freezeForAwaitOfIterationMechanism(mechanism) {
+function freezeForAwaitOfIterationMechanism(checker, mechanism) {
     if (mechanism.kind === "union") {
-        const alternatives = [
-            freezeForAwaitOfAtomicIterationMechanism(mechanism.alternatives[0]),
-            ...mechanism.alternatives.slice(1).map(freezeForAwaitOfAtomicIterationMechanism),
-        ];
-        return Object.freeze({
-            kind: "union",
-            alternatives: Object.freeze(alternatives),
-        });
+        const alternatives = mechanism.alternatives;
+        for (let position = 0; position < alternatives.length; position += 1) {
+            admitNativeChecker(checker, "work");
+            freezeForAwaitOfAtomicIterationMechanism(alternatives[position]);
+        }
+        Object.freeze(alternatives);
+        return Object.freeze(mechanism);
     }
     return freezeForAwaitOfAtomicIterationMechanism(mechanism);
 }
 function freezeForOfAtomicIterationMechanism(mechanism) {
     switch (mechanism.kind) {
         case "synchronous-iterator-protocol":
-            return Object.freeze({
-                kind: mechanism.kind,
-                sourceIterableType: mechanism.sourceIterableType,
-                protocol: freezeSelectedIterationProtocol(mechanism.protocol),
-            });
+            freezeSelectedIterationProtocol(mechanism.protocol);
+            return Object.freeze(mechanism);
         case "array-like-index":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
         case "string-code-unit-index":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
         case "untyped-dynamic-iteration":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
     }
 }
 function freezeForAwaitOfAtomicIterationMechanism(mechanism) {
     switch (mechanism.kind) {
         case "asynchronous-iterator-protocol":
         case "synchronous-iterator-adapted-to-async":
-            return Object.freeze({
-                kind: mechanism.kind,
-                sourceIterableType: mechanism.sourceIterableType,
-                protocol: freezeSelectedIterationProtocol(mechanism.protocol),
-            });
+            freezeSelectedIterationProtocol(mechanism.protocol);
+            return Object.freeze(mechanism);
         case "array-like-index-adapted-to-async":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
         case "string-code-unit-index-adapted-to-async":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
         case "untyped-dynamic-iteration":
-            return Object.freeze({ ...mechanism });
+            return Object.freeze(mechanism);
     }
 }
 function freezeSelectedIterationProtocol(protocol) {
-    const iterationTypes = Object.freeze({ ...protocol.iterationTypes });
-    if (protocol.resolutionKind === "known-iterable-instantiation") {
-        return Object.freeze({
-            resolutionKind: protocol.resolutionKind,
-            sourceIterableType: protocol.sourceIterableType,
-            iterationTypes,
-            iterableTargetType: protocol.iterableTargetType,
-            iterableSymbol: protocol.iterableSymbol,
-            iterableValueDeclaration: protocol.iterableValueDeclaration,
-            iterableDeclarations: Object.freeze([...protocol.iterableDeclarations]),
-        });
-    }
-    return Object.freeze({
-        resolutionKind: protocol.resolutionKind,
-        sourceIterableType: protocol.sourceIterableType,
-        iterationTypes,
-        iteratorMethodSymbol: protocol.iteratorMethodSymbol,
-        iteratorMethodValueDeclaration: protocol.iteratorMethodValueDeclaration,
-        iteratorMethodDeclarations: Object.freeze([...protocol.iteratorMethodDeclarations]),
-        iteratorMethodType: protocol.iteratorMethodType,
-        iteratorType: protocol.iteratorType,
-    });
+    Object.freeze(protocol.iterationTypes);
+    return Object.freeze(protocol);
 }
 //# sourceMappingURL=iteration-evidence.js.map

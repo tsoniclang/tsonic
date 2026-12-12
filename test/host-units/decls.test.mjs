@@ -161,7 +161,7 @@ test("class heritage applies each original extends operand in the immediate clas
   assert.deepEqual(signature.value.value.typeParameters, []);
   assert.deepEqual(signature.value.value.parameters.map(row => row.type),
     types.readSignature(actual.types, resolvedSignature.value).parameters.map(row => row.type));
-  const placement = (bindings, actualDeps = deps) => decls.placeSignature(actualDeps, { kind: "callable-body", parts: [],
+  const placement = (bindings, actualDeps = deps) => decls.placeSignature(actualDeps, { kind: "callable-body", parts: [], contextual: [],
     instance: { body: endpoint.body, bindings } }, { query: "placeSignature", key: endpoint.body }, deps.cuts);
   assert.equal(placement(signatureRequest.bindings).value.value.signature === signature.value.value, true);
   const crossed = { kind: "instantiated", bindings: fromLeaf.request.bindings };
@@ -285,8 +285,7 @@ function addModule(signature, module = MODULE, form = DECLARED) {
   numbered(order.map(([node, parent]) => [node, parent === null ? null : order.findIndex(([candidate]) => candidate === parent)]), module);
   const entries = [{ definition: add, node: fn.id }, { definition: a, node: pa.id }, { definition: b, node: pb.id }]
     .sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
-  const body = (identity, owner) => ({ body: identity, owner, params: [], locals: [], root: fn.body, captures: [], scopes: [], asynchronous: false,
-    generator: false, candidateLists: [], nestedBodies: [] });
+  const body = (identity, owner) => ({ body: identity, owner, params: [], locals: [], root: fn.body, captures: [], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
   return { module: { module, tree: root, items: entries, bodies: [body(moduleBody, moduleDefinition), body(addBody, add)], checkerDiagnostics: [], obligations: [] },
     moduleDefinition, add, a, b, moduleBody, addBody, nodes: { fn, pa, pb } };
 }
@@ -325,7 +324,7 @@ test("SP1 placement is one Decls constructor for actual endpoints and execution 
   const unit = { query: "solutionOf", key: ids.encodeGroupId([program.addBody]) };
   const instance = { body: program.addBody, bindings: { kind: "parametric" } };
   const endpoint = { kind: "endpoint", request: request(program), parts: [] };
-  const callable = { kind: "callable-body", instance, parts: [] };
+  const callable = { kind: "callable-body", instance, parts: [], contextual: [] };
   const place = placement => decls.placeSignature(program.inputs, placement, unit, uncutFixture);
   const declared = decls.declaredSignatureOf(program.inputs, request(program), uncutFixture).value.value;
   const direct = place(endpoint).value.value;
@@ -432,7 +431,7 @@ test("SP1 constructor validates ready execution parameter evidence and actual ca
   const body = program.module.bodies.find(body => body.body === program.addBody);
   const unit = { query: "solutionOf", key: program.addBody };
   const place = placement => decls.placeSignature(program.inputs, placement, unit, uncutFixture);
-  const callable = { kind: "callable-body", instance: { body: program.addBody, bindings: { kind: "parametric" } }, parts: [] };
+  const callable = { kind: "callable-body", instance: { body: program.addBody, bindings: { kind: "parametric" } }, parts: [], contextual: [] };
   const signatures = program.nodes.fn.tsonic.signatures;
   program.nodes.fn.tsonic.signatures = [{ ...signatures[0], body: null }, signatures[0]];
   const second = place(callable).value.value;
@@ -611,7 +610,7 @@ test("describeDefinitions: visibility is the authored accessibility of an actual
     [definitionOf(segment("I"), segment("", 0)), index]].map(([definition, node]) => ({ definition, node: node.id }));
   // Two static initializer bodies of C: a definition owns its bodies in the module's body order.
   const statics = [bodyOf(C, "class-static-initializer", 0), bodyOf(C, "class-static-initializer", 1)];
-  const bodies = statics.map(body => ({ body, owner: C, params: [], locals: [], root: cls, captures: [], scopes: [], asynchronous: false, generator: false,
+  const bodies = statics.map(body => ({ body, owner: C, params: [], locals: [], root: cls, captures: [], scopes: [], reachesEnd: null, suspension: null,
     candidateLists: [], nestedBodies: [] }));
   const table = describeChecked(checked({ module: MODULE, tree: root, items, bodies, checkerDiagnostics: [], obligations: [] }), []);
   assert.deepEqual(table.definitions.map(row => [row.kind, row.visibility]), [["SourceFile", null], ["ClassDeclaration", null], ["PropertyDeclaration", "private"],
@@ -672,14 +671,13 @@ test("describeDefinitions: a member with a private name is private; keywords dec
 });
 
 test("describeDefinitions: destructuring leaves inherit the exact enclosing definition without owning the source execution", async () => {
-  const { checkedModuleOf, verifyChecked } = await loadFrontFixture();
+  const { checkedModuleOf } = await loadFrontFixture();
   const { checked: module, interner } = checkedModuleOf(`
     export function start(pair: [boolean, string]): boolean {
       const [first, second] = pair;
       return first;
     }
   `);
-  assert.deepEqual(verifyChecked(module, interner), []);
   const input = checked(module);
   const described = describeChecked(input, []).definitions;
   const fn = module.tree.statements.nodes[0];
@@ -890,7 +888,8 @@ function genericModule(classTexts = ["T"]) {
   const s = definitionOf(segment("C"), segment("s")), t = definitionOf(segment("C"), segment("t")), k = definitionOf(segment("C"), segment("k"));
   const g = definitionOf(segment("g")), Alias = definitionOf(segment("Alias"));
   const arrowNode = { kind: "ArrowFunction", modifiers: null, typeParameters: typeParameters(arrow, "V"), parameters: list([]), type: null, fullSignature: null, asteriskToken: null,
-    equalsGreaterThanToken: token("EqualsGreaterThanToken"), body: block(), tsonic: { core: null, body: "b", captures: [] } };
+    equalsGreaterThanToken: token("EqualsGreaterThanToken"), body: block(), tsonic: { ...facts(m), definition: arrow,
+      parameters: [], signatures: [], body: "b", captures: [] } };
   const dNode = classOf(D, m, ["W"], [method("MethodDeclaration", n, D, ["X"])]);
   const hNode = { kind: "FunctionDeclaration", modifiers: null, asteriskToken: null, name: name("h", h), typeParameters: typeParameters(h, "H"), parameters: list([]),
     type: null, fullSignature: null, body: block(), tsonic: { ...facts(m), definition: h, parameters: [], signatures: [], body: null } };
@@ -951,9 +950,8 @@ test("generic environment: a vector over the derived scope is accepted all-rigid
   const program = genericModule();
   const table = describeChecked(checked(program.module), []);
   const scopeOfN = table.definitions.find(row => row.definition === program.n).generics;
-  const typeTable = { terms: [{ kind: "primitive", primitive: "float64" }], signatures: [] };
-  const verify = vector => types.verifyTypes({ table: typeTable, bindings: [{ vector, scope: scopeOfN }], evidence: [], nominalOf: () => null, nodeExists: () => true, localExists: () => true })
-    .map(violation => violation.rule);
+  const verify = vector => types.verifyBindings([{ vector, scope: scopeOfN }], 1, () => null)
+    .violations.map(violation => violation.rule);
   const rigid = list => list.map(parameter => ({ kind: "rigid", parameter }));
   const bound = list => list.map(parameter => ({ kind: "bound", parameter, type: 0 }));
   const vectorOf = (make, selfKind = "rigid") => ({ classBindings: make(scopeOfN.classParameters), methodBindings: make(scopeOfN.methodParameters),
@@ -1047,7 +1045,8 @@ export function healthy(value: boolean): boolean { return !value; }`);
         wiring.decls.placeSignature(declarations, { kind: "endpoint", request,
           get parts() { assert.fail("denied endpoint parts"); } }, null, deps.cuts),
         wiring.decls.placeSignature(declarations, { kind: "callable-body", instance,
-          get parts() { assert.fail("denied callable parts"); } }, null, deps.cuts),
+          get parts() { assert.fail("denied callable parts"); },
+          get contextual() { assert.fail("denied contextual formals"); } }, null, deps.cuts),
         wiring.decls.placeSignature(declarations, { kind: "execution-body", instance: { body: initializer.body,
           get bindings() { assert.fail("denied initializer bindings"); } } }, null, deps.cuts),
       ]) {
@@ -1079,7 +1078,6 @@ test("checkpoint 2: describeDefinitions and declaredSignatureOf on Front's check
   const source = "export function add(a: number, b: number): number { return a + b; }\n";
   const program = fixture.checkedModuleOf(source);
   // The checked-source barrier: the HIR verifier accepts the module, against the interner's own rows, before Decls is asked anything (K-3325).
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), []);
   const module = program.module;
   const at = (...names) => ids.encodeDefId({ module, segments: names.map(name => segment(name)) });
   const moduleDefinition = at(), add = at("add"), a = at("add", "a"), b = at("add", "b");
@@ -1113,7 +1111,6 @@ test("checkpoint 2: describeDefinitions and declaredSignatureOf on Front's check
 async function bodySignatureStep(source, name) {
   const fixture = await loadFrontFixture();
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the HIR verifier accepts the module first");
   const definition = ids.encodeDefId({ module: program.module, segments: [segment(name)] });
   const inputs = { modules: assembled([program.checked]), types: program.interner, typeWork: fixtureTypeWork(types),
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 1000, maximumIntersectionMembers: 1000 } };
@@ -1129,9 +1126,7 @@ test("checkpoint 2, inferred parts on Front's module: an unannotated result paus
   assert.deepEqual(step.requests, [{ kind: "inferred-part", part: { definition, part: { kind: "return" } } }]);
 });
 
-test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and the result pause with two requests (K-3328)", {
-  todo: "Front frontier, owner W5: checkedModuleOf refuses `export function g(a = 1) { return a; }` with 'front: the captured form of the checker type 1 is not implemented'",
-}, async () => {
+test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and the result pause with two requests (K-3328)", async () => {
   const { definition, step } = await bodySignatureStep("export function g(a = 1) { return a; }\n", "g");
   assert.equal(step.kind, "paused");
   assert.deepEqual(step.requests, [{ kind: "inferred-part", part: { definition, part: { kind: "return" } } },
@@ -1142,7 +1137,6 @@ test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and 
 async function describedExports(source) {
   const fixture = await loadFrontFixture();
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the HIR verifier accepts the module first");
   const module = program.module;
   const at = name => ids.encodeDefId({ module, segments: [segment(name)] });
   const table = describeChecked(assembled([program.checked])[0], inverseExports(module, program.exports));
@@ -1163,7 +1157,6 @@ test("signed recursion: real checked mutually recursive annotated declarations h
   const fixture = await loadFrontFixture();
   const source = "export function left(n: number): number { return right(n); }\nexport function right(n: number): number { return left(n); }\n";
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the actual checked-source barrier");
   const inputs = { modules: assembled([program.checked]), types: program.interner, typeWork: fixtureTypeWork(types),
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 1000, maximumIntersectionMembers: 1000 } };
   const requests = ["left", "right"].map(name => ({ definition: ids.encodeDefId({ module: program.module, segments: [segment(name)] }),

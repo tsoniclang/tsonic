@@ -1,29 +1,42 @@
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Cause, ErrorValue, UnitAnswerPosition, UnitRef } from "../diag/contract.js";
 import { unitPositionData } from "../diag/index.js";
-import type { NodeId, NodeRef } from "../ids/contract.js";
+import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { LivenessFacts, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
-import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
+import type { ExecutionStorageUse, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
+import { admitSummaryIdentity, dependencyReasonData, summaryEquals, summaryKey } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
 import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody } from "./contract.js";
 
 type RoundCallRead = ReturnType<Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["summaryOf"]>;
 type RoundLeast = Extract<RoundCallRead, { readonly kind: "least" }>;
 type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
+type DeclaredAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["declaredAt"];
+type DeclaredRole = Parameters<DeclaredAt>[1];
+type DeclaredOccurrence = NodeId | string;
+const declaredRoleKeyWork = 24;
+const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrence =>
+  role === "call" ? node : typeof role === "string" ? `${role}:${node}` : encodeKey([node, dependencyReasonData(role)]);
+const roleWork = (role: DeclaredRole): number => typeof role === "string" ? declaredRoleKeyWork : declaredRoleKeyWork + 25;
 const noDeclaredCall = () => null;
+type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
+const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
+type EntryPlacementAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["entryPlacementAt"];
+const noEntryPlacement: EntryPlacementAt = () => ({ kind: "complete", value: null });
 
 interface PreparedMember {
   readonly member: ConvergenceMember;
-  readonly liveness: LivenessFacts;
+  readonly storage: ExecutionStorageUse;
   readonly key: string;
   readonly identity: string;
-  readonly declaredAt: (at: NodeRef) => DeclaredTarget | null;
+  readonly declaredAt: DeclaredAt;
+  readonly dispatchAt: DispatchAt;
+  readonly entryPlacementAt: EntryPlacementAt;
   readonly least: RoundLeast | null;
 }
 
 export const convergeComponent: ConvergeComponent = (deps, input) => {
-  const { account } = deps.resources;
+  const { account, dispatchAt, entryPlacementAt } = deps;
   const initial = accountFailure(account);
   if (initial !== null) return initial;
   if (!Number.isSafeInteger(input.maximumIterations) || input.maximumIterations < 0 || Object.is(input.maximumIterations, -0))
@@ -59,7 +72,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     identitiesByMember.push(identity);
   }
   const required = new Set<string>();
-  let declaredCalls: Map<number, Map<NodeId, DeclaredTarget>> | null = null;
+  let declaredCalls: Map<number, Map<DeclaredOccurrence, DeclaredTarget>> | null = null;
   let internal = false;
   let previous = -1;
   for (let position = 0; position < component.rows.length; position += 1) {
@@ -75,18 +88,25 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     if (identities !== null) return identities;
     const dependent = members.get(summaryKey(source));
     if (dependent === undefined) throw new TypeError("Every component row is dependent on one of its members.");
-    if (dependency.reason === "call" && dependency.target.kind === "declared") {
+    if (dependency.target.kind === "declared"
+      && (typeof dependency.reason !== "string" || dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter"
+        || dependency.reason === "acquire" || dependency.reason === "next" || dependency.reason === "close")) {
       if (dependency.at.body !== dependency.dependent.instance.body)
         throw new TypeError("A declared call retains its actual dependent occurrence.");
+      if (dependency.reason !== "call") {
+        const paid = chargeWork(account, roleWork(dependency.reason));
+        if (paid !== null) return paid;
+      }
+      const occurrence = declaredOccurrence(dependency.at.node, dependency.reason);
       const existing = declaredCalls?.get(dependent);
-      if (existing?.has(dependency.at.node) === true)
-        throw new TypeError("A direct call has one exact declared dependency.");
+      if (existing?.has(occurrence) === true)
+        throw new TypeError("A declared call role has one exact dependency at its actual occurrence.");
       const keep = chargeResultEntries(account, (declaredCalls === null ? 1 : 0) + (existing === undefined ? 2 : 0) + 1);
       if (keep !== null) return keep;
       declaredCalls ??= new Map();
-      const calls = existing ?? new Map<NodeId, DeclaredTarget>();
+      const calls = existing ?? new Map<DeclaredOccurrence, DeclaredTarget>();
       if (existing === undefined) declaredCalls.set(dependent, calls);
-      calls.set(dependency.at.node, dependency.target);
+      calls.set(occurrence, dependency.target);
     }
     const target = summaryKey(dependency.target);
     if (members.has(target)) internal = true;
@@ -159,8 +179,20 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const keep = chargeResultEntries(account, 1);
       if (keep !== null) return keep;
     }
-    ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
-      declaredAt: calls === undefined ? noDeclaredCall : at => at.body === member.execution.instance.body ? calls.get(at.node) ?? null : null });
+    const dispatch = dispatchAt !== null;
+    const entryPlacement = entryPlacementAt !== null;
+    if (dispatch || entryPlacement) {
+      const keep = chargeResultEntries(account, Number(dispatch) + Number(entryPlacement));
+      if (keep !== null) return keep;
+    }
+    ready.push({ member, storage: storage.value, key: executionKey(member.execution), identity, least,
+      dispatchAt: dispatchAt === null ? noDispatch : (at, role) => dispatchAt(account, member.execution, at, role),
+      entryPlacementAt: entryPlacementAt === null ? noEntryPlacement : (at, entry) => entryPlacementAt(account, member.execution, at, entry),
+      declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
+        if (at.body !== member.execution.instance.body
+          || role !== "call" && chargeWork(account, roleWork(role)) !== null) return null;
+        return calls.get(declaredOccurrence(at.node, role)) ?? null;
+      } });
   }
   type Prior = { readonly read: RoundCallRead; readonly keys: readonly string[] };
   let prior: readonly Prior[] | null = null;
@@ -192,18 +224,20 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (row !== null) return row;
       const selected = ready[position];
       if (selected === undefined) throw new TypeError("The selected ready member vector is dense.");
-      const { member, liveness, key, identity } = selected;
+      const { member, storage, key, identity } = selected;
       const round = deps.analyzeBodyRound({ ...deps.environment, summaryOf,
         declaredAt: selected.declaredAt,
+        dispatchAt: selected.dispatchAt,
+        entryPlacementAt: selected.entryPlacementAt,
         account, unit: member.unit }, {
-        execution: member.execution, mir: member.mir, tir: member.tir, liveness,
+        execution: member.execution, mir: member.mir, tir: member.tir, suspensionEdges: storage.suspensionEdges,
       });
       const stoppedRound = accountFailure(account);
       if (stoppedRound !== null) return stoppedRound;
       if (round.kind !== "complete") return round;
       const result = round.value;
       if (result.kind === "refused") return refuseAccount(account, result);
-      if (!("facts" in result.value)) for (let index = 0; index < result.emissions.length; index += 1) {
+      if ("kind" in result.value) for (let index = 0; index < result.emissions.length; index += 1) {
         const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (admitted !== null) return admitted;
         const emission = result.emissions[index];
@@ -227,14 +261,14 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (member?.result.kind !== "ok") throw new TypeError("Only actual round outcomes can enter convergence.");
       const before = prior?.[position];
       const { value } = member.result;
-      if ("facts" in value) {
+      if (!("kind" in value)) {
         if (before === undefined || !("kind" in before.read) || before.read.kind !== "prior-summary") unchanged = false;
         else {
-          const equal = summaryEquals(before.read.summary, value.summary, account);
+          const equal = summaryEquals(before.read.summary, value, account);
           if (equal.kind !== "complete") return equal;
           if (!equal.value) unchanged = false;
         }
-        next.push({ read: { kind: "prior-summary", summary: value.summary }, keys: [] });
+        next.push({ read: { kind: "prior-summary", summary: value }, keys: [] });
         continue;
       }
       const setup = chargeResultEntries(account, 3);
@@ -334,53 +368,6 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       break;
     }
     prior = next;
-  }
-  const summaryAt = (key: string): Summary | null => {
-    const position = members.get(key);
-    if (position === undefined) {
-      const answer = summaries.get(key);
-      return answer === undefined || "kind" in answer.value ? null : answer.value;
-    }
-    const answer = output[position]?.result;
-    return answer?.kind === "ok" && "facts" in answer.value ? answer.value.summary : null;
-  };
-  for (let position = 0; position < output.length; position += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const member = ready[position]?.member;
-    const stable = output[position];
-    const result = stable?.result;
-    if (member === undefined || stable === undefined || result?.kind !== "ok") throw new TypeError("Only a complete final batch can be verified.");
-    if ("facts" in result.value) {
-      const pair = result.value;
-      const asserted = pair.summary.key;
-      const sameSummary = asserted.kind === "body" && asserted.execution === member.execution;
-      const sameFacts = pair.facts.execution === member.execution;
-      const factsKey: SummaryKey = { kind: "body", execution: pair.facts.execution };
-      const identities = (sameSummary ? null : admitSummaryIdentity(asserted, account))
-        ?? (sameFacts ? null : admitSummaryIdentity(factsKey, account));
-      if (identities !== null) return identities;
-      if (!sameSummary && stable.identity !== summaryKey(asserted) || !sameFacts && stable.identity !== summaryKey(factsKey))
-        throw new TypeError("The actual round-produced Facts/Summary pair belongs to the complete selected member execution.");
-      const growth = chargeResultEntries(account, 1);
-      if (growth !== null) return growth;
-      const context = { ...deps.verification,
-        arenaOf: (owner: RelationalOwner) => {
-          const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);
-          if (owner.kind === "summary") return summaryAt(requested)?.arena ?? deps.verification.arenaOf(owner);
-          const peer = members.get(requested);
-          const answer = peer === undefined ? undefined : output[peer]?.result;
-          return answer?.kind === "ok" && "facts" in answer.value ? answer.value.facts.arena : deps.verification.arenaOf(owner);
-        },
-        summaryOf: (key: SummaryKey) => summaryAt(summaryKey(key)) ?? deps.verification.summaryOf(key),
-      };
-      const facts = verifyFacts(pair.facts, member.mir, context, account);
-      if (facts.kind !== "complete") return facts;
-      if (facts.violations.length !== 0) throw new TypeError(`The BodyAnalysis producer failed its Facts handoff: ${facts.violations[0]?.rule}.`);
-      const summary = verifySummary(pair.summary, context, deps.resources);
-      if (summary.kind !== "complete") return summary;
-      if (summary.violations.length !== 0) throw new TypeError(`The BodyAnalysis producer failed its Summary handoff: ${summary.violations[0]?.rule}.`);
-    }
   }
   return { kind: "complete", value: output };
 };

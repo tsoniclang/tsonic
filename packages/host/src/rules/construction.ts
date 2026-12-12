@@ -2,11 +2,11 @@ import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
-  NativeArrayConstructionPart, NativeArrayPlan, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
+  NativeArrayConstructionPart, NativeArrayPlan, ObjectFieldInitialization, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
 import type { TypeComponent, TypeEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { componentEmbedding, decideComponentEmbedding } from "./embed.js";
+import { componentEmbedding, decideComponentEmbedding, nativeNumericLiteralFit } from "./embed.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
@@ -15,9 +15,15 @@ function ok<Value>(value: Value): Result<Value> {
   return { kind: "ok", value, diagnostics: [] };
 }
 
+function partFitFailure(origin: Origin, message: string): Result<never> {
+  const code = hostDiagnosticCode("TSONIC_CONSTRUCTION_PART_FIT");
+  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+    site: { kind: "source", origin }, source: "rules", evidence: [], arguments: [], related: [], fix: null, message }] };
+}
+
 type NativeArrayDestination =
-  | { readonly kind: "inferred"; readonly readonly: boolean; readonly elementComponent: TypeComponent }
-  | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId; readonly elementComponent: TypeComponent };
+  | { readonly kind: "inferred"; readonly readonly: boolean }
+  | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId };
 
 export type NativeArrayOperand = LiteralConstructionPart
   | { readonly kind: "tuple-element"; readonly occurrence: NodeRef; readonly component: number; readonly value: TypeEvidence };
@@ -50,7 +56,7 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
     const reached = admitTypePublicationStep(typeWork, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = operandsAt[position];
-    if (part === undefined || part.kind === "property" || part.occurrence.body !== occurrence.body)
+    if (part === undefined || part.kind === "property" || part.kind === "property-spread" || part.occurrence.body !== occurrence.body)
       return callerDefect("a native array requires an actual ordered element or spread of this body", origin);
     const type = readType(deps.types, part.value.type);
     if (part.kind === "spread") {
@@ -78,20 +84,13 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
     const reached = admitTypePublicationStep(typeWork, 2, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = operandsAt[position];
-    if (part === undefined || part.kind === "property") return callerDefect("a native array requires its complete parts", origin);
+    if (part === undefined || part.kind === "property" || part.kind === "property-spread") return callerDefect("a native array requires its complete parts", origin);
     if (part.kind === "spread") {
       operands.push(part.value.type);
       parts.push({ kind: "spread", source: part.occurrence });
     } else {
       const component = part.kind === "tuple-element" ? part.component : null;
-      if (component !== null) {
-        const projection = admitTypePublicationStep(typeWork, 1, 1);
-        if (projection !== null) return refuseTypeConstruction(typeWork, projection, origin, unit);
-      }
-      const fit = componentEmbedding(deps,
-        { type: part.value.type, at: { root: { kind: "body", value: part.occurrence },
-          path: component === null ? [] : [{ kind: "tuple-element", index: component }] } },
-        { type: element, at: destination.elementComponent }, origin, work, null);
+      const fit = componentEmbedding(deps, part.value.type, element, origin, work, null);
       if (fit?.kind === "refused") return fit;
       if (fit === null || fit.value.kind === "refused") return reject("An array element does not fit its selected native storage.");
       operands.push(element);
@@ -122,19 +121,115 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   const { typeWork, unit } = work;
   const start = admitTypePublicationStep(typeWork, 2);
   if (start !== null) return refuseTypeConstruction(typeWork, start, origin, unit);
-  const result = input.destination ?? input.result;
+  const own = input.construction === "object";
+  const result = own ? input.result : input.destination ?? input.result;
   const source = readType(deps.types, input.result.type);
   const product = readType(deps.types, result.type);
+  if (own || input.construction === "instance" || input.construction === "structural") {
+    const physicalFields = input.construction === "instance";
+    if ((!own && input.destination === null) || source.kind !== "shape" || (physicalFields
+      ? product.kind !== "declared" && product.kind !== "intersection" : product.kind !== "shape"))
+      return callerDefect("an object instance needs its source shape and selected native destination", origin);
+    if (own && (source.calls.length !== 0 || source.constructs.length !== 0 || source.indexes.length !== 0
+      || source.members.length !== input.parts.length)) return notDecidedYet("an own object without finite data-only storage", origin);
+    const setup = admitTypePublicationStep(typeWork, 2, 2);
+    if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
+    const fields: ObjectFieldInitialization[] = [];
+    const operands: TyId[] = [];
+    for (let position = 0; position < input.parts.length; ++position) {
+      const paid = admitTypePublicationStep(typeWork, 3, 1);
+      if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+      const part = input.parts[position];
+      if (part?.kind === "property-spread") {
+        const operand = readType(deps.types, part.value.type);
+        if (operand.kind !== "shape" || product.kind !== "shape" || operand.members.length !== part.keys.length
+          || operand.calls.length !== 0 || operand.constructs.length !== 0 || operand.indexes.length !== 0
+          || part.occurrence.body !== occurrence.body)
+          return notDecidedYet("a spread without the checked finite property surface of its evaluated source", origin);
+        const setup = admitTypePublicationStep(typeWork, 1, 1);
+        if (setup !== null) return refuseTypeConstruction(typeWork, setup, origin, unit);
+        const properties: { name: string; storage: TyId }[] = [];
+        const admit = (count: number) => admitTypePublicationStep(typeWork, count) === null;
+        for (let index = 0; index < part.keys.length; ++index) {
+          const paid = admitTypePublicationStep(typeWork, 4, 1);
+          if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+          const name = part.keys[index];
+          if (name === undefined) return callerDefect("a spread needs each of its original property keys", origin);
+          const key: { kind: "text"; value: string } = { kind: "text", value: name };
+          const from = findMemberByKey(operand.members, key, admit);
+          const to = from === null ? null : findMemberByKey(product.members, key, admit);
+          if (from === null || to === null) {
+            const stop = admitTypePublicationStep(typeWork, 0);
+            if (stop !== null) return refuseTypeConstruction(typeWork, stop, origin, unit);
+            return notDecidedYet("a spread property without its own selected result storage", origin);
+          }
+          if (from.kind !== "property" || to.kind !== "property" || from.read === null || from.read !== to.read
+            || to.write !== null && to.write !== to.read)
+            return notDecidedYet("a spread property requiring a different native storage or an accessor declaration", origin);
+          properties.push({ name, storage: from.read });
+        }
+        operands.push(part.value.type);
+        fields.push({ kind: "spread", source: part.occurrence, properties });
+        continue;
+      }
+      if (part?.kind !== "property" || part.occurrence.body !== occurrence.body)
+        return callerDefect("an object initializer needs its actual selected field", origin);
+      let field = part.destination;
+      if (own) {
+        if (part.key.kind !== "text") return notDecidedYet("an own object field without native text storage", origin);
+        const admissible = (count: number) => admitTypePublicationStep(typeWork, count) === null;
+        const member = findMemberByKey(source.members, part.key, admissible);
+        const stopped = admitTypePublicationStep(typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(typeWork, stopped, origin, unit);
+        if (member?.kind !== "property" || member.read === null || member.write !== member.read || member.optional)
+          return notDecidedYet("an own object field without an exact selected storage type", origin);
+        const retained = admitTypePublicationStep(typeWork, 1, 1);
+        if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
+        field = { kind: "property", name: part.key.value, storage: member.read };
+      }
+      if (field === null || (field.kind === "field") !== physicalFields)
+        return callerDefect("an object initializer needs its actual selected field", origin);
+      const { storage } = field;
+      const numeric = part.value.numeric;
+      let fit: ReturnType<typeof decideComponentEmbedding> | null = null;
+      if (numeric?.kind === "immutable-read" && numeric.authored?.kind === "number" && part.value.component.kind === "body"
+        && numeric.producer.body === part.value.component.value.body && numeric.producer.node === part.value.component.value.node) {
+        const admitted = admitTypePublicationStep(typeWork, 2);
+        if (admitted !== null) return refuseTypeConstruction(typeWork, admitted, origin, unit);
+        const actualType = readType(deps.types, part.value.type);
+        const destination = readType(deps.types, storage);
+        if (actualType.kind === "primitive" && isNativeIntegerPrimitive(actualType.primitive)
+          && destination.kind === "primitive" && destination.primitive === "float64") {
+          const actual = nativeNumericLiteralFit(deps, numeric.authored, part.value.type, work);
+          if (actual !== null && typeof actual !== "string") return refuseTypeConstruction(typeWork, actual, origin, unit);
+          if (actual === "literal-fit") {
+            const exact = nativeNumericLiteralFit(deps, numeric.authored, storage, work);
+            if (exact !== null && typeof exact !== "string") return refuseTypeConstruction(typeWork, exact, origin, unit);
+            if (exact === "literal-fit") fit = ok({ kind: "conversion", conversion: "exact-integer-to-float", check: { kind: "none" } });
+          }
+        }
+      }
+      fit ??= decideComponentEmbedding(deps, part.value.type, storage, "initialization", part.occurrence, origin, work, null);
+      if (fit.kind === "refused") return fit;
+      if (fit.value.kind === "refused") return partFitFailure(origin, "An object initializer does not fit its selected field.");
+      operands.push(storage);
+      fields.push(field.kind === "property"
+        ? { kind: "property", name: field.name, source: part.occurrence, embedding: fit.value }
+        : { kind: "field", declaration: field.declaration, source: part.occurrence, embedding: fit.value });
+    }
+    return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "object-construction", fields,
+      allocationFailure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" },
+      operands, result: result.type, execution: { kind: "object-initialization" } } });
+  }
   if (input.construction === "array" && source.kind === "array" && product.kind === "array") {
     const root = result.component;
     if (input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body
       || input.result.component.value.node !== occurrence.node || root.kind !== "body"
       || root.value.body !== occurrence.body || root.value.node !== occurrence.node)
       return callerDefect("a native array construction must own its checked and selected result components", origin);
-    const elementComponent: TypeComponent = { root, path: [{ kind: "array-element" }] };
     const chosen = nativeArrayPlan(deps, occurrence, origin, input.parts, input.destination === null
-      ? { kind: "inferred", readonly: source.readonly, elementComponent }
-      : { kind: "fixed", type: result.type, element: product.element, elementComponent }, work);
+      ? { kind: "inferred", readonly: source.readonly }
+      : { kind: "fixed", type: result.type, element: product.element }, work);
     return chosen.kind === "refused" ? chosen : ok({ kind: "decided", decision: chosen.value });
   }
   if (input.construction !== "array" || source.kind !== "tuple" || product.kind !== "tuple")
@@ -144,7 +239,7 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   if (payHolding !== null) return refuseTypeConstruction(typeWork, payHolding, origin, unit);
   if (nativeCarrierHoldingOf(native, "tuple") !== "in-place")
     return notDecidedYet("a tuple literal without its selected in-place carrier", origin);
-  if (source.elements.length !== input.parts.length || product.elements.length !== input.parts.length
+  if (source.elements.length !== input.parts.length || product.elements.length < input.parts.length
     || input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body || input.result.component.value.node !== occurrence.node
     || result.component.kind !== "body" || result.component.value.body !== occurrence.body || result.component.value.node !== occurrence.node)
     return callerDefect("a tuple literal requires its exact selected product component and arity", origin);
@@ -155,21 +250,23 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = input.parts[index];
     const slot = product.elements[index];
-    if (part?.kind !== "element" || part.occurrence.body !== occurrence.body || source.elements[index]?.kind !== "required" || slot?.kind !== "required")
-      return callerDefect("a fixed tuple construction requires an actual required operand at its selected slot", origin);
+    if (part?.kind !== "element" || part.occurrence.body !== occurrence.body || source.elements[index]?.kind !== "required"
+      || slot?.kind !== "required" && slot?.kind !== "optional")
+      return callerDefect("a fixed tuple construction requires an actual operand at its selected slot", origin);
     const destination: TypeComponent = { root: result.component, path: [{ kind: "tuple-element", index }] };
-    const embedding = decideComponentEmbedding(deps,
-      { type: part.value.type, at: { root: { kind: "body", value: part.occurrence }, path: [] } },
-      { type: slot.type, at: destination }, "initialization", part.occurrence, origin, work, null);
+    const embedding = decideComponentEmbedding(deps, part.value.type, slot.type,
+      "initialization", part.occurrence, origin, work, null);
     if (embedding.kind === "refused") return embedding;
-    if (embedding.value.kind === "refused") {
-      const code = hostDiagnosticCode("TSONIC_CONSTRUCTION_PART_FIT");
-      return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
-        site: { kind: "source", origin }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
-        message: "A tuple operand does not fit its selected slot." }] };
-    }
+    if (embedding.value.kind === "refused") return partFitFailure(origin, "A tuple operand does not fit its selected slot.");
     operands.push(slot.type);
     parts.push({ part: index, source: part.occurrence, destination, member: null, embedding: embedding.value });
+  }
+  for (let index = parts.length; index < product.elements.length; index += 1) {
+    const reached = admitTypePublicationStep(typeWork);
+    if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
+    const slot = product.elements[index];
+    if (slot?.kind !== "optional" || readType(deps.types, slot.type).kind !== "optional")
+      return notDecidedYet("a missing tuple operand without optional slot storage", origin);
   }
   return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "array-construction", parts },
     operands, result: result.type, execution: { kind: "pure" } } });
@@ -214,7 +311,9 @@ export function constructionScheme(deps: RulesDeps): ConstructionContributionSch
         if (actual === undefined) return callerDefect("a construction operand requires its actual finalized type", origin);
         validateValue(deps, actual);
         values.push(actual);
-        if (part.kind === "property") selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value, key: part.key });
+        if (part.kind === "property") selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value, key: part.key,
+          destination: part.destination });
+        else if (part.kind === "property-spread") selected.push({ kind: part.kind, occurrence: part.occurrence, keys: part.keys, value: actual.value });
         else selected.push({ kind: part.kind, occurrence: part.occurrence, value: actual.value });
       }
       values.push(result);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 function traceFirstCaptureStop(run, maximum, stop, label) {
@@ -214,7 +214,7 @@ test("the actual optional arm reader stops before the next written source arm", 
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const captureAt = maximumCapturedEdgesPerModule => captureSingleModule(fixture.front, { ...deps,
     navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   assert.equal(captureAt(0).kind, "refused");
@@ -246,7 +246,7 @@ async function checkedTupleReceivers(text) {
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const result = captureSourceBarrier(input);
   assert.equal(result.kind, "ok");
-  const { modules, types, nativeArrayAnnotationOf } = result.value;
+  const { modules, types } = result.value;
   const recipes = await checkedNativeArrayRecipes(fixture, program, result.value, input.limits.instantiation.typeExpansion, module);
   const statements = modules.find(row => row.module.module === module).module.tree.statements.nodes;
   const build = statements.find(node => node.name?.text === "Build").members.nodes[0];
@@ -267,11 +267,10 @@ async function checkedTupleReceivers(text) {
     assert.equal(anchors.length, 1);
     const [authored] = anchors;
     assert.equal(checker.getTypeFromTypeNode(numbered.nodes[authored.id]).type === arrays[position], true);
-    const authority = nativeArrayAnnotationOf(module, authored.id);
-    assert.ok(authority);
-    assert.equal(authority.type, optional.value);
-    const selected = recipes.application(arrays[position], optional.value, authority.element);
-    assert.deepEqual(selected.description.group.definitions, authority.declarations);
+    assert.equal(authored.tsonic.type.value, optional.value);
+    const array = authored.kind === "ArrayType" ? authored : authored.type;
+    const selected = recipes.application(arrays[position], optional.value, array.elementType.tsonic.type.value);
+    assert.deepEqual(selected.description.group.definitions, authored.tsonic.referencedDefinitions);
     return selected;
   });
   return { build, form, signatureOf, declaration, recipes, receivers };
@@ -336,7 +335,7 @@ test("an indexed tuple retains the written slot of the actually selected declare
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.deepEqual(reads, ["actual"]);
   const composed = analyzeHostProgram(input);
@@ -407,7 +406,7 @@ test("a first-class selected method consumes one occurrence and only its proved 
         } } };
       } }, OpenedProgram.table(program), set.modules.map(entry =>
         OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-      OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+      OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
       const capture = captureSingleModule(fixture.front, deps, observed, module);
       assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
       assert.equal(selected, 1);
@@ -438,19 +437,21 @@ test("a first-class selected method consumes one occurrence and only its proved 
   }
 });
 
-async function openedMethodCalls(inherited, other = "", bracketedCall = false, genericMethod = false) {
+async function openedMethodCalls(inherited, other = "", bracketedCall = false, genericMethod = false, result = "array",
+  firstBaseArgument = "T") {
   const fixture = await loadFrontFixture();
   const base = inherited ? fixture.sdk.barebonesLibContent + " interface Array<T> { take(value: T): boolean; } "
     : fixture.sdk.barebonesLibContent.replace("interface Array<T> {", "interface Array<T> { take(value: T): boolean; ");
   const formals = genericMethod ? "<Ignored>(unused: Ignored)" : "()";
+  const written = result === "array" ? "T[]" : "T";
   const library = base +
-    (inherited ? `interface Maker<First, Result> { produce${formals}: Result[]; } interface ReadonlyArray<T> extends Maker<T, readonly [T, T]> {}`
-      : `interface ReadonlyArray<T> { produce${formals}: T[]; } interface ReadonlyArray<T> { marker: boolean; }`);
+    (inherited ? `interface Maker<First, Result> { produce${formals}: ${result === "array" ? "Result[]" : "Result"}; } interface ReadonlyArray<T> extends Maker<${firstBaseArgument}, readonly [T, T]> {}`
+      : `interface ReadonlyArray<T> { produce${formals}: ${written}; } interface ReadonlyArray<T> { marker: boolean; }`);
   const parameter = inherited ? "readonly K[]" : "readonly (readonly [K, V])[]";
   const call = (bracketedCall ? '["produce"]' : ".produce") + (genericMethod ? "(true)" : "()");
   const source = `export function inspect<K, V>(first: ${parameter}, second: ${parameter}): boolean {
     first${call};
-    second${call}.take;
+    second${call}${result === "array" ? ".take" : ""};
     ${other}
     return true;
   }`;
@@ -460,23 +461,45 @@ async function openedMethodCalls(inherited, other = "", bracketedCall = false, g
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const checked = OpenedProgram.checked(program);
   const file = OpenedProgram.file(program, module).file;
-  const { ast, checker } = checked.getSourceFileQueries(file);
+  const { ast, checker, typeShape } = checked.getSourceFileQueries(file);
   const [fn] = ast.statements(file);
   const [direct, chained] = ast.statements(ast.body(fn)).map(statement => ast.as.AsExpressionStatement(statement)?.Expression);
-  const calls = [direct, ast.as.AsPropertyAccessExpression(chained).Expression];
+  const calls = [direct, result === "array" ? ast.as.AsPropertyAccessExpression(chained).Expression : chained];
   function capture(patch, limits = deps.navigationCapture) {
     const observed = OpenedProgram.create({ ...checked, getSourceFileQueries(sourceFile) {
       const queries = checked.getSourceFileQueries(sourceFile);
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...patch } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   }
   const captureAll = () => fixture.front.captureModules(deps, program,
     set.modules.map(entry => entry.kind === "snapshot" ? entry.module : entry.document.module));
-  return { checker, calls, capture, captureAll, limits: deps.navigationCapture, nativeDiagnostics: checked.diagnostics };
+  return { ast, checker, typeShape, calls, capture, captureAll, limits: deps.navigationCapture, nativeDiagnostics: checked.diagnostics };
 }
+
+test("an inherited method uses its own heritage argument even when both tuple types are identical", async () => {
+  for (const result of ["array", "direct-tuple"]) {
+    const { ast, checker, typeShape, calls, capture } = await openedMethodCalls(true, "", false, false, result, "readonly [T, T]");
+    const invocation = checker.acquireResolvedCall(calls[0], () => null).value.selection.application;
+    const target = typeShape.getTypeReferenceTarget(invocation.receiver.type);
+    const declarations = checker.getSymbolDeclarations(checker.getTypeSymbol(target));
+    const header = declarations.map(node => ast.as.AsInterfaceDeclaration(node)).find(node => node.HeritageClauses !== undefined);
+    const base = ast.as.AsHeritageClause(header.HeritageClauses.Nodes[0]).Types.Nodes[0];
+    const [peer, selected] = ast.as.AsExpressionWithTypeArguments(base).TypeArguments.Nodes;
+    assert.equal(peer !== selected && checker.getTypeFromTypeNode(peer).type === checker.getTypeFromTypeNode(selected).type, true);
+    const reads = [];
+    const captured = capture({ acquireSourceType(request, admit) {
+      if (request.kind === "annotation" && (request.node === base || request.node === peer || request.node === selected)) reads.push(request.node);
+      return checker.acquireSourceType(request, admit);
+    } });
+    assert.equal(captured.kind, "ok");
+    assert.equal(reads.some((node, index) => node === base && reads[index + 1] === selected), true, result);
+    assert.equal(reads.some((node, index) => node === base && reads[index + 1] === peer), false, result);
+    assert.equal(captured.value.calls.length, 2);
+  }
+});
 
 test("selected method invocations carry their own tuple result through a chained member", async () => {
   for (const [inherited, bracketedCall, genericMethod] of [[false, false, false], [true, false, false], [true, true, true]]) {
@@ -536,8 +559,8 @@ test("selected method invocations carry their own tuple result through a chained
       assert.deepEqual(call.invocation, { module: result.value.module, node: node.id });
       assert.equal(application.callee.node, node.expression.id);
       assert.equal(application.receiver.node, node.expression.expression.id);
-      if (bracketedCall) assert.equal(selectedUse === undefined, true);
-      else assert.deepEqual(signature.declaration, selectedUse.selectedDeclaration);
+      assert.deepEqual(signature.declaration, selectedUse.selectedDeclaration);
+      assert.equal(selectedUse.key?.node ?? null, bracketedCall ? node.expression.argumentExpression.id : null);
       assert.equal(call.result, view(node));
       assert.deepEqual(types.components[types.types[signature.result.value].component].root, call.invocation);
       arrayTuple(call.result);
@@ -597,6 +620,110 @@ test("a crossed method access cannot lend its equal-result invocation evidence",
       } } };
     },
   }), /actual ordered lexical bindings/);
+});
+
+test("direct selected method results carry each invocation's actual tuple result without an authored result annotation", async () => {
+  const { checker, calls, capture } = await openedMethodCalls(false, "", false, false, "direct-tuple");
+  const observed = [];
+  const result = capture({
+    acquireResolvedCall(node, admit) {
+      const answer = checker.acquireResolvedCall(node, admit);
+      assert.equal(answer.kind, "complete");
+      observed.push([node, answer.value]);
+      return answer;
+    },
+  });
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  assert.equal(observed.length, 2);
+  const [[first, original], [second, peer]] = observed;
+  assert.equal(first === calls[0] && second === calls[1], true);
+  assert.equal(original.resultType === peer.resultType, true);
+  assert.equal(original.selection.application.receiver.expression !== peer.selection.application.receiver.expression, true);
+  const raw = result.value;
+  const [owner] = raw.tree.statements.nodes;
+  for (const [index, selected] of raw.calls.entries()) {
+    const call = owner.body.statements.nodes[index].expression;
+    const [candidate] = raw.types.candidates[selected.candidates].candidates;
+    const signature = raw.types.signatures[candidate.application.signature];
+    const captured = raw.checkerViews.find(row => row.node.node === call.id);
+    assert.equal(selected.result, captured.read.value);
+    assert.equal(candidate.application.callee.node, call.expression.id);
+    assert.equal(candidate.application.receiver.node, call.expression.expression.id);
+    for (const [type, signatureResult] of [[selected.result, false], [signature.result.value, true]]) {
+      const row = raw.types.types[type];
+      const component = raw.types.components[row.component];
+      assert.equal(row.authoredTypeNode, null);
+      assert.deepEqual(component.root, selected.invocation);
+      assert.deepEqual(rawComponentPath(raw.types.components, component),
+        signatureResult ? [{ kind: "result", signature: signature.id }] : []);
+      assert.equal(row.form.value.kind, "tuple");
+      assert.equal(row.form.value.readonly, true);
+      assert.deepEqual(row.form.value.elements.map(element => raw.types.types[element.type].form.value.parameter),
+        owner.typeParameters.nodes.map(node => ({ module: raw.module, node: node.id })));
+    }
+  }
+  assert.notEqual(raw.calls[0].result, raw.calls[1].result);
+  let reads = 0;
+  assert.throws(() => capture({
+    acquireResolvedCall(node, admit) {
+      ++reads;
+      assert.equal(node === first, true);
+      const answer = checker.acquireResolvedCall(node, admit);
+      assert.equal(answer.kind, "complete");
+      return { ...answer, value: { ...answer.value, selection: {
+        ...answer.value.selection, calleeAccess: peer.selection.calleeAccess,
+        get sourceArguments() { assert.fail("a crossed method cannot open its arguments"); },
+      } } };
+    },
+  }), /actual declaring fragment, access and receiver/);
+  assert.equal(reads, 1);
+});
+
+test("a selected array call can receive its tuple result from an actual preceding call", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const source = `export function inspect<K, V>(values: readonly (readonly [K, V])[]): boolean {
+    values.produce().take();
+    return true;
+  }`;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["inspect"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, externalEntries: input.snapshot.contributions.externalEntries,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
+      + " interface ReadonlyArray<T> { produce(): T[]; } interface Array<T> { take(): T; }" }] });
+  const captured = captureSourceBarrier({ ...input, snapshot });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { module } = captured.value.modules.find(row => row.module.module === snapshot.entryPoint);
+  const [owner] = module.tree.statements.nodes;
+  const body = module.bodies.find(row => row.body === owner.tsonic.body);
+  const outer = body.root.statements.nodes[0].expression;
+  const inner = outer.expression.expression;
+  assert.equal(inner.kind, "CallExpression");
+  assert.notEqual(inner.tsonic.application.value.candidates.value, outer.tsonic.application.value.candidates.value);
+  assert.equal(outer.tsonic.application.value.receiver, inner.id);
+  const result = fixture.types.readType(captured.value.types, outer.tsonic.views.read.value);
+  assert.equal(result.kind, "tuple");
+  assert.equal(result.readonly, true);
+  assert.deepEqual(result.elements.map(row => fixture.types.readType(captured.value.types, row.type).parameter),
+    owner.typeParameters.nodes.map(node => node.tsonic.parameter.declaration));
+  const definitions = new Map(captured.value.modules.flatMap(({ module }) =>
+    fixture.hir.indexSyntaxTree(module.tree).filter(node => node.kind === "InterfaceDeclaration" &&
+      node.members.nodes.some(member => member.kind === "MethodSignature" && ["produce", "take"].includes(member.name.text)))
+      .flatMap(node => node.members.nodes.filter(member => member.kind === "MethodSignature" &&
+        ["produce", "take"].includes(member.name.text)).map(member => [member.name.text, { node, member }]))));
+  for (const [call, name] of [[inner, "produce"], [outer, "take"]]) {
+    const application = call.tsonic.application.value;
+    const selected = body.candidateLists[application.candidates.value].candidates[0];
+    const { node, member } = definitions.get(name);
+    assert.equal(selected.declaration, member.tsonic.definition);
+    const receiver = call.expression.expression.tsonic;
+    const receiverType = receiver.role === "value" ? receiver.value.views.read.value : receiver.views.read.value;
+    assert.deepEqual(selected.bindings, { kind: "available", value: {
+      classBindings: [{ kind: "bound", parameter: node.typeParameters.nodes[0].tsonic.parameter.declaration,
+        type: outer.tsonic.views.read.value }], methodBindings: [], capturedBindings: [],
+      selfBindings: [{ kind: "bound", owner: node.tsonic.definition, type: receiverType }],
+    } });
+  }
 });
 
 test("a prepared chained method result leaves an independent original checker diagnostic intact", async () => {
@@ -776,7 +903,7 @@ async function demandedTupleProperty(source, name, declarations, includeArrayInd
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   const reference = node => {
@@ -806,7 +933,7 @@ async function resultProbe(source, observedMethod = "produce", foreignSource) {
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observedProgram, module);
   };
   const reference = node => {
@@ -985,7 +1112,7 @@ test("the callback formal proof stops at its actual original root without readin
       return checker.getRootSymbols(symbol);
     } }, { ...limits, [dimension]: cap });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 488]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 488 + topLevelCallableEndEdges]]) {
     for (let cap = 0; cap < exact; cap += 1) {
       const reads = [];
       const result = await run(dimension, cap, reads);
@@ -1252,7 +1379,7 @@ async function indexedTupleProbe(readonly) {
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   return { ast, checker, typeShape, receipt, syntax, capture, module, limits: deps.navigationCapture };
@@ -1329,7 +1456,7 @@ test("a selected index from the wrong owner or a crossed template row does not q
       }) } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
     assert.throws(() => captureSingleModule(fixture.front, deps, crossed, module), /its actual native declared-index receipt/u);
     assert.equal(selected, 1);
     assert.equal(later, 0);
@@ -1344,8 +1471,8 @@ test("direct result and index value binders preserve the exact paid stops", asyn
   const callbackAnnotation = callback.ast.typeNode(callback.ast.parameters(callbackOwner)[0]);
   const indexDeclaration = index.receipt.declaration;
   const endpoints = [
-    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 454],
-    [callback, callbackAnnotation, undefined, 340, 528],
+    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 454 + topLevelCallableEndEdges],
+    [callback, callbackAnnotation, undefined, 340, 528 + topLevelCallableEndEdges],
     [index, indexDeclaration, index.syntax.IndexType, 7, 27],
   ];
   for (const [probe, declaration, key, facts, edges] of endpoints) {
@@ -1492,7 +1619,7 @@ test("a crossed changed target or acquired application cannot carry the earlier 
 
 test("the changed dependency application preserves the original stop before its target and completed vector", async () => {
   const { rest: [first], capture, limits, typeShape, checker, element } = await restDependencyProbe("K,V", true);
-  for (const [reader, facts, edges] of [["target", 325, 608], ["vector", 331, 635]]) {
+  for (const [reader, facts, edges] of [["target", 325, 608 + topLevelCallableEndEdges], ["vector", 331, 635 + topLevelCallableEndEdges]]) {
     const stop = new Error(`actual changed dependency ${reader} reader stopped`);
     const run = navigationCapture => {
       let stopped = false;
@@ -1664,7 +1791,7 @@ test("the original declared rest inner target stop is paid before selected slots
       },
     });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 308], ["maximumCapturedEdgesPerModule", 542]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 308], ["maximumCapturedEdgesPerModule", 542 + topLevelCallableEndEdges]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });
@@ -1902,7 +2029,7 @@ test("the joint rest and result declaration proof keeps its first paid reader st
       }),
     }, navigationCapture);
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 357], ["maximumCapturedEdgesPerModule", 659]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 357], ["maximumCapturedEdgesPerModule", 659 + topLevelCallableEndEdges]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });
@@ -1949,14 +2076,14 @@ test("a callable inventory does not fetch the next native signature before its e
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const run = maximumCapturedEdgesPerModule => {
     reads.length = 0;
     return captureSingleModule(fixture.front, { ...deps,
       navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   };
   primeCaptureReader(run, deps.navigationCapture.maximumCapturedEdgesPerModule, stop);
-  const secondRowEdge = 161;
+  const secondRowEdge = 166;
   for (let cap = 0; cap < secondRowEdge; cap += 1) {
     const result = run(cap);
     assert.equal(result.kind, "refused", String(cap));
@@ -2004,14 +2131,14 @@ test("type-form classification does not fetch the next native declaration before
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const run = maximumCapturedEdgesPerModule => {
     reads.length = 0;
     return captureSingleModule(fixture.front, { ...deps,
       navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   };
   primeCaptureReader(run, deps.navigationCapture.maximumCapturedEdgesPerModule, stop);
-  const secondRowEdge = 157;
+  const secondRowEdge = 162;
   for (let cap = 0; cap < secondRowEdge; cap += 1) {
     const result = run(cap);
     assert.equal(result.kind, "refused", String(cap));

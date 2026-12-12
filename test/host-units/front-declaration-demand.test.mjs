@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -54,21 +55,14 @@ test("an ambient module retains its actual ordered members without granting an e
   assert.deepEqual(module.bodies.map(body => body.root.kind), ["SourceFile"]);
   assert.deepEqual(selected.type.tsonic.referencedDefinitions, [entry.tsonic.definition]);
   assert.deepEqual(distinct.type.tsonic.referencedDefinitions, [otherEntry.tsonic.definition]);
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
-  const crossed = { ...shapes, tsonic: { ...shapes.tsonic, members: [select.tsonic.definition, otherEntry.tsonic.definition] } };
-  const tree = { ...module.tree, statements: { ...module.tree.statements, nodes: [crossed, other, selected, distinct] } };
-  const changed = { ...module, tree, bodies: module.bodies.map(body => ({ ...body, root: tree })) };
-  const violations = fixture.verifyChecked(changed, source.types);
-  assert.equal(violations.some(finding => finding.rule === "definition-reference" && finding.site.definition === shapes.tsonic.definition), true);
 });
 
-test("an exact intrinsic alias marker round trips but cannot close an executable type", async () => {
+test("an intrinsic alias marker stays distinct from its actual applied type", async () => {
   const { fixture, source, module } = await checkedSource(`
     type Uppercase<Text extends string> = intrinsic;
     type Any = any;
     export type Applied = Uppercase<"mixed">;
   `);
-  const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
   const [intrinsic, ordinary, applied] = module.tree.statements.nodes;
   const table = fixture.types.viewTypes(source.types);
   const identity = alias => alias.type.tsonic.type.value;
@@ -78,12 +72,6 @@ test("an exact intrinsic alias marker round trips but cannot close an executable
   const selected = table.terms[identity(applied)];
   assert.equal(selected.kind, "literal");
   assert.deepEqual(selected.value, { kind: "string", value: "MIXED" });
-  assert.deepEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table });
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
-  const verify = alias => verifyTypeReferences(table, [{ type: identity(alias), site: { kind: "local", body: module.bodies[0].body, local: 0 } }],
-    [], { spent: 0, maximum: 1000, exhausted: false });
-  assert.deepEqual(verify(ordinary), []);
-  assert.deepEqual(verify(intrinsic).map(finding => finding.rule), ["type-closed"]);
 });
 
 test("one checked interface recipe supplies two distinct selected values without opening an unrelated member", async tester => {
@@ -132,7 +120,8 @@ test("one checked interface recipe supplies two distinct selected values without
   const deps = { modules: source.modules, types: source.types, typeWork: source.typeWork, interfaceDescriptionOf: source.interfaceDescriptionOf,
     classDescriptionOf: source.classDescriptionOf,
     typeExpansion: input.limits.instantiation.typeExpansion };
-  const { database, bind } = createSourceSemanticDatabase({ declarations: deps, instantiation: input.limits.instantiation }, input.limits.query);
+  const { database: actual, bind } = createSourceSemanticDatabase({ declarations: deps, instantiation: input.limits.instantiation }, input.limits.query);
+  const database = observeQueryCalls(actual);
   const { queries } = bind({ groups: [], sources: checkedSourceViews(source.modules),
     bindingScopeOf: definition => source.descriptions.get(definition).generics });
   const owner = indexed.tsonic.definition;
@@ -154,6 +143,6 @@ test("one checked interface recipe supplies two distinct selected values without
     assert.equal(projected.value.type, selected.value.read);
   }
   assert.equal(unread, 0);
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 2);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 2);
+  assert.equal(database.count("membersOf"), 2);
+  assert.equal(database.count("memberTypeOf"), 2);
 });

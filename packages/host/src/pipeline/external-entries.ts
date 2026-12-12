@@ -4,10 +4,10 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, SourceNodeRef } from "../ids/contract.js";
 import type { ModuleStaticCellRef, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../ir-facts/index.js";
-import type { HirModuleExport } from "../ir-hir/contract.js";
+import type { CheckedPhase, ClassDeclaration, HirModuleExport } from "../ir-hir/contract.js";
 import { resolveModuleExport } from "../ir-hir/index.js";
 import type { ResolvedExternalEntry } from "../ir-program/contract.js";
-import type { ArtifactBindings, Execution } from "../ir-types/contract.js";
+import type { ArtifactBindings, DeclarationRequest, Execution } from "../ir-types/contract.js";
 import type { SourceExternalEntry } from "../snapshot/contract.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
@@ -18,6 +18,7 @@ function fail(message: string): never {
 
 export interface ExternalEntrySelection {
   readonly bodies: ReadonlyMap<BodyId, ArtifactBindings["kind"]>;
+  readonly classes: readonly ClassDeclaration<CheckedPhase>[] | null;
   readonly selections: readonly ExternalTarget[];
 }
 
@@ -34,7 +35,8 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
   if (initial !== null) return initial;
   const bodies = new Map<BodyId, ArtifactBindings["kind"]>();
   const selections: ExternalTarget[] = [];
-  if (requested.length === 0) return { kind: "complete", value: { bodies, selections } };
+  let classes: ClassDeclaration<CheckedPhase>[] | null = null;
+  if (requested.length === 0) return { kind: "complete", value: { bodies, classes, selections } };
   const index = chargeWork(account, source.modules.length) ?? chargeResultEntries(account, source.modules.length + 2);
   if (index !== null) return index;
   const modules = new Map(source.modules.map(module => [module.module.module, module]));
@@ -83,7 +85,7 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
     }
     if (resolution.target.kind !== "available" || resolution.target.value.kind !== "declarations")
       return fail("An external callable entry requires its actual completed exported declaration group.");
-    let callable = false;
+    let declarationEntry = false;
     const storageSetup = chargeResultEntries(account, 1);
     if (storageSetup !== null) return storageSetup;
     const storage: DefId[] = [];
@@ -95,6 +97,20 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
       const original = views.declarationSourceOf(definition);
       const node = original === null ? null : views.nodeOf(original);
       if (node === null) return fail("An external entry declaration must retain its actual checked source.");
+      if (node.kind === "ClassDeclaration") {
+        const header = chargeWork(account, 3);
+        if (header !== null) return header;
+        const owner = node.origin.module;
+        const lookup = chargeWork(account, definition.length + owner.length);
+        if (lookup !== null) return lookup;
+        if (node.tsonic.definition !== definition || modules.get(owner)?.role !== "source"
+          || source.nativeNominals?.has(definition)) return fail("An exposed class requires its actual authored declaration.");
+        const growth = chargeResultEntries(account, classes === null ? 2 : 1);
+        if (growth !== null) return growth;
+        (classes ??= []).push(node);
+        declarationEntry = true;
+        continue;
+      }
       if (node.kind === "VariableDeclaration" && "declaration" in node.tsonic && node.tsonic.declaration.kind === "definition"
         && node.tsonic.declaration.definition === definition) {
         const growth = chargeResultEntries(account, 1);
@@ -115,14 +131,14 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
           && scope.capturedParameters.length === 0 && scope.selfOwners.length === 0;
         bodies.set(body, closed ? "instantiated" : "parametric");
       }
-      callable = true;
+      declarationEntry = true;
     }
-    if (!callable && storage.length === 0) return fail("An external entry requires its actual callable or exposed storage selection.");
+    if (!declarationEntry && storage.length === 0) return fail("An external entry requires its actual callable, class or exposed storage selection.");
     const growth = chargeResultEntries(account, 2);
     if (growth !== null) return growth;
     selections.push({ module: request.module, name: request.name, definitions: resolution.target.value.definitions, storage });
   }
-  return { kind: "complete", value: { bodies, selections } };
+  return { kind: "complete", value: { bodies, classes, selections } };
 }
 
 export function bindExternalStorage(targets: readonly ExternalTarget[], modules: readonly Execution[], views: CheckedSourceViews,
@@ -157,7 +173,8 @@ export function bindExternalStorage(targets: readonly ExternalTarget[], modules:
       }
     }
   }
-  const found = new Map<DefId, ModuleStaticCellRef>();
+  const found = new Map<DefId, DeclarationRequest>();
+  const selectedCells: ModuleStaticCellRef[] = [];
   if (requested.size !== 0) for (const execution of modules) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -181,21 +198,23 @@ export function bindExternalStorage(targets: readonly ExternalTarget[], modules:
       const index = summary.initialization.cells[position];
       const cell = index === undefined ? undefined : summary.arena.cells[index];
       if (cell?.role.kind !== "static") continue;
-      const definition = cell.role.declaration.definition;
+      const declaration = cell.role.declaration;
+      const { definition } = declaration;
       const match = chargeWork(account, definition.length);
       if (match !== null) return match;
       if (!group.has(definition)) continue;
       if (found.has(definition)) return fail("An exposed static declaration requires its unique selected module cell.");
-      const retain = chargeResultEntries(account, 3);
+      const retain = chargeResultEntries(account, 4);
       if (retain !== null) return retain;
-      found.set(definition, { owner: { kind: "summary", key }, cell: cell.id });
+      found.set(definition, declaration);
+      selectedCells.push({ owner: { kind: "summary", key }, cell: cell.id });
     }
   }
   const external: ResolvedExternalEntry[] = [];
   for (const target of targets) {
     const grow = chargeWork(account, 1) ?? chargeResultEntries(account, 3 + target.storage.length);
     if (grow !== null) return grow;
-    const storage: ModuleStaticCellRef[] = [];
+    const storage: DeclarationRequest[] = [];
     for (const definition of target.storage) {
       const lookup = chargeWork(account, 1 + definition.length);
       if (lookup !== null) return lookup;
@@ -205,6 +224,5 @@ export function bindExternalStorage(targets: readonly ExternalTarget[], modules:
     }
     external.push({ module: target.module, name: target.name, definitions: target.definitions, storage });
   }
-  const retain = chargeResultEntries(account, found.size);
-  return retain ?? { kind: "complete", value: { external, storage: [...found.values()] } };
+  return { kind: "complete", value: { external, storage: selectedCells } };
 }

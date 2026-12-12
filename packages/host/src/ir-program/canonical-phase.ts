@@ -1,14 +1,15 @@
 import type { SyntaxPhaseCopy } from "../ir-hir/contract.js";
 import type { TyId } from "../ids/contract.js";
-import type { RuleOutcome, ClosureDecision, IndexDecision } from "../ir-infer/contract.js";
+import type { ArrayIndexDecision, RuleOutcome, NativeCodeValueDecision, IndexDecision } from "../ir-infer/contract.js";
 import type {
-  DeclarationNameExpression, TargetAccess, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
+  DeclarationNameExpression, TargetAccess, TirClosureFormation, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
   TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
   TypedConstruction, TypedDecorator, TypedElement, TypedEnum, TypedExportAssignment, TypedHeritage, TypedIndexDeclaration, TypedInstantiation,
-  TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber, TypedObjectSpread,
-  TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue,
+  TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber,
+  TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyAccess, TypedPropertyKey, TypedProtocolValue,
   TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedString, TypedType, TypedTypeParameter, TypedUnary, TypedUpdate,
   TypedValue, TypedValueOccurrence, TypedVariableList, TypedOperation,
+  TypedStringSearch,
 } from "../ir-tir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
@@ -16,25 +17,26 @@ import type { InstantiationStop } from "./work.js";
 import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import type { PreparedPhase } from "./instantiate-phase.js";
 import {
-  inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
+  inventoryFields, inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
 } from "./program-values.js";
 import {
-  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareOutcome, prepareProtocol,
-  prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
+  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareConversion, prepareDeferred, prepareOutcome, prepareProtocol,
+  preparePresenceCheck, prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedClosureAllocation, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
 import { prepareTypedClassConstruction } from "./instantiate-construction.js";
+import { prepareSelectedIteration } from "./instantiate-iterator.js";
 
 function prepareValueOccurrence(scan: ProjectionInventory, value: TypedValueOccurrence, at: string): PreparedPhase<TypedValueOccurrence> {
   return "role" in value ? holdPhase(value) : prepareValue(scan, value, at);
 }
 
-function prepareAccess(scan: ProjectionInventory, value: TargetAccess, at: string): PreparedPhase<TargetAccess> {
+function prepareAccess(scan: ProjectionInventory, value: TargetAccess): PreparedPhase<TargetAccess> {
   switch (value.kind) {
     case "write": return paidPhase(scan, 2, () => withPlan(typePhase(scan, value.storage), storage =>
       ({ kind: "copied", value: image => ({ kind: "write", storage: storage(image) }) })));
     case "read-write": return paidPhase(scan, 5, () => withPlan(typePhase(scan, value.storage), storage =>
       withPlan(typePhase(scan, value.read), read =>
-        withPlan(withOptionalPlan(value.narrowing, row => prepareRefinement(scan, row, at + ".narrowing")), narrowing => {
+        withPlan(withOptionalPlan(value.narrowing, row => prepareRefinement(scan, row)), narrowing => {
           const { evidenceIndex } = value;
           return { kind: "copied", value: image => ({ kind: "read-write", storage: storage(image), read: read(image),
             narrowing: narrowing(image), evidenceIndex }) };
@@ -70,7 +72,7 @@ function prepareName(scan: ProjectionInventory, value: TypedName, at: string): P
       const { key, resolution } = value;
       return { kind: "copied", value: image => ({ ...common(image), role: "shorthand-value", key, resolution }) };
     }));
-    case "assignment-target": return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access, at + ".access"), access => {
+    case "assignment-target": return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access), access => {
       const { resolution } = value;
       return { kind: "copied", value: image => ({ role: "assignment-target", resolution, access: access(image) }) };
     }));
@@ -82,7 +84,7 @@ function prepareName(scan: ProjectionInventory, value: TypedName, at: string): P
       const { declarations } = value;
       return { kind: "copied", value: image => ({ role: "type-name", type: type(image), declarations }) };
     }));
-    case "property-name": case "label": case "binding-name": case "private-name": case "enum-qualifier": return borrowPhase(scan, 1, value);
+    case "property-name": case "label": case "binding-name": case "private-name": case "enum-qualifier": case "tuple-label": return borrowPhase(scan, 1, value);
   }
 }
 
@@ -194,6 +196,10 @@ function prepareUnary(scan: ProjectionInventory, value: TypedUnary, at: string):
 function preparePrefix(scan: ProjectionInventory, value: TypedPrefix, at: string): PreparedPhase<TypedPrefix> {
   switch (value.role) {
     case "type-literal": return prepareLiteralType(scan, value);
+    case "signed-literal": return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common => {
+      const literal = value.literal;
+      return { kind: "copied", value: image => ({ ...common(image), role: "signed-literal", literal }) };
+    }));
     case "value": return paidPhase(scan, 8, () => withPlan(prepareUnary(scan, value, at), unary =>
       ({ kind: "copied", value: image => ({ ...unary(image), role: "value" }) })));
     case "update": return paidPhase(scan, 9, () => withPlan(prepareUnary(scan, value, at), unary =>
@@ -210,32 +216,63 @@ function prepareUpdate(scan: ProjectionInventory, value: TypedUpdate, at: string
 
 function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: string): PreparedPhase<TypedMember> {
   if (value.role === "declaration-name-expression") return paidPhase(scan, 1, () => holdPhase(value));
-  if (value.role === "array-extent") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
-    withPlan(prepareOutcome(scan, () => value.operation, operation => prepareTypedOperation(scan, operation, at + ".operation"), at + ".operation"),
-      operation => ({ kind: "copied", value: image => ({ ...common(image), role: "array-extent", operation: operation(image) }) }))));
+  if (value.role === "array-extent" || value.role === "string-extent") return paidPhase(scan, 8, () => {
+    const role = value.role;
+    return withPlan(prepareValue(scan, value, at), common =>
+      withPlan(prepareOutcome(scan, () => value.operation, operation => prepareTypedOperation(scan, operation, at + ".operation"), at + ".operation"),
+        (operation): PreparedPhase<TypedMember> => {
+          const check = value.receiverCheck;
+          if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), role, operation: operation(image) }) };
+          return withPlan(preparePresenceCheck(scan, check), ready => ({ kind: "copied", value: image =>
+            ({ ...common(image), role, operation: operation(image), receiverCheck: ready(image) }) }));
+        }));
+  });
   if (value.role === "enum-member") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(prepareEnumResolution(scan, value.resolution), resolution =>
       ({ kind: "copied", value: image => ({ ...common(image), role: "enum-member", resolution: resolution(image) }) }))));
+  if (value.role === "number-constant") return paidPhase(scan, 8, () => {
+    const constant = value.constant;
+    return withPlan(prepareValue(scan, value, at), common =>
+      ({ kind: "copied", value: image => ({ ...common(image), role: "number-constant", constant }) }));
+  });
+  if (value.role === "intrinsic-symbol") return paidPhase(scan, 7, () => withPlan(prepareValue(scan, value, at), common =>
+    ({ kind: "copied", value: image => ({ ...common(image), role: "intrinsic-symbol" }) })));
   return withPlan(prepareOutcome(scan, () => value.selection, member => prepareSelection(scan, member), at + ".selection"),
     (selection): PreparedPhase<TypedMember> => {
-      switch (value.role) {
-        case "value": return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
-          ({ kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image) }) })));
-        case "assignment-target": return paidPhase(scan, 3, () =>
-          withPlan(prepareAccess(scan, value.access, at + ".access"), access =>
-            ({ kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image) }) })));
-      }
+      if (value.role === "value") return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), (common): PreparedPhase<TypedMember> => {
+        const check = value.receiverCheck;
+        if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image) }) };
+        return withPlan(preparePresenceCheck(scan, check), ready =>
+          ({ kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image), receiverCheck: ready(image) }) }));
+      }));
+      return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access), (access): PreparedPhase<TypedMember> => {
+        const check = value.receiverCheck;
+        if (check === undefined) return { kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image) }) };
+        return withPlan(preparePresenceCheck(scan, check), ready =>
+          ({ kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image), receiverCheck: ready(image) }) }));
+      }));
     });
 }
 
+function prepareIndexDecision(scan: ProjectionInventory, value: ArrayIndexDecision): PreparedPhase<ArrayIndexDecision>;
+function prepareIndexDecision(scan: ProjectionInventory, value: IndexDecision): PreparedPhase<IndexDecision>;
 function prepareIndexDecision(scan: ProjectionInventory, value: IndexDecision): PreparedPhase<IndexDecision> {
-  return paidPhase(scan, 8, () => {
-    const { carrier, holding, failure, writeCheck } = value;
-    return withPlan(typePhase(scan, value.receiver), receiver =>
+  return paidPhase<IndexDecision>(scan, 6, () => {
+    const carrier = value.carrier;
+    const extra = carrier === "tuple" ? null : inventoryFields(scan, 2);
+    if (extra !== null) return { kind: "refused", stop: extra };
+    const prepare = (select: (receiver: TyId, key: TyId, read: TyId | null, write: TyId | null) => IndexDecision) =>
+      withPlan(typePhase(scan, value.receiver), receiver =>
       withPlan(typePhase(scan, value.key), key =>
         withPlan(optionalTypePhase(scan, value.read), read =>
-          withPlan(optionalTypePhase(scan, value.write), write => ({ kind: "copied", value: image =>
-            ({ carrier, holding, receiver: receiver(image), key: key(image), read: read(image), write: write(image), failure, writeCheck }) })))));
+          withPlan(optionalTypePhase(scan, value.write), (write): PreparedPhase<IndexDecision> => ({ kind: "copied", value: image =>
+            select(receiver(image), key(image), read(image), write(image)) })))));
+    if (carrier === "tuple") {
+      const ordinal = value.ordinal;
+      return prepare((receiver, key, read, write) => ({ carrier, ordinal, receiver, key, read, write }));
+    }
+    const { holding, failure, writeCheck } = value;
+    return prepare((receiver, key, read, write) => ({ carrier, holding, failure, writeCheck, receiver, key, read, write }));
   });
 }
 
@@ -244,7 +281,7 @@ function prepareTypedElement(scan: ProjectionInventory, value: TypedElement, at:
   return paidPhase(scan, 3, () => withPlan(prepareIndexDecision(scan, value.index), (index): PreparedPhase<TypedElement> =>
     value.role === "value" ? withPlan(prepareValue(scan, value, at), common =>
       ({ kind: "copied", value: image => ({ ...common(image), role: "value", index: index(image) }) }))
-      : withPlan(prepareAccess(scan, value.access, at + ".access"), access =>
+      : withPlan(prepareAccess(scan, value.access), access =>
         ({ kind: "copied", value: image => ({ role: "assignment-target", index: index(image), access: access(image) }) }))));
 }
 
@@ -265,6 +302,16 @@ function prepareTypedApplication(scan: ProjectionInventory, value: TypedApplicat
         return withPlan(withOptionalPlan(value.operation, operation => operationOutcome(scan, operation, at + ".operation")), operation =>
           ({ kind: "copied", value: image => ({ ...common(image), application: application(image), operation: operation(image) }) }));
       })));
+}
+
+function prepareTypedStringSearch(scan: ProjectionInventory, value: TypedStringSearch, at: string): PreparedPhase<TypedStringSearch> {
+  return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
+    withPlan(prepareTypedOperation(scan, value.stringSearch, at + ".stringSearch"), (operation): PreparedPhase<TypedStringSearch> => {
+      const check = value.receiverCheck;
+      if (check === undefined) return { kind: "copied", value: image => ({ ...common(image), stringSearch: operation(image) }) };
+      return withPlan(preparePresenceCheck(scan, check), ready => ({ kind: "copied", value: image =>
+        ({ ...common(image), stringSearch: operation(image), receiverCheck: ready(image) }) }));
+    })));
 }
 
 function prepareProtocolValue(scan: ProjectionInventory, value: TypedProtocolValue, at: string): PreparedPhase<TypedProtocolValue> {
@@ -326,7 +373,7 @@ function prepareVariableList(scan: ProjectionInventory, value: TypedVariableList
   }
 }
 
-function prepareClosureDecision(scan: ProjectionInventory, value: ClosureDecision): PreparedPhase<ClosureDecision> {
+function prepareClosureDecision(scan: ProjectionInventory, value: NativeCodeValueDecision): PreparedPhase<NativeCodeValueDecision> {
   return paidPhase(scan, 3, () => {
     const captures = prepareProjectionRows(scan, value.captures, read => paidPhase(scan, 2, () => holdPhase(read())));
     return withPlan(typePhase(scan, value.carrier), carrier => {
@@ -337,9 +384,20 @@ function prepareClosureDecision(scan: ProjectionInventory, value: ClosureDecisio
 }
 
 function prepareClosure(scan: ProjectionInventory, value: TypedClosure, at: string): PreparedPhase<TypedClosure> {
+  const formation = (): PreparedPhase<TirClosureFormation> => paidPhase<TirClosureFormation>(scan, 2, () => {
+    const selected = value.closure;
+    switch (selected.kind) {
+      case "allocated-reference": return withPlan(prepareTypedClosureAllocation(scan, selected.operation), operation =>
+        ({ kind: "copied", value: image => ({ kind: "allocated-reference", operation: operation(image) }) }));
+      case "decided": return withPlan(prepareClosureDecision(scan, selected.decision), decision =>
+        ({ kind: "copied", value: image => ({ kind: "decided", decision: decision(image) }) }));
+      case "deferred": return withPlan(prepareDeferred(scan, selected.deferred, at + ".closure.deferred"), deferred =>
+        ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) }));
+    }
+  });
   return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(prepareCallablePhase(scan, value.callable), callable =>
-      withPlan(prepareOutcome(scan, () => value.closure, decision => prepareClosureDecision(scan, decision), at + ".closure"), closure =>
+      withPlan(formation(), closure =>
         ({ kind: "copied", value: image => ({ ...common(image), callable: callable(image), closure: closure(image) }) })))));
 }
 
@@ -366,11 +424,6 @@ function prepareConditional(scan: ProjectionInventory, value: TypedConditional, 
   }));
 }
 
-function prepareObjectSpread(scan: ProjectionInventory, value: TypedObjectSpread, at: string): PreparedPhase<TypedObjectSpread> {
-  return paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.construction, at + ".construction"), construction =>
-    ({ kind: "copied", value: image => ({ construction: construction(image) }) })));
-}
-
 function prepareProperty(scan: ProjectionInventory, value: TypedProperty, at: string): PreparedPhase<TypedProperty> {
   return paidPhase(scan, 2, () => withPlan(prepareOutcome(scan, () => value.member, member => prepareSelection(scan, member), at + ".member"), member => {
     const { key } = value;
@@ -379,8 +432,30 @@ function prepareProperty(scan: ProjectionInventory, value: TypedProperty, at: st
 }
 
 function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: string): PreparedPhase<TypedIteration> {
-  return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
-    ({ kind: "copied", value: image => ({ protocol: protocol(image) }) })));
+  const stop = inventoryFields(scan, 1);
+  if (stop !== null) return { kind: "refused", stop };
+  const role = value.role;
+  if (role === "protocol") return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
+    ({ kind: "copied", value: image => ({ role, protocol: protocol(image) }) })));
+  if (role === "iterator") return prepareSelectedIteration(scan, value, at);
+  if (role === "string") return paidPhase(scan, 6, () => withPlan(prepareTypedOperation(scan, value.test, at + ".test"), test =>
+    withPlan(prepareTypedOperation(scan, value.width, at + ".width"), width =>
+      withPlan(prepareTypedOperation(scan, value.value, at + ".value"), element =>
+        withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
+          withPlan(typePhase(scan, value.storage), storage =>
+            withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion => ({ kind: "copied", value: image =>
+              ({ role, test: test(image), width: width(image), value: element(image), advance: advance(image), storage: storage(image),
+                conversion: conversion(image) }) }))))))));
+  return paidPhase(scan, role === "property-keys" ? 5 : 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
+    withPlan(role === "property-keys" ? prepareTypedOperation(scan, value.keys, at + ".keys") : holdPhase(null), keys =>
+      withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
+        withPlan(typePhase(scan, value.storage), storage =>
+      withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion =>
+        ({ kind: "copied", value: image => {
+          const fields = { index: index(image), advance: advance(image), storage: storage(image), conversion: conversion(image) };
+          const lookup = keys(image);
+          return lookup === null ? { role: "indexed", ...fields } : { role: "property-keys", keys: lookup, ...fields };
+        } })))))));
 }
 
 function prepareClassValue(scan: ProjectionInventory, value: TypedClassValue, at: string): PreparedPhase<TypedClassValue> {
@@ -514,8 +589,17 @@ function prepareClassFieldPhase(scan: ProjectionInventory, source: TypedClassFie
   const storage = source.storage;
   const stop = inventoryType(scan, storage);
   if (stop !== null) return { kind: "refused", stop };
+  const inheritedField = retainedInheritedField(scan, source);
+  if (inheritedField !== null && typeof inheritedField === "object") return { kind: "refused", stop: inheritedField };
   const { definition, initializer, attributes, placement } = source;
-  return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, placement, storage: rewrite.type(storage) }) };
+  return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, placement, storage: rewrite.type(storage),
+    ...(inheritedField === undefined ? {} : { inheritedField }) }) };
+}
+
+function retainedInheritedField(scan: ProjectionInventory, source: TypedClassField | TypedParameter) {
+  if (!("inheritedField" in source)) return undefined;
+  const retained = inventoryFields(scan, 1);
+  return retained ?? source.inheritedField;
 }
 
 function prepareOmissionPhase(scan: ProjectionInventory, source: TypedOmission): PreparedPhase<TypedOmission> {
@@ -533,7 +617,17 @@ function prepareTypedParameterPhase(scan: ProjectionInventory, source: TypedPara
   const stop = inventoryType(scan, storage);
   if (stop !== null) return { kind: "refused", stop };
   const { declaration, local, passing, initializer, role } = source;
-  return { kind: "copied", value: rewrite => ({ declaration, local, passing, initializer, role, storage: rewrite.type(storage) }) };
+  let receiverField: TypedParameter["receiverField"];
+  if ("receiverField" in source) {
+    const retained = inventoryFields(scan, 1);
+    if (retained !== null) return { kind: "refused", stop: retained };
+    receiverField = source.receiverField;
+  }
+  const inheritedField = retainedInheritedField(scan, source);
+  if (inheritedField !== null && typeof inheritedField === "object") return { kind: "refused", stop: inheritedField };
+  return { kind: "copied", value: rewrite => ({ declaration, local, passing, initializer, role, storage: rewrite.type(storage),
+    ...(inheritedField === undefined ? {} : { inheritedField }),
+    ...(receiverField === undefined ? {} : { receiverField }) }) };
 }
 
 function prepareHeritagePhase(scan: ProjectionInventory, source: TypedHeritage): PreparedPhase<TypedHeritage> {
@@ -616,7 +710,15 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     BindingPattern: value => prepareOmissionPhase(scan, value),
     CallExpression: value => "role" in value ? holdPhase(value) : "classConstruction" in value
       ? prepareTypedClassConstruction(scan, value, at + ".CallExpression.tsonic", selected)
-      : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
+      : "stringSearch" in value ? prepareTypedStringSearch(scan, value, at + ".CallExpression.tsonic")
+        : "nativeDefault" in value ? paidPhase(scan, 1, () => withPlan(prepareValue(scan, value, at + ".CallExpression.tsonic"), common =>
+          withPlan(prepareTypedOperation(scan, value.nativeDefault, at + ".CallExpression.tsonic.nativeDefault"), nativeDefault =>
+            ({ kind: "copied", value: image => ({ ...common(image), nativeDefault: nativeDefault(image) }) }))))
+        : "argumentPlacement" in value ? paidPhase(scan, 1, () => {
+          const { argumentPlacement } = value;
+          return withPlan(prepareValue(scan, value, at + ".CallExpression.tsonic"), common =>
+            ({ kind: "copied", value: image => ({ ...common(image), argumentPlacement }) }));
+        }) : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
     CallSignatureDeclaration: value => prepareCallablePhase(scan, value),
     CaseClause: value => paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.operation, at + ".CaseClause.tsonic.operation"),
       operation => ({ kind: "copied", value: image => ({ operation: operation(image) }) }))),
@@ -687,7 +789,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     NamespaceExport: holdPhase,
     NamespaceExportDeclaration: holdPhase,
     NamespaceImport: holdPhase,
-    NewExpression: value => prepareTypedClassConstruction(scan, value, at + ".NewExpression.tsonic", selected),
+    NewExpression: value => "classConstruction" in value
+      ? prepareTypedClassConstruction(scan, value, at + ".NewExpression.tsonic", selected)
+      : prepareTypedApplication(scan, value, at + ".NewExpression.tsonic", scan.replay),
     NoSubstitutionTemplateLiteral: value => prepareString(scan, value, at + ".NoSubstitutionTemplateLiteral.tsonic"),
     NonNullExpression: value => prepareValueOccurrence(scan, value, at + ".NonNullExpression.tsonic"),
     NumericLiteral: value => prepareNumber(scan, value, at + ".NumericLiteral.tsonic"),
@@ -701,8 +805,10 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     PostfixUnaryExpression: value => prepareUpdate(scan, value, at + ".PostfixUnaryExpression.tsonic"),
     PrefixUnaryExpression: value => preparePrefix(scan, value, at + ".PrefixUnaryExpression.tsonic"),
     PrivateIdentifier: value => prepareName(scan, value, at + ".PrivateIdentifier.tsonic"),
-    PropertyAccessExpression: value => prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
-    PropertyAssignment: value => prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
+    PropertyAccessExpression: (value): PreparedPhase<TypedPropertyAccess> => value.role === "namespace-call-designator"
+      ? paidPhase(scan, 2, () => holdPhase({ role: "namespace-call-designator", declaration: value.declaration }))
+      : prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
+    PropertyAssignment: value => value === null ? holdPhase(null) : prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
     PropertyDeclaration: value => prepareClassFieldPhase(scan, value),
     PropertySignatureDeclaration: value => prepareStoragePhase(scan, value),
     QualifiedName: value => prepareName(scan, value, at + ".QualifiedName.tsonic"),
@@ -710,9 +816,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     RestTypeNode: value => prepareTypePhase(scan, value),
     SatisfiesExpression: value => prepareValue(scan, value, at + ".SatisfiesExpression.tsonic"),
     SetAccessorDeclaration: value => prepareCallablePhase(scan, value),
-    ShorthandPropertyAssignment: value => prepareProperty(scan, value, at + ".ShorthandPropertyAssignment.tsonic"),
+    ShorthandPropertyAssignment: value => value === null ? holdPhase(null) : prepareProperty(scan, value, at + ".ShorthandPropertyAssignment.tsonic"),
     SourceFile: value => prepareSourcePhase(scan, value),
-    SpreadAssignment: value => prepareObjectSpread(scan, value, at + ".SpreadAssignment.tsonic"),
+    SpreadAssignment: () => holdPhase(null),
     SpreadElement: value => "role" in value ? paidPhase(scan, 1, () => holdPhase({ role: value.role }))
       : paidPhase(scan, 8, () => prepareProtocolValue(scan, value, at + ".SpreadElement.tsonic")),
     StringLiteral: value => prepareString(scan, value, at + ".StringLiteral.tsonic"),

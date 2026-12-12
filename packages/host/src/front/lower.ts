@@ -1,13 +1,15 @@
-import type { InvariantFailure, Result } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawTypeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
-import type { BindingVector, MemberKey, MemberOrigin, TypeBinding } from "../ir-types/contract.js";
+import { binaryOperatorOf, checkedValueCallOperandOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
+  resolveAdmittedModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import type { BindingScope, BindingVector, MemberInventoryEntry, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
-import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
+import type { RawSymbolTarget } from "./contract.js";
+import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberHeader, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
 import { lowerExportDeclaration } from "./lower-exports.js";
@@ -15,24 +17,28 @@ import { childSourceBody, enterSourceBody, layoutSourceRoles } from "./source-bo
 import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
+import { lowerIteration } from "./lower-iteration.js";
+import type { SuspensionConversion } from "./lower-suspension.js";
+import { lowerAwaitRoute, lowerDirectYield, lowerSuspension } from "./lower-suspension.js";
+import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
-import { lowerObjectProperties } from "./lower-members.js";
+import { lowerMemberHeader, lowerObjectProperties, spreadPropertyKeys } from "./lower-members.js";
 import { convertRawType, createTypeConversion, signatureOf } from "./type-conversion.js";
-import type { ConversionResult, ConversionStop, TypeConversion } from "./type-conversion.js";
+import type { ConversionResult, ConversionStop } from "./type-conversion.js";
 import { memberDescriptionRecipe } from "./member-description.js";
 import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
-import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import { numericTypeSpelling, writtenCompoundAssignmentKinds } from "./syntax-support.js";
-import { declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
+import { bodylessCallableHeader, declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedIndexSignature, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
 import type { DeclarationLowering, TypeReader } from "./checked-declarations.js";
 
 type Syntax = Hir.SyntaxPhase;
 type Checked = Hir.CheckedPhase;
 type WrittenClassCallable = Hir.ConstructorDeclaration<Syntax> | Hir.MethodDeclaration<Syntax>
   | Hir.GetAccessorDeclaration<Syntax> | Hir.SetAccessorDeclaration<Syntax>;
-type WrittenCallable = Hir.FunctionDeclaration<Syntax> | WrittenClassCallable;
+type ClosureSyntax = Hir.ArrowFunction<Syntax> | Hir.FunctionExpression<Syntax>;
+type WrittenCallable = Hir.FunctionDeclaration<Syntax> | WrittenClassCallable | ClosureSyntax;
 
 function isClassCallable(node: Hir.SyntaxNode<Syntax>): node is WrittenClassCallable {
   return node.kind === "Constructor" || node.kind === "MethodDeclaration" || node.kind === "GetAccessor" || node.kind === "SetAccessor";
@@ -45,39 +51,42 @@ const invariant = (message: string): InvariantFailure => ({ owner: "front", quer
  * of lowering, in one place. A module holding any other kind, or a written kind in another form, is refused by the
  * one check below with a compiler-defect TypeError; no partial HIR is returned.
  */
-const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration", "Parameter",
+const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration",
+  "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter", "AsyncKeyword", "AwaitExpression", "YieldExpression",
   "Identifier", "NumberKeyword", "StringKeyword", "BooleanKeyword", "BigIntKeyword", "AnyKeyword", "UnknownKeyword", "NeverKeyword", "ObjectKeyword", "UndefinedKeyword", "VoidKeyword",
-  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "BreakStatement", "ContinueStatement",
+  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForInStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
   "EmptyStatement", "DebuggerStatement", "LabeledStatement",
   "BinaryExpression", "ConditionalExpression", "ColonToken", "PrefixUnaryExpression", "PostfixUnaryExpression", "PlusToken", "EqualsToken",
-  "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "VoidExpression",
+  "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "TypeOfExpression", "VoidExpression",
   "AsExpression", "TypeAssertionExpression", "SatisfiesExpression", "NonNullExpression",
   "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "EqualsEqualsToken", "EqualsEqualsEqualsToken", "ExclamationEqualsToken", "ExclamationEqualsEqualsToken",
-  "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken",
+  "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken", "InstanceOfKeyword",
   "AmpersandToken", "BarToken", "CaretToken", "LessThanLessThanToken", "GreaterThanGreaterThanToken", "GreaterThanGreaterThanGreaterThanToken",
   "AmpersandAmpersandToken", "BarBarToken", "QuestionQuestionToken", "CommaToken",
   "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword", "SuperKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
-  "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
+  "ClassDeclaration", "PropertyDeclaration", "PrivateIdentifier", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
   "StaticKeyword", "PublicKeyword", "ProtectedKeyword", "PrivateKeyword", "AbstractKeyword", "OverrideKeyword",
   "ModuleDeclaration", "ModuleBlock",
   "TypeAliasDeclaration", "TypeLiteral", "TypeParameter", "PropertySignature",
   "EnumDeclaration", "EnumMember", "ConstKeyword",
   "CallSignature", "ConstructSignature", "FunctionType", "ConstructorType", "MethodSignature", "IndexSignature", "GetAccessor", "SetAccessor", "TypeReference", "TypeQuery", "ImportType", "UnionType", "IntersectionType",
-  "ArrayType", "TupleType", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
-  "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
+  "ArrayType", "TupleType", "NamedTupleMember", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
+  "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateExpression", "TemplateSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
-  "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
+  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment", "ShorthandPropertyAssignment", "SpreadAssignment"];
 
-function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
-  if (node.kind === "QuestionDotToken" && declarationName) return null;
+function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
   switch (node.kind) {
+    case "YieldExpression": return node.asteriskToken === null ? null : "delegated YieldExpression";
     case "FunctionDeclaration":
       return node.body === null ? advertised.has(node.id) || node.flags.includes("Ambient") || node.modifiers?.nodes.some(modifier => modifier.kind === "DeclareKeyword") === true
         ? null : "FunctionDeclaration without a body or explicit declaration" : null;
+    case "ArrowFunction": case "FunctionExpression":
+      return node.body === null || node.kind === "ArrowFunction" && node.asteriskToken !== null ? `${node.kind} without an ordinary body` : null;
     case "ModuleDeclaration":
       return node.flags.includes("Ambient") && node.name.kind === "Identifier" && node.asteriskToken === null
         && node.keyword !== "GlobalKeyword" && (node.body?.kind === "ModuleBlock" || node.body?.kind === "ModuleDeclaration")
@@ -85,15 +94,18 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
     case "Parameter": return node.dotDotDotToken !== null ? "rest Parameter" : null;
     case "GetAccessor": case "SetAccessor": return node.asteriskToken !== null ? `${node.kind} with a generator marker` : null;
     case "Constructor": case "MethodDeclaration":
-      return node.body?.kind !== "Block" || node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
+      return node.body === null && node.flags.includes("Ambient") && node.asteriskToken === null ? null
+        : node.body?.kind !== "Block" || node.kind === "Constructor" && node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
     case "LiteralType":
       return node.literal.kind === "NullKeyword" || node.literal.kind === "TrueKeyword" || node.literal.kind === "FalseKeyword"
         || node.literal.kind === "StringLiteral" || node.literal.kind === "NoSubstitutionTemplateLiteral" || numericTypeSpelling(node.literal) !== null
         ? null : `${node.kind} ${node.literal.kind}`;
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": {
       const operator = prefixOperatorOf(node.operator);
-      return (operator === "++" || operator === "--") && unparenthesizedExpression(node.operand).kind !== "Identifier"
-        ? `${node.kind} with a non-identifier update target` : null;
+      if (operator !== "++" && operator !== "--") return null;
+      const target = unparenthesizedExpression(node.operand);
+      return target.kind === "Identifier" || target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression" ? null
+        : `${node.kind} without a selected name or member update target`;
     }
     case "VariableDeclaration": return node.exclamationToken !== null ? "definite-assignment VariableDeclaration"
       : node.name.kind !== "Identifier" && node.initializer === null ? "pattern VariableDeclaration" : null;
@@ -116,7 +128,20 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
       return initializer === null || initializer.kind === "VariableDeclarationList" || isExpression(initializer)
         ? null : "ForStatement with a missing initializer declaration";
     }
-    case "PropertyAssignment":
+    case "ForInStatement": {
+      const initializer = node.initializer;
+      const binding = initializer.kind === "VariableDeclarationList" && initializer.declarations.nodes.length === 1
+        ? initializer.declarations.nodes[0] : undefined;
+      return binding?.name.kind === "Identifier" && binding.initializer === null
+        ? null : "ForInStatement without a supported selected binding target";
+    }
+    case "ForOfStatement":
+      return node.awaitModifier !== null ? "asynchronous ForOfStatement"
+        : node.initializer.kind === "VariableDeclarationList" || isExpression(node.initializer) && unparenthesizedExpression(node.initializer).kind === "Identifier"
+          ? null : "ForOfStatement without a supported selected binding target";
+    case "PropertyAssignment": case "ShorthandPropertyAssignment":
+      if (node.kind === "ShorthandPropertyAssignment" && (node.equalsToken !== null || node.objectAssignmentInitializer !== null))
+        return "a shorthand destructuring assignment";
       return node.name.kind !== "Identifier" || node.modifiers !== null || node.postfixToken !== null || node.type !== null
         ? "PropertyAssignment without a plain identifier name and initializer" : null;
     case "ExportDeclaration": return node.attributes !== null ? "ExportDeclaration with attributes"
@@ -131,7 +156,7 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
 function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.SyntaxNode<Syntax> | undefined): boolean {
   if (owner === undefined) return false;
   switch (owner.kind) {
-    case "FunctionDeclaration": case "Constructor": case "MethodDeclaration":
+    case "FunctionDeclaration": case "FunctionExpression": case "ArrowFunction": case "Constructor": case "MethodDeclaration":
       if (owner.body !== null) return owner.parameters.nodes.at(-1) === node && node.name.kind === "Identifier"
         && node.type !== null && node.initializer === null && node.questionToken === null && node.modifiers === null;
       return owner.parameters.nodes.includes(node);
@@ -146,36 +171,37 @@ function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.Sy
 
 /** The one check of lowering's development frontier; it names the first unwritten form in preorder. */
 function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): void {
-  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly restFormal: boolean;
+  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly restFormal: boolean;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined> }[] = [];
   let next: Hir.SyntaxNode<Syntax> | undefined = tree;
   while (next !== undefined) {
     const enclosing = pending[pending.length - 1];
     const parent = enclosing?.node;
-    const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
-      && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature"
-        || parent?.kind === "PropertyDeclaration" || parent?.kind === "MethodDeclaration"
-        || parent?.kind === "GetAccessor" || parent?.kind === "SetAccessor") && parent.name === next;
-    const form = unwrittenForm(next, declarationName, advertised);
+    const loop = pending.at(-2)?.node;
+    const form = unwrittenForm(next, advertised);
+    const indexedPattern = next.kind === "VariableDeclaration" && next.name.kind === "ArrayBindingPattern"
+      && next.initializer === null && next.exclamationToken === null && parent?.kind === "VariableDeclarationList"
+      && loop?.kind === "ForOfStatement" && loop.awaitModifier === null && loop.initializer === parent
+      && parent.declarations.nodes.length === 1 && parent.declarations.nodes[0] === next;
     const restFormal: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && writtenRestFormal(next, parent)
       || enclosing?.restFormal === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
         || parent?.kind === "ArrayBindingPattern" && next.kind === "BindingElement" && parent.elements.nodes.includes(next));
-    const quoted = next.kind === "ArrayLiteralExpression" && layout?.quotes.has(next.id) === true
-      || next.kind === "ArrowFunction" && layout?.selectors.has(next.id) === true
-      || next.kind === "EqualsGreaterThanToken" && parent?.kind === "ArrowFunction" && layout?.selectors.has(parent.id) === true;
+    const quoted = next.kind === "ArrayLiteralExpression" && layout?.quotes.has(next.id) === true;
     const abstractType = next.kind === "AbstractKeyword" && parent?.kind === "ConstructorType"
+      && parent.modifiers?.nodes.some(modifier => modifier === next) === true;
+    const varianceModifier = (next.kind === "InKeyword" || next.kind === "OutKeyword") && parent?.kind === "TypeParameter"
       && parent.modifiers?.nodes.some(modifier => modifier === next) === true;
     const assertion = next.kind === "AssertsKeyword" && parent?.kind === "TypePredicate" && parent.assertsModifier === next;
     const intrinsicAlias = next.kind === "IntrinsicKeyword" && parent?.kind === "TypeAliasDeclaration" && parent.type === next;
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
     const classMember = next.kind !== "PropertyDeclaration" && next.kind !== "ClassStaticBlockDeclaration" && next.kind !== "SemicolonClassElement"
       && (!isClassCallable(next) || (next.kind === "GetAccessor" || next.kind === "SetAccessor") && next.body === null)
-      || parent?.kind === "ClassDeclaration";
+      || parent?.kind === "ClassDeclaration" || next.kind === "MethodDeclaration" && parent?.kind === "ObjectLiteralExpression";
     if ((next.kind === "GetAccessor" || next.kind === "SetAccessor") && parent?.kind === "ClassDeclaration" && next.body?.kind !== "Block")
       throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
-    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
+    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !varianceModifier && !assertion && !intrinsicAlias && !indexedPattern)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
-    if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
+    if (next.kind !== "LiteralType") pending.push({ node: next, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
     while (pending.length !== 0) {
       const cursor = pending[pending.length - 1];
@@ -206,7 +232,7 @@ function markerType(lowering: Lowering, reference: RawNodeRef): { readonly typeN
   const source = sourceOccurrence(lowering.deps, reference);
   if (reference.module !== lowering.raw.module || source === null || !typeNodeKinds.includes(source.kind))
     return throwInvariant(invariant("A checked marker must retain its actual authored type occurrence."));
-  const id = lowering.authoredTypes.get(reference.node);
+  const id = lowering.authoredTypes.get(reference.node)?.type;
   const row = id === undefined ? undefined : lowering.raw.types.types[id];
   if (row === undefined || row.authoredTypeNode?.module !== reference.module || row.authoredTypeNode.node !== reference.node)
     return throwInvariant(invariant("A checked marker must join its actual authored type answer."));
@@ -242,8 +268,12 @@ function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = 
   }));
   const argumentPassing = capturedFact(rawPassing, (value): Hir.HirArgumentPassingCapture | null => {
     if (value === null) return null;
-    if (value.role !== "declaration") throw new TypeError("front: the lowering of a present fact (argument passing of an argument) is not implemented");
-    return { role: "declaration", mode: value.mode };
+    if (value.role === "declaration") return { role: "declaration", mode: value.mode };
+    const body = lowering.bodyOf.get(node);
+    const operand = value.storageExpression;
+    if (body === undefined || operand.module !== lowering.raw.module || lowering.bodyOf.get(operand.node) !== body)
+      return throwInvariant(invariant("An argument placement and its actual operand must share their executing body."));
+    return { role: "argument", mode: value.mode, storageExpression: { kind: "body", value: { body, node: operand.node } } };
   });
   const core: Hir.HirCoreCapture = {
     provider: capturedFact(provider, value => {
@@ -254,11 +284,48 @@ function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = 
       }
       return lowering.deps.definitionOf(value.node);
     }), markers,
-    pointerType: capturedFact(pointerType, absenceOnly("pointer type")),
-    pointerOperation: capturedFact(pointerOperation, absenceOnly("pointer operation")),
+    pointerType: capturedFact(pointerType, (value): Hir.HirPointerTypeCapture | null => {
+      if (value === null || value.kind === "raw-address") return value;
+      if (value.kind !== "typed-location") throw new TypeError("front: the lowering of this present pointer type is not implemented");
+      const selected = markerType(lowering, value.pointee);
+      return { kind: value.kind, mutability: value.mutability,
+        pointee: { type: selected.type, component: { root: selected.typeNode, path: [] } } };
+    }),
+    pointerOperation: capturedFact(pointerOperation, (operation): Hir.HirPointerOperationCapture | null => {
+      if (operation === null) return null;
+      if (operation.family !== "typed-location" || !("exportName" in operation))
+        throw new TypeError("front: the lowering of this present pointer operation is not implemented");
+      if (selected === null) return throwInvariant(invariant("A typed pointer operation requires its actual selected call."));
+      const occurrence = (reference: RawNodeRef): SourceNodeRef => {
+        const source = sourceOccurrence(lowering.deps, reference);
+        if (reference.module !== raw.node.module || source === null)
+          return throwInvariant(invariant("A typed pointer operation must retain its actual authored operands."));
+        return source.occurrence;
+      };
+      return { family: operation.family, operation: operation.operation, exportName: operation.exportName,
+        declaration: lowering.deps.definitionOf(operation.declaration),
+        arguments: operation.arguments.map(occurrence), typeArguments: operation.typeArguments.map(occurrence),
+        selection: operation.selection, pointee: operation.pointee };
+    }),
     fieldBinding: capturedFact(fieldBinding, absenceOnly("field binding")),
     recordBinding: capturedFact(recordBinding, absenceOnly("record binding")),
-    attribute: capturedFact(attribute, absenceOnly("attribute")), safety: capturedFact(safety, absenceOnly("safety")),
+    attribute: capturedFact(attribute, absenceOnly("attribute")), safety: capturedFact(safety, (capture): Hir.HirSafetyCapture | null => {
+      if (capture === null) return null;
+      if (capture.family !== "unsafe-context") throw new TypeError("front: the lowering of this present safety role is not implemented");
+      const occurrence = sourceOccurrence(lowering.deps, capture.occurrence);
+      if (selected === null || provider.kind !== "available" || provider.value?.identity !== capture.provider
+        || capture.occurrence.module !== raw.node.module || capture.occurrence.node !== raw.node.node || occurrence === null)
+        return throwInvariant(invariant("An unsafe scope must retain its actual provider and call."));
+      const definition = lowering.deps.definitionOf(provider.value.node);
+      const actual = { family: capture.family, occurrence: occurrence.occurrence, provider: definition };
+      if (capture.operation === "remaining-block")
+        return { ...actual, operation: capture.operation, firstDirectStatement: capture.firstDirectStatement };
+      const expression = sourceOccurrence(lowering.deps, capture.expression);
+      if (expression === null || expression.occurrence.kind !== "body" || occurrence.occurrence.kind !== "body"
+        || expression.occurrence.value.body !== occurrence.occurrence.value.body)
+        return throwInvariant(invariant("An unsafe expression scope must retain its actual operand in the same execution."));
+      return { ...actual, operation: capture.operation, expression: expression.occurrence };
+    }),
     argumentPassing, flowState: capturedFact(flowState, absenceOnly("flow state")),
   };
   if (absent) lowering.absentCore = core;
@@ -301,16 +368,25 @@ export function lowerExports(deps: LowerDeps, raw: RawModule): Result<ModuleExpo
 
 interface StorageDraft {
   readonly candidate: Hir.InferredStorageCandidate;
-  readonly bound: { readonly type: TyId; readonly alias: DefId; sources: Hir.InferredStorageBound["sources"] };
+  readonly bound: { readonly type: TyId; readonly owner: DefId; sources: Hir.InferredStorageBound["sources"] };
 }
 
-interface Lowering extends TypeConversion {
+interface RejectedOperator {
+  readonly left: NodeId;
+  readonly right: NodeId;
+  readonly roots: CheckerDiagnosticRef[];
+}
+
+interface Lowering extends SuspensionConversion {
+  readonly checkedBindings: Hir.HirBindingViews;
   readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
+  readonly receiverArrows: ReadonlySet<NodeId> | null;
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
+  readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly views: ReadonlyMap<NodeId, RawCheckerViews>;
-  readonly inferredStorage: Map<NodeId, StorageDraft | null>;
+  readonly inferredStorage: Map<NodeId, StorageDraft | RawNodeRef>;
   readonly references: ReadonlyMap<NodeId, RawReference>;
   readonly propertyNames: ReadonlyMap<NodeId, RawPropertyName>;
   readonly memberUses: Map<NodeId, RawMemberUse>;
@@ -319,16 +395,19 @@ interface Lowering extends TypeConversion {
   readonly locals: Map<NodeId, LocalRef>;
   readonly variableLocals: ReadonlyMap<BodyId, readonly Hir.HirLocal[]>;
   readonly associations: ReadonlyMap<NodeId, RawCallableAssociation>;
-  readonly authoredTypes: ReadonlyMap<NodeId, RawTypeId>;
-  nativeArrayAnnotations: Map<NodeId, Hir.NativeArrayAnnotation> | null;
-  nativeArrayMembers: Map<NodeId, NativeArrayMemberSource> | null;
+  readonly authoredTypes: ReadonlyMap<NodeId, RawModule["annotations"][number]>;
+  nativeArrayReferences: Map<NodeId, readonly DefId[]> | null;
+  nativeArraySelections: Map<NodeId, NativeArrayMemberSource | NativeArrayIteratorSource> | null;
   readonly bodies: Hir.HirBody[];
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
-  readonly captures: Map<BodyId, { readonly ordered: LocalRef[]; readonly members: Map<BodyId, Set<LocalRef["local"]>> }>;
+  readonly captures: Map<BodyId, { invoked?: Set<LocalRef["local"]>; readonly ordered: LocalRef[]; readonly members: Map<BodyId, Set<LocalRef["local"]>> }>;
   readonly core: ReadonlyMap<NodeId, RawCoreCapture>;
   absentCore: Hir.HirCoreCapture | null;
   readonly storage: Map<NodeId, RawStorageCapture>;
   readonly calls: ReadonlyMap<NodeId, RawCallSelection>;
+  readonly protocols: ReadonlyMap<NodeId, RawProtocolCapture> | null;
+  readonly writeDiagnostics: ReadonlyMap<NodeId, readonly CheckerDiagnosticRef[]> | null;
+  readonly operatorDiagnostics: ReadonlyMap<NodeId, RejectedOperator> | null;
   readonly candidateLists: Map<BodyId, Hir.HirCandidateList[]>;
   readonly expressions: Map<NodeId, Hir.Expression<Checked>>;
   readonly statements: Map<NodeId, Hir.Statement<Checked>>;
@@ -340,23 +419,29 @@ interface Lowering extends TypeConversion {
 
 interface NodeBodies {
   readonly definitions: ReadonlyMap<NodeId, DefId>;
+  readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
+  readonly receiverArrows: ReadonlySet<NodeId> | null;
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
   /** The bodies each body directly encloses, in preorder of their roots. */
   readonly children: ReadonlyMap<BodyId, readonly BodyId[]>;
   readonly locals: ReadonlyMap<NodeId, LocalRef>;
+  readonly moduleSuspends: boolean;
+  readonly suspendingInitializers: ReadonlySet<BodyId> | null;
   readonly variables: readonly { readonly node: Hir.VariableDeclaration<Syntax> | Hir.BindingElement<Syntax>; readonly mutable: boolean; readonly local: LocalRef;
-    readonly role: "binding" | "catch" }[];
+    readonly role: "binding" | "catch" | "iteration" }[];
   readonly assignmentTargets: ReadonlyMap<NodeId, "write" | "read-write">;
   readonly labelTargets: ReadonlyMap<NodeId, NodeRef>;
   readonly layoutRoots: readonly { readonly node: NodeId; readonly body: BodyId; readonly owner: DefId }[];
 }
 
 function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId, deps: LowerDeps,
-  properties: ReadonlyMap<NodeId, RawPropertyName>, layout: LayoutSourceRoles | null): NodeBodies {
+  properties: ReadonlyMap<NodeId, RawPropertyName>, layout: LayoutSourceRoles | null,
+  lexicalRoots: ReadonlySet<NodeId> | null): NodeBodies | TypePublicationStop {
   const definitionAt = new Map<NodeId, DefId>([[raw.tree.id, moduleDefinition]]);
   const bodies = new Map<NodeId, BodyId>();
   const captureParent = new Map<BodyId, BodyId>();
+  let receiverArrows: Set<NodeId> | null = null;
   const children = new Map<BodyId, BodyId[]>();
   const locals = new Map<NodeId, LocalRef>();
   const localCounts = new Map<BodyId, number>();
@@ -365,6 +450,9 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const labelTargets = new Map<NodeId, NodeRef>();
   const layoutOperands = layout?.operands ?? null;
   const layoutRoots: NodeBodies["layoutRoots"][number][] = [];
+  let lexicalScopes: Map<NodeId, BindingScope> | null = null;
+  let moduleSuspends = false;
+  let suspendingInitializers: Set<BodyId> | null = null;
   interface LabelBinding {
     readonly declaration: Hir.LabeledStatement<Syntax>;
     readonly target: NodeRef;
@@ -374,9 +462,9 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const labels = new Map<string, LabelBinding>();
   type Frame = { readonly node: Hir.SyntaxNode<Syntax>; readonly context: SourceBodyTransition;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined>; readonly mutable: boolean; readonly label: LabelBinding | null;
-    readonly localPattern: boolean };
+    readonly localPattern: boolean; readonly receiverArrow: Frame | null };
   const enter = (node: Hir.SyntaxNode<Syntax>, scope: SourceBodyScope, mutable: boolean, blockVariable: boolean,
-    role: "binding" | "catch", localPattern: boolean): Frame => {
+    role: "binding" | "catch" | "iteration", localPattern: boolean, receiverArrow: Frame | null): Frame => {
     if (!definitionAt.has(node.id) && sourceIdentityName(node, properties, layout) !== null)
       definitionAt.set(node.id, deps.definitionOf({ module: raw.module, node: node.id }));
     const body = scope.body;
@@ -395,13 +483,16 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       if (node.operatorToken.kind === "EqualsToken") assignmentTargets.set(unparenthesizedExpression(node.left).id, "write");
       else if (writtenCompoundAssignmentKinds.includes(node.operatorToken.kind)) assignmentTargets.set(unparenthesizedExpression(node.left).id, "read-write");
     }
+    if (node.kind === "ForOfStatement" && isExpression(node.initializer))
+      assignmentTargets.set(unparenthesizedExpression(node.initializer).id, "write");
     if (node.kind === "PostfixUnaryExpression" || node.kind === "PrefixUnaryExpression"
       && (node.operator === "PlusPlusToken" || node.operator === "MinusMinusToken"))
       assignmentTargets.set(unparenthesizedExpression(node.operand).id, "read-write");
     bodies.set(node.id, body);
     const context = enterSourceBody(node, scope, definitionAt, layout);
     const boundary = context.boundary;
-    if ((node.kind === "FunctionDeclaration" || isClassCallable(node) && node.body !== null) && boundary !== null) {
+    if (boundary?.kind === "function" && (node.kind === "FunctionDeclaration" || node.kind === "ArrowFunction"
+      || node.kind === "FunctionExpression" || isClassCallable(node) && node.body !== null)) {
       for (const [index, parameter] of node.parameters.nodes.entries()) locals.set(parameter.id, { body: boundary.body, local: localId(index) });
       localCounts.set(boundary.body, node.parameters.nodes.length);
     } else if (boundary?.kind === "initializer") {
@@ -418,11 +509,11 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       localCounts.set(body, local.local + 1);
       variables.push({ node, mutable: role === "catch" || mutable, local, role });
     }
-    return { node, context, children: iterateChildrenOfSyntax(node), label,
+    return { node, context, children: iterateChildrenOfSyntax(node), label, receiverArrow,
       mutable: node.kind === "VariableDeclarationList" ? !node.flags.includes("Const") : mutable,
       localPattern: node.kind === "VariableDeclaration" ? ownsLocal && node.name.kind !== "Identifier" : localPattern };
   };
-  const pending: Frame[] = [enter(raw.tree, { body: moduleBody, lexicalBody: moduleBody, callableBody: null }, true, false, "binding", false)];
+  const pending: Frame[] = [enter(raw.tree, { body: moduleBody, lexicalBody: moduleBody, callableBody: null }, true, false, "binding", false, null)];
   for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
     const next = frame.children.next();
     if (next.done) {
@@ -446,6 +537,21 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       }
     }
     const scope = childSourceBody(frame.context, child, layoutOperands);
+    if (child.kind === "AwaitExpression") {
+      let execution = scope.body;
+      while (execution !== moduleBody && execution !== scope.callableBody && !suspendingInitializers?.has(execution)) {
+        const read = admitTypePublicationStep(deps.typeWork, 1 + execution.length);
+        if (read !== null) return read;
+        const path = decodeBodyId(execution);
+        const parent = captureParent.get(execution);
+        if (path.kind !== "decoded" || path.value.role !== "initializer" || parent === undefined) break;
+        const retained = admitTypePublicationStep(deps.typeWork, 1, suspendingInitializers === null ? 2 : 1);
+        if (retained !== null) return retained;
+        (suspendingInitializers ??= new Set()).add(execution);
+        execution = parent;
+      }
+      moduleSuspends ||= execution === moduleBody;
+    }
     if (layoutOperands?.has(child.id)) {
       const path = decodeBodyId(scope.body);
       if (path.kind !== "decoded" || path.value.role !== "layout-operand")
@@ -467,12 +573,42 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
     const blockVariable = scope.body === moduleBody && child.kind === "VariableDeclaration"
       && frame.node.kind === "VariableDeclarationList" && (frame.node.flags.includes("Let") || frame.node.flags.includes("Const"))
       && (enclosing?.kind !== "VariableStatement" || enclosing.parent !== raw.tree.id);
-    const role = frame.node.kind === "CatchClause" && child === frame.node.variableDeclaration ? "catch" : "binding";
+    const role = frame.node.kind === "CatchClause" && child === frame.node.variableDeclaration ? "catch"
+      : (enclosing?.kind === "ForOfStatement" || enclosing?.kind === "ForInStatement")
+        && enclosing.initializer === frame.node && child.kind === "VariableDeclaration" ? "iteration" : "binding";
     const localPattern = frame.localPattern && ((frame.node.kind === "ArrayBindingPattern" || frame.node.kind === "ObjectBindingPattern") && child.kind === "BindingElement"
       || (frame.node.kind === "VariableDeclaration" || frame.node.kind === "BindingElement") && frame.node.name === child);
-    pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern));
+    let receiverArrow = frame.receiverArrow;
+    if (boundary?.kind === "function" && (child === boundary.root || child.kind === "Parameter"))
+      receiverArrow = frame.node.kind === "ArrowFunction" ? frame : null;
+    else if (frame.node.kind === "ArrowFunction" && boundary === null
+      || (frame.node.kind === "PropertyDeclaration" || frame.node.kind === "ClassStaticBlockDeclaration") && child === boundary?.root)
+      receiverArrow = null;
+    if (child.kind === "ThisKeyword" || child.kind === "SuperKeyword") {
+      for (let arrow = receiverArrow; arrow !== null; arrow = arrow.receiverArrow) {
+        const read = admitTypePublicationStep(deps.typeWork);
+        if (read !== null) return read;
+        if (receiverArrows?.has(arrow.node.id)) break;
+        const keep = admitTypePublicationStep(deps.typeWork, 1, receiverArrows === null ? 2 : 1);
+        if (keep !== null) return keep;
+        (receiverArrows ??= new Set()).add(arrow.node.id);
+      }
+    }
+    pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern, receiverArrow));
+    if (lexicalRoots?.has(child.id) === true) {
+      const setup = admitTypePublicationStep(deps.typeWork, 2, lexicalScopes === null ? 2 : 1);
+      if (setup !== null) return setup;
+      const lexical = readSyntaxBindingScope<Syntax, TypePublicationStop>({
+        length: pending.length, nodeAt: position => pending[position]?.node,
+        definitionOf: node => deps.definitionOf({ module: raw.module, node }),
+      }, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+      if (lexical.kind === "resource-stop") return lexical.stop;
+      (lexicalScopes ??= new Map()).set(child.id, lexical.value);
+    }
   }
-  return { definitions: definitionAt, bodyOf: bodies, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
+  if (lexicalRoots !== null && lexicalRoots.size !== lexicalScopes?.size)
+    return throwInvariant(invariant("Every lexical call scope must name its actual authored node."));
+  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, receiverArrows, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots, moduleSuspends, suspendingInitializers };
 }
 
 function headerOf<P extends Hir.Phase>(node: Hir.NodeHeader): Hir.NodeHeader & Record<never, P> {
@@ -495,6 +631,28 @@ function typeFactOf(lowering: Lowering, fact: RawFact<RawTypeId | null>): Conver
   return converted.kind === "complete" ? { kind: "complete", value: { kind: "available", value: converted.value.type } } : converted;
 }
 
+function optionalPropertySource(lowering: Lowering, node: Pick<Hir.PropertyDeclaration<Syntax> | Hir.PropertySignatureDeclaration<Checked>,
+  "id" | "type" | "origin" | "postfixToken">): RawTypeId | TypePublicationStop {
+  const paid = admitTypePublicationStep(lowering.typeWork, 4);
+  if (paid !== null) return paid;
+  const { raw } = lowering;
+  const annotation = node.type;
+  const fact = annotation === null ? undefined : lowering.authoredTypes.get(annotation.id);
+  if (node.origin.module !== raw.module || node.postfixToken?.kind !== "QuestionToken" || annotation?.parent !== node.id
+    || fact?.optionalPropertyStorage === undefined)
+    return throwInvariant(invariant("An optional property requires its own checked storage occurrence."));
+  const selected = fact.optionalPropertyStorage;
+  if (selected !== fact.type) {
+    const read = admitTypePublicationStep(lowering.typeWork, 3);
+    if (read !== null) return read;
+    const property = raw.types.types[selected];
+    const root = property === undefined ? undefined : raw.types.components[property.component];
+    if (root?.path !== null || root.root.module !== raw.module || root.root.node !== node.id)
+      return throwInvariant(invariant("The selected storage must come from the same optional property declaration."));
+  }
+  return selected;
+}
+
 /**
  * K-3313.1, the one declaration-target law: a parameter, a local variable or a binding element of an execution body
  * targets its body-local slot (registered in `locals` by its body); every other declaration (module and static
@@ -510,7 +668,66 @@ function targetOf(lowering: Lowering, declaration: NodeId): { readonly kind: "lo
  * A use resolves to the target of the declaration it names. A use of an outer body's local is a capture: it resolves
  * to the owner's local, and every body between the use and the owner records it once, in order of first use.
  */
-function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"): LiteralResult<Hir.HirResolution> {
+function captureLocal(lowering: Lowering, body: BodyId, local: LocalRef): void {
+  const recorded = lowering.captures.get(body) ?? { ordered: [], members: new Map<BodyId, Set<LocalRef["local"]>>() };
+  const members = recorded.members.get(local.body) ?? new Set<LocalRef["local"]>();
+  if (!members.has(local.local)) {
+    members.add(local.local);
+    recorded.members.set(local.body, members);
+    recorded.ordered.push(local);
+  }
+  lowering.captures.set(body, recorded);
+}
+
+function relayInvokedCaptures(lowering: Lowering, bodies: ReadonlyMap<BodyId, Hir.HirBody>): TypePublicationStop | null {
+  for (const [body, row] of lowering.captures) {
+    if (row.invoked === undefined) continue;
+    const parent = lowering.captureParent.get(body);
+    const owner = parent === undefined ? undefined : bodies.get(parent);
+    if (parent === undefined || owner === undefined) return throwInvariant(invariant("A captured invocation requires its lexical parent."));
+    for (const initial of row.invoked) {
+      let index = initial;
+      for (let remaining = owner.locals.length; remaining > 0; remaining -= 1) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 4);
+        if (paid !== null) return paid;
+        const local = owner.locals[index];
+        if (local?.role !== "binding" || local.mutable || local.declaration.kind !== "item") break;
+        const definition = local.declaration.value.owner;
+        const lookup = admitTypePublicationStep(lowering.typeWork, definition.length + 2, 1);
+        if (lookup !== null) return lookup;
+        const root = bodies.get(encodeBodyId({ owner: definition, role: "initializer", ordinal: 0 }))?.root;
+        if (root?.kind === "Identifier" && root.tsonic.role === "value") {
+          const target = root.tsonic.resolution;
+          if (target.kind !== "local" || target.local.body !== parent) break;
+          index = target.local.local;
+          continue;
+        }
+        if (root?.kind !== "ArrowFunction" && root?.kind !== "FunctionExpression" || !("captures" in root.tsonic)) break;
+        for (let position = 0; position < root.tsonic.captures.length; position += 1) {
+          const read = admitTypePublicationStep(lowering.typeWork, 3);
+          if (read !== null) return read;
+          const capture = root.tsonic.captures[position];
+          if (capture === undefined || capture.body !== parent || row.members.get(parent)?.has(capture.local)) continue;
+          const binding = owner.locals[capture.local];
+          if (binding === undefined) return throwInvariant(invariant("An invoked capture must name its original binding."));
+          if (!binding.mutable) {
+            const paid = admitTypePublicationStep(lowering.typeWork, 2);
+            if (paid !== null) return paid;
+            const type = binding.checkerSlot.kind === "available" ? readType(lowering.deps.types, binding.checkerSlot.value) : null;
+            if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null) continue;
+          }
+          const reserve = admitTypePublicationStep(lowering.typeWork, 2, 2);
+          if (reserve !== null) return reserve;
+          captureLocal(lowering, body, capture);
+        }
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"): ConversionResult<Hir.HirResolution> {
   const reference = lowering.references.get(use);
   const raw = reference?.target;
   if (raw === undefined) return { kind: "complete", value: { kind: "unavailable", reason: "incomplete-association", causes: [] } };
@@ -529,16 +746,8 @@ function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"
   const local = first !== undefined && first.module === lowering.raw.module ? lowering.locals.get(first.node) : undefined;
   if (local === undefined) return lowerBindingTarget(lowering, selected);
   if (meaning === "type") return { kind: "complete", value: { kind: "local", local } };
-  for (let body = lowering.bodyOf.get(use); body !== undefined && body !== local.body; body = lowering.captureParent.get(body)) {
-    const recorded = lowering.captures.get(body) ?? { ordered: [], members: new Map<BodyId, Set<LocalRef["local"]>>() };
-    const members = recorded.members.get(local.body) ?? new Set<LocalRef["local"]>();
-    if (!members.has(local.local)) {
-      members.add(local.local);
-      recorded.members.set(local.body, members);
-      recorded.ordered.push(local);
-    }
-    lowering.captures.set(body, recorded);
-  }
+  for (let body = lowering.bodyOf.get(use); body !== undefined && body !== local.body; body = lowering.captureParent.get(body))
+    captureLocal(lowering, body, local);
   return { kind: "complete", value: { kind: "local", local } };
 }
 
@@ -561,6 +770,37 @@ function checkerViewsOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.
   const contextual = typeFactOf(lowering, views.contextual);
   if (contextual.kind !== "complete") return contextual;
   return { kind: "complete", value: { read: read.value, declared: declared.value, contextual: contextual.value } };
+}
+
+function numericBasesOf(lowering: Lowering, operand: NodeId): ConversionResult<readonly Hir.CheckedNumericBase[]> {
+  const paid = admitTypePublicationStep(lowering.typeWork, 5, 1);
+  if (paid !== null) return paid;
+  const bases: Hir.CheckedNumericBase[] = [];
+  const read = lowering.views.get(operand)?.read;
+  if (read?.kind !== "available") return { kind: "complete", value: bases };
+  const form = lowering.raw.types.types[read.value]?.form;
+  const members = form?.kind === "available" && form.value.kind === "union" ? form.value.members : null;
+  for (let index = 0; index < (members?.length ?? 1); index += 1) {
+    const step = admitTypePublicationStep(lowering.typeWork, 3);
+    if (step !== null) return step;
+    const member = members === null ? read.value : members[index];
+    if (member === undefined) return throwInvariant(invariant("A checked choice requires each actual member."));
+    const candidate = lowering.convertedTypes.get(member);
+    const category = candidate?.evidence.category;
+    if (candidate === undefined || category?.kind !== "known"
+      || category.category !== "number" && category.category !== "bigint") continue;
+    let term = readType(lowering.deps.types, candidate.type);
+    if (term.kind === "literal") {
+      const underlying = admitTypePublicationStep(lowering.typeWork, 1);
+      if (underlying !== null) return underlying;
+      term = readType(lowering.deps.types, term.base);
+    }
+    if (term.kind !== "primitive") continue;
+    const entry = admitTypePublicationStep(lowering.typeWork, 2, 1);
+    if (entry !== null) return entry;
+    bases.push({ primitive: term.primitive, base: category.category });
+  }
+  return { kind: "complete", value: bases };
 }
 
 function valueOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.CheckedValue> {
@@ -600,9 +840,10 @@ function valueOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.Checked
   } };
 }
 
-function matchesStorageDeclaration(target: RawReference["target"] | undefined, reference: RawNodeRef | null): boolean {
-  const declaration = target?.kind === "available" && target.value.kind === "declarations"
-    && target.value.declarations.length === 1 ? target.value.declarations[0] : undefined;
+function matchesStorageDeclaration(target: RawSymbolTarget | RawReference["target"] | undefined, reference: RawNodeRef | null): boolean {
+  const declarations = target?.kind === "declaration-meanings" ? target.valueDeclarations
+    : target?.kind === "available" && target.value.kind === "declarations" ? target.value.declarations : null;
+  const declaration = declarations?.length === 1 ? declarations[0] : undefined;
   return declaration !== undefined && reference !== null && declaration.module === reference.module && declaration.node === reference.node;
 }
 
@@ -678,20 +919,64 @@ function admitNumericAnnotation(lowering: Lowering, node: NodeId, raw: RawFact<R
     return throwInvariant(invariant("A numeric annotation must retain its exact authored spelling and source."));
 }
 
+function lowerCallableTypeEndpoints(lowering: Lowering, node: Hir.FunctionTypeNode<Syntax> | Hir.ConstructorTypeNode<Syntax>,
+  owner: DefId, type: Hir.CapturedFact<TyId>): ConversionResult<readonly Hir.HirCallableEndpoint[]> {
+  const account = lowering.typeWork;
+  const finish = (signature: SigId | null): ConversionResult<readonly Hir.HirCallableEndpoint[]> => {
+    const retained = admitTypePublicationStep(account, 0, signature === null ? 1 : 2);
+    return retained ?? { kind: "complete", value: signature === null ? [] :
+      [{ declaration: owner, signature, role: "api-signature", body: null }] };
+  };
+  const header = admitTypePublicationStep(account, 5);
+  if (header !== null) return header;
+  if (type.kind !== "available") return finish(null);
+  const carrier = readType(lowering.deps.types, type.value);
+  if (carrier.kind !== "callable") return finish(null);
+  const authored = lowering.authoredTypes.get(node.id)?.type;
+  const raw = lowering.raw.types;
+  const form = authored === undefined ? undefined : raw.types[authored]?.form;
+  if (form?.kind !== "available" || form.value.kind !== "structure") return finish(null);
+  const vector = admitTypePublicationStep(account, 5);
+  if (vector !== null) return vector;
+  const inventory = raw.members[form.value.inventory];
+  const kind = node.kind === "FunctionType" ? "call" : "construct";
+  const selected = kind === "call" ? carrier.calls : carrier.constructs;
+  const captured = kind === "call" ? inventory?.calls : inventory?.constructs;
+  const rawId = captured?.length === 1 ? captured[0] : undefined;
+  if (selected.length !== 1 || rawId === undefined) return finish(null);
+  const read = admitTypePublicationStep(account, 4);
+  if (read !== null) return read;
+  const signature = raw.signatures[rawId];
+  const declaration = signature?.declaration;
+  if (signature?.kind !== kind || signature.target !== null || declaration === undefined || declaration === null || declaration.node !== node.id)
+    return finish(null);
+  const converted = lowering.convertedSignatures.get(rawId);
+  if (converted === undefined || converted !== selected[0]) return finish(null);
+  const qualified = admitTypePublicationStep(account, 3 + declaration.module.length);
+  if (qualified !== null) return qualified;
+  const source = lowering.deps.sourceOccurrenceOf(declaration);
+  return finish(source?.node === node.id && source?.kind === node.kind && source.origin === node.origin ? converted : null);
+}
+
 function declarationLowering(lowering: Lowering): DeclarationLowering {
   return {
     core: node => coreOf(lowering, node), definitions: lowering.definitionAt, memory: node => memoryOf(lowering, node),
     nativeArrayReferencesOf: node => {
-      const annotation = lowering.nativeArrayAnnotations?.get(node);
-      if (annotation === undefined) return { kind: "complete", value: [] };
-      const paid = admitTypePublicationStep(lowering.typeWork, 1 + annotation.declarations.length, 1);
-      return paid ?? { kind: "complete", value: [...annotation.declarations] };
+      const declarations = lowering.nativeArrayReferences?.get(node);
+      if (declarations === undefined) return { kind: "complete", value: [] };
+      const paid = admitTypePublicationStep(lowering.typeWork, 1 + declarations.length, 1);
+      return paid ?? { kind: "complete", value: [...declarations] };
     },
     resolution: node => resolutionOf(lowering, node, "type"),
+    heritageBindingOf: occurrence => {
+      const resolved = resolveAdmittedModuleBinding(lowering.checkedBindings, occurrence, "type",
+        (work, records) => admitTypePublicationStep(lowering.typeWork, work, records));
+      return resolved.kind === "resource-stop" ? resolved.stop : { kind: "complete", value: resolved.value.target };
+    },
     heritage: node => {
       const stop = admitTypePublicationStep(lowering.typeWork);
       if (stop !== null) return stop;
-      const captured = lowering.authoredTypes.get(node);
+      const captured = lowering.authoredTypes.get(node)?.type;
       if (captured === undefined)
         return throwInvariant(invariant("A heritage annotation must retain its actual checked base type."));
       const selected = lowering.raw.types.types[captured]?.form;
@@ -712,7 +997,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       return { kind: "complete", value: { type, declarations: { kind: "available", value: declarations.map(lowering.deps.definitionOf) } } };
     },
     checkedType: (node, inferParameters) => {
-      const captured = lowering.authoredTypes.get(node.id);
+      const captured = lowering.authoredTypes.get(node.id)?.type;
       if (captured === undefined) return throwInvariant(invariant("Every checked type annotation retains its actual captured SDK type."));
       const row = lowering.raw.types.types[captured];
       const form = row?.form;
@@ -782,13 +1067,11 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       const application = form.value;
       if ((application.kind !== "declared" && application.kind !== "merged-interface-dependency")
         || application.nativeArrayReadonly === null) return typed;
-      const store = lowering.nativeArrayAnnotations;
-      const setup = admitTypePublicationStep(lowering.typeWork, 1, store === null ? 4 : 3);
+      const store = lowering.nativeArrayReferences;
+      const setup = admitTypePublicationStep(lowering.typeWork, 1, store === null ? 3 : 2);
       if (setup !== null) return setup;
-      const elementSource = lowering.authoredTypes.get(array.elementType.id);
+      const elementSource = lowering.authoredTypes.get(array.elementType.id)?.type;
       if (elementSource === undefined) return throwInvariant(invariant("A native array retains its actual checked element annotation."));
-      const element = typeFactOf(lowering, { kind: "available", value: elementSource });
-      if (element.kind !== "complete") return element;
       const declarations: DefId[] = [];
       if (application.kind === "declared") {
         const read = admitTypePublicationStep(lowering.typeWork);
@@ -804,9 +1087,8 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
           declarations.push(lowering.deps.definitionOf(declaration));
         }
       }
-      const annotations = store ?? (lowering.nativeArrayAnnotations = new Map());
-      annotations.set(node.id, { type: typed.value.value,
-        element: element.value.kind === "available" ? element.value.value : null, declarations });
+      const references = store ?? (lowering.nativeArrayReferences = new Map());
+      references.set(node.id, declarations);
       return typed;
     },
     numericLiteral: (type, spelling, kind) => {
@@ -830,22 +1112,28 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
         return throwInvariant(invariant("A bodyless callable header requires its actual single checked signature association."));
       return signatureOf(lowering, selected);
     },
+    callableTypeEndpoints: (node, owner, type) => lowerCallableTypeEndpoints(lowering, node, owner, type),
     expression: node => expression(lowering, node),
     prepareNameExpression: (node, owner, typeOf) => isExpression(node)
       ? completeExpression(lowering, node, owner, typeOf, "declaration-name") : { kind: "complete", value: undefined },
     property: node => {
+      const paid = admitTypePublicationStep(lowering.typeWork);
+      if (paid !== null) return paid;
       const row = lowering.propertyNames.get(node.id);
       if (row === undefined) return throwInvariant(invariant("A computed property requires its actual captured property-key state."));
-      if (row.selected.kind !== "available") return { kind: "complete", value: row.selected };
+      if (row.selected.kind !== "available") return { kind: "complete", value: { key: row.selected, directGlobalSymbol: false } };
       const key = row.selected.value;
-      if (key === null) return { kind: "complete", value: { kind: "unavailable", reason: "missing-original-component", causes: [] } };
+      if (key === null) return { kind: "complete", value: { directGlobalSymbol: false,
+        key: { kind: "unavailable", reason: "missing-original-component", causes: [] } } };
       if (key.kind === "numeric") {
         const actual = node.expression.origin;
         if (key.origin.module !== actual.module || key.origin.start !== actual.start || key.origin.length !== actual.length)
           return throwInvariant(invariant("A computed numeric property requires its actual name expression source."));
       }
       const lowered = lowerMemberKey(lowering, key);
-      return lowered.kind === "complete" ? { kind: "complete", value: { kind: "available", value: lowered.value } } : lowered;
+      return lowered.kind === "complete" ? { kind: "complete", value: {
+        key: { kind: "available", value: lowered.value }, directGlobalSymbol: key.kind === "symbol" && key.directGlobalSymbol,
+      } } : lowered;
     },
   };
 }
@@ -854,13 +1142,13 @@ function expression(lowering: Lowering, node: Hir.Expression<Syntax>): Hir.Expre
   return lowering.expressions.get(node.id) ?? throwInvariant(invariant("An expression is not completed before its containing node."));
 }
 
-function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpression<Checked>,
+function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>,
   selected: RawPropertyUse, form: RawTypeForm | null, readOrigins: readonly MemberOrigin[],
   writeOrigins: readonly MemberOrigin[]): ConversionResult<void> {
-  if (selected.callCallee || selected.nativeExtent !== null || form === null
+  if (selected.nativeExtent !== null || form === null
     || (form.kind !== "declared" && form.kind !== "merged-interface-dependency") || form.nativeArrayReadonly === null)
     return { kind: "complete", value: undefined };
-  const prior = admitTypePublicationStep(lowering.typeWork, 1, lowering.nativeArrayMembers === null ? 4 : 3);
+  const prior = admitTypePublicationStep(lowering.typeWork, 1, lowering.nativeArraySelections === null ? 4 : 3);
   if (prior !== null) return prior;
   const read = readOrigins.length === 1 && readOrigins[0]?.kind === "declared" ? readOrigins[0].declaration : null;
   const write = writeOrigins.length === 1 && writeOrigins[0]?.kind === "declared" ? writeOrigins[0].declaration : null;
@@ -870,46 +1158,41 @@ function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpressio
   const arms: NativeArrayMemberSource["arms"] = read === null
     ? { access: "write", write: write ?? throwInvariant(invariant("A writable selection requires its declaration.")) }
     : write === null ? { access: "read", read } : { access: "read-write", read, write };
-  if (arms.access !== access || form.arguments.length !== 1)
+  if (arms.access !== access)
     return throwInvariant(invariant("A selected native array member retains its exact access and sole actual local argument."));
-  const readArgument = admitTypePublicationStep(lowering.typeWork);
-  if (readArgument !== null) return readArgument;
-  let application: NativeArrayMemberSource["application"];
-  let argument: RawTypeId;
-  if (form.kind === "declared") {
-    const slot = form.arguments[0];
-    if (form.facet !== "instance" || slot?.scope !== "local" || slot.argument.kind !== "available" || form.parameters.length !== 1
-      || !sameSource(form.parameters[0], slot.parameter))
-      return throwInvariant(invariant("A selected native array member retains the actual declared application's local slot."));
-    argument = slot.argument.value;
-    application = { kind: "single", declaration: lowering.deps.definitionOf(form.declaration),
-      parameter: lowering.deps.definitionOf(slot.parameter) };
-  } else {
-    const slot = form.group.evidence.slots[0];
-    const source = form.arguments[0];
-    if (lowering.raw.types.interfaceGroups[form.group.ordinal] !== form.group || form.group.evidence.slots.length !== 1
-      || slot?.scope !== "local" || source === undefined)
-      return throwInvariant(invariant("A selected native array member retains its actual complete application group."));
-    argument = source;
-    application = { kind: "group", evidence: form.group.evidence };
-  }
-  const argumentSite = admitTypePublicationStep(lowering.typeWork);
-  if (argumentSite !== null) return argumentSite;
-  const actual = lowering.raw.types.types[argument];
-  const component = actual === undefined ? undefined : lowering.raw.types.components[actual.component];
-  if (actual?.id !== argument || !sameSource(component?.root, selected.receiver) ||
-    component?.path?.step.kind !== "argument-place" || component.path.step.index !== 0 || component.path.prefix !== null)
-    return throwInvariant(invariant("The native element argument must belong to this selected receiver occurrence."));
-  const element = typeOf(lowering, argument);
-  if (element.kind !== "complete") return element;
-  const receiver = typeOf(lowering, selected.receiverType);
-  if (receiver.kind !== "complete") return receiver;
-  const carrier = readType(lowering.deps.types, receiver.value);
-  if (carrier.kind !== "array" || carrier.readonly !== form.nativeArrayReadonly || carrier.element !== element.value)
-    return throwInvariant(invariant("A selected native array application must agree with its carrier without supplying authority from it."));
-  const members = lowering.nativeArrayMembers ?? (lowering.nativeArrayMembers = new Map());
-  members.set(node.id, { node, application, readonly: form.nativeArrayReadonly, carrier: receiver.value, element: element.value, arms });
-  return { kind: "complete", value: undefined };
+  return withNativeArrayApplication(lowering, form, selected.receiverType, selected.receiver, (application, carrier, element, readonly) => {
+    const selections = lowering.nativeArraySelections ??= new Map();
+    selections.set(node.id, { role: "member", node, application, carrier, element, readonly, arms });
+  });
+}
+
+function retainArrayIterator(lowering: Lowering, node: Hir.ForOfStatement<Checked>, original: RawIterationSelection | null): ConversionResult<Hir.ForOfStatement<Checked>> {
+  if (original === null) return { kind: "complete", value: node };
+  const mechanismRead = admitTypePublicationStep(lowering.typeWork);
+  if (mechanismRead !== null) return mechanismRead;
+  const checked = node.tsonic.iteration;
+  if (checked.kind !== "available") return throwInvariant(invariant("A qualified iteration needs its actual completed selection."));
+  const { mechanism, iterable } = checked.value;
+  if (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected")
+    return { kind: "complete", value: node };
+  const typeRead = admitTypePublicationStep(lowering.typeWork);
+  if (typeRead !== null) return typeRead;
+  if (readType(lowering.deps.types, iterable).kind !== "array") return { kind: "complete", value: node };
+  const paid = admitTypePublicationStep(lowering.typeWork, 5, lowering.nativeArraySelections === null ? 4 : 3);
+  if (paid !== null) return paid;
+  const source = lowering.raw.types.types[original.iterable];
+  const component = source === undefined ? undefined : lowering.raw.types.components[source.component];
+  const receiver = { module: lowering.raw.module, node: node.expression.id };
+  const form = source?.form;
+  if (source?.id !== original.iterable || component?.path !== null || !sameSource(component.root, receiver)
+    || form?.kind !== "available" || (form.value.kind !== "declared" && form.value.kind !== "merged-interface-dependency"))
+    return throwInvariant(invariant("A native iterator acquisition needs the actual checked operand application."));
+  const declaration = mechanism.execution.acquire.declaration.owner;
+  return withNativeArrayApplication(lowering, form.value, original.iterable, receiver, (application, carrier, element, readonly) => {
+    const selections = lowering.nativeArraySelections ??= new Map();
+    selections.set(node.id, { role: "iterator-acquire", node, application, carrier, element, readonly, declaration });
+    return node;
+  });
 }
 
 function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax>, value: Hir.CheckedValue,
@@ -918,35 +1201,76 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
   readonly origins: Hir.CapturedFact<readonly MemberOrigin[]>;
   readonly accessor: Hir.CapturedFact<Hir.HirApplication | null>;
   readonly place: Hir.CapturedFact<Hir.HirStoragePlace>;
-  readonly extent: ItemNodeRef | null;
+  readonly extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null;
+  readonly staticFamilyQualifier: Hir.CheckedStaticFamilyQualifier | null;
 }): Hir.PropertyAccessExpression<Checked> {
-  if (node.name.kind !== "Identifier") return throwInvariant(invariant("A checked property retains its actual identifier."));
-  const common = { core: coreOf(lowering, node.id), origins: selected.origins, accessor: selected.accessor };
-  const tsonic: Hir.CheckedMember = access === "read" ? { ...common, role: "value", value }
-    : { ...common, role: "assignment-target", views: value.views, access, place: selected.place };
+  const name = node.name;
+  const text = name.text;
+  if (selected.key.kind === "available" && (name.kind === "PrivateIdentifier"
+    ? selected.key.value.kind !== "private" || selected.key.value.name !== text
+    : selected.key.value.kind === "private"))
+    return throwInvariant(invariant("A private selection retains its actual authored name."));
+  const core = selected.extent?.core ?? coreOf(lowering, node.id);
+  const tsonic: Hir.CheckedMember = selected.extent ?? (access === "read"
+    ? { core, origins: selected.origins, accessor: selected.accessor, staticFamilyQualifier: selected.staticFamilyQualifier, role: "value", value }
+    : { core, origins: selected.origins, accessor: selected.accessor, staticFamilyQualifier: selected.staticFamilyQualifier,
+      role: "assignment-target", views: value.views, access, place: selected.place });
   return { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
     questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken),
-    name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
-      tsonic: { core: coreOf(lowering, node.name.id), role: "property-name", key: selected.key, origins: selected.origins } },
-    tsonic: selected.extent === null ? tsonic : { core: common.core, role: "array-extent", value, selectedMember: selected.extent } };
+    name: { ...headerOf(name), kind: name.kind, text,
+      tsonic: { core: coreOf(lowering, name.id), role: "property-name", key: selected.key, origins: selected.origins } },
+    tsonic };
 }
 
-function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax>, value: Hir.CheckedValue,
-  access: "read" | "write" | "read-write"): ConversionResult<Hir.PropertyAccessExpression<Checked>> {
+function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax> | Hir.ElementAccessExpression<Syntax>, value: Hir.CheckedValue,
+  access: "read" | "write" | "read-write"): ConversionResult<Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>> {
   const readFact = value.views.read;
   const selected = lowering.memberUses.get(node.id);
   const missing: Hir.CapturedFact<never> = readFact.kind === "unavailable" && readFact.reason === "checker-error" ? readFact
     : { kind: "unavailable", reason: "not-provided", causes: [] };
-  if (selected === undefined) return { kind: "complete", value: checkedProperty(lowering, node, value, access,
-    { key: missing, origins: missing, accessor: missing, place: missing, extent: null }) };
+  if (selected === undefined) {
+    if (node.kind !== "PropertyAccessExpression") return throwInvariant(invariant("An element member requires its actual selected property."));
+    return { kind: "complete", value: checkedProperty(lowering, node, value, access,
+      { key: missing, origins: missing, accessor: missing, place: missing, extent: null, staticFamilyQualifier: null }) };
+  }
+  if (selected.kind === "namespace-call") {
+    if (node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null || node.name.kind !== "Identifier"
+      || node.name.text !== selected.name || access !== "read" || node.expression.kind !== "Identifier"
+      || !sameSource(selected.receiver, { module: lowering.raw.module, node: node.expression.id }))
+      return throwInvariant(invariant("A namespace call must retain its own dot export and actual qualifier."));
+    const room = admitTypePublicationStep(lowering.typeWork, 4 + selected.name.length, 5);
+    if (room !== null) return room;
+    const origins: MemberOrigin[] = [];
+    for (let index = 0; index < selected.declarations.length; index += 1) {
+      const row = admitTypePublicationStep(lowering.typeWork, 1, 1);
+      if (row !== null) return row;
+      const declaration = selected.declarations[index];
+      if (declaration === undefined || sourceOccurrence(lowering.deps, declaration)?.kind !== "FunctionDeclaration")
+        return throwInvariant(invariant("A namespace call retains every actual source export declaration."));
+      origins.push({ kind: "declared", declaration: lowering.deps.definitionOf(declaration) });
+    }
+    if (origins.length === 0 || readFact.kind !== "available")
+      return throwInvariant(invariant("A namespace export has an actual callable read and declaration group."));
+    lowering.memberUses.delete(node.id);
+    return { kind: "complete", value: checkedProperty(lowering, node, value, access, {
+      key: { kind: "available", value: { kind: "text", value: selected.name } }, origins: { kind: "available", value: origins },
+      accessor: { kind: "available", value: null }, place: missing, extent: null, staticFamilyQualifier: null,
+    }) };
+  }
   if (selected.kind !== "property") return throwInvariant(invariant("An enum member is not a structural property use."));
   if (selected.receiver.module !== lowering.raw.module || selected.receiver.node !== node.expression.id
-    || selected.access !== access || selected.optionalChain || selected.chainContinuation || selected.arms.length !== 1)
+    || selected.access !== access || selected.optionalChain !== node.flags.includes("OptionalChain")
+    || node.questionDotToken !== null && !selected.optionalChain || selected.arms.length !== 1)
     throw new TypeError("front: a member use requires its actual receiver, access and selected arm");
+  if (node.kind === "ElementAccessExpression") {
+    const paid = admitTypePublicationStep(lowering.typeWork, 2);
+    if (paid !== null) return paid;
+    if (!sameSource(selected.key, { module: lowering.raw.module, node: node.argumentExpression.id }) || selected.nativeExtent !== null)
+      return throwInvariant(invariant("A named bracket access requires its actual executable key."));
+  } else if (selected.key !== null) return throwInvariant(invariant("A dot selection does not have an executable key."));
   const arm = selected.arms[0];
-  if (arm?.kind !== "member" || arm.receiver !== selected.receiverComponent)
+  if (arm === undefined || arm.kind === "index" || arm.receiver !== selected.receiverComponent)
     throw new TypeError("front: a property use requires its actual selected member arm");
-  const member = arm.member;
   const receiverRow = lowering.raw.types.types[selected.receiverType];
   if (receiverRow?.component !== arm.receiver)
     throw new TypeError("front: a selected member use must name its genuine receiver type");
@@ -954,14 +1278,55 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   if (component?.root.module !== selected.receiver.module || component.root.node !== selected.receiver.node || component.path !== null)
     throw new TypeError("front: a selected member must retain its actual receiver component");
   const primary = selected.selectedDeclaration;
-  if (primary === null || !member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node)
-    || selected.selectedDeclarations.length !== member.declarations.length || selected.selectedDeclarations.some((declaration, index) => {
-      const actual = member.declarations[index];
-      return actual?.module !== declaration.module || actual.node !== declaration.node;
-    }))
-    throw new TypeError("front: a selected member must retain its exact original declaration inventory");
-  const actualOrigins = (mode: "read" | "write", type: RawTypeId | null, declarations: readonly RawNodeRef[],
-    originals: readonly RawNodeRef[]): readonly MemberOrigin[] => {
+  let member: RawMemberHeader;
+  let mappedHeader: MemberInventoryEntry | null = null;
+  if (arm.kind === "mapped") {
+    const admitted = admitTypePublicationStep(lowering.typeWork, 4);
+    if (admitted !== null) return admitted;
+    const form = receiverRow.form;
+    const table = form.kind === "available" && form.value.kind === "structure" ? lowering.raw.types.members[form.value.inventory] : undefined;
+    if (table?.component !== arm.receiver || primary !== null || selected.selectedDeclarations.length !== 0
+      || selected.readDeclarations.length !== 0 || selected.writeDeclarations.length !== 0
+      || selected.nativeExtent !== null || selected.staticFamilyQualifier !== null)
+      throw new TypeError("front: a mapped member requires its actual structural receiver inventory");
+    const ordinal = arm.member;
+    const mapped = Number.isSafeInteger(ordinal) && ordinal >= 0 ? table.members[ordinal] : undefined;
+    if (mapped?.readKind !== "mapped") throw new TypeError("front: a mapped member must select a mapped receiver slot");
+    const spelling = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.text : null;
+    const selectedName = arm.name;
+    const slotName = mapped.name;
+    const names = admitTypePublicationStep(lowering.typeWork, 1 + selectedName.length + slotName.length + (spelling?.length ?? 0));
+    if (names !== null) return names;
+    if (selectedName !== slotName || spelling !== null && spelling !== slotName)
+      throw new TypeError("front: a mapped member ordinal must name the selected key");
+    member = mapped;
+    const header = lowerMemberHeader(lowering, member, arm.receiver, lowering.typeWork);
+    if (!("key" in header)) return header;
+    mappedHeader = header;
+  } else {
+    member = arm.member;
+    if (primary === null) {
+      const spelling = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.text : null;
+      const names = admitTypePublicationStep(lowering.typeWork, 2 + member.name.length + (spelling?.length ?? 0));
+      if (names !== null) return names;
+      if (member.key.kind !== "text" || member.name !== member.key.value || spelling !== null && member.name !== spelling)
+        return throwInvariant(invariant("A shared property must retain its actual selected name."));
+    }
+    const hasSource = primary === null
+      ? receiverRow.form.kind === "available" && receiverRow.form.value.kind === "union" && access === "read"
+        && member.declarations.length > 1 && selected.readDeclarations.length === member.declarations.length
+        && member.readKind === "property" && selected.nativeExtent === null && selected.staticFamilyQualifier === null
+      : member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node);
+    if (!hasSource
+      || selected.selectedDeclarations.length !== member.declarations.length || selected.selectedDeclarations.some((declaration, index) => {
+        const actual = member.declarations[index];
+        return actual?.module !== declaration.module || actual.node !== declaration.node
+          || primary === null && !sameSource(selected.readDeclarations[index], declaration);
+      }))
+      throw new TypeError("front: a selected member must retain its exact original declaration inventory");
+  }
+  const actualOrigins = (mode: "read" | "write", type: RawTypeId | null, declarations: readonly RawNodeRef[]): readonly MemberOrigin[] => {
+    const originals = arm.kind === "member" ? mode === "read" ? arm.readDeclarations : arm.writeDeclarations : declarations;
     if (access !== mode && access !== "read-write") {
       if (type !== null || declarations.length !== 0 || originals.length !== 0)
         throw new TypeError("front: a member use cannot include an unselected access arm");
@@ -970,37 +1335,48 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
     const row = type === null ? undefined : lowering.raw.types.types[type];
     const found = row?.component === null || row?.component === undefined ? undefined : lowering.raw.types.components[row.component];
     if (found?.root.module !== selected.occurrence.module || found.root.node !== selected.occurrence.node || found.path !== null
-      || declarations.length === 0 || declarations.length !== originals.length)
+      || arm.kind === "member" && (declarations.length === 0 || declarations.length !== originals.length))
       throw new TypeError("front: a selected member arm requires its actual type component and declarations");
+    if (mappedHeader !== null) {
+      const origins = mode === "read" ? mappedHeader.readOrigins : mappedHeader.writeOrigins;
+      if (origins.length === 0) throw new TypeError("front: a mapped member requires the selected access origin");
+      return origins;
+    }
     return declarations.map((declaration, index): MemberOrigin => {
       const original = originals[index];
       const captured = member.origins.find(origin => {
         if (origin.kind !== "declaration" && origin.kind !== "source-member") return false;
         const reference = origin.kind === "declaration" ? origin.declaration : origin.occurrence;
-        return origin.access === mode && reference.module === declaration.module && reference.node === declaration.node;
+        const selectedReadonlyWrite = mode === "write" && member.readonly && member.readKind === "property"
+          && origin.kind === "declaration" && sameSource(primary, declaration);
+        return (origin.access === mode || selectedReadonlyWrite)
+          && reference.module === declaration.module && reference.node === declaration.node;
       });
       if (original?.module !== declaration.module || original.node !== declaration.node || captured === undefined)
         throw new TypeError("front: member origins must retain the exact selected receiver declarations");
       return lowerMemberOrigin(lowering.deps, captured);
     });
   };
-  const readOrigins = actualOrigins("read", selected.read, selected.readDeclarations, arm.readDeclarations);
-  const writeOrigins = actualOrigins("write", selected.write, selected.writeDeclarations, arm.writeDeclarations);
-  const key = lowerMemberKey(lowering, member.key);
+  const readOrigins = actualOrigins("read", selected.read, selected.readDeclarations);
+  const writeOrigins = actualOrigins("write", selected.write, selected.writeDeclarations);
+  const key: ConversionResult<MemberKey> = mappedHeader === null ? lowerMemberKey(lowering, member.key)
+    : { kind: "complete", value: mappedHeader.key };
   if (key.kind !== "complete") return key;
-  let extent: ItemNodeRef | null = null;
+  let extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null = null;
   if (selected.nativeExtent !== null) {
-    const source = selected.nativeExtent;
-    if (access !== "read" || selected.callCallee || readFact.kind !== "available"
-      || key.value.kind !== "text" || key.value.value !== "length"
-      || !sameSource(source, primary) || selected.readDeclarations.length !== 1
-      || !sameSource(selected.readDeclarations[0], source))
-      return throwInvariant(invariant("An array extent retains its actual selected native read declaration."));
-    const representation = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
-    if (representation.kind !== "complete") return representation;
-    if (representation.value.kind !== "available" || readType(lowering.deps.types, representation.value.value).kind !== "array")
-      return throwInvariant(invariant("A native extent read retains its actual array receiver."));
-    extent = { owner: lowering.deps.definitionOf(source), node: source.node };
+    if (access !== "read" || selected.callCallee
+      || readFact.kind !== "available" && (readFact.reason !== "checker-error" || readFact.causes.length === 0)
+      || key.value.kind !== "text"
+      || primary === null || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
+      return throwInvariant(invariant("A native extent retains its actual selected read declaration."));
+    if (selected.nativeExtent === "array-extent") {
+      const representation = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
+      if (representation.kind !== "complete") return representation;
+      if (representation.value.kind !== "available" || readType(lowering.deps.types, representation.value.value).kind !== "array")
+        return throwInvariant(invariant("A native extent read retains its actual array receiver."));
+    }
+    extent = { core: coreOf(lowering, node.id), role: selected.nativeExtent, value,
+      selectedMember: { owner: lowering.deps.definitionOf(primary), node: primary.node } };
   }
   let place: Hir.CapturedFact<Hir.HirStoragePlace> = missing;
   if (access !== "read") {
@@ -1012,15 +1388,45 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
       ? { kind: "complete", value: { kind: "unavailable", reason: "not-provided", causes: [] } }
       : typeFactOf(lowering, { kind: "available", value: selected.read });
     if (read.kind !== "complete") return read;
+    const initialization = member.readonly && member.readKind === "property";
+    if (initialization) {
+      const paid = admitTypePublicationStep(lowering.typeWork);
+      if (paid !== null) return paid;
+    }
     place = { kind: "available", value: { base: { kind: "receiver", node: node.expression.id },
-      step: { kind: "member", key: key.value, origins: writeOrigins }, read: read.value, write: written.value } };
+      step: { kind: "member", key: key.value, origins: writeOrigins, ...(initialization ? { initialization: true } : null) },
+      read: read.value, write: written.value } };
   }
   lowering.memberUses.delete(node.id);
   const accessor = readOrigins.length !== 0 && member.readKind === "accessor"
     || selected.writeDeclarations.some(declaration => member.setters.some(setter => setter.module === declaration.module && setter.node === declaration.node));
-  const actual = checkedProperty(lowering, node, value, access, { key: { kind: "available", value: key.value },
-    origins: { kind: "available", value: access === "write" ? writeOrigins : readOrigins }, accessor: accessor
-      ? { kind: "unavailable", reason: "incomplete-association", causes: [] } : { kind: "available", value: null }, place, extent });
+  const origins = { kind: "available", value: access === "write" ? writeOrigins : readOrigins } satisfies Hir.CapturedFact<readonly MemberOrigin[]>;
+  const application: Hir.CapturedFact<Hir.HirApplication | null> = accessor
+    ? { kind: "unavailable", reason: "incomplete-association", causes: [] } : { kind: "available", value: null };
+  let staticFamilyQualifier: Hir.CheckedStaticFamilyQualifier | null = null;
+  const family = selected.staticFamilyQualifier;
+  if (family !== null) {
+    const paid = admitTypePublicationStep(lowering.typeWork, 5, 1);
+    if (paid !== null) return paid;
+    const terminal = family.terminal;
+    const captured = lowering.expressions.get(terminal.node);
+    if (terminal.module !== lowering.raw.module || captured?.kind !== "Identifier" || captured.tsonic.role !== "value"
+      || receiverRow.form.kind !== "available" || receiverRow.form.value.kind !== "intersection" || extent !== null)
+      return throwInvariant(invariant("A static family qualifier must retain its actual checked name and original receiver type."));
+    staticFamilyQualifier = { terminal: terminal.node, valueDeclaration: lowering.deps.definitionOf(family.valueDeclaration),
+      variant: lowering.deps.definitionOf(family.variant), typeArgumentCount: family.typeArgumentCount };
+  }
+  let actual: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>;
+  if (node.kind === "PropertyAccessExpression") actual = checkedProperty(lowering, node, value, access,
+    { key: { kind: "available", value: key.value }, origins, accessor: application, place, extent, staticFamilyQualifier });
+  else {
+    const core = coreOf(lowering, node.id);
+    const common = { core, key: key.value, origins, accessor: application, staticFamilyQualifier };
+    const tsonic: Hir.CheckedElement = access === "read" ? { ...common, role: "value", value }
+      : { ...common, role: "assignment-target", views: value.views, access, place };
+    actual = { ...headerOf(node), kind: node.kind, questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken), expression: expression(lowering, node.expression),
+      argumentExpression: expression(lowering, node.argumentExpression), tsonic };
+  }
   const captured = receiverRow.form;
   const retained = retainArrayMember(lowering, actual, selected,
     captured.kind === "available" ? captured.value : null, readOrigins, writeOrigins);
@@ -1028,7 +1434,7 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
 }
 
 function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax>, value: Hir.CheckedValue):
-  ConversionResult<Hir.CheckedMember> {
+  ConversionResult<Hir.CheckedElement> {
   const access = lowering.assignmentTargets.get(node.id) ?? "read";
   const selected = lowering.memberUses.get(node.id);
   const missing: Hir.CapturedFact<never> = value.views.read.kind === "unavailable" && value.views.read.reason === "checker-error"
@@ -1040,7 +1446,7 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
     const expected = (node: NodeId): RawNodeRef => ({ module: lowering.raw.module, node });
     const components = lowering.raw.types.components;
     const types = lowering.raw.types.types;
-    if (selected.kind !== "property" || selected.nativeExtent !== null || selected.access !== access || selected.optionalChain || selected.chainContinuation
+    if (selected.kind !== "property" || selected.nativeExtent !== null || selected.access !== access || selected.optionalChain
       || !sameSource(selected.occurrence, expected(node.id)) || !sameSource(selected.receiver, expected(node.expression.id))
       || !sameSource(selected.key, expected(node.argumentExpression.id)) || selected.arms.length !== 1)
       return throwInvariant(invariant("An indexed access requires its actual checked role and operand occurrences."));
@@ -1049,13 +1455,33 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
       || types[selected.receiverType]?.component !== arm.receiver || !sameSource(components[arm.receiver]?.root, selected.receiver)
       || !sameSource(components[arm.key]?.root, expected(node.argumentExpression.id))
       || (selected.read === null ? arm.read !== null : types[selected.read]?.component !== arm.read)
-      || (selected.write === null ? arm.write !== null : types[selected.write]?.component !== arm.write)
-      || (arm.selection.kind !== "index-signature" && arm.selection.kind !== "array-element") || arm.selection.declarations.length !== 1
-      || selected.selectedDeclaration === null || !sameSource(arm.selection.declarations[0], selected.selectedDeclaration))
+      || (selected.write === null ? arm.write !== null : types[selected.write]?.component !== arm.write))
       return throwInvariant(invariant("An indexed access requires its actual selected index declaration and components."));
-    const declaration = arm.selection.declarations[0];
-    if (declaration === undefined) return throwInvariant(invariant("An indexed access requires its actual selected declaration."));
-    origins = { kind: "available", value: [{ kind: "declared", declaration: lowering.deps.definitionOf(declaration) }] };
+    let tupleStorage: Hir.CapturedFact<TyId> | null = null;
+    if (arm.selection.kind === "tuple-element") {
+      if (arm.selection.declarations.length !== 0 || selected.selectedDeclaration !== null)
+        return throwInvariant(invariant("A positional tuple selection is not an index-signature declaration."));
+      const receiver = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
+      if (receiver.kind !== "complete") return receiver;
+      if (receiver.value.kind === "available") {
+        const paid = admitTypePublicationStep(lowering.typeWork, 2);
+        if (paid !== null) return paid;
+        const product = readType(lowering.deps.types, receiver.value.value);
+        const slot = product.kind === "tuple" ? product.elements[arm.selection.index] : undefined;
+        if (slot === undefined) return throwInvariant(invariant("A checked tuple index requires its actual receiver slot."));
+        tupleStorage = { kind: "available", value: slot.type };
+        origins = { kind: "available", value: [] };
+      } else {
+        tupleStorage = receiver.value;
+        origins = receiver.value;
+      }
+    } else {
+      const selection = arm.selection;
+      if ((selection.kind !== "index-signature" && selection.kind !== "array-element") || selection.declarations.length !== 1
+        || selected.selectedDeclaration === null || !sameSource(selection.declarations[0], selected.selectedDeclaration))
+        return throwInvariant(invariant("An indexed access requires its actual selected declaration."));
+      origins = { kind: "available", value: [{ kind: "declared", declaration: lowering.deps.definitionOf(selected.selectedDeclaration) }] };
+    }
     accessor = { kind: "available", value: null };
     if (access !== "read") {
       if (selected.write === null)
@@ -1063,6 +1489,7 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
       const written = typeFactOf(lowering, { kind: "available", value: selected.write });
       if (written.kind !== "complete") return written;
       if (written.value.kind === "unavailable" && written.value.reason === "checker-error") place = written.value;
+      else if (tupleStorage?.kind === "unavailable") place = tupleStorage;
       else {
         if (arm.readonly) return throwInvariant(invariant("A selected indexed write needs its actual writable domain."));
         const read: ConversionResult<Hir.CapturedFact<TyId>> = selected.read === null
@@ -1070,14 +1497,16 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
           : typeFactOf(lowering, { kind: "available", value: selected.read });
         if (read.kind !== "complete") return read;
         place = { kind: "available", value: { base: { kind: "receiver", node: node.expression.id },
-          step: { kind: "index", expression: node.argumentExpression.id }, read: read.value, write: written.value } };
+          step: { kind: "index", expression: node.argumentExpression.id },
+          read: tupleStorage !== null && read.value.kind === "available" ? tupleStorage : read.value,
+          write: tupleStorage !== null && written.value.kind === "available" ? tupleStorage : written.value } };
       }
     }
     lowering.memberUses.delete(node.id);
   }
   const core = coreOf(lowering, node.id);
-  return { kind: "complete", value: access === "read" ? { core, origins, accessor, role: "value", value }
-    : { core, origins, accessor, role: "assignment-target", views: value.views, access, place } };
+  return { kind: "complete", value: access === "read" ? { core, origins, accessor, staticFamilyQualifier: null, role: "value", value }
+    : { core, origins, accessor, staticFamilyQualifier: null, role: "assignment-target", views: value.views, access, place } };
 }
 
 type FieldSelectorContext = {
@@ -1193,6 +1622,8 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
   const value = valueOf(lowering, node.id);
   if (value.kind !== "complete") return value;
   switch (node.kind) {
+    case "ArrowFunction": case "FunctionExpression":
+      return buildClosure(lowering, node, value.value);
     case "TrueKeyword": case "FalseKeyword": case "NullKeyword": case "ThisKeyword": case "SuperKeyword":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind,
         tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value } } };
@@ -1221,9 +1652,58 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value,
           literal: { ...type.value, token: authored.token } } } };
     }
+    case "TypeOfExpression": {
+      const subject = expression(lowering, node.expression);
+      const numeric = numericBasesOf(lowering, subject.id);
+      if (numeric.kind !== "complete") return numeric;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: subject,
+        tsonic: { core: coreOf(lowering, node.id), ...value.value, numericBases: numeric.value } } };
+    }
     case "ParenthesizedExpression": case "NonNullExpression": case "VoidExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
         tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
+    case "YieldExpression": {
+      const subject = node.expression;
+      const protocol = lowerDirectYield(lowering, owner, node.id, subject?.id ?? null);
+      if (protocol.kind !== "complete") return protocol;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, asteriskToken: null,
+        expression: subject === null ? null : expression(lowering, subject), tsonic: { ...value.value, core: coreOf(lowering, node.id), protocol: protocol.value } } };
+    }
+    case "AwaitExpression": {
+      const reached = admitTypePublicationStep(lowering.typeWork, 2);
+      if (reached !== null) return reached;
+      const fact = lowering.protocols?.get(node.id)?.fact;
+      const subject = node.expression;
+      let protocol: Hir.CheckedProtocol["protocol"];
+      if (fact?.kind === "unavailable") protocol = fact;
+      else if (fact?.value?.kind === "await") {
+        const identity = admitTypePublicationStep(lowering.typeWork, 4);
+        if (identity !== null) return identity;
+        const { occurrence, operand } = fact.value;
+        if (occurrence.module !== lowering.raw.module || occurrence.node !== node.id || operand.module !== occurrence.module || operand.node !== subject.id)
+          return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
+        const selected = fact.value.completion;
+        if (selected.kind === "unavailable") protocol = selected;
+        else {
+          const retained = admitTypePublicationStep(lowering.typeWork, 1, 2);
+          if (retained !== null) return retained;
+          const read = lowering.views.get(node.id)?.read;
+          if (read?.kind !== "available" || selected.value !== read.value)
+            return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
+          const result = value.value.views.read;
+          if (result.kind === "unavailable") protocol = result;
+          else {
+            const route = lowerAwaitRoute(lowering, fact.value, () => lowering.views.get(subject.id)?.read);
+            if (route.kind === "unavailable") protocol = route;
+            else if (route.kind !== "complete") return route;
+            else protocol = { kind: "available", value: { kind: "await", subject: subject.id, completion: result.value, route: route.value } };
+          }
+        }
+      } else
+        return throwInvariant(invariant("An await must retain the completion of its actual checked occurrence."));
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, subject),
+        tsonic: { ...value.value, core: coreOf(lowering, node.id), protocol } } };
+    }
     case "SpreadElement":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
         tsonic: { core: coreOf(lowering, node.id), ...value.value, protocol: { kind: "unavailable", reason: "not-provided", causes: [] } } } };
@@ -1239,7 +1719,9 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const core = coreOf(lowering, node.id);
       const update = operator === "++" || operator === "--";
       const leaf = update ? unparenthesizedExpression<Checked>(operand) : null;
-      const target = (leaf?.kind === "Identifier" || leaf?.kind === "PropertyAccessExpression") && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write"
+      const target = (leaf?.kind === "Identifier" || leaf?.kind === "PropertyAccessExpression"
+        || leaf?.kind === "ElementAccessExpression" && "key" in leaf.tsonic)
+        && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write"
         ? leaf.tsonic.place : null;
       const checked = { core, value: value.value };
       const tsonic: Hir.CheckedUnary = !update ? { ...checked, role: "value" } : {
@@ -1267,14 +1749,29 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text,
           tsonic: { core: coreOf(lowering, node.id), role: "assignment-target", resolution, views: value.value.views, place: target, access } } };
       }
-      return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value, resolution } } };
+      const guards = resolution.kind === "local" ? lowering.views.get(node.id)?.guards : undefined;
+      return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id),
+        role: "value", value: value.value, resolution, ...(guards === undefined ? {} : { guards }) } } };
     }
+    case "TemplateExpression":
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, head: { ...node.head, tsonic: null },
+        templateSpans: { loc: node.templateSpans.loc, nodes: node.templateSpans.nodes.map(span => ({
+          ...headerOf(span), kind: span.kind, expression: expression(lowering, span.expression), literal: { ...span.literal, tsonic: null }, tsonic: null })) },
+        tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
     case "ConditionalExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: "ConditionalExpression",
         condition: expression(lowering, node.condition), questionToken: token(node.questionToken),
         whenTrue: expression(lowering, node.whenTrue), colonToken: token(node.colonToken),
         whenFalse: expression(lowering, node.whenFalse), tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
     case "BinaryExpression": {
+      const rejected = lowering.operatorDiagnostics?.get(node.id);
+      if (rejected !== undefined) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 3, 1);
+        if (paid !== null) return paid;
+        if (rejected.left !== node.left.id || rejected.right !== node.right.id)
+          return throwInvariant(invariant("A rejected operator requires its actual ordered operands."));
+      }
+      const diagnostics = rejected === undefined ? undefined : { operatorDiagnostics: rejected.roots };
       if (node.operatorToken.kind === "EqualsToken" || writtenCompoundAssignmentKinds.includes(node.operatorToken.kind)) {
         const left = expression(lowering, node.left);
         const leaf = unparenthesizedExpression<Checked>(left);
@@ -1283,7 +1780,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           throw new TypeError("front: an assignment requires its actual selected storage target");
         return { kind: "complete", value: { ...headerOf(node), kind: "BinaryExpression", modifiers: null, left, type: null,
           operatorToken: token(node.operatorToken), right: expression(lowering, node.right),
-          tsonic: { core: coreOf(lowering, node.id), role: "assignment", value: value.value, target: leaf.tsonic.place } } };
+          tsonic: { core: coreOf(lowering, node.id), role: "assignment", value: value.value, target: leaf.tsonic.place, ...diagnostics } } };
       }
       const operator = binaryOperatorOf(node.operatorToken.kind);
       const logical = shortCircuitOperatorOf(node.operatorToken.kind, "short-circuit");
@@ -1291,21 +1788,27 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const arithmetic = operator === "+" || operator === "-" || operator === "*" || operator === "/" || operator === "%"
         || operator === "&" || operator === "|" || operator === "^" || operator === "<<" || operator === ">>" || operator === ">>>";
       if (!sequence && logical === null && !arithmetic && operator !== "==" && operator !== "===" && operator !== "!=" && operator !== "!=="
-        && operator !== "<" && operator !== "<=" && operator !== ">" && operator !== ">=")
+        && operator !== "<" && operator !== "<=" && operator !== ">" && operator !== ">=" && operator !== "instanceof")
         return throwInvariant(invariant("A binary operator of an unwritten kind passed the written-kinds check."));
       return { kind: "complete", value: { ...headerOf(node), kind: "BinaryExpression", modifiers: null, left: expression(lowering, node.left), type: null,
         operatorToken: token(node.operatorToken), right: expression(lowering, node.right),
-        tsonic: { core: coreOf(lowering, node.id), role: sequence ? "sequence" : logical !== null ? "short-circuit" : arithmetic ? "arithmetic" : "comparison", value: value.value } } };
+        tsonic: { core: coreOf(lowering, node.id), role: sequence ? "sequence" : logical !== null ? "short-circuit" : arithmetic ? "arithmetic" : "comparison",
+          value: value.value, ...diagnostics } } };
     }
     case "CallExpression": case "NewExpression": {
       let application: Hir.HirApplication | null = null;
       let selectedDeclaration: RawNodeRef | null = null;
       const callee = expression(lowering, node.expression);
       const read = value.value.views.read;
+      const passing = node.kind === "CallExpression" ? lowering.core.get(node.id)?.argumentPassing : undefined;
+      const placement = passing?.kind === "available" && passing.value?.role === "argument" ? passing.value : null;
+      if (placement !== null && (node.kind !== "CallExpression" || node.arguments.nodes.length !== 1
+        || node.arguments.nodes[0]?.id !== placement.storageExpression.node || lowering.calls.has(node.id)))
+        return throwInvariant(invariant("An argument placement must retain its actual operand and no runtime call."));
       const failure = context === "execution" && read.kind === "unavailable" && read.reason === "checker-error"
         && read.causes.length !== 0 && !lowering.calls.has(node.id) ? read : null;
       if (context === "execution") {
-        if (failure === null) {
+        if (failure === null && placement === null) {
           const selected = applicationOf(lowering, node, callee, value.value.views.contextual, read);
           if (selected.kind !== "complete") return selected;
           application = selected.value;
@@ -1352,21 +1855,64 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         const contextual = value.value.views.contextual;
         if (aggregate.role !== "layout-quote") {
           const source = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
+          const destination = source?.kind === "array" && contextual.kind === "available" && contextual.value !== null
+            ? readType(lowering.deps.types, contextual.value) : null;
           if (contextual.kind !== "available" || (source?.kind !== "array" && source?.kind !== "tuple")
-            || source.kind === "array" && contextual.value !== null && readType(lowering.deps.types, contextual.value).kind !== "array")
+            || source.kind === "array" && destination !== null && destination.kind !== "array" && destination.kind !== "union"
+              && !(destination.kind === "optional" && readType(lowering.deps.types, destination.value).kind === "union"))
             throw new TypeError("front: a runtime array expression requires its own checked construction source and destination.");
         }
         return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine,
           elements: { loc: node.elements.loc, nodes: node.elements.nodes.map(operand => expression(lowering, operand)) }, tsonic: aggregate } };
       }
       const shape = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
-      if (body === undefined || shape?.kind !== "shape")
+      const inventory = shape?.kind === "shape" ? shape.members
+        : own.kind === "unavailable" && own.reason === "checker-error" ? own : null;
+      if (body === undefined || inventory === null)
         throw new TypeError("front: an object literal requires its actual checked member shape and source body");
-      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine,
-        properties: lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property), child => expression(lowering, child)),
-        tsonic: aggregate } };
+      const slots = lowering.views.get(node.id)?.objectMembers ?? null;
+      if (quote === undefined && value.value.views.contextual.kind === "available" && value.value.views.contextual.value !== null && slots === null)
+        return throwInvariant(invariant("A contextual object literal requires its actual member associations."));
+      if (slots !== null && (quote !== undefined || slots.length !== node.properties.nodes.length))
+        return throwInvariant(invariant("A contextual object literal must retain the slots of its actual runtime elements."));
+      const properties = lowerObjectProperties(node, body, inventory, property => coreOf(lowering, property),
+        child => expression(lowering, child), id => spreadPropertyKeys(lowering.raw.types, lowering.views.get(id)?.read, lowering.typeWork),
+        lowering.typeWork, (index, element) => {
+          if (slots === null) return null;
+          const admitted = admitTypePublicationStep(lowering.typeWork, 3);
+          if (admitted !== null) return admitted;
+          const slot = slots[index];
+          if (slot?.element !== element) return throwInvariant(invariant("A contextual object slot must belong to its actual element."));
+          const declarations = slot.declarations;
+          if (declarations.kind === "unavailable") return declarations;
+          const retained = admitTypePublicationStep(lowering.typeWork, 1, 2);
+          if (retained !== null) return retained;
+          const origins: MemberOrigin[] = [];
+          for (let position = 0; position < declarations.value.length; ++position) {
+            const reached = admitTypePublicationStep(lowering.typeWork, 1, 2);
+            if (reached !== null) return reached;
+            const origin = declarations.value[position];
+            if (origin === undefined) return throwInvariant(invariant("A selected object member declaration cannot be absent."));
+            origins.push(lowerMemberOrigin(lowering.deps, origin));
+          }
+          return { kind: "available", value: origins };
+        }, id => definitionOf(lowering, id), (method, identity, contract) => {
+          const parent = nestedCallableParent(lowering, identity);
+          if (typeof parent !== "string") return parent;
+          const prepared = namedCallableFields(lowering, declarationLowering(lowering), method, identity, parent);
+          if (prepared.kind !== "complete") return prepared;
+          const field = admitTypePublicationStep(lowering.typeWork, 2, contract === null ? 3 : 1);
+          if (field !== null) return field;
+          return { ...headerOf(method), kind: method.kind, ...prepared.value,
+            tsonic: { ...prepared.value.tsonic, objectMember: contract ?? { kind: "available", value: [] } } };
+        });
+      if ("kind" in properties) return properties;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine, properties, tsonic: aggregate } };
     }
     case "ElementAccessExpression": {
+      const use = lowering.memberUses.get(node.id);
+      if (use?.kind === "property" && (use.arms[0]?.kind === "member" || use.arms[0]?.kind === "mapped"))
+        return memberUse(lowering, node, value.value, lowering.assignmentTargets.get(node.id) ?? "read");
       const selected = indexedUse(lowering, node, value.value);
       if (selected.kind !== "complete") return selected;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
@@ -1374,28 +1920,32 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         argumentExpression: expression(lowering, node.argumentExpression), tsonic: selected.value } };
     }
     case "PropertyAccessExpression": {
-      if (node.name.kind !== "Identifier" || context === "execution" && node.questionDotToken !== null)
-        throw new TypeError("front: checked optional or private property access is not implemented");
       if (context === "declaration-name" && lowering.memberUses.has(node.id))
         return throwInvariant(invariant("A nonexecuting declaration name cannot retain a captured runtime member use."));
       const access = lowering.assignmentTargets.get(node.id) ?? "read";
-      const enumUse = lowering.memberUses.get(node.id);
-      if (enumUse?.kind === "enum") {
+      const use = lowering.memberUses.get(node.id);
+      if (use?.kind === "enum" || use?.kind === "number-constant") {
         const receiver = expression(lowering, node.expression);
         const captured = value.value.views.read;
         const type = captured.kind === "available" ? readType(lowering.deps.types, captured.value) : null;
-        if (access !== "read" || node.questionDotToken !== null || receiver.kind !== "Identifier"
-          || enumUse.receiver.module !== lowering.raw.module || enumUse.receiver.node !== receiver.id
-          || receiver.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== receiver.tsonic.nominal)
-          return throwInvariant(invariant("An enum read must retain its actual checked qualifier and native owner."));
-        const declaration = lowering.deps.definitionOf(enumUse.member);
+        if (access !== "read" || node.name.kind !== "Identifier" || node.questionDotToken !== null || receiver.kind !== "Identifier"
+          || use.receiver.module !== lowering.raw.module || use.receiver.node !== receiver.id)
+          return throwInvariant(invariant("A qualified constant must retain its actual direct receiver and selector."));
+        if (use.kind === "enum") {
+          if (receiver.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== receiver.tsonic.nominal)
+            return throwInvariant(invariant("An enum read must retain its actual checked qualifier and native owner."));
+        } else if (node.name.text !== use.constant || type?.kind !== "primitive" || type.primitive !== "float64")
+          return throwInvariant(invariant("A standard numeric read requires its checked binary64 member."));
+        const declaration = lowering.deps.definitionOf(use.member);
+        const selectedMember = { owner: declaration, node: use.member.node };
+        const core = coreOf(lowering, node.id);
         lowering.memberUses.delete(node.id);
         return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: receiver, questionDotToken: null,
           name: { ...headerOf(node.name), kind: node.name.kind, text: node.name.text,
             tsonic: { core: coreOf(lowering, node.name.id), role: "property-name", key: { kind: "available", value: { kind: "text", value: node.name.text } },
               origins: { kind: "available", value: [{ kind: "declared", declaration }] } } },
-          tsonic: { core: coreOf(lowering, node.id), role: "enum-member", value: value.value,
-            selectedMember: { owner: declaration, node: enumUse.member.node } } } };
+          tsonic: use.kind === "enum" ? { core, role: "enum-member", value: value.value, selectedMember }
+            : { core, role: "number-constant", constant: use.constant, value: value.value, selectedMember } } };
       }
       return memberUse(lowering, node, value.value, access);
     }
@@ -1429,12 +1979,14 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let candidates: readonly Hir.HirCandidate[];
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
-  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null }
+  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null; readonly valueOperand: NodeId | null;
+      readonly stringSearch: ItemNodeRef | null }
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
-  const checkedSource = { callee, readReceiver: (receiver: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
-    const views = checkerViewsOf(lowering, receiver);
+  const checkedSource = { callee, bindingOf: lowering.checkedBindings.bindingOf, scopeOf: (node: NodeId) => lowering.lexicalScopes?.get(node) ?? null,
+    localOf: (node: NodeId) => lowering.locals.get(node) ?? null, readOperand: (operand: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
+    const views = checkerViewsOf(lowering, operand);
     return views.kind === "complete" ? { kind: "complete", value: views.value.read } : views;
   } };
   if (call.kind === "applicable") {
@@ -1445,8 +1997,56 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
     receiver = selected.value.receiver;
-    application = selected.value.kind === "call" ? { kind: "call", authoredOffers: selected.value.authoredOffers }
-      : { kind: selected.value.kind, selection: selected.value.selection };
+    if (selected.value.kind === "call") {
+      let stopped: TypePublicationStop | null = null;
+      const storedName = (reference: Hir.HirResolution): boolean => {
+        if (reference.kind === "local") {
+          if (reference.local.body !== lowering.captureParent.get(body)) return true;
+          const captured = lowering.captures.get(body);
+          if (captured === undefined) return throwInvariant(invariant("A call through an enclosing local must capture it."));
+          stopped = admitTypePublicationStep(lowering.typeWork, 2, captured.invoked === undefined ? 2 : 1);
+          if (stopped !== null) return false;
+          (captured.invoked ??= new Set()).add(reference.local.local);
+          return true;
+        }
+        const declaration = call.moduleCallee;
+        if (declaration === null) return false;
+        stopped = admitTypePublicationStep(lowering.typeWork);
+        if (stopped !== null) return false;
+        const actual = sourceOccurrence(lowering.deps, declaration);
+        const binding = reference.kind === "binding" ? resolveAdmittedModuleBinding(lowering.checkedBindings,
+          reference.occurrence, "value", (work, records) => admitTypePublicationStep(lowering.typeWork, work, records)) : null;
+        if (binding?.kind === "resource-stop") {
+          stopped = binding.stop;
+          return false;
+        }
+        const target = binding === null ? reference : binding.value.target.kind === "available" ? binding.value.target.value : null;
+        const definition = target?.kind === "declarations" && target.definitions.length === 1 ? target.definitions[0] : undefined;
+        if (actual?.kind !== "VariableDeclaration" || definition === undefined)
+          return throwInvariant(invariant("A module callable must retain its actual checked storage declaration."));
+        const storage = lowering.deps.definitionOf(declaration);
+        stopped = admitTypePublicationStep(lowering.typeWork, definition.length + storage.length);
+        if (stopped !== null) return false;
+        if (storage !== definition)
+          return throwInvariant(invariant("A module callable must retain its own checked storage binding."));
+        return true;
+      };
+      const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
+        : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null, storedName);
+      if (stopped !== null) return stopped;
+      const search = call.stringSearch;
+      let stringSearch: ItemNodeRef | null = null;
+      if (search !== null) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 4, 1);
+        if (paid !== null) return paid;
+        const access = unparenthesizedExpression<Checked>(callee);
+        if (access.kind !== "PropertyAccessExpression" || access.questionDotToken !== null || access.expression.id !== receiver
+          || !sameSource(search, selected.value.declaration) || valueOperand !== null)
+          return throwInvariant(invariant("A selected string search must retain its own method and receiver."));
+        stringSearch = { owner: lowering.deps.definitionOf(search), node: search.node };
+      }
+      application = { kind: "call", authoredOffers: selected.value.authoredOffers, valueOperand, stringSearch };
+    } else application = { kind: selected.value.kind, selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
     const rejected = lowerRejectedCall(lowering, node, call, contextual, read, checkedSource);
@@ -1456,7 +2056,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     resolvedSignature = rejected.value.failure;
     receiver = rejected.value.receiver;
     const mode = constructionMode(node);
-    application = mode === "call" ? { kind: mode, authoredOffers: null } : { kind: mode, selection: null };
+    application = mode === "call" ? { kind: mode, authoredOffers: null, valueOperand: null, stringSearch: null } : { kind: mode, selection: null };
     declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];
@@ -1506,10 +2106,11 @@ function checkedLabel(lowering: Lowering, node: Hir.Identifier<Syntax>): Hir.Ide
     tsonic: { core: coreOf(lowering, node.id), role: "label", target: lowering.labelTargets.get(node.id) ?? null } };
 }
 
-function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Syntax>, owner: DefId): ConversionResult<Hir.VariableDeclarationList<Checked>> {
+function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Syntax>, owner: DefId,
+  source: "written" | "iteration"): ConversionResult<Hir.VariableDeclarationList<Checked>> {
   const declarations: Hir.VariableDeclaration<Checked>[] = [];
   for (const declaration of list.declarations.nodes) {
-    const converted = variableDeclaration(lowering, declaration, owner);
+    const converted = variableDeclaration(lowering, declaration, owner, source);
     if (converted.kind !== "complete") return converted;
     declarations.push(converted.value);
   }
@@ -1520,19 +2121,20 @@ function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Synt
 function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: DefId): ConversionResult<Hir.Statement<Checked>> {
   switch (node.kind) {
     case "VariableStatement": {
-      const list = variableList(lowering, node.declarationList, owner);
+      const list = variableList(lowering, node.declarationList, owner, "written");
       if (list.kind !== "complete") return list;
       return { kind: "complete", value: { ...headerOf(node), kind: "VariableStatement", modifiers: lowerCheckedModifiers(node.modifiers),
         declarationList: list.value, tsonic: null } };
     }
     case "ReturnStatement":
-      return { kind: "complete", value: { ...headerOf(node), kind: "ReturnStatement", expression: node.expression === null ? null : expression(lowering, node.expression), tsonic: null } };
+      return { kind: "complete", value: { ...headerOf(node), kind: "ReturnStatement", expression: node.expression === null ? null : expression(lowering, node.expression),
+        tsonic: lowering.writeDiagnostics?.get(node.id) ?? null } };
     case "ThrowStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ThrowStatement", expression: expression(lowering, node.expression), tsonic: null } };
     case "TryStatement": {
       const handler = node.catchClause;
       const variable = handler?.variableDeclaration ?? null;
-      const binding = variable === null ? null : variableDeclaration(lowering, variable, owner);
+      const binding = variable === null ? null : variableDeclaration(lowering, variable, owner, "written");
       if (binding !== null && binding.kind !== "complete") return binding;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, tryBlock: block(lowering, node.tryBlock),
         catchClause: handler === null ? null : { ...headerOf(handler), kind: handler.kind, variableDeclaration: binding?.value ?? null,
@@ -1569,7 +2171,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
       const authored = node.initializer;
       let initializer: Hir.ForInitializer<Checked> | null = null;
       if (authored?.kind === "VariableDeclarationList") {
-        const list = variableList(lowering, authored, owner);
+        const list = variableList(lowering, authored, owner, "written");
         if (list.kind !== "complete") return list;
         initializer = list.value;
       } else if (authored !== null) {
@@ -1581,6 +2183,26 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         condition: node.condition === null ? null : expression(lowering, node.condition),
         incrementor: node.incrementor === null ? null : expression(lowering, node.incrementor),
         statement: statement(lowering, node.statement), tsonic: null } };
+    }
+    case "ForInStatement": case "ForOfStatement": {
+      if (node.awaitModifier !== null) return throwInvariant(invariant("An unwritten for-await passed the written-forms check."));
+      const authored = node.initializer;
+      let initializer: Hir.ForInitializer<Checked>;
+      if (authored.kind === "VariableDeclarationList") {
+        const list = variableList(lowering, authored, owner, "iteration");
+        if (list.kind !== "complete") return list;
+        initializer = list.value;
+      } else if (isExpression(authored)) initializer = expression(lowering, authored);
+      else return throwInvariant(invariant("An unwritten for-of initializer passed the written-forms check."));
+      const kind = node.kind;
+      return lowerIteration<Hir.ForInOrOfStatement<Checked>>(lowering, lowering.protocols, node.id, node.expression.id, kind === "ForInStatement" ? "for-in" : "for-of",
+        () => lowering.views.get(node.expression.id)?.read, (iteration, original) => {
+          const fields = { ...headerOf(node), awaitModifier: null, initializer,
+            expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
+            tsonic: { core: coreOf(lowering, node.id), iteration } };
+          return kind === "ForInStatement" ? { kind: "complete", value: { ...fields, kind } }
+            : retainArrayIterator(lowering, { ...fields, kind }, original);
+        });
     }
     case "ExpressionStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ExpressionStatement", expression: expression(lowering, node.expression), tsonic: null } };
@@ -1688,7 +2310,7 @@ function checkedBinding(lowering: Lowering, pattern: Hir.BindingPattern<Syntax>)
       const body = lowering.bodyOf.get(initializer.id);
       if (body === undefined) return throwInvariant(invariant("A binding default retains its actual planned initializer body."));
       lowering.bodies.push({ body, owner, params: [], locals: [], root: initializer, captures: [], scopes: [],
-        asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+        reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     }
     nodes.push({ ...headerOf(element), kind: element.kind, dotDotDotToken: null, propertyName, name, initializer,
       tsonic: { core: coreOf(lowering, element.id), declaration, declaredType } });
@@ -1697,15 +2319,17 @@ function checkedBinding(lowering: Lowering, pattern: Hir.BindingPattern<Syntax>)
     tsonic: { core: coreOf(lowering, pattern.id), declaration: null, declaredType: { kind: "available", value: null } } } };
 }
 
-function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<Syntax>, owner: DefId): ConversionResult<Hir.VariableDeclaration<Checked>> {
+function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<Syntax>, owner: DefId,
+  source: "written" | "iteration"): ConversionResult<Hir.VariableDeclaration<Checked>> {
   if (node.name.kind !== "Identifier") {
-    if (node.initializer === null) return throwInvariant(invariant("A destructuring variable must have its actual source."));
+    if (node.initializer === null && (source !== "iteration" || node.name.kind !== "ArrayBindingPattern"))
+      return throwInvariant(invariant("A destructuring variable must have its actual source."));
     const declared = node.type === null ? null : typeNode(lowering, node.type, owner);
     if (declared !== null && declared.kind !== "complete") return declared;
     const name = checkedBinding(lowering, node.name);
     if (name.kind !== "complete") return name;
     return { kind: "complete", value: { ...headerOf(node), kind: node.kind, name: name.value, exclamationToken: null,
-      type: declared?.value.node ?? null, initializer: expression(lowering, node.initializer),
+      type: declared?.value.node ?? null, initializer: node.initializer === null ? null : expression(lowering, node.initializer),
       tsonic: { core: coreOf(lowering, node.id), parent: owner, declaredType: declared?.value.type ?? { kind: "available", value: null } } } };
   }
   const definition = definitionOf(lowering, node.id);
@@ -1718,17 +2342,17 @@ function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<S
     ?? { kind: "unavailable", reason: "missing-original-component", causes: [] });
   if (bound !== null && bound.kind !== "complete") return bound;
   const inferred = bound?.value ?? null;
-  const alias = checked?.inferredStorageAlias ?? null;
   let inferredTypeBound: Hir.CheckedVariable["inferredTypeBound"] = inferred;
-  if (lowering.inferredStorage.has(node.id) && declaration.kind === "local" && inferred?.kind === "available" &&
-    alias !== null && initializer !== null) {
-    const bound = { type: inferred.value, alias: lowering.deps.definitionOf(alias), sources: null };
+  const ownerSource = lowering.inferredStorage.get(node.id);
+  if (ownerSource !== undefined && "module" in ownerSource && inferred?.kind === "available"
+    && initializer !== null && declaration.kind === "local") {
+    const bound = { type: inferred.value, owner: lowering.deps.definitionOf(ownerSource), sources: null };
     lowering.inferredStorage.set(node.id, { candidate: { local: declaration.local, type: inferred.value, initializer }, bound });
     inferredTypeBound = { kind: "available", value: bound };
   }
   const body = initializer === null ? null : encodeBodyId({ owner: definition, role: "initializer", ordinal: 0 });
   if (body !== null && initializer !== null) lowering.bodies.push({ body, owner: definition, params: [], locals: [],
-    root: initializer, captures: [], scopes: [], asynchronous: false, generator: false,
+    root: initializer, captures: [], scopes: [], reachesEnd: null, suspension: null,
     candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
   return { kind: "complete", value: { ...headerOf(node), kind: "VariableDeclaration", name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
     tsonic: { core: coreOf(lowering, node.name.id), role: "declaration-name", declaration } }, exclamationToken: null,
@@ -1758,7 +2382,7 @@ function enumDeclaration(lowering: Lowering, node: Hir.EnumDeclaration<Syntax>, 
     const body = initializer === null ? null : encodeBodyId({ owner: identity, role: "enum-member-initializer", ordinal: 0 });
     if (body !== null) valueSource = { definition: identity, body };
     if (body !== null && initializer !== null) lowering.bodies.push({ body, owner: identity, params: [], locals: [], root: initializer,
-      captures: [], scopes: [], asynchronous: false, generator: false,
+      captures: [], scopes: [], reachesEnd: null, suspension: null,
       candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     members.push({ ...headerOf(member), kind: "EnumMember", modifiers: lowerCheckedModifiers(member.modifiers),
       name: name.value, postfixToken: member.postfixToken === null ? null : token(member.postfixToken), initializer,
@@ -1790,7 +2414,7 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
     const body = lowering.bodyOf.get(root.id);
     if (body === undefined) return throwInvariant(invariant("A class initializer requires its actual qualified source body."));
     lowering.bodies.push({ body, owner, root, params: [], locals: lowering.variableLocals.get(body) ?? [], captures: [], scopes: [],
-      asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     return body;
   };
   for (const member of node.members.nodes) {
@@ -1799,35 +2423,52 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       continue;
     }
     const identity = definitionOf(lowering, member.id);
-    const common = { ...headerOf(member), modifiers: lowerCheckedModifiers(member.modifiers) };
+    if (member.kind === "IndexSignature") {
+      const indexed = lowerCheckedIndexSignature(context, member, definition, identity, readType);
+      if (indexed.kind !== "complete") return indexed;
+      members.push(indexed.value);
+      identities.push(identity);
+      continue;
+    }
+    const common = headerOf(member);
     const facts = { core: coreOf(lowering, member.id), parent: definition, attributes: [], memory: memoryOf(lowering, member.id) };
     if (member.kind === "PropertyDeclaration") {
       const name = propertyName(context, member.name, identity);
       if (name.kind !== "complete") return name;
       const annotation = member.type === null ? null : typeNode(lowering, member.type, identity);
       if (annotation !== null && annotation.kind !== "complete") return annotation;
+      let storage: Hir.CapturedFact<TyId | null> = annotation?.value.type ?? { kind: "available", value: null };
+      if (annotation !== null && member.postfixToken?.kind === "QuestionToken") {
+        const rawType = optionalPropertySource(lowering, member);
+        if (typeof rawType !== "number") return rawType;
+        const selected = typeFactOf(lowering, { kind: "available", value: rawType });
+        if (selected.kind !== "complete") return selected;
+        storage = selected.value;
+      }
       const initializer = member.initializer === null ? null : expression(lowering, member.initializer);
+      const bound = annotation !== null || initializer === null ? null
+        : typeFactOf(lowering, lowering.views.get(member.id)?.read ?? { kind: "unavailable", reason: "missing-original-component", causes: [] });
+      if (bound !== null && bound.kind !== "complete") return bound;
       const body = initializer === null ? null : completeBody(identity, initializer);
-      members.push({ ...common, kind: member.kind, name: name.value,
+      members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), name: name.value,
         postfixToken: member.postfixToken === null ? null : token(member.postfixToken),
         type: annotation?.value.node ?? null, initializer,
         tsonic: { ...facts, declaration: { kind: "definition", definition: identity },
-          declaredType: annotation?.value.type ?? { kind: "available", value: null }, inferredTypeBound: null, initializer: body } });
+          declaredType: storage, inferredTypeBound: bound?.value ?? null, initializer: body } });
     } else if (member.kind === "ClassStaticBlockDeclaration") {
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);
-      members.push({ ...common, kind: member.kind, body: root, tsonic: { ...facts, definition: identity, body } });
-    } else if (isClassCallable(member)) {
-      const callable = callableBody(lowering, member, definition);
+      members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), body: root, tsonic: { ...facts, definition: identity, body } });
+    } else if (member.kind === "Constructor") {
+      const callable = member.body === null
+        ? classCallableHeader(context, member, definition, identity)
+        : declaredCallableBody(lowering, member, definition);
       if (callable.kind !== "complete") return callable;
-      const shape = { ...common, ...callable.value, fullSignature: null, asteriskToken: null };
-      if (member.kind === "Constructor") members.push({ ...shape, kind: member.kind });
-      else {
-        const name = propertyName(context, member.name, identity);
-        if (name.kind !== "complete") return name;
-        const postfixToken = member.postfixToken === null ? null : token(member.postfixToken);
-        members.push({ ...shape, kind: member.kind, name: name.value, postfixToken });
-      }
+      members.push({ ...common, ...callable.value, fullSignature: null, kind: member.kind });
+    } else if (isClassCallable(member)) {
+      const prepared = namedCallableFields(lowering, context, member, identity, definition);
+      if (prepared.kind !== "complete") return prepared;
+      members.push({ ...common, kind: member.kind, ...prepared.value });
     } else {
       return throwInvariant(invariant("A class member of an unwritten kind passed the written-kinds check."));
     }
@@ -1844,6 +2485,25 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
 type CheckedWork =
   | { readonly kind: "expression"; readonly node: Hir.Expression<Syntax>; readonly owner: DefId }
   | { readonly kind: "statement"; readonly node: Hir.Statement<Syntax>; readonly owner: DefId };
+
+function namedCallableFields(lowering: Lowering, context: DeclarationLowering, member: Exclude<WrittenClassCallable, Hir.ConstructorDeclaration<Syntax>>,
+  identity: DefId, parent: DefId): ConversionResult<Omit<Hir.MethodDeclaration<Checked>, keyof Hir.NodeHeader | "kind">> {
+  const callable = member.body === null && member.flags.includes("Ambient")
+    ? classCallableHeader(context, member, parent, identity)
+    : declaredCallableBody(lowering, member, parent);
+  if (callable.kind !== "complete") return callable;
+  const name = propertyName(context, member.name, identity);
+  if (name.kind !== "complete") return name;
+  return { kind: "complete", value: { ...callable.value, fullSignature: null, name: name.value,
+    postfixToken: member.postfixToken === null ? null : token(member.postfixToken) } };
+}
+
+function classCallableHeader(context: DeclarationLowering, node: WrittenClassCallable, owner: DefId, identity: DefId):
+  ConversionResult<Omit<Hir.ConstructorDeclaration<Checked>, keyof Hir.NodeHeader | "kind">> {
+  const header = bodylessCallableHeader(context, node, owner, identity, (type, typeOwner) => lowerCheckedType(context, type, typeOwner));
+  if (header.kind !== "complete") return header;
+  return { kind: "complete", value: { ...header.value, modifiers: lowerCheckedModifiers(node.modifiers), asteriskToken: null, body: null } };
+}
 
 function isExpression(node: Hir.SyntaxNode<Syntax>): node is Hir.Expression<Syntax> {
   return expressionKinds.includes(node.kind);
@@ -1872,8 +2532,8 @@ function* callableChildren(node: WrittenCallable, owner: DefId): Generator<Check
         if (item === child.initializer && child.initializer !== null)
           yield { kind: "expression", node: child.initializer, owner };
     } else if (child === node.body && node.body !== null) {
-      if (node.body.kind !== "Block") return throwInvariant(invariant("A callable of a written form has no block body."));
-      yield { kind: "statement", node: node.body, owner };
+      yield node.body.kind === "Block" ? { kind: "statement", node: node.body, owner }
+        : { kind: "expression", node: node.body, owner };
     }
   }
 }
@@ -1887,8 +2547,19 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
   let statementIndex = 0;
   for (const child of iterateChildrenOfSyntax(node)) {
     if (work.kind === "expression") {
-      if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
+      if (node.kind === "TemplateExpression" && child.kind === "TemplateSpan")
+        yield { kind: "expression", node: child.expression, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
         yield { kind: "expression", node: child.initializer, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "ShorthandPropertyAssignment" && child.name.kind === "Identifier")
+        yield { kind: "expression", node: child.name, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "SpreadAssignment")
+        yield { kind: "expression", node: child.expression, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "MethodDeclaration") {
+        const methodOwner = ownerOf(child.id);
+        if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
+        yield* callableChildren(child, methodOwner);
+      }
       else if (isExpression(child) && !(node.kind === "PropertyAccessExpression" && child === node.name))
         yield { kind: "expression", node: child, owner };
     } else if (node.kind === "Block" || node.kind === "ModuleBlock") {
@@ -1925,6 +2596,11 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
         yield* declarationInitializers(child, owner);
       }
       else if (isExpression(child)) yield { kind: "expression", node: child, owner };
+    } else if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
+      if (child === node.statement) yield { kind: "statement", node: node.statement, owner };
+      else if (child === node.expression) yield { kind: "expression", node: node.expression, owner };
+      else if (child === node.initializer && isExpression(node.initializer))
+        yield { kind: "expression", node: node.initializer, owner };
     } else if (node.kind === "VariableStatement" && child === node.declarationList) {
       yield* declarationInitializers(child, owner);
     } else if (node.kind === "EnumDeclaration" && child.kind === "EnumMember") {
@@ -1962,6 +2638,8 @@ function lowerStatements(lowering: Lowering, owner: DefId): ConversionResult<voi
       return { work, children: checkedChildren({ ...work, owner: definition }, ownerOf), context: "execution" };
     }
     const role = node.kind === "ArrowFunction" ? lowering.layoutSelectors?.get(node.id) : undefined;
+    if (role === undefined && (node.kind === "ArrowFunction" || node.kind === "FunctionExpression"))
+      return { work, children: callableChildren(node, ownerOf(node.id)), context: "execution" };
     if (role === undefined) return { work, children: checkedChildren(work, ownerOf), context: "execution" };
     const use = lowering.memberUses.get(role.selector.access.node);
     if (use?.kind !== "property") return throwInvariant(invariant("A field selector requires the captured actual property use."));
@@ -1986,23 +2664,99 @@ function lowerStatements(lowering: Lowering, owner: DefId): ConversionResult<voi
 }
 
 function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<Syntax>, owner: DefId): ConversionResult<Hir.FunctionDeclaration<Checked>> {
-  const callable = callableBody(lowering, node, owner);
+  const callable = declaredCallableBody(lowering, node, owner);
   if (callable.kind !== "complete") return callable;
   const name = node.name;
-  return { kind: "complete", value: { ...headerOf(node), ...callable.value, kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers),
-    fullSignature: null, asteriskToken: null,
+  return { kind: "complete", value: { ...headerOf(node), ...callable.value, kind: node.kind, fullSignature: null,
     name: name === null ? null : { ...headerOf(name), kind: "Identifier", text: name.text,
       tsonic: { core: coreOf(lowering, name.id), role: "declaration-name", declaration: targetOf(lowering, node.id) } } } };
 }
 
-type CheckedCallableBody = Pick<Hir.FunctionDeclaration<Checked>, "typeParameters" | "parameters" | "type" | "tsonic"> & {
-  readonly body: Hir.Block<Checked>;
+type CallableRoot<Phase extends Hir.Phase> = Hir.Block<Phase> | Hir.Expression<Phase>;
+type CheckedCallableBody<Root extends CallableRoot<Checked>, Annotation> = Pick<Hir.FunctionDeclaration<Checked>, "modifiers" | "asteriskToken" | "typeParameters" | "parameters" | "type"> & {
+  readonly body: Root;
+  readonly tsonic: Annotation;
 };
 
-function callableBody(lowering: Lowering, node: WrittenCallable, owner: DefId): ConversionResult<CheckedCallableBody> {
+function blockCallableRoot(lowering: Lowering, node: CallableRoot<Syntax>): Hir.Block<Checked> {
+  if (node.kind !== "Block") return throwInvariant(invariant("A declaration body must retain its actual block syntax."));
+  return block(lowering, node);
+}
+
+function closureCallableRoot(lowering: Lowering, node: CallableRoot<Syntax>): CallableRoot<Checked> {
+  return node.kind === "Block" ? block(lowering, node) : expression(lowering, node);
+}
+
+function declaredCallableBody(lowering: Lowering, node: Hir.FunctionDeclaration<Syntax> | WrittenClassCallable, owner: DefId):
+  ConversionResult<CheckedCallableBody<Hir.Block<Checked>, Hir.CheckedCallable>> {
+  return callableBody(lowering, node, blockCallableRoot, (definition, body, original, parameters) => {
+    const signature = signatureOf(lowering, original);
+    if (signature.kind !== "complete") return signature;
+    return { kind: "complete", value: callableAnnotation(coreOf(lowering, node.id), memoryOf(lowering, node.id),
+      owner, definition, body, signature.value, parameters) };
+  });
+}
+
+function callableAnnotation(core: Hir.HirCoreCapture, memory: Hir.CheckedCallable["memory"], parent: DefId, definition: DefId,
+  body: BodyId, signature: Hir.HirCallableEndpoint["signature"], parameters: Hir.FunctionDeclaration<Checked>["typeParameters"]):
+  Hir.CheckedCallable & { readonly body: BodyId } {
+  return { core, memory, parent, definition, body, attributes: [],
+    parameters: parameters?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
+    signatures: [{ declaration: definition, role: "api-body", signature, body }] };
+}
+
+function nestedCallableParent(lowering: Lowering, definition: DefId): DefId | TypePublicationStop {
+  const owner = admitTypePublicationStep(lowering.typeWork, 1 + definition.length, 5);
+  if (owner !== null) return owner;
+  const path = decodeDefId(definition);
+  if (path.kind !== "decoded" || path.value.segments.length === 0)
+    return throwInvariant(invariant("A nested callable must retain its own declaration path."));
+  return encodeDefId({ module: path.value.module, segments: path.value.segments.slice(0, -1) });
+}
+
+function buildClosure(lowering: Lowering, node: ClosureSyntax, value: Hir.CheckedValue):
+  ConversionResult<Hir.ArrowFunction<Checked> | Hir.FunctionExpression<Checked>> {
+  const stop = admitTypePublicationStep(lowering.typeWork, 2, 2);
+  if (stop !== null) return stop;
+  const prepared = callableBody<CallableRoot<Checked>, Hir.CheckedClosure>(lowering, node, closureCallableRoot,
+    (definition, body, original, parameters) => {
+      const signature = signatureOf(lowering, original);
+      if (signature.kind !== "complete") return signature;
+      const parent = nestedCallableParent(lowering, definition);
+      if (typeof parent !== "string") return parent;
+      if (value.views.read.kind === "available") {
+        const paid = admitTypePublicationStep(lowering.typeWork, 3);
+        if (paid !== null) return paid;
+        const callable = readType(lowering.deps.types, value.views.read.value);
+        if ((callable.kind !== "callable" && callable.kind !== "shape") || callable.calls.length !== 1
+          || callable.calls[0] !== signature.value
+          || readSignature(lowering.deps.types, signature.value).declaration !== definition)
+          return throwInvariant(invariant("A closure value must retain its actual authored callable signature."));
+      }
+      const callable = callableAnnotation(coreOf(lowering, node.id), value.memory, parent, definition, body, signature.value, parameters);
+      return { kind: "complete", value: { ...value, ...callable,
+        captures: lowering.captures.get(body)?.ordered ?? [], capturesReceiver: lowering.receiverArrows?.has(node.id) === true } };
+    });
+  if (prepared.kind !== "complete") return prepared;
+  const { body, ...parts } = prepared.value;
+  const closure = { ...headerOf(node), ...parts, fullSignature: null };
+  if (node.kind === "ArrowFunction")
+    return { kind: "complete", value: { ...closure, kind: node.kind, body, equalsGreaterThanToken: token(node.equalsGreaterThanToken) } };
+  if (body.kind !== "Block") return throwInvariant(invariant("A function expression must retain its actual block body."));
+  const name = node.name;
+  return { kind: "complete", value: { ...closure, kind: node.kind, body, name: name === null ? null : {
+    ...headerOf(name), kind: "Identifier", text: name.text,
+    tsonic: { core: coreOf(lowering, name.id), role: "declaration-name", declaration: targetOf(lowering, node.id) },
+  } } };
+}
+
+function callableBody<Root extends CallableRoot<Checked>, Annotation>(lowering: Lowering, node: WrittenCallable,
+  lowerRoot: (lowering: Lowering, node: CallableRoot<Syntax>) => Root,
+  annotate: (definition: DefId, body: BodyId, signature: RawSignatureId,
+    parameters: Hir.FunctionDeclaration<Checked>["typeParameters"]) => ConversionResult<Annotation>): ConversionResult<CheckedCallableBody<Root, Annotation>> {
   const definition = definitionOf(lowering, node.id);
   const bodyNode = node.body;
-  if (bodyNode === null || bodyNode.kind !== "Block") return throwInvariant(invariant("A function of a written form has no block body."));
+  if (bodyNode === null) return throwInvariant(invariant("A callable of a written form must retain its actual authored body."));
   const body = encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
   const declarations = declarationLowering(lowering);
   const own = typeParameters(declarations, node.typeParameters, definition,
@@ -2051,7 +2805,7 @@ function callableBody(lowering: Lowering, node: WrittenCallable, owner: DefId): 
     const initializer = parameter.initializer === null ? null : expression(lowering, parameter.initializer);
     if (initializerBody !== null && initializer !== null) lowering.bodies.push({
       body: initializerBody, owner: parameterDefinition, params: [], locals: [], root: initializer, captures: [], scopes: [],
-      asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(initializerBody) ?? [], nestedBodies: [],
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(initializerBody) ?? [], nestedBodies: [],
     });
     if (parameter.name.kind !== "Identifier") return throwInvariant(invariant("A parameter of a written form has no identifier name."));
     const target = targetOf(lowering, parameter.id);
@@ -2072,9 +2826,20 @@ function callableBody(lowering: Lowering, node: WrittenCallable, owner: DefId): 
   const returnType = node.type === null ? null : typeNode(lowering, node.type, definition);
   if (returnType !== null && returnType.kind !== "complete") return returnType;
   const item = (target: NodeId, itemOwner: DefId): SourceNodeRef => ({ kind: "item", value: { owner: itemOwner, node: target } });
-  const signature = signatureOf(lowering, rawSignature.id);
-  if (signature.kind !== "complete") return signature;
-  const loweredBody = block(lowering, bodyNode);
+  const metadata = annotate(definition, body, rawSignature.id, own.value);
+  if (metadata.kind !== "complete") return metadata;
+  const modifiers = lowerCheckedModifiers(node.modifiers);
+  const marker = node.asteriskToken;
+  const asteriskToken = marker === null ? null : token(marker);
+  const asynchronous = modifiers?.nodes.some(modifier => modifier.kind === "AsyncKeyword") === true;
+  let suspension: Hir.HirSuspension | null = null;
+  if (asynchronous || asteriskToken !== null) {
+    const selected = lowerSuspension(lowering, node.id,
+      asteriskToken === null ? "async" : asynchronous ? "async-generator" : "generator");
+    if (selected.kind !== "complete") return selected;
+    suspension = selected.value;
+  }
+  const loweredBody = lowerRoot(lowering, bodyNode);
   lowering.bodies.push({
     body, owner: definition,
     params: parameters.map((parameter, index) => ({ local: localId(index), declaration: parameter.definition,
@@ -2083,14 +2848,12 @@ function callableBody(lowering: Lowering, node: WrittenCallable, owner: DefId): 
       name: parameter.lowered.name.kind === "Identifier" ? parameter.lowered.name.text : "", role: "parameter",
       checkerSlot: { kind: "available", value: parameter.checkedType }, capturedFrom: null, mutable: true })),
       ...lowering.variableLocals.get(body) ?? []],
-    root: loweredBody, captures: [], scopes: [], asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
+    root: loweredBody, captures: [], scopes: [], reachesEnd: association.reachesEnd, suspension, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
   });
-  return { kind: "complete", value: { typeParameters: own.value,
+  return { kind: "complete", value: { modifiers, asteriskToken, typeParameters: own.value,
     parameters: { loc: node.parameters.loc, nodes: parameters.map(parameter => parameter.lowered) },
     type: returnType === null ? null : returnType.value.node, body: loweredBody,
-    tsonic: { core: coreOf(lowering, node.id), parent: owner, attributes: [], memory: memoryOf(lowering, node.id), definition,
-      parameters: own.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
-      signatures: [{ declaration: definition, role: "api-body", signature: signature.value, body }], body } } };
+    tsonic: metadata.value } };
 }
 
 /**
@@ -2147,20 +2910,23 @@ function moduleLinks(raw: RawModule): ReadonlyMap<NodeId, RawModuleLink> {
   return links;
 }
 
-function authoredAnnotations(raw: RawModule): ReadonlyMap<NodeId, RawTypeId> {
-  const selected = new Map<NodeId, RawTypeId>();
+function authoredAnnotations(raw: RawModule) {
+  const selected = new Map<NodeId, RawModule["annotations"][number]>();
+  let hasOptionalProperties = false;
   let previous = -1;
-  for (const { node, type } of raw.annotations) {
+  for (const annotation of raw.annotations) {
+    const { node, type } = annotation;
     const row = raw.types.types[type];
     const source = { module: raw.module, node };
     const component = row === undefined ? undefined : raw.types.components[row.component];
     if (node <= previous || row?.id !== type || !sameSource(row.authoredTypeNode, source)
       || component?.path !== null || !sameSource(component.root, source))
       return throwInvariant(invariant("Each authored annotation must name its own captured source root and answer."));
-    selected.set(node, type);
+    if (annotation.optionalPropertyStorage !== undefined) hasOptionalProperties = true;
+    selected.set(node, annotation);
     previous = node;
   }
-  return selected;
+  return { selected, hasOptionalProperties };
 }
 
 function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: ReadonlyMap<NodeId, RawCallableAssociation>):
@@ -2219,7 +2985,7 @@ function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: Re
   return { kind: "complete", value: { families, advertised } };
 }
 
-export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredModule> {
+export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<LoweredModule> {
   const layout = layoutSourceRoles(raw);
   const associations = new Map(raw.callableAssociations.filter(entry => entry.declaration.module === raw.module).map(entry => [entry.declaration.node, entry]));
   const callables = lowerCallableFamilies(deps, raw, associations);
@@ -2231,12 +2997,94 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
   const propertyNames = sourcePropertyNames(raw.module, raw.propertyNames);
   const moduleDefinition = deps.definitionOf({ module: raw.module, node: raw.tree.id });
   const moduleBody: BodyId = encodeBodyId({ owner: moduleDefinition, role: "module", ordinal: 0 });
-  const structure = nodeBodies(raw, moduleBody, moduleDefinition, deps, propertyNames, layout);
+  const calls = new Map<NodeId, RawCallSelection>();
+  let lexicalRoots: Set<NodeId> | null = null;
+  for (const call of raw.calls) {
+    const invocation = call.invocation;
+    if (invocation.module !== raw.module) continue;
+    calls.set(invocation.node, call);
+    if (call.kind !== "applicable") continue;
+    const lexicalCallee = call.lexicalCallee;
+    if (lexicalCallee === null) continue;
+    const paid = admitTypePublicationStep(deps.typeWork, 2, lexicalRoots === null ? 3 : 2);
+    if (paid !== null) return publicationRefusal(raw, paid);
+    const roots = lexicalRoots ??= new Set();
+    if (lexicalCallee.declaration.module !== raw.module || lexicalCallee.formal.module !== raw.module)
+      return throwInvariant(invariant("The lexical signature and formal must belong to the actual call module."));
+    roots.add(invocation.node);
+    roots.add(lexicalCallee.declaration.node);
+  }
+  const structure = nodeBodies(raw, moduleBody, moduleDefinition, deps, propertyNames, layout, lexicalRoots);
+  if ("kind" in structure) return publicationRefusal(raw, structure);
   const definitionAt = structure.definitions;
   const variableLocals = new Map<BodyId, Hir.HirLocal[]>();
   const conversion = createTypeConversion(deps, raw);
+  let protocols: Map<NodeId, RawProtocolCapture> | null = null;
+  if (raw.protocols.length !== 0) {
+    const setup = admitTypePublicationStep(conversion.typeWork, 1, 1);
+    if (setup !== null) return publicationRefusal(raw, setup);
+    protocols = new Map();
+    for (let index = 0; index < raw.protocols.length; index += 1) {
+      const stop = admitTypePublicationStep(conversion.typeWork, 1, 1);
+      if (stop !== null) return publicationRefusal(raw, stop);
+      const row = raw.protocols[index];
+      if (row === undefined || row.node.module !== raw.module || protocols.has(row.node.node))
+        return throwInvariant(invariant("A captured protocol requires a unique actual local source occurrence."));
+      protocols.set(row.node.node, row);
+    }
+  }
+  let writeDiagnostics: Map<NodeId, CheckerDiagnosticRef[]> | null = null;
+  let operatorDiagnostics: Map<NodeId, RejectedOperator> | null = null;
+  for (let index = 0; index < raw.diagnosticCoverage.length; index += 1) {
+    const read = admitTypePublicationStep(deps.typeWork, 1);
+    if (read !== null) return publicationRefusal(raw, read);
+    const row = raw.diagnosticCoverage[index];
+    if (row === undefined) return throwInvariant(invariant("A checked diagnostic requires its coverage row."));
+    const purpose = row.purpose;
+    if (row.kind === "complete" && purpose?.kind === "other" && row.obligations.length === 1) {
+      const inspect = admitTypePublicationStep(deps.typeWork, 1);
+      if (inspect !== null) return publicationRefusal(raw, inspect);
+      const edge = row.obligations[0];
+      if (edge?.kind !== "operator") continue;
+      const authenticate = admitTypePublicationStep(deps.typeWork, 12);
+      if (authenticate !== null) return publicationRefusal(raw, authenticate);
+      const left = raw.types.components[edge.left];
+      const right = raw.types.components[edge.right];
+      const operation = edge.operation.node;
+      if (row.root.module !== raw.module || row.root.index !== index || raw.checkerDiagnostics[index]?.severity !== "error"
+        || edge.site.module !== raw.module || edge.operation.module !== raw.module || edge.application !== null
+        || edge.diagnostic.module !== raw.module || edge.diagnostic.index !== index || edge.root.module !== raw.module || edge.root.index !== index
+        || left?.id !== edge.left || left.path !== null || left.root.module !== raw.module
+        || right?.id !== edge.right || right.path !== null || right.root.module !== raw.module
+        || edge.site.node !== operation && edge.site.node !== left.root.node && edge.site.node !== right.root.node)
+        return throwInvariant(invariant("A rejected operator requires its actual local root and direct operand components."));
+      const previous = operatorDiagnostics?.get(operation);
+      const retain = admitTypePublicationStep(deps.typeWork, 2, operatorDiagnostics === null ? 5 : previous === undefined ? 4 : 1);
+      if (retain !== null) return publicationRefusal(raw, retain);
+      if (previous === undefined) (operatorDiagnostics ??= new Map()).set(operation, { left: left.root.node, right: right.root.node, roots: [row.root] });
+      else {
+        if (previous.left !== left.root.node || previous.right !== right.root.node)
+          return throwInvariant(invariant("One rejected operator cannot borrow another operand pair."));
+        previous.roots.push(row.root);
+      }
+      continue;
+    }
+    if (purpose?.kind !== "return" && purpose?.kind !== "initializer") continue;
+    const site = purpose.kind === "return" ? purpose.statement : purpose.expression;
+    if (row.root.module !== raw.module || row.root.index !== index)
+      return throwInvariant(invariant("A rejected write requires its actual original local diagnostic."));
+    const previous = writeDiagnostics?.get(site);
+    const retain = admitTypePublicationStep(deps.typeWork, 1, writeDiagnostics === null ? 4 : previous === undefined ? 3 : 1);
+    if (retain !== null) return publicationRefusal(raw, retain);
+    if (previous === undefined) (writeDiagnostics ??= new Map()).set(site, [row.root]);
+    else previous.push(row.root);
+  }
+  const annotations = authoredAnnotations(raw);
   const lowering: Lowering = {
-    ...conversion, bodyOf: structure.bodyOf, definitionAt, captureParent: structure.captureParent, captures: new Map(),
+    suspended: null,
+    checkedBindings: deps.checkedBindings,
+    ...conversion, bodyOf: structure.bodyOf, receiverArrows: structure.receiverArrows, definitionAt, lexicalScopes: structure.lexicalScopes,
+    captureParent: structure.captureParent, captures: new Map(),
     enums: new Map(raw.enums.map(row => [row.declaration.node, row])),
     assignmentTargets: structure.assignmentTargets,
     labelTargets: structure.labelTargets,
@@ -2248,17 +3096,28 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), candidateLists: new Map(),
+    calls, protocols, writeDiagnostics, operatorDiagnostics, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
-    authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArrayMembers: null,
+    authoredTypes: annotations.selected, nativeArrayReferences: null, nativeArraySelections: null,
   };
   for (const { node, mutable, local, role } of structure.variables) {
     if (node.name?.kind !== "Identifier") return throwInvariant(invariant("A storage declaration has no actual identifier name."));
     const checked = lowering.views.get(node.id);
     if (checked === undefined) return throwInvariant(invariant("A local variable requires its own captured checked type."));
-    if (role === "binding" && mutable && checked.inferredStorageAlias !== null) lowering.inferredStorage.set(node.id, null);
     const checkerSlot = typeFactOf(lowering, checked.read);
     if (checkerSlot.kind !== "complete") return publicationRefusal(raw, checkerSlot);
+    if (role === "binding" && mutable && node.kind === "VariableDeclaration" && node.type === null && node.initializer !== null
+      && checked.read.kind === "available" && checkerSlot.value.kind === "available") {
+      let owner = checked.inferredStorageAlias;
+      if (owner === null) {
+        const stop = admitTypePublicationStep(lowering.typeWork);
+        if (stop !== null) return publicationRefusal(raw, stop);
+        const form = raw.types.types[checked.read.value]?.form;
+        if (form?.kind === "available" && form.value.kind === "declared" && form.value.facet === "instance"
+          && form.value.nativeArrayReadonly === null) owner = form.value.declaration;
+      }
+      if (owner !== null) lowering.inferredStorage.set(node.id, owner);
+    }
     const rows = variableLocals.get(local.body) ?? [];
     rows.push({ id: local.local, declaration: { kind: "item", value: { owner: definitionOf(lowering, node.id), node: node.id } },
       name: node.name.text, role, checkerSlot: checkerSlot.value,
@@ -2271,12 +3130,15 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     const root = lowering.expressions.get(node);
     if (root === undefined) return throwInvariant(invariant("The private Layout operand body must retain its actual lowered expression."));
     lowering.bodies.push({ body, owner, params: [], locals: variableLocals.get(body) ?? [], root, captures: [], scopes: [],
-      asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
   }
   if (lowering.memberUses.size !== 0)
     return throwInvariant(invariant("Every captured member use must project to its actual selected syntax."));
   if (lowering.storage.size !== 0)
     throw new TypeError("front: every captured storage row must project to its actual executing expression");
+  const suspensionWork = structure.moduleSuspends || structure.suspendingInitializers !== null ? admitTypePublicationStep(lowering.typeWork, 1, 1) : null;
+  if (suspensionWork !== null) return publicationRefusal(raw, suspensionWork);
+  const suspension: Hir.HirExecutionSuspension | null = structure.moduleSuspends || structure.suspendingInitializers !== null ? { kind: "placed-async" } : null;
   const tree: Hir.SourceFile<Checked> = { ...headerOf(raw.tree), kind: "SourceFile",
     statements: { loc: raw.tree.statements.loc, nodes: raw.tree.statements.nodes.map(child => statement(lowering, child)) },
     endOfFileToken: token(raw.tree.endOfFileToken), languageVariant: raw.tree.languageVariant, scriptKind: raw.tree.scriptKind,
@@ -2284,9 +3146,17 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     tsonic: { core: coreOf(lowering, raw.tree.id), parent: null, attributes: [], memory: memoryOf(lowering, raw.tree.id), definition: moduleDefinition, body: moduleBody } };
   // Each body's captures, and its nested bodies: the bodies it directly encloses, in preorder, as the body walk recorded them.
   const actualBodies: Hir.HirBody[] = [{ body: moduleBody, owner: moduleDefinition, params: [], locals: variableLocals.get(moduleBody) ?? [], root: tree, captures: [], scopes: [],
-    asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
-    .map(body => ({ ...body, captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [] }));
+    reachesEnd: null, suspension: structure.moduleSuspends ? suspension : null,
+    candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
+    .map(body => {
+      const diagnostics = writeDiagnostics?.get(body.root.id);
+      return { ...body, suspension: structure.suspendingInitializers?.has(body.body) ? suspension : body.suspension,
+        captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [],
+        ...(diagnostics === undefined ? {} : { initializerDiagnostics: diagnostics }) };
+    });
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));
+  const relay = relayInvokedCaptures(lowering, bodyRows);
+  if (relay !== null) return publicationRefusal(raw, relay);
   const bodies = actualBodies.map(body => ({ ...body, locals: [...body.locals, ...body.captures.map((reference, index): Hir.HirLocal => {
     const source = bodyRows.get(reference.body)?.locals[reference.local];
     if (source === undefined || !Object.is(source.id, reference.local))
@@ -2294,7 +3164,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     return { ...source, id: localId(body.locals.length + index), role: "capture", capturedFrom: reference };
   })] })).sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   if (lowering.inferredStorage.size > 0) {
-    const drafts = [...lowering.inferredStorage.values()].filter(draft => draft !== null);
+    const drafts = [...lowering.inferredStorage.values()].filter(row => "candidate" in row);
     let stop: ReturnType<typeof admitTypePublicationStep> = null;
     const sources = collectInferredStorageSources(drafts.map(draft => draft.candidate),
       lowering.expressions.values(), lowering.expressions.size, bodies, signature => readSignature(deps.types, signature),
@@ -2371,14 +3241,38 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     classDescriptions.push({ definition: deps.definitionOf(row.owner), facet: row.facet, parameters,
       recipe: memberDescriptionRecipe(conversion, inventory, owner.origin, row.facet === "value" ? row.owner : null) });
   }
-  const nativeArrayAnnotations = lowering.nativeArrayAnnotations;
-  const nativeArrayMembers = lowering.nativeArrayMembers;
+  const nativeArraySelections = lowering.nativeArraySelections;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
-    nativeArrayAnnotationOf: node => nativeArrayAnnotations?.get(node) ?? null,
-    nativeArrayMemberOf: node => nativeArrayMembers?.get(node) ?? null, module: {
+    optionalPropertyStorageOf: !annotations.hasOptionalProperties ? null : (node, unit) => {
+      const selected = optionalPropertySource(lowering, node);
+      if (typeof selected !== "number") return refuseTypeConstruction(deps.typeWork, selected, node.origin, unit);
+      const storage = convertRawType(conversion, selected);
+      if (storage.kind === "complete") return { kind: "ok", diagnostics: [], value: storage.value.type };
+      if (storage.kind === "resource-limit") return refuseTypeConstruction(deps.typeWork, storage, node.origin, unit);
+      if (storage.kind === "literal-limit") return { kind: "refused", diagnostics: [storage.diagnostic] };
+      let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
+      for (let position = 0; position < storage.causes.length; position += 1) {
+        const read = admitTypePublicationStep(deps.typeWork, 1, 1);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
+        const cause = storage.causes[position];
+        const original = cause?.kind === "diagnostic" && cause.diagnostic.kind === "checker" ? cause.diagnostic.diagnostic : null;
+        const diagnostic = original === null ? null : deps.checkerDiagnosticOf(original);
+        if (diagnostic?.severity !== "error") return throwInvariant(invariant("Unavailable property storage needs its original checker diagnostic."));
+        if (diagnostics === null) diagnostics = [diagnostic]; else diagnostics.push(diagnostic);
+      }
+      return { kind: "refused", diagnostics: diagnostics ?? throwInvariant(invariant("An optional property requires its actual storage type or error.")) };
+    },
+    nativeArrayMemberOf: node => {
+      const selection = nativeArraySelections?.get(node);
+      return selection?.role === "member" ? selection : null;
+    },
+    nativeArrayIteratorOf: node => {
+      const selection = nativeArraySelections?.get(node);
+      return selection?.role === "iterator-acquire" ? selection : null;
+    }, module: {
     module: raw.module, tree, items, bodies, exports: exported.entries,
     bindings: exported.bindings, moduleLinks: links, callableFamilies: callables.value.families,
-    checkerDiagnostics: raw.checkerDiagnostics, obligations: [] } } };
+    checkerDiagnostics: raw.checkerDiagnostics } } };
 }
 
 function publicationRefusal(raw: RawModule, stop: ConversionStop): Result<never> {

@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 import assert from "node:assert/strict";
 import { constructedNativeCells, constructedNativeRelations } from "./fixtures/native-cells.mjs";
@@ -16,13 +17,13 @@ import { parseSources, readImportGraph } from "../architecture/host/import-graph
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { runCase } from "../host-cases/case.mjs";
 import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, encodePackageId, localId, nodeId, sigId, tyId } from "../../packages/host/dist/ids/index.js";
-import { nativeFactsKey, signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
+import { signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const sourceDirectory = "packages/host/src/libraries";
 const emittedDirectory = resolve(repository, "packages/host/dist/libraries");
-const runtimeNames = ["index", "verify-catalogue", "roles", "admit-guarantees", "verify-summaries", "verify-bound", "provider-catalogue"];
+const runtimeNames = ["index", "verify-catalogue", "roles", "admit-guarantees", "verify-summaries", "provider-catalogue"];
 const ownedSources = ["contract", ...runtimeNames].map(name => `${sourceDirectory}/${name}.ts`);
 const runtimeFiles = runtimeNames.map(name => resolve(emittedDirectory, `${name}.js`));
 const coverageSession = new Session();
@@ -112,15 +113,22 @@ function member(changes = {}) {
 }
 
 function moduleValue(changes = {}) {
-  return { identity: identity(), types: [], imports: [], exports: [], roles: [], ...changes };
+  const module = changes.identity ?? identity();
+  return { scope: declarationScope(module), identity: module, types: [], exports: [], roles: [], ...changes };
 }
 
-function catalogue(modules = [], declarations = []) {
-  return { sources: [{ id: "source", modules, declarations }] };
+function declarationScope(module, packageId = encodePackageId("/library"), path) {
+  return encodeModuleId({ package: packageId, path: path ?? `${encodeKey([module.providerId, module.providerVersion,
+    module.packageName, module.moduleSpecifier, module.providerModuleId])}.d.ts` });
+}
+
+function catalogue(modules = []) {
+  return { sources: [{ id: "source", modules }] };
 }
 
 function finding(rule, site, ...detail) {
-  return { rule, site, detail: detail.map(value => ({ kind: "text", value })) };
+  return { rule, site: site.kind === "module" || site.kind === "type" ? { scope: declarationScope(site.module), ...site } : site,
+    detail: detail.map(value => ({ kind: "text", value })) };
 }
 
 function definitionId(name) {
@@ -209,7 +217,7 @@ async function bindNativeBatch(bound, declared, associations, suppliedRelations 
   const bindDeclaredSummary = await useDeclaredBinding();
   const summaries = [];
   const diagnostics = [];
-  for (const guarantee of admitted.value.guarantees) {
+  for (const guarantee of admitted.value) {
     const selected = associations.find(association => identityKey(association.identity) === identityKey(guarantee.statement.identity));
     assert.equal(selected?.kind, "callable", "a successfully admitted native guarantee has its actual selected callable association");
     const execution = summaryExecutionKey(selected).execution;
@@ -219,7 +227,7 @@ async function bindNativeBatch(bound, declared, associations, suppliedRelations 
     const source = { kind: "item", value: { owner: selected.request.definition, node: nodeId(0) } };
     assert.equal(guarantee.statement.callbacks.length === 0 || suppliedRelations !== null, true, "a callback-bearing constructed guarantee supplies actual complete exchange evidence");
     const relations = suppliedRelations ?? constructedNativeRelations(execution, source);
-    const result = bindDeclaredSummary({ signature: selected.signature, parameters, source, callables: [] },
+    const result = bindDeclaredSummary({ signature: selected.signature, transport: { kind: "ordinary", parameters }, source, callables: [] },
       { kind: "native", guarantee, associations, execution, relations,
         cells: constructedNativeCells(execution, guarantee.statement, source) });
     if (result.kind === "refused") diagnostics.push(...result.diagnostics);
@@ -253,7 +261,7 @@ function emptySummary(binding, changes = {}) {
 function detachedCells(binding, count) {
   return Array.from({ length: count }, (_, id) => ({ id, role: { kind: "detached" },
     occurrence: { kind: "declared", at: { kind: "node",
-      node: { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } } } }, lifetimes: [] }));
+      node: { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } } } } }));
 }
 
 function authoredSummary(identity, changes = {}) {
@@ -318,53 +326,63 @@ async function isolationInputs(deps) {
 }
 
 test("the public index has exactly the approved typed value ports and exact source owners", () => {
-  assert.deepEqual(Object.keys(product).sort(), ["admitGuarantees", "bindProviderLibraries", "bindRoles", "libraryExportKey", "libraryRoleOf", "libraryRolesOf",
-    "verifyAuthoredSummaries", "verifyBoundLibraries", "verifyLibraries", "verifyLibraryCatalogue"]);
+  assert.deepEqual(Object.keys(product).sort(), ["admitGuarantees", "bindProviderLibraries", "bindRoles", "libraryExportKey",
+    "verifyAuthoredSummaries", "verifyLibraryCatalogue"]);
   assert.deepEqual(readdirSync(resolve(repository, sourceDirectory)).filter(name => name.endsWith(".ts")).sort(),
     ownedSources.map(path => basename(path)).sort());
 });
 
-test("provider catalogue binds package claims only to actual public export origins", () => {
+test("provider catalogue binds package claims only to their actual canonical declaration scope", () => {
   const packageId = encodePackageId("/provider");
   const foreign = encodePackageId("/foreign");
-  const module = moduleValue({ exports: [declaration({ signatures: [signature()] })] });
+  const path = "/provider/virtual.d.ts";
+  const module = moduleValue({ scope: declarationScope(identity(), packageId, path), exports: [declaration({ signatures: [signature()] })] });
   const exportRow = exportIdentity(module.identity);
-  const text = { package: packageId, identity: module.identity, fileName: "/provider/virtual.d.ts", sourceText: "declare function value(): void;" };
-  const origin = { package: packageId, identity: exportRow, definition: definitionId("export") };
-  const capture = { models: [{ package: packageId, model: module }], texts: [text], origins: [origin] };
+  const origin = { identity: exportRow, definition: definitionId("export") };
+  const document = { package: packageId, model: module, origins: [origin] };
+  const capture = [document];
   const role = { package: packageId, path: "/provider/library.json",
     roles: [{ identity: exportRow, role: "default-value" }], declaredSummaries: [] };
   const proof = product.bindProviderLibraries(capture, [role]);
   assert.equal(proof.kind, "ok");
-  assert.deepEqual(proof.value.sourceRoles, [{ ...role.roles[0], definition: origin.definition }]);
-  assert.deepEqual(proof.value.sources[0].declarations,
-    [{ fileName: text.fileName, sourceText: text.sourceText, module: module.identity }]);
-  assert.deepEqual(product.bindProviderLibraries(capture, []).value.sourceRoles, []);
+  assert.deepEqual(proof.value, []);
+  assert.deepEqual(product.bindProviderLibraries(capture, []), { kind: "ok", value: [], diagnostics: [] });
   const summarized = authoredSummary({ ...exportRow, signatureId: "signature" });
   const signatureOrigin = { ...origin, identity: summarized.identity, definition: definitionId("signature") };
   const claimed = [{ ...role, declaredSummaries: [summarized] }];
-  const admitted = product.bindProviderLibraries({ ...capture, origins: [origin, signatureOrigin] }, claimed);
-  assert.equal(admitted.value.guarantees[0].statement, summarized);
-  assert.equal(admitted.value.guarantees[0].declaration, signatureOrigin.definition);
+  const admitted = product.bindProviderLibraries([{ ...document, origins: [origin, signatureOrigin] }], claimed);
+  assert.equal(admitted.value[0].statement, summarized);
+  assert.equal(admitted.value[0].declaration, signatureOrigin.definition);
   assert.deepEqual(product.bindProviderLibraries(capture, claimed), { kind: "refused", diagnostics: [summaryError(summarized.identity)] });
   for (const [actual, data, message] of [
-    [{ ...capture, models: [...capture.models, capture.models[0]] }, [], "one public model"],
-    [{ ...capture, texts: [{ ...text, package: foreign }] }, [], "actual registered package and public model"],
-    [{ ...capture, origins: [{ ...origin, package: foreign }] }, [], "independently checked origin"],
-    [{ ...capture, origins: [origin, origin] }, [], "independently checked origin"],
-    [{ ...capture, origins: [{ ...origin, identity: { ...exportRow, exportId: "unknown" } }] }, [], "name an export"],
+    [[document, document], [], "one actual registered package and document"],
+    [[{ ...document, package: foreign }], [], "one actual registered package and document"],
+    [[{ ...document, model: { ...module, scope: declarationScope(module.identity, foreign, path) }, package: foreign }, document],
+      [], "one actual registered package and document"],
+    [[{ ...document, origins: [origin, origin] }], [], "independently checked origin"],
+    [[{ ...document, origins: [{ ...origin, identity: { ...exportRow, exportId: "unknown" } }] }], [], "name an export"],
     [capture, [{ ...role, package: foreign }], "role must be assigned"],
     [capture, [{ ...role, package: foreign, roles: [], declaredSummaries: [summarized] }], "guarantee must be authored"],
     [capture, [{ ...role, roles: [{ ...role.roles[0], identity: { ...exportRow, exportId: "unknown" } }] }], "invalid declaration"],
-    [{ ...capture, origins: [] }, [role], "does not resolve"],
+    [[{ ...document, origins: [] }], [role], "does not resolve"],
   ]) {
     const result = product.bindProviderLibraries(actual, data);
     assert.equal(result.kind, "refused");
     assert.equal(result.diagnostics[0].message.includes(message), true);
+    if (message === "one actual registered package and document")
+      assert.deepEqual(result.diagnostics[0].site, { kind: "file", path });
   }
+  const invalidType = { ...module, types: [{ id: 0, kind: "array", elementType: 1 }] };
+  const rejected = product.bindProviderLibraries([{ ...document, model: invalidType }], []);
+  assert.equal(rejected.kind, "refused");
+  assert.deepEqual(rejected.diagnostics[0].evidence, ["type-reference-resolves"]);
+  const packageInsteadOfDocument = product.bindProviderLibraries([{ ...document, model: { ...module, scope: packageId } }], []);
+  assert.equal(packageInsteadOfDocument.kind, "refused");
+  assert.deepEqual(packageInsteadOfDocument.diagnostics[0].site, { kind: "none" });
+  assert.match(packageInsteadOfDocument.diagnostics[0].message, /one actual registered package and document/u);
 });
 
-test("provider catalogue orders distinct packages, modules, roles and guarantees without collapsing identities", () => {
+test("provider catalogue admits guarantees in order without collapsing selected declaration identities", () => {
   const primary = encodePackageId("/primary");
   const another = encodePackageId("/another");
   const first = moduleValue({ identity: identity({ providerId: "first" }),
@@ -375,19 +393,57 @@ test("provider catalogue orders distinct packages, modules, roles and guarantees
   const initialRole = { identity: exportIdentity(first.identity, "export", null, "a"), role: "allocate" };
   const authored = [authoredSummary(finalRole.identity), authoredSummary(initialRole.identity)];
   const definitionOf = identity => definitionId(identity.signatureId);
-  const origins = [finalRole, initialRole].map(({ identity }) => ({ package: primary, identity, definition: definitionOf(identity) }));
-  const result = product.bindProviderLibraries({
-    models: [{ package: primary, model: last }, { package: another, model: other }, { package: primary, model: first }],
-    texts: [{ package: primary, identity: last.identity, fileName: "/primary/z.d.ts", sourceText: "" },
-      { package: primary, identity: first.identity, fileName: "/primary/a.d.ts", sourceText: "" }],
-    origins,
-  }, [{ package: primary, path: "/primary/library.json", roles: [finalRole, initialRole], declaredSummaries: authored }]);
+  const origins = [finalRole, initialRole].map(({ identity }) => ({ identity, definition: definitionOf(identity) }));
+  const document = (packageId, model, origins = []) => ({ package: packageId,
+    model: { ...model, scope: declarationScope(model.identity, packageId) }, origins });
+  const result = product.bindProviderLibraries([document(primary, last), document(another, other), document(primary, first, origins)],
+    [{ package: primary, path: "/primary/library.json", roles: [finalRole, initialRole], declaredSummaries: authored }]);
   assert.equal(result.kind, "ok");
-  assert.deepEqual(result.value.sources.map(source => source.id), [another, primary]);
-  assert.deepEqual(result.value.sources[1].modules.map(module => module.identity), [first.identity, last.identity]);
-  assert.deepEqual(result.value.sources[1].declarations.map(document => document.fileName), ["/primary/a.d.ts", "/primary/z.d.ts"]);
-  assert.deepEqual(result.value.sourceRoles, [initialRole, finalRole].map(role => ({ ...role, definition: definitionOf(role.identity) })));
-  assert.deepEqual(result.value.guarantees, [authored[1], authored[0]].map(statement => ({ statement, declaration: definitionOf(statement.identity) })));
+  assert.deepEqual(result.value, [authored[1], authored[0]].map(statement => ({ statement, declaration: definitionOf(statement.identity) })));
+});
+
+test("canonical peers share a provider module but not declaration or callback type scopes", () => {
+  const module = identity();
+  const packageId = encodePackageId("/provider");
+  const make = (name, type) => {
+    const model = moduleValue({ scope: declarationScope(module, packageId, `/provider/${name}.d.ts`),
+      types: [{ id: 0, ...type }], exports: [declaration({ id: name, name, exportName: name,
+        signatures: [signature({ parameters: [{ name: "argument", type: 0, defaultType: null,
+          passingMode: "by-value", optional: false, rest: false }] })] })] });
+    const selection = exportIdentity(module, name, null, "signature");
+    return { document: { package: packageId, model, origins: [{ identity: selection, definition: definitionId(name) }] },
+      statement: authoredSummary(selection, { callbacks: [{ parameterIndex: 0, timing: "synchronous", rejection: null, inputs: [] }] }) };
+  };
+  const callable = make("a", { kind: "function", signature: signature() });
+  const scalar = make("b", { kind: "boolean" });
+  const claim = { package: packageId, path: "/provider/library.json", roles: [], declaredSummaries: [callable.statement] };
+  const documents = [scalar.document, callable.document];
+  const admitted = product.bindProviderLibraries(documents, [claim]);
+  assert.deepEqual(admitted, { kind: "ok", diagnostics: [], value: [{
+    statement: callable.statement, declaration: callable.document.origins[0].definition,
+  }] });
+  const both = product.bindProviderLibraries(documents, [{ ...claim, declaredSummaries: [callable.statement, scalar.statement] }]);
+  assert.deepEqual(both, { kind: "refused", diagnostics: [summaryError(scalar.statement.identity)] });
+  const crossed = product.bindProviderLibraries([{ ...scalar.document, origins: callable.document.origins },
+    { ...callable.document, origins: scalar.document.origins }], [claim]);
+  assert.equal(crossed.kind, "refused");
+  assert.match(crossed.diagnostics[0].message, /actual document scope/u);
+  const duplicate = { ...scalar.document.model, exports: callable.document.model.exports };
+  assert.deepEqual(product.verifyLibraryCatalogue(catalogue([callable.document.model, duplicate])),
+    [finding("declaration-ids-unique", { kind: "export", identity: exportIdentity(module, "a") })]);
+});
+
+test("native type family exports share spelling only at distinct admitted arities", () => {
+  const module = identity();
+  const none = declaration({ id: "Zero", name: "GeneratedZero", exportName: "Box", kind: "class",
+    typeFamily: { exportName: "Box", typeArgumentCount: 0 } });
+  const one = declaration({ id: "One", name: "GeneratedOne", exportName: "Box", kind: "class",
+    typeParameters: [{ name: "T", constraints: [], defaultType: null, variance: "invariant" }],
+    typeFamily: { exportName: "Box", typeArgumentCount: 1 } });
+  assert.deepEqual(product.verifyLibraryCatalogue(catalogue([moduleValue({ exports: [none, one] })])), []);
+  const peer = { ...one, id: "Peer", name: "GeneratedPeer" };
+  assert.deepEqual(product.verifyLibraryCatalogue(catalogue([moduleValue({ exports: [none, one, peer] })])),
+    [finding("export-names-unique", { kind: "export", identity: exportIdentity(module, "Peer") }, "Box")]);
 });
 
 function providerEndpointInput(fixture, calling) {
@@ -445,7 +501,7 @@ function providerEndpointInput(fixture, calling) {
   }) };
   const input = { ...prepared, snapshot: { ...snapshot, source: fixture.preparedSource({ ...captured, packages }) },
     extensions: fixture.front.createCheckerExtensions(registrations.map(({ reference, provider }) =>
-      ({ reference, value: { kind: "declaration-provider", value: provider } }))) };
+      ({ reference, outputs: [{ kind: "declaration-provider", value: provider }] }))) };
   assert.deepEqual(fixture.snapshots.verifySnapshot(input.snapshot, fixture.front.extensionReferencesOf(input.extensions)), []);
   return { input, registrations };
 }
@@ -464,7 +520,7 @@ function providerEndpoints(fixture, source, packageId) {
   return endpoints.map(endpoint => endpoint.tsonic.definition);
 }
 
-test("admitted provider role readers retain the exact overloaded endpoint and disjoint foreign package", async () => {
+test("provider admission retains exact overloaded endpoints and disjoint foreign package authority", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { input, registrations: [first, foreign] } = providerEndpointInput(fixture, false);
@@ -473,28 +529,6 @@ test("admitted provider role readers retain the exact overloaded endpoint and di
   const [boolean, string] = providerEndpoints(fixture, captured.value, first.packageId);
   const [peerBoolean, peerString] = providerEndpoints(fixture, captured.value, foreign.packageId);
   assert.equal(new Set([boolean, string, peerBoolean, peerString]).size, 4);
-  const { libraries } = captured.value;
-  const evidence = new Map([[identityKey(first.boolean), boolean], [identityKey(first.string), string],
-    [identityKey(foreign.boolean), peerBoolean], [identityKey(foreign.string), peerString]]);
-  const context = {
-    definitionOfExport: identity => evidence.get(identityKey(identity)) ?? null,
-    definitionExists: definition => captured.value.descriptions.has(definition),
-  };
-  assert.deepEqual(product.verifyLibraries(libraries, context), []);
-  for (const crossedDefinition of [string, peerBoolean]) {
-    const crossed = { ...libraries, sourceRoles: libraries.sourceRoles.map(binding => binding.definition !== boolean
-      ? binding : { ...binding, definition: crossedDefinition }) };
-    assert.deepEqual(product.verifyLibraries(crossed, context),
-      [finding("role-binding-exact", { kind: "export", identity: first.boolean })]);
-  }
-  const [load] = product.libraryRolesOf(libraries, "load");
-  const [store, peerStore] = product.libraryRolesOf(libraries, "store");
-  for (const [actual, claim, definition] of [[load, first.data.roles[0], boolean],
-    [store, first.data.roles[1], string], [peerStore, foreign.data.roles[0], peerBoolean]]) {
-    assert.deepEqual(actual, { ...claim, definition });
-    assert.equal(libraries.sourceRoles.includes(actual), true, "the role reader borrows the original bound row");
-  }
-  assert.equal(product.libraryRoleOf(libraries, foreign.string), null);
   for (const [statement, declaration] of first.data.declaredSummaries.map((statement, index) =>
     [statement, [boolean, string][index]])) {
     const admitted = captured.value.nativeGuaranteeOf(declaration);
@@ -534,17 +568,16 @@ test("returned Program applies the guarantee only at its selected overload of an
   assert.equal(captured.value.nativeGuaranteeOf(peerString)?.statement === foreign.data.declaredSummaries[0], true);
   assert.equal(captured.value.nativeGuaranteeOf(string), null);
   assert.equal(captured.value.nativeGuaranteeOf(peerBoolean), null);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
-  assert.equal(index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
   for (const definition of [boolean, string, peerBoolean, peerString]) {
     const { module } = fixture.ids.decodeDefId(definition).value;
     const chapter = modules.find(row => row.module === module);
     assert.equal(chapter?.tree.kind, "checked-root");
     assert.deepEqual(chapter.bodies, []);
   }
-  const declared = index.summaries.filter(summary => summary.key.kind === "declared");
+  const declared = resultSummaries.filter(summary => summary.key.kind === "declared");
   assert.equal(declared.length, 3);
   assert.deepEqual(new Set(declared.map(summary => summary.key.execution.request.definition)), new Set([boolean, string, peerBoolean]));
   const bool = { kind: "primitive", primitive: "bool" };
@@ -585,13 +618,11 @@ for (const [level, name] of [["verifier", "empty-catalogue"], ["verifier", "dupl
   });
 }
 
-test("catalogue empty, one and several sources/modules/documents are complete and immutable", () => {
+test("catalogue empty, one and several sources and modules are complete and immutable", () => {
   const first = moduleValue({ identity: identity({ providerId: "a" }) });
   const second = moduleValue({ identity: identity({ providerId: "z", packageName: "package" }) });
-  const inputs = [{ sources: [] }, catalogue(), catalogue([first]), catalogue([first, second], [
-    { fileName: "global.d.ts", sourceText: "", module: null },
-    { fileName: "module.d.ts", sourceText: "actual authored text", module: first.identity },
-  ]), { sources: [{ id: "a", modules: [first], declarations: [] }, { id: "z", modules: [second], declarations: [] }] }];
+  const inputs = [{ sources: [] }, catalogue(), catalogue([first]), catalogue([first, second]),
+    { sources: [{ id: "a", modules: [first] }, { id: "z", modules: [second] }] }];
   for (const input of inputs) assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
 });
 
@@ -650,25 +681,22 @@ test("every factual type arm/native primitive/passing mode/property/visibility a
   assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
 });
 
-test("source IDs, complete module identities and associated text each have their minimal full opposite", () => {
+test("source IDs and complete module identities each have their minimal full opposite", () => {
   const firstIdentity = identity({ providerId: "a" });
   const secondIdentity = identity({ providerId: "z" });
   const first = moduleValue({ identity: firstIdentity });
   const second = moduleValue({ identity: secondIdentity });
   assert.deepEqual(product.verifyLibraryCatalogue((catalogue([second, first]))),
-    [finding("module-identities-order", { kind: "module", module: firstIdentity })]);
+    [finding("declaration-scopes-order", { kind: "module", module: firstIdentity })]);
   assert.deepEqual(product.verifyLibraryCatalogue((catalogue([first, { ...first, identity: { ...firstIdentity } }]))),
-    [finding("module-identities-unique", { kind: "module", module: firstIdentity })]);
-  assert.deepEqual(product.verifyLibraryCatalogue((catalogue([first], [
-    { fileName: "missing.d.ts", sourceText: "unchanged", module: secondIdentity },
-  ]))), [finding("text-module-resolves", { kind: "text", fileName: "missing.d.ts" })]);
+    [finding("declaration-scopes-unique", { kind: "module", module: firstIdentity })]);
   const variants = [
     firstIdentity, { ...firstIdentity, providerVersion: "2" }, { ...firstIdentity, packageName: "null" },
     { ...firstIdentity, moduleSpecifier: "other" }, { ...firstIdentity, providerModuleId: "other" },
   ];
   for (const changed of variants.slice(1)) {
-    const input = { sources: [{ id: "first", modules: [first], declarations: [] },
-      { id: "second", modules: [moduleValue({ identity: changed })], declarations: [] }] };
+    const input = { sources: [{ id: "first", modules: [first] },
+      { id: "second", modules: [moduleValue({ identity: changed })] }] };
     assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
   }
 });
@@ -916,15 +944,10 @@ test("roles resolve complete export/member/signature identities, not object iden
     members: [member({ signatures: [signature()] })] })], roles: identities.map((identity, index) => ({ identity, role: roles[index] })) });
   const input = (catalogue([value]));
   assert.deepEqual(product.verifyLibraryCatalogue(input), []);
-  for (const [index, selected] of identities.entries()) {
-    assert.deepEqual(product.libraryRoleOf(input, { ...selected, module: { ...module } }), roles[index]);
-  }
-  for (const changes of [{ providerId: "other" }, { providerVersion: "2" }, { packageName: "null" },
-    { moduleSpecifier: "other" }, { providerModuleId: "other" }]) {
-    assert.deepEqual(product.libraryRoleOf(input, exportIdentity({ ...module, ...changes })), null);
-  }
-  assert.deepEqual(product.libraryRoleOf(input, exportIdentity(module, "missing")), null);
-  assert.deepEqual(product.libraryRoleOf({ sources: [] }, identities[0]), null);
+  const expected = new Map(identities.map((selection, index) => [product.libraryExportKey({ ...selection, module: { ...module } }), definitionId(String(index))]));
+  const bound = product.bindRoles(input, selection => expected.get(product.libraryExportKey(selection)) ?? null);
+  assert.equal(bound.kind, "ok");
+  assert.deepEqual(bound.value.sourceRoles.map(row => [row.role, row.definition]), roles.map((role, index) => [role, definitionId(String(index))]));
   assert.deepEqual(product.verifyLibraryCatalogue((catalogue([{ ...value, roles: [
     { identity: identities[1], role: "load" }, { identity: identities[0], role: "store" },
   ] }]))), [finding("role-identities-order", { kind: "export", identity: identities[0] })]);
@@ -936,78 +959,20 @@ test("roles resolve complete export/member/signature identities, not object iden
     [finding("role-export-resolves", { kind: "export", identity: missing })]);
 });
 
-test("role lookup duplicate identity is an exact caller defect, not an ambiguous fabricated answer", () => {
-  const module = identity();
-  const selected = exportIdentity(module);
-  const key = encodeKey([[module.providerId, module.providerVersion, module.packageName, module.moduleSpecifier, module.providerModuleId],
-    selected.exportId, selected.memberId, selected.signatureId]);
-  const roles = [{ identity: selected, role: "pointer" }, { identity: selected, role: "load" }];
-  for (const inputRoles of [roles, [...roles].reverse()]) {
-    assert.throws(() => product.libraryRoleOf((catalogue([moduleValue({ roles: inputRoles })])), selected),
-      { name: "TypeError", message: `libraries: duplicate role identity ${key}` });
-  }
-});
-
-test("every role name and empty/single/multiple role lookup retains its bound rows in canonical identity order", () => {
+test("each defined role survives binding to its actual export", () => {
   const names = ["source-primitive", "js-string", "attribute", "default-value", "struct", "field", "fixed-array",
     "function-pointer", "pointer", "raw-pointer", "read-only-reference", "read-write-reference", "write-only-reference",
     "shared-borrow", "mutable-borrow", "move", "allocate", "address-of", "bind-pointer", "bind-raw-pointer",
     "project-pointer", "load", "store", "equal-pointer", "equal-raw-pointer", "hash-pointer", "hash-raw-pointer",
     "error-declaration", "error-storage-field"];
   const module = identity();
+  const identityOfExport = exportIdentity(module);
+  const definition = definitionId("a");
   for (const role of names) {
-    const first = { identity: exportIdentity(module, "a"), role, definition: definitionId("z") };
-    const second = { identity: exportIdentity(module, "z"), role, definition: definitionId("a") };
-    assert.deepEqual(product.libraryRolesOf({ sources: [], sourceRoles: [] }, role), []);
-    assert.equal(product.libraryRolesOf({ sources: [], sourceRoles: [first] }, role)[0] === first, true);
-    const catalogueValue = catalogue([moduleValue({ exports: [declaration()], roles: [{ identity: exportIdentity(module), role }] })]);
-    assert.deepEqual(product.libraryRoleOf((catalogueValue), exportIdentity(module)), role);
-    assert.deepEqual(product.bindRoles(catalogueValue, onlyLookup(exportIdentity(module), definitionId("a"))), { kind: "ok", value: {
-      sources: catalogueValue.sources, sourceRoles: [{ identity: exportIdentity(module), role, definition: definitionId("a") }],
-    }, diagnostics: [] });
-    for (const sourceRoles of [[first, second], [second, first]]) {
-      assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles }), role), [first, second]);
-    }
-  }
-  const first = { identity: exportIdentity(module, "a"), role: "pointer", definition: definitionId("same") };
-  const second = { identity: exportIdentity(module, "z"), role: "pointer", definition: definitionId("same") };
-  assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles: [second, first] }), "pointer"),
-    [first, second]);
-  assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles: [first, second] }), "load"), []);
-});
-
-test("role ordering is total over every module/export/member/signature field and same-identity definition ties", () => {
-  const modules = [identity({ providerId: "a", moduleSpecifier: "a", providerModuleId: "a" }),
-    identity({ providerId: "a", moduleSpecifier: "a", providerModuleId: "z" }),
-    identity({ providerId: "a", moduleSpecifier: "z", providerModuleId: "a" }),
-    identity({ providerId: "a", packageName: "", moduleSpecifier: "a", providerModuleId: "a" }),
-    identity({ providerId: "a", packageName: "null", moduleSpecifier: "a", providerModuleId: "a" }),
-    identity({ providerId: "a", providerVersion: "2", moduleSpecifier: "a", providerModuleId: "a" }),
-    identity({ providerId: "z", moduleSpecifier: "a", providerModuleId: "a" })];
-  const ordered = modules.map((module, index) => ({ identity: exportIdentity(module), role: "pointer", definition: definitionId(String(index)) }));
-  for (let index = 1; index < ordered.length; index += 1) {
-    for (const sourceRoles of [[ordered[index - 1], ordered[index]], [ordered[index], ordered[index - 1]]]) {
-      assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles }), "pointer"),
-        [ordered[index - 1], ordered[index]]);
-    }
-  }
-  const first = { identity: exportIdentity(modules[0]), role: "pointer", definition: definitionId("a") };
-  const second = { ...first, definition: definitionId("z") };
-  for (const sourceRoles of [[first, second], [second, first]]) {
-    assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles }), "pointer"), [first, second]);
-  }
-  assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles: [first, { ...first }] }), "pointer"),
-    [first, first]);
-  const identities = [exportIdentity(modules[0], "a"), exportIdentity(modules[0], "a", null, "a"),
-    exportIdentity(modules[0], "a", null, "z"), exportIdentity(modules[0], "a", "a"),
-    exportIdentity(modules[0], "a", "a", "a"), exportIdentity(modules[0], "a", "a", "z"),
-    exportIdentity(modules[0], "a", "z"), exportIdentity(modules[0], "z")];
-  for (let index = 1; index < identities.length; index += 1) {
-    const left = { identity: identities[index - 1], role: "pointer", definition: first.definition };
-    const right = { identity: identities[index], role: "pointer", definition: second.definition };
-    for (const sourceRoles of [[left, right], [right, left]]) {
-      assert.deepEqual(product.libraryRolesOf(({ sources: [], sourceRoles }), "pointer"), [left, right]);
-    }
+    const value = catalogue([moduleValue({ exports: [declaration()], roles: [{ identity: identityOfExport, role }] })]);
+    const bound = product.bindRoles(value, onlyLookup(identityOfExport, definition));
+    assert.equal(bound.kind, "ok");
+    assert.deepEqual(bound.value.sourceRoles, [{ identity: identityOfExport, role, definition }]);
   }
 });
 
@@ -1069,75 +1034,6 @@ test("role binding refuses every missing, foreign-owner, duplicate and ambiguous
   }
 });
 
-test("bound-role existence and authoritative correspondence are independent complete rules", () => {
-  const module = identity();
-  const selected = exportIdentity(module);
-  const input = (catalogue([moduleValue({ exports: [declaration()], roles: [{ identity: selected, role: "pointer" }] })]));
-  const first = definitionId("a");
-  const wrong = definitionId("z");
-  const binding = { identity: selected, role: "pointer", definition: first };
-  const site = { kind: "export", identity: selected };
-  const context = (existing, expected = first) => ({
-    definitionExists: value => existing.includes(value),
-    definitionOfExport: identity => {
-      assert.equal(identityKey(identity), identityKey(selected), "only the actual authored export is looked up");
-      return expected;
-    },
-  });
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [binding] }), context([first])), []);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [{ ...binding, definition: wrong }] }),
-    context([first, wrong])), [finding("role-binding-exact", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [binding] }), context([])),
-    [finding("role-definition-resolves", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [{ ...binding, definition: wrong }] }),
-    context([first])), [finding("role-binding-exact", site), finding("role-definition-resolves", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [{ ...binding, role: "load" }] }),
-    context([first])), [finding("role-binding-exact", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [binding, { ...binding }] }),
-    context([first])), [finding("role-binding-exact", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: input.sources, sourceRoles: [] }), context([first])),
-    [finding("role-binding-exact", site)]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: catalogue([moduleValue({ exports: [declaration()] })]).sources,
-    sourceRoles: [binding] }), context([first])), [finding("role-binding-exact", site)]);
-});
-
-test("bound-role global ordering uses every identity component and does not mutate actual supplied rows", () => {
-  const firstModule = identity({ providerId: "a" });
-  const secondModule = identity({ providerId: "z" });
-  const first = { identity: exportIdentity(firstModule), role: "pointer", definition: definitionId("a") };
-  const second = { identity: exportIdentity(secondModule), role: "load", definition: definitionId("z") };
-  const sources = catalogue([moduleValue({ identity: firstModule, exports: [declaration()], roles: [{ identity: first.identity, role: first.role }] }),
-    moduleValue({ identity: secondModule, exports: [declaration()], roles: [{ identity: second.identity, role: second.role }] })]).sources;
-  const context = {
-    definitionExists: value => value === first.definition || value === second.definition,
-    definitionOfExport: identity => {
-      if (identityKey(identity) === identityKey(first.identity)) return first.definition;
-      assert.equal(identityKey(identity), identityKey(second.identity), "no undeclared lookup");
-      return second.definition;
-    },
-  };
-  assert.deepEqual(product.verifyBoundLibraries(({ sources, sourceRoles: [first, second] }), context), []);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources, sourceRoles: [second, first] }), context),
-    [finding("role-bindings-order", { kind: "export", identity: first.identity })]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources: [], sourceRoles: [] }), {
-    definitionExists: () => { throw new Error("No empty definition lookup."); },
-    definitionOfExport: () => { throw new Error("No empty export lookup."); },
-  }), []);
-});
-
-test("ambiguous authored role rows yield their entire catalogue-and-bound vector without choosing either role", () => {
-  const module = identity();
-  const identityValue = exportIdentity(module);
-  const role = { identity: identityValue, role: "pointer" };
-  const sources = catalogue([moduleValue({ exports: [declaration()], roles: [role, { ...role }] })]).sources;
-  const definition = definitionId("api");
-  const context = { definitionExists: value => value === definition,
-    definitionOfExport: () => { throw new Error("An ambiguous authored role never projects a winning definition."); } };
-  const exact = finding("role-binding-exact", { kind: "export", identity: identityValue });
-  const unique = finding("role-identities-unique", { kind: "export", identity: identityValue });
-  assert.deepEqual(product.verifyBoundLibraries(({ sources, sourceRoles: [{ ...role, definition }] }), context), [exact, unique]);
-  assert.deepEqual(product.verifyBoundLibraries(({ sources, sourceRoles: [] }), context), [exact, exact, unique]);
-});
 
 test("authored summaries accept a genuine empty function law and reject absent export/member/signature identities", () => {
   const { input, summary } = summaryInput();
@@ -1493,6 +1389,39 @@ test("callbacks require every callable alternative to admit the inner parameter 
     finding("authored-summary-parameter-range", summarySite(badIdentity, "callback", 0), "callback", encodeKey(0))]);
 });
 
+test("callback claims distinguish scalar-only inventories from opaque and callable alternatives", () => {
+  const module = identity();
+  const selected = exportIdentity(module, "export", null, "signature");
+  const callbackSite = summarySite(selected, "callback", 0);
+  const callback = { parameterIndex: 0, timing: "synchronous", rejection: null, inputs: [] };
+  const inspect = (shapes, claim = callback) => {
+    const types = shapes.map((shape, id) => ({ id, ...shape }));
+    const formal = { name: "candidate", type: types.length - 1, passingMode: "by-value",
+      optional: false, rest: false, defaultType: null };
+    const endpoint = signature({ parameters: [formal] });
+    const exported = declaration({ signatures: [endpoint] });
+    const input = catalogue([moduleValue({ types, exports: [exported] })]);
+    return product.verifyAuthoredSummaries(input, [authoredSummary(selected, { callbacks: [claim] })]);
+  };
+  const noncallable = finding("authored-summary-callback-formal-callable", callbackSite, encodeKey(0));
+  const scalar = { kind: "boolean" };
+  const callable = { kind: "function", signature: signature({ id: "zero-argument" }) };
+  const primitives = ["boolean", "void", "never", "absence", "string", "number", "bigint"].map(kind => ({ kind }));
+  for (const type of [...primitives, { kind: "source-primitive", name: "int64" },
+    { kind: "literal", value: { kind: "boolean", value: true } }]) {
+    assert.deepEqual(inspect([type]), [noncallable], type.kind);
+  }
+  assert.deepEqual(inspect([scalar, { kind: "absence" }, { kind: "union", types: [0, 1] }]), [noncallable]);
+  assert.deepEqual(inspect([scalar, { kind: "any" }, { kind: "intersection", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([scalar, { kind: "union", types: [] }, { kind: "union", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([scalar, callable, { kind: "union", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([callable]), []);
+  const outOfRange = finding("authored-summary-parameter-range", callbackSite, "callback", encodeKey(0));
+  const withRejection = { ...callback, rejection: 0 };
+  assert.deepEqual(inspect([callable], withRejection), [outOfRange]);
+  assert.deepEqual(inspect([scalar], withRejection), expectedSummaryOrder([noncallable, outOfRange]));
+});
+
 test("all unused required/optional/default/rest formals retain dense identities, origins and no-flow rows", async () => {
   const module = identity();
   const summary = authoredSummary(exportIdentity(module, "export", null, "signature"));
@@ -1640,10 +1569,8 @@ test("legal aliases use one admitted native guarantee origin independent of enco
   for (const associations of [aliases, [...aliases].reverse()]) {
     const admitted = product.admitGuarantees(bound, [raw], origin);
     assert.equal(admitted.kind, "ok");
-    assert.equal(admitted.value.guarantees.length, 1, "one authored origin is admitted, not one copy per alias");
-    assert.equal(admitted.value.guarantees[0].statement === raw, true);
-    assert.deepEqual(product.verifyLibraries(admitted.value, { definitionExists: () => true,
-      definitionOfExport: origin }), []);
+    assert.equal(admitted.value.length, 1, "one authored origin is admitted, not one copy per alias");
+    assert.equal(admitted.value[0].statement === raw, true);
     assert.deepEqual(await bindNativeBatch(bound, [raw], associations), { kind: "ok", value: [expected], diagnostics: [] });
     assert.deepEqual(product.admitGuarantees(bound, [raw, authoredSummary(second)], origin),
       { kind: "refused", diagnostics: [summaryError(second)] }, "a second alias statement cannot replace or duplicate the canonical origin");
@@ -1651,7 +1578,7 @@ test("legal aliases use one admitted native guarantee origin independent of enco
   for (const identities of [[first, second], [second, first]]) {
     const absent = identities.map(identity => readyAssociation(identity, binding, null));
     assert.deepEqual(product.admitGuarantees(bound, [], authoredOriginOf(absent)),
-      { kind: "ok", value: { ...bound, guarantees: [] }, diagnostics: [] }, "genuine no-guarantee aliases retain their known absence");
+      { kind: "ok", value: [], diagnostics: [] }, "genuine no-guarantee aliases retain their known absence");
   }
 });
 
@@ -1674,8 +1601,8 @@ test("authored guarantee origins and selected alias agreement are independent ex
   const bindDeclaredSummary = await useDeclaredBinding();
   const execution = summaryExecutionKey(a).execution;
   const source = { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } };
-  const deps = { signature: binding.signature, parameters: [], source, callables: [] };
-  const bind = associations => bindDeclaredSummary(deps, { kind: "native", guarantee: admitted.value.guarantees[0],
+  const deps = { signature: binding.signature, transport: { kind: "ordinary", parameters: [] }, source, callables: [] };
+  const bind = associations => bindDeclaredSummary(deps, { kind: "native", guarantee: admitted.value[0],
     associations, execution, relations: constructedNativeRelations(execution, source),
     cells: constructedNativeCells(execution, firstRaw, source) });
   const exactFailure = { kind: "refused", diagnostics: [lateSummaryError(a.request)] };
@@ -2101,13 +2028,7 @@ test("canonical member paths compare complete actual values rather than authored
   const owner = definitionId("member-owner");
   const body = encodeBodyId({ owner, role: "function", ordinal: 0 });
   const endpoint = { declaration: owner, role: "advertised", signature: sigId(0), body };
-  const callee = { decision: { candidate: 0, advertised: endpoint, api: { ...endpoint, role: "api-signature" },
-    bindings: emptyBindings(), implementationBindings: emptyBindings(), parameters: [
-      { kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" },
-      { kind: "default", parameter: 1, initializer: body }, { kind: "omitted", parameter: 2, type: tyId(0) },
-      { kind: "rest", parameter: 3, arguments: [1, 2], passing: "by-value" }],
-    completion: { signature: sigId(0), completion: tyId(0), yielded: null, sent: null }, result: tyId(0), activation: null },
-  activation: { body, bindings: { kind: "parametric" } } };
+  const accessor = { signature: sigId(0), bindings: emptyBindings() };
   const base = selectedMember();
   const decisionChanges = [
     { key: { kind: "text", value: "other" } },
@@ -2120,28 +2041,21 @@ test("canonical member paths compare complete actual values rather than authored
     { selectedDeclarations: [owner] }, { primary: owner }, { read: tyId(0) }, { write: tyId(0) },
     { getter: endpoint }, { setter: { ...endpoint, role: "api-body" } },
     { bindings: emptyBindings({ selfBindings: [{ kind: "bound", owner, type: tyId(0) }] }) },
-    { location: { kind: "accessor" } },
+    { location: { kind: "accessor", receiver: "by-reference" } },
     { location: { kind: "data", check: { kind: "none" }, receiver: "by-reference" } },
     { location: { kind: "data", check: { kind: "required", failure: "unwind" }, receiver: "in-place" } },
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },
   ];
   const variants = [...decisionChanges.map(change => selectedMember({ decision: { ...base.decision, ...change } })),
-    selectedMember({ getter: callee }), selectedMember({ setter: callee }),
-    selectedMember({ getter: { ...callee, activation: null } }),
-    selectedMember({ getter: { ...callee, activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } } })];
+    selectedMember({ getter: accessor }), selectedMember({ setter: accessor })];
   const comparisons = [{ one: base, two: structuredClone(base), different: false },
     ...variants.flatMap(value => [{ one: value, two: structuredClone(value), different: false },
       { one: base, two: value, different: true }]),
     ...[
-      { candidate: 1 }, { advertised: { ...endpoint, signature: sigId(1) } },
-      { api: { ...endpoint, role: "api-signature", body: null } },
+      { signature: sigId(1) },
       { bindings: emptyBindings({ selfBindings: [{ kind: "rigid", owner }] }) },
-      { implementationBindings: emptyBindings({ selfBindings: [{ kind: "rigid", owner }] }) },
-      { parameters: [{ kind: "argument", parameter: 0, argument: 0, component: 0, passing: "by-value" }] },
-      { completion: { ...callee.decision.completion, sent: tyId(0) } }, { result: tyId(1) },
-      { activation: "at-creation" }, { activation: "when-first-driven" },
-    ].map(change => ({ one: selectedMember({ getter: callee }),
-      two: selectedMember({ getter: { ...callee, decision: { ...callee.decision, ...change } } }), different: true }))];
+    ].map(change => ({ one: selectedMember({ getter: accessor }),
+      two: selectedMember({ getter: { ...accessor, ...change } }), different: true }))];
   for (const kind of ["field", "method-value"]) {
     for (const comparison of comparisons) {
       const { different } = comparison;
@@ -2323,10 +2237,10 @@ test("binding remaps the complete relational graph into signature-order formals 
   assert.equal(result.value[0].arena.projections[4].projection.member === methodMember, true);
 });
 
-test("native guarantee admission preserves source/role vectors without constructing execution summaries", () => {
+test("native guarantee admission yields only actual guarantees, not execution summaries", () => {
   const bound = { sources: [], sourceRoles: [] };
   assert.deepEqual(product.admitGuarantees(bound, [], () => assert.fail("No unclaimed origin is demanded.")),
-    { kind: "ok", value: { ...bound, guarantees: [] }, diagnostics: [] });
+    { kind: "ok", value: [], diagnostics: [] });
   const { input, summary } = summaryInput();
   const selected = readyAssociation(summary.identity, exportBinding(definitionId("api")));
   const staged = { sources: input.sources, sourceRoles: [] };
@@ -2335,9 +2249,7 @@ test("native guarantee admission preserves source/role vectors without construct
   const role = { identity: summary.identity, definition: selected.request.definition };
   assert.deepEqual(product.admitGuarantees({ ...staged, sourceRoles: [role, role] }, [summary], origin),
     { kind: "refused", diagnostics: [summaryError(summary.identity)] });
-  assert.deepEqual(actual, { kind: "ok", value: { ...staged, guarantees: [{ statement: summary, declaration: selected.request.definition }] }, diagnostics: [] });
-  assert.equal(actual.value.sources === staged.sources && actual.value.sourceRoles === staged.sourceRoles, true);
-  assert.equal("declaredSummaries" in actual.value, false, "Libraries never publishes a premature Facts.Summary");
+  assert.deepEqual(actual, { kind: "ok", value: [{ statement: summary, declaration: selected.request.definition }], diagnostics: [] });
   for (const associations of [[], [selected, selected], [{ ...selected, kind: "noncallable", declaration: selected.request.definition,
     bindings: selected.request.bindings.bindings }]]) {
     assert.deepEqual(product.admitGuarantees(staged, [summary], authoredOriginOf(associations)),
@@ -2346,34 +2258,6 @@ test("native guarantee admission preserves source/role vectors without construct
   assert.deepEqual(product.admitGuarantees(staged, [summary, summary], origin), { kind: "refused", diagnostics: [summaryError(summary.identity)] });
 });
 
-test("final admitted guarantees retain native identity, exact authored declaration and canonical order", () => {
-  const { input, summary } = summaryInput();
-  const first = summary.identity;
-  const second = exportIdentity(first.module, "second", null, "signature");
-  const source = input.sources[0];
-  const module = source.modules[0];
-  const sources = [{ ...source, modules: [{ ...module, exports: [...module.exports,
-    declaration({ id: "second", exportName: "second", signatures: [signature()] })] }] }];
-  const firstSelected = readyAssociation(first, exportBinding(definitionId("first")));
-  const secondSelected = readyAssociation(second, exportBinding(definitionId("second")));
-  const a = { statement: summary, declaration: firstSelected.request.definition };
-  const b = { statement: authoredSummary(second), declaration: secondSelected.request.definition };
-  const current = { sources, sourceRoles: [], guarantees: [a, b] };
-  const context = { definitionExists: () => true, definitionOfExport: authoredOriginOf([firstSelected, secondSelected]) };
-  assert.deepEqual(product.verifyLibraries(current, context), []);
-  assert.deepEqual(product.verifyLibraries({ ...current, guarantees: [b, a] }, context),
-    [finding("declared-summaries-order", { kind: "export", identity: first })]);
-  assert.deepEqual(product.verifyLibraries({ ...current, guarantees: [a, a] }, context),
-    [finding("declared-summaries-order", { kind: "export", identity: first })]);
-  for (const changed of [{ ...context, definitionExists: () => false },
-    { ...context, definitionOfExport: () => secondSelected.request.definition }, { ...context, definitionOfExport: () => null }]) {
-    assert.equal(product.verifyLibraries({ ...current, guarantees: [a] }, changed).some(row => row.rule === "summary-binding-definition-exact"), true);
-  }
-  const missing = { ...first, signatureId: "unprovided" };
-  assert.deepEqual(product.verifyLibraries({ ...current, guarantees: [{ ...a, statement: { ...a.statement, identity: missing } }] }, context),
-    [finding("declared-summary-identity-resolves", { kind: "export", identity: missing })]);
-  assert.deepEqual(product.verifyLibraries({ sources: [], sourceRoles: [], guarantees: [] }, context), []);
-});
 
 test("the complete actual libraries module passes fresh strict isolation against genuine dependency value declarations", async () => {
   const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
@@ -2421,9 +2305,10 @@ test("late native specialization retains every bound and rigid family and refuse
   }));
   const admitted = product.admitGuarantees({ sources: input.sources, sourceRoles: [] }, [summary], authoredOriginOf([selected]));
   assert.equal(admitted.kind, "ok");
-  const deps = { signature: selected.signature, parameters: [], callables: [], source: { kind: "item", value: { owner, node: nodeId(0) } } };
+  const deps = { signature: selected.signature, transport: { kind: "ordinary", parameters: [] },
+    callables: [], source: { kind: "item", value: { owner, node: nodeId(0) } } };
   const execution = summaryExecutionKey(selected).execution;
-  const request = { kind: "native", guarantee: admitted.value.guarantees[0], associations: [selected], execution,
+  const request = { kind: "native", guarantee: admitted.value[0], associations: [selected], execution,
     cells: constructedNativeCells(execution, summary, deps.source), relations: constructedNativeRelations(execution, deps.source) };
   const result = bindDeclaredSummary(deps, request);
   assert.deepEqual(result, { kind: "ok", value: emptySummary(selected), diagnostics: [] });
@@ -2435,7 +2320,7 @@ test("late native specialization retains every bound and rigid family and refuse
   }
 });
 
-test("fresh actual public declarations accept all nine ports and reject complete readonly/closed-port opposites", async () => {
+test("fresh actual public declarations accept the retained ports and reject readonly and removed-port opposites", async () => {
   const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
   const deps = isolationDeps(tooling, areas.areas.map(area => area.directory));
   const { production } = await isolationInputs(deps);
@@ -2454,38 +2339,40 @@ test("fresh actual public declarations accept all nine ports and reject complete
   }
   const positive = `import * as Libraries from "./libraries/index.js";
 import type * as Port from "./libraries/contract.js";
-import type { LibraryAuthoredSummary, LibraryRole } from "./snapshot/contract.js";
+import type { LibraryAuthoredSummary } from "./snapshot/contract.js";
 import type { LibraryExportIdentity } from "./ids/contract.js";
-export function inspect(catalogue: Port.LibraryCatalogue, bound: Port.BoundLibraries, libraries: Port.Libraries,
-  declared: readonly LibraryAuthoredSummary[], context: Port.LibraryRoleVerificationContext,
-  identity: LibraryExportIdentity, role: LibraryRole): void {
-  const ports: readonly [Port.BindRoles, Port.AdmitGuarantees, Port.LibraryExportKey, Port.LibraryRolesOf, Port.LibraryRoleOf,
-    Port.VerifyLibraryCatalogue, Port.VerifyAuthoredSummaries, Port.VerifyBoundLibraries, Port.VerifyLibraries] = [
-    Libraries.bindRoles, Libraries.admitGuarantees, Libraries.libraryExportKey, Libraries.libraryRolesOf, Libraries.libraryRoleOf,
-    Libraries.verifyLibraryCatalogue, Libraries.verifyAuthoredSummaries, Libraries.verifyBoundLibraries, Libraries.verifyLibraries];
-  const roles = Libraries.bindRoles(catalogue, context.definitionOfExport);
-  const summaries = Libraries.admitGuarantees(bound, declared, context.definitionOfExport);
+export function inspect(catalogue: Port.LibraryCatalogue, bound: Port.BoundLibraries,
+  declared: readonly LibraryAuthoredSummary[], definitionOfExport: Parameters<Port.BindRoles>[1],
+  identity: LibraryExportIdentity): void {
+  const ports: readonly [Port.BindRoles, Port.AdmitGuarantees, Port.LibraryExportKey,
+    Port.VerifyLibraryCatalogue, Port.VerifyAuthoredSummaries] = [
+    Libraries.bindRoles, Libraries.admitGuarantees, Libraries.libraryExportKey,
+    Libraries.verifyLibraryCatalogue, Libraries.verifyAuthoredSummaries];
+  const roles = Libraries.bindRoles(catalogue, definitionOfExport);
+  const summaries = Libraries.admitGuarantees(bound, declared, definitionOfExport);
   if (roles.kind === "ok") void roles.value.sourceRoles;
   else void roles.diagnostics;
-  if (summaries.kind === "ok") void summaries.value.guarantees;
+  if (summaries.kind === "ok") for (const guarantee of summaries.value) void guarantee.statement;
   else void summaries.diagnostics;
-  for (const binding of Libraries.libraryRolesOf(bound, role)) {
+  for (const binding of bound.sourceRoles) {
     const endpoint: LibraryExportIdentity = binding.identity;
     void endpoint; void binding.definition; void binding.role;
   }
-  void Libraries.libraryRoleOf(catalogue, identity);
+  void Libraries.libraryExportKey(identity);
   void Libraries.verifyLibraryCatalogue(catalogue); void Libraries.verifyAuthoredSummaries(catalogue, declared);
-  void Libraries.verifyBoundLibraries(bound, context); void Libraries.verifyLibraries(libraries, context); void ports;
+  void ports;
 }
 `;
   writeFileSync(resolve(stage, "positive.mts"), positive);
   const negatives = [
     ["readonly-source.mts", 'import type { LibraryCatalogue } from "./libraries/contract.js"; export function change(value: LibraryCatalogue): void { value.sources = []; }', 2540],
     ["readonly-binding.mts", 'import type { BoundLibraries } from "./libraries/contract.js"; export function change(value: BoundLibraries): void { value.sourceRoles.push(); }', 2339],
-    ["definition-only-role.mts", 'import { libraryRolesOf } from "./libraries/index.js"; import type { BoundLibraries } from "./libraries/contract.js"; import type { DefId } from "./ids/contract.js"; export function lookup(value: BoundLibraries): readonly DefId[] { return libraryRolesOf(value, "pointer"); }', 2322],
-    ["readonly-summary.mts", 'import type { Libraries } from "./libraries/contract.js"; export function change(value: Libraries): void { value.guarantees.push(); }', 2339],
+    ["removed-role-lookup.mts", 'import { libraryRolesOf } from "./libraries/index.js"; void libraryRolesOf;', 2305],
+    ["readonly-guarantee.mts", 'import type { AdmittedNativeGuarantee } from "./libraries/contract.js"; export function change(value: readonly AdmittedNativeGuarantee[]): void { value.push(); }', 2339],
     ["missing-reader.mts", 'import { admitGuarantees } from "./libraries/index.js"; admitGuarantees({ sources: [], sourceRoles: [] }, []);', 2554],
     ["static-register.mts", 'import { registerLibraries } from "./libraries/index.js"; void registerLibraries;', 2305],
+    ["bound-replay.mts", 'import { verifyBoundLibraries } from "./libraries/index.js"; void verifyBoundLibraries;', 2305],
+    ["admitted-replay.mts", 'import { verifyLibraries } from "./libraries/index.js"; void verifyLibraries;', 2305],
     ["mutable-verifier.mts", 'import { verifyLibraryCatalogue } from "./libraries/index.js"; import type { LibraryCatalogue, LibraryRule, LibrarySite } from "./libraries/contract.js"; import type { Violation } from "./diag/contract.js"; export const mutable: (input: LibraryCatalogue) => Violation<LibraryRule, LibrarySite>[] = verifyLibraryCatalogue;', 2322],
     ["incomplete-reader.mts", 'import type { NativeExportAssociation } from "./libraries/contract.js"; export const input: NativeExportAssociation = {};', 2322],
   ];

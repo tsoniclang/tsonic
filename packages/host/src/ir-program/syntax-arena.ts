@@ -2,10 +2,10 @@ import type { ChapterSyntaxSlots, TirBodyRoot, TirCallArguments, TirChapterSynta
   TirReadyCallable, TirTypedSyntax, TypedPhase } from "../ir-tir/contract.js";
 import { admitDefaultInitializer, chapterStatementSyntax, chapterSyntaxSlots, defaultInitializerSlot, defaultInitializerSyntax,
   layoutArgumentSlots, readChapterSyntaxSlot } from "../ir-tir/index.js";
-import type { ModuleBodies, TirDefaultOwner } from "./contract.js";
+import type { TirDefaultOwner } from "./contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
-import type { ApplicationSyntaxReceipt, ArrowFunction, BindingElementSyntaxReceipt, CheckedPhase, CheckedUnopenedDeclaration, Expression, HirNode, ObjectLiteralExpression,
-  ParameterSyntaxReceipt, RetainedSyntaxNode, SourceFile, SyntaxChildSlot, SyntaxCopyResult, SyntaxExpressionImage,
+import type { ApplicationSyntaxReceipt, ArrowFunction, BindingElementSyntaxReceipt, CheckedPhase, Expression, ObjectLiteralExpression,
+  ParameterSyntaxReceipt, RetainedSyntaxNode, SyntaxChildSlot, SyntaxCopyResult, SyntaxExpressionImage,
   SyntaxImage, SyntaxMaterialization, SyntaxNode, SyntaxPhaseCopy, SyntaxStructureReceipt } from "../ir-hir/contract.js";
 import { prepareSyntaxArgumentList, prepareSyntaxCopy } from "../ir-hir/index.js";
 import type { InvariantFailure } from "../diag/contract.js";
@@ -23,7 +23,7 @@ interface ChapterPath {
 
 interface ChapterSyntaxAdmission<Stop> {
   readonly root: (path: ChapterPath) => Stop | null;
-  readonly node: (path: ChapterPath, subject: TirChapterSyntax, ordinal: number) => SyntaxCopyResult<ChapterNodeShape | null, Stop>;
+  readonly node: (path: ChapterPath, subject: TirTypedSyntax, ordinal: number) => SyntaxCopyResult<ChapterNodeShape | null, Stop>;
   readonly edge: (path: ChapterPath, slot: TirChapterSyntaxSlot) => Stop | null;
   readonly initializer: (path: ChapterPath) => Stop | null;
   readonly defaultOf: ReadProjectedDefault<Stop> | null;
@@ -33,16 +33,10 @@ interface ChapterSyntaxAdmission<Stop> {
 
 export type ChapterNodeShape = SyntaxStructureReceipt<TypedPhase> | PreparedChapterHeader;
 
-export interface CheckedChapterImage {
-  readonly expressionOf: (source: Expression<CheckedPhase>) => Expression<CheckedPhase>;
-  readonly declarationOf: (source: CheckedUnopenedDeclaration) => CheckedUnopenedDeclaration;
-  readonly sourceFileOf: (source: SourceFile<CheckedPhase>) => SourceFile<CheckedPhase>;
-}
 
 export interface HeaderOperands {
   readonly references: TypeReferenceRewrite;
   readonly typed: SyntaxImage<TypedPhase>;
-  readonly checked: CheckedChapterImage;
   readonly callableOf: (source: TirReadyCallable) => TirReadyCallable;
 }
 
@@ -63,16 +57,14 @@ interface ChapterCallReceipt {
   readonly ordinal: number;
   readonly header: ApplicationSyntaxReceipt<TypedPhase>;
   readonly slots: Iterable<TirChapterSyntaxSlot>;
-  readonly copy: (typed: SyntaxExpressionImage<TypedPhase>, checked: ReadCheckedDefault) => TirCallArguments;
+  readonly copy: (typed: SyntaxExpressionImage<TypedPhase>) => TirCallArguments;
 }
 
-export interface ChapterSyntaxInventory {
-  readonly checkedRoots: readonly HirNode[];
+interface ChapterSyntaxInventory {
   readonly typed: readonly TirTypedSyntax[];
   readonly wireOf: (node: TirTypedSyntax["node"]) => number | undefined;
 }
 
-type ReadCheckedDefault = (root: Expression<CheckedPhase>) => Expression<CheckedPhase>;
 interface ReadProjectedDefault<Stop> {
   readonly rootOf: (owner: TirDefaultOwner) => { readonly kind: "complete"; readonly value: Expression<CheckedPhase> }
     | { readonly kind: "refused"; readonly stop: Stop };
@@ -88,21 +80,6 @@ export function chapterBodyRoot(node: TirBodyRoot): TirTypedSyntax {
   return node.kind === "SourceFile" ? { kind: "module-root", node } : { kind: "ordinary", node };
 }
 
-export function* moduleChapterRoots(module: ModuleBodies, at: string): Generator<ChapterRootSlot> {
-  yield { read: () => {
-    const actual = module.tree;
-    return actual.kind === "checked-root" ? { kind: "checked", node: actual.root } : { kind: "module-root", node: actual.root };
-  }, path: at + ".tree.root" };
-  for (const [position, body] of module.bodies.entries()) {
-    yield { read: () => chapterBodyRoot(body.tir.root), path: at + ".bodies[" + position + "].tir.root" };
-    const params = body.tir.params;
-    for (let index = 0; index < params.length; index += 1) {
-      const parameter = index;
-      yield { read: () => ({ kind: "formal", node: requirePresent(params[parameter], missingParameter) }),
-        path: at + ".bodies[" + position + "].tir.params[" + parameter + "]" };
-    }
-  }
-}
 
 function pathText(path: ChapterPath): string {
   const all: ChapterPath[] = [];
@@ -144,10 +121,9 @@ function retainCallArguments(header: ApplicationSyntaxReceipt<TypedPhase>, argum
         else if (slot.kind === "field-selector") yield { ...slot, read: () => (selector = slot.read()) };
       }
     }
-    return { kind: "call", ordinal: header.ordinal, header, slots: slots(), copy: (typed, checked) => {
-      const mapped = checked(requirePresent(selector, missingParameter));
-      if (mapped.kind !== "ArrowFunction") return throwInvariant(missingParameter);
-      return { kind: "field-offset-quote", loc, layout: typed(requirePresent(operand, missingParameter)), selector: mapped };
+    return { kind: "call", ordinal: header.ordinal, header, slots: slots(), copy: typed => {
+      return { kind: "field-offset-quote", loc, layout: typed(requirePresent(operand, missingParameter)),
+        selector: requirePresent(selector, missingParameter) };
     } };
   }
   let descriptor: ObjectLiteralExpression<CheckedPhase> | undefined;
@@ -163,21 +139,16 @@ function retainCallArguments(header: ApplicationSyntaxReceipt<TypedPhase>, argum
       } };
     }
   }
-  return { kind: "call", ordinal: header.ordinal, header, slots: slots(), copy: (typed, checked) => {
-    const source = requirePresent(descriptor, missingParameter);
-    const mapped = checked(source);
-    if (mapped.kind !== "ObjectLiteralExpression") return throwInvariant(missingParameter);
+  return { kind: "call", ordinal: header.ordinal, header, slots: slots(), copy: typed => {
     for (const operand of operands) operand.root = typed(operand.root);
-    return { kind: "layout-quote", loc, descriptor: mapped, operands };
+    return { kind: "layout-quote", loc, descriptor: requirePresent(descriptor, missingParameter), operands };
   } };
 }
 
 function walkChapterSyntax<Stop, Value>(
   roots: Iterable<ChapterRootSlot>, admission: ChapterSyntaxAdmission<Stop>,
-  rawSlots: ChapterSyntaxSlots, retainDefaults: boolean, finish: (inventory: ChapterSyntaxInventory, wires: ChapterWires) => Value,
+  rawSlots: ChapterSyntaxSlots, finish: (inventory: ChapterSyntaxInventory, wires: ChapterWires) => Value,
 ): { readonly kind: "complete"; readonly value: Value } | Stop {
-  const checkedRoots: HirNode[] = [];
-  const checkedSeen = new Set<HirNode>();
   const typed: TirTypedSyntax[] = [];
   const wires = new Map<TirTypedSyntax["node"], ChapterWire>();
   const active = new Set<TirTypedSyntax["node"]>();
@@ -208,12 +179,10 @@ function walkChapterSyntax<Stop, Value>(
           const initializer = admitDefaultInitializer(slot, () => admission.initializer(path), () => admission.edge(path, slot),
             project === null ? null : () => project.rootOf(owner));
           if (initializer.kind === "refused") return initializer.stop;
-          if (retainDefaults) {
-            const header = wires.get(owner);
-            if (typeof header !== "object" || header.kind !== "formal-header" && header.kind !== "binding-element")
-              return throwInvariant(missingParameter);
-            wires.set(owner, { kind: "default", ordinal: header.ordinal, initializer: initializer.value, header });
-          }
+          const header = wires.get(owner);
+          if (typeof header !== "object" || header.kind !== "formal-header" && header.kind !== "binding-element")
+            return throwInvariant(missingParameter);
+          wires.set(owner, { kind: "default", ordinal: header.ordinal, initializer: initializer.value, header });
           next = defaultInitializerSyntax(initializer.value);
         } else {
           const edge = admission.edge(path, slot);
@@ -231,14 +200,7 @@ function walkChapterSyntax<Stop, Value>(
         continue;
       }
       const subject = frame.subject;
-      if (subject.kind === "checked") {
-        if (checkedSeen.has(subject.node)) continue;
-        const retained = admission.node(frame.path, subject, checkedRoots.length);
-        if (retained.kind === "refused") return retained.stop;
-        checkedSeen.add(subject.node);
-        checkedRoots.push(subject.node);
-        continue;
-      }
+      if (subject.kind === "checked") continue;
       if (active.has(subject.node)) throw new TypeError(`Syntax child cycle at ${pathText(frame.path)}`);
       const retained = wires.get(subject.node);
       const prior = typeof retained === "number" ? retained : retained?.ordinal;
@@ -274,18 +236,13 @@ function walkChapterSyntax<Stop, Value>(
       pending.push({ kind: "children", subject, cursor: slots(subject), path: frame.path });
     }
   }
-  const inventory: ChapterSyntaxInventory = { typed, checkedRoots, wireOf: node => {
+  const inventory: ChapterSyntaxInventory = { typed, wireOf: node => {
     const entry = wires.get(node);
     return typeof entry === "number" ? entry : entry?.ordinal;
   } };
   return { kind: "complete", value: finish(inventory, wires) };
 }
 
-export function inventoryChapterSyntax<Stop>(
-  roots: Iterable<ChapterRootSlot>, admission: Omit<ChapterSyntaxAdmission<Stop>, "defaultOf">, rawSlots: ChapterSyntaxSlots,
-): { readonly kind: "complete"; readonly value: ChapterSyntaxInventory } | Stop {
-  return walkChapterSyntax(roots, { ...admission, defaultOf: null }, rawSlots, false, inventory => inventory);
-}
 
 interface ChapterNodeCopyAdmission<Stop> {
   readonly root: (path: ChapterPath) => Stop | null;
@@ -293,22 +250,20 @@ interface ChapterNodeCopyAdmission<Stop> {
   readonly initializer: (path: ChapterPath) => Stop | null;
   readonly defaultOf: ReadProjectedDefault<Stop> | null;
   readonly layout: (path: ChapterPath) => Stop | null;
-  readonly prepare: (subject: TirChapterSyntax, ordinal: number, copy: (node: SyntaxNode<TypedPhase>) => Stop | null) =>
+  readonly prepare: (subject: TirTypedSyntax, ordinal: number, copy: (node: SyntaxNode<TypedPhase>) => Stop | null) =>
     SyntaxCopyResult<ChapterNodeShape | null, Stop>;
 }
 
 export interface PreparedChapterNodeCopy<Image, Stop> {
-  readonly checkedRoots: readonly HirNode[];
   readonly headerOf: (node: TirTypedSyntax["node"]) => PreparedChapterHeader | null;
   readonly ordinaryOf: (node: TirTypedSyntax["node"]) => SyntaxNode<TypedPhase> | null;
-  readonly materialize: (image: Image, checkedDefault: ReadCheckedDefault) => SyntaxCopyResult<SyntaxImage<TypedPhase>, Stop>;
+  readonly materialize: (image: Image) => SyntaxCopyResult<SyntaxImage<TypedPhase>, Stop>;
 }
 
 export function prepareChapterNodeCopy<Image, Stop extends { readonly kind: "resource-limit" | "refused" }>(
   roots: Iterable<ChapterRootSlot>, phase: SyntaxPhaseCopy<TypedPhase, Stop, Image>,
   beforeNode: (node: SyntaxNode<TypedPhase>) => Stop | null, admission: ChapterNodeCopyAdmission<Stop>,
 ): SyntaxCopyResult<PreparedChapterNodeCopy<Image, Stop>, Stop> {
-  let checked: ReadCheckedDefault | undefined;
   let inventory: ChapterSyntaxInventory | undefined;
   let headerWires: ChapterWires | undefined;
   const prepared = prepareSyntaxCopy<TypedPhase, Stop, Image>(phase, beforeNode, copy => {
@@ -319,7 +274,7 @@ export function prepareChapterNodeCopy<Image, Stop extends { readonly kind: "res
       close: subject => {
         if (subject.kind === "ordinary" || subject.kind === "formal") postorder.push(subject.node);
       },
-    }, chapterSyntaxSlots, true, (value, wires): SyntaxMaterialization<TypedPhase, Image> => {
+    }, chapterSyntaxSlots, (value, wires): SyntaxMaterialization<TypedPhase, Image> => {
       inventory = value;
       headerWires = wires;
       return {
@@ -329,15 +284,13 @@ export function prepareChapterNodeCopy<Image, Stop extends { readonly kind: "res
           const entry = wires.get(node);
           if (entry === undefined || typeof entry === "number" || entry.kind !== "default") return throwInvariant(missingParameter);
           const initializer = entry.initializer;
-          if (initializer.kind === "checked-default")
-            return { kind: "checked-default", root: requirePresent(checked, missingParameter)(initializer.root) };
           if (initializer.kind === "ready-default") return { kind: "ready-default", root: expression(initializer.root) };
           return initializer;
         },
         copyCallArguments: (node, expression) => {
           const entry = wires.get(node);
           if (typeof entry !== "object" || entry.kind !== "call") return throwInvariant(missingParameter);
-          return entry.copy(expression, root => requirePresent(checked, missingParameter)(root));
+          return entry.copy(expression);
         },
       };
     });
@@ -345,7 +298,7 @@ export function prepareChapterNodeCopy<Image, Stop extends { readonly kind: "res
   });
   if (prepared.kind === "refused") return prepared;
   const admitted = requirePresent(inventory, missingParameter);
-  return { kind: "copied", value: { checkedRoots: admitted.checkedRoots,
+  return { kind: "copied", value: {
     headerOf: node => {
       const row = requirePresent(headerWires, missingParameter).get(node);
       return typeof row === "object" && (row.kind === "module" || row.kind === "callable") ? row : null;
@@ -355,10 +308,7 @@ export function prepareChapterNodeCopy<Image, Stop extends { readonly kind: "res
       const original = ordinal === undefined ? undefined : admitted.typed[ordinal];
       return original?.kind === "ordinary" && original.node === node ? original.node : null;
     },
-    materialize: (image, checkedDefault) => {
-      checked ??= checkedDefault;
-      return prepared.value(image);
-    },
+    materialize: prepared.value,
   } };
 }
 

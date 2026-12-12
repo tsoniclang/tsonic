@@ -1,7 +1,7 @@
-import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
+import type { DefId, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { LiteralTypeValue, MemberKey, TypeParameter } from "../ir-types/contract.js";
+import type { LiteralTypeValue, TypeParameter } from "../ir-types/contract.js";
 import { isGroup17 as isTypeNode } from "./syntax-capture.js";
 import type { RawNumericLiteral } from "./contract.js";
 import { numericTypeSpelling } from "./syntax-support.js";
@@ -14,6 +14,7 @@ export interface DeclarationLowering {
   readonly core: (node: NodeId) => Hir.HirCoreCapture;
   readonly definitions: ReadonlyMap<NodeId, DefId>;
   readonly resolution: (node: NodeId) => ConversionResult<Hir.HirResolution>;
+  readonly heritageBindingOf: (occurrence: SourceNodeRef) => ConversionResult<Hir.CapturedFact<Hir.HirBindingTarget>>;
   readonly heritage: (node: NodeId) => ConversionResult<Pick<Extract<Hir.CheckedInstantiation, { readonly role: "heritage" }>,
     "type" | "declarations">>;
   readonly memory: (node: NodeId) => Hir.CapturedFact<Hir.HirMemoryLayoutCapture | Hir.HirMemoryFieldCapture | null>;
@@ -23,9 +24,11 @@ export interface DeclarationLowering {
     ConversionResult<Extract<LiteralTypeValue, { readonly kind: "number" | "bigint" }>>;
   readonly numericOperand: (node: Hir.NumericLiteral<Syntax> | Hir.BigIntLiteral<Syntax>) => ConversionResult<Hir.CapturedFact<TyId>>;
   readonly signature: (node: NodeId) => ConversionResult<SigId>;
+  readonly callableTypeEndpoints: (node: Hir.FunctionTypeNode<Syntax> | Hir.ConstructorTypeNode<Syntax>, owner: DefId, type: Hir.CapturedFact<TyId>) =>
+    ConversionResult<readonly Hir.HirCallableEndpoint[]>;
   readonly expression: (node: Hir.Expression<Syntax>) => Hir.Expression<Checked>;
   readonly prepareNameExpression: (node: Hir.SyntaxNode<Syntax>, owner: DefId, typeOf: TypeReader) => ConversionResult<void>;
-  readonly property: (node: Hir.ComputedPropertyName<Syntax>) => ConversionResult<Hir.CapturedFact<MemberKey>>;
+  readonly property: (node: Hir.ComputedPropertyName<Syntax>) => ConversionResult<Pick<Hir.CheckedComputedProperty, "key" | "directGlobalSymbol">>;
 }
 
 function header(node: Hir.NodeHeader): Hir.NodeHeader {
@@ -139,9 +142,16 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
         result = { ...header(node), kind: node.kind, types: { loc: node.types.loc, nodes: node.types.nodes.map(child) }, tsonic }; break;
       case "ParenthesizedType": case "OptionalType": case "RestType":
         result = { ...header(node), kind: node.kind, type: child(node.type), tsonic }; break;
+      case "NamedTupleMember":
+        result = { ...node, name: { ...node.name, tsonic: { core: context.core(node.name.id), role: "tuple-label" } },
+          dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
+          questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
+          type: child(node.type), tsonic }; break;
       case "ArrayType": result = { ...header(node), kind: node.kind, elementType: child(node.elementType), tsonic }; break;
       case "FunctionType": case "ConstructorType": {
         const owner = definitionOf(context, node.id);
+        const signatures = context.callableTypeEndpoints(node, owner, type.value);
+        if (signatures.kind !== "complete") return signatures;
         const binders = typeParameters(context, node.typeParameters, owner, typeOf);
         if (binders.kind !== "complete") return binders;
         const formals = lowerCheckedParameters(context, node.parameters, owner, typeOf);
@@ -149,7 +159,7 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
         result = { ...header(node), kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers), typeParameters: binders.value,
           parameters: formals.value, type: node.type === null ? null : child(node.type),
           fullSignature: node.fullSignature === null ? null : child(node.fullSignature),
-          tsonic: { ...tsonic, parent: frame.parent, attributes: [], memory: context.memory(node.id), definition: owner } };
+          tsonic: { ...tsonic, parent: frame.parent, attributes: [], memory: context.memory(node.id), definition: owner, signatures: signatures.value } };
         break;
       }
       case "LiteralType": {
@@ -299,11 +309,13 @@ export function lowerCheckedType(context: DeclarationLowering, root: Hir.TypeNod
 
 export function propertyName(context: DeclarationLowering, node: Hir.PropertyName<Syntax>, declaration: DefId): ConversionResult<Hir.PropertyName<Checked>> {
   if (node.kind === "Identifier") return { kind: "complete", value: declarationName(context, node, declaration) };
+  if (node.kind === "PrivateIdentifier") return { kind: "complete", value: { ...header(node), kind: node.kind, text: node.text,
+    tsonic: { core: context.core(node.id), role: "declaration-name", declaration: { kind: "definition", definition: declaration } } } };
   if (node.kind === "ComputedPropertyName") {
     const key = context.property(node);
     if (key.kind !== "complete") return key;
     return { kind: "complete", value: { ...header(node), kind: node.kind,
-      expression: context.expression(node.expression), tsonic: { core: context.core(node.id), key: key.value,
+      expression: context.expression(node.expression), tsonic: { core: context.core(node.id), ...key.value,
         origins: { kind: "unavailable", reason: "not-provided", causes: [] } } } };
   }
   if (node.kind === "StringLiteral" || node.kind === "NumericLiteral") return { kind: "complete", value: { ...header(node), kind: node.kind, text: node.text, tokenFlags: node.tokenFlags,
@@ -381,7 +393,7 @@ export function typeParameters(context: DeclarationLowering, source: Hir.TypePar
 }
 
 type BodylessCallable = Extract<Hir.SyntaxNode<Syntax>, { readonly kind: "FunctionDeclaration" | "CallSignature" | "ConstructSignature"
-  | "MethodSignature" | "IndexSignature" | "GetAccessor" | "SetAccessor" }>;
+  | "Constructor" | "MethodDeclaration" | "MethodSignature" | "IndexSignature" | "GetAccessor" | "SetAccessor" }>;
 
 interface CheckedCallableHeader {
   readonly typeParameters: Hir.TypeParameterList<Checked> | null;
@@ -391,7 +403,7 @@ interface CheckedCallableHeader {
   readonly tsonic: Hir.CheckedCallable;
 }
 
-function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCallable, owner: DefId,
+export function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCallable, owner: DefId,
   declaration: DefId, typeOf: TypeReader, role: "advertised" | "api-signature" = "api-signature"): ConversionResult<CheckedCallableHeader> {
   if (node.fullSignature !== null) return fail("full signature annotation");
   const own = typeParameters(context, node.typeParameters, declaration, typeOf);
@@ -420,6 +432,14 @@ export function lowerCheckedBodylessFunction(context: DeclarationLowering, node:
     body: null, asteriskToken: null } };
 }
 
+export function lowerCheckedIndexSignature(context: DeclarationLowering, node: Hir.IndexSignatureDeclaration<Syntax>,
+  owner: DefId, declaration: DefId, typeOf: TypeReader): ConversionResult<Hir.IndexSignatureDeclaration<Checked>> {
+  const callable = bodylessCallableHeader(context, node, owner, declaration, typeOf);
+  if (callable.kind !== "complete") return callable;
+  return { kind: "complete", value: { ...header(node), ...callable.value, kind: node.kind,
+    modifiers: lowerCheckedModifiers(node.modifiers) } };
+}
+
 function typeElements(context: DeclarationLowering, source: readonly Hir.TypeElement<Syntax>[], owner: DefId,
   typeOf: TypeReader): ConversionResult<readonly Hir.TypeElement<Checked>[]> {
   const elements: Hir.TypeElement<Checked>[] = [];
@@ -438,7 +458,13 @@ function typeElements(context: DeclarationLowering, source: readonly Hir.TypeEle
           declaredType: type === null ? { kind: "available", value: null } : type.value.tsonic.type, inferredTypeBound: null, initializer: null } });
       continue;
     }
-    if (node.kind !== "CallSignature" && node.kind !== "ConstructSignature" && node.kind !== "MethodSignature" && node.kind !== "IndexSignature"
+    if (node.kind === "IndexSignature") {
+      const indexed = lowerCheckedIndexSignature(context, node, owner, declaration, typeOf);
+      if (indexed.kind !== "complete") return indexed;
+      elements.push(indexed.value);
+      continue;
+    }
+    if (node.kind !== "CallSignature" && node.kind !== "ConstructSignature" && node.kind !== "MethodSignature"
       && node.kind !== "GetAccessor" && node.kind !== "SetAccessor")
       return fail(node.kind);
     if ((node.kind === "GetAccessor" || node.kind === "SetAccessor") && (node.body !== null || node.asteriskToken !== null))
@@ -448,7 +474,6 @@ function typeElements(context: DeclarationLowering, source: readonly Hir.TypeEle
     const common = { ...header(node), ...callable.value };
     switch (node.kind) {
       case "CallSignature": case "ConstructSignature": elements.push({ ...common, kind: node.kind }); break;
-      case "IndexSignature": elements.push({ ...common, kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers) }); break;
       case "MethodSignature": case "GetAccessor": case "SetAccessor": {
         const name = propertyName(context, node.name, declaration);
         if (name.kind !== "complete") return name;
@@ -498,9 +523,16 @@ export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.I
         if (name.kind !== "complete") return name;
         expression = name.value;
         const resolution = name.value.tsonic.role === "type-name" ? name.value.tsonic.resolution : fail("the actual checked base name role");
-        if (declarations.kind === "available" && (resolution.kind !== "declarations"
-          || declarations.value.some(declaration => !resolution.definitions.includes(declaration))))
-          return fail("the checked base declaration group and source binding must agree");
+        if (declarations.kind === "available") {
+          let terminal = resolution;
+          if (resolution.kind === "binding") {
+            const resolved = context.heritageBindingOf(resolution.occurrence);
+            if (resolved.kind !== "complete") return resolved;
+            terminal = resolved.value.kind === "available" ? resolved.value.value : resolved.value;
+          }
+          if (terminal.kind !== "declarations" || declarations.value.some(declaration => !terminal.definitions.includes(declaration)))
+            return fail("the checked base declaration group and source binding must agree");
+        }
       } else {
         if (source.kind !== "ClassDeclaration" || type.kind !== "unavailable" || type.reason !== "checker-error") return fail("a qualified base");
         expression = context.expression(base.expression);

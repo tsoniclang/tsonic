@@ -3,7 +3,8 @@ import type { CheckerDiagnosticRef } from "../diag/contract.js";
 import type { DefId, RawComponentId, SourceNodeRef } from "../ids/contract.js";
 import { decodeBodyId, decodeDefId, encodeDefId } from "../ids/index.js";
 import type { HirBindingTarget, HirExportTarget, HirModuleBinding, HirModuleExport, CapturedFact } from "../ir-hir/contract.js";
-import type { MemberKey, MemberOrigin } from "../ir-types/contract.js";
+import type { MemberKey, MemberOrigin, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { LowerDeps, ModuleExports, ModuleSourceOccurrence, RawBindingTarget, RawFact, RawMemberKey, RawMemberOrigin, RawModule, RawNodeRef } from "./contract.js";
 import { isModuleBindingKind } from "../ir-hir/index.js";
 import { captureCheckerNumber } from "./literals.js";
@@ -71,36 +72,52 @@ function declarations(deps: LowerDeps, references: readonly RawNodeRef[]): HirEx
   return { kind: "declarations", definitions };
 }
 
-export function lowerMemberKey(context: MemberKeyLowering, key: RawMemberKey): LiteralResult<MemberKey> {
+export function lowerMemberKey(context: MemberKeyLowering, key: RawMemberKey): LiteralResult<MemberKey> | TypePublicationStop {
   if (key.kind === "text") return { kind: "complete", value: key };
   if (key.kind === "symbol")
     return { kind: "complete", value: { kind: "symbol", declaration: context.deps.definitionOf(key.declaration) } };
-  if (key.kind === "private") throw new TypeError("front: private member key lowering requires checked class support");
+  if (key.kind === "private") {
+    const prior = admitTypePublicationStep(context.deps.typeWork, 1);
+    if (prior !== null) return prior;
+    const reference = key.owner;
+    const name = key.name;
+    const paid = admitTypePublicationStep(context.deps.typeWork, 2 + reference.module.length + name.length, 1);
+    if (paid !== null) return paid;
+    const owner = sourceOccurrence(context.deps, reference);
+    if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression")
+      return fail("A private member key requires its actual declaring class.");
+    return { kind: "complete", value: { kind: "private", owner: context.deps.definitionOf(reference), name } };
+  }
   if (key.origin === undefined || key.origin.derived.length !== 0 || key.origin.length <= 0)
     return fail("A numeric member key requires its actual authored source name.");
   return captureCheckerNumber(context.deps.literalCapture, key.value, key.origin, context.raw.module, context, context.query);
 }
 
 export function lowerMemberOrigin(deps: LowerDeps, origin: RawMemberOrigin,
-  mapped?: { readonly component: RawComponentId; readonly key: MemberKey }): MemberOrigin {
+  slot?: { readonly component: RawComponentId; readonly key: MemberKey }): MemberOrigin {
   if (origin.kind === "declaration") return { kind: "declared", declaration: deps.definitionOf(origin.declaration) };
   if (origin.kind === "class-prototype") return { kind: "class-prototype", owner: deps.definitionOf(origin.declaration) };
   if (origin.kind === "intrinsic") return { kind: "intrinsic", symbol: origin.symbol };
   if (origin.kind === "source-member") {
     const source = sourceOccurrence(deps, origin.occurrence);
-    if ((source?.kind !== "PropertyAssignment" && source?.kind !== "BindingElement") || source.occurrence.kind !== "body")
+    if ((source?.kind !== "PropertyAssignment" && source?.kind !== "ShorthandPropertyAssignment" && source?.kind !== "BindingElement") || source.occurrence.kind !== "body")
       return fail("A source member requires its actual body-qualified property assignment or binding element.");
     return { kind: "source-member", occurrence: source.occurrence.value };
   }
-  if (mapped === undefined) throw new TypeError("front: mapped binding-member origin conversion is not implemented");
-  if (origin.source !== mapped.component) throw new TypeError("front: a mapped member requires its actual captured containing component");
+  if (slot === undefined || origin.source !== slot.component)
+    throw new TypeError("front: a " + origin.kind + " member requires its actual captured containing component");
   const source = sourceOccurrence(deps, origin.declaration);
+  if (origin.kind === "spread") {
+    if (source?.kind !== "ObjectLiteralExpression" || source.occurrence.kind !== "body")
+      return fail("A copied property must belong to its actual body-qualified object literal.");
+    return { kind: origin.kind, owner: source.occurrence, key: slot.key };
+  }
   if (source?.kind !== "MappedType" || source.occurrence.kind !== "item")
     return fail("A mapped member must retain its actual declaration-qualified MappedType.");
-  return { kind: "mapped", owner: source.occurrence, key: mapped.key };
+  return { kind: "mapped", owner: source.occurrence, key: slot.key };
 }
 
-export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindingTarget): LiteralResult<HirBindingTarget> {
+export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindingTarget): LiteralResult<HirBindingTarget> | TypePublicationStop {
   const { deps } = context;
   switch (target.kind) {
     case "declarations": return { kind: "complete", value: declarations(deps, target.declarations) };
@@ -122,7 +139,7 @@ export function lowerBindingTarget(context: MemberKeyLowering, target: RawBindin
   }
 }
 
-export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBindingTarget>): LiteralResult<CapturedFact<HirBindingTarget>> {
+export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBindingTarget>): LiteralResult<CapturedFact<HirBindingTarget>> | TypePublicationStop {
   if (raw.kind === "unavailable" && raw.reason === "checker-error") {
     let diagnostics: [CheckerDiagnosticRef, ...CheckerDiagnosticRef[]] | null = null;
     for (const cause of raw.causes) {
@@ -137,7 +154,7 @@ export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBin
   return target.kind === "complete" ? { kind: "complete", value: { kind: "available", value: target.value } } : target;
 }
 
-export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<ModuleExports> {
+export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<ModuleExports> | TypePublicationStop {
   const context: MemberKeyLowering = { deps, raw, checkerNumberBits: null, query: "lowerModuleExports" };
   const entries: HirModuleExport[] = [];
   const ordered = raw.exports.slice().sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
@@ -164,7 +181,27 @@ export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<Mo
       return fail("Each binding occurrence must have one owning raw module row.");
     seen.add(binding.binding.node);
     const occurrence = bindingOccurrence(deps, binding.binding) ?? fail("A captured binding must have a genuine ready source owner and syntax occurrence.");
-    const target = lowerBindingFact(context, binding.target);
+    const rawTarget = binding.target;
+    if (rawTarget.kind === "declaration-meanings") {
+      const fields = admitTypePublicationStep(deps.typeWork, 4, 2);
+      if (fields !== null) return fields;
+      const read = (references: readonly RawNodeRef[]) => {
+        const reserve = admitTypePublicationStep(deps.typeWork, 1 + references.length, 2);
+        if (reserve !== null) return reserve;
+        const target = declarations(deps, references);
+        if (target.kind !== "declarations") return fail("Separate declaration meanings cannot replace the actual nearest binding.");
+        return target;
+      };
+      const allTarget = read(rawTarget.declarations);
+      if (allTarget.kind !== "declarations") return allTarget;
+      const typeTarget = read(rawTarget.typeDeclarations);
+      if (typeTarget.kind !== "declarations") return typeTarget;
+      const valueTarget = read(rawTarget.valueDeclarations);
+      if (valueTarget.kind !== "declarations") return valueTarget;
+      bindings.push({ occurrence, target: { kind: "declaration-meanings", all: allTarget, type: typeTarget, value: valueTarget } });
+      continue;
+    }
+    const target = lowerBindingFact(context, rawTarget);
     if (target.kind !== "complete") return target;
     bindings.push({ occurrence, target: target.value });
   }

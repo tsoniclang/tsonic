@@ -2,15 +2,16 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { BindingVector, BodyInstance } from "../ir-types/contract.js";
-import type { CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ClassDeclaration, ClassElement, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, SetAccessorDeclaration } from "../ir-hir/contract.js";
+import type { BindingVector, BodyInstance, Signature } from "../ir-types/contract.js";
+import type { ArrowFunction, CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, FunctionExpression, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ClassDeclaration, ClassElement, ComputedPropertyName, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, PropertyName, SetAccessorDeclaration } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
-import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
+import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedClosure, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
 import { admitTypePublicationStep, internType, refuseTypeConstruction, typePublicationRefusalOf } from "../ir-types/index.js";
 import type { AttachDefault, ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "./contract.js";
 import { callableTypeHeader, classBodylessMember, classTypeHeader, declarationAlias, declarationFunction, declarationInterface, declarationModifiers as modifiers, declarationName as name, declarationType as annotation, propertyName } from "./declarations.js";
 import { elaborateExport, elaborateImport, moduleLinkRefusal } from "./imports.js";
+import { inheritedFieldOf } from "./class-construction.js";
 
 function defect(message: string): never {
   return throwInvariant({ owner: "elaborate", query: null, origin: null, message });
@@ -55,6 +56,34 @@ export function elaborateParameter<State>(deps: ElaborateDeps<State>, node: Para
     name: name(node.name, selected.storage), type: type.value, initializer, tsonic: selected } };
 }
 
+function callableResult<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<CheckedPhase> | FunctionExpression<CheckedPhase>
+  | ArrowFunction<CheckedPhase> | ClassCallable, body: TirBody, signature: Signature): Extract<Result<never>, { kind: "refused" }> | null {
+  const invalid = () => defect("The typed body must retain its actual placed signature and completion.");
+  if (signature.kind !== "call" || signature.declaration !== body.owner) return invalid();
+  if (!body.asynchronous && !body.generator)
+    return signature.result === body.completion && body.yielded === null && body.sent === null ? null : invalid();
+  const stopped = admitTypePublicationStep(deps.typeWork, 10 + body.body.length);
+  if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "elaborateBody", key: body.body });
+  const source = deps.bodyOf(body.body);
+  if (source === null || source.body !== body.body || source.owner !== body.owner || source.root !== node.body) return invalid();
+  const suspension = source.suspension;
+  if (suspension === null || suspension.kind === "placed-async"
+    || (suspension.kind !== "async") !== body.generator || (suspension.kind !== "generator") !== body.asynchronous)
+    return invalid();
+  const completion = suspension.completion;
+  if (completion.kind !== "available" || completion.value.type !== body.completion) return invalid();
+  const start = completion.value.component.path[0];
+  if (start?.kind !== "result") return invalid();
+  const original = deps.signatureOf(start.signature);
+  if (original.declaration !== source.owner || original.result !== signature.result) return invalid();
+  if (suspension.kind === "async") return body.yielded === null && body.sent === null ? null : invalid();
+  const channels = admitTypePublicationStep(deps.typeWork, 4);
+  if (channels !== null) return refuseTypeConstruction(deps.typeWork, channels, node.origin, { query: "elaborateBody", key: body.body });
+  const yielded = suspension.yielded;
+  const sent = suspension.sent;
+  return yielded.kind === "available" && yielded.value.type === body.yielded && sent.kind === "available" && sent.value.type === body.sent ? null : invalid();
+}
+
 function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<CheckedPhase>, body: TirBody): Result<TirReadyCallable> {
   const checked = node.tsonic;
   if (body.body !== checked.body || body.owner !== checked.definition || body.root.kind !== "Block")
@@ -64,8 +93,8 @@ function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<C
   if (checked.signatures.length !== 1 || endpoint?.body !== body.body || endpoint.declaration !== checked.definition || endpoint.role !== "api-body")
     return defect("not elaborated yet: a separate advertised or unrelated callable endpoint.");
   const signature = deps.signatureOf(body.signature);
-  if (signature.declaration !== checked.definition || signature.result !== body.completion)
-    return defect("The typed body must retain its actual placed signature and completion.");
+  const refusal = callableResult(deps, node, body, signature);
+  if (refusal !== null) return refusal;
   if (node.parameters.nodes.length !== body.params.length)
     return defect("The selected callable header must retain exactly its actual parameter inventory.");
   const header = callableTypeHeader(deps, node);
@@ -82,6 +111,38 @@ function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<C
       template: templateOf(body), attributes: checked.attributes } } };
 }
 
+export function elaborateClosure<State>(deps: ElaborateDeps<State>, node: ArrowFunction<CheckedPhase> | FunctionExpression<CheckedPhase>,
+  child: TirBody, value: Omit<TypedClosure, "callable">): Result<ArrowFunction<TypedPhase> | FunctionExpression<TypedPhase>> {
+  const checked = node.tsonic;
+  if ("role" in checked) return defect("A quoted selector has no callable creation.");
+  const signature = deps.signatureOf(child.signature);
+  const root = child.root;
+  if (child.body !== checked.body || child.owner !== checked.definition || root.kind === "SourceFile" || root.id !== node.body?.id
+    || root.parent !== node.id || signature.kind !== "call" || signature.declaration !== checked.definition
+    || child.params.length !== node.parameters.nodes.length)
+    return defect("A closure requires its actual separately placed callable body and headers.");
+  const refusal = callableResult(deps, node, child, signature);
+  if (refusal !== null) return refusal;
+  const shaped = callableTypeHeader(deps, node);
+  if (shaped.kind === "refused") return shaped;
+  const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {
+    const selected = child.params[index];
+    if (selected === undefined || selected.id !== parameter.id || selected.parent !== node.id)
+      return defect("A closure reuses its actual typed formal occurrences.");
+    return selected;
+  }) };
+  const common = { id: node.id, parent: node.parent, origin: node.origin, flags: node.flags, loc: node.loc,
+    ...shaped.value, modifiers: modifiers(node.modifiers), parameters,
+    asteriskToken: node.asteriskToken === null ? null : { ...node.asteriskToken, tsonic: null },
+    tsonic: { ...value, callable: { definition: checked.definition, parameters: checked.parameters, signatures: checked.signatures,
+      template: templateOf(child), attributes: checked.attributes } } };
+  if (node.kind === "ArrowFunction") return { kind: "ok", diagnostics: [], value: { ...common, kind: "ArrowFunction",
+    equalsGreaterThanToken: { ...node.equalsGreaterThanToken, tsonic: null }, body: root } };
+  if (root.kind !== "Block") return defect("A function expression retains its actual block root.");
+  return { kind: "ok", diagnostics: [], value: { ...common, kind: "FunctionExpression",
+    name: node.name === null ? null : name(node.name, null), body: root } };
+}
+
 function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase> | EnumMember<CheckedPhase> | PropertyDeclaration<CheckedPhase>,
   definition: DefId, body: TirBody | null): Expression<TypedPhase> | null {
   if (body === null) {
@@ -96,15 +157,19 @@ function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableD
 }
 
 export function elaborateVariable<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase>,
-  bodies: ReadonlyMap<BodyId, TirBody>, definition: DefId): Result<VariableDeclaration<TypedPhase>> {
+  child: ElaborationChild | undefined, definition: DefId): Result<VariableDeclaration<TypedPhase>> | ElaborationNoResult {
   const checked = node.tsonic;
   if (node.name.kind !== "Identifier" || !("declaration" in checked) || checked.declaration.kind === "definition" && checked.declaration.definition !== definition)
     return defect("A variable requires its actual checked declaration and identifier.");
   const type = annotation(deps, node.type);
   if (type.kind === "refused") return type;
   if (checked.declaredType.kind !== "available") return defect("A module variable requires its actual checked annotation availability.");
-  const body = checked.initializer === null ? null : bodies.get(checked.initializer)
-    ?? defect("A module variable requires its actual completed initializer execution.");
+  if (child !== undefined && "kind" in child) {
+    if (child.kind === "no-result" && child.instance.body === checked.initializer) return child;
+    return defect("A variable requires its own demanded initializer attempt.");
+  }
+  const body = checked.initializer === null ? null : child
+    ?? defect("A variable requires its actual completed initializer execution.");
   const initializer = completedInitializer(deps, node, definition, body);
   const storage = checked.declaredType.value ?? body?.completion
     ?? defect("A variable without an annotation or initializer requires its actual inferred storage producer.");
@@ -122,6 +187,15 @@ export function elaborateCatchBinding<State>(deps: ElaborateDeps<State>, node: V
   const carrier = deps.typeOf(storage);
   if (carrier.kind !== "intrinsic" || carrier.intrinsic !== "unknown")
     return defect("An exception binding requires its selected intrinsic unknown carrier.");
+  const type = annotation(deps, node.type);
+  if (type.kind === "refused") return type;
+  return { kind: "ok", diagnostics: [], value: typedVariable(node, node.name, type.value, null, storage) };
+}
+
+export function elaborateIterationBinding<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase>,
+  storage: TyId): Result<VariableDeclaration<TypedPhase>> {
+  if (node.name.kind !== "Identifier" || !("initializer" in node.tsonic) || node.initializer !== null || node.tsonic.initializer !== null)
+    return defect("An iteration binding requires its actual named declaration without an ordinary initializer.");
   const type = annotation(deps, node.type);
   if (type.kind === "refused") return type;
   return { kind: "ok", diagnostics: [], value: typedVariable(node, node.name, type.value, null, storage) };
@@ -169,16 +243,21 @@ function elaborateEnum<State>(deps: ElaborateDeps<State>, node: EnumDeclaration<
 type ClassCallable = ConstructorDeclaration<CheckedPhase> | MethodDeclaration<CheckedPhase>
   | GetAccessorDeclaration<CheckedPhase> | SetAccessorDeclaration<CheckedPhase>;
 
-function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody): Result<ClassElement<TypedPhase>> {
+export function readyMemberCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody,
+  selectedName: PropertyName<TypedPhase> | null): Result<ClassElement<TypedPhase>> {
   const selected = node.tsonic;
   const signature = deps.signatureOf(body.signature);
   const completion = node.kind === "Constructor" ? deps.typeOf(body.completion) : null;
   if (body.body !== selected.body || body.owner !== selected.definition || body.root.kind !== "Block"
     || body.root.id !== node.body?.id || body.root.parent !== node.id
     || (node.kind === "Constructor" ? signature.kind !== "construct" || completion?.kind !== "intrinsic" || completion.intrinsic !== "void"
-      : signature.kind !== "call" || signature.result !== body.completion)
+      : signature.kind !== "call")
     || body.params.length !== node.parameters.nodes.length)
     return defect("A class callable must retain its actual separately placed body and headers.");
+  if (node.kind !== "Constructor") {
+    const refusal = callableResult(deps, node, body, signature);
+    if (refusal !== null) return refusal;
+  }
   const type = callableTypeHeader(deps, { typeParameters: node.typeParameters, type: node.type, fullSignature: node.fullSignature });
   if (type.kind === "refused") return type;
   const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {
@@ -192,12 +271,14 @@ function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallab
     tsonic: { definition: selected.definition, parameters: selected.parameters, signatures: selected.signatures,
       attributes: selected.attributes, template: templateOf(body) } };
   if (node.kind === "Constructor") return { kind: "ok", diagnostics: [], value: { ...common, kind: "Constructor" } };
-  return { kind: "ok", diagnostics: [], value: { ...common, kind: node.kind, name: propertyName(node.name),
+  if (selectedName === null) return defect("An executable class callable must retain its actual completed name.");
+  return { kind: "ok", diagnostics: [], value: { ...common, kind: node.kind, name: selectedName,
     postfixToken: node.postfixToken === null ? null : { ...node.postfixToken, tsonic: null } } };
 }
 
 function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaration<CheckedPhase>, children: ReadonlyMap<BodyId, ElaborationChild>,
-  causes: ElaborationCause[], bindings: BindingVector, execution: BodyInstance["bindings"]["kind"]): Result<ClassDeclaration<TypedPhase> | null> {
+  causes: ElaborationCause[], bindings: BindingVector, execution: BodyInstance["bindings"]["kind"],
+  keyOf: ClassKeyOf, append: (diagnostics: readonly Diagnostic[]) => void): Result<ClassDeclaration<TypedPhase> | null> {
   const definition = node.tsonic.definition;
   const unit = { query: "elaborate", key: definition };
   const admit = (work: number, records = 0) => {
@@ -206,7 +287,21 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
   };
   const setup = admit(1, 4);
   if (setup !== null) return setup;
-  const header = classTypeHeader(deps, node, bindings, admit);
+  const completeName = (name: PropertyName<CheckedPhase>): PropertyName<TypedPhase> | null => {
+    if (name.kind !== "ComputedPropertyName") return propertyName(name);
+    const cut = deps.cuts.syntax(name);
+    if (cut !== null) { causes.push({ kind: "form", cut }); return null; }
+    const selected = keyOf(node, name);
+    if (selected === null) return defect("A computed class name has no completed expression in its actual execution.");
+    if (selected.kind === "no-result") {
+      causes.push(...selected.causes);
+      append(selected.diagnostics);
+      return null;
+    }
+    return selected;
+  };
+  let base: TyId | null = null;
+  const header = classTypeHeader(deps, node, bindings, type => { base = type; }, admit);
   if (header.kind === "refused") return header;
   const members: ClassElement<TypedPhase>[] = [];
   const firstCause = causes.length;
@@ -249,9 +344,15 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
           return defect("A class field must retain its actual storage and eligible initializer result.");
         const type = annotation(deps, member.type);
         if (type.kind === "refused") return type;
-        members.push({ ...member, modifiers: modifiers(member.modifiers), name: propertyName(member.name), type: type.value, initializer: root,
+        const name = placement === "nonexecuting" ? propertyName(member.name) : completeName(member.name);
+        if (name === null) continue;
+        const inheritedField = placement === "instance" && base !== null
+          ? inheritedFieldOf(deps, definition, base, owner, member.origin, unit) : undefined;
+        if (typeof inheritedField === "object" && inheritedField !== null) return inheritedField;
+        members.push({ ...member, modifiers: modifiers(member.modifiers), name, type: type.value, initializer: root,
           postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
-          tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement } });
+          tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement,
+            ...(inheritedField === undefined ? {} : { inheritedField }) } });
         break;
       }
       case "ClassStaticBlockDeclaration": {
@@ -274,7 +375,13 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
         if (member.kind === "IndexSignature" && id !== null) return defect("A class index declaration cannot name an execution.");
         const body = id === null ? null : bodyAt(id, "parametric");
         if (id !== null && body === null) continue;
-        const result = body === null || member.kind === "IndexSignature" ? classBodylessMember(deps, member) : readyClassCallable(deps, member, body);
+        let result: Result<ClassElement<TypedPhase>>;
+        if (body === null || member.kind === "IndexSignature") result = classBodylessMember(deps, member);
+        else {
+          const name = member.kind === "Constructor" ? null : completeName(member.name);
+          if (name === null && member.kind !== "Constructor") continue;
+          result = readyMemberCallable(deps, member, body, name);
+        }
         if (result.kind === "refused") return result;
         members.push(result.value);
         break;
@@ -289,14 +396,19 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
 export function isInlineModuleStatement(statement: Statement<CheckedPhase>): boolean {
   return statement.kind === "ExpressionStatement" || statement.kind === "ThrowStatement" || statement.kind === "EmptyStatement"
     || statement.kind === "VariableStatement" || statement.kind === "Block" || statement.kind === "IfStatement" || statement.kind === "LabeledStatement"
-    || statement.kind === "WhileStatement" || statement.kind === "DoStatement" || statement.kind === "ForStatement"
+    || statement.kind === "WhileStatement" || statement.kind === "DoStatement" || statement.kind === "ForStatement" || statement.kind === "ForOfStatement"
+    || statement.kind === "ForInStatement"
     || statement.kind === "SwitchStatement";
 }
+
+type ClassKeyOf = (owner: ClassDeclaration<CheckedPhase>, name: ComputedPropertyName<CheckedPhase>) =>
+  ComputedPropertyName<TypedPhase> | ElaborationNoResult | null;
 
 export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: SourceFile<CheckedPhase>,
   children: ReadonlyMap<BodyId, ElaborationChild>, instance: BodyInstance,
   typing: ElaborationNoResult | { readonly kind: "ready"; readonly template: TypedBodyTemplate;
-    readonly statementOf: (statement: Statement<CheckedPhase>) => Statement<TypedPhase> | ElaborationNoResult },
+    readonly statementOf: (statement: Statement<CheckedPhase>) => Statement<TypedPhase> | ElaborationNoResult;
+    readonly classKeyOf: ClassKeyOf },
 ): Result<TirModuleRoot> | ElaborationNoResult {
   const statements: TirModuleStatement[] = [];
   let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
@@ -370,7 +482,8 @@ export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: S
       case "TypeAliasDeclaration": selected = declarationAlias(deps, statement); break;
       case "ClassDeclaration": {
         if (typing.kind !== "ready") continue;
-        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings, instance.bindings.kind);
+        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings, instance.bindings.kind,
+          typing.classKeyOf, append);
         if (result.kind === "ok") {
           if (result.value !== null) statements.push({ kind: "ready-statement", node: result.value });
           continue;

@@ -1,0 +1,156 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { libraryExportKey } from "../../packages/host/dist/libraries/index.js";
+import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+
+const source = `import { certify } from "native:safety";
+import { certify as peer } from "native:peer";
+export function guarded(flag: boolean): boolean {
+  if (certify(flag)) return peer(flag);
+  return flag;
+}`;
+
+const zeroInputCallback = { parameterIndex: 0, timing: "synchronous", rejection: null, inputs: [] };
+
+function installedProviders(fixture, claimedEffects, { claim = "boolean" } = {}) {
+  const registrations = ["safety", "peer"].map((name, position) => {
+    const root = `/provider-${name}`;
+    const specifier = `native:${name}`;
+    const packageName = `provider-${name}`;
+    const packageId = fixture.packageOf(root);
+    const identity = { id: `writer.${name}`, version: "1.0.0",
+      extensionContractVersion: fixture.sdk.TstsSourceProviderContractVersion,
+      diagnosticRange: { start: 9910000 + position * 100, end: 9910099 + position * 100 } };
+    const module = { providerId: identity.id, providerVersion: identity.version, packageName,
+      moduleSpecifier: specifier, providerModuleId: "guards" };
+    const endpoint = { module, exportId: "certify", memberId: null, signatureId: "boolean" };
+    const signatures = [{ id: endpoint.signatureId,
+      parameters: [{ name: "flag", type: { kind: "boolean" } }], returnType: { kind: "boolean" } },
+    { id: "callable", parameters: [{ name: "run", type: { kind: "function", id: "run", parameters: [],
+      returnType: { kind: "boolean" } } }], returnType: { kind: "boolean" } }];
+    const provider = { identity, declarationMaterialization: "complete",
+      ownsModule: requested => ({ kind: requested === specifier ? "owned" : "unowned" }),
+      resolveModule: moduleSpecifier => ({ kind: "virtual", moduleSpecifier, virtualFileName: `${root}/guards.d.ts`,
+        providerModuleId: module.providerModuleId }),
+      getDeclarationModel: () => ({ moduleSpecifier: specifier, providerModuleId: module.providerModuleId,
+        exports: [{ id: endpoint.exportId, name: endpoint.exportId, kind: "function", signatures }] }),
+    };
+    return { root, packageName, packageId, provider, endpoint,
+      reference: { package: packageId, moduleSpecifier: "./plugin.js", exportId: "provider", version: "1" } };
+  });
+  const [author] = registrations;
+  const identity = claim === "callable" ? { ...author.endpoint, signatureId: "callable" } : author.endpoint;
+  const statement = { identity, projections: [], producers: [],
+    origins: [{ id: 0, kind: "complete", producers: [], includesAbsence: false }], boundaries: [],
+    parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [],
+    invocationOnlyParameters: [], suspends: false, bindingDependent: false, ...claimedEffects };
+  const library = { package: author.packageId, path: `${author.root}/library.json`, roles: [], declaredSummaries: [statement] };
+  const options = analysisInput(fixture, "sdk-minimal", source, ["guarded"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    providerPackages: registrations.map(({ root, packageName }) => ({ root, name: packageName })),
+    declarationProviders: registrations.map(({ reference }) => reference),
+    externalEntries: options.snapshot.contributions.externalEntries,
+    extraFiles: { [library.path]: JSON.stringify(library) },
+  });
+  const captured = snapshot.source.input;
+  const packages = { ...captured.packages, libraryData: [library],
+    packages: captured.packages.packages.map(row => row.id === author.packageId ? { ...row, libraryEntry: library.path } : row) };
+  const extensions = fixture.front.createCheckerExtensions(registrations.map(({ reference, provider }) =>
+    ({ reference, outputs: [{ kind: "declaration-provider", value: provider }] })));
+  const input = { ...options, snapshot: { ...snapshot, source: fixture.preparedSource({ ...captured, packages }) }, extensions };
+  assert.deepEqual(fixture.snapshots.verifySnapshot(input.snapshot, fixture.front.extensionReferencesOf(extensions)), []);
+  return { input, statement };
+}
+
+function callerSites(module) {
+  const guarded = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const body = module.bodies.find(row => row.root === guarded.body);
+  assert.ok(body);
+  const conditional = guarded.body.statements.nodes[0];
+  assert.equal(conditional.kind, "IfStatement");
+  const checker = conditional.expression;
+  const lookalike = conditional.thenStatement.expression;
+  assert.equal(checker.kind, "CallExpression");
+  assert.equal(lookalike.kind, "CallExpression");
+  return { body: body.body, sites: [checker, lookalike] };
+}
+
+test("a registered provider guarantee belongs to its selected authored condition, not an equal peer", async () => {
+  const fixture = await loadFrontFixture();
+  const { input, statement } = installedProviders(fixture, {});
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const { body, sites } = callerSites(module);
+  const endpoints = sites.map(site => {
+    assert.equal(site.tsonic.core.provider.kind, "available");
+    assert.notEqual(site.tsonic.core.provider.value, null);
+    return site.tsonic.core.provider.value;
+  });
+  assert.notEqual(endpoints[0], endpoints[1]);
+  const guarantee = captured.value.nativeGuaranteeOf(endpoints[0]);
+  assert.equal(guarantee?.statement === statement, true);
+  assert.equal(captured.value.nativeGuaranteeOf(endpoints[1]), null);
+  const { result: compiled, summaries: compiledSummaries, inventory: compiledInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
+  const { index } = compiled.value;
+  const carrierTypes = [];
+  for (const [ordinal, endpoint] of endpoints.entries()) {
+    const summary = compiledSummaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === endpoint);
+    assert.ok(summary);
+    assert.equal(summary.key.execution.provided, 1);
+    assert.equal(summary.returns, true);
+    assert.equal(summary.unwinds, true);
+    const signature = index.types.signatures[summary.signature];
+    assert.equal(signature.declaration, endpoint);
+    carrierTypes.push([signature.parameters[0].type, signature.result]);
+    assert.equal(summary.parameters[0].writes.kind, ordinal === 0 ? "complete" : "open");
+    assert.equal(summary.retention.length, ordinal === 0 ? 0 : 1);
+    assert.equal(summary.retention[0]?.into.kind, ordinal === 0 ? undefined : "external");
+    const edges = compiledInventory.dependencies.filter(row => row.reason === "call" && row.target.kind === "declared"
+      && row.target.execution.request.definition === endpoint);
+    assert.equal(edges.length, 1);
+    assert.deepEqual(edges[0].at, { body, node: sites[ordinal].id });
+  }
+  assert.deepEqual(carrierTypes[0], carrierTypes[1]);
+});
+
+test("an actual zero-argument callable overload can admit a guarantee without an input mapping", async () => {
+  const fixture = await loadFrontFixture();
+  const valid = installedProviders(fixture, { callbacks: [zeroInputCallback] }, { claim: "callable" });
+  const captured = captureSourceBarrier(valid.input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const admitted = [...captured.value.descriptions.keys()].map(captured.value.nativeGuaranteeOf)
+    .find(row => row?.statement === valid.statement);
+  assert.ok(admitted);
+  const declaration = captured.value.checked.declarationSourceOf(admitted.declaration);
+  const callable = captured.value.checked.nodeOf(declaration);
+  assert.equal(callable.parameters.nodes.length, 1);
+  const annotation = callable.parameters.nodes[0].type;
+  assert.equal(annotation.kind, "ParenthesizedType");
+  const formalType = annotation.type;
+  assert.equal(formalType.kind, "FunctionType");
+  assert.equal(formalType.parameters.nodes.length, 0);
+  const caller = captured.value.modules.find(row => row.module.module === valid.input.snapshot.entryPoint).module;
+  for (const site of callerSites(caller).sites) {
+    assert.equal(site.tsonic.core.provider.kind, "available");
+    assert.notEqual(site.tsonic.core.provider.value, admitted.declaration);
+    assert.equal(captured.value.nativeGuaranteeOf(site.tsonic.core.provider.value), null);
+  }
+});
+
+test("the registration rejects a zero-input callback claim on a Boolean formal", async () => {
+  const fixture = await loadFrontFixture();
+  const { input, statement } = installedProviders(fixture, { callbacks: [zeroInputCallback] });
+  const result = captureSourceBarrier(input);
+  assert.equal(result.kind, "refused", "selecting the actual Boolean endpoint cannot admit a callback claim");
+  assert.equal("value" in result, false);
+  assert.deepEqual(result.diagnostics.map(row => [row.code.name, row.source, row.evidence]), [
+    ["TSONIC_LIBRARY_SUMMARY_BINDING_INVALID", "libraries", [libraryExportKey(statement.identity)]],
+  ]);
+});

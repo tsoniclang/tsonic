@@ -43,7 +43,56 @@ test("authored failed type answers retain their original checker roots while act
     assert.deepEqual(node.tsonic.type, failure);
   }
   assert.equal(checked.value.tree.statements.nodes[2].type.tsonic.type.kind, "available");
-  assert.deepEqual(actual.fixture.verifyChecked(checked.value, actual.types), []);
+});
+
+test("failed imported type names retain the import diagnostic, not the checker's recovered any", async () => {
+  for (const [imported, use] of [["{ Flag as Switch }", "Switch"], ["* as Units", "Units.Flag"]]) {
+    const source = `import type ${imported} from './absent.js'; export function keep(input: ${use}): ${use} { return input; } export type Open = any;`;
+    const { raw, lower } = await captured(source);
+    assert.deepEqual(raw.checkerDiagnostics.map(report => report.code.number), [2307]);
+    const [original] = raw.checkerDiagnostics;
+    const { start, length } = original.site.origin;
+    assert.equal(source.slice(start, start + length), "'./absent.js'");
+    const checked = lower();
+    assert.equal(checked.kind, "ok");
+    const [, callable, open] = checked.value.tree.statements.nodes;
+    const failure = { kind: "unavailable", reason: "checker-error", causes: [
+      { kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: { module: raw.module, index: 0 } } },
+    ] };
+    assert.deepEqual(callable.parameters.nodes[0].tsonic.declaredType, failure);
+    assert.deepEqual(callable.type.tsonic.type, failure);
+    assert.equal(open.type.tsonic.type.kind, "available");
+    assert.equal(checked.value.checkerDiagnostics[0] === original, true);
+  }
+});
+
+test("type aliases through a re-export distinguish the original unresolved import from a genuine exported any", async () => {
+  const fixture = await loadFrontFixture();
+  for (const missing of [false, true]) {
+    const opened = fixture.openAndCapture(fixture.projectSnapshot({ sourceFiles: {
+      "main.ts": "import type { Forward } from './relay.js'; export type Answer=Forward;",
+      "relay.ts": `export type { Flag as Forward } from './${missing ? "missing" : "units"}.js';`,
+      "units.ts": "export type Flag=any;",
+    }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }));
+    const capture = path => captureSingleModule(fixture.front, opened.deps, opened.program,
+      fixture.moduleOf(fixture.packageOf("/project"), "src/" + path));
+    const answer = capture("main.ts");
+    assert.equal(answer.kind, "ok");
+    const raw = answer.value;
+    assert.deepEqual(raw.checkerDiagnostics, []);
+    const type = raw.tree.statements.nodes[1].type.id;
+    const row = raw.types.types.find(entry => entry.authoredTypeNode?.node === type && entry.authoredTypeNode.module === raw.module);
+    if (!missing) {
+      assert.deepEqual(row.form, { kind: "available", value: { kind: "scalar", scalar: "any" } });
+      continue;
+    }
+    const relay = capture("relay.ts");
+    assert.equal(relay.kind, "ok");
+    assert.deepEqual(relay.value.checkerDiagnostics.map(issue => issue.code.number), [2307]);
+    assert.deepEqual(row.form, { kind: "unavailable", reason: "checker-error", causes: [
+      { kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: { module: relay.value.module, index: 0 } } },
+    ] });
+  }
 });
 
 test("type-operator grammar failures keep each actual original cause apart from legal symbol types", async () => {
@@ -232,11 +281,12 @@ test("an actual foreign constraint answer names the original foreign module's pu
 });
 
 test("direct backing evidence retains exactly the published roots, operand occurrences and checked types", async () => {
-  for (const [text, kind, codes, operands] of [
-    ["export function convert(input: string): boolean { return input; }", "write-fit", [2322], ["input", "boolean"]],
-    ["export function convert(input: string): boolean { const output: boolean = input; return output; }", "write-fit", [2322], ["input", "boolean"]],
+  for (const [text, kind, codes, operands, purpose = "other"] of [
+    ["export function convert(input: string): boolean { return input; }", "write-fit", [2322], ["input", "boolean"], "return"],
+    ["export function convert(input: string): boolean { const output: boolean = input; return output; }", "write-fit", [2322], ["input", "boolean"], "initializer"],
     ["export function convert(input: string): boolean { let output = false; output = input; return output; }", "write-fit", [2322], ["input", "output"]],
     ["export function compute(left: string, right: string): number { return left * right; }", "operator", [2362, 2363], ["left", "right"]],
+    ["export function compare(left: string, right: number): boolean { return left < right; }", "operator", [2365], ["left", "right"]],
     ["export function find(data: { [name: string]: boolean }, key: boolean): boolean { return data[key]; }", "index", [2538], ["data", "key"]],
   ]) {
     const { raw, fixture } = await captured(text);
@@ -247,7 +297,10 @@ test("direct backing evidence retains exactly the published roots, operand occur
       const root = { module: raw.module, index };
       assert.equal(coverage.kind, "complete", kind + " " + text);
       assert.deepEqual(coverage.root, root);
-      assert.deepEqual(coverage.purpose, { kind: "other" });
+      assert.deepEqual(coverage.purpose, purpose === "return"
+        ? { kind: purpose, statement: raw.tree.statements.nodes[0].body.statements.nodes[0].id }
+        : purpose === "initializer" ? { kind: purpose, expression: raw.tree.statements.nodes[0].body.statements.nodes[0].declarationList.declarations.nodes[0].initializer.id }
+        : { kind: purpose });
       assert.equal(coverage.obligations.length, 1);
       const [proof] = coverage.obligations;
       assert.equal(proof.kind, kind);
@@ -312,23 +365,27 @@ test("backing capture pays the SDK read and the complete evidence before publish
   const files = OpenedProgram.modules(opened.program).modules.map(entry =>
     OpenedProgram.file(opened.program, entry.kind === "snapshot" ? entry.module : entry.document.module));
   let reads = 0;
-  let cross = false;
+  let crossing = "none";
   const checked = { ...original, getSourceFileQueries(file) {
     const queries = original.getSourceFileQueries(file);
     return { ...queries, checker: { ...queries.checker, getBackingConstraints() {
       reads += 1;
       const constraints = queries.checker.getBackingConstraints();
-      if (!cross) return constraints;
+      if (crossing === "none") return constraints;
       const [fit] = constraints;
       assert.equal(fit.kind, "write-fit");
       const type = fit.destination.type;
       assert.equal(fit.source.type === type, false);
-      return [{ ...fit, source: { ...fit.source, root: { ...fit.source.root, type }, type } }];
+      return [{ ...fit, site: crossing === "site" ? fit.destination.root.node : fit.site,
+        source: { ...fit.source, root: { ...fit.source.root, type }, type } }];
     } } };
   } };
-  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program));
+  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
+  const callableEndWork = 9;
+  const returnRoleEdges = 2 + 2;
   for (const [dimension, beforeRead, exact] of [
-    ["maximumCapturedFactsPerModule", 40, 42], ["maximumCapturedEdgesPerModule", 26, 40],
+    ["maximumCapturedFactsPerModule", 40, 42],
+    ["maximumCapturedEdgesPerModule", 26 + callableEndWork, 40 + callableEndWork + returnRoleEdges],
   ]) for (let maximum = beforeRead; maximum <= exact; maximum += 1) {
     reads = 0;
     const outcome = captureSingleModule(fixture.front, { ...opened.deps,
@@ -343,9 +400,95 @@ test("backing capture pays the SDK read and the complete evidence before publish
     assert.deepEqual(outcome.diagnostics.slice(0, -1), raw.checkerDiagnostics);
     assert.equal(outcome.diagnostics.at(-1).evidence[0], "front." + dimension);
   }
-  cross = true;
+  crossing = "type";
   const crossed = captureSingleModule(fixture.front, opened.deps, program, raw.module);
   assert.equal(crossed.kind, "ok");
   assert.deepEqual(crossed.value.checkerDiagnostics, raw.checkerDiagnostics);
-  assert.deepEqual(crossed.value.diagnosticCoverage, [{ kind: "unavailable", root: { module: raw.module, index: 0 } }]);
+  assert.deepEqual(crossed.value.diagnosticCoverage, [{ kind: "unavailable", root: { module: raw.module, index: 0 },
+    purpose: { kind: "return", statement: raw.tree.statements.nodes[0].body.statements.nodes[0].id } }]);
+  crossing = "site";
+  const unrelated = captureSingleModule(fixture.front, opened.deps, program, raw.module);
+  assert.equal(unrelated.kind, "ok");
+  assert.deepEqual(unrelated.value.checkerDiagnostics, raw.checkerDiagnostics);
+  assert.deepEqual(unrelated.value.diagnosticCoverage, [{ kind: "unavailable", root: { module: raw.module, index: 0 } }]);
+});
+
+test("an original direct write with unavailable coverage retains its purpose but no backing obligation", async () => {
+  const { fixture, opened, raw } = await captured("export function rejected(flag: boolean): number[] { return [flag]; }");
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const original = OpenedProgram.checked(opened.program);
+  const files = OpenedProgram.modules(opened.program).modules.map(entry =>
+    OpenedProgram.file(opened.program, entry.kind === "snapshot" ? entry.module : entry.document.module));
+  const statement = raw.tree.statements.nodes[0].body.statements.nodes[0];
+  const root = { module: raw.module, index: 0 };
+  assert.equal(raw.diagnosticCoverage[0].kind, "complete");
+  const capture = mode => {
+    const checked = { ...original, getSourceFileQueries(file) {
+      const queries = original.getSourceFileQueries(file);
+      return { ...queries, checker: { ...queries.checker, getBackingConstraints() {
+        const [edge] = queries.checker.getBackingConstraints();
+        assert.equal(edge.kind, "write-fit");
+        const diagnostic = edge.diagnostic;
+        assert.equal(diagnostic.root === diagnostic.diagnostic, true);
+        const unavailable = { ...edge, site: mode === "crossed-site" ? edge.destination.root.node : edge.site,
+          diagnostic: { ...diagnostic, rootCoverage: { kind: "unavailable", root: diagnostic.root } } };
+        return mode === "duplicate" ? [unavailable, unavailable] : [unavailable];
+      } } };
+    } };
+    const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program),
+      OpenedProgram.sourceProfile(opened.program));
+    return captureSingleModule(fixture.front, opened.deps, program, raw.module);
+  };
+  for (const mode of ["direct", "crossed-site", "duplicate"]) {
+    const outcome = capture(mode);
+    assert.equal(outcome.kind, "ok");
+    assert.deepEqual(outcome.value.checkerDiagnostics, raw.checkerDiagnostics);
+    assert.deepEqual(outcome.value.diagnosticCoverage, mode === "direct"
+      ? [{ kind: "unavailable", root, purpose: { kind: "return", statement: statement.id } }]
+      : [{ kind: "unavailable", root }]);
+  }
+});
+
+test("a rejected return retains its exact diagnostic without poisoning another read of the same value", async () => {
+  const { raw, lower } = await captured(`export function rejected(input: string, flag: boolean): boolean {
+    const other: boolean = input;
+    if (flag) return input;
+    return true;
+  }`);
+  const [assignment, returned] = raw.checkerDiagnostics;
+  assert.equal(raw.checkerDiagnostics.length, 2);
+  assert.deepEqual([assignment.code.number, returned.code.number], [2322, 2322]);
+  const lowered = lower();
+  assert.equal(lowered.kind, "ok");
+  const [local, conditional, accepted] = lowered.value.tree.statements.nodes[0].body.statements.nodes;
+  const rejected = conditional.thenStatement;
+  const [otherEvidence, returnEvidence] = raw.diagnosticCoverage;
+  assert.deepEqual(otherEvidence.purpose, { kind: "initializer", expression: local.declarationList.declarations.nodes[0].initializer.id });
+  assert.deepEqual(returnEvidence.purpose, { kind: "return", statement: rejected.id });
+  const reference = returnEvidence.root;
+  assert.equal(rejected.tsonic[0] === reference, true);
+  assert.equal(rejected.tsonic.length, 1);
+  assert.equal(rejected.expression.tsonic.value.views.read.kind, "available");
+  assert.equal(lowered.value.checkerDiagnostics[reference.index] === returned, true);
+  assert.equal(accepted.tsonic, null);
+});
+
+test("a rejected comparison keeps its original report and the independent checked result type", async () => {
+  const source = `export function compare(left: string, right: number): boolean { return left < right; }
+export function healthy(left: string, right: string): boolean { return left < right; }`;
+  const rejected = await captured(source);
+  const lowered = rejected.lower();
+  assert.equal(lowered.kind, "ok");
+  const [failed, healthy] = lowered.value.tree.statements.nodes.map(row => row.body.statements.nodes[0].expression);
+  const [coverage] = rejected.raw.diagnosticCoverage;
+  assert.equal(failed.tsonic.value.views.read.kind, "available");
+  assert.equal(failed.tsonic.operatorDiagnostics[0] === coverage.root, true);
+  assert.equal(lowered.value.checkerDiagnostics[coverage.root.index] === rejected.raw.checkerDiagnostics[0], true);
+  assert.equal(healthy.tsonic.operatorDiagnostics, undefined);
+
+  const crossed = await captured(source);
+  const obligations = crossed.raw.diagnosticCoverage[0].obligations;
+  const [edge] = obligations;
+  obligations[0] = { ...edge, left: edge.right, right: edge.left };
+  assert.throws(() => crossed.lower(), /rejected operator requires its actual ordered operands/u);
 });

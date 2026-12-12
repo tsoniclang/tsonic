@@ -47,7 +47,7 @@ import { SymbolFlagsTypeAlias } from "../ast/symbolflags.js";
 import { Target_signature_provides_too_few_arguments_Expected_0_or_more_but_got_1, The_this_types_of_each_signature_are_incompatible, Types_of_parameters_0_and_1_are_incompatible, Signature_0_must_be_a_type_predicate, Call_signature_return_types_0_and_1_are_incompatible, Construct_signature_return_types_0_and_1_are_incompatible, Call_signatures_with_no_arguments_have_incompatible_return_types_0_and_1, Construct_signatures_with_no_arguments_have_incompatible_return_types_0_and_1, A_this_based_type_guard_is_not_compatible_with_a_parameter_based_type_guard, Type_predicate_0_is_not_assignable_to_1, Parameter_0_is_not_in_the_same_position_as_parameter_1, Property_0_is_missing_in_type_1, Each_declaration_of_0_1_differs_in_its_value_where_2_was_expected_but_3_was_given, One_value_of_0_1_is_the_string_2_and_the_other_is_assumed_to_be_an_unknown_numeric_value, Type_originates_at_this_import_A_namespace_style_import_cannot_be_called_or_constructed_and_will_cause_a_failure_at_runtime_Consider_using_a_default_import_or_import_require_here_instead, } from "../diagnostics/generated/messages.js";
 import { TypeFlagsAnyOrUnknown, ElementFlagsRequired, ElementFlagsOptional, ElementFlagsFixed, ElementFlagsVariadic, SignatureFlagsConstruct, SignatureFlagsIsUntypedSignatureInJSFile, TypePredicateKindThis, TypePredicateKindIdentifier, TypePredicateKindAssertsThis, TypePredicateKindAssertsIdentifier } from "./types.js";
 import { UnionReductionLiteral, TypeSystemPropertyNameResolvedReturnType, someType, TypeFactsIsUndefinedOrNull, TypeFactsNEUndefined, getStringLiteralValue } from "./checker/state.js";
-import { Checker_compareProperties } from "./checker/support.js";
+import { Checker_compareProperties, retainOccurrenceFailure } from "./checker/support.js";
 import { IsTypeAny, hasDotDotDotToken, hasType, isObjectLiteralType } from "./utilities.js";
 import { IsNamedTupleMember, IsParameterDeclaration, IsIdentifier, IsBindingElement, IsTypePredicateNode, IsThisTypeNode, IsJsxAttributes, IsJsxAttribute, IsSpreadAssignment, IsSetAccessorDeclaration, IsGetAccessorDeclaration, IsMethodDeclaration, IsShorthandPropertyAssignment, IsPropertyAssignment, IsOmittedExpression, IsBlock } from "../ast/generated/predicates.js";
 import { IsFunctionLikeDeclaration } from "../ast/utilities.js";
@@ -1288,6 +1288,14 @@ export function Checker_elaborateElement(receiver, source, target, relation, pro
         }
     }
     Checker_reportDiagnostic(receiver, diagnostic, diagnosticOutput);
+    if (diagnosticOutput === undefined) {
+        const element = prop?.Parent;
+        if (element?.Parent?.Kind === KindObjectLiteralExpression && Node_Name(element) === prop) {
+            const operand = IsPropertyAssignment(element) && Node_Initializer(element) === next ? next
+                : IsShorthandPropertyAssignment(element) && next === undefined ? prop : undefined;
+            retainOccurrenceFailure(receiver, operand, diagnostic);
+        }
+    }
     return true;
 }
 /**

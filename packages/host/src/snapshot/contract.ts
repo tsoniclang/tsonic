@@ -1,6 +1,9 @@
 import type { Diagnostic, Violation } from "../diag/contract.js";
 import type { LibraryExportIdentity, ModuleId, PackageId } from "../ids/contract.js";
-import type { PlatformDeclaration, SelectedNativeFacts } from "../ir-types/contract.js";
+import type { NativeResultLocation, PlatformDeclaration, ReceiverAccess, SelectedNativeFacts } from "../ir-types/contract.js";
+
+export type NativeNominalHoldingOf = (declaration: PlatformDeclaration) => ReceiverAccess | null;
+export type NativeResultLocationOf = (signature: LibraryExportIdentity) => NativeResultLocation | null;
 
 export type JsonValue =
   | null
@@ -228,8 +231,10 @@ export interface ExtensionReference {
   readonly version: string;
 }
 
+export type ExtensionKind = "compiler-extension" | "declaration-provider" | "semantics-module";
+
 export interface ExtensionReferenceEntry {
-  readonly kind: "compiler-extension" | "declaration-provider" | "semantics-module";
+  readonly kind: ExtensionKind;
   readonly reference: ExtensionReference;
 }
 
@@ -269,22 +274,28 @@ export interface SourceExternalEntry {
   readonly name: string;
 }
 
-export interface SourceContributions {
+export interface SourceProviderContributions {
   readonly requiredProviderModules: readonly RequiredProviderModule[];
   readonly compilerExtensions: readonly ExtensionReference[];
   readonly declarationProviders: readonly ExtensionReference[];
   readonly semanticModules: readonly ExtensionReference[];
   readonly safetyProviders: readonly SourceSafetyProvider[];
   readonly dataLayouts: readonly PlatformDeclaration[];
+}
+
+export interface SourceContributions extends SourceProviderContributions {
   readonly externalEntries: readonly SourceExternalEntry[];
 }
 
-export interface ProjectSnapshot<Source extends CapturedSource = CapturedSource> {
+export interface ProjectSourceInputs<Source extends CapturedSource = CapturedSource> {
   readonly source: Source;
   readonly entryPoint: ModuleId;
-  readonly selection: SelectedTarget;
   readonly contributions: SourceContributions;
   readonly nativeFacts: SelectedNativeFacts;
+}
+
+export interface ProjectSnapshot<Source extends CapturedSource = CapturedSource> extends ProjectSourceInputs<Source> {
+  readonly selection: SelectedTarget;
 }
 
 export interface EffectFailure {

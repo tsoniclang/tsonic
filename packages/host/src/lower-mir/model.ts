@@ -1,14 +1,14 @@
 import type { InvariantFailure, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
-import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
-import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, DefaultClause, ElementAccessExpression, PropertyAccessExpression, SpreadElement } from "../ir-hir/contract.js";
-import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
-import type { MirOperand, MirSite } from "../ir-mir/contract.js";
-import type { CheckFailure } from "../ir-types/contract.js";
-import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForInOrOfStatement, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
+import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
+import type { IndexDecision, IteratorCallDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
+import type { MirAwaitRoute, MirOperand, MirSite } from "../ir-mir/contract.js";
+import type { CheckFailure, LiteralValue, NativeResultLocation, PassingMode } from "../ir-types/contract.js";
+import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
-import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
+import type { LowerState, OpenTryRegion, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
 export interface CheckedWrite {
   readonly target: NodeHeader;
@@ -19,6 +19,35 @@ export interface CheckedWrite {
 
 export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" }
   | { readonly kind: "static"; readonly definition: DefId };
+
+export type PropertyAccess = PropertyAccessExpression<TypedPhase>;
+export type MemberAccess = PropertyAccess | ElementAccessExpression<TypedPhase>;
+export interface PropertyChain {
+  readonly node: PropertyAccess;
+  readonly result: TyId;
+  branches: { readonly destination: PlaceId; readonly absent: BlockId; readonly exit: BlockId } | null;
+}
+
+export type PropertyRead = Extract<Work, { readonly kind: "accessor-receiver" | "field-read" }>
+  | (Extract<Work, { readonly kind: "operation" }> & { readonly node: PropertyAccess; readonly form: "unary" });
+
+interface PropertyGuard {
+  readonly kind: "property-chain-guard";
+  readonly node: PropertyAccess;
+  readonly chain: PropertyChain;
+  readonly read: PropertyRead;
+}
+
+export type AccessorWrite =
+  | { readonly kind: "assignment"; readonly node: BinaryExpression<TypedPhase>;
+      readonly calculation: TypedOperation | null; readonly conditional: boolean }
+  | { readonly kind: "update"; readonly node: NodeHeader; readonly calculation: TypedOperation; readonly postfix: boolean };
+
+export type FieldWrite =
+  | { readonly operation: "assignment"; readonly node: BinaryExpression<TypedPhase>; readonly read: TyId;
+      readonly value: TypedValue; readonly calculation: TypedOperation | null; readonly conditional: boolean }
+  | { readonly operation: "update"; readonly node: NodeHeader; readonly value: TypedUnary;
+      readonly calculation: TypedOperation; readonly postfix: boolean };
 
 interface IndexWork {
   readonly node: ElementAccessExpression<TypedPhase>;
@@ -96,10 +125,14 @@ export interface NativeArrayWork {
   readonly started: { readonly start: BlockId; readonly place: PlaceId } | null;
 }
 
+type ClassStaticStep = ClassStaticBlockDeclaration<TypedPhase> | PropertyDeclaration<TypedPhase>;
+
 export type Work =
   | { readonly kind: "module"; readonly node: TirModuleRoot; readonly position: number }
   | { readonly kind: "statement"; readonly node: Statement<TypedPhase> }
   | { readonly kind: "expression"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "template-part"; readonly node: Extract<Expression<TypedPhase>, { readonly kind: "TemplateExpression" }>;
+      readonly start: BlockId; readonly selected: TypedOperation; readonly failure: "abort" | "unwind"; readonly position: number }
   | { readonly kind: "short-circuit"; readonly node: BinaryExpression<TypedPhase> }
   | { readonly kind: "short-circuit-end"; readonly node: BinaryExpression<TypedPhase>; readonly exit: BlockId;
       readonly result: { readonly place: PlaceId; readonly guard: { readonly block: BlockId; readonly value: Evaluated } | null } | null }
@@ -108,38 +141,58 @@ export type Work =
       readonly otherwise: BlockId; readonly exit: BlockId }
   | { readonly kind: "conditional-false"; readonly node: ConditionalExpression<TypedPhase>; readonly destination: ConditionalDestination;
       readonly exit: BlockId }
-  | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase>; readonly location?: NativeResultLocation; readonly passing?: PassingMode }
+  | { readonly kind: "receiver-place"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "declaration"; readonly node: VariableDeclaration<TypedPhase>; readonly lexical: boolean }
-  | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number }
+  | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
+      readonly statics: ClassStaticStep[] | null }
+  | { readonly kind: "class-static"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
+      readonly statics: readonly ClassStaticStep[] }
   | { readonly kind: "declarations"; readonly node: VariableDeclarationList<TypedPhase>; readonly lexical: boolean; readonly position: number }
   | { readonly kind: "pattern-value"; readonly node: BindingPattern<TypedPhase> }
+  | { readonly kind: "object-field"; readonly node: Extract<Expression<TypedPhase>, { readonly kind: "ObjectLiteralExpression" }>;
+      readonly receiver: PlaceId; readonly position: number; readonly field: number; readonly store: boolean }
   | { readonly kind: "tuple-value"; readonly node: ArrayLiteralExpression<TypedPhase>; readonly operation: TypedOperation; readonly position: number }
   | NativeArrayWork
   | { readonly kind: "call-rest"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly arguments: readonly Expression<TypedPhase>[]; readonly mapping: Extract<ParameterMapping, { readonly kind: "array-rest" }>;
       readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
-  | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
-      readonly callee: ResolvedCallee | TirVirtualCallee; readonly direct: boolean }
+  | { readonly kind: "call"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>; readonly selected: TirSelectedArguments;
+      readonly callee: TirApplication["callee"]; readonly boundReceiver?: TyId; readonly location?: NativeResultLocation }
+  | { readonly kind: "hold-call-operand"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
+  | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
+      readonly receiver: PlaceId | null }
+  | { readonly kind: "property-chain-segment"; readonly node: PropertyAccess; readonly chain: PropertyChain }
+  | { readonly kind: "property-chain-end"; readonly node: PropertyAccess; readonly chain: PropertyChain }
+  | PropertyGuard
+  | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: MemberAccess;
+      readonly receiver: PlaceId | null; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;
       readonly selected: TirSelectedArguments; readonly first: number; readonly count: number; readonly shared: boolean }
-  | { readonly kind: "field-read"; readonly node: NodeHeader; readonly member: MemberSelection; readonly storage: TyId;
+  | { readonly kind: "field-read"; readonly node: MemberAccess; readonly member: MemberSelection; readonly storage: TyId;
     readonly receiver: FieldReceiver }
-  | { readonly kind: "field-assignment"; readonly node: BinaryExpression<TypedPhase>; readonly target: PropertyAccessExpression<TypedPhase>;
-      readonly member: MemberSelection; readonly storage: TyId; readonly read: TyId;
-      readonly value: TypedValue; readonly calculation: TypedOperation | null; readonly conditional: boolean; readonly receiver: FieldReceiver }
+  | ({ readonly kind: "field-write"; readonly target: MemberAccess;
+      readonly member: MemberSelection; readonly storage: TyId; readonly receiver: FieldReceiver } & FieldWrite)
   | (IndexWork & { readonly kind: "index-receiver" })
-  | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })
-  | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
-  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" }
-  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId }
-  | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Extract<NonNullable<TypedValue["narrowing"]>, { readonly kind: "narrowed" }> }
+  | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId; readonly source: Evaluated | null })
+  | { readonly kind: "literal-result"; readonly node: NodeHeader; readonly storage: TyId; readonly value: LiteralValue }
+  | { readonly kind: "category"; readonly node: NodeHeader; readonly storage: TyId; readonly present: string }
+  | { readonly kind: "suspend"; readonly node: NodeHeader; readonly result: TyId; readonly input: TyId | null } &
+    ({ readonly form: "await"; readonly route: MirAwaitRoute } | { readonly form: "yield" | "yield-empty" })
+  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" | "invoke" }
+  | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId;
+    readonly operand: NodeId }
+  | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }
-  | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
-  | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
+  | { readonly kind: "iteration"; readonly node: ForInOrOfStatement<TypedPhase> }
+  | { readonly kind: "iterator-end"; readonly scope: IteratorProtection }
+  | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase> | ForInOrOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
+  | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase> | ForInOrOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | Discard
   | { readonly kind: "store"; readonly node: NodeHeader; readonly local: LocalId | null; readonly place: PlaceId; readonly result: "old" | "new";
       readonly checked: CheckedWrite | null; readonly storageRoot: PlaceId }
@@ -148,9 +201,9 @@ export type Work =
   | ({ readonly kind: "switch-clause"; readonly position: number } & SwitchDispatch)
   | { readonly kind: "if-then-end"; readonly node: IfStatement<TypedPhase>; readonly otherwise: BlockId; readonly exit: BlockId | null }
   | { readonly kind: "if-else-end"; readonly node: IfStatement<TypedPhase>; readonly exit: BlockId | null }
-  | { readonly kind: "protected-end"; readonly scope: ProtectedScope }
-  | { readonly kind: "handler-end"; readonly scope: ProtectedScope }
-  | { readonly kind: "cleanup-end"; readonly scope: ProtectedScope; readonly entry: BlockId }
+  | { readonly kind: "protected-end"; readonly scope: TryProtection }
+  | { readonly kind: "handler-end"; readonly scope: TryProtection }
+  | { readonly kind: "cleanup-end"; readonly scope: TryProtection; readonly entry: BlockId }
   | { readonly kind: "while-end"; readonly node: WhileStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | { readonly kind: "do-end"; readonly node: DoStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined; readonly condition: NonNullable<LoopContinuation["update"]> }
   | ConditionConsumer
@@ -191,7 +244,7 @@ export interface ConditionFinish {
 
 export function workNode(work: Work): NodeHeader {
   switch (work.kind) {
-    case "protected-end": case "handler-end": case "cleanup-end": return work.scope.node;
+    case "protected-end": case "handler-end": case "cleanup-end": case "iterator-end": return work.scope.node;
     default: return work.node;
   }
 }
@@ -234,20 +287,44 @@ export interface HandlerScope {
   entry: BlockId | null;
 }
 
-export interface CleanupScope {
+interface FinallyCleanup {
+  readonly kind: "finally";
   readonly block: Block<TypedPhase>;
   entry: BlockId | null;
 }
 
-export interface ProtectedScope {
-  readonly node: TryStatement<TypedPhase>;
+interface IteratorCleanup {
+  readonly kind: "iterator";
+  readonly close: IteratorCallDecision;
+  readonly receiver: PlaceId;
+  entry: BlockId | null;
+  unwindEntry: BlockId | null;
+}
+
+export type CleanupScope = FinallyCleanup | IteratorCleanup;
+
+interface Protection {
   readonly outer: ProtectedScope | null;
   readonly locals: LocalScope | null;
-  readonly handler: HandlerScope | null;
-  readonly cleanup: CleanupScope | null;
   phase: "try" | "catch" | "cleanup";
+}
+
+export interface TryProtection extends Protection {
+  readonly node: TryStatement<TypedPhase>;
+  readonly region: OpenTryRegion;
+  readonly handler: HandlerScope | null;
+  readonly cleanup: FinallyCleanup | null;
   normal: BlockId | null;
 }
+
+export interface IteratorProtection extends Protection {
+  readonly node: ForOfStatement<TypedPhase>;
+  readonly handler: null;
+  readonly cleanup: IteratorCleanup;
+  phase: "try" | "cleanup";
+}
+
+export type ProtectedScope = TryProtection | IteratorProtection;
 
 export interface LoopContinuation {
   readonly head: BlockId;
@@ -258,7 +335,7 @@ export interface LoopContinuation {
 
 export type ControlScope = TargetScope & (
   | { readonly kind: "label"; readonly node: LabeledStatement<TypedPhase>; continuation: LoopContinuation | null }
-  | { readonly kind: "loop"; readonly node: ForStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>; readonly continuation: LoopContinuation }
+  | { readonly kind: "loop"; readonly node: ForStatement<TypedPhase> | ForInOrOfStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>; readonly continuation: LoopContinuation }
   | { readonly kind: "switch"; readonly node: SwitchStatement<TypedPhase>; readonly continuation: null }
 );
 
@@ -267,6 +344,7 @@ export interface Lowering {
   readonly typeOf: LowerMirDeps["typeOf"];
   readonly signatureOf: LowerMirDeps["signatureOf"];
   readonly fieldInitializerOf: LowerMirDeps["fieldInitializerOf"];
+  readonly nativeFieldOf: LowerMirDeps["nativeFieldOf"];
   refusal: Extract<Result<never>, { readonly kind: "refused" }> | null;
   readonly internal: readonly InternalBodyInput[];
   internalOf: ReadonlyMap<BodyId, InternalBodyInput> | null;
@@ -289,6 +367,7 @@ export interface Lowering {
   scope: LocalScope | null;
   protection: ProtectedScope | null;
   receiver: LocalId | null;
+  receiverFields: TirFormal[] | null;
 }
 
 export function localFromSource(lowering: Lowering, source: LocalRef): LocalId | undefined {

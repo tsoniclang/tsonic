@@ -2,9 +2,9 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, NodeId, TyId } from "../ids/contract.js";
 import { tyId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { BindingVector, SignatureParameter, TypeInterner, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, internTypeGraph, literalTypeValuesEqual, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { iterateChildrenOfSyntax, readCallableTypeSignature } from "../ir-hir/index.js";
+import type { BindingVector, Signature, SignatureParameter, TypeInterner, TypeTerm } from "../ir-types/contract.js";
+import { admitTypePublicationStep, internType, internTypeGraph, literalTypeValuesEqual, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { DeclarationNameExpression, TypedName, TypedPhase } from "../ir-tir/contract.js";
 import type { ElaborateDeps } from "./contract.js";
 import { throwInvariant } from "../diag/index.js";
@@ -117,7 +117,23 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
       pending.push(frame, enter(next.value));
       continue;
     }
-    if (node.kind === "PropertySignature" || node.kind === "MethodSignature" || node.kind === "CallSignature"
+    if (node.kind === "PropertySignature") {
+      const phase = node.tsonic;
+      if (phase.declaration.kind !== "definition" || phase.declaredType.kind !== "available" || phase.declaredType.value === null
+        || phase.initializer !== null || node.initializer !== null)
+        return fail("A property declaration requires its actual ready storage type and initializer boundary.");
+      let storage = phase.declaredType.value;
+      if (node.postfixToken?.kind === "QuestionToken") {
+        const selected = deps.optionalPropertyStorageOf(node, { query: "elaborate", key: phase.declaration.definition });
+        if (selected.kind === "refused") return selected;
+        storage = selected.value;
+      }
+      members.set(node.id, { ...node, name: propertyName(node.name), type: read(node.type), initializer: null,
+        modifiers: declarationModifiers(node.modifiers), postfixToken: node.postfixToken === null ? null : { ...node.postfixToken, tsonic: null },
+        tsonic: { definition: phase.declaration.definition, storage, initializer: null, attributes: phase.attributes } });
+      continue;
+    }
+    if (node.kind === "MethodSignature" || node.kind === "CallSignature"
       || node.kind === "ConstructSignature" || node.kind === "IndexSignature" || node.kind === "GetAccessor" || node.kind === "SetAccessor") {
       members.set(node.id, typeElement(deps, node, read));
       continue;
@@ -134,6 +150,11 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
         result = { ...node, types: { ...node.types, nodes: node.types.nodes.map(child) }, tsonic }; break;
       case "ParenthesizedType": case "OptionalType":
         result = { ...node, type: child(node.type), tsonic }; break;
+      case "NamedTupleMember":
+        result = { ...node, name: { ...node.name, tsonic: { role: "tuple-label" } },
+          dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
+          questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
+          type: child(node.type), tsonic }; break;
       case "ArrayType": {
         const elementType = child(node.elementType);
         const selected = readType(deps.types, tsonic.type);
@@ -256,6 +277,25 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
       }
       case "TypeLiteral": result = { ...node,
         members: { ...node.members, nodes: node.members.nodes.map(memberOf) }, tsonic }; break;
+      case "FunctionType": case "ConstructorType": {
+        const owner = node.tsonic.definition;
+        const endpoint = node.tsonic.signatures[0];
+        const kind = node.kind === "FunctionType" ? "call" : "construct";
+        if (node.tsonic.signatures.length !== 1 || endpoint?.role !== "api-signature" || endpoint.body !== null
+          || endpoint.declaration !== owner)
+          return fail("A callable type requires its own checked signature without an executing endpoint.");
+        const selected = readCallableTypeSignature({ owner, node: node.id }, kind, node.tsonic.type,
+          id => readType(deps.types, id), deps.signatureOf, (work, entries) => admitTypePublicationStep(deps.typeWork, work, entries));
+        if (selected.kind === "resource-stop")
+          return refuseTypeConstruction(deps.typeWork, selected.stop, node.origin, { query: "elaborate", key: owner });
+        const signature = selected.signature;
+        if (signature === null || signature.id !== endpoint.signature)
+          return fail("A callable type requires its own checked signature, formal inventory and receiver.");
+        result = { ...node, modifiers: declarationModifiers(node.modifiers), typeParameters: typeParameters(node.typeParameters, read),
+          parameters: bodylessParameters(node.parameters, owner, [signature], read),
+          type: read(node.type), fullSignature: read(node.fullSignature), tsonic };
+        break;
+      }
       case "TypeReference": case "TypeQuery": {
         const checkedName = node.kind === "TypeReference" ? node.typeName : node.exprName;
         const name = qualifiedTypeName(checkedName, tsonic.type);
@@ -317,6 +357,8 @@ export function callableTypeHeader<State>(deps: ElaborateDeps<State>, node: Call
 
 export function propertyName(node: Hir.PropertyName<Checked>): Hir.PropertyName<TypedPhase> {
   if (node.kind === "Identifier") return declarationName(node, null);
+  if (node.kind === "PrivateIdentifier" && node.tsonic.role === "declaration-name")
+    return { ...node, tsonic: { role: "declaration-name", declaration: node.tsonic.declaration, storage: null } };
   if ((node.kind === "StringLiteral" || node.kind === "NumericLiteral") && node.tsonic.role === "declaration-name")
     return { ...node, tsonic: { role: "declaration-name", declaration: node.tsonic.declaration } };
   if (node.kind === "ComputedPropertyName") return { ...node,
@@ -378,22 +420,49 @@ function accessorBoundary(node: Hir.GetAccessorDeclaration<Checked> | Hir.SetAcc
     return fail("A declaration accessor retains its actual nonexecuting body boundary.");
 }
 
-function formal(node: Hir.ParameterDeclaration<Checked>, owner: DefId, parameter: SignatureParameter, read: TypeReader): Hir.ParameterDeclaration<TypedPhase> {
+function formal(node: Hir.ParameterDeclaration<Checked>, owner: DefId, slot: SignatureParameter | TyId, read: TypeReader): Hir.ParameterDeclaration<TypedPhase> {
   const checked = node.tsonic;
   if (checked.parent !== owner || checked.declaration.kind !== "definition" || checked.declaredType.kind !== "available"
     || checked.declaredType.value === null || checked.initializer !== null || node.initializer !== null
-    || node.name.kind !== "Identifier" || parameter.declaration !== checked.declaration.definition || parameter.initializer !== null)
+    || node.name.kind !== "Identifier" || (typeof slot === "number" ? checked.declaredType.value !== slot || node.name.text !== "this"
+      : slot.declaration !== checked.declaration.definition || slot.initializer !== null))
     return fail("A bodyless formal requires its genuine checked definition and selected signature slot, without an execution local.");
+  const storage = typeof slot === "number" ? slot : slot.type;
   return { ...node, modifiers: declarationModifiers(node.modifiers),
     dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
     questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
-    name: declarationName(node.name, parameter.type), type: read(node.type), initializer: { kind: "none" },
-    tsonic: { declaration: checked.declaration.definition, local: null, storage: parameter.type, passing: parameter.passing,
-      initializer: null, role: parameter.kind } };
+    name: declarationName(node.name, storage), type: read(node.type), initializer: { kind: "none" },
+    tsonic: { declaration: checked.declaration.definition, local: null, storage, passing: typeof slot === "number" ? null : slot.passing,
+      initializer: null, role: typeof slot === "number" ? "this" : slot.kind } };
 }
 
 type ClassCallable = Hir.ConstructorDeclaration<Checked> | Hir.MethodDeclaration<Checked>
   | Hir.GetAccessorDeclaration<Checked> | Hir.SetAccessorDeclaration<Checked>;
+
+function bodylessParameters(source: Hir.ParameterList<Checked>, owner: DefId, signatures: readonly Signature[], read: TypeReader): Hir.ParameterList<TypedPhase> {
+  const first = source.nodes[0];
+  const offset = first?.name.kind === "Identifier" && first.name.text === "this" ? 1 : 0;
+  const receiver = signatures[0]?.receiver ?? null;
+  for (const signature of signatures)
+    if ((receiver !== null) !== (offset === 1) || signature.receiver !== receiver || signature.parameters.length !== source.nodes.length - offset)
+      return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
+  const parameters = source.nodes.map((parameter, index) => {
+    if (receiver !== null && index === 0) return formal(parameter, owner, receiver, read);
+    let selected: SignatureParameter | null = null;
+    for (const signature of signatures) {
+      const candidate = signature.parameters[index - offset];
+      if (candidate === undefined)
+        return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
+      if (selected !== null && (selected.type !== candidate.type || selected.kind !== candidate.kind
+        || selected.passing !== candidate.passing || selected.acceptsOmission !== candidate.acceptsOmission
+        || selected.initializer !== candidate.initializer))
+        return fail("Genuine endpoints disagree on the bodyless formal selection.");
+      selected = candidate;
+    }
+    return formal(parameter, owner, selected ?? fail("A formal has no selected endpoint slot."), read);
+  });
+  return { ...source, nodes: parameters };
+}
 
 function bodylessHeader<State>(deps: ElaborateDeps<State>, node: BodylessCallable | Hir.FunctionDeclaration<Checked> | ClassCallable, read: TypeReader) {
   const checked = node.tsonic;
@@ -403,26 +472,12 @@ function bodylessHeader<State>(deps: ElaborateDeps<State>, node: BodylessCallabl
   const signatures = checked.signatures.map(endpoint => {
     const signature = deps.signatureOf(endpoint.signature);
     if (signature.id !== endpoint.signature || endpoint.declaration !== checked.definition || endpoint.body !== null
-      || signature.declaration !== checked.definition || signature.receiver !== null
-      || signature.parameters.length !== node.parameters.nodes.length)
+      || signature.declaration !== checked.definition)
       return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
     return signature;
   });
-  const parameters = node.parameters.nodes.map((parameter, index) => {
-    let selected: SignatureParameter | null = null;
-    for (const signature of signatures) {
-      const candidate = signature.parameters[index];
-      if (candidate === undefined)
-        return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
-      if (selected !== null && (selected.type !== candidate.type || selected.kind !== candidate.kind
-        || selected.passing !== candidate.passing || selected.acceptsOmission !== candidate.acceptsOmission
-        || selected.initializer !== candidate.initializer))
-        return fail("Genuine endpoints disagree on the bodyless formal selection.");
-      selected = candidate;
-    }
-    return formal(parameter, checked.definition, selected ?? fail("A formal has no selected endpoint slot."), read);
-  });
-  return { typeParameters: typeParameters(node.typeParameters, read), parameters: { ...node.parameters, nodes: parameters },
+  const parameters = bodylessParameters(node.parameters, checked.definition, signatures, read);
+  return { typeParameters: typeParameters(node.typeParameters, read), parameters,
     type: read(node.type), fullSignature: read(node.fullSignature),
     tsonic: { definition: checked.definition, parameters: checked.parameters, signatures: checked.signatures,
       template: null, attributes: checked.attributes } };
@@ -471,15 +526,6 @@ function indexDeclaration(node: Hir.IndexSignatureDeclaration<Checked>, readType
 }
 
 function typeElement<State>(deps: ElaborateDeps<State>, member: Hir.TypeElement<Checked>, read: TypeReader): Hir.TypeElement<TypedPhase> {
-    if (member.kind === "PropertySignature") {
-      const phase = member.tsonic;
-      if (phase.declaration.kind !== "definition" || phase.declaredType.kind !== "available" || phase.declaredType.value === null
-        || phase.initializer !== null || member.initializer !== null)
-        return fail("A property declaration requires its actual ready storage type and initializer boundary.");
-      return { ...member, name: propertyName(member.name), type: read(member.type), initializer: null,
-        modifiers: declarationModifiers(member.modifiers), postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
-        tsonic: { definition: phase.declaration.definition, storage: phase.declaredType.value, initializer: null, attributes: phase.attributes } };
-    }
     if (member.kind === "CallSignature" || member.kind === "ConstructSignature" || member.kind === "MethodSignature"
       || member.kind === "GetAccessor" || member.kind === "SetAccessor") return callable(deps, member, read);
     if (member.kind === "IndexSignature") return indexDeclaration(member, read);
@@ -564,6 +610,7 @@ function interfaceInstance<State>(deps: ElaborateDeps<State>, node: Hir.Interfac
 }
 
 export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.ClassDeclaration<Checked>, bindings: BindingVector,
+  onBase: (type: TyId) => void,
   admit: (work: number, records?: number) => Extract<Result<never>, { readonly kind: "refused" }> | null):
   Result<Pick<Hir.ClassDeclaration<TypedPhase>, "typeParameters" | "heritageClauses" | "tsonic">> {
   const checked = node.tsonic;
@@ -579,46 +626,11 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
     if (parameter.defaultType !== null) roots.push(parameter.defaultType);
   }
   const heritage: TyId[] = [];
-  const vector: Hir.HeritageClause<TypedPhase>[] = [];
-  const build: ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[] = [];
-  for (let position = 0; position < (clauses?.nodes.length ?? 0); position += 1) {
-    const paid = admit(1, 5);
-    if (paid !== null) return paid;
-    const clause = clauses?.nodes[position];
-    if (clause === undefined) return fail("A class must retain its actual authored heritage slots.");
-    const types: TyId[] = [];
-    const items: ((projection: DeclarationProjection) => Hir.ExpressionWithTypeArguments<TypedPhase>)[] = [];
-    for (let index = 0; index < clause.types.nodes.length; index += 1) {
-      const keep = admit(1, 5);
-      if (keep !== null) return keep;
-      const operand = clause.types.nodes[index];
-      if (operand?.tsonic.role !== "heritage")
-        return fail("A class heritage clause requires its actual named checked instance operand.");
-      if (operand.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, operand.tsonic.type);
-      if (operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
-        || operand.expression.tsonic.role !== "type-name")
-        return fail("A class heritage clause requires its actual named checked instance operand.");
-      const { type: { value: type }, declarations: { value: definitions } } = operand.tsonic;
-      const expression = typeNameIdentifier(operand.expression, type);
-      const arguments_ = operand.typeArguments;
-      if (arguments_ !== null) for (let argument = 0; argument < arguments_.nodes.length; argument += 1) {
-        const read = admit(1, 1);
-        if (read !== null) return read;
-        const annotation = arguments_.nodes[argument];
-        if (annotation === undefined) return fail("A heritage clause must retain its actual authored type arguments.");
-        roots.push(annotation);
-      }
-      types.push(type);
-      heritage.push(type);
-      items.push(projection => ({ ...operand, expression,
-        typeArguments: arguments_ === null ? null : { ...arguments_, nodes: arguments_.nodes.map(projection.typeOf) },
-        tsonic: { role: "heritage", type, bindings, declarations: definitions } }));
-    }
-    build.push(projection => ({ ...clause, types: { ...clause.types, nodes: items.map(item => item(projection)) }, tsonic: { types } }));
-  }
+  const build = prepareHeritage(deps, clauses, bindings, { roots, heritage, onBase }, admit);
+  if (build.kind === "refused") return build;
   const annotations = projectDeclaration(deps, roots);
   if (annotations.kind === "refused") return annotations;
-  for (const clause of build) vector.push(clause(annotations.value));
+  const vector = build.value.map(clause => clause(annotations.value));
   const nominal = deps.nominalOf(checked.definition);
   if (nominal?.kind !== "declared" || !nominal.facets.includes("instance") || !nominal.facets.includes("value"))
     return fail("A class requires its actual checked instance and value facets.");
@@ -649,6 +661,52 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
   } };
 }
 
+function prepareHeritage<State>(deps: ElaborateDeps<State>, clauses: Hir.NodeList<Hir.HeritageClause<Checked>> | null, bindings: BindingVector,
+  classHeader: { readonly roots: Hir.TypeNode<Checked>[]; readonly heritage: TyId[]; readonly onBase: (type: TyId) => void } | null,
+  admit: (work: number, records?: number) => Extract<Result<never>, { readonly kind: "refused" }> | null):
+  Result<readonly ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[]> {
+  const build: ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[] = [];
+  for (let position = 0; position < (clauses?.nodes.length ?? 0); position += 1) {
+    const paid = admit(1, 5);
+    if (paid !== null) return paid;
+    const clause = clauses?.nodes[position];
+    if (clause === undefined) return fail("A class must retain its actual authored heritage slots.");
+    const types: TyId[] = [];
+    const items: ((projection: DeclarationProjection) => Hir.ExpressionWithTypeArguments<TypedPhase>)[] = [];
+    for (let index = 0; index < clause.types.nodes.length; index += 1) {
+      const keep = admit(1, 5);
+      if (keep !== null) return keep;
+      const operand = clause.types.nodes[index];
+      if (operand?.tsonic.role !== "heritage")
+        return fail("A class heritage clause requires its actual named checked instance operand.");
+      if (operand.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, operand.tsonic.type);
+      if (operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
+        || operand.expression.tsonic.role !== "type-name")
+        return fail("A class heritage clause requires its actual named checked instance operand.");
+      const { type: { value: type }, declarations: { value: definitions } } = operand.tsonic;
+      const expression = typeNameIdentifier(operand.expression, type);
+      const arguments_ = operand.typeArguments;
+      if (arguments_ !== null) for (let argument = 0; argument < arguments_.nodes.length; argument += 1) {
+        const read = admit(1, 1);
+        if (read !== null) return read;
+        const annotation = arguments_.nodes[argument];
+        if (annotation === undefined) return fail("A heritage clause must retain its actual authored type arguments.");
+        classHeader?.roots.push(annotation);
+      }
+      types.push(type);
+      if (classHeader !== null) {
+        classHeader.heritage.push(type);
+        if (clause.token === "ExtendsKeyword") classHeader.onBase(type);
+      }
+      items.push(projection => ({ ...operand, expression,
+        typeArguments: arguments_ === null ? null : { ...arguments_, nodes: arguments_.nodes.map(projection.typeOf) },
+        tsonic: { role: "heritage", type, bindings, declarations: definitions } }));
+    }
+    build.push(projection => ({ ...clause, types: { ...clause.types, nodes: items.map(item => item(projection)) }, tsonic: { types } }));
+  }
+  return { kind: "ok", diagnostics: [], value: build };
+}
+
 export function classBodylessMember<State>(deps: ElaborateDeps<State>, node: ClassCallable | Hir.IndexSignatureDeclaration<Checked>):
   Result<Hir.ClassElement<TypedPhase>> {
   if (node.kind !== "IndexSignature" && (node.body !== null || node.asteriskToken !== null))
@@ -666,15 +724,31 @@ export function classBodylessMember<State>(deps: ElaborateDeps<State>, node: Cla
 }
 
 export function declarationInterface<State>(deps: ElaborateDeps<State>, node: Hir.InterfaceDeclaration<Checked>): Result<Hir.InterfaceDeclaration<TypedPhase>> {
-  if (node.heritageClauses !== null) return fail("Interface heritage requires its actual selected declared type projection.");
   const projected = projectDeclaration(deps, [node]);
   if (projected.kind === "refused") return projected;
   const instance = interfaceInstance(deps, node);
   if (instance.kind === "refused") return instance;
   const checked = node.tsonic;
+  let heritageClauses: Hir.NodeList<Hir.HeritageClause<TypedPhase>> | null = null;
+  const clauses = node.heritageClauses;
+  if (clauses !== null) {
+    const admit = (work: number, records = 0) => {
+      const stop = admitTypePublicationStep(deps.typeWork, work, records);
+      return stop === null ? null : refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborate", key: checked.definition });
+    };
+    const start = admit(2 + checked.definition.length, 3);
+    if (start !== null) return start;
+    const scope = deps.bindingScopeOf(checked.definition);
+    const slots = scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length;
+    const retain = admit(1 + slots, 5 + slots);
+    if (retain !== null) return retain;
+    const build = prepareHeritage(deps, clauses, rigidBindings(scope), null, admit);
+    if (build.kind === "refused") return build;
+    heritageClauses = { loc: clauses.loc, nodes: build.value.map(clause => clause(projected.value)) };
+  }
   const read: TypeReader = annotation => annotation === null ? null : projected.value.typeOf(annotation);
   return { kind: "ok", diagnostics: [], value: { ...node, name: declarationName(node.name, null), modifiers: declarationModifiers(node.modifiers),
-    typeParameters: typeParameters(node.typeParameters, read), heritageClauses: null,
+    typeParameters: typeParameters(node.typeParameters, read), heritageClauses,
     members: { ...node.members, nodes: node.members.nodes.map(projected.value.memberOf) },
     tsonic: { definition: checked.definition, parameters: checked.parameters, type: instance.value, members: checked.members } } };
 }

@@ -15,6 +15,6 @@ export { LanguageVariant_String } from "./internal/core/languagevariant_stringer
 export { CommentDirectiveKindExpectError, CommentDirectiveKindIgnore, CommentDirectiveKindUnknown } from "./internal/ast/ast.js";
 export { readOriginalSignature } from "./internal/checker/original-signature-evidence.js";
 export { hasDeclaredIndexReadEvidence } from "./internal/checker/checker/source-type-answers.js";
-export { ContextFlagsSkipBindingPatterns, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "./internal/checker/types.js";
+export { ContextFlagsSkipBindingPatterns, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsSubstitution, TypeFlagsUniqueESSymbol } from "./internal/checker/types.js";
 export { prepareSourceImports } from "./services/compiler-session.js";
 //# sourceMappingURL=index.js.map

@@ -1,5 +1,5 @@
 import type { MessageArgument, Violation } from "../diag/contract.js";
-import type { BindingVerificationInput, ProjectBindingScope, TypeBinding, TypeRule, TypeSite, VerifyBindings } from "./contract.js";
+import type { BindingVerificationInput, PrepareClassBindings, ProjectBindingScope, SelfBinding, TypeBinding, TypeRule, TypeSite, VerifyBindings } from "./contract.js";
 import type { DefId } from "../ids/contract.js";
 
 type BindingStep = { readonly kind: "work"; readonly units: number }
@@ -43,10 +43,12 @@ function selectScopeBindings<Value, Stop extends object>(source: readonly Value[
   return { kind: "complete", value: result ?? source };
 }
 
-export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) => {
+export const projectBindingScope: ProjectBindingScope = (source, scope, admit) => {
   const prior = admit(0, 0);
   if (prior !== null) return { kind: "resource-stop", stop: prior };
-  const classBindings = vector.classBindings;
+  const capturedClass = "capturedClass" in source;
+  const vector = capturedClass ? source.capturedClass : source;
+  const classBindings = capturedClass ? vector.capturedBindings : vector.classBindings;
   const classes = selectScopeBindings(classBindings, scope.classParameters, binding => binding.parameter, admit);
   if (classes.kind !== "complete") return classes;
   if (classes.value === null) return { kind: "complete", value: null };
@@ -54,7 +56,7 @@ export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) =
   const methods = selectScopeBindings(methodBindings, scope.methodParameters, binding => binding.parameter, admit);
   if (methods.kind !== "complete") return methods;
   if (methods.value === null) return { kind: "complete", value: null };
-  const capturedBindings = vector.capturedBindings;
+  const capturedBindings = capturedClass ? classBindings : vector.capturedBindings;
   const captured = selectScopeBindings(capturedBindings, scope.capturedParameters, binding => binding.parameter, admit);
   if (captured.kind !== "complete") return captured;
   if (captured.value === null) return { kind: "complete", value: null };
@@ -62,12 +64,95 @@ export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) =
   const self = selectScopeBindings(selfBindings, scope.selfOwners, binding => binding.owner, admit);
   if (self.kind !== "complete") return self;
   if (self.value === null) return { kind: "complete", value: null };
-  if (classes.value === classBindings && methods.value === methodBindings && captured.value === capturedBindings
+  if (!capturedClass && classes.value === classBindings && methods.value === methodBindings && captured.value === capturedBindings
     && self.value === selfBindings) return { kind: "complete", value: vector };
   const retained = admit(0, 1);
   return retained !== null ? { kind: "resource-stop", stop: retained }
     : { kind: "complete", value: { classBindings: classes.value, methodBindings: methods.value,
       capturedBindings: captured.value, selfBindings: self.value } };
+};
+
+export const prepareClassBindings: PrepareClassBindings = (caller, scopeOf, admit, invalid) => {
+  let captured: Map<DefId, TypeBinding> | null = null;
+  let enclosingSelf: Map<DefId, SelfBinding> | null = null;
+
+  return (instance, definition, arguments_) => {
+    const setup = admit(1, 6);
+    if (setup !== null) return setup;
+    const scope = scopeOf(definition);
+    if (scope.methodParameters.length !== 0 || scope.selfOwners.at(-1) !== definition || scope.classParameters.length !== arguments_.length)
+      return invalid("a class instance requires its actual Checked class scope");
+    const classBindings: TypeBinding[] = [];
+    for (let position = 0; position < arguments_.length; position += 1) {
+      const row = admit(2, 1);
+      if (row !== null) return row;
+      const parameter = scope.classParameters[position];
+      const type = arguments_[position];
+      if (parameter === undefined || type === undefined) return invalid("a class instance requires every ordered type argument");
+      const key = admit(parameter.length);
+      if (key !== null) return key;
+      classBindings.push({ kind: "bound", parameter, type });
+    }
+    const capturedBindings: TypeBinding[] = [];
+    if (scope.capturedParameters.length !== 0 && captured === null) {
+      const map = admit(1, 1);
+      if (map !== null) return map;
+      captured = new Map();
+      for (const family of [caller.classBindings, caller.methodBindings, caller.capturedBindings])
+        for (let position = 0; position < family.length; position += 1) {
+          const row = admit();
+          if (row !== null) return row;
+          const binding = family[position];
+          if (binding === undefined) return invalid("a caller scope has no missing bindings");
+          const key = admit(binding.parameter.length, 1);
+          if (key !== null) return key;
+          if (captured.has(binding.parameter)) return invalid("a lexical parameter has one actual caller binding");
+          captured.set(binding.parameter, binding);
+        }
+    }
+    for (let position = 0; position < scope.capturedParameters.length; position += 1) {
+      const row = admit(1, 1);
+      if (row !== null) return row;
+      const parameter = scope.capturedParameters[position];
+      if (parameter === undefined) return invalid("a captured class binder requires its scope position");
+      const key = admit(parameter.length);
+      if (key !== null) return key;
+      const binding = captured?.get(parameter);
+      if (binding === undefined) return invalid("a captured class binder requires its actual caller binding");
+      capturedBindings.push(binding);
+    }
+    const selfBindings: SelfBinding[] = [];
+    if (scope.selfOwners.length > 1 && enclosingSelf === null) {
+      const map = admit(1, 1);
+      if (map !== null) return map;
+      enclosingSelf = new Map();
+      for (let position = 0; position < caller.selfBindings.length; position += 1) {
+        const row = admit();
+        if (row !== null) return row;
+        const binding = caller.selfBindings[position];
+        if (binding === undefined) return invalid("an enclosing Self scope has no missing bindings");
+        const key = admit(binding.owner.length, 1);
+        if (key !== null) return key;
+        if (enclosingSelf.has(binding.owner)) return invalid("a lexical Self has one actual caller binding");
+        enclosingSelf.set(binding.owner, binding);
+      }
+    }
+    for (let position = 0; position < scope.selfOwners.length - 1; position += 1) {
+      const row = admit(1, 1);
+      if (row !== null) return row;
+      const owner = scope.selfOwners[position];
+      if (owner === undefined) return invalid("an enclosing Self requires its actual scope position");
+      const key = admit(owner.length);
+      if (key !== null) return key;
+      const binding = enclosingSelf?.get(owner);
+      if (binding === undefined) return invalid("an enclosing Self requires its actual caller binding");
+      selfBindings.push(binding);
+    }
+    const self = admit(1 + definition.length, 2);
+    if (self !== null) return self;
+    selfBindings.push({ kind: "bound", owner: definition, type: instance });
+    return { classBindings, methodBindings: [], capturedBindings, selfBindings };
+  };
 };
 
 function finding(rule: TypeRule, site: TypeSite, field: string, value: number | null = null): BindingStep {
@@ -80,7 +165,7 @@ function validReference(value: number, length: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0) && value < length;
 }
 
-export function* bindingChecks(bindings: readonly BindingVerificationInput[], typeCount: number): Generator<BindingStep, void> {
+function* bindingChecks(bindings: readonly BindingVerificationInput[], typeCount: number): Generator<BindingStep, void> {
   for (let vectorIndex = 0; vectorIndex < bindings.length; vectorIndex += 1) {
     yield { kind: "work", units: 1 };
     const entry = bindings[vectorIndex];

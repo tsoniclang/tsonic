@@ -1,0 +1,18 @@
+{
+  "operations": [
+    {
+      "kind": "body",
+      "execution": {
+        "instance": {
+          "body": "B[D[M[P[facts];main.ts];f];function;0]",
+          "bindings": {
+            "kind": "parametric"
+          }
+        },
+        "provided": 0
+      }
+    }
+  ],
+  "dependencies": [],
+  "components": []
+}

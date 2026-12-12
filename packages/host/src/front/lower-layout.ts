@@ -5,6 +5,7 @@ import { internTypeGraph, readType, viewTypes } from "../ir-types/index.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { RawFact, RawLayoutApplication, RawLayoutOperand, RawLayoutQuery, RawMemoryMetadata, RawNodeRef } from "./contract.js";
 import type { ConversionResult } from "./type-conversion.js";
+import { fixedExtentOf } from "./literals.js";
 
 type RawConstruction = Extract<RawMemoryMetadata, { readonly kind: "layout-construction" }>;
 interface LayoutProjectionDeps {
@@ -54,12 +55,8 @@ function arrayType(deps: LayoutProjectionDeps, selected: Extract<RawConstruction
   if (read !== null) return read;
   const term = readType(deps.types.types, checked.value.value);
   if (term.kind !== "literal") return { kind: "complete", value: null };
-  const value = term.value;
-  let extent: FixedExtent;
-  if (value.kind === "number" && value.value.denominator === 1n && value.value.numerator >= 0n &&
-    value.value.numerator <= 9_007_199_254_740_991n) extent = { length: value.value.numerator, runtimeBase: "number" };
-  else if (value.kind === "bigint" && value.value >= 0n) extent = { length: value.value, runtimeBase: "bigint" };
-  else return { kind: "complete", value: null };
+  const extent = fixedExtentOf(term.value);
+  if (extent === null) return { kind: "complete", value: null };
   const table = viewTypes(deps.types.types);
   const result = internTypeGraph(deps.types, { typeBase: table.terms.length, signatureBase: table.signatures.length,
     terms: [{ kind: "fixed-array", element: element.value, extent }], signatures: [] });

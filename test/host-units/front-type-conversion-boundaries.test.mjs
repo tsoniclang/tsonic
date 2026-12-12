@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, identifySingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
 async function captured(source, sourceFiles = { "main.ts": source }) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -32,6 +32,34 @@ function rejects(actual, raw, root, pattern, overrides = {}) {
   assert.equal(conversion.convertedTypes.size, 0);
   assert.equal(conversion.convertedSignatures.size, 0);
 }
+
+test("optional class fields keep the selected storage of their own checked declaration", async () => {
+  const actual = await captured("class Pair { first?: string; second?: string; }");
+  const { fixture, raw, definitions, source } = actual;
+  const declaration = raw.tree.statements.nodes[0];
+  const [first, second] = declaration.members.nodes;
+  const firstType = raw.annotations.find(row => row.node === first.type.id);
+  const secondType = raw.annotations.find(row => row.node === second.type.id);
+  assert.ok(firstType?.optionalPropertyStorage !== undefined && secondType?.optionalPropertyStorage !== undefined);
+  assert.notEqual(firstType.optionalPropertyStorage, secondType.optionalPropertyStorage);
+  const lower = input => {
+    const types = fixture.types.createTypeInterner();
+    const deps = fixture.lowerDepsFor(definitions, types, source);
+    const exported = fixture.front.lowerModuleExports(deps, input);
+    assert.equal(exported.kind, "ok");
+    return { types, result: lowerSingleCheckedModule(fixture.front, { ...deps,
+      exportsOf: module => module === input.module ? exported.value : null }, input) };
+  };
+  const { types, result } = lower(raw);
+  assert.equal(result.kind, "ok");
+  const [left, right] = result.value.tree.statements.nodes[0].members.nodes;
+  assert.notEqual(left.tsonic.declaredType.value, left.type.tsonic.type.value);
+  assert.deepEqual(fixture.types.readType(types, left.tsonic.declaredType.value), { kind: "optional", value: left.type.tsonic.type.value });
+  assert.equal(left.tsonic.declaredType.value, right.tsonic.declaredType.value);
+  const crossed = { ...raw, annotations: raw.annotations.map(row => row === firstType
+    ? { ...row, optionalPropertyStorage: secondType.optionalPropertyStorage } : row) };
+  assert.throws(() => lower(crossed), /storage must come from the same optional property declaration/u);
+});
 
 test("implicit construct signatures independently retain the actual class of each native signature", async () => {
   const actual = await captured(`
@@ -120,6 +148,92 @@ test("a closed numeric indexed result verifies the actual selected source vector
   }
 });
 
+test("a closed indexed read retains one selected native marker without borrowing a same-checker-type peer", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    export interface Pair {
+      first: Native;
+      second: number;
+      nativeValue: Pair["first"];
+      ordinaryValue: Pair["second"];
+      either: Pair["first" | "second"];
+    }
+    export type Forward = Pair["first"];
+    export type Borrowed = (Forward);
+  `, true);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const { module } = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [primitiveImport, pair, forward, borrowed] = module.tree.statements.nodes;
+  assert.equal(primitiveImport.kind, "ImportDeclaration");
+  const carrier = node => {
+    const fact = node.type.tsonic.type;
+    assert.equal(fact.kind, "available");
+    const type = fixture.types.readType(checked.value.types, fact.value);
+    assert.equal(type.kind, "primitive");
+    return type.primitive;
+  };
+  assert.deepEqual(pair.members.nodes.map(carrier), ["int32", "float64", "int32", "float64", "float64"]);
+  assert.deepEqual([carrier(forward), carrier(borrowed)], ["int32", "int32"]);
+});
+
+test("closed imported aliases retain their own primitives instead of equal checker carriers", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    import type { Exact as NativeAlias, Peer as PlainAlias, Applied, AppliedPeer } from "./types.js";
+    export function exact(value: NativeAlias): NativeAlias { return value; }
+    export function plain(value: PlainAlias): PlainAlias { return value; }
+    export function applied(value: Applied<number>): Applied<boolean> { return value; }
+    export function appliedPeer(value: AppliedPeer<NativeAlias>): AppliedPeer<NativeAlias> { return value; }
+  `, true, [], {
+    "types.ts": `import type { int32 } from "native-fixture";
+      type Wrapped = (int32);
+      export type Exact = Wrapped;
+      export type Peer = number;
+      export type Applied<T> = Wrapped;
+      export type AppliedPeer<T> = number;`,
+  });
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const functions = checked.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const carrier = node => {
+    const fact = node.tsonic.type;
+    assert.equal(fact.kind, "available");
+    const type = fixture.types.readType(captured.value.types, fact.value);
+    assert.equal(type.kind, "primitive");
+    return type.primitive;
+  };
+  assert.deepEqual(functions.map(node => [carrier(node.parameters.nodes[0].type), carrier(node.type)]),
+    [["int32", "int32"], ["float64", "float64"], ["int32", "int32"], ["float64", "float64"]]);
+});
+
+test("closed indexed numeric reads follow each selected property's own completed literal annotation", async () => {
+  const actual = await captured(`
+    type First = 9007199254740993;
+    type Second = 9007199254740992;
+    export type Read = { first: First; second: Second }["first"];
+    export type Either = { first: (First); second: Second }["first" | "second"];
+  `);
+  const [first, second, read, either] = actual.raw.tree.statements.nodes;
+  const rowAt = node => actual.raw.types.types.find(entry => entry.authoredTypeNode?.node === node.type.id);
+  const compare = (taken, original) => {
+    assert.equal(taken.literal.value.value.kind, "authored");
+    assert.deepEqual(taken.literal, rowAt(original).literal);
+  };
+  compare(rowAt(read), first);
+  const union = rowAt(either).form.value;
+  assert.equal(union.kind, "union");
+  assert.equal(union.numericOrigin.kind, "indexed-read");
+  const byNode = new Map([[first.type.id, first], [second.type.id, second]]);
+  assert.deepEqual(new Set(union.numericOrigin.sources.map(source => source.node)), new Set(byNode.keys()));
+  for (const [index, member] of union.members.entries()) compare(actual.raw.types.types[member], byNode.get(union.numericOrigin.sources[index].node));
+});
+
 test("original signatures retain authored operator syntax separately from their real parameter and result positions", async () => {
   const actual = await captured(`
     export declare function conditional<T>(value: T extends string ? boolean : number): T extends string ? number : boolean;
@@ -200,6 +314,58 @@ test("an authored conditional keeps its native substitution under the exact true
       return value?.typeSyntax?.kind === "indexed" ? { ...value, typeSyntax: { ...value.typeSyntax, index: value.node } } : value;
     },
   });
+});
+
+test("a conditional callback keeps its narrowed parameter in both the optional union and its generic argument", async () => {
+  const actual = await captured(`
+    interface Box<V> { value: V }
+    export type Select<T> = [T] extends [void] ? (value?: T | Box<T>) => void : T;
+    export type Peer<T> = [T] extends [void] ? (value?: T | Box<T>) => void : T;
+  `);
+  const [, declaration, peer] = actual.raw.tree.statements.nodes;
+  const rows = actual.raw.types.types.filter(row => row.form.kind === "available"
+    && row.form.value.kind === "substitution" && row.form.value.operator.node === declaration.type.id);
+  const types = actual.fixture.types.createTypeInterner();
+  const deps = actual.fixture.lowerDepsFor(actual.definitions, types, actual.source);
+  const conversion = actual.conversion.createTypeConversion(deps, actual.raw);
+  const syntax = declaration.type.trueType.parameters.nodes[0].type.types.nodes;
+  for (const [site, role] of [[syntax[0].id, "union-member"], [syntax[1].typeArguments.nodes[0].id, "argument-place"]]) {
+    const row = rows.find(candidate => candidate.authoredTypeNode?.node === site &&
+      actual.raw.types.components[candidate.component].path?.step.kind === role);
+    assert.ok(row, role);
+    const result = actual.conversion.convertRawType(conversion, row.id);
+    assert.equal(result.kind, "complete");
+    const term = actual.fixture.types.readType(types, result.value.type);
+    assert.equal(term.projection.kind, "substitution");
+    assert.equal(actual.fixture.types.readType(types, term.source).kind, "param");
+    assert.deepEqual(actual.fixture.types.readType(types, term.projection.constraint), { kind: "intrinsic", intrinsic: "void" });
+    const crossed = structuredClone(actual.raw);
+    crossed.types.types[row.id].form.value.operator = { module: actual.raw.module, node: peer.type.id };
+    rejects(actual, crossed, { kind: "type", id: row.id }, /actual conditional branch occurrence/u);
+  }
+  assert.equal(rows.some(row => row.authoredTypeNode?.node === declaration.type.falseType.id), false);
+});
+
+test("narrowed tuple elements keep their own ordinal even when their checker types coincide", async () => {
+  const actual = await captured("export type Pair<T> = [T] extends [void] ? [T,T] : T;");
+  const declaration = actual.raw.tree.statements.nodes[0];
+  const tuple = declaration.type.trueType;
+  const types = actual.fixture.types.createTypeInterner();
+  const deps = actual.fixture.lowerDepsFor(actual.definitions, types, actual.source);
+  const conversion = actual.conversion.createTypeConversion(deps, actual.raw);
+  for (const [index, element] of tuple.elements.nodes.entries()) {
+    const row = actual.raw.types.types.find(candidate => candidate.authoredTypeNode?.node === element.id &&
+      candidate.form.kind === "available" && candidate.form.value.kind === "substitution" &&
+      actual.raw.types.components[candidate.component].path?.step.kind === "tuple-element");
+    assert.ok(row);
+    assert.equal(actual.raw.types.components[row.component].path.step.index, index);
+    const result = actual.conversion.convertRawType(conversion, row.id);
+    assert.equal(result.kind, "complete");
+    assert.equal(actual.fixture.types.readType(types, result.value.type).projection.kind, "substitution");
+    const crossed = structuredClone(actual.raw);
+    crossed.types.components[row.component].path.step.index = 1 - index;
+    rejects(actual, crossed, { kind: "type", id: row.id }, /actual conditional and ordered checked operands/u);
+  }
 });
 
 test("actual graph result projections require their selected type and signature mappings", async () => {

@@ -4,7 +4,7 @@ import type { DefId, TyId } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
 import type { TypeInterner } from "../ir-types/contract.js";
 import { readSignature, readType } from "../ir-types/index.js";
-import type { DeclaredSignatureRequest, GroupDeps, InferenceInputs } from "./contract.js";
+import type { DeclaredSignatureRequest, InferenceInputs } from "./contract.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 
 export function isLayoutOperand(body: HirBody): boolean {
@@ -40,14 +40,32 @@ export function isClassStaticInitializer(body: HirBody, owner: HirNode, port: st
   return true;
 }
 
-export function ownSignatureRequest(deps: GroupDeps, body: HirBody, port: string,
+export function authoredInitializerOf(body: HirBody, owner: HirNode | null):
+  Extract<HirNode, { readonly kind: "Parameter" | "VariableDeclaration" | "PropertyDeclaration" | "EnumMember" }> | null {
+  return owner !== null && (owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember")
+    && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body ? owner : null;
+}
+
+export function checkedInferredDefaultFormal(body: HirBody, index: number, definition: DefId, initializer: HirBody["body"],
+  declaration: Extract<HirNode, { readonly kind: "Parameter" }>, port: string): HirBody["locals"][number] {
+  const formal = body.params[index];
+  if (formal?.role !== "default" || formal.passing !== "by-value" || formal.declaration !== definition || formal.initializer !== initializer)
+    return callerDefect(port, "an inferred default must retain its own formal and initializer");
+  const local = body.locals[formal.local];
+  const component = local?.declaration;
+  if (local === undefined || !Object.is(local.id, formal.local) || local.role !== "parameter" || component?.kind !== "item"
+    || component.value.owner !== definition || component.value.node !== declaration.id
+    || declaration.tsonic.initializer !== initializer || declaration.tsonic.declaration.kind !== "local"
+    || declaration.tsonic.declaration.local.body !== body.body || !Object.is(declaration.tsonic.declaration.local.local, local.id))
+    return callerDefect(port, "an inferred default must retain its original checked parameter slot");
+  return local;
+}
+
+export function ownSignatureRequest(body: HirBody, owner: HirNode | null, port: string,
   ownDefinitions: ReadonlySet<DefId>): DeclaredSignatureRequest | null {
-  if (isLayoutOperand(body)) return null;
-  const owner = deps.itemOf(body.owner);
-  if (owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;
+  if (owner === null || owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;
   if (bindingDefaultOf(body, owner) !== null) return null;
-  if ((owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember")
-    && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body) return null;
+  if (authoredInitializerOf(body, owner) !== null) return null;
   const callable = checkedCallableBodyOf(owner, body);
   if (callable === "not-callable")
     return notInferredYet(port, `a body owned by a ${owner.kind}`, owner.origin);
@@ -62,7 +80,8 @@ export function ownSignatureRequest(deps: GroupDeps, body: HirBody, port: string
 
 export function checkedVoidCompletion(deps: InferenceInputs, body: HirBody): TyId | null {
   const owner = deps.itemOf(body.owner);
-  if (owner.kind !== "FunctionDeclaration" && owner.kind !== "MethodDeclaration" && owner.kind !== "GetAccessor"
+  if (owner.kind !== "FunctionDeclaration" && owner.kind !== "FunctionExpression" && owner.kind !== "ArrowFunction"
+    && owner.kind !== "MethodDeclaration" && owner.kind !== "GetAccessor"
     || owner.type !== null || body.root.kind !== "Block") return null;
   const callable = checkedCallableBodyOf(owner, body);
   if (typeof callable === "string" || callable.signatures.length !== 1 || checkedApiBodyOrdinalOf(callable, body.body) !== 0) return null;

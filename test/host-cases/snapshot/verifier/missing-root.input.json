@@ -94,14 +94,13 @@
       "surfaceIds": []
     },
     "nativeFacts": {
+      "arrayIteration": "checked",
+      "declaredStructuralMember": "field",
+      "stringIteration": "checked",
       "carrierHolding": [],
       "nativeIntegerWidths": [],
       "integerOverflow": [],
-      "divisionByZero": [],
-      "remainderByZero": [],
-      "signedQuotientOverflow": [],
-      "divisionRounding": [],
-      "remainderSign": [],
+      "integerDivision": [],
       "invalidShiftCount": [],
       "conversions": [],
       "arrayIndexFailure": "unwind",
@@ -112,8 +111,16 @@
       "typeTestFailure": "unwind",
       "allocationFailure": "observable",
       "arrayConstruction": null,
+      "stringExtent": null,
       "arrayExtents": [],
-      "handleActivation": "at-creation",
+      "extentMember": "length",
+      "stringSearch": null,
+      "nativeReferenceEquality": null,
+      "handleActivation": {
+        "async": "at-creation",
+        "generator": "at-creation",
+        "async-generator": "at-creation"
+      },
       "destinationCheck": "before-value",
       "byPlaceArgumentCheck": "before-later-arguments",
       "cleanupFailure": "replace-pending",
@@ -122,7 +129,11 @@
       "geometry": {
         "layouts": []
       },
-      "floatingFormats": []
+      "floatingFormats": [],
+      "floatingArithmetic": [],
+      "nominalReferenceView": null,
+      "nativeCallableCreation": null,
+      "nativeCallableEquality": null
     },
     "contributions": {
       "externalEntries": [],

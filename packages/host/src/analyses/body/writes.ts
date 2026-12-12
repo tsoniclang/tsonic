@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent, throwInvariant } from "../../diag/index.js";
 import type { OriginsId } from "../../ids/contract.js";
-import type { AppliedWrite, Summary, SummaryApplicationInput, SummaryWrite } from "../../ir-facts/contract.js";
+import type { AppliedExitWrite, Summary, SummaryApplicationInput, SummaryWrite } from "../../ir-facts/contract.js";
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callSlotAt } from "./initialization.js";
@@ -30,21 +30,34 @@ function primitiveLocal(deps: BodyRoundDeps, input: BodyRoundInput,
 
 export function callWrites(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, cells: SummaryApplicationInput["cells"],
-  source: readonly SummaryWrite[], applied: readonly AppliedWrite[]): DataflowStop | null {
+  source: readonly SummaryWrite[], applied: readonly AppliedExitWrite[], summary: Summary, exit: "return" | "unwind" | null = null): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
-  for (let index = 0; index < applied.length; index += 1) {
+  let actual = 0;
+  for (let index = 0; index < source.length; index += 1) {
     const read = chargeWork(deps.account, 4);
     if (read !== null) return read;
-    const write = requirePresent(applied[index], { owner: "analyses/body", query: null, origin: operation.origin,
-      message: "Canonical application retains every actual write." });
     const selected = requirePresent(source[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "An applied write retains its actual source row." });
     const binding = cells[selected.target];
-    if (binding?.kind !== "cell" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
-      || write.target.targets[0].cell !== binding.index || write.value.callee.length !== 0 || write.value.boundaries.length !== 0)
+    if (binding?.kind === "discarded-completion" && binding.exit === exit) continue;
+    const write = requirePresent(applied[actual], { owner: "analyses/body", query: null, origin: operation.origin,
+      message: "Canonical application retains every actual write." });
+    actual += 1;
+    if (binding?.kind === "held-projection" && write.target === binding) continue;
+    if (binding?.kind !== "cell" || write.target.kind !== "located" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
+      || write.target.targets[0].cell !== binding.index)
       return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
+    if (write.value.callee.length !== 0 || write.value.boundaries.length !== 0) {
+      const read = chargeWork(deps.account, 1);
+      if (read !== null) return read;
+      const role = summary.arena.cells[selected.target]?.role;
+      if (role?.kind !== "static" && !(role?.kind === "projected" && role.anchor.kind === "completion" && role.anchor.exit === exit)
+        && role?.kind !== "capture")
+        return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
+    }
   }
+  if (actual !== applied.length) return frontier(operation, "An applied write requires its original source row.");
   return null;
 }
 
@@ -60,7 +73,8 @@ export function primitiveExitLocals(deps: BodyRoundDeps, input: BodyRoundInput,
     if (read !== null) return read;
     const row = requirePresent(contents[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A finite content vector retains each actual source row." });
-    if (summary.arena.cells[row.target]?.role.kind === "static") return { kind: "complete", value: null };
+    const role = summary.arena.cells[row.target]?.role.kind;
+    if (role === "static" || role === "projected") return { kind: "complete", value: null };
     const value = requirePresent(summary.arena.origins[row.value], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A finite content row retains its actual source Origins." });
     if (value.kind !== "complete" || value.producers.length !== 0 || value.includesAbsence)
@@ -88,25 +102,19 @@ export function recordCellWrite(deps: BodyRoundDeps, cell: number, value: Origin
   return null;
 }
 
-export function collectCellWrites(deps: BodyRoundDeps, count: number, boundaryCount: number,
-  writes: ReadonlyMap<number, OriginsId>): DataflowResult<{ readonly body: readonly SummaryWrite[]; readonly boundary: readonly SummaryWrite[] }> {
-  const setup = chargeResultEntries(deps.account, 2);
+export function collectCellWrites(deps: BodyRoundDeps, boundaryCount: number,
+  writes: ReadonlyMap<number, OriginsId>): DataflowResult<readonly SummaryWrite[]> {
+  const setup = chargeResultEntries(deps.account, 1);
   if (setup !== null) return setup;
-  const body: SummaryWrite[] = [];
   const boundary: SummaryWrite[] = [];
-  for (let cell = 0; cell < count; cell += 1) {
+  for (let cell = 0; cell < boundaryCount; cell += 1) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
     const value = writes.get(cell);
     if (value === undefined) continue;
     const row = chargeResultEntries(deps.account, 1);
     if (row !== null) return row;
-    body.push({ target: cell, value });
-    if (cell < boundaryCount) {
-      const entry = chargeResultEntries(deps.account, 1);
-      if (entry !== null) return entry;
-      boundary.push({ target: cell, value });
-    }
+    boundary.push({ target: cell, value });
   }
-  return { kind: "complete", value: { body, boundary } };
+  return { kind: "complete", value: boundary };
 }

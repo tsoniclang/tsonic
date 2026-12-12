@@ -1,10 +1,10 @@
-import type { Cause, Diagnostic, Result } from "../diag/contract.js";
+import type { Cause, CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
-import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
-import type { LibraryModuleModel, WellKnownSymbol } from "../libraries/contract.js";
-import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
+import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativeArgumentPassing, NativePrimitive, NativeResultLocation, PassingMode, ReceiverAccess, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedGuardEdge, CheckedOptionalPropertyStorageOf, CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NumberConstant, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
+import type { LibraryModuleModel } from "../libraries/contract.js";
+import type { ExtensionReferenceEntry, ImportPreparation, NativeNominalHoldingOf, NativeResultLocationOf, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
 import type { ProgramModuleSet } from "./program-data.js";
 export type { ProgramModule, ProgramModuleSet, SessionDocument } from "./program-data.js";
@@ -15,17 +15,15 @@ export type CheckerExtensions = ExtensionTable;
 export type CheckedProgram = OpenedProgram;
 export type SourcePreparationReceipt = CompilerPreparation;
 
-export type CheckerExtensionValue =
+export type CheckerOutput =
   | { readonly kind: "compiler-extension"; readonly value: CompilerExtension }
-  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider }
+  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider;
+      readonly nominalHoldingOf?: NativeNominalHoldingOf; readonly resultLocationOf?: NativeResultLocationOf }
   | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };
 
-export type ExtensionOf = (table: CheckerExtensions, reference: ExtensionReference) => CheckerExtensionValue;
-
-/** One loaded registration: the value an extension reference of the snapshot was loaded to. */
 export interface CheckerRegistration {
   readonly reference: ExtensionReference;
-  readonly value: CheckerExtensionValue;
+  readonly outputs: readonly CheckerOutput[];
 }
 
 /** The ordered loaded registrations of one analysis as one opaque table. A registration given twice is a caller defect. */
@@ -74,6 +72,11 @@ export interface LowerDeps {
   readonly literalCapture: LiteralCaptureLimits;
 }
 
+export interface LowerModuleDeps extends LowerDeps {
+  readonly checkedBindings: HirBindingViews;
+  readonly checkerDiagnosticOf: (reference: CheckerDiagnosticRef) => Diagnostic | null;
+}
+
 
 export interface RawNodeRef {
   readonly module: ModuleId;
@@ -120,19 +123,21 @@ export type RawMemberKey =
 export type RawComputedMemberKey =
   | { readonly kind: "text"; readonly value: string }
   | { readonly kind: "numeric"; readonly value: number; readonly origin: Origin }
-  | { readonly kind: "symbol"; readonly declaration: RawNodeRef; readonly wellKnown: WellKnownSymbol | null };
+  | { readonly kind: "symbol"; readonly declaration: RawNodeRef; readonly directGlobalSymbol: boolean };
 
 export type RawComponentStep =
   | { readonly kind: "class-value" | "element" | "optional-value" | "projection-source" | "projection-index"
       | "projection-extends" | "projection-when-true" | "projection-when-false" | "projection-constraint" }
   | { readonly kind: "member"; readonly declaration: RawNodeRef; readonly access: "read" | "write" }
   | Extract<RawMemberOrigin, { readonly kind: "source-member" }>
+  | Extract<RawMemberOrigin, { readonly kind: "spread" }>
   | { readonly kind: "intrinsic-member"; readonly symbol: IntrinsicMemberOrigin; readonly access: "read" | "write" }
   | { readonly kind: "class-prototype"; readonly declaration: RawNodeRef }
   | { readonly kind: "mapped-member"; readonly declaration: RawNodeRef; readonly source: RawComponentId;
       readonly key: RawMemberKey; readonly access: "read" | "write" }
   | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number }
   | { readonly kind: "receiver" | "result"; readonly signature: RawSignatureId }
+  | { readonly kind: "inference-context"; readonly signature: RawSignatureId }
   | { readonly kind: "type-argument"; readonly declaration: RawNodeRef; readonly index: number }
   | { readonly kind: "projection-argument" | "template-span"; readonly index: number }
   | { readonly kind: "union-member" | "intersection-member" | "tuple-element" | "argument-place" | "parameter-place"; readonly index: number }
@@ -150,7 +155,7 @@ export interface RawComponent {
 export interface RawSymbol {
   readonly id: RawSymbolId;
   readonly name: string;
-  readonly target: RawFact<RawBindingTarget>;
+  readonly target: RawSymbolTarget;
 }
 
 export interface RawParameter {
@@ -180,6 +185,8 @@ export interface RawSignature {
 export type RawMemberOrigin =
   | { readonly kind: "declaration"; readonly declaration: RawNodeRef; readonly access: "read" | "write" }
   | { readonly kind: "source-member"; readonly occurrence: RawNodeRef; readonly access: "read" | "write" }
+  | { readonly kind: "spread"; readonly declaration: RawNodeRef; readonly source: RawComponentId;
+      readonly key: RawMemberKey; readonly access: "read" | "write" }
   | { readonly kind: "intrinsic"; readonly symbol: IntrinsicMemberOrigin; readonly access: "read" | "write" }
   | { readonly kind: "class-prototype"; readonly declaration: RawNodeRef; readonly facet: "value" }
   | { readonly kind: "mapped"; readonly declaration: RawNodeRef; readonly source: RawComponentId;
@@ -237,6 +244,8 @@ export type RawNumericUnionOrigin =
   | { readonly kind: "indexed-read"; readonly annotation: RawNodeRef; readonly sources: readonly RawNodeRef[] };
 
 export type RawTypeForm =
+  | { readonly kind: "pointer"; readonly declaration: RawNodeRef; readonly parameter: RawNodeRef;
+      readonly pointee: RawTypeId; readonly mutability: "readwrite" }
   | { readonly kind: "scalar"; readonly scalar: "number" | "bigint" | "boolean" | "string" | "symbol"
       | "null" | "undefined" | "void" | "any" | "unknown" | "object" | "never" | "alias-marker" }
   | { readonly kind: "parameter"; readonly parameter: RawNodeRef; readonly constraint: RawTypeId | null; readonly default: RawTypeId | null }
@@ -247,7 +256,7 @@ export type RawTypeForm =
   | { readonly kind: "declared"; readonly declaration: RawNodeRef; readonly facet: DeclaredFacet;
       readonly parameters: readonly RawNodeRef[]; readonly arguments: readonly RawTypeArgument[];
       readonly inventory: RawMemberTableId | null; readonly nativeArrayReadonly: boolean | null;
-      readonly extent: RawFact<{ readonly length: bigint; readonly runtimeBase: "number" | "bigint" } | null> }
+      readonly extent: RawFact<RawTypeId | null> }
   | { readonly kind: "union"; readonly members: readonly RawTypeId[]; readonly numericOrigin?: RawNumericUnionOrigin }
   | { readonly kind: "intersection"; readonly members: readonly RawTypeId[] }
   | { readonly kind: "tuple"; readonly readonly: boolean; readonly elements: readonly RawParameter[] }
@@ -300,6 +309,7 @@ export interface RawTypeTable {
   readonly interfaceGroups: readonly RawInterfaceGroup[];
   readonly interfaceDescriptions: readonly RawInterfaceDescription[];
   readonly classDescriptions: readonly RawClassDescription[];
+  readonly lexicalTypeSources: readonly RawNodeRef[];
 }
 
 export interface RawInterfaceDescription {
@@ -325,11 +335,18 @@ export interface RawInterfaceGroupEvidence {
 
 export interface RawCheckerViews {
   readonly node: RawNodeRef;
+  readonly objectMembers?: readonly RawObjectMemberSlot[];
+  readonly guards?: readonly CheckedGuardEdge[];
   readonly read: RawFact<RawTypeId>;
   readonly declared: RawFact<RawTypeId | null>;
   readonly contextual: RawFact<RawTypeId | null>;
   readonly symbol: RawFact<RawSymbolId | null>;
   readonly inferredStorageAlias: RawNodeRef | null;
+}
+
+export interface RawObjectMemberSlot {
+  readonly element: NodeId;
+  readonly declarations: RawFact<readonly RawMemberOrigin[]>;
 }
 
 export interface RawAuthoredArgument {
@@ -359,6 +376,7 @@ export interface RawInferenceContribution {
     | { readonly kind: "receiver" | "contextual-result"; readonly subject: RawNodeRef };
   readonly source: RawTypeId;
   readonly formal: RawTypeId;
+  readonly contextualSource: RawTypeId | null;
 }
 
 interface RawApplicationFields {
@@ -368,18 +386,23 @@ interface RawApplicationFields {
   readonly receiver: RawNodeRef | null;
 }
 
-interface RawBoundApplication extends RawApplicationFields {
-  readonly classOwner: RawNodeRef | null;
-  readonly classArguments: readonly RawTypeArgument[];
+export type RawCallReceiverBindings =
+  | { readonly kind: "unqualified" }
+  | { readonly kind: "unavailable-interface" }
+  | { readonly kind: "class"; readonly owner: RawNodeRef; readonly application: RawTypeId | null; readonly arguments: readonly RawTypeArgument[] }
+  | { readonly kind: "interface"; readonly fragment: RawNodeRef; readonly group: RawInterfaceGroup;
+      readonly arguments: readonly RawTypeArgument[];
+      readonly self: { readonly kind: "operand" } | { readonly kind: "mapped"; readonly type: RawTypeId } | null };
+
+interface RawCallApplication extends RawApplicationFields {
+  readonly kind: "call";
+  readonly receiverBindings: RawCallReceiverBindings;
   readonly signatureArguments: readonly RawTypeArgument[];
 }
 
-interface RawCallApplication extends RawBoundApplication {
-  readonly kind: "call";
-}
-
 export type RawApplication = RawCallApplication
-  | (RawBoundApplication & { readonly kind: "construct" })
+  | (RawApplicationFields & { readonly kind: "construct"; readonly classOwner: RawNodeRef | null;
+      readonly classArguments: readonly RawTypeArgument[] })
   | (RawApplicationFields & { readonly kind: "base-initialization"; readonly classOwner: RawNodeRef });
 
 export interface RawCallCandidate {
@@ -402,19 +425,32 @@ export interface RawCandidateList {
 export type RawCallSelection =
   | { readonly kind: "applicable"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly candidates: RawCandidateListId;
-      readonly declarationOrdinal: number; readonly result: RawTypeId; readonly parameters: readonly RawParameter[] }
+      readonly declarationOrdinal: number; readonly result: RawTypeId; readonly parameters: readonly RawParameter[];
+      readonly stringSearch: RawNodeRef | null;
+      readonly lexicalCallee: RawLexicalCallee | null;
+      readonly moduleCallee: RawNodeRef | null }
   | { readonly kind: "conditional-candidates"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly candidates: RawCandidateListId;
       readonly diagnostics: readonly RawDiagnosticReference[] }
   | { readonly kind: "untyped"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly diagnostics: readonly RawDiagnosticReference[] };
 
+export interface RawLexicalCallee {
+  readonly declaration: RawNodeRef;
+  readonly formal: RawNodeRef;
+}
+
+export type RawWriteSite =
+  | { readonly kind: "return"; readonly statement: NodeId }
+  | { readonly kind: "initializer"; readonly expression: NodeId };
+
 export type RawDiagnosticCoverage =
-  | { readonly kind: "unavailable"; readonly root: RawDiagnosticReference }
+  | { readonly kind: "unavailable"; readonly root: RawDiagnosticReference; readonly purpose?: RawWriteSite }
   | { readonly kind: "complete"; readonly root: RawDiagnosticReference;
       readonly obligations: readonly RawConstraint[];
       readonly purpose:
-        | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef; readonly notes: readonly RawDiagnosticReference[] }
+        | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef }
+        | RawWriteSite
         | { readonly kind: "other" } };
 
 export type RawConstraint =
@@ -432,6 +468,7 @@ export interface RawCallableAssociation {
   readonly declaration: RawNodeRef;
   readonly advertised: readonly RawSignatureId[];
   readonly body: RawFact<RawNodeRef>;
+  readonly reachesEnd: boolean | null;
   readonly classParameters: RawFact<readonly RawNodeRef[]>;
   readonly advertisedParameters: readonly RawAdvertisedParameters[];
   readonly bodyParameters: RawFact<readonly RawNodeRef[]>;
@@ -451,6 +488,8 @@ export interface RawCallableFamily {
 export interface RawProviderDeclaration {
   readonly node: RawNodeRef;
   readonly identity: LibraryExportIdentity;
+  readonly nominalHolding?: ReceiverAccess;
+  readonly resultLocation?: NativeResultLocation;
   readonly wellKnownDeclaration: RawFact<RawNodeRef | null>;
 }
 
@@ -484,16 +523,18 @@ export type RawBindingTarget =
       readonly member: RawFact<RawSymbolId>; readonly key: RawFact<RawMemberKey>;
       readonly origins: RawFact<readonly RawMemberOrigin[]> };
 
-export interface RawBinding {
-  readonly binding: RawNodeRef;
-  readonly target: RawFact<RawBindingTarget>;
+export interface RawDeclarationMeanings {
+  readonly kind: "declaration-meanings";
+  readonly declarations: readonly [RawNodeRef, ...RawNodeRef[]];
+  readonly typeDeclarations: readonly [RawNodeRef, ...RawNodeRef[]];
+  readonly valueDeclarations: readonly [RawNodeRef, ...RawNodeRef[]];
 }
 
-export interface RawImplementation {
-  readonly declaration: RawNodeRef;
-  readonly selection:
-    | { readonly kind: "selected"; readonly contract: RawNodeRef; readonly implementation: RawReference }
-    | { readonly kind: "unrelated" };
+export type RawSymbolTarget = RawFact<RawBindingTarget> | RawDeclarationMeanings;
+
+export interface RawBinding {
+  readonly binding: RawNodeRef;
+  readonly target: RawSymbolTarget;
 }
 
 export interface RawHeritageEdge {
@@ -561,11 +602,19 @@ export type RawIndexSelection =
   | { readonly kind: "string-character"; readonly receiver: RawComponentId; readonly read: RawComponentId };
 
 export type RawMemberArm =
+  | { readonly kind: "mapped"; readonly receiver: RawComponentId; readonly member: number; readonly name: string }
   | { readonly kind: "member"; readonly receiver: RawComponentId; readonly member: RawMemberHeader;
       readonly readDeclarations: readonly RawNodeRef[]; readonly writeDeclarations: readonly RawNodeRef[] }
   | { readonly kind: "index"; readonly receiver: RawComponentId; readonly selection: RawIndexSelection;
       readonly key: RawComponentId; readonly read: RawComponentId | null;
       readonly write: RawComponentId | null; readonly readonly: boolean };
+
+export interface RawStaticFamilyQualifier {
+  readonly terminal: RawNodeRef;
+  readonly valueDeclaration: RawNodeRef;
+  readonly variant: RawNodeRef;
+  readonly typeArgumentCount: number;
+}
 
 export interface RawPropertyUse {
   readonly kind: "property";
@@ -577,14 +626,14 @@ export interface RawPropertyUse {
   readonly access: "read" | "write" | "read-write" | "delete";
   readonly callCallee: boolean;
   readonly optionalChain: boolean;
-  readonly chainContinuation: boolean;
   readonly selectedDeclaration: RawNodeRef | null;
   readonly selectedDeclarations: readonly RawNodeRef[];
   readonly readDeclarations: readonly RawNodeRef[];
   readonly writeDeclarations: readonly RawNodeRef[];
   readonly read: RawTypeId | null;
   readonly write: RawTypeId | null;
-  readonly nativeExtent: RawNodeRef | null;
+  readonly nativeExtent: "array-extent" | "string-extent" | null;
+  readonly staticFamilyQualifier: RawStaticFamilyQualifier | null;
   readonly arms: readonly RawMemberArm[];
 }
 
@@ -596,7 +645,18 @@ export interface RawEnumUse {
   readonly owner: RawNodeRef;
 }
 
-export type RawMemberUse = RawPropertyUse | RawEnumUse;
+export interface RawNamespaceCallUse {
+  readonly kind: "namespace-call";
+  readonly occurrence: RawNodeRef;
+  readonly receiver: RawNodeRef;
+  readonly name: string;
+  readonly declarations: readonly RawNodeRef[];
+  readonly read: RawTypeId;
+}
+
+export type RawMemberUse = RawPropertyUse | RawEnumUse | RawNamespaceCallUse
+  | { readonly kind: "number-constant"; readonly occurrence: RawNodeRef; readonly receiver: RawNodeRef;
+      readonly member: RawNodeRef; readonly constant: NumberConstant; readonly read: RawTypeId };
 
 export interface RawIteratorWitness {
   readonly declarations: readonly RawNodeRef[];
@@ -605,18 +665,50 @@ export interface RawIteratorWitness {
   readonly signatures: readonly RawSignatureId[];
 }
 
-export type RawAtomicIteration = { readonly source: RawComponentId } & (
-  | { readonly kind: "synchronous-iterator-protocol" | "asynchronous-iterator-protocol"
-      | "synchronous-iterator-adapted-to-async"; readonly witness: RawIteratorWitness }
+export interface RawIteratorCall {
+  readonly member: RawNodeRef;
+  readonly declaration: RawNodeRef;
+  readonly signature: RawSignatureId;
+  readonly declaringApplication: RawTypeId | null;
+}
+
+export interface RawIteratorRead {
+  readonly declaration: RawNodeRef;
+  readonly type: RawTypeId;
+}
+
+export interface RawIteratorResultArm {
+  readonly type: RawTypeId;
+  readonly done: { readonly kind: "absent" } | { readonly kind: "read"; readonly member: RawIteratorRead; readonly optional: boolean };
+  readonly mayComplete: boolean;
+  readonly value: RawIteratorRead | null;
+}
+
+export type RawSynchronousIteratorExecution =
+  | { readonly kind: "type-only" }
+  | { readonly kind: "unavailable"; readonly role: "acquire" | "next" | "result" | "close" }
+  | { readonly kind: "selected"; readonly acquire: RawIteratorCall; readonly next: RawIteratorCall;
+      readonly resultArms: readonly [RawIteratorResultArm, ...RawIteratorResultArm[]];
+      readonly close: { readonly kind: "none" } | { readonly kind: "required" | "optional"; readonly call: RawIteratorCall } };
+
+export type RawAtomicIteration = { readonly source: RawTypeId } & (
+  | { readonly kind: "synchronous-iterator-protocol"; readonly execution: RawSynchronousIteratorExecution }
+  | { readonly kind: "asynchronous-iterator-protocol" | "synchronous-iterator-adapted-to-async"; readonly witness: RawIteratorWitness }
   | { readonly kind: "array-like-index" | "array-like-index-adapted-to-async";
-      readonly declarations: readonly RawNodeRef[] }
-  | { readonly kind: "string-code-unit-index" | "string-code-unit-index-adapted-to-async" | "untyped-dynamic-iteration" }
+      readonly indexedElement: RawTypeId }
+  | { readonly kind: "string-code-points" | "string-code-unit-index" | "string-code-unit-index-adapted-to-async" | "untyped-dynamic-iteration" }
 );
 
 export type RawIterationMechanism =
   | RawAtomicIteration
   | { readonly kind: "union"; readonly alternatives: readonly RawAtomicIteration[] }
   | { readonly kind: "property-key-enumeration" };
+
+export interface RawIterationSelection {
+  readonly iterable: RawTypeId;
+  readonly element: RawTypeId;
+  readonly mechanism: RawIterationMechanism;
+}
 
 export interface RawDisposalAlternative {
   readonly kind: "sync" | "async";
@@ -630,24 +722,37 @@ export interface RawFlowCondition {
   readonly assignments: readonly RawNodeRef[];
 }
 
+export interface RawGeneratorChannelBinding {
+  readonly protocolParameter: RawNodeRef;
+  readonly resultParameter: RawNodeRef | null;
+  readonly directArgument: number | null;
+}
+
+export type RawAwaitRoute =
+  | { readonly kind: "immediate" }
+  | { readonly kind: "native-promise"; readonly group: RawInterfaceGroup; readonly depth: number }
+  | { readonly kind: "thenable"; readonly member: RawNodeRef; readonly method: RawSignatureId; readonly callback: RawSignatureId };
+
 export type RawProtocol =
   | { readonly kind: "iteration"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
       readonly form: "for-in" | "for-of" | "for-await-of" | "spread";
-      readonly mechanism: RawFact<RawIterationMechanism | null> }
+      readonly selection: RawFact<RawIterationSelection> }
+  | { readonly kind: "async-function"; readonly declaration: RawNodeRef; readonly signature: RawSignatureId;
+      readonly completion: RawFact<{ readonly group: RawInterfaceGroup; readonly depth: number }> }
   | { readonly kind: "generator"; readonly declaration: RawNodeRef; readonly form: "sync" | "async";
       readonly signature: RawSignatureId; readonly resultDeclaration: RawNodeRef | null;
-      readonly returnTypeBinding: RawNodeRef | null }
+      readonly yieldTypeBinding: RawGeneratorChannelBinding | null; readonly returnTypeBinding: RawGeneratorChannelBinding | null;
+      readonly nextTypeBinding: RawGeneratorChannelBinding | null }
   | { readonly kind: "yield"; readonly occurrence: RawNodeRef; readonly generator: RawNodeRef;
       readonly form: "value" | "delegate"; readonly operand: RawNodeRef | null;
       readonly mechanism: RawFact<RawIterationMechanism | null> }
   | { readonly kind: "await"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
-      readonly completion: RawFact<RawTypeId> }
+      readonly completion: RawFact<RawTypeId>; readonly route: RawAwaitRoute }
   | { readonly kind: "resource-management"; readonly declaration: RawNodeRef; readonly form: "using" | "await using";
       readonly acquisition:
         | { readonly kind: "initializer"; readonly expression: RawNodeRef }
         | { readonly kind: "iteration"; readonly statement: RawNodeRef };
       readonly disposal: RawFact<readonly RawDisposalAlternative[]> }
-  | { readonly kind: "callable-completion"; readonly declaration: RawNodeRef; readonly canFallThrough: boolean }
   | { readonly kind: "flow-conditions"; readonly reference: RawNodeRef; readonly conditions: readonly RawFlowCondition[] };
 
 export interface RawProtocolCapture {
@@ -680,12 +785,12 @@ export interface RawMarkers {
   readonly field: RawFieldMarker | null;
   readonly defaultValue: { readonly typeNode: RawNodeRef } | null;
   readonly jsString: boolean;
-  readonly application: RawFact<{ readonly role: "struct" | "field"; readonly declaration: RawNodeRef } | null>;
+  readonly application: RawFact<{ readonly role: "struct" | "field" | "default-value"; readonly declaration: RawNodeRef } | null>;
 }
 
 export type RawPointerType =
   | { readonly kind: "raw-address" }
-  | { readonly kind: "typed-location"; readonly pointee: RawComponentId; readonly mutability: "readonly" | "readwrite" | "unspecified" }
+  | { readonly kind: "typed-location"; readonly pointee: RawNodeRef; readonly mutability: "readonly" | "readwrite" | "unspecified" }
   | { readonly kind: "native-pointer"; readonly declaration: RawNodeRef }
   | { readonly kind: "function-pointer"; readonly declaration: RawNodeRef;
       readonly parameters: readonly RawComponentId[]; readonly result: RawComponentId; readonly abi: readonly string[] };
@@ -703,7 +808,8 @@ export type RawAddressInteger =
 export type RawPointerOperation =
   | { readonly family: "typed-location"; readonly operation: "address-of" | "allocate" | "load" | "store"
       | "equal-pointer" | "hash-pointer" | "bind-pointer" | "project-pointer";
-      readonly exportName: string; readonly arguments: readonly RawNodeRef[]; readonly typeArguments: readonly RawNodeRef[];
+      readonly exportName: string; readonly declaration: RawNodeRef;
+      readonly arguments: readonly RawNodeRef[]; readonly typeArguments: readonly RawNodeRef[];
       readonly selection: "applicable" | "conditional-candidates" | "untyped" | "unvisited";
       readonly pointee: "available" | "unvisited" | "not-applicable" | "missing" }
   | { readonly family: "typed-location"; readonly operation: "view"; readonly pointer: RawNodeRef;
@@ -856,7 +962,7 @@ export interface RawCoreCapture {
   readonly safety: RawFact<RawSafety | null>;
   readonly argumentPassing: RawFact<
     | { readonly role: "declaration"; readonly mode: PassingMode }
-    | { readonly role: "argument"; readonly mode: PassingMode; readonly storageExpression: RawNodeRef }
+    | { readonly role: "argument"; readonly mode: NativeArgumentPassing; readonly storageExpression: RawNodeRef }
     | null>;
   readonly flowState: RawFact<"moved" | "borrowed-shared" | "borrowed-mut" | null>;
 }
@@ -865,18 +971,17 @@ export interface RawModule {
   readonly module: ModuleId;
   readonly types: RawTypeTable;
   readonly tree: SourceFile<SyntaxPhase>;
-  readonly annotations: readonly { readonly node: NodeId; readonly type: RawTypeId }[];
+  readonly annotations: readonly { readonly node: NodeId; readonly type: RawTypeId; readonly optionalPropertyStorage?: RawTypeId }[];
   readonly checkerViews: readonly RawCheckerViews[];
   readonly calls: readonly RawCallSelection[];
   readonly callableAssociations: readonly RawCallableAssociation[];
   readonly callableFamilies: readonly RawCallableFamily[];
   readonly providerDeclarations: readonly RawProviderDeclaration[];
-  readonly publicLibraryModule: LibraryModuleModel | null;
+  readonly providerDeclarationModel: LibraryModuleModel | null;
   readonly references: readonly RawReference[];
   readonly links: readonly RawModuleLink[];
   readonly exports: readonly RawModuleExport[];
   readonly bindings: readonly RawBinding[];
-  readonly implementations: readonly RawImplementation[];
   readonly heritage: readonly RawHeritageEdge[];
   readonly constructors: readonly RawConstructor[];
   readonly enums: readonly RawEnum[];
@@ -910,27 +1015,38 @@ export type CaptureModules = (
 
 export type CaptureProgramModules = (deps: CaptureDeps, program: CheckedProgram) => ProgramModuleSet;
 
-export interface NativeArrayMemberSource {
-  readonly node: PropertyAccessExpression<CheckedPhase>;
+export interface NativeArrayApplicationSource {
   readonly carrier: TyId;
   readonly readonly: boolean;
   readonly element: TyId;
   readonly application:
     | { readonly kind: "single"; readonly declaration: DefId; readonly parameter: DefId }
     | { readonly kind: "group"; readonly evidence: RawInterfaceGroupEvidence };
+}
+
+export interface NativeArrayMemberSource extends NativeArrayApplicationSource {
+  readonly role: "member";
+  readonly node: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>;
   readonly arms: DeclaredMemberArms;
+}
+
+export interface NativeArrayIteratorSource extends NativeArrayApplicationSource {
+  readonly role: "iterator-acquire";
+  readonly node: ForOfStatement<CheckedPhase>;
+  readonly declaration: DefId;
 }
 
 export interface LoweredModule {
   readonly module: HirModule;
-  readonly nativeArrayAnnotationOf: (node: NodeId) => NativeArrayAnnotation | null;
+  readonly optionalPropertyStorageOf: CheckedOptionalPropertyStorageOf | null;
   readonly nativeArrayMemberOf: (node: NodeId) => NativeArrayMemberSource | null;
+  readonly nativeArrayIteratorOf: (node: NodeId) => NativeArrayIteratorSource | null;
   readonly interfaceDescriptions: readonly { readonly ordinal: number; readonly recipe: MemberDescriptionRecipe }[];
   readonly classDescriptions: readonly CheckedClassDescription[];
 }
 
 export type LowerModule = (
-  deps: LowerDeps,
+  deps: LowerModuleDeps,
   module: RawModule,
 ) => Result<LoweredModule>;
 
@@ -949,15 +1065,16 @@ export interface ModuleSourceOccurrence {
   readonly origin: Origin;
   readonly occurrence: SourceNodeRef;
   readonly explicitReceiver?: true;
+  readonly parameterAnnotation?: NodeId;
   readonly typeSyntax?: { readonly kind: "keyof"; readonly target: NodeId }
     | { readonly kind: "conditional"; readonly check: NodeId; readonly extends: NodeId; readonly whenTrue: NodeId; readonly whenFalse: NodeId }
     | { readonly kind: "property-annotation"; readonly type: NodeId }
-    | { readonly kind: "indexed"; readonly index: NodeId }
+    | { readonly kind: "indexed"; readonly index: NodeId; readonly object: NodeId }
     | { readonly kind: "alias"; readonly result: NodeId; readonly parameters: readonly NodeId[] }
     | { readonly kind: "mapped"; readonly parameter: NodeId; readonly domain: NodeId | null; readonly remap: NodeId | null;
         readonly value: NodeId | null; readonly readonly: "preserve" | "add" | "remove"; readonly optional: "preserve" | "add" | "remove" }
     | { readonly kind: "type-reference"; readonly arguments: readonly NodeId[] }
-    | { readonly kind: "tuple"; readonly spreadOperands: readonly (NodeId | null)[] }
+    | { readonly kind: "tuple"; readonly elements: readonly (NodeId | { readonly spread: NodeId })[] }
     | { readonly kind: "tuple-wrapper"; readonly target: NodeId }
     | { readonly kind: "union" | "intersection"; readonly members: readonly NodeId[] };
 }

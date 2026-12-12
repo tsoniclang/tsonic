@@ -15,8 +15,7 @@ export function expectedComposedAdd(hir, run) {
   assert.deepEqual(hir.params.map(row => row.local), hir.locals.map(local => local.id), "row i names local i");
   assert.equal(hir.captures.length, 0);
   assert.equal(hir.nestedBodies.length, 0);
-  assert.equal(hir.asynchronous, false);
-  assert.equal(hir.generator, false);
+  assert.equal(hir.suspension, null);
   const root = hir.root;
   assert.equal(root.kind, "Block");
   assert.equal(root.statements.nodes.length, 1, "the block holds one statement");
@@ -35,7 +34,7 @@ export function expectedComposedAdd(hir, run) {
   const value = () => ({ type: F, convertedType: F, conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" } });
   const name = node => ({ ...header(node), kind: "Identifier", text: node.text,
     tsonic: { role: "value", resolution: { kind: "local", local: node.tsonic.resolution.local }, ...value() } });
-  const decision = { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: "float64" }, operands: [F, F], result: F,
+  const decision = { kind: "selected", operation: { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "nearest-even-gradual-first-quiet" }, operands: [F, F], result: F,
     execution: { kind: "pure" } };
   const typedBinary = { ...header(binary), kind: "BinaryExpression", modifiers: null, type: null, left: name(binary.left),
     operatorToken: { ...header(binary.operatorToken), kind: "PlusToken", tsonic: null }, right: name(binary.right),
@@ -60,6 +59,6 @@ export function expectedComposedAdd(hir, run) {
     }),
     locals: hir.locals.map(local => ({ id: local.id, declaration: local.declaration, name: local.name, role: "parameter", capturedFrom: null,
       mutable: local.mutable, storage: F })),
-    root: typedRoot, nestedBodies: [], captures: [], scopes: hir.scopes, evidence: [], asynchronous: false, generator: false,
+    root: typedRoot, nestedBodies: [], captures: [], scopes: hir.scopes, evidence: [], reachesEnd: false, asynchronous: false, generator: false,
   };
 }

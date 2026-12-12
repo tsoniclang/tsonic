@@ -12,7 +12,7 @@ export type Task =
   | { readonly kind: "return"; readonly site: MirSite }
   | { readonly kind: "throw"; readonly site: MirSite; readonly unwind: MirUnwind }
   | { readonly kind: "jump"; readonly block: BlockId }
-  | { readonly kind: "switch"; readonly terminator: Extract<MirTerminator, { readonly kind: "switch" }> }
+  | { readonly kind: "branch"; readonly terminator: Extract<MirTerminator, { readonly kind: "switch" | "absence-test" }> }
   | { readonly kind: "call"; readonly terminator: Extract<MirTerminator, { readonly kind: "call" }> }
   | { readonly kind: "apply"; readonly operation: TypedOperation; readonly site: MirSite; readonly unwind: MirUnwind | null };
 

@@ -3,7 +3,7 @@
 //   function add32(a: int32, b: int32): int32 { return a + b; }
 // and variations of the same shape. Each typed body is written by hand against the TIR contract; the operation
 // decision of `+` is a parameter of the program, because lowering reads it and selects nothing.
-import { PURE, T, builders, declareType, invoking, native, signature, typedBody, typedOperation } from "../typed.mjs";
+import { PURE, T, builders, declareType, invoking, native, selected, signature, typedBody, typedOperation } from "../typed.mjs";
 
 declareType("float64", { kind: "primitive", primitive: "float64" });
 declareType("literalInt64", { kind: "primitive", primitive: "int64" });
@@ -25,7 +25,9 @@ export const EXECUTIONS = {
 };
 
 /** `+` over a carrier, with the execution its decision states. */
-export const plus = (carrier, type, execution = PURE) => native("+", carrier, [type, type], type, execution);
+export const plus = (carrier, type, execution = PURE) => carrier === "float64"
+  ? selected({ kind: "floating-arithmetic", operator: "+", carrier, widening: null, law: "nearest-even-gradual-first-quiet" }, [type, type], type, execution)
+  : native("+", carrier, [type, type], type, execution);
 
 /** function <name>(a: <type>, b: <type>): <type> { return a + b; } */
 export function add(name, type, decision, { passing = ["by-value", "by-value"] } = {}) {

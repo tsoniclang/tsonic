@@ -3,11 +3,11 @@ import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../da
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
-import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
-import { localOwnershipOfMir } from "../../ir-mir/index.js";
+import type { Summary } from "../../ir-facts/contract.js";
+import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
-import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
-import { callSummary, isCallError, isLeastCall } from "./calls.js";
+import type { CallError, NativeContentWrite, ReadCallSource, SelectedCall } from "./calls.js";
+import { callSummary, isCallError, isHandleFormation, isLeastCall, isOpenCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, rootSlot } from "./places.js";
@@ -26,6 +26,14 @@ export interface AssignedState {
 
 export type Assigned = AssignedState | null;
 
+export type StorageReach = Assigned | true;
+export type AwaitAssignments = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "await" }>,
+  exit: "return" | "unwind", before: ReadonlySet<number>) => DataflowResult<ReadonlySet<number>>;
+
+type StorageAssignment = { readonly kind: "assigned"; readonly entry: readonly Assigned[] }
+  | { readonly kind: "reached"; readonly entry: readonly (true | null)[];
+      readonly assign: (awaited: AwaitAssignments | null) => DataflowResult<readonly Assigned[]> };
+
 export function arrayDestination(body: MirBody, start: BlockId): PlaceId {
   const terminator = body.blocks[start]?.terminator;
   if (terminator?.kind !== "array-start") return bodyFrontier("A completed array retains its actual verified start.");
@@ -36,40 +44,6 @@ function arrayLocal(body: MirBody, place: PlaceId): LocalId {
   const base = body.places[place]?.base;
   if (base?.kind !== "local") return bodyFrontier("A staged array retains its verified temporary.");
   return base.local;
-}
-
-export function localSlotLifetimes(input: BodyRoundInput, entries: readonly Assigned[],
-  account: DataflowAccount): DataflowResult<ReadonlyMap<LocalId, readonly LogicalCellLifetime[]>> {
-  const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-  if (admitted !== null) return admitted;
-  const slots = new Map<LocalId, LogicalCellLifetime[]>();
-  for (let blockIndex = 0; blockIndex < input.mir.blocks.length; blockIndex += 1) {
-    const blockWork = chargeWork(account, 2);
-    if (blockWork !== null) return blockWork;
-    if (entries[blockIndex] === null || entries[blockIndex] === undefined) continue;
-    const block = requirePresent(input.mir.blocks[blockIndex], { owner: "analyses/body", query: null, origin: null,
-      message: "A reached storage-marker block remains in the verified MIR." });
-    for (let position = 0; position < block.statements.length; position += 1) {
-      const statementWork = chargeWork(account, 1);
-      if (statementWork !== null) return statementWork;
-      const statement = requirePresent(block.statements[position], { owner: "analyses/body", query: null, origin: block.origin,
-        message: "A reached storage marker retains its actual statement occurrence." });
-      if (statement.kind !== "storage-live" && statement.kind !== "storage-dead") continue;
-      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
-      if (growth !== null) return growth;
-      let slot = slots.get(statement.local);
-      if (slot === undefined) {
-        const entry = chargeResultEntries(account, 2);
-        if (entry !== null) return entry;
-        slot = [];
-        slots.set(statement.local, slot);
-      }
-      const point = { block: block.id, statement: position };
-      slot.push({ kind: statement.kind === "storage-live" ? "live" : "dead", execution: input.execution,
-        point, local: statement.local });
-    }
-  }
-  return { kind: "complete", value: slots };
 }
 
 export type StorageLive = ReadonlySet<LocalId> | null;
@@ -103,14 +77,14 @@ export function storageLiveLattice(stateBound: number): Lattice<StorageLive> {
   };
 }
 
-export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir">, entries: readonly Assigned[],
+export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir">, entries: readonly StorageReach[],
   account: DataflowAccount): DataflowResult<readonly StorageLive[]> {
   const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (admitted !== null) return admitted;
   const problem: ForwardProblem<StorageLive> = {
     direction: "forward", boundary: new Set(), lattice: storageLiveLattice(input.mir.locals.length + 1),
     statement: (statement, state, borrowed) => {
-      if (state === null || statement.kind === "assign" || statement.kind === "array-element" || statement.kind === "array-range") return state;
+      if (state === null || statement.kind === "assign" || statement.kind === "initialize-property" || statement.kind === "array-element" || statement.kind === "array-range") return state;
       const opens = statement.kind !== "storage-dead";
       const growth = chargeWork(borrowed, state.size + 1)
         ?? chargeResultEntries(borrowed, state.size + (opens ? 2 : 1));
@@ -125,16 +99,21 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
       if (state === null) return [];
       if (chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 1) !== null) return [];
       const outgoing: { readonly target: BlockId; readonly state: StorageLive }[] = [];
-      const edge = (target: BlockId, outgoingState: StorageLive = state): boolean => {
-        if (chargeWork(borrowed, 1) !== null) return false;
+      const retainEdge = (target: BlockId, outgoingState: StorageLive = state): boolean => {
         if (entries[target] === null || entries[target] === undefined) return true;
         if (chargeResultEntries(borrowed, 1) !== null) return false;
         outgoing.push({ target, state: outgoingState });
         return true;
       };
+      const edge = (target: BlockId, outgoingState: StorageLive = state): boolean =>
+        chargeWork(borrowed, 1) === null && retainEdge(target, outgoingState);
       const cleanup = cleanupTarget(terminator, resumed);
       if (cleanup !== null) edge(cleanup);
       else if (terminator.kind === "goto") edge(terminator.target);
+      else if (terminator.kind === "absence-test" || terminator.kind === "indexed-test" || terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
+        visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1),
+          visit: target => retainEdge(target) ? null : accountFailure(borrowed) });
+      }
       else if (terminator.kind === "array-start") {
         const local = arrayLocal(input.mir, terminator.place);
         let next = state;
@@ -149,7 +128,7 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
           if ((unwind.kind === "carry" || unwind.kind === "handler") && !edge(unwind.target, next)) return outgoing;
         }
       }
-      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
+      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "allocate-reference") {
         if (!edge(terminator.next)) return outgoing;
         if (terminator.unwind.kind === "carry" || terminator.unwind.kind === "handler") edge(terminator.unwind.target);
       } else if (terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
@@ -184,12 +163,16 @@ export function selectedCallAt(calls: ReadonlyMap<BlockId, SelectedCall> | null,
 }
 
 export function statementOperands(statement: MirStatement): readonly MirOperand[] {
-  if (statement.kind === "array-element") return [statement.operand];
+  if (statement.kind === "initialize-property" || statement.kind === "array-element") return [statement.operand];
   if (statement.kind !== "assign") return [];
   const value = statement.value;
   switch (value.kind) {
+    case "address-of": return [];
     case "use": case "unary": case "convert": return [value.operand];
     case "binary": return [value.left, value.right];
+    case "closure":
+      if (value.captures.length === 0 && value.instance.bindings.kind === "parametric") return [];
+      return bodyFrontier("BodyAnalysis needs the actual capture and backing producer for this closure formation.");
     case "aggregate":
       if (value.aggregate.kind === "tuple") return value.aggregate.elements;
       return bodyFrontier("BodyAnalysis needs the actual aggregate, capture or backing producer for this operation.");
@@ -208,15 +191,22 @@ export function cleanupTarget(terminator: MirTerminator, resumed: BlockId | null
 
 export function terminatorOperands(terminator: MirTerminator): readonly MirOperand[] {
   switch (terminator.kind) {
+    case "yield": {
+      const operand = terminator.operand;
+      return operand === null ? [] : [operand];
+    }
+    case "await": return [terminator.operand];
+    case "delegate": return [terminator.iterator];
     case "return": return terminator.value === null ? [] : [terminator.value];
     case "throw":
       if (terminator.unwind.kind !== "escape" && terminator.unwind.kind !== "handler" && terminator.unwind.kind !== "carry")
         return bodyFrontier("BodyAnalysis requires the actual selected handler or process-ending throw transport.");
       return [terminator.operand];
-    case "switch": return [terminator.operand];
+    case "absence-test": case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
-    case "array-start": return terminator.range === null ? [] : [terminator.range];
-    case "goto": case "unreachable": case "check": case "class-allocate":
+    case "interpolate": return terminator.stage === "part" ? [terminator.operand] : [];
+    case "array-start": return terminator.range === null ? [] : [terminator.range.operand];
+    case "goto": case "unreachable": case "check": case "indexed-test": case "allocate-reference":
     case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
     default: return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   }
@@ -231,7 +221,7 @@ export function transferAssigned(body: MirBody, statement: MirStatement, state: 
   if (state === null || accountFailure(account) !== null) return state;
   if (statement.kind === "assign") return assignDestination(body, statement.place, state, account, slots, true);
   if (statement.kind === "array-finish") return assignDestination(body, arrayDestination(body, statement.start), state, account, slots, true);
-  if (statement.kind === "array-element" || statement.kind === "array-range") return state;
+  if (statement.kind === "initialize-property" || statement.kind === "array-element" || statement.kind === "array-range") return state;
   return resetAssigned(statement.local, state, account);
 }
 
@@ -246,7 +236,7 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
   slots: StorageSlots, clearsTaint: boolean): AssignedState {
   if (chargeWork(account, 1) !== null) return state;
   const target = body.places[place]?.base;
-  if (target?.kind === "place" && (target.projection.kind === "field" || target.projection.kind === "initialization-field")
+  if (target?.kind === "place" && (target.projection.kind === "field" || target.projection.kind === "initialization-field" || target.projection.kind === "element")
     || target?.kind === "checked" && target.projection.kind === "index") return state;
   if (chargeWork(account, state.written.size) !== null || chargeResultEntries(account, state.written.size + 2) !== null) return state;
   const local = rootSlot(body, place, slots);
@@ -262,16 +252,44 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
   return { written, taint };
 }
 
-function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
-  invoke: Extract<MirTerminator, { readonly kind: "invoke" }>): DataflowResult<PlaceId> {
+function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
+  invoke: Extract<MirTerminator, { readonly kind: "invoke" }>, block: BlockId,
+  immutable: (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>) => DataflowStop | null): DataflowResult<PlaceId | null> {
   const { account } = deps;
   const admitted = chargeWork(account, 1);
   if (admitted !== null) return admitted;
-  const { operation, execution, result } = invoke.operation.decision;
+  const selected = invoke.operation;
+  const { operation, execution, result } = selected.decision;
   const destination = invoke.destination;
-  if (operation.kind !== "native-operator" || execution.kind !== "invocation" || execution.failure === "none"
-    || (execution.failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
-    || execution.writesStorage || invoke.step !== null || destination === null)
+  const failure = mirInvocationFailureOf(selected);
+  const search = operation.kind === "string-search";
+  if (search && (deps.nativeFacts.stringSearch !== "ordinal-utf16" || failure !== deps.nativeFacts.absentAccessFailure
+    || selected.permissionScope !== null || invoke.operands.length < 2 || invoke.operands.length > 3))
+    return bodyFrontier("A string search needs its selected native access law and operands.");
+  const memory = operation.kind === "pointer-read" || operation.kind === "pointer-write";
+  if (memory) {
+    const write = operation.kind === "pointer-write";
+    const unwind = invoke.unwind.kind;
+    if (execution.kind !== "invocation" || execution.writesStorage !== write || failure === null
+      || failure !== "none" && failure !== deps.nativeFacts.absentAccessFailure
+      || (failure === "none" ? unwind !== "none" : failure === "abort" ? unwind !== "abort"
+        : unwind !== "handler" && unwind !== "carry" && unwind !== "escape") || selected.permissionScope === null || invoke.step !== null)
+      return bodyFrontier("An authored native memory access needs its selected permission and failure law.");
+    if (write) {
+      if (destination !== null) return bodyFrontier("A native memory store does not produce a result place.");
+      return { kind: "complete", value: null };
+    }
+  }
+  const primitive = (search || operation.kind === "native-operator" || operation.kind === "integer-division" || operation.kind === "integer-shift")
+    && execution.kind === "invocation" && !execution.writesStorage
+    || operation.kind === "conversion" && execution.kind === "pure";
+  const text = (operation.kind === "string-operator" && operation.operator === "+"
+    || operation.kind === "utf16-string-iteration" && operation.step === "value")
+    && execution.kind === "invocation" && !execution.writesStorage;
+  const closure = operation.kind === "closure-allocate" && execution.kind === "invocation" && !execution.writesStorage;
+  if (destination === null || !memory && (!primitive && !text && !closure || failure === null || failure === "none"
+    || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
+    || invoke.step !== null))
     return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   const place = body.places[destination];
   if (place?.base.kind !== "local" || place.storage !== result)
@@ -281,6 +299,39 @@ function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
   const local = body.locals[place.base.local];
   if (local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== result)
     return bodyFrontier("A native value operation needs its own temporary result.");
+  if (text || closure) {
+    const work = chargeWork(account, 2);
+    if (work !== null) return work;
+    const type = deps.typeOf(result);
+    const cut = accountFailure(account);
+    if (cut !== null) return cut;
+    if (failure !== (deps.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+      return bodyFrontier("An allocating operation requires its selected allocation failure.");
+    if (text && type.kind !== "string") return bodyFrontier("A string operation requires its native string result.");
+    if (closure && (type.kind !== "callable" || deps.nativeFacts.nativeCallableCreation !== "allocated-reference"
+      || selected.permissionScope !== null || invoke.operands.length !== selected.decision.operands.length
+      || operation.binding === "receiver" && invoke.operands.length === 0))
+      return bodyFrontier("A managed delegate formation requires its actual allocated callable result.");
+    if (closure) for (let index = operation.binding === "receiver" ? 1 : 0; index < invoke.operands.length; index += 1) {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const operand = invoke.operands[index];
+      const captured = operand?.kind === "place" ? body.places[operand.place] : undefined;
+      if (captured?.base.kind !== "local" || captured.storage !== selected.decision.operands[index])
+        return bodyFrontier("A managed capture requires the selected storage of a local.");
+      const holding = valueKind(deps, captured.storage);
+      const stop = accountFailure(account);
+      if (stop !== null) return stop;
+      if (holding === "primitive" || holding === "primitive-sum" || holding === "reference-sum") continue;
+      if (holding === null) {
+        const nominal = deps.sourceNominalHoldingOf(account, captured.storage);
+        if (nominal.kind !== "complete") return nominal;
+        if (nominal.value === "reference") continue;
+      }
+      return bodyFrontier("A managed capture requires its selected native storage.");
+    }
+    return immutable(block, invoke) ?? { kind: "complete", value: destination };
+  }
   const kind = valueKind(deps, result);
   const stop = accountFailure(account);
   if (stop !== null) return stop;
@@ -410,13 +461,18 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
   };
 }
 
+type ImmutableOperation = Extract<MirTerminator, { readonly kind: "invoke" } | { readonly kind: "interpolate"; readonly stage: "part" }>;
+
 export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallSource,
-  rest: number | null, slots: StorageSlots = null,
-  staticCellCount = 0, observeCall: ((summary: Summary) => DataflowStop | null) | null = null, staticSlot: StaticCalleeCells | null = null):
-  DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
-    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null;
+  rest: number | null, order: "immediate" | "after-origins", slots: StorageSlots = null,
+  staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
+  staticSlot: StaticCalleeCells | null = null):
+  DataflowResult<StorageAssignment & { readonly reachable: readonly boolean[]; readonly error: CallError | null;
+    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
+    readonly nativeContentWrites: ReadonlyMap<BlockId, ReadonlyMap<LocalId, NativeContentWrite>> | null;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
-    readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
+    readonly immutableOperations: ReadonlyMap<BlockId, ImmutableOperation> | null;
+    readonly allocations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "allocate-reference" }>> | null }> {
   const { account } = deps;
   const entry = chargeWork(account, 1);
   if (entry !== null) return entry;
@@ -431,21 +487,127 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   }
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
+  let callOutputs: Map<BlockId, PlaceId[]> | null = null;
+  let nativeContentWrites: Map<BlockId, Map<LocalId, NativeContentWrite>> | null = null;
+  let hasValueCalls = false;
+  let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
-  let classes: Map<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null = null;
+  let immutableOperations: Map<BlockId, ImmutableOperation> | null = null;
+  const rememberImmutable = (block: BlockId, term: ImmutableOperation): DataflowStop | null => {
+    const read = chargeWork(account, 1);
+    if (read !== null || immutableOperations?.has(block)) return read;
+    const retain = chargeResultEntries(account, immutableOperations === null ? 2 : 1);
+    if (retain !== null) return retain;
+    (immutableOperations ??= new Map()).set(block, term);
+    return null;
+  };
+  let allocations: Map<BlockId, Extract<MirTerminator, { readonly kind: "allocate-reference" }>> | null = null;
   let answers: Map<string, RoundCallRead> | null = null;
-  const problem: ForwardProblem<Assigned> = {
+  const select = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "call" }>): DataflowResult<SelectedCall> => {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    if (calls === null || answers === null) {
+      const setup = chargeResultEntries(account, 2);
+      if (setup !== null) return setup;
+      calls = new Map();
+      answers = new Map();
+    }
+    const known = calls.get(block);
+    if (known !== undefined) return { kind: "complete", value: known };
+    const keep = chargeResultEntries(account, 1);
+    if (keep !== null) return keep;
+    const answer = callSummary(deps, body, term, source, (place, effect) => {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      if (effect !== "initialize-on-return") {
+        const read = chargeWork(account, 3);
+        if (read !== null) return read;
+        const base = body.places[place]?.base;
+        if (base?.kind !== "local") return bodyFrontier("An opaque native local write requires its actual local place.");
+        const writes = nativeContentWrites?.get(block);
+        const prior = writes?.get(base.local);
+        if (prior !== undefined) return prior === effect ? null : bodyFrontier("One native location retains the same selected holding.");
+        const keep = chargeResultEntries(account, writes !== undefined ? 1 : nativeContentWrites === null ? 3 : 2);
+        if (keep !== null) return keep;
+        if (writes === undefined) (nativeContentWrites ??= new Map()).set(block, new Map([[base.local, effect]]));
+        else writes.set(base.local, effect);
+        return null;
+      }
+      const outputs = callOutputs?.get(block);
+      const retained = chargeResultEntries(account, outputs !== undefined ? 1 : callOutputs === null ? 3 : 2);
+      if (retained !== null) return retained;
+      if (outputs === undefined) (callOutputs ??= new Map()).set(block, [place]);
+      else outputs.push(place);
+      return null;
+    }, answers);
+    if (answer.kind !== "complete") return answer;
+    const selected = answer.value;
+    calls.set(block, selected);
+    if (isOpenCall(selected)) hasValueCalls = true;
+    if (isHandleFormation(selected)) hasHandleCalls = true;
+    if (isCallError(selected)) error = selectError(error, selected, account);
+    else if (observeCall !== null) {
+      const computation = isHandleFormation(selected) ? selected.computation : selected;
+      if (!isLeastCall(computation) && !isOpenCall(computation)) {
+        const stop = observeCall(computation, term);
+        if (stop !== null) return stop;
+      }
+    }
+    return answer;
+  };
+  const stage = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "array-start" }>): DataflowStop | null => {
+    if (arrays?.has(block)) return null;
+    const keep = chargeResultEntries(account, arrays === null ? 2 : 1);
+    if (keep !== null) return keep;
+    (arrays ??= new Map()).set(block, term);
+    return null;
+  };
+  const allocated = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "allocate-reference" }>): DataflowStop | null => {
+    const read = chargeWork(account, 1);
+    if (read !== null || allocations?.has(block)) return read;
+    const keep = chargeResultEntries(account, allocations === null ? 2 : 1);
+    if (keep !== null) return keep;
+    (allocations ??= new Map()).set(block, term);
+    return null;
+  };
+  const problem = (awaited: AwaitAssignments | null): ForwardProblem<Assigned> => ({
     direction: "forward", boundary: { written: boundary, taint: null },
     lattice: assignedLattice(body.locals.length + staticCellCount + 1),
     statement: (statement, state, borrowed) => transferAssigned(body, statement, state, borrowed, slots),
     terminator: (terminator, state, borrowed, block, resumed) => {
+      if (terminator.kind === "indexed-test" || terminator.kind === "absence-test") {
+        if (state === null) return [];
+        const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
+        const stop = visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),
+          visit: target => { targets.push({ target, state }); return null; } });
+        return stop === null ? targets : [];
+      }
+      if (terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
+        if (state === null || chargeResultEntries(borrowed, 1) !== null) return [];
+        const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
+        const stop = visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),
+          visit: (role, target, destination) => {
+            let incoming = state;
+            if (terminator.kind === "await" && awaited !== null) {
+              const exit = awaited(block, terminator, role === "resume" ? "return" : "unwind", state.written);
+              if (exit.kind !== "complete") return exit;
+              if (exit.value !== state.written) {
+                const retain = chargeResultEntries(borrowed, 1);
+                if (retain !== null) return retain;
+                incoming = { written: exit.value, taint: state.taint };
+              }
+            }
+            const assigned = destination === null ? incoming : assignDestination(body, destination, incoming, borrowed, slots, true);
+            const failure = accountFailure(borrowed);
+            if (failure !== null) return failure;
+            targets.push({ target, state: assigned });
+            return null;
+          } });
+        return stop === null ? targets : [];
+      }
       if (terminator.kind === "array-start") {
         if (state === null || chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 2) !== null) return [];
-        if (arrays?.has(block) !== true) {
-          if (chargeResultEntries(borrowed, arrays === null ? 2 : 1) !== null) return [];
-          arrays ??= new Map();
-          arrays.set(block, terminator);
-        }
+        if (order === "immediate" && stage(block, terminator) !== null) return [];
         const local = arrayLocal(body, terminator.place);
         const reset = state.written.has(local) ? resetAssigned(local, state, borrowed) : state;
         if (accountFailure(borrowed) !== null) return [];
@@ -458,48 +620,53 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         }
         return targets;
       }
-      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
+      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "interpolate" || terminator.kind === "check" || terminator.kind === "allocate-reference") {
         if (state === null) return [];
         let next = state;
         let failure: { readonly target: BlockId; readonly state: AssignedState } | null = null;
         if (terminator.kind !== "call") {
-          if (terminator.kind === "class-allocate") {
-            if (chargeWork(borrowed, 1) !== null) return [];
-            if (classes?.has(block) !== true) {
-              if (chargeResultEntries(borrowed, classes === null ? 2 : 1) !== null) return [];
-              (classes ??= new Map()).set(block, terminator);
-            }
+          if (terminator.kind === "allocate-reference") {
+            if (order === "immediate" && allocated(block, terminator) !== null) return [];
+            next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
+          }
+          if (terminator.kind === "interpolate" && terminator.destination !== null) {
+            if (order === "immediate" && rememberImmutable(block, terminator) !== null) return [];
             next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
           }
           if (terminator.kind === "invoke") {
-            const destination = nativePrimitiveDestination(deps, body, terminator);
-            if (destination.kind !== "complete") return [];
-            next = assignDestination(body, destination.value, state, borrowed, slots, false);
+            if (order === "immediate") {
+              const destination = nativeValueDestination(deps, body, terminator, block, rememberImmutable);
+              if (destination.kind !== "complete") return [];
+              if (destination.value !== null) next = assignDestination(body, destination.value, state, borrowed, slots, false);
+            } else {
+              const read = chargeWork(borrowed, 1);
+              if (read !== null) return [];
+              if (terminator.destination !== null) next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
+            }
           }
           if (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") {
             failure = assignedHandler(body, terminator.unwind, state, borrowed, slots);
             if (failure === null) return [];
           }
         } else {
-          if (chargeWork(borrowed, 1) !== null) return [];
-          if (calls === null || answers === null) {
-            if (chargeResultEntries(borrowed, 2) !== null) return [];
-            calls = new Map();
-            answers = new Map();
-          }
-          let selected = calls.get(block);
-          if (selected === undefined) {
-            if (chargeResultEntries(borrowed, 1) !== null) return [];
-            const answer = callSummary(deps, body, terminator, source, answers);
+          let selected: SelectedCall;
+          if (order === "immediate") {
+            const answer = select(block, terminator);
             if (answer.kind !== "complete") return [];
             selected = answer.value;
-            calls.set(block, selected);
-            if (isCallError(selected)) error = selectError(error, selected, borrowed);
-            else if (!isLeastCall(selected) && observeCall !== null && observeCall(selected) !== null) return [];
+          } else {
+            if (chargeWork(borrowed, 1) !== null) return [];
+            selected = selectedCallAt(calls, block);
           }
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {
             next = taintUnwritten(state, selected, borrowed);
+          } else if (isOpenCall(selected) || isHandleFormation(selected)) {
+            const unwind = terminator.unwind;
+            if (unwind.kind === "handler" || unwind.kind === "carry") {
+              failure = assignedHandler(body, unwind, state, borrowed, slots);
+              if (failure === null) return [];
+            }
           } else {
             const unwind = terminator.unwind;
             if (selected.unwinds && (unwind.kind === "handler" || unwind.kind === "carry")) {
@@ -516,6 +683,13 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             if (initialized.value !== state.written) {
               if (chargeResultEntries(borrowed, 1) !== null) return [];
               next = { written: initialized.value, taint: state.taint };
+            }
+            if (callOutputs !== null) {
+              if (chargeWork(borrowed, 1) !== null) return [];
+              for (const place of callOutputs.get(block) ?? []) {
+                next = assignDestination(body, place, next, borrowed, slots, true);
+                if (accountFailure(borrowed) !== null) return [];
+              }
             }
           }
           if (terminator.destination !== null) next = assignDestination(body, terminator.destination, next, borrowed, slots, false);
@@ -539,10 +713,61 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
       terminatorOperands(terminator);
       return [];
     },
-  };
-  const solved = solve(body, provided, problem, account);
+  });
+  if (order === "after-origins") {
+    const reach: ForwardProblem<true | null> = {
+      direction: "forward", boundary: true,
+      lattice: { bottom: null, overflow: null, stateBound: 2, isOverflow: () => false,
+        equals: (left, right) => left === right, join: (left, right) => left ?? right },
+      statement: (_statement, state) => state,
+      terminator: (term, state, borrowed, block, resumed) => {
+        if (state === null || chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 1) !== null) return [];
+        const out: { readonly target: BlockId; readonly state: true }[] = [];
+        let normal = true;
+        let failing = true;
+        if (term.kind === "call") {
+          const answer = select(block, term);
+          if (answer.kind !== "complete" || isLeastCall(answer.value)) return out;
+          const selected = answer.value;
+          if (isCallError(selected)) failing = false;
+          else if (!isOpenCall(selected) && !isHandleFormation(selected)) {
+            normal = selected.returns;
+            failing = selected.unwinds;
+          }
+        } else if (term.kind === "array-start" && stage(block, term) !== null
+          || term.kind === "allocate-reference" && allocated(block, term) !== null
+          || term.kind === "interpolate" && term.destination !== null && rememberImmutable(block, term) !== null
+          || term.kind === "invoke" && nativeValueDestination(deps, body, term, block, rememberImmutable).kind !== "complete") return out;
+        const retain = (target: BlockId): DataflowStop | null => {
+          const keep = chargeResultEntries(borrowed, 1);
+          if (keep === null) out.push({ target, state });
+          return keep;
+        };
+        if (term.kind === "cleanup-resume") {
+          const target = cleanupTarget(term, resumed);
+          if (target !== null) retain(target);
+        } else visitMirControlEdges(term, { kind: "topology", admit: () => chargeWork(borrowed, 1),
+          visit: (role, target) => (role === "unwind" || role === "carry" ? failing : normal) ? retain(target) : null });
+        return out;
+      },
+    };
+    const reached = solve(body, provided, reach, account);
+    if (reached.kind !== "complete") return reached;
+    const keep = chargeResultEntries(account, 2);
+    if (keep !== null) return keep;
+    return { kind: "complete", value: { kind: "reached", entry: reached.value.entry, reachable: reached.value.reachable,
+      error, calls, hasValueCalls, hasHandleCalls, arrays, allocations, immutableOperations, nativeContentWrites,
+      assign: awaited => {
+        const original = accountFailure(account);
+        if (original !== null) return original;
+        const solved = solve(body, provided, problem(awaited), account);
+        return solved.kind === "complete" ? { kind: "complete", value: solved.value.entry } : solved;
+      } } };
+  }
+  const solved = solve(body, provided, problem(null), account);
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, arrays, classes } };
+  return { kind: "complete", value: { kind: "assigned", entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, allocations,
+    immutableOperations, nativeContentWrites } };
 }

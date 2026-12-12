@@ -36,12 +36,12 @@ function fixture(parameters = []) {
     returnType: 0, typeParameters: [], documentation: null };
   const exported = { id: "operation", name: "operation", exportName: "operation", exportKind: "named", kind: "function", typeFamily: null, type: null,
     typeParameters: [], heritage: [], members: [], signatures: [nativeSignature], documentation: null };
-  const bound = { sources: [{ id: "source", modules: [{ identity: module, types: [{ id: 0, kind: "unknown" }], imports: [], exports: [exported], roles: [] }], declarations: [] }], sourceRoles: [] };
+  const bound = { sources: [{ id: "source", modules: [{ identity: module, types: [{ id: 0, kind: "unknown" }], imports: [], exports: [exported], roles: [] }] }], sourceRoles: [] };
   const provided = parameters.filter(parameter => parameter.kind !== "rest").length;
   const mappings = parameters.map((parameter, position) => parameter.kind === "rest"
     ? { kind: "rest", parameter: position, arguments: [], passing: parameter.passing }
     : { kind: "argument", parameter: position, argument: position, component: null, passing: parameter.passing });
-  const deps = { signature, parameters: mappings, source: signature.owner, callables: [] };
+  const deps = { signature, transport: { kind: "ordinary", parameters: mappings }, source: signature.owner, callables: [] };
   const execution = { request, provided };
   const input = { kind: "native", execution, guarantee: { statement, declaration }, associations: [association],
     cells: constructedNativeCells(execution, statement, deps.source), relations: constructedNativeRelations(execution, deps.source) };
@@ -92,11 +92,8 @@ test("Libraries admits a raw guarantee once without publishing any premature sem
   const value = fixture();
   const result = admitGuarantees(value.bound, [value.statement], origin => origin === value.identity ? value.declaration : null);
   assert.equal(result.kind, "ok");
-  assert.equal(result.value.sources === value.bound.sources, true);
-  assert.equal(result.value.sourceRoles === value.bound.sourceRoles, true);
-  assert.equal(result.value.guarantees[0].statement === value.statement, true);
-  assert.deepEqual(Object.keys(result.value).sort(), ["guarantees", "sourceRoles", "sources"]);
-  assert.deepEqual(result.value.guarantees.map(row => row.declaration), [value.declaration]);
+  assert.equal(result.value[0].statement === value.statement, true);
+  assert.deepEqual(result.value, [{ statement: value.statement, declaration: value.declaration }]);
 });
 
 test("late binding retains the complete endpoint request, provided count and selected semantic signature", () => {
@@ -213,10 +210,10 @@ test("genuine no-guarantee invocation retains the exact ready declaration source
 test("provided entries count selected fixed slots rather than authored argument positions", () => {
   const first = { declaration: definition("first-parameter"), kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false };
   const value = fixture([first]);
-  value.deps.parameters[0] = { kind: "argument", parameter: 0, argument: 1, component: null, passing: "by-value" };
+  value.deps.transport.parameters[0] = { kind: "argument", parameter: 0, argument: 1, component: null, passing: "by-value" };
   assert.equal(summary(value.deps, value.input).key.execution.provided, 1, "an empty authored spread does not occupy a fixed entry slot");
   const pair = fixture([first, { ...first, declaration: definition("second-parameter") }]);
-  pair.deps.parameters = [
+  pair.deps.transport.parameters = [
     { kind: "argument", parameter: 0, argument: 0, component: 0, passing: "by-value" },
     { kind: "argument", parameter: 1, argument: 0, component: 1, passing: "by-value" },
   ];
@@ -226,7 +223,8 @@ test("provided entries count selected fixed slots rather than authored argument 
   optional.input.execution.provided = 0;
   assert.throws(() => bindDeclaredSummary(optional.deps, optional.input), /actual passing mode/u);
   for (const argument of [NaN, Infinity, -1, -0, 0.5]) {
-    assert.throws(() => bindDeclaredSummary({ ...value.deps, parameters: [{ ...value.deps.parameters[0], argument }] }, value.input), /actual passing mode/u);
+    const transport = { kind: "ordinary", parameters: [{ ...value.deps.transport.parameters[0], argument }] };
+    assert.throws(() => bindDeclaredSummary({ ...value.deps, transport }, value.input), /actual passing mode/u);
   }
 });
 
@@ -236,35 +234,38 @@ test("default, optional and rest transports stay distinct from actual supplied f
     { declaration: definition("rest-parameter"), kind: "rest", type: 0, passing: "by-value", initializer: null, acceptsOmission: true }];
   const value = fixture(parameters);
   value.input.execution.provided = 0;
-  value.deps.parameters = [{ kind: "omitted", parameter: 0, type: 0 }, { kind: "rest", parameter: 1, arguments: [], passing: "by-value" }];
+  value.deps.transport.parameters = [{ kind: "omitted", parameter: 0, type: 0 }, { kind: "rest", parameter: 1, arguments: [], passing: "by-value" }];
   const result = summary(value.deps, value.input);
   assert.equal(result.key.execution.provided, 0);
   assert.deepEqual(result.arena.producers.map(row => [row.kind, row.index]), [["parameter", 0], ["parameter", 1]], "formal slots remain formal identities, not fictitious supplied arguments");
   for (const invalid of [NaN, Infinity, -1, -0, 0.5, 2]) {
     assert.throws(() => bindDeclaredSummary(value.deps, { ...value.input, execution: { ...value.input.execution, provided: invalid } }), TypeError);
   }
-  assert.throws(() => bindDeclaredSummary({ ...value.deps, parameters: [] }, value.input), /complete parameter transport/u);
-  assert.throws(() => bindDeclaredSummary({ ...value.deps, parameters: [{ kind: "argument", argument: 0, parameter: 0, component: null, passing: "by-value" }, value.deps.parameters[1]] }, value.input), /actual passing mode/u);
+  assert.throws(() => bindDeclaredSummary({ ...value.deps, transport: { kind: "ordinary", parameters: [] } }, value.input), /complete parameter transport/u);
+  const wrong = { kind: "ordinary", parameters: [{ kind: "argument", argument: 0, parameter: 0, component: null, passing: "by-value" },
+    value.deps.transport.parameters[1]] };
+  assert.throws(() => bindDeclaredSummary({ ...value.deps, transport: wrong }, value.input), /actual passing mode/u);
   const initializer = encodeBodyId({ owner: declaration, role: "initializer", ordinal: 0 });
   const defaults = fixture([{ declaration, kind: "default", type: 0, passing: "by-value", initializer, acceptsOmission: true }]);
   defaults.input.execution.provided = 0;
-  defaults.deps.parameters = [{ kind: "default", parameter: 0, initializer }];
+  defaults.deps.transport.parameters = [{ kind: "default", parameter: 0, initializer }];
   assert.equal(summary(defaults.deps, defaults.input).key.execution.provided, 0);
-  assert.throws(() => bindDeclaredSummary({ ...defaults.deps, parameters: [{ kind: "default", parameter: 0,
-    initializer: encodeBodyId({ owner: declaration, role: "initializer", ordinal: 1 }) }] }, defaults.input), /actual selected initializer/u);
+  const wrongDefault = { kind: "ordinary", parameters: [{ kind: "default", parameter: 0,
+    initializer: encodeBodyId({ owner: declaration, role: "initializer", ordinal: 1 }) }] };
+  assert.throws(() => bindDeclaredSummary({ ...defaults.deps, transport: wrongDefault }, defaults.input), /actual selected initializer/u);
 });
 
 test("a selected required omission capability preserves syntax, entry count and actual omission transport", () => {
   const declaration = definition("required-omission");
   const value = fixture([{ declaration, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: true }]);
   value.input.execution.provided = 0;
-  value.deps.parameters = [{ kind: "omitted", parameter: 0, type: 0 }];
+  value.deps.transport.parameters = [{ kind: "omitted", parameter: 0, type: 0 }];
   assert.equal(summary(value.deps, value.input).key.execution.provided, 0);
   assert.equal(value.deps.signature.parameters[0].kind, "required");
   const notAdmitted = { ...value.deps, signature: { ...value.deps.signature,
     parameters: [{ ...value.deps.signature.parameters[0], acceptsOmission: false }] } };
   assert.throws(() => bindDeclaredSummary(notAdmitted, value.input), /admissible provided-count/u);
   value.input.execution.provided = 1;
-  value.deps.parameters = [{ kind: "argument", parameter: 0, argument: 1, component: null, passing: "by-value" }];
+  value.deps.transport.parameters = [{ kind: "argument", parameter: 0, argument: 1, component: null, passing: "by-value" }];
   assert.equal(summary(value.deps, value.input).key.execution.provided, 1);
 });

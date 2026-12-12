@@ -1,11 +1,10 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { BlockId, DefId, ProjectionPathId } from "../ids/contract.js";
-import type { MirClosureCapture, MirTerminator } from "../ir-mir/contract.js";
+import type { DefId, ProjectionPathId } from "../ids/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { BindingVector } from "../ir-types/contract.js";
-import { projectBindingScope, sameInstance } from "../ir-types/index.js";
-import type { BoundProducerRef, CallFieldBindings, CaptureEffect, LogicalCellRef, ParameterEffect, ProjectCallFields, RefinementSources, RelationalOwner, Summary, SummaryWrite } from "./contract.js";
+import { projectBindingScope } from "../ir-types/index.js";
+import type { BoundProducerRef, CallFieldBindings, LogicalCellRef, ProjectCallFields, RelationalOwner, SummaryWrite } from "./contract.js";
 import type { ProjectionPath } from "./arena-data.js";
 import type { AppliedCell, AppliedContext, AppliedSummary, AppliedSubject, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { BoundInitializationCell } from "./initialization-data.js";
@@ -13,7 +12,7 @@ import { applyInitialization } from "./apply-initialization.js";
 import { applyValueOrigins } from "./apply-values.js";
 import { checkConditionLimits } from "./conditions.js";
 import { summaryKey } from "./summary-key.js";
-import { admitArtifactIdentity, admitOwnerIdentity } from "./verification.js";
+import { admitOwnerIdentity } from "./verification.js";
 
 function callerFieldBindings(account: DataflowAccount, definition: DefId,
   bindings: CallFieldBindings): DataflowResult<BindingVector | null> {
@@ -92,122 +91,6 @@ function pick<Value>(values: readonly Value[], index: number): Value {
   return value;
 }
 
-const mayWrite: { readonly kind: "complete"; readonly value: true } = { kind: "complete", value: true };
-const noWrite: { readonly kind: "complete"; readonly value: false } = { kind: "complete", value: false };
-const noCopy: { readonly kind: "complete"; readonly value: null } = { kind: "complete", value: null };
-
-type PlacedCall = Extract<MirTerminator, { readonly kind: "call" }>;
-type ScopedCapture = { readonly kind: "scoped"; readonly summary: Summary };
-export type PlacedCapture = MirClosureCapture | ScopedCapture;
-export type PlacedCaptures = ReadonlyMap<PlacedCall, PlacedCapture | null>;
-
-function placedCapture(block: BlockId, call: PlacedCall, summaryAt: RefinementSources["summaryAt"],
-  account: DataflowAccount): DataflowResult<PlacedCapture | null> {
-  if (call.callee.kind !== "body" || call.receiver !== null || call.arguments.length !== 0) return noCopy;
-  const summary = summaryAt(block, call);
-  if (summary.kind !== "complete") return summary;
-  const paid = chargeWork(account, 16);
-  if (paid !== null) return paid;
-  const actual = summary.value;
-  if (actual === null || !actual.returns || actual.unwinds || actual.suspends || actual.arena.boundaries.length !== 0
-    || actual.callbacks.length !== 0 || actual.writes.length !== 0 || actual.concurrentWrites.length !== 0
-    || actual.contentsOnReturn.length !== 0 || actual.contentsOnUnwind.length !== 0 || actual.resultCells.length !== 0
-    || actual.initialization.events.length !== 0 || actual.backing.length !== 0) return noCopy;
-  const result = actual.arena.origins[actual.result];
-  if (result?.kind !== "complete" || result.id !== actual.result || result.includesAbsence) return noCopy;
-  if (result.producers.length === 0 && actual.retention.length === 0) {
-    const key = actual.key;
-    if (key.kind !== "body" || key.execution.provided !== 0) return noCopy;
-    const selected = key.execution.instance;
-    const requested = call.callee.instance;
-    const paid = chargeWork(account, 1 + selected.body.length + requested.body.length)
-      ?? admitArtifactIdentity(selected.bindings, account) ?? admitArtifactIdentity(requested.bindings, account);
-    if (paid !== null) return paid;
-    if (!sameInstance(selected, requested)) return noCopy;
-    const kept = chargeResultEntries(account, 1);
-    return kept ?? { kind: "complete", value: { kind: "scoped", summary: actual } };
-  }
-  if (result.producers.length !== 1) return noCopy;
-  const producerId = result.producers[0];
-  const bound = producerId === undefined ? undefined : actual.arena.boundProducers[producerId];
-  const producer = bound === undefined || bound.id !== producerId ? undefined : actual.arena.producers[bound.producer];
-  if (producer?.kind !== "capture" || producer.path !== null) return noCopy;
-  const source = call.callee.captures[producer.index];
-  if (source === undefined || source.capture === null) return noCopy;
-  const captures = actual.captures;
-  for (let position = 0; position < captures.length; position += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const effect = pick(captures, position);
-    if (effect.writes.kind !== "complete" || effect.writes.paths.length !== 0) return noCopy;
-  }
-  const retention = actual.retention;
-  for (let position = 0; position < retention.length; position += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const row = pick(retention, position);
-    if (row.into.kind !== "return" || row.source !== producerId) return noCopy;
-  }
-  return { kind: "complete", value: source };
-}
-
-export function admitPlacedCapture(captures: Map<PlacedCall, PlacedCapture | null> | null, block: BlockId, call: PlacedCall,
-  summaryAt: RefinementSources["summaryAt"], account: DataflowAccount): DataflowResult<Map<PlacedCall, PlacedCapture | null>> {
-  const paid = chargeWork(account, 1);
-  if (paid !== null) return paid;
-  if (captures?.has(call) === true) return { kind: "complete", value: captures };
-  const actual = placedCapture(block, call, summaryAt, account);
-  if (actual.kind !== "complete") return actual;
-  const retained = chargeResultEntries(account, captures === null ? 2 : 1);
-  if (retained !== null) return retained;
-  const admitted = captures ?? new Map<PlacedCall, PlacedCapture | null>();
-  admitted.set(call, actual.value);
-  return { kind: "complete", value: admitted };
-}
-
-export function* refinementWriteSteps<Request, Reply>(account: DataflowAccount, summary: Summary | null,
-  subjectMayWrite: (subject: ParameterEffect | CaptureEffect, paths: readonly ProjectionPathId[], summary: Summary) =>
-    Generator<Request, DataflowResult<boolean>, Reply>,
-): Generator<Request, DataflowResult<boolean>, Reply> {
-  const paid = chargeWork(account, 1);
-  if (paid !== null) return paid;
-  if (summary === null || summary.key.kind !== "body" || summary.suspends || summary.arena.boundaries.length !== 0
-    || summary.callbacks.length !== 0 || summary.writes.length !== 0 || summary.concurrentWrites.length !== 0
-    || summary.contentsOnReturn.length !== 0 || summary.contentsOnUnwind.length !== 0) return mayWrite;
-  const captures = summary.captures;
-  for (let position = 0; position < captures.length; position += 1) {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    const capture = pick(captures, position);
-    const writes = capture.writes;
-    if (writes.kind === "open") return mayWrite;
-    if (writes.paths.length === 0) continue;
-    const observed = yield* subjectMayWrite(capture, writes.paths, summary);
-    if (observed.kind !== "complete" || observed.value) return observed;
-  }
-  const parameters = summary.parameters;
-  for (let position = 0; position < parameters.length; position += 1) {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    const parameter = pick(parameters, position);
-    const writes = parameter.writes;
-    if (writes.kind === "open") return mayWrite;
-    const paths = writes.paths;
-    if (paths.length === 0) continue;
-    const observed = yield* subjectMayWrite(parameter, paths, summary);
-    if (observed.kind !== "complete" || observed.value) return observed;
-  }
-  return noWrite;
-}
-
-export function refinementMayWrite(account: DataflowAccount, summary: Summary | null,
-  subjectMayWrite: (subject: ParameterEffect | CaptureEffect, paths: readonly ProjectionPathId[], summary: Summary) => DataflowResult<boolean>,
-): DataflowResult<boolean> {
-  return refinementWriteSteps<never, never>(account, summary, function* (subject, paths, selected) {
-    return subjectMayWrite(subject, paths, selected);
-  }).next().value;
-}
-
 function grow(limits: SummaryApplicationLimits, entries = 1): DataflowStop | null {
   return chargeWork(limits.account, 1) ?? chargeResultEntries(limits.account, entries);
 }
@@ -235,7 +118,20 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
   for (const [index, binding] of input.cells.entries()) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    if (!Object.is(pick(source.arena.cells, index).id, index)) throw new TypeError("The summary logical-cell domain is dense");
+    const row = pick(source.arena.cells, index);
+    if (!Object.is(row.id, index)) throw new TypeError("The summary logical-cell domain is dense");
+    if (binding.kind === "discarded-completion") {
+      if (row.role.kind !== "projected" || row.role.anchor.kind !== "completion" || row.role.anchor.exit !== binding.exit)
+        throw new TypeError("Only a projected cell of the actual discarded completion has no caller storage");
+      cells.push(binding);
+      continue;
+    }
+    if (binding.kind === "held-projection") {
+      if (row !== binding.cell || row.role.kind !== "projected" || row.role.anchor.kind !== "held")
+        throw new TypeError("A held exit projection retains the actual source cell");
+      cells.push(binding);
+      continue;
+    }
     if (binding.kind === "written") { cells.push({ kind: "written" }); continue; }
     const reference = (cell: number): LogicalCellRef => {
       if (!Object.is(pick(input.caller.cells, cell).id, cell)) throw new TypeError("A storage binding retains its actual caller cell");
@@ -295,24 +191,28 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     contexts.push({ receiver: context.receiver === null ? null : pick(values.value.origins, context.receiver), arguments: argumentsValues, captures });
     contextCaptures.push(captured);
   }
-  const writes = (rows: readonly SummaryWrite[]): DataflowResult<readonly AppliedWrite[]> => {
+  const writes = <Target>(rows: readonly SummaryWrite[], bind: (target: AppliedCell) => Target,
+    exit: "return" | "unwind" | null = null): DataflowResult<readonly AppliedWrite<Target>[]> => {
     const allocation = grow(limits);
     if (allocation !== null) return allocation;
-    const result: AppliedWrite[] = [];
+    const result: AppliedWrite<Target>[] = [];
     for (const row of rows) {
       const stop = grow(limits);
       if (stop !== null) return stop;
-      result.push({ target: located(pick(cells, row.target)), value: pick(values.value.origins, row.value) });
+      const target = pick(cells, row.target);
+      if (target.kind === "discarded-completion" && target.exit === exit) continue;
+      result.push({ target: bind(target), value: pick(values.value.origins, row.value) });
     }
     return { kind: "complete", value: result };
   };
-  const history = writes(source.writes);
+  const exitTarget = (target: AppliedCell) => target.kind === "held-projection" ? target : located(target);
+  const history = writes(source.writes, located);
   if (history.kind !== "complete") return history;
-  const concurrent = writes(source.concurrentWrites);
+  const concurrent = writes(source.concurrentWrites, located);
   if (concurrent.kind !== "complete") return concurrent;
-  const returned = writes(source.contentsOnReturn);
+  const returned = writes(source.contentsOnReturn, exitTarget, "return");
   if (returned.kind !== "complete") return returned;
-  const unwound = writes(source.contentsOnUnwind);
+  const unwound = writes(source.contentsOnUnwind, exitTarget, "unwind");
   if (unwound.kind !== "complete") return unwound;
   const formalValues = new Map<string, AppliedSubject[]>();
   const captureEffects = new Map<number, { readonly kind: "value" } | { readonly kind: "location"; readonly cells: AppliedCell[] }>();
@@ -382,7 +282,7 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
       callbacks.push({ source: callback, subject: value.value, application: null });
       continue;
     }
-    const shared = writes(callback.shared);
+    const shared = writes(callback.shared, located);
     if (shared.kind !== "complete") return shared;
     const handle = callback.handle === null ? null : subject(callback.handle);
     if (handle !== null && handle.kind !== "complete") return handle;
@@ -397,23 +297,34 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     if (stop !== null) return stop;
     retention.push({ source: row, value: pick(values.value.subjects, row.source), into: row.into });
   }
-  const resultCells: AppliedSummary["resultCells"][number][] = [];
-  for (const row of source.resultCells) {
+  const completionValues: AppliedSummary["completionValues"][number][] = [];
+  let normalBaseline = false;
+  let unwindBaseline = false;
+  for (const row of source.completionValues) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    resultCells.push({ source: row, value: pick(values.value.origins, row.value), cell: located(pick(cells, row.cell)) });
-  }
-  const backing: AppliedSummary["backing"][number][] = [];
-  for (const row of source.backing) {
-    const stop = grow(limits);
-    if (stop !== null) return stop;
-    backing.push({ source: row, pointer: pick(values.value.origins, row.pointer), cell: located(pick(cells, row.cell)) });
+    if (row.kind === "class-default") {
+      if (row.exit === "return" ? normalBaseline || !source.returns || row.value !== source.result
+        : unwindBaseline || !source.unwinds || row.value !== source.thrown)
+        throw new TypeError("A class field baseline names its actual completion value");
+      if (row.exit === "return") normalBaseline = true;
+      else unwindBaseline = true;
+      const baseline = row.baseline === "absent" ? "absent" : pick(values.value.origins, row.baseline);
+      completionValues.push({ kind: "class-default", source: row, baseline });
+      continue;
+    }
+    const cell = pick(cells, row.cell);
+    if (cell.kind === "discarded-completion" && cell.exit === row.exit) continue;
+    completionValues.push({ kind: "cell", source: row, value: pick(values.value.origins, row.value), cell: located(cell) });
   }
   const initialized: BoundInitializationCell[] = [];
   for (const cell of source.initialization.cells) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    initialized.push(pick(input.cells, cell));
+    const binding = pick(input.cells, cell);
+    if (binding.kind === "discarded-completion" || binding.kind === "held-projection")
+      throw new TypeError("A projected exit cell cannot initialize caller storage");
+    initialized.push(binding);
   }
   const initialization = applyInitialization({ application: { owner: { kind: "summary", key: source.key }, arena: source.arena,
     table: source.initialization, binding: { cells: initialized, events: input.eventBindings } }, caller: input.caller, events: input.events }, {
@@ -427,5 +338,5 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     events: input.events, contexts,
     result: pick(values.value.origins, source.result), thrown: pick(values.value.origins, source.thrown), writes: history.value,
     concurrentWrites: concurrent.value, contentsOnReturn: returned.value, contentsOnUnwind: unwound.value,
-    parameters, captures, callbacks, retention, resultCells, backing, initialization: initialization.value } };
+    parameters, captures, callbacks, retention, completionValues, initialization: initialization.value } };
 }

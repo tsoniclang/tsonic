@@ -261,26 +261,30 @@ export type ${operation} = (deps: ${environment}, input: ${input}) => ${value};\
   }
 });
 
-test("front's sole SDK-value port is the complete tagged ExtensionOf return union", () => {
-  const imports = 'import type { CompilerExtension as Compiler, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts"; import type { LibraryRoleEntry as Role } from "../snapshot/contract.js";';
-  const union = '{ readonly kind: "compiler-extension"; readonly value: Compiler } | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider } | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule }';
-  const snapshot = [file("snapshot", "contract.ts"), 'export interface LibraryRoleEntry { readonly role: string; }'];
+test("front's sole SDK-value port is the closed checker registration input", () => {
+  const imports = 'import type { CompilerExtension as Compiler, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts"; import type { NativeNominalHoldingOf, NativeResultLocationOf } from "../snapshot/contract.js";';
+  const union = '{ readonly kind: "compiler-extension"; readonly value: Compiler } | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider; readonly nominalHoldingOf?: NativeNominalHoldingOf; readonly resultLocationOf?: NativeResultLocationOf } | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule }';
+  const snapshot = [file("snapshot", "contract.ts"), 'export type NativeNominalHoldingOf = (value: number) => number; export type NativeResultLocationOf = (value: number) => number;'];
   const contract = file("front", "contract.ts");
-  expect([snapshot, [contract, `${imports}\nexport type Payload = ${union};\nexport type ExtensionOf = (table: number, reference: number) => Payload;`]], []);
-  expect([snapshot, [contract, `${imports}\nexport type ExtensionOf = (table: number, reference: number) => ${union};`]], []);
-  for (const changed of [union.replace('"semantics-module"', '"wrong"'), union.replace("SourceSemanticsModule", "number"), `${union} | null`]) {
-    const findings = inspect([snapshot, [contract, `${imports}\nexport type ExtensionOf = (table: number, reference: number) => ${changed};`]]);
-    assert.equal(findings.some(finding => finding.code === "forbidden-import" && finding.line === 2), true);
-  }
+  const registration = "export interface CheckerRegistration { readonly reference: number; readonly outputs: readonly Payload[]; }";
+  const port = (declaration, record = registration) => `${imports}\nexport type Payload = ${declaration};\n${record}`;
+  expect([snapshot, [contract, port(union)]], []);
   expect([snapshot, [contract, `${imports}\nexport type Exposed = Compiler;`]], [at("forbidden-import", contract, 2)]);
-  for (const [label, declaration, preamble] of [
-    ["retired provider roles", union.replace("readonly value: SourceDeclarationProvider", "readonly value: SourceDeclarationProvider; readonly roles: readonly Role[]"), imports],
-    ["mutable provider payload", union.replace("readonly value: SourceDeclarationProvider", "value: SourceDeclarationProvider"), imports],
-    ["optional provider payload", union.replace("readonly value: SourceDeclarationProvider", "readonly value?: SourceDeclarationProvider"), imports],
-    ["extra provider field", union.replace("readonly value: SourceDeclarationProvider", "readonly value: SourceDeclarationProvider; readonly extra: number"), imports],
-    ["extra other arm field", union.replace("readonly value: Compiler", "readonly value: Compiler; readonly roles: readonly Role[]"), imports],
+  for (const [label, source] of [
+    ["wrong tag", port(union.replace('"semantics-module"', '"wrong"'))],
+    ["wrong payload", port(union.replace("SourceSemanticsModule", "number"))],
+    ["extra union arm", port(`${union} | null`)],
+    ["mutable payload", port(union.replace("readonly value: SourceDeclarationProvider", "value: SourceDeclarationProvider"))],
+    ["optional payload", port(union.replace("readonly value: SourceDeclarationProvider", "readonly value?: SourceDeclarationProvider"))],
+    ["extra provider field", port(union.replace("readonly value: SourceDeclarationProvider", "readonly value: SourceDeclarationProvider; readonly extra: number"))],
+    ["reader in other arm", port(union.replace("readonly value: Compiler", "readonly value: Compiler; readonly nominalHoldingOf?: NativeNominalHoldingOf"))],
+    ["wrong reader authority", port(union.replace("nominalHoldingOf?: NativeNominalHoldingOf", "nominalHoldingOf?: NativeResultLocationOf"))],
+    ["mutable outputs", port(union, registration.replace("readonly Payload[]", "Payload[]"))],
+    ["optional outputs", port(union, registration.replace("outputs:", "outputs?:"))],
+    ["wrong owner", port(union, registration.replace("CheckerRegistration", "NotARegistration"))],
+    ["former lookup", port(union, "export type ExtensionOf = (table: number, reference: number) => Payload;")],
   ]) {
-    const findings = inspect([snapshot, [contract, `${preamble}\nexport type ExtensionOf = (table: number, reference: number) => ${declaration};`]]);
+    const findings = inspect([snapshot, [contract, source]]);
     assert.equal(findings.some(finding => finding.code === "forbidden-import" && finding.path === contract && finding.line === 2), true, label);
   }
 });
@@ -586,7 +590,7 @@ test("non-owning opaque declarations retain their owner-qualified type-only bran
   expect([[file("ir-types", "contract.ts"), 'export type TypeInterner = object & { readonly identityKind: "type-interner" };']], [at("contract-shape", file("ir-types", "contract.ts"))]);
 });
 
-for (const [owner, capability] of [["ir-types", "TypeInterner"], ["ir-types", "TypePublicationWork"], ["ir-program", "ProgramVerificationWork"], ["evaluate", "EvaluationContinuation"], ["dataflow", "DataflowAccount"]]) {
+for (const [owner, capability] of [["ir-types", "TypeInterner"], ["ir-types", "TypePublicationWork"], ["ir-program", "SpecializationWork"], ["evaluate", "EvaluationContinuation"], ["dataflow", "DataflowAccount"]]) {
   test(`native ${capability} has only private storage and a private constructor`, () => {
     const contract = file(owner, "contract.ts");
     const implementation = file(owner, "arena.ts");

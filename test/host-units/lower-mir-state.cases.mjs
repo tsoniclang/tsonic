@@ -18,20 +18,20 @@ before(async () => {
   state = await import("../../packages/host/dist/lower-mir/state.js");
 });
 
-test("the private call finisher rejects a missing or projected place instead of silently passing a copied value", async () => {
-  const { finishCall } = await import("../../packages/host/dist/lower-mir/calls.js");
-  const node = { id: 0, origin, arguments: { nodes: [{ id: 1 }] } };
-  const pending = { kind: "call", node, direct: true, application: {
+test("the private call argument collector rejects a missing or projected place instead of silently passing a copied value", async () => {
+  const { collectCallArguments } = await import("../../packages/host/dist/lower-mir/calls.js");
+  const node = { id: 0, origin };
+  const selected = { signature: 0,
     arguments: [{ kind: "provided", parameter: 0, expression: 1 }],
-    callee: { decision: { parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "borrow-mut" }] } },
-  } };
+    parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "borrow-mut" }],
+  };
   for (const [operand, message] of [
     [{ kind: "constant", constant: 0 }, "a place argument completed without a place"],
-    [{ kind: "place", place: 0 }, "a local place argument has a projected place"],
+    [{ kind: "place", place: 0 }, "a place argument requires its actual local or selected native static storage"],
   ]) {
     const lowering = { state: { places: [{ base: { kind: "place" } }] }, exposed: new Set(), reads: new Map(),
       operands: [{ kind: "plain", operand, pendingRead: false, storage: 0, site }] };
-    assert.throws(() => finishCall(lowering, pending), error => error instanceof Error
+    assert.throws(() => collectCallArguments(lowering, node, selected), error => error instanceof Error
       && error.message === `caller defect: ${message}` && error.cause.owner === "lower-mir");
     assert.equal(lowering.operands.length, 0);
   }
@@ -131,7 +131,7 @@ test("an initializer stops before call handoff when saving an actual pending exp
     state.enterBlock(graph, state.newBlock(graph, site));
     const lowering = { body: { body: BODY, locals: [{ id: 0, role: "parameter", storage: 0 }, { id: 1, role: "binding", storage: 0 }] },
       state: graph, localOf: new Map([[0, source]]), scope: { kind: "block", parent: null, locals: [] },
-      internal: [{ instance: { body: initializer, bindings: { kind: "parametric" } }, signature: 0, captures: [] }],
+      internal: [{ instance: { body: initializer, bindings: { kind: "parametric" } }, signature: 0, captures: [], asynchronous: false }],
       internalOf: null, signatureOf: () => ({ receiver: null, parameters: [], result: 0 }),
       operands: [], reads: new Map(), staticReads: new Set(), preservedLocals: new Set([source]), exposed: new Set() };
     pushOperand(lowering, { kind: "local-read", operand: { kind: "place", place }, root: place, local: source, pendingRead: true, storage: 0, site });
@@ -284,7 +284,7 @@ test("assembly: constants take their canonical order and every reference to a co
     next => ({ ...site, kind: "call", callee: { kind: "direct", resolution: callee }, receiver: null, arguments: [], destination: null, next,
       unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "invoke", operation, operands: [text, { kind: "place", place }], destination: null, next, unwind: { kind: "none" }, step: null }),
-    next => ({ ...site, kind: "await", operand: yes, destination: place, resume: next, unwind: { kind: "escape" }, step: null }),
+    next => ({ ...site, kind: "await", route: "immediate", operand: yes, destination: place, resume: next, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "yield", operand: null, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "yield", operand: no, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "delegate", iterator: text, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),

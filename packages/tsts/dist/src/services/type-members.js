@@ -54,6 +54,7 @@ function selectedPropertyInfo(checker, symbol, selected) {
     const intrinsicOrigin = symbol === checker.globalThisSymbol ? "global-this"
         : symbol === checker.undefinedSymbol ? "undefined" : undefined;
     const typeSource = selected === symbol && propertyType !== undefined ? completedRequiredPropertySource(checker, symbol, propertyType) : undefined;
+    const valueSource = selected === symbol && links !== undefined && links.resolvedType === propertyType ? links.mappedValueSource : undefined;
     admitNativeChecker(checker, "retained", mapped ? 3 : 2);
     return {
         symbol,
@@ -68,6 +69,7 @@ function selectedPropertyInfo(checker, symbol, selected) {
         ...(classPrototype !== undefined && IsClassLike(classPrototype) ? { classPrototype } : {}),
         ...(!mapped ? {} : { mapped: Object.freeze({
                 keyType: mappedLinks?.keyType,
+                ...(valueSource === undefined ? {} : { valueSource }),
                 syntheticOrigin: mappedLinks?.syntheticOrigin,
                 declaration: mappedDeclaration === undefined ? undefined : Node_AsNode(mappedDeclaration),
             }) }),

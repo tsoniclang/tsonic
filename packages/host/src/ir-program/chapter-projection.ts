@@ -65,7 +65,7 @@ SyntaxCopyResult<PreparedChapterHeader, InstantiationStop> {
     if (result !== undefined) return result;
     for (const cell of cells) {
       switch (cell.kind) {
-        case "checked-declaration": cell.node = operands.checked.declarationOf(cell.node); break;
+        case "checked-declaration": break;
         case "ready-callable": cell.node = operands.callableOf(cell.node); break;
         case "ready-statement": {
           const projected = requirePresent(operands.typed.statementOf(cell.node) ?? undefined, absent);

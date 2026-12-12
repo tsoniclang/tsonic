@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { accountFailure, createAccount, refuseAccount, remainingWork } from "../../packages/host/dist/dataflow/index.js";
-import { verifyMir, visitMirControlEdges } from "../../packages/host/dist/ir-mir/index.js";
+import { visitMirControlEdges } from "../../packages/host/dist/ir-mir/index.js";
 import { instanceKey, internType, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
+import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -41,26 +41,25 @@ function independentBody(fixture, input) {
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
   const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner), defs,
-    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+    lowering: input.limits.lowering, declarationOf: ready.declarationOf,
     bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
   const selected = [...ready.bodies.values()].filter(row => row.bindings.kind === "instantiated" && row.root.kind === "Block");
   assert.equal(selected.length, 1);
   const [tir] = selected;
   const instance = { body: tir.body, bindings: tir.bindings };
   const key = instanceKey(instance);
-  const entries = ready.required.provided.get(key);
+  const entries = ready.required.entriesByInstance.get(key)?.provided;
   assert.deepEqual(entries, [2]);
   const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
   const result = lowerToMir(lowerMirDeps(run, unit), tir, [], entries);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  assert.deepEqual(verifyMir(result.value, mirVerificationContext(run, tir, entries)), { kind: "complete", violations: [] });
   return { body: result.value, execution: { instance, provided: entries[0] } };
 }
 
 function edgesOf(block) {
   const edges = [];
   assert.equal(visitMirControlEdges(block.terminator, { kind: "edges", admit: () => null,
-    visit: (kind, target, destination) => edges.push([kind, target, destination]) }), null);
+    visit: (kind, target, destination) => { edges.push([kind, target, destination]); return null; } }), null);
   return edges;
 }
 
@@ -71,19 +70,12 @@ function selectedArray(input) {
   const selected = chapter.bodies.filter(row => row.kind === "selected"
     && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
   assert.equal(selected.length, 1);
-  assert.equal(selected[0].facts.length, 1);
+  assert.equal(selected[0].mir.entries.length, 1);
   return selected[0];
 }
 
-function expectedStore(block, observed) {
-  return { node: block.terminator.tir.node, point: { block: block.id, statement: null }, edge: "unwind", observed };
-}
 
-function storesAt(liveness, block) {
-  return liveness.stores.filter(row => row.point.block === block.id && row.point.statement === null);
-}
-
-test("array extent and allocation unwind remain two MIR edges with one handler store fact", async () => {
+test("array extent and allocation unwind remain two MIR edges without suspension analysis", async () => {
   const fixture = await loadFrontFixture();
   const input = await selectedInput(fixture, `try { ${construction} } catch (error) { return tail; }`, "unwind");
   const independent = independentBody(fixture, input);
@@ -99,8 +91,8 @@ test("array extent and allocation unwind remain two MIR edges with one handler s
   const account = createAccount(input.limits.dataflow);
   const direct = analyzeStorageUse({ account }, independent);
   assert.equal(direct.kind, "ok", JSON.stringify(direct.diagnostics));
-  assert.deepEqual(storesAt(direct.value, start), [expectedStore(start, false)]);
-  const limits = { maximumWork: 1431, maximumResultEntries: 24 };
+  assert.deepEqual(direct.value.suspensionEdges, []);
+  const limits = { maximumWork: 16 * (1 + independent.execution.instance.body.length) + independent.body.blocks.length, maximumResultEntries: 0 };
   assert.equal(input.limits.dataflow.maximumWork - remainingWork(account), limits.maximumWork);
   const exact = analyzeStorageUse({ account: createAccount(limits) }, independent);
   assert.equal(isDeepStrictEqual(exact, direct), true, JSON.stringify(limits));
@@ -132,10 +124,10 @@ test("array extent and allocation unwind remain two MIR edges with one handler s
   const selected = selectedArray(input);
   const publishedStart = arrayStart(selected.mir);
   assert.deepEqual(edgesOf(publishedStart), edgesOf(start));
-  assert.deepEqual(storesAt(selected.facts[0].liveness, publishedStart), [expectedStore(publishedStart, false)]);
+  assert.equal(selected.mir.blocks.some(row => ["yield", "delegate", "await"].includes(row.terminator.kind)), false);
 });
 
-test("handler payload use, abort and cleanup retain their exact store sites", async () => {
+test("handler payload use, abort and cleanup retain their exact transfers", async () => {
   const fixture = await loadFrontFixture();
   const caught = `try { ${construction} } catch (error) { throw error; } finally { tail = tail; }`;
   for (const extentFailure of ["unwind", "abort"]) {
@@ -147,7 +139,7 @@ test("handler payload use, abort and cleanup retain their exact store sites", as
     const unwind = ["unwind", allocationFailure.target, allocationFailure.exception];
     assert.deepEqual(edgesOf(start), extentFailure === "unwind" ? [["normal", next, null], unwind, unwind]
       : [["normal", next, null], unwind]);
-    assert.deepEqual(storesAt(selected.facts[0].liveness, start), [expectedStore(start, true)]);
+    assert.equal(selected.mir.blocks.some(row => ["yield", "delegate", "await"].includes(row.terminator.kind)), false);
   }
 
   const carried = `try { try { ${construction} } finally { tail = tail; } } catch (error) { throw error; }`;
@@ -162,12 +154,10 @@ test("handler payload use, abort and cleanup retain their exact store sites", as
   assert.equal(handlerTransfers.length, 1);
   const [handlerTransfer] = handlerTransfers;
   assert.notEqual(handlerTransfer.id, start.id);
-  const liveness = selected.facts[0].liveness;
-  assert.deepEqual(storesAt(liveness, start), []);
-  assert.deepEqual(storesAt(liveness, handlerTransfer), [expectedStore(handlerTransfer, true)]);
+  assert.equal(handlerTransfer.terminator.unwind.kind, "handler");
 });
 
-test("separate array operations keep separate store facts even at a shared catch binding", async () => {
+test("separate array operations keep separate source sites at a shared catch binding", async () => {
   const fixture = await loadFrontFixture();
   const input = await selectedInput(fixture, `
     try {
@@ -186,6 +176,5 @@ test("separate array operations keep separate store facts even at a shared catch
   assert.notEqual(first.terminator.tir.node, second.terminator.tir.node);
   for (const start of starts) {
     assert.deepEqual(start.terminator.extentFailure, start.terminator.allocationFailure);
-    assert.deepEqual(storesAt(selected.facts[0].liveness, start), [expectedStore(start, true)]);
   }
 });

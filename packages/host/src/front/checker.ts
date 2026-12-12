@@ -44,25 +44,35 @@ export function createExtensionTable(registrations: readonly CheckerRegistration
   const semantics: SourceSemanticsModule[] = [];
   let semanticsPosition: number | null = null;
   registrations.forEach(registration => {
-    const key = referenceKey(registration.value.kind, registration.reference);
-    if (seen.has(key)) throw new TypeError("front: a registration was given twice");
-    seen.add(key);
-    entries.push({ kind: registration.value.kind, reference: registration.reference });
-    switch (registration.value.kind) {
-      case "compiler-extension": extensions.push(registration.value.value); break;
-      case "declaration-provider":
-        // A second registration of one provider identity is not recorded here. The table refuses nothing: it is the
-        // session that reports two extensions of one identity, and then no program is opened on this table.
-        if (!providers.has(providerKey(registration.value.value.identity))) {
-          providers.set(providerKey(registration.value.value.identity), { reference: registration.reference, provider: registration.value.value });
+    const { reference, outputs } = registration;
+    let registeredKind: ExtensionReferenceEntry["kind"] | null = null;
+    for (const output of outputs) {
+      const { kind } = output;
+      if (registeredKind === null) {
+        const key = referenceKey(kind, reference);
+        if (seen.has(key)) throw new TypeError("front: a registration was given twice");
+        seen.add(key);
+        entries.push({ kind, reference });
+        registeredKind = kind;
+      } else if (kind !== registeredKind) throw new TypeError("front: a registration must supply outputs of its declared kind");
+      if (kind !== "declaration-provider" && ("nominalHoldingOf" in output || "resultLocationOf" in output))
+        throw new TypeError("front: only a declaration provider owns native declaration storage");
+      switch (kind) {
+        case "compiler-extension": extensions.push(output.value); break;
+        case "declaration-provider": {
+          const { value: provider, nominalHoldingOf, resultLocationOf } = output;
+          const key = providerKey(provider.identity);
+          if (!providers.has(key)) providers.set(key, { reference, provider, nominalHoldingOf, resultLocationOf });
+          extensions.push(providerExtension(provider));
+          break;
         }
-        extensions.push(providerExtension(registration.value.value));
-        break;
-      case "semantics-module":
-        if (semanticsPosition === null) semanticsPosition = extensions.length;
-        semantics.push(registration.value.value);
-        break;
+        case "semantics-module":
+          if (semanticsPosition === null) semanticsPosition = extensions.length;
+          semantics.push(output.value);
+          break;
+      }
     }
+    if (registeredKind === null) throw new TypeError("front: a registration must supply its actual outputs");
   });
   if (semanticsPosition !== null) extensions.splice(semanticsPosition, 0, createSourceSemanticsExtension({ modules: semantics }));
   return ExtensionTable.create(entries, extensions, providers, semantics);
@@ -208,7 +218,7 @@ export const openProgram: OpenCheckedProgram = (deps, snapshot) => {
   const checked = session.checkSource();
   const actualPath = (path: string): string => inputs.useCaseSensitiveFileNames ? path : session.host.FS().Realpath(path);
   const program = OpenedProgram.create(checked, deps.extensions, programFiles(checked, deps.extensions, inputs, actualPath, snapshot.nativeFacts.geometry),
-    snapshot.source.input.packages.libraryData, snapshot.contributions);
+    snapshot.source.input.packages.libraryData, snapshot.contributions, snapshot.nativeFacts);
   const diagnostics = captureSessionDiagnostics(program);
   return diagnostics === null ? { kind: "ok", value: program, diagnostics: [] } : { kind: "refused", diagnostics };
 };
@@ -221,6 +231,7 @@ export function programModules(deps: CaptureDeps, program: CheckedProgram): Prog
 function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, inputs: SessionInputs,
   actualPath: (path: string) => string, geometry: PlatformFacts): readonly Omit<OpenedFile, "displacement">[] {
   const providers = ExtensionTable.providers(table);
+  const bundledPaths = new Set([...inputs.selectedLibraries.values()].map(actualPath));
   const layoutRegistry = geometry.layouts.length === 0 ? null :
     new Map(geometry.layouts.map(row => [platformDeclarationKey(row.declaration), row.layout]));
   const found = new Map<ModuleId, Omit<OpenedFile, "displacement">>();
@@ -235,7 +246,8 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
     const module = inputs.modules.get(path);
     if (module !== undefined) {
       const text = requirePresent(inputs.files.get(path), invariant("A snapshot module of the opened program has no captured text."));
-      add(module, { file, origin: { kind: "snapshot", module }, text, providerModel: null, platformLayouts: null });
+      add(module, { file, origin: { kind: "snapshot", module }, text, providerModel: null, platformLayouts: null,
+        bundledLibrary: bundledPaths.has(path) });
       return;
     }
     const document = checked.sourceFacts.getVirtualDeclarationDocument(name);
@@ -263,7 +275,10 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
       }
     }
     add(session.module, { file, origin: { kind: "session-document", document: session }, text: session.text,
-      providerModel: session.artifact === "public" ? document.declarationModel : null, platformLayouts });
+      providerModel: session.artifact === "canonical-export-owner" ? document.declarationModel : null,
+      nominalHoldingOf: session.artifact === "canonical-export-owner" ? origin.nominalHoldingOf : undefined,
+      resultLocationOf: session.artifact === "canonical-export-owner" ? origin.resultLocationOf : undefined,
+      platformLayouts, bundledLibrary: false });
   });
   return [...found.entries()].sort((left, right) => left[0] < right[0] ? -1 : 1).map(entry => entry[1]);
 }

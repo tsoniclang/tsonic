@@ -128,7 +128,7 @@ for (const path of casePaths) {
 test("ids exact public value inventory contains the agreed ports", () => {
   assert.deepEqual(Object.keys(product).sort(), ["admitIntegerKey", "decodeBodyId", "decodeComponentId", "decodeDefId", "decodeGroupId",
     "decodeModuleId", "decodePackageId", "encodeBodyId", "encodeComponentId", "encodeDefId", "encodeGroupId",
-    "encodeKey", "encodeModuleId", "encodePackageId", "nodeId", "localId", "blockId", "placeId", "tyId", "sigId", "constId", "candidateListId", "producerId", "boundProducerId", "valueContextId", "originsId", "projectionPathId", "openBoundaryId", "layoutId", "memoryFieldId", "libraryTypeId", "expansionId", "rawTypeId", "rawSymbolId", "rawSignatureId", "rawComponentId", "rawMemberTableId", "rawCandidateListId", "rawDataLayoutId", "rawMemoryLayoutId", "rawMemoryFieldId"].sort());
+    "encodeKey", "encodeModuleId", "encodePackageId", "nodeId", "localId", "blockId", "placeId", "tyId", "sigId", "constId", "candidateListId", "producerId", "boundProducerId", "valueContextId", "originsId", "projectionPathId", "openBoundaryId", "layoutId", "memoryFieldId", "libraryTypeId", "expansionId", "rawTypeId", "rawSymbolId", "rawSignatureId", "rawComponentId", "rawMemberTableId", "rawCandidateListId", "rawDataLayoutId", "rawMemoryLayoutId", "rawMemoryFieldId", "withAdmittedIntegerWidth"].sort());
   assert.deepEqual(casePaths.map(path => basename(path, ".case.json")), ["body-identities", "complete-binding-keys",
     "component-identities", "deep-identity", "deep-key", "definition-identities", "group-identities", "malformed-bodies",
     "malformed-components", "malformed-definitions", "malformed-groups", "malformed-modules", "malformed-packages",
@@ -151,6 +151,27 @@ test("signed integer key admission spends each exact probe width and retains the
       const cut = widths.findIndex((_, position) => widths.slice(0, position + 1).reduce((sum, width) => sum + width, 0) > maximum);
       assert.equal(result, maximum === exact ? null : original);
       assert.deepEqual(reached, cut === -1 ? widths : widths.slice(0, cut + 1));
+    }
+  }
+});
+
+test("an admitted signed width reaches arithmetic only after the exact paid probes", () => {
+  const original = { kind: "original" };
+  for (const [value, widths] of [[128n, [8, 16]], [-128n, [8]], [2147483648n, [8, 16, 32, 64]]]) {
+    const work = widths.reduce((sum, width) => sum + width, 0);
+    for (let maximum = 0; maximum <= work; maximum += 1) {
+      let spent = 0;
+      const reached = [];
+      const finish = [];
+      const result = product.withAdmittedIntegerWidth(value, width => {
+        reached.push(width);
+        spent += width;
+        return spent > maximum ? original : null;
+      }, width => { finish.push(width); return null; });
+      const cut = widths.findIndex((_, position) => widths.slice(0, position + 1).reduce((sum, width) => sum + width, 0) > maximum);
+      assert.deepEqual(reached, cut < 0 ? widths : widths.slice(0, cut + 1));
+      assert.deepEqual(finish, maximum === work ? widths.slice(-1) : []);
+      assert.equal(result, maximum === work ? null : original);
     }
   }
 });

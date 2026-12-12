@@ -90,7 +90,7 @@ test("constructed declared member conversion retains type absence and unique ori
       origins: [actual.origin("read")], write: { kind: "available", value: null } },
     { ...actual.member, key: { kind: "text", value: "writeonly" }, readKind: "accessor",
       origins: [actual.origin("write")], read: { kind: "available", value: null } },
-    { ...actual.member, key: { kind: "symbol", declaration: actual.reference, wellKnown: null }, readKind: "method", optional: true,
+    { ...actual.member, key: { kind: "symbol", declaration: actual.reference, directGlobalSymbol: false }, readKind: "method", optional: true,
       read: { kind: "available", value: actual.callable }, write: { kind: "available", value: actual.callable } }], type => actual.converted.get(type)?.type, 0, work);
   assert.deepEqual(members[0].origins, [{ kind: "declared", declaration: actual.declaration }]);
   assert.deepEqual(members[0].readOrigins, members[0].origins);
@@ -102,11 +102,6 @@ test("constructed declared member conversion retains type absence and unique ori
   assert.deepEqual(members[3].key, { kind: "symbol", declaration: actual.declaration });
   assert.equal(members[3].optional, true);
   assert.equal(members[3].read, actual.callable);
-  insertFixtureType(types, actual.interner, { kind: "shape", members, indexes: [], calls: [], constructs: [] });
-  const findings = types.verifyTypes({ table: types.viewTypes(actual.interner), bindings: [], evidence: [],
-    nominalOf: () => null, nodeExists: node => node.kind === "item"
-      && node.value.owner === actual.declaration && node.value.node === actual.reference.node, localExists: () => false });
-  assert.equal(findings.length, 0);
 });
 
 test("constructed member conversion refuses missing type, kind and origin evidence rather than filling absent answers", () => {
@@ -189,12 +184,6 @@ test("actual intrinsic environment members keep their native origins and the lib
   const converted = convertRawType(createTypeConversion(deps, raw), row.id);
   assert.equal(converted.kind, "complete");
   const table = fixture.types.viewTypes(interner);
-  const occurrences = captured.flatMap(entry => entry.definitions.sourceOccurrences.map(row => row.occurrence));
-  const declared = new Set(captured.flatMap(entry => entry.definitions.rows
-    .filter(row => row.kind === "InterfaceDeclaration").map(row => row.definition)));
-  assert.deepEqual(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: definition =>
-    declared.has(definition) ? { kind: "declared", facets: ["instance"] } : null,
-    nodeExists: occurrence => occurrences.some(row => isDeepStrictEqual(row, occurrence)), localExists: () => false }), []);
   const shape = table.terms[converted.value.type];
   assert.equal(shape.kind, "source-environment");
   for (const [name, symbol] of expected) {
@@ -226,7 +215,6 @@ test("actual intrinsic environment members keep their native origins and the lib
     const value = memberTypeOf(declarations, request).value.value;
     assert.deepEqual(value, { access: "write", write: shape.members[ordinal].readonly ? null : actual });
   }
-  assert.equal(isDeepStrictEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table }), true);
 });
 
 test("mapped properties retain the native key and the actual foreign mapping owner", async () => {
@@ -386,9 +374,51 @@ test("mapped properties retain the native key and the actual foreign mapping own
     assert.deepEqual(property.readOrigins, property.origins);
     assert.deepEqual(property.writeOrigins, property.readonly ? [] : property.origins, index);
   }
-  const occurrences = captured.flatMap(entry => entry.definitions.sourceOccurrences.map(value => value.occurrence));
-  assert.deepEqual(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: value => occurrences.some(occurrence => isDeepStrictEqual(value, occurrence)), localExists: () => false }), []);
+});
+
+test("generated and nested mapped keys do not need a source value declaration for each output member", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: {
+    "origin.ts": "export declare const token: unique symbol; export type Made = { [K in 'left' | 0x20 | typeof token]: boolean };"
+      + " interface Input { readonly id: boolean; } type First = { [K in keyof Input]?: Input[K] };"
+      + " export type Second = { [K in keyof First]-?: First[K] };",
+    "main.ts": 'import type { Made, Second } from "./origin.js"; export type Generated = Made; export type Layered = Second;',
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { captured, interner, deps } = fixture.captureModulesOf(snapshot);
+  const module = path => fixture.moduleOf(fixture.packageOf("/project"), "src/" + path);
+  const origin = captured.find(row => row.module === module("origin.ts"));
+  const { raw } = captured.find(row => row.module === module("main.ts"));
+  const [token, made, input, , second] = origin.raw.tree.statements.nodes;
+  const { createTypeConversion, convertRawType } = await import("../../packages/host/dist/front/type-conversion.js");
+  const conversion = createTypeConversion(deps, raw);
+  function selection(use, mapping) {
+    const row = raw.types.types.find(type => type.authoredTypeNode?.node === use.type.id);
+    const inventory = raw.types.members[row.form.value.inventory];
+    const occurrence = origin.definitions.sourceOccurrences.find(entry => entry.node === mapping.type.id).occurrence;
+    const converted = convertRawType(conversion, row.id);
+    assert.equal(converted.kind, "complete");
+    const shape = fixture.types.readType(interner, converted.value.type);
+    assert.equal(shape.kind, "shape");
+    for (const member of shape.members) assert.deepEqual(member.origins, [{ kind: "mapped", owner: occurrence, key: member.key }]);
+    return { inventory, shape };
+  }
+  const [, generated, layered] = raw.tree.statements.nodes;
+  const output = selection(generated, made);
+  for (const member of output.inventory.members) assert.deepEqual(member.declarations, []);
+  const number = output.inventory.members.find(member => member.key.kind === "numeric");
+  assert.equal(number.key.value, 32);
+  assert.deepEqual(number.key.origin, made.type.origin);
+  const tokenDef = origin.definitions.rows.find(row => row.node === token.declarationList.declarations.nodes[0].id).definition;
+  assert.deepEqual(output.shape.members.map(member => member.key), [
+    { kind: "number", value: { numerator: 32n, denominator: 1n, negativeZero: false } },
+    { kind: "text", value: "left" }, { kind: "symbol", declaration: tokenDef },
+  ].sort(fixture.types.compareMemberKeys));
+  const nested = selection(layered, second);
+  assert.equal(nested.shape.members.length, 1);
+  assert.deepEqual(nested.shape.members[0].key, { kind: "text", value: "id" });
+  assert.equal(nested.shape.members[0].optional, false);
+  assert.equal(nested.shape.members[0].readonly, true);
+  assert.deepEqual(nested.inventory.members[0].declarations, [{ module: origin.module, node: input.members.nodes[0].id }]);
 });
 
 test("a remapped property cannot use its input key as the selected output key", async () => {
@@ -481,8 +511,17 @@ test("object property lowering selects by the full checked occurrence, not shape
     [property.id, property.tsonic.core], [property.name.id, property.name.tsonic.core],
   ]));
   const read = node => [...bodies.values()].find(property => property.initializer.id === node.id).initializer;
-  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read);
+  const noMethod = () => assert.fail("a data property has no method declaration");
+  const noSpread = () => assert.fail("a data property is not a spread");
+  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, noSpread, deps.typeWork,
+    (_index, id) => bodies.get(id).tsonic.objectMember, noMethod, noMethod);
   assert.deepEqual(lower(sourceShape.members), body.root.properties);
+  const limited = types.createTypePublicationWork({ maximumWork: 10000, maximumCreatedRecords: 3 });
+  const first = sourceShape.members[0];
+  const beforeIdentity = { ...first.origins[0], occurrence: { body: body.body, get node() { assert.fail("the first retained data-property entry was not admitted"); } } };
+  const stopped = lowerObjectProperties(literal, body.body, [{ ...first, origins: [beforeIdentity] }],
+    noMethod, noMethod, noSpread, limited, noMethod, noMethod, noMethod);
+  assert.equal(stopped.kind, "resource-limit");
   assert.throws(() => lower([...sourceShape.members, sourceShape.members[0]]), /cannot select two checked members/u);
   const expected = sourceShape.members[0];
   const otherBody = fixture.ids.encodeBodyId({ owner: body.owner, role: "initializer", ordinal: 1 });
@@ -500,6 +539,112 @@ test("object property lowering selects by the full checked occurrence, not shape
   ];
   for (const first of malformed) assert.throws(() => lower(sourceShape.members, { ...literal,
     properties: { loc: literal.properties.loc, nodes: [first, literal.properties.nodes[1]] } }), /plain data-property assignment/u);
+});
+
+test("lowering reads only admitted contextual object slots, in source order", async () => {
+  const fixture = await loadFrontFixture();
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const source = `
+    interface Data { read():boolean; value:boolean; }
+    export const own = { value:false };
+    export const item:Data = { value:true, read():boolean { return this.value; } };
+  `;
+  const built = fixture.checkedModuleOf(source);
+  const initializer = declaration => declaration.declarationList.declarations.nodes[0].initializer;
+  const own = initializer(built.checked.tree.statements.nodes[1]);
+  assert.equal(own.properties.nodes[0].tsonic.objectMember, undefined);
+  const literal = initializer(built.raw.tree.statements.nodes[2]);
+  const lower = limits => {
+    const deps = fixture.lowerDepsFor(built.definitions, types.createTypeInterner(), source, limits);
+    const reads = [];
+    const raw = { ...built.raw, checkerViews: built.raw.checkerViews.map(view => view.node.node !== literal.id ? view : {
+      ...view, objectMembers: view.objectMembers.map(slot => ({ element: slot.element, get declarations() {
+        reads.push({ element: slot.element, work: usedPublicationWork(deps.typeWork), records: usedPublicationRecords(deps.typeWork) });
+        return slot.declarations;
+      } })),
+    }) };
+    const result = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => built.exports }, raw);
+    return { result, reads, work: deps.typeWork };
+  };
+  const complete = lower({});
+  assert.equal(complete.result.kind, "ok", complete.result.diagnostics[0]?.message);
+  const ids = literal.properties.nodes.map(property => property.id);
+  assert.deepEqual(complete.reads.map(row => row.element), ids);
+  for (const [index, row] of complete.reads.entries()) {
+    for (const [limits, reached, dimension] of [
+      [{ maximumWork: row.work - 1 }, index, "work"],
+      [{ maximumCreatedRecords: row.records }, index + 1, "created-records"],
+    ]) {
+      const cut = lower(limits);
+      assert.equal(cut.result.kind, "refused");
+      assert.equal(cut.result.diagnostics.length, 1);
+      const stop = types.typePublicationRefusalOf(cut.work);
+      assert.equal(stop.dimension, dimension);
+      assert.equal(types.admitTypePublicationStep(cut.work) === stop, true);
+      assert.deepEqual(cut.reads.map(entry => entry.element), ids.slice(0, reached));
+    }
+  }
+});
+
+test("factory method bodies retain their shared captured slot and their own implementation origins", async () => {
+  const fixture = await loadFrontFixture();
+  const built = fixture.checkedModuleOf("export function make(): { set(): void; get(): boolean } { let slot: boolean; return { set(){slot=true;}, get(){return slot;} }; }");
+  const original = built.raw.tree.statements.nodes[0].body.statements.nodes[1].expression;
+  const owner = built.checked.tree.statements.nodes[0];
+  const literal = owner.body.statements.nodes[1].expression;
+  const slot = owner.body.statements.nodes[0].declarationList.declarations.nodes[0].tsonic.declaration.local;
+  const own = types.readType(built.interner, literal.tsonic.value.views.read.value);
+  const contextual = types.readType(built.interner, literal.tsonic.value.views.contextual.value);
+  const bodies = literal.properties.nodes;
+  assert.deepEqual(bodies.map(method => method.name.text), ["set", "get"]);
+  for (const method of bodies) {
+    assert.equal(method.tsonic.parent, owner.tsonic.definition);
+    const body = built.checked.bodies.find(body => body.body === method.tsonic.body);
+    assert.equal(body.root === method.body, true);
+    assert.equal(body.owner, method.tsonic.definition);
+    assert.deepEqual(body.captures, [slot]);
+    assert.equal(own.members.some(row => row.origins.some(origin => origin.declaration === body.owner)), true);
+    assert.equal(contextual.members.some(row => row.origins.some(origin => origin.declaration === body.owner)), false);
+  }
+  const project = (work, members = own.members, complete = node => bodies.find(method => method.id === node.id), steps = [], syntax = original) => {
+    const notData = () => assert.fail("a method is not an initialized data property or spread");
+    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, notData, work,
+      (_index, id) => bodies.find(method => method.id === id).tsonic.objectMember, id => {
+      steps.push(id);
+      return bodies.find(method => method.id === id).tsonic.definition;
+    }, complete);
+  };
+  const limits = (maximumWork, maximumCreatedRecords) => types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+  assert.deepEqual(project(limits(10000, 100)), literal.properties);
+  assert.throws(() => project(limits(10000, 100), contextual.members), /own declared member/u);
+  assert.throws(() => project(limits(10000, 100), [...own.members, own.members[0]]), /cannot select two/u);
+  assert.throws(() => project(limits(10000, 100), [{ ...own.members[0], origins: Array(1) }]), /origin cannot be absent/u);
+  assert.throws(() => project(limits(10000, 100), Array(1)), /member cannot be absent/u);
+  assert.throws(() => project(limits(10000, 100), own.members, undefined, [], {
+    ...original, properties: { ...original.properties, nodes: Array(1) },
+  }), /property cannot be absent/u);
+  for (const dimension of ["work", "created"]) {
+    const width = bodies.reduce((count, method) => count + method.tsonic.definition.length, 0);
+    const maximum = dimension === "work" ? 1 + 2 * width + 7 * bodies.length : 3 + 2 * bodies.length;
+    for (let cap = 0; cap <= maximum; ++cap) {
+      const work = limits(dimension === "work" ? cap : 10000, dimension === "created" ? cap : 100);
+      const steps = [];
+      const result = project(work, own.members, undefined, steps);
+      if (cap === maximum) { assert.deepEqual(result, literal.properties); continue; }
+      assert.equal(result.kind, "resource-limit");
+      const prefix = [...steps];
+      assert.equal(project(work, own.members, undefined, steps) === result, true);
+      assert.deepEqual(steps, prefix);
+    }
+  }
+  const limited = limits(0, 0);
+  const originalStop = types.admitTypePublicationStep(limited, 1);
+  assert.equal(project(limits(10000, 100), own.members, () => originalStop) === originalStop, true);
+  const beforeSyntax = 1 + own.members.reduce((sum, member) => sum + 3 + member.origins[0].declaration.length, 0);
+  const unread = [...original.properties.nodes];
+  Object.defineProperty(unread, 0, { get: () => assert.fail("the first syntax slot was not admitted") });
+  const waiting = project(limits(beforeSyntax, 100), own.members, undefined, [], { ...original, properties: { ...original.properties, nodes: unread } });
+  assert.equal(waiting.kind, "resource-limit");
 });
 
 test("an imported data property's source occurrence stays in its own module even when another node has the same ID", async () => {
@@ -576,9 +721,5 @@ test("an imported data property's source occurrence stays in its own module even
   assert.deepEqual(enabled.origins, [{ kind: "source-member", occurrence: ready.occurrence.value }]);
   assert.deepEqual(enabled.readOrigins, enabled.origins);
   assert.deepEqual(enabled.writeOrigins, enabled.origins);
-  assert.equal(isDeepStrictEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table }), true);
-  const verification = { table, bindings: [], evidence: [], nominalOf: () => null, localExists: () => false };
-  assert.deepEqual(fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, ready.occurrence) }), []);
-  const findings = fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, crossed.occurrence) });
-  assert.equal(findings.some(finding => finding.rule === "cross-owner-qualified"), true);
+  assert.notDeepEqual(enabled.origins[0].occurrence, crossed.occurrence.value);
 });

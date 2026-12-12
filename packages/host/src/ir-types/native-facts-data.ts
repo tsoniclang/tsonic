@@ -1,8 +1,13 @@
-import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativePrimitive, NativeSignedIntegerPrimitive } from "./data.js";
+import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativePrimitive } from "./data.js";
 
 export type CheckFailure = "unwind" | "abort";
 export type ReceiverAccess = "in-place" | "by-reference";
 export type HandleActivation = "at-creation" | "when-first-driven";
+export interface SelectedHandleActivation {
+  readonly async: HandleActivation;
+  readonly generator: HandleActivation;
+  readonly "async-generator": HandleActivation;
+}
 
 export interface PlatformDeclaration {
   readonly providerId: string;
@@ -30,7 +35,6 @@ export interface PlatformFacts {
 export type NativeArithmeticCarrier = NativeIntegerPrimitive | NativeBinaryFloatPrimitive | "decimal" | "bigint";
 export type NativeIntegerOperation = "add" | "subtract" | "multiply" | "negate" | "increment" | "decrement" | "left-shift";
 export type NativeOverflowLaw = "wrap" | CheckFailure;
-export type NativeZeroLaw = "ieee754" | CheckFailure;
 export type NativeRounding = "toward-zero" | "floor" | "ceiling" | "nearest-even" | "nearest-away";
 export type NativeConversionResult =
   | { readonly kind: "wrap" | "saturate" | "not-applicable" }
@@ -38,7 +42,7 @@ export type NativeConversionResult =
   | { readonly kind: "fail"; readonly failure: CheckFailure };
 
 export type NativeArrayCarrier = "array" | "fixed-array";
-export type NativeHoldingCarrier = NativePrimitive | NativeArrayCarrier | "tuple";
+export type NativeHoldingCarrier = NativePrimitive | NativeArrayCarrier | "shape" | "tuple";
 
 export interface NativeCarrierHolding {
   readonly carrier: NativeHoldingCarrier;
@@ -58,7 +62,7 @@ export interface NativeArrayConstruction {
 
 export interface NativeIntegerWidth {
   readonly carrier: "native-int" | "native-uint";
-  readonly bits: number;
+  readonly bits: number | { readonly minimum: number };
 }
 
 export type NativeFloatingInterchange = "ieee754-binary16" | "ieee754-binary32" | "ieee754-binary64";
@@ -71,6 +75,15 @@ export interface NativeFloatingFormat {
   readonly signalingNaNObservable: boolean;
 }
 
+export type NativeFloatingOperation = "+" | "-" | "*" | "/" | "%";
+export type NativeFloatingArithmeticLaw = "nearest-even-gradual-first-quiet" | "target-runtime";
+
+export interface NativeFloatingArithmetic {
+  readonly carrier: NativeBinaryFloatPrimitive;
+  readonly operation: NativeFloatingOperation;
+  readonly law: NativeFloatingArithmeticLaw;
+}
+
 export interface NativeOverflow {
   readonly carrier: NativeIntegerPrimitive;
   readonly operation: NativeIntegerOperation;
@@ -78,30 +91,20 @@ export interface NativeOverflow {
   readonly law: NativeOverflowLaw;
 }
 
-export type NativeZeroBehavior =
-  | { readonly carrier: NativeBinaryFloatPrimitive; readonly law: NativeZeroLaw }
-  | { readonly carrier: NativeIntegerPrimitive | "decimal" | "bigint"; readonly law: CheckFailure };
+export type NativeIntegerDivisionLaw = {
+  readonly carrier: NativeIntegerPrimitive;
+  readonly zero: CheckFailure;
+} & (
+  | { readonly operator: "/"; readonly rounding: NativeRounding; readonly signedOverflow: NativeOverflowLaw | null }
+  | { readonly operator: "%"; readonly sign: "dividend" | "divisor" | "nonnegative"; readonly signedOverflow: CheckFailure | "zero" | null }
+);
 
-export interface NativeQuotientOverflow {
-  readonly carrier: NativeSignedIntegerPrimitive;
-  readonly law: NativeOverflowLaw;
-}
-
-export interface NativeDivisionRounding {
-  readonly carrier: NativeArithmeticCarrier;
-  readonly rounding: NativeRounding;
-}
-
-export interface NativeRemainderSign {
-  readonly carrier: NativeArithmeticCarrier;
-  readonly sign: "dividend" | "divisor" | "nonnegative";
-}
+export type NativeShiftCountLaw = { readonly kind: "mask"; readonly mask: bigint }
+  | { readonly kind: "fail"; readonly failure: CheckFailure };
 
 export interface NativeShiftCount {
   readonly carrier: NativeIntegerPrimitive;
-  readonly law:
-    | { readonly kind: "mask"; readonly mask: bigint }
-    | { readonly kind: "fail"; readonly failure: CheckFailure };
+  readonly law: NativeShiftCountLaw;
 }
 
 export interface NativeConversion {
@@ -114,18 +117,33 @@ export interface NativeConversion {
   readonly negativeInfinity: NativeConversionResult;
 }
 
-export interface SelectedNativeFacts {
+export interface SelectedFloatingArithmeticFacts {
+  readonly floatingFormats: readonly NativeFloatingFormat[];
+  readonly floatingArithmetic: readonly NativeFloatingArithmetic[];
+}
+
+export interface NativeStringExtent {
+  readonly unit: "utf16-code-unit";
+  readonly result: "float64";
+  readonly maximumCodeUnits: number;
+}
+
+export interface SelectedStringExtentFacts {
+  readonly stringExtent: NativeStringExtent | null;
+}
+
+export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, SelectedStringExtentFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
+  readonly extentMember: string;
+  readonly stringSearch: "ordinal-utf16" | null;
+  readonly arrayIteration: "checked" | "indexed";
+  readonly declaredStructuralMember: "field" | "property";
+  readonly stringIteration: "checked" | "utf16-code-points";
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
-  readonly floatingFormats: readonly NativeFloatingFormat[];
   readonly integerOverflow: readonly NativeOverflow[];
-  readonly divisionByZero: readonly NativeZeroBehavior[];
-  readonly remainderByZero: readonly NativeZeroBehavior[];
-  readonly signedQuotientOverflow: readonly NativeQuotientOverflow[];
-  readonly divisionRounding: readonly NativeDivisionRounding[];
-  readonly remainderSign: readonly NativeRemainderSign[];
+  readonly integerDivision: readonly NativeIntegerDivisionLaw[];
   readonly invalidShiftCount: readonly NativeShiftCount[];
   readonly conversions: readonly NativeConversion[];
   readonly arrayIndexFailure: CheckFailure;
@@ -135,12 +153,15 @@ export interface SelectedNativeFacts {
   readonly absentAccessFailure: CheckFailure;
   readonly typeTestFailure: CheckFailure;
   readonly allocationFailure: "observable" | "abort";
-  readonly handleActivation: HandleActivation;
+  readonly handleActivation: SelectedHandleActivation;
   readonly destinationCheck: "before-value" | "after-value";
   readonly byPlaceArgumentCheck: "before-later-arguments" | "after-later-arguments";
   readonly cleanupFailure: "replace-pending" | "preserve-pending";
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly constructionIdentity: "available" | "unavailable";
+  readonly nominalReferenceView: "preserve-reference" | null;
+  readonly nativeCallableCreation: "native-value" | "allocated-reference" | null;
+  readonly nativeReferenceEquality: "callable" | "nominal" | "callable-and-nominal" | null;
   readonly geometry: PlatformFacts;
 }
 

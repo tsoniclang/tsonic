@@ -1,6 +1,6 @@
-import type { BodyRoot, CopySyntaxForest, FunctionDeclaration, FunctionExpression, ModifierLike, Statement, TypeNode,
+import type { BodyRoot, FunctionDeclaration, FunctionExpression, ModifierLike, Statement, TypeNode,
   RetainedSyntaxNode, SingleExpressionSyntax, SyntaxStructureReceipt,
-  FinishSyntaxCopy, Phase, PrepareSyntaxCopy, SyntaxCopyResult, SyntaxForest, SyntaxImage,
+  FinishSyntaxCopy, Phase, PrepareSyntaxCopy, SyntaxCopyResult, SyntaxImage,
   SyntaxCallArgumentsImage, SyntaxInitializerImage, SyntaxMaterialization, SyntaxNode, SyntaxPhaseCopy } from "./contract.js";
 import type {
   EntityName, Expression, LeftHandSideExpression, ForInitializer, CaseOrDefaultClause, BindingName,
@@ -502,7 +502,6 @@ export function createSyntaxCopyState<P extends Phase, Stop, Image>(
       statementOf: node => byRole(node, statementRole<P>),
       typeNodeOf: node => byRole(node, typeRole<P>),
       modifierOf: node => byRole(node, modifierRole<P>),
-      sourceFileOf: node => byRole(node, (_candidate, kind): _candidate is Extract<SyntaxNode<P>, { readonly kind: "SourceFile" }> => kind === "SourceFile"),
       bodyRootOf: node => byRole(node, rootRole<P>),
       parameterOf: node => byRole(node, (_candidate, kind): _candidate is Extract<SyntaxNode<P>, { readonly kind: "Parameter" }> => kind === "Parameter"),
     };
@@ -539,28 +538,3 @@ export const prepareSyntaxCopy: PrepareSyntaxCopy = <P extends Phase, Stop, Imag
     return copied(state.imageThrough(Infinity));
   });
 };
-
-export function bindSyntaxForest<P extends Phase>(nodes: readonly SyntaxNode<P>[],
-  postorder: readonly SyntaxNode<P>[], wireOf: (node: SyntaxNode<P>) => number | undefined,
-  structure: (node: RetainedSyntaxNode<P>) => SyntaxStructureReceipt<P>,
-  copyInitializer: SyntaxInitializerImage<P, unknown>, copyCallArguments: SyntaxCallArgumentsImage<P>): SyntaxForest<P>["copy"] {
-  let claimed = false;
-  return <Stop, Image>(start: () => SyntaxCopyResult<SyntaxPhaseCopy<P, Stop, Image>, Stop>,
-    beforeNode: (node: SyntaxNode<P>) => Stop | null, image: Image) => {
-    if (claimed) return throwInvariant(consumedPreparation);
-    claimed = true;
-    const setup = start();
-    if (setup.kind === "refused") return setup;
-    const prepared = prepareSyntaxCopy<P, Stop, Image>(setup.value, beforeNode, prepare => {
-      for (const node of nodes) {
-        const stop = prepare(node, requirePresent(wireOf(node), missingPreparation));
-        if (stop !== null) return { kind: "refused", stop };
-      }
-      return copied({ postorder, wireOf, structure, copyInitializer, copyCallArguments });
-    });
-    return prepared.kind === "refused" ? prepared : prepared.value(image);
-  };
-}
-
-export const copySyntaxForest: CopySyntaxForest = (syntax, phase, beforeNode, image) =>
-  syntax.copy(() => copied(phase), beforeNode, image);

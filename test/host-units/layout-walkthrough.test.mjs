@@ -5,8 +5,6 @@ import { evaluate, resumeEvaluate } from "../../packages/host/dist/evaluate/inde
 import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex, tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -14,6 +12,8 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { layoutInput } from "./fixtures/front/layout-input.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { analyzeWithObservations, observationsOf, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 
 const geometryOf = (word, half) => `import { stride } from "native:layout";
 interface Header { count: ${word}; tag: ${half} }
@@ -28,53 +28,178 @@ const padded = make<Header>({ datalayout: Abi, bytesize: 8, bytealignment: 4, st
 const alias = padded;`;
 const geometry = geometryOf("boolean", "boolean");
 
+test("a target default carries its selected declaration and its own checked type operand, not a peer's equal type", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture, { nativeFields: true, nativeDefaults: true });
+  const input = create(`import { defaultvalue as targetDefault, type FixedArray, type uint32 } from "native:layout";
+    const SIZE = 4;
+    declare function defaultvalue<T>(): T;
+    export function buffer(): FixedArray<uint32, typeof SIZE> { return targetDefault<FixedArray<uint32, typeof SIZE>>(); }
+    export function peer(): FixedArray<uint32, typeof SIZE> { return targetDefault<FixedArray<uint32, typeof SIZE>>(); }
+    export function ordinary(): FixedArray<uint32, typeof SIZE> { return defaultvalue<FixedArray<uint32, typeof SIZE>>(); }`);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(entry => entry.module.module === input.snapshot.entryPoint).module;
+  const otherModules = captured.value.modules.map(entry => entry.module).filter(other => other !== module);
+  const calls = module.tree.statements.nodes.filter(statement => statement.kind === "FunctionDeclaration" && statement.body !== null)
+    .map(statement => statement.body.statements.nodes[0].expression);
+  assert.equal(calls.length, 3);
+  const marker = call => call.tsonic.core.markers.value;
+  const [call, peer, ordinary] = calls;
+  const first = marker(call);
+  const second = marker(peer);
+  assert.equal(first.application.kind, "available");
+  assert.equal(first.application.value.role, "default-value");
+  assert.equal(first.application.value.occurrence.node, call.id);
+  assert.deepEqual(call.tsonic.core.provider, { kind: "available", value: first.application.value.declaration });
+  assert.deepEqual(call.tsonic.observation, { kind: "available", value: null });
+  assert.equal(first.application.value.declaration, fixture.types.readSignature(captured.value.types, call.tsonic.application.value.resolvedSignature.value).declaration);
+  assert.equal(first.defaultValue.typeNode.value.node, call.typeArguments.nodes[0].id);
+  assert.deepEqual(first.defaultValue.type, { kind: "available", value: call.tsonic.application.value.typeArguments[0] });
+  assert.deepEqual(first.defaultValue.type, call.typeArguments.nodes[0].tsonic.type);
+  assert.deepEqual(first.defaultValue.type, second.defaultValue.type);
+  assert.notDeepEqual(first.defaultValue.typeNode, second.defaultValue.typeNode);
+  assert.deepEqual(ordinary.tsonic.application.value.typeArguments, call.tsonic.application.value.typeArguments);
+  const ordinarySignature = fixture.types.readSignature(captured.value.types, ordinary.tsonic.application.value.resolvedSignature.value);
+  assert.notEqual(ordinarySignature.declaration, first.application.value.declaration);
+  const ordinaryMarkers = ordinary.tsonic.core.markers;
+  assert.ok(ordinaryMarkers.kind !== "available" || ordinaryMarkers.value.defaultValue === null);
+});
+
+test("WT-7 default construction returns the requested fixed array, not a different same-extent native carrier", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture, { nativeFields: true, nativeDefaults: true });
+  const prepared = create(`import { defaultvalue, type FixedArray, type uint32, type uint16 } from "native:layout";
+    const SIZE = 4;
+    export function buffer(): FixedArray<uint32, typeof SIZE> { return defaultvalue<FixedArray<uint32, typeof SIZE>>(); }
+    export function shortBuffer(): FixedArray<uint16, typeof SIZE> { return defaultvalue<FixedArray<uint16, typeof SIZE>>(); }`);
+  const module = prepared.snapshot.entryPoint;
+  const names = [["buffer", "uint32"], ["shortBuffer", "uint16"]];
+  const input = { ...prepared, snapshot: { ...prepared.snapshot, contributions: { ...prepared.snapshot.contributions,
+    externalEntries: names.map(([name]) => ({ module, name })) } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const tree = captured.value.modules.find(row => row.module.module === module).module.tree;
+  const answer = analyzeHostProgram(input);
+  assert.equal(answer.kind, "ok", answer.diagnostics[0]?.message);
+  const chapter = answer.value.modules.find(row => row.module === module);
+  const table = answer.value.index.types;
+  for (const [name, primitive] of names) {
+    const selected = chapter.bodies.filter(row => row.kind === "selected" && nameOf(row.tir.owner) === name);
+    assert.equal(selected.length, 1, name);
+    const body = selected[0].tir;
+    const requested = table.signatures[body.signature].result;
+    const carrier = table.terms[requested];
+    assert.equal(carrier.kind, "fixed-array");
+    assert.deepEqual(carrier.extent, { runtimeBase: "number", length: 4n });
+    assert.deepEqual(table.terms[carrier.element], { kind: "primitive", primitive });
+    const returned = body.root.statements.nodes[0];
+    assert.equal(returned.kind, "ReturnStatement");
+    assert.equal(returned.expression.kind, "CallExpression");
+    assert.equal(returned.expression.tsonic.convertedType, requested);
+    const selectedCall = returned.expression.tsonic.application.decision.callee;
+    assert.equal(selectedCall.activation, null);
+    assert.equal(selectedCall.decision.result, requested);
+    const actualCall = tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === name).body.statements.nodes[0].expression;
+    assert.equal(table.signatures[selectedCall.decision.api.signature].declaration, actualCall.tsonic.core.provider.value);
+    assert.equal(selectedCall.decision.bindings.methodBindings[0].type, requested);
+    assert.equal(returned.expression.tsonic.operation, null);
+  }
+});
+
+test("the exact source-package target default publishes without a virtual declaration receipt", async () => {
+  const fixture = await loadFrontFixture();
+  const source = 'import { defaultvalue as construct, type uint32 } from "native-fixture"; export function value(): uint32 { return construct<uint32>(); } export function forward(): uint32 { return value(); }';
+  const base = analysisInput(fixture, "sdk-minimal", source, ["forward"]);
+  const root = "/project/node_modules/native-fixture";
+  const reference = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "semantics" };
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: base.snapshot.contributions.externalEntries, providerPackages: [{ root: "/semantics", name: "semantics" }],
+    otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration",
+      "export type uint32=number; export declare function defaultvalue<T>():T;", true] } }],
+    extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' }, semanticModules: [reference] });
+  const semantics = { moduleSpecifier: "native-fixture", packageName: "native-fixture", packageVersion: "1.0.0", capabilities: ["primitive", "call-marker"],
+    exports: [fixture.sdk.sourcePrimitive("uint32", "uint32", "number", false, 32), { kind: "call-marker", exportName: "defaultvalue", marker: "default-value" }] };
+  const input = { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }]) };
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const tree = capture.value.modules.find(row => row.module.module === snapshot.entryPoint).module.tree;
+  const occurrence = tree.statements.nodes[1].body.statements.nodes[0].expression;
+  assert.deepEqual(occurrence.tsonic.core.provider, { kind: "available", value: null });
+  const marker = occurrence.tsonic.core.markers.value.application.value;
+  assert.equal(marker.role, "default-value");
+  assert.equal(marker.occurrence.node, occurrence.id);
+  const direct = tree.statements.nodes[2].body.statements.nodes[0].expression;
+  assert.deepEqual(direct.tsonic.core.provider, { kind: "available", value: null });
+  assert.deepEqual(direct.tsonic.observation, { kind: "available", value: null });
+  assert.notEqual(fixture.types.readSignature(capture.value.types, direct.tsonic.application.value.resolvedSignature.value).declaration, marker.declaration);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.find(row => row.module === snapshot.entryPoint).bodies.find(row => row.kind === "selected" && nameOf(row.tir.owner) === "value");
+  const call = body.tir.root.statements.nodes[0].expression.tsonic;
+  const decision = call.application.decision.callee.decision;
+  assert.equal(result.value.index.types.signatures[decision.api.signature].declaration, marker.declaration);
+  assert.equal(result.value.index.types.terms[decision.result].primitive, "uint32");
+  assert.equal(call.operation, null);
+});
+
 function nameOf(definition) {
   const decoded = decodeDefId(definition);
   assert.equal(decoded.kind, "decoded");
   return decoded.value.segments.map(segment => segment.name).join(".");
 }
 
-function roundTrip(program, module) {
-  const wire = printProgramIndex(program.index);
-  const index = parseProgramIndex(wire);
-  assert.equal(index.kind, "parsed", JSON.stringify(index.diagnostics));
-  assert.equal(printProgramIndex(index.value), wire);
-  const chapter = program.modules.find(row => row.module === module);
-  assert.ok(chapter);
-  const chapterWire = printModuleBodies(program.index, chapter);
-  const decoded = parseModuleBodies(index.value, chapterWire);
-  assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-  assert.equal(printModuleBodies(index.value, decoded.value), chapterWire);
-}
 
 test("actual native fields and unsigned layout observations evaluate the authored sum", async () => {
   const fixture = await loadFrontFixture();
-  const { create } = layoutInput(fixture, { nativeFields: true });
+  const { create } = layoutInput(fixture, { nativeFields: true, nativeDefaults: true });
   const baseline = create(`${geometryOf("uint32", "uint16")}
-    import type { nativeUint, uint32, uint16 } from "native:layout";
-    export const total: nativeUint = measure(packed) + measure(alias) + stride(padded);`);
+    import { defaultvalue, type FixedArray, type nativeUint, type uint32, type uint16 } from "native:layout";
+    export enum Level { Low = 1, High = Low + 1 }
+    const SIZE = 4;
+    export const total: nativeUint = measure(packed) + measure(alias) + stride(padded);
+    export function buffer(): FixedArray<uint32, typeof SIZE> { return defaultvalue<FixedArray<uint32, typeof SIZE>>(); }`);
   const facts = baseline.snapshot.nativeFacts;
   const nativeFacts = { ...facts, integerOverflow: [...facts.integerOverflow,
     { carrier: "native-uint", operation: "add", result: "native-uint", law: "wrap" }]
     .sort((left, right) => encodeKey([left.carrier, left.operation]) < encodeKey([right.carrier, right.operation]) ? -1 : 1),
     carrierHolding: [...facts.carrierHolding, ...["native-uint", "uint16", "uint32"].map(carrier => ({ carrier, holding: "in-place" }))]
       .sort((left, right) => left.carrier < right.carrier ? -1 : 1) };
-  const input = { ...baseline, snapshot: { ...baseline.snapshot, nativeFacts } };
-  const result = analyzeHostProgram(input);
+  const input = { ...baseline, snapshot: { ...baseline.snapshot, nativeFacts, contributions: { ...baseline.snapshot.contributions,
+    externalEntries: [{ module: baseline.snapshot.entryPoint, name: "buffer" }] } } };
+  const { result, observations } = analyzeWithObservations(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
-  const total = chapter.bodies.find(row => row.kind === "selected" && row.observations.rows.length === 3);
+  const constants = index.constants.filter(row => row.reference.context === "enum-member");
+  assert.deepEqual(constants.map(({ reference, value }) => [nameOf(reference.member), index.types.terms[value.type].primitive, value.value.numerator])
+    .sort(([first], [second]) => first.localeCompare(second)), [["Level.High", "int64", 2n], ["Level.Low", "int64", 1n]]);
+  const buffer = chapter.bodies.find(row => row.kind === "selected" && nameOf(row.tir.owner) === "buffer");
+  const requested = buffer.tir.root.statements.nodes[0].expression.tsonic.application.decision.callee.decision.result;
+  assert.equal(index.types.signatures[buffer.tir.signature].result, requested);
+  assert.deepEqual(index.types.terms[requested].extent, { runtimeBase: "number", length: 4n });
+  assert.equal(index.types.terms[index.types.terms[requested].element].primitive, "uint32");
+  const total = chapter.bodies.find(row => row.kind === "selected" && observationsOf(observations, [row]).length === 3);
   assert.ok(total);
   const { instance, mir } = total;
+  const totalRows = observationsOf(observations, [total]);
   const type = total.tir.completion;
+  assert.deepEqual(total.layoutValues, mir.constants.flatMap(constant => {
+    if (constant.value.kind !== "observation") return [];
+    const observation = totalRows.find(row => row.node === constant.value.at.node);
+    assert.ok(observation);
+    assert.equal(constant.value.at.body, instance.body);
+    assert.equal(constant.type, observation.result);
+    return [{ constant: constant.id, value: observation.value }];
+  }));
+  assert.equal(buffer.layoutValues, null);
   assert.deepEqual(index.types.terms[type], { kind: "primitive", primitive: "native-uint" });
-  assert.deepEqual(total.observations.rows.map(row => [row.operation, row.result, row.value]), [
+  assert.deepEqual(totalRows.map(row => [row.operation, row.result, row.value]), [
     ["size", type, 6n], ["size", type, 8n], ["stride", type, 8n],
   ]);
-  assert.deepEqual(total.observations.rows[1].layout.metadata, total.observations.rows[2].layout.metadata);
+  assert.deepEqual(totalRows[1].layout.metadata, totalRows[2].layout.metadata);
   for (const [ordinal, alignment] of [2n, 4n].entries()) {
-    const key = total.observations.rows[ordinal].layout.metadata;
+    const key = totalRows[ordinal].layout.metadata;
     const value = index.metadata.find(row => row.kind === "memory-layout" && row.key.definition === key.definition);
     assert.deepEqual(value.key, key);
     const root = value.layouts[value.root];
@@ -93,7 +218,7 @@ test("actual native fields and unsigned layout observations evaluate the authore
     const answers = step.requests.map(request => {
       assert.equal(request.kind, "observation-value");
       assert.deepEqual(request.instance, instance);
-      const row = total.observations.rows.find(candidate => candidate.node === request.at.node);
+      const row = totalRows.find(candidate => candidate.node === request.at.node);
       assert.ok(row);
       evaluated.push(row.node);
       const position = { kind: "result" };
@@ -102,11 +227,10 @@ test("actual native fields and unsigned layout observations evaluate the authore
     });
     step = resumeEvaluate(deps, step.paused, answers);
   }
-  assert.deepEqual(evaluated, total.observations.rows.map(row => row.node));
+  assert.deepEqual(evaluated, totalRows.map(row => row.node));
   assert.equal(step.value.kind, "ok");
   assert.deepEqual(step.value.value, { kind: "value", value: { kind: "number", type,
     value: { numerator: 22n, denominator: 1n, negativeZero: false } } });
-  roundTrip(result.value, input.snapshot.entryPoint);
 });
 
 test("the early enum producer observes the two actual layout descriptors, including immutable alias and stride", async () => {
@@ -131,14 +255,15 @@ test("the early enum producer observes the two actual layout descriptors, includ
     events.push({ kind: "flow" });
     return converge(...args);
   };
-  let result;
+  let observed;
   try {
-    result = analyzeHostProgram(input);
+    observed = observeAnalysis(() => analyzeHostProgram(input));
   } finally {
     pipelineWiring.metadata.observeLayout = observe;
     pipelineWiring.liveness.analyzeStorageUse = liveness;
     pipelineWiring.summaries.convergeComponent = converge;
   }
+  const { result, inventory } = observed;
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   assert.equal(events.some(event => event.kind === "flow"), true);
   assert.equal(events.some(event => event.kind === "liveness"), true);
@@ -170,9 +295,8 @@ test("the early enum producer observes the two actual layout descriptors, includ
     ["Bytes.Padded", ["floating", "float64", 0x4020000000000000n]],
     ["Bytes.Stride", ["floating", "float64", 0x4020000000000000n]],
   ]));
-  assert.equal(index.dependencyInventory.operations.some(operation => operation.kind === "body" &&
+  assert.equal(inventory.operations.some(operation => operation.kind === "body" &&
     decodeBodyId(operation.execution.instance.body).value.role === "enum-member-initializer"), false);
-  roundTrip(result.value, input.snapshot.entryPoint);
 });
 
 test("the selected layout constructor consumes the checked typeof extent and independently evaluated length", async () => {
@@ -196,7 +320,6 @@ test("the selected layout constructor consumes the checked typeof extent and ind
   assert.ok(extent);
   assert.equal(decodeBodyId(extent.reference.initializer.body).value.role, "layout-operand");
   assert.deepEqual(extent.value, { kind: "floating", type: extent.value.type, bits: 0x4010000000000000n });
-  roundTrip(result.value, selected.snapshot.entryPoint);
   const crossed = analyzeHostProgram(input("12"));
   assert.equal(crossed.kind, "refused");
   assert.equal("value" in crossed, false);
@@ -278,12 +401,6 @@ test("a selected named extent evaluates the actual immutable initializer through
     assert.equal(runtimeBodies.includes(prepared[0].result.value), false);
     const runtimeRead = runtimeBodies.find(row => row.root.kind === "Identifier" && row.root.text === "SIZE");
     assert.equal(runtimeRead.root.tsonic.resolution.kind, "static");
-    const extentBody = lowered.find(row => row.mir === extent.body).typed;
-    const text = printTir(extentBody);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-    assert.equal(printTir(decoded.value), text);
-    roundTrip(result.value, input.snapshot.entryPoint);
 
     entered.length = 0;
     prepared.length = 0;
@@ -317,7 +434,7 @@ test("a selected named extent evaluates the actual immutable initializer through
   }
 });
 
-test("private Typed geometry verifies the actual named extent before chapter assembly", async () => {
+test("private Typed geometry uses the actual named extent without publishing the private body", async () => {
   const { create } = layoutInput(await loadFrontFixture());
   const inputs = create(`const SIZE = 4;
     const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
@@ -333,112 +450,19 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   assert.equal(checked.root.text, "SIZE");
   const property = captured.value.checked.parentOf(checked.root);
   const descriptor = captured.value.checked.parentOf(property);
-  const ready = typed.value.verifierOf(original.module.module);
   const body = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
   const instance = { body: checked.body, bindings: body.bindings };
-  const placed = typed.value.placedSignatureOf(instance);
+  const placed = typed.value.placedSignatureByKey(instanceKey(instance));
   assert.equal(placed.request, null);
-  assert.equal(ready.module.bodies.includes(body), false);
-  assert.equal(typed.value.required.provided.has(instanceKey(instance)), false);
-  const { module, source, bindingScopesOf, ...semantic } = ready;
-  const reads = [];
-  const privateInput = {
-    ...semantic, execution: { body, instance, checked, placed },
-    selection: { kind: "geometry", call: descriptor.tsonic.call, property: property.id, descriptor: descriptor.id },
-    source: {
-      module: source.module,
-      nodeAt: node => { reads.push("module node"); return original.nodes[node]; },
-      bodyOf: body => { reads.push("checked body"); return captured.value.checked.bodies.get(body); },
-    },
-    bodyOf: instance => { reads.push("ready body"); return semantic.bodyOf(instance); },
-    nodeOf: reference => { reads.push("qualified node"); return semantic.nodeOf(reference); },
-    immutableInitializerOf: (declaration, admit) => semantic.immutableInitializerOf(declaration, (work, records) => {
-      const stopped = admit(work, records);
-      if (stopped === null) reads.push("initializer admission");
-      return stopped;
-    }),
-    staticStorageOf: reference => { reads.push("completed declaration type"); return semantic.staticStorageOf(reference); },
-    bindingScopesOf: (target, subject, visit) => {
-      reads.push("owned binding scopes");
-      return bindingScopesOf({ kind: "body", instance: target }, subject, visit);
-    },
-  };
-  const verify = (limits, input = privateInput, subject = body) => {
-    const meter = createAccount(limits);
-    reads.length = 0;
-    const check = verifyTir(input, tirReadyReadAdmission(meter));
-    const value = check(subject);
-    const prefix = [...reads];
-    if (value.kind === "resource-stop") {
-      assert.ok(value.stop === accountFailure(meter));
-      assert.ok(check(subject).stop === value.stop);
-      assert.deepEqual(reads, prefix);
-    }
-    return { value, prefix, spending: InvocationAccount.stateOf(meter) };
-  };
-  const complete = verify(inputs.limits.dataflow);
-  assert.deepEqual(complete.value, { kind: "complete", violations: [] });
-  assert.ok(complete.prefix.includes("initializer admission"));
-  assert.ok(complete.prefix.indexOf("initializer admission") < complete.prefix.indexOf("completed declaration type"));
-  const maxima = { maximumWork: complete.spending.work, maximumResultEntries: complete.spending.entries };
-  assert.deepEqual(verify(maxima).value, complete.value);
-  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-    for (let maximum = 0; maximum < maxima[dimension]; maximum += 1) {
-      const stopped = verify({ ...maxima, [dimension]: maximum });
-      assert.equal(stopped.value.kind, "resource-stop");
-      assert.deepEqual(stopped.prefix, complete.prefix.slice(0, stopped.prefix.length));
-    }
-  }
-  assert.equal(verify(maxima, privateInput, { ...body, get root() { assert.fail("crossed subject root was read"); } })
-    .value.violations[0].rule, "body-owner");
-  const copied = { ...body, get root() { assert.fail("a replacement producer opened its root"); } };
-  const replacement = verify(maxima, { ...privateInput, execution: { ...privateInput.execution, body: copied } }, copied);
-  assert.equal(replacement.value.violations[0].rule, "body-owner");
-  assert.deepEqual(replacement.prefix, ["ready body"]);
-  const sibling = [...typed.value.bodies.values()].find(row => row.body !== body.body && row.bindings.kind === "instantiated"
-    && captured.value.layoutOperands.has(row.body));
-  const otherPlacement = typed.value.placedSignatureOf({ body: sibling.body, bindings: sibling.bindings });
-  assert.equal(verify(maxima, { ...privateInput, execution: { ...privateInput.execution, placed: otherPlacement } })
-    .value.violations[0].rule, "completion-endpoint");
-  assert.equal(verify(maxima, { ...privateInput, selection: { ...privateInput.selection,
-    property: captured.value.checked.parentOf(captured.value.checked.bodies.get(sibling.body).root).id } })
-    .value.violations[0].rule, "body-owner");
-  const independent = captureSourceBarrier(inputs);
-  assert.equal(independent.kind, "ok");
-  const crossedInitializer = verify(maxima, { ...privateInput, immutableInitializerOf: (item, admit) => {
-    const qualified = privateInput.immutableInitializerOf(item, admit);
-    if (qualified.kind === "resource-stop" || qualified.value === null) return qualified;
-    const crossedRoot = independent.value.checked.bodies.get(qualified.value.body).root;
-    assert.equal(crossedRoot.id, qualified.value.root.id);
-    assert.ok(crossedRoot !== qualified.value.root);
-    return { kind: "complete", value: { ...qualified.value, root: crossedRoot } };
-  } });
-  assert.equal(crossedInitializer.value.violations[0].rule, "initializer-reference-exact");
-  const noAuthority = verify(maxima, { ...privateInput,
-    immutableInitializerOf: () => ({ kind: "complete", value: null }),
-    staticStorageOf: () => assert.fail("the declaration type cannot authorize a missing initializer"),
-  });
-  assert.equal(noAuthority.value.violations[0].rule, "initializer-reference-exact");
-
-  const elaborate = pipelineWiring.elaborate.elaborate;
-  let corrupted = 0;
-  try {
-    pipelineWiring.elaborate.elaborate = (...args) => {
-      const result = elaborate(...args);
-      if (result.kind === "no-result" || args[1].instance.bindings.kind !== "instantiated"
-        || args[1].body.body !== checked.body) return result;
-      const root = result.value.root;
-      corrupted += 1;
-      return { ...result, value: { ...result.value, root: { ...root, origin: { ...root.origin, length: root.origin.length + 1 } } } };
-    };
-    const fresh = captureSourceBarrier(inputs);
-    assert.equal(fresh.kind, "ok");
-    assert.throws(() => typeSourceBarrier(inputs, fresh.value, createAccount(inputs.limits.dataflow)),
-      { message: "The actual private geometry body violates origin-range." });
-    assert.equal(corrupted, 1);
-  } finally {
-    pipelineWiring.elaborate.elaborate = elaborate;
-  }
+  assert.equal(typed.value.modules.get(original.module.module).bodies.includes(body), false);
+  assert.equal(typed.value.required.entriesByInstance.has(instanceKey(instance)), false);
+  assert.equal(descriptor.tsonic.role, "layout-quote");
+  assert.equal(property.initializer === checked.root, true);
+  assert.equal(body.root.id, checked.root.id);
+  assert.equal(body.root.tsonic.resolution.kind, "initializer-constant");
+  const consumed = analyzeTypedSource(inputs, typed.value, account);
+  assert.equal(consumed.kind, "ok", consumed.diagnostics[0]?.message);
+  assert.equal(consumed.value.metadata.some(row => row.kind === "memory-layout" && row.layouts[row.root].byteSize === 16n), true);
 });
 
 test("the original shared work stop at a named constant request leaves its initializer and later geometry unopened", async () => {
@@ -494,6 +518,71 @@ test("the original shared work stop at a named constant request leaves its initi
   }
 });
 
+test("a layout value demand on two immutable int32 initializers reports their one original constant cycle", async () => {
+  const { create } = layoutInput(await loadFrontFixture(), { additionalPrimitives: [
+    { exportName: "int32", primitive: "int32", width: 32, signed: true },
+  ] });
+  const inputOf = declarations => {
+    const input = create(`import type { int32 } from "native:layout";
+      ${declarations}
+      const deck = make<boolean>({ datalayout: Abi, bytesize: loopA, bytealignment: 4, stride: 4, fields: [] });
+      export const measured = measure(deck);`);
+    const facts = input.snapshot.nativeFacts;
+    return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+      integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" }, ...facts.integerOverflow],
+      carrierHolding: [...facts.carrierHolding, { carrier: "int32", holding: "in-place" }]
+        .sort((first, second) => first.carrier < second.carrier ? -1 : first.carrier > second.carrier ? 1 : 0),
+    } } };
+  };
+  const first = "const loopA: int32 = loopB + 1;";
+  const second = "const loopB: int32 = loopA + 1;";
+  const repaired = analyzeHostProgram(inputOf(`const loopB: int32 = 3; ${first}`));
+  assert.equal(repaired.kind, "ok", repaired.diagnostics[0]?.message);
+  assert.ok(repaired.value.index.metadata.some(row => row.kind === "memory-layout" && row.layouts[row.root].byteSize === 4n));
+
+  const classify = pipelineWiring.decls.classifyCycle;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const evaluate = pipelineWiring.evaluate.evaluate;
+  for (const declarations of [[first, second], [second, first]]) {
+    let original;
+    let members;
+    const initializers = [];
+    pipelineWiring.evaluate.evaluate = (...args) => {
+      const [, instance, , , context, unit] = args;
+      const body = decodeBodyId(instance.body);
+      if (context === "compile-time" && body.kind === "decoded" && body.value.role === "initializer")
+        initializers.push({ owner: nameOf(body.value.owner), unit });
+      return evaluate(...args);
+    };
+    pipelineWiring.decls.classifyCycle = (deps, cycle) => {
+      const result = classify(deps, cycle);
+      assert.equal(original, undefined);
+      original = result[0].diagnostic;
+      members = cycle.map(row => row.unit);
+      assert.ok(result.every(row => row.kind === "refused" && row.diagnostic === original));
+      return result;
+    };
+    pipelineWiring.summaries.convergeComponent = () => assert.fail("a demanded constant cycle cannot need execution summaries");
+    try {
+      const result = analyzeHostProgram(inputOf(declarations.join("\n")));
+      assert.equal(result.kind, "refused");
+      assert.equal("value" in result, false);
+      assert.equal(result.diagnostics.length, 1);
+      assert.equal(result.diagnostics[0] === original, true);
+      assert.equal(original.code.rendered, "TSONIC_CONSTANT_EVALUATION_FAILED");
+      assert.equal(original.message, "The constant value depends on its own completion.");
+      assert.equal(members.length, 2);
+      assert.deepEqual(initializers.map(row => row.owner.split(".").at(-1)).sort(), ["loopA", "loopB"]);
+      for (const { unit } of initializers) assert.ok(members.some(member =>
+        member.query === unit.query && encodeKey(member.key) === encodeKey(unit.key)));
+    } finally {
+      pipelineWiring.decls.classifyCycle = classify;
+      pipelineWiring.summaries.convergeComponent = converge;
+      pipelineWiring.evaluate.evaluate = evaluate;
+    }
+  }
+});
+
 test("a real enum/layout cycle returns the first owner's refusal before convergence", async () => {
   const { create } = layoutInput(await loadFrontFixture());
   const classify = pipelineWiring.decls.classifyCycle;
@@ -533,7 +622,7 @@ test("a real enum/layout cycle returns the first owner's refusal before converge
   }
 });
 
-test("the first static value demand lowers only its verified initializer", async () => {
+test("the first static value demand lowers only its selected initializer", async () => {
   const { create, baseline } = layoutInput(await loadFrontFixture());
   const source = `export const unrelated: boolean = true;
     export enum First { Item = 2 }
@@ -544,9 +633,9 @@ test("the first static value demand lowers only its verified initializer", async
   const events = [];
   const graphs = new Map();
   const safeBodies = new Set();
-  const run = (maximumSteps, mirVerification = baseline.limits.mirVerification) => {
+  const run = maximumSteps => {
     const input = create(source, { ...baseline, limits: { ...baseline.limits,
-      evaluation: { ...baseline.limits.evaluation, maximumSteps }, mirVerification } });
+      evaluation: { ...baseline.limits.evaluation, maximumSteps } } });
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");
     const account = createAccount(input.limits.dataflow);
@@ -590,17 +679,6 @@ test("the first static value demand lowers only its verified initializer", async
     events.length = 0;
     graphs.clear();
     safeBodies.clear();
-    const unverified = run(baseline.limits.evaluation.maximumSteps, { maximumWork: 0 });
-    assert.equal(unverified.result.kind, "refused");
-    assert.equal("value" in unverified.result, false);
-    assert.deepEqual(unverified.result.diagnostics.map(row => row.arguments), [[
-      { kind: "text", value: "work" }, { kind: "number", value: 0 },
-    ]]);
-    assert.deepEqual(events, [["lower", "First.Item"]]);
-
-    events.length = 0;
-    graphs.clear();
-    safeBodies.clear();
     const ready = run(baseline.limits.evaluation.maximumSteps);
     assert.equal(ready.result.kind, "ok");
     assert.deepEqual(events.slice(0, 4), [
@@ -612,7 +690,7 @@ test("the first static value demand lowers only its verified initializer", async
       ["unrelated", ""]);
     assert.deepEqual(ready.result.value.constants.map(({ reference, value }) => [nameOf(reference.member), value.value.numerator]),
       [["First.Item", 2n], ["Later.Item", 3n]]);
-    assert.equal(ready.database.stats().find(row => row.name === "evaluateConstant")?.computed, 2);
+    assert.equal(events.filter(([event]) => event === "evaluate").length, 2);
   } finally {
     pipelineWiring.validate.safetyDiagnostics = originalSafety;
     pipelineWiring.lowerMir.lowerToMir = originalLower;

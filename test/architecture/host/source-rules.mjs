@@ -3,7 +3,7 @@ import { publicDeclarations, quarantineReference, sourceSymbol } from "./import-
 const producerMembers = (["builder", "seed", "register", "sealRegistration", "provide", "producer", "seal", "set", "delete", "clear", "resourceScope", "withDepth", "authenticate", "authorize", "lease", "questionView"]);
 const scopedOwners = (["KindFunctionDeclaration", "KindFunctionExpression", "KindArrowFunction", "KindMethodDeclaration", "KindConstructor", "KindGetAccessor", "KindSetAccessor"]);
 const runtimePrivateOpaqueOwners = ({ SourcePreparationReceipt: "front", MemberRuleContinuation: "rules", MemberSolveContinuation: "infer" });
-const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", ProgramVerificationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow", ...runtimePrivateOpaqueOwners });
+const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", SpecializationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow", ...runtimePrivateOpaqueOwners });
 const opaqueOwners = ({ ...nativeOpaqueOwners, CheckerExtensions: "front", CheckedProgram: "front", PluginModule: "plugins", TargetSession: "orchestration" });
 const rawCaptureTypes = (["RawModule", "RawTypeTable", "RawTypeId", "RawNumericLiteral"]);
 const sdkPayloads = ({ CompilerExtension: "compiler-extension", SourceDeclarationProvider: "declaration-provider", SourceSemanticsModule: "semantics-module" });
@@ -753,13 +753,34 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     }
     return node;
   };
+  const snapshotContract = catalogue.find(row => row.name === "snapshot")?.contract;
+  const registrationReaders = new Map([
+    ["nominalHoldingOf", "NativeNominalHoldingOf"], ["resultLocationOf", "NativeResultLocationOf"],
+  ]);
+  const isRegistrationReader = member => {
+    const expected = registrationReaders.get(memberName(ast.name(member)));
+    const type = ast.typeNode(member);
+    const declaration = type !== undefined && ast.is.IsTypeReferenceNode(type)
+      ? aliases.get(symbol(ast.as.AsTypeReferenceNode(type).TypeName)) : undefined;
+    if (declaration === undefined || snapshotContract === undefined || expected === undefined) return false;
+    const file = ast.getFileName(ast.getSourceFile(declaration)).slice("/host-gate/".length);
+    return ast.text(ast.name(declaration)) === expected &&
+      (file === snapshotContract || file === snapshotContract.replace(/\.ts$/u, ".d.ts"));
+  };
   for (const declaration of aliases.values()) {
     const path = ast.getFileName(ast.getSourceFile(declaration)).slice("/host-gate/".length);
     const module = owner(path);
     if (module?.name !== "front" || ![module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(path) ||
-      ast.text(ast.name(declaration)) !== "ExtensionOf") continue;
-    const callable = ast.typeNode(declaration);
-    const result = callable !== undefined && ast.is.IsFunctionTypeNode(callable) ? resolveType(ast.typeNode(callable)) : undefined;
+      !ast.is.IsInterfaceDeclaration(declaration) || ast.text(ast.name(declaration)) !== "CheckerRegistration") continue;
+    const members = ast.members(declaration);
+    const outputs = members.find(member => memberName(ast.name(member)) === "outputs");
+    if (members.length !== 2 || !members.some(member => memberName(ast.name(member)) === "reference") ||
+      !members.every(member => ast.is.IsPropertySignatureDeclaration(member) &&
+        ast.hasModifierKind(member, "readonly") && ast.questionToken(member) === undefined)) continue;
+    const sequence = ast.typeNode(outputs);
+    const array = sequence !== undefined && ast.is.IsTypeOperatorNode(sequence) && ast.operatorKindName(sequence) === "KindReadonlyKeyword"
+      ? ast.as.AsTypeOperatorNode(sequence).Type : undefined;
+    const result = array !== undefined && ast.is.IsArrayTypeNode(array) ? resolveType(ast.as.AsArrayTypeNode(array).ElementType) : undefined;
     if (result === undefined || !ast.is.IsUnionTypeNode(result)) continue;
     const arms = ast.children(result);
     const admitted = [];
@@ -773,9 +794,13 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       const name = payload !== undefined && ast.is.IsTypeReferenceNode(payload) ? ast.as.AsTypeReferenceNode(payload).TypeName : undefined;
       const imported = sdkSymbols.get(symbol(name));
       const literal = ast.typeNode(tag);
-      if (members.length !== 2 || !members.every(member => ast.is.IsPropertySignatureDeclaration(member) &&
-        ast.hasModifierKind(member, "readonly") && ast.questionToken(member) === undefined) || imported === undefined ||
+      if (!members.every(member => ast.is.IsPropertySignatureDeclaration(member) && ast.hasModifierKind(member, "readonly")) || imported === undefined ||
         literal === undefined || !ast.is.IsLiteralTypeNode(literal) || ast.text(ast.children(literal)[0]) !== sdkPayloads[imported] || seen.has(imported)) break;
+      const extra = members.filter(member => member !== tag && member !== value);
+      if (ast.questionToken(tag) !== undefined || ast.questionToken(value) !== undefined ||
+        extra.length !== (sdkPayloads[imported] === "declaration-provider" ? registrationReaders.size : 0) ||
+        !extra.every(member => ast.questionToken(member) !== undefined && isRegistrationReader(member)) ||
+        new Set(extra.map(member => memberName(ast.name(member)))).size !== extra.length) break;
       seen.add(imported); admitted.push(name);
     }
     if (arms.length === 3 && seen.size === 3) for (const node of admitted) sdkPorts.add(node);

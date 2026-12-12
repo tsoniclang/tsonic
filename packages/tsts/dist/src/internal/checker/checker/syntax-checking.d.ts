@@ -12,7 +12,7 @@ import type { Symbol } from "../../ast/symbol.js";
 import type { Message } from "../../diagnostics/diagnostics.js";
 import type { Relation } from "../relater.js";
 import type { ResolvedCallSelectionEvidence, Signature, Type } from "../types.js";
-import type { ExtensionCheckedIterationSelection } from "./iteration-evidence.js";
+import type { CompletedForOfSource, CompletedYieldSource, ExtensionCheckedIterationSelection } from "./iteration-evidence.js";
 import type { Checker, CheckMode, keyBuilder } from "./state.js";
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkSourceFile","kind":"method","status":"implemented","sigHash":"73742795303ebe59bb331756ff6743713f7b9c4fbd309e3a8507a615e2dbf18f","bodyHash":"65678dd5c6e1f4ffa700bb65eee57bc088bcc84456cf8a0948d39f486e967a22"}
@@ -1291,6 +1291,7 @@ export declare function Checker_checkPostfixUnaryExpression(receiver: GoPtr<Chec
 export declare function Checker_checkSpreadExpression(receiver: GoPtr<Checker>, node: GoPtr<Node>, checkMode: CheckMode, constructionOwner?: LiteralConstructionOwner): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkYieldExpression","kind":"method","status":"implemented","sigHash":"ca5351ce5b1396a25f75d6b3f3665519cc09ba0f1c550fec2775a1fa0cd8b7e8","bodyHash":"f74258dfa6dabc87032d5f3162d9e7cdb7e79fffda3d5920dc3f9b8f2711db4d"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retains the original checked yield operand, enclosing generator and channel results on its completed node link; the service does not recheck the expression."}
  *
  * Go source:
  * func (c *Checker) checkYieldExpression(node *ast.Node) *Type {
@@ -1358,6 +1359,7 @@ export declare function Checker_checkSpreadExpression(receiver: GoPtr<Checker>, 
  * }
  */
 export declare function Checker_checkYieldExpression(receiver: GoPtr<Checker>, node: GoPtr<Node>): GoPtr<Type>;
+export declare function Checker_getCompletedYieldSource(checker: Checker, sourceFile: GoPtr<SourceFile>, node: Node): GoPtr<CompletedYieldSource>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkSyntheticExpression","kind":"method","status":"implemented","sigHash":"7cbd4943e113fa60511df02fbbbe56f90581c06a697b669465101d2e6262f5ee","bodyHash":"5609af72ff2c44b3fd37768ca83202104f6c7b6a08a172956a651de91d5b5fd2"}
  *
@@ -1877,7 +1879,8 @@ export declare function keyBuilder_writeNode(receiver: GoPtr<keyBuilder>, node: 
  * }
  */
 export declare function Checker_checkRightHandSideOfForOf(receiver: GoPtr<Checker>, statement: GoPtr<Node>): GoPtr<Type>;
-export declare function Checker_getResolvedSourceIterationInfo(receiver: GoPtr<Checker>, statement: GoPtr<Node>): ExtensionCheckedIterationSelection | undefined;
+export declare function Checker_getCompletedForOfSource(checker: Checker, sourceFile: GoPtr<SourceFile>, statement: Node): GoPtr<CompletedForOfSource>;
+export declare function Checker_getResolvedSourceIterationInfo(receiver: Checker, sourceFile: SourceFile, statement: Node, kind: Node["Kind"]): ExtensionCheckedIterationSelection | undefined;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getCombinedNodeFlagsCached","kind":"method","status":"implemented","sigHash":"6e0f8babf8a548b470b3aeccea0de8d5192f0c7988d0e886f7d1e939f6091dd5","bodyHash":"196fd65918de5902e70a802ba9d2f4e9b0885daf3e1ad7a3d86b58174bfa42c2"}
  *

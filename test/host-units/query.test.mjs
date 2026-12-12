@@ -1,3 +1,4 @@
+import { computations, observeQueryCalls } from "./fixtures/query-calls.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,6 +35,7 @@ const post = (method, parameters = {}) => new Promise((done, reject) => {
   session.post(method, parameters, (error, result) => error === null ? done(result) : reject(error));
 });
 let product;
+const observedDatabase = (...args) => observeQueryCalls(product.createDatabase(...args));
 
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true, "the complete suite requires aggregate admission");
@@ -77,7 +79,7 @@ test("distinct finalized inference-variable positions retain their exact error o
     kind: "ok", value: ["error type", "known type"], diagnostics: [detected], emissions: [{ identity: cause.diagnostic, diagnostic: detected }],
     positions: [{ position: position(0), error }, { position: position(1), error: null },
       errorPositions(resultPosition, [unitCause(failed)])] }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.errorOf(failed), { kind: "uncomputed" });
   assert.equal(database.run(query, group).kind, "completed");
   const read = database.errorOf(failed);
@@ -114,7 +116,7 @@ test("unit completion retains actual declared positions, normal multi-cause abso
   const third = { name: "third", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context =>
     context.get(second, 7, none, value => ({ kind: "ok", value, diagnostics: [], emissions: [],
       positions: [errorPositions(resultPosition, [unitCause(unitAt("second", 7)), unitCause(root)])] })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.errorOf(root), { kind: "uncomputed" });
   assert.equal(database.run(third, null).kind, "completed");
   assert.deepEqual(database.errorOf(unitAt("third", null)), { kind: "completed", error: {
@@ -138,11 +140,11 @@ test("all typed-error cycle rotations ground in one real originating host unit a
     for (const [name, next] of [["A", "B"], ["B", "C"], ["C", "A"]]) rows[name] = {
       name, keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => `${name}:error`) },
       compute: context => context.get(rows[next], null, none, () => { throw new Error("no partial cycle resumption"); }) };
-    const database = product.createDatabase(null, unbounded, cycle => cycle.members.map(member => {
+    const database = observedDatabase(null, unbounded, cycle => cycle.members.map(member => {
       const origin = member.fact.query === "C";
       return { kind: "error", data: null, cause: origin ? original : unitCause(root), diagnostics: origin ? [detected] : [],
         emissions: origin ? [{ identity: original.diagnostic, diagnostic: detected }] : [] };
-    }), "recorded");
+    }));
     assert.equal(database.run(rows[start], null).value, `${start}:error`);
     for (const name of ["A", "B", "C"]) {
       assert.equal(database.run(rows[name], null).value, `${name}:error`);
@@ -180,7 +182,7 @@ test("uncomputed, invalid, known-null and ungrounded causes never publish a sema
     { ...good, positions: [errorPositions(resultPosition, [unitCause(unitAt("bad", null, source))]), errorPositions(source, [own])] },
   ];
   for (const value of cases) {
-    const database = product.createDatabase(null, unbounded, noCycle, "off");
+    const database = observedDatabase(null, unbounded, noCycle);
     const row = { name: "bad", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => value };
     assert.throws(() => database.run(row, null), error => error.name === "Error");
     assert.deepEqual(database.errorOf(result), { kind: "uncomputed" });
@@ -199,8 +201,8 @@ test("classified error data stays in the same row relation; wrong payloads and u
         if (data.kind !== "declared-signature") throw new Error("wrong actual row payload arm");
         return key;
       }) }, compute: context => context.get(rows[next], null, none, () => { throw new Error("not resumed"); }) };
-    const database = product.createDatabase(null, unbounded, cycle => cycle.members.map(() => ({ kind: "error", data: payload,
-      cause: firstCause, emissions: [], diagnostics: [] })), "off");
+    const database = observedDatabase(null, unbounded, cycle => cycle.members.map(() => ({ kind: "error", data: payload,
+      cause: firstCause, emissions: [], diagnostics: [] })));
     if (wrong) {
       assert.throws(() => database.run(rows.A, null), /wrong actual row payload arm/u);
       assert.deepEqual(database.errorOf(unitAt("A", null)), { kind: "uncomputed" });
@@ -210,8 +212,8 @@ test("classified error data stays in the same row relation; wrong payloads and u
   for (const mode of ["cycle", "dropped-cause", "refused-dependency"]) {
     const rows = {};
     const diagnostic = hostError();
-    const database = product.createDatabase(null, unbounded, cycle => cycle.members.map(member => ({ kind: "error", data: null,
-      cause: unitCause(unitAt(member.fact.query === "A" ? "B" : "A", null)), emissions: [], diagnostics: [] })), "off");
+    const database = observedDatabase(null, unbounded, cycle => cycle.members.map(member => ({ kind: "error", data: null,
+      cause: unitCause(unitAt(member.fact.query === "A" ? "B" : "A", null)), emissions: [], diagnostics: [] })));
     for (const [name, next] of [["A", "B"], ["B", "A"]]) rows[name] = {
       name, keyData: key => key, answerPolicy: { kind: "typed-error", construct: mode === "dropped-cause"
         ? () => ({ value: 0, positions: [{ position: resultPosition, error: null }] }) : unitError(() => 0) },
@@ -235,7 +237,7 @@ test("a borrowed same-code diagnostic is not a detector emission at another posi
     kind: "ok", value: 0, diagnostics: [detected], emissions: [{ identity: original.diagnostic, diagnostic: detected }],
     positions: [errorPositions(resultPosition, [original])] }) };
   for (const attachBorrowed of [false, true]) {
-    const database = product.createDatabase(null, unbounded, noCycle, "off");
+    const database = observedDatabase(null, unbounded, noCycle);
     const own = hostCause(unitAt("borrower", null));
     const borrower = { name: "borrower", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context =>
       context.get(origin, null, none, () => ({ kind: "ok", value: 0, diagnostics: [detected],
@@ -248,7 +250,7 @@ test("a borrowed same-code diagnostic is not a detector emission at another posi
 
 test("answer position and emission records consume the same existing bound before retained allocation", () => {
   for (const maximumRecords of [0, 1, 2, 3, 4]) {
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "off");
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     const row = { name: "positions", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", value: 7,
       diagnostics: [], emissions: [], positions: [{ position: { kind: "module-node", module: "actual.ts", node: 1 }, error: null }, { position: resultPosition, error: null }] }) };
     assert.equal(database.run(row, null).kind, maximumRecords === 4 ? "completed" : "refused");
@@ -256,7 +258,7 @@ test("answer position and emission records consume the same existing bound befor
   }
   const self = { name: "limited-cycle", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) },
     compute: context => context.get(self, null, none, () => { throw new Error("not resumed"); }) };
-  const database = product.createDatabase(null, { maximumRecords: 5 }, errors, "recorded");
+  const database = observedDatabase(null, { maximumRecords: 2 }, errors);
   assert.equal(database.run(self, null).kind, "refused");
   assert.deepEqual(database.errorOf(unitAt("limited-cycle", null)), { kind: "uncomputed" });
   const detected = hostError();
@@ -264,15 +266,15 @@ test("answer position and emission records consume the same existing bound befor
   const late = { name: "late-error", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({
     kind: "ok", value: 0, diagnostics: [detected], emissions: [{ identity: own.diagnostic, diagnostic: detected }], positions: [errorPositions(resultPosition, [own])] }) };
   for (const maximumRecords of [5, 6]) {
-    const bounded = product.createDatabase(null, { maximumRecords }, noCycle, "off");
+    const bounded = observedDatabase(null, { maximumRecords }, noCycle);
     assert.equal(bounded.run(late, null).kind, maximumRecords === 6 ? "completed" : "refused");
     assert.deepEqual(bounded.diagnostics(), maximumRecords === 6 ? [detected] : [detected, limitReached(5, "late-error", "N")]);
   }
   const cycleOrigin = hostCause(unitAt("late-cycle", null));
   const cycle = { name: "late-cycle", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) },
     compute: context => context.get(cycle, null, none, () => { throw new Error("not resumed"); }) };
-  const cycleBound = product.createDatabase(null, { maximumRecords: 2 }, closed => closed.members.map(() => ({
-    kind: "error", data: null, cause: cycleOrigin, diagnostics: [detected], emissions: [{ identity: cycleOrigin.diagnostic, diagnostic: detected }] })), "off");
+  const cycleBound = observedDatabase(null, { maximumRecords: 2 }, closed => closed.members.map(() => ({
+    kind: "error", data: null, cause: cycleOrigin, diagnostics: [detected], emissions: [{ identity: cycleOrigin.diagnostic, diagnostic: detected }] })));
   assert.equal(cycleBound.run(cycle, null).kind, "refused");
   assert.deepEqual(cycleBound.errorOf(unitAt("late-cycle", null)), { kind: "uncomputed" });
   assert.deepEqual(cycleBound.diagnostics(), [detected, limitReached(2, "late-cycle", "N")]);
@@ -281,7 +283,7 @@ test("answer position and emission records consume the same existing bound befor
     reads = 0;
     const positions = Array.from({ length: size }, (_, index) => ({ position: { kind: "module-node", module: "actual.ts", get node() { reads += 1; return index; } }, error: null }));
     const row = { name: "indexed", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", value: size, diagnostics: [], emissions: [], positions }) };
-    const database = product.createDatabase(null, { maximumRecords: size + 2 }, noCycle, "off");
+    const database = observedDatabase(null, { maximumRecords: size + 2 }, noCycle);
     assert.equal(database.run(row, null).kind, "completed");
     assert.equal(reads, size, "each actual position is indexed once at publication");
     for (let index = 0; index < size; index += 1) assert.deepEqual(database.errorOf(unitAt("indexed", null, { kind: "module-node", module: "actual.ts", node: index })), { kind: "completed", error: null });
@@ -295,7 +297,7 @@ const stoppedAt = (maximum, name, encodedKey) => ({ kind: "refused", diagnostics
 
 
 function evaluate(input) {
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const queries = new Map(input.queries.map(entry => [entry.name, {
     expected: entry.value,
     query: { name: entry.name, keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: entry.value, diagnostics: [] }) },
@@ -308,7 +310,7 @@ function evaluate(input) {
     assert.deepEqual(result, { kind: "completed", value: selected.expected, diagnostics: [] });
     values.push(result.value);
   }
-  return { values, statistics: database.stats(), diagnostics: database.diagnostics() };
+  return { values, computations: computations(database), diagnostics: database.diagnostics() };
 }
 
 for (const path of casePaths) {
@@ -335,20 +337,19 @@ test("query exposes exactly the one agreed public value", () => {
 
 test("an untouched database exposes its exact inputs and empty immutable snapshots without computing", () => {
   const inputs = ({ root: "analysis", count: 0 });
-  const database = product.createDatabase(inputs, { maximumRecords: 0 }, noCycle, "recorded");
+  const database = observedDatabase(inputs, { maximumRecords: 0 }, noCycle);
   assert.equal(database.inputs, inputs);
-  assert.deepEqual(database.trace(), []);
-  const statistics = database.stats();
+  const statistics = computations(database);
   const diagnostics = database.diagnostics();
   assert.deepEqual(statistics, []);
   assert.deepEqual(diagnostics, []);
-  assert.deepEqual(database.stats(), []);
+  assert.deepEqual(computations(database), []);
   assert.deepEqual(database.diagnostics(), []);
 });
 
 test("only the exact database-owned record limit is classified as shared exhaustion", () => {
-  const database = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "recorded");
-  const foreign = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "recorded");
+  const database = observedDatabase(null, { maximumRecords: 0 }, noCycle);
+  const foreign = observedDatabase(null, { maximumRecords: 0 }, noCycle);
   const query = { name: "unopened", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: () => assert.fail("shared exhaustion must not enter the producer") };
   const refused = database.run(query, null);
@@ -357,7 +358,7 @@ test("only the exact database-owned record limit is classified as shared exhaust
   assert.equal(database.isRecordLimitRefusal({ ...refused }), false);
   assert.equal(database.isRecordLimitRefusal(foreign.run(query, null)), false);
   assert.equal(database.isRecordLimitRefusal(database.run(query, false)), true);
-  const local = product.createDatabase(null, unbounded, noCycle, "off");
+  const local = observedDatabase(null, unbounded, noCycle);
   const source = diagnostic(1, "a.ts", "producer refusal");
   const failed = { name: "producer", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: () => ({ kind: "refused", diagnostics: [source] }) };
@@ -370,15 +371,15 @@ test("only the exact database-owned record limit is classified as shared exhaust
 test("construction retains arbitrary actual Inputs rather than encoding, copying or defaulting them", () => {
   const callable = () => "input";
   for (const inputs of [undefined, null, false, 0, -0, 1n, "", callable, ({ value: false })]) {
-    const database = product.createDatabase(inputs, unbounded, noCycle, "recorded");
+    const database = observedDatabase(inputs, unbounded, noCycle);
     assert.equal(database.inputs, inputs);
-    assert.deepEqual(database.stats(), []);
+    assert.deepEqual(computations(database), []);
     assert.deepEqual(database.diagnostics(), []);
   }
 });
 
 test("completed borrowing preserves the actual memo value without scheduling a cold or crossed request", () => {
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const outright = diagnostic(1, "a.ts", "original producer refusal");
   const value = { retained: true };
   let starts = 0;
@@ -392,18 +393,16 @@ test("completed borrowing preserves the actual memo value without scheduling a c
   const key = { site: "function", binding: "bool" };
   const other = { ...key, binding: "string" };
   assert.equal(database.readCompleted(query, key), null);
-  assert.deepEqual(database.stats(), []);
+  assert.deepEqual(computations(database), []);
   assert.equal(database.run(query, key).value, value);
   const refused = database.run(query, { ...key, site: "refused" });
-  const trace = database.trace();
-  const stats = database.stats();
+  const stats = computations(database);
   assert.equal(database.readCompleted(query, { ...key }).value, value);
   assert.equal(database.readCompleted(query, other), null);
   assert.equal(database.readCompleted(query, { ...key, site: "refused" }).diagnostics[0], refused.diagnostics[0]);
   assert.throws(() => database.readCompleted({ ...query }, key), /already bound to another definition/);
   assert.equal(starts, 2);
-  assert.deepEqual(database.stats(), stats);
-  assert.deepEqual(database.trace(), trace);
+  assert.deepEqual(computations(database), stats);
 });
 
 test("one actual query definition receives each database's own Inputs and independent memo", () => {
@@ -412,8 +411,8 @@ test("one actual query definition receives each database's own Inputs and indepe
     received = database;
     return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: `${database.inputs.prefix}:${key}`, diagnostics: [] };
   } };
-  const left = product.createDatabase({ prefix: "left" }, unbounded, noCycle, "recorded");
-  const right = product.createDatabase({ prefix: "right" }, unbounded, noCycle, "recorded");
+  const left = observedDatabase({ prefix: "left" }, unbounded, noCycle);
+  const right = observedDatabase({ prefix: "right" }, unbounded, noCycle);
   for (let request = 0; request < 2; request += 1) {
     assert.deepEqual(left.run(query, "key"), { kind: "completed", value: "left:key", diagnostics: [] });
     if (request === 0) {
@@ -423,8 +422,8 @@ test("one actual query definition receives each database's own Inputs and indepe
     assert.deepEqual(right.run(query, "key"), { kind: "completed", value: "right:key", diagnostics: [] });
     assert.equal(received.inputs, right.inputs);
   }
-  assert.deepEqual(left.stats(), [{ name: "input", computed: 1, hits: 1 }]);
-  assert.deepEqual(right.stats(), [{ name: "input", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(left), [{ name: "input", computed: 1 }]);
+  assert.deepEqual(computations(right), [{ name: "input", computed: 1 }]);
   assert.deepEqual(left.diagnostics(), []);
   assert.deepEqual(right.diagnostics(), []);
 });
@@ -450,7 +449,7 @@ test("a registered projection defines identity once per demand while computation
       if (key === leafKey) return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: { key }, diagnostics: [] };
       return context.get(query, equivalent, none, () => { throw new Error("a settled cycle does not resume"); });
     } };
-  const database = product.createDatabase(null, unbounded, cycle => { captured = cycle; return errors(cycle); }, "recorded");
+  const database = observedDatabase(null, unbounded, cycle => { captured = cycle; return errors(cycle); });
   const first = database.run(query, original);
   assert.equal(first.kind, "completed");
   assert.equal(first.value.key === original, true, "constructor gets the actual active computation's key, not an equivalent reconstruction");
@@ -460,7 +459,6 @@ test("a registered projection defines identity once per demand while computation
   assert.deepEqual(computed, [original, leafKey]);
   assert.deepEqual(constructed, [original]);
   assert.deepEqual(captured.members.map(member => member.fact), [fact("typed-key", "recursive", "S9:recursive")]);
-  assert.deepEqual(database.trace().filter(event => event.kind === "dependency").map(event => event.state), ["cold", "active", "warm", "cold"]);
 });
 
 test("completed wrappers memoize undefined, functions, bigint and every scalar without a missing-value fallback", () => {
@@ -468,13 +466,13 @@ test("completed wrappers memoize undefined, functions, bigint and every scalar w
   const values = [undefined, null, false, true, 0, -0, NaN, Infinity, -Infinity, 9007199254740995n,
     "", ({ value: 1 }), ([]), callable];
   const query = { name: "values", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: (_, key) => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: values[key], diagnostics: [] }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (const [key, expected] of values.entries()) {
     for (let request = 0; request < 2; request += 1) {
       assert.deepEqual(database.run(query, key), { kind: "completed", value: expected, diagnostics: [] });
     }
   }
-  assert.deepEqual(database.stats(), [{ name: "values", computed: 14, hits: 14 }]);
+  assert.deepEqual(computations(database), [{ name: "values", computed: 14 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -482,14 +480,14 @@ test("numeric key identity includes exact bigint, negative zero, infinities and 
   const keys = [0, -0, 1, 1n, "1", NaN, Infinity, -Infinity, 9007199254740995n, false, true, null];
   let computed = 0;
   const query = { name: "scalars", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: ++computed, diagnostics: [] }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (const [index, key] of keys.entries()) {
     assert.deepEqual(database.run(query, key), { kind: "completed", value: index + 1, diagnostics: [] });
   }
   for (const [index, key] of keys.entries()) {
     assert.deepEqual(database.run(query, key), { kind: "completed", value: index + 1, diagnostics: [] });
   }
-  assert.deepEqual(database.stats(), [{ name: "scalars", computed: 12, hits: 12 }]);
+  assert.deepEqual(computations(database), [{ name: "scalars", computed: 12 }]);
   assert.equal(computed, 12);
 });
 
@@ -499,7 +497,7 @@ test("completed ok and refused diagnostic vectors retain exact snapshots without
   const supplied = [second, first];
   const query = { name: "ok", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: supplied }) };
   const refused = { name: "refused", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "refused", diagnostics: [first, second] }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const original = database.run(query, null);
   assert.deepEqual(original, { kind: "completed", value: 7, diagnostics: [second, first] });
   supplied.length = 0;
@@ -511,7 +509,7 @@ test("completed ok and refused diagnostic vectors retain exact snapshots without
   }
   assert.deepEqual(before, [first, second]);
   assert.deepEqual(database.diagnostics(), [first, first, second, second]);
-  assert.deepEqual(database.stats(), [{ name: "ok", computed: 1, hits: 1 }, { name: "refused", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "ok", computed: 1 }, { name: "refused", computed: 1 }]);
 });
 
 test("cold and warm report abandonment borrows one completed detector and keeps each independent earned prefix", () => {
@@ -528,7 +526,7 @@ test("cold and warm report abandonment borrows one completed detector and keeps 
     compute: (context, key) => context.get(forms, "detector", { witness: key, earned: [prefixes[key]] }, value => ({
       kind: "abandoned-at-report", report: value, earned: [terminals[key]],
     })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (const key of [0, 1]) {
     const refused = database.run(requester, key);
     assert.equal(refused.kind, "refused");
@@ -539,12 +537,9 @@ test("cold and warm report abandonment borrows one completed detector and keeps 
   const snapshot = database.diagnostics();
   assert.equal(snapshot.length, 5);
   for (const item of [detected, ...prefixes, ...terminals]) assert.equal(snapshot.filter(row => row === item).length, 1);
-  assert.deepEqual(database.stats(), [{ name: "forms", computed: 1, hits: 1 }, { name: "requester", computed: 2, hits: 0 }]);
-  const trace = database.trace();
-  assert.deepEqual(trace.filter(event => event.kind === "dependency" && event.to.query === "forms").map(event => event.state), ["cold", "warm"]);
-  assert.deepEqual(trace.filter(event => event.kind === "completion" && event.fact.query === "requester").map(event => event.outcome), ["abandoned", "abandoned"]);
+  assert.deepEqual(computations(database), [{ name: "forms", computed: 1 }, { name: "requester", computed: 2 }]);
 
-  const limited = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "off");
+  const limited = observedDatabase(null, { maximumRecords: 0 }, noCycle);
   const limit = limited.run(requester, 0);
   assert.equal(limited.isRecordLimitRefusal(limit), true);
   assert.strictEqual(limited.run(requester, 1), limit);
@@ -568,7 +563,7 @@ test("report abandonment rejects uncomputed, non-detector and crossed report pos
     compute: (unused, value) => ({ kind: "abandoned-at-report", report: value, earned: [] }) };
   const invalid = (database, value, pattern) => assert.throws(() => database.run(borrow, value),
     error => error.cause?.owner === "query" && pattern.test(error.message));
-  const database = product.createDatabase(null, unbounded, noCycle, "off");
+  const database = observedDatabase(null, unbounded, noCycle);
   invalid(database, report, /actual completed detector unit/u);
   assert.equal(database.run(completed, "detector").kind, "completed");
   for (const position of [resultPosition, multiple, checker, { ...crossed, node: 99 }])
@@ -601,7 +596,7 @@ test("ok sparse vectors retain empty, absent and later present slots across root
         continuation += 1;
         return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] };
       }) };
-      const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+      const database = observedDatabase(null, unbounded, noCycle);
       const selected = route === "root" ? child : parent;
       const expected = route === "root"
         ? { kind: "completed", value: 7, diagnostics: vector.expected }
@@ -625,9 +620,9 @@ test("ok sparse vectors retain empty, absent and later present slots across root
       assert.deepEqual(retained, { kind: "completed", value: 7, diagnostics: vector.expected });
       assert.deepEqual(previous, vector.aggregate);
       assert.deepEqual(database.diagnostics(), vector.aggregate);
-      assert.deepEqual(database.stats(), route === "root"
-        ? [{ name: "child", computed: 1, hits: 1 }]
-        : [{ name: "child", computed: 1, hits: 1 }, { name: "parent", computed: 1, hits: 1 }]);
+      assert.deepEqual(computations(database), route === "root"
+        ? [{ name: "child", computed: 1 }]
+        : [{ name: "child", computed: 1 }, { name: "parent", computed: 1 }]);
       assert.equal(continuation, route === "root" ? 0 : 1);
     }
   }
@@ -650,7 +645,7 @@ test("nonempty refused sparse vectors retain real heads and absent tails through
         continuation += 1;
         return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] };
       }) };
-      const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+      const database = observedDatabase(null, unbounded, noCycle);
       const selected = route === "root" ? child : parent;
       const cold = database.run(selected, null);
       assert.deepEqual(cold, { kind: "refused", diagnostics: vector.expected });
@@ -668,9 +663,9 @@ test("nonempty refused sparse vectors retain real heads and absent tails through
       assert.equal(warm, cold);
       assert.deepEqual(previous, vector.aggregate);
       assert.deepEqual(database.diagnostics(), vector.aggregate);
-      assert.deepEqual(database.stats(), route === "root"
-        ? [{ name: "child", computed: 1, hits: 1 }]
-        : [{ name: "child", computed: 1, hits: 1 }, { name: "parent", computed: 2, hits: 0 }]);
+      assert.deepEqual(computations(database), route === "root"
+        ? [{ name: "child", computed: 1 }]
+        : [{ name: "child", computed: 1 }, { name: "parent", computed: 2 }]);
       assert.equal(continuation, 0);
     }
   }
@@ -692,17 +687,17 @@ test("A to B to C computes once, records actual hits and publishes each complete
   const root = { name: "A", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(middle, null,
     none, left => context.get(middle, null, none, right => context.get(leaf, null,
       none, last => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: left + right + last, diagnostics: [rootDiagnostic] })))) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(root, null), { kind: "completed", value: 8, diagnostics: [rootDiagnostic] });
-  const previous = database.stats();
-  assert.deepEqual(previous, [{ name: "A", computed: 1, hits: 0 }, { name: "B", computed: 1, hits: 1 },
-    { name: "C", computed: 1, hits: 1 }]);
+  const previous = computations(database);
+  assert.deepEqual(previous, [{ name: "A", computed: 1 }, { name: "B", computed: 1 },
+    { name: "C", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), [rootDiagnostic, middleDiagnostic, leafDiagnostic]);
   assert.deepEqual(database.run(root, null), { kind: "completed", value: 8, diagnostics: [rootDiagnostic] });
-  assert.deepEqual(database.stats(), [{ name: "A", computed: 1, hits: 1 }, { name: "B", computed: 1, hits: 1 },
-    { name: "C", computed: 1, hits: 1 }]);
-  assert.deepEqual(previous, [{ name: "A", computed: 1, hits: 0 }, { name: "B", computed: 1, hits: 1 },
-    { name: "C", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "A", computed: 1 }, { name: "B", computed: 1 },
+    { name: "C", computed: 1 }]);
+  assert.deepEqual(previous, [{ name: "A", computed: 1 }, { name: "B", computed: 1 },
+    { name: "C", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), [rootDiagnostic, middleDiagnostic, leafDiagnostic]);
 });
 
@@ -717,26 +712,26 @@ test("a refused dependency abandons its caller, preserves the complete vector an
     afterDependency += 1;
     return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] };
   }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (let request = 1; request <= 2; request += 1) {
     assert.deepEqual(database.run(parent, null), { kind: "refused", diagnostics: [first, second] });
-    assert.deepEqual(database.stats(), [{ name: "child", computed: 1, hits: request - 1 },
-      { name: "parent", computed: request, hits: 0 }]);
+    assert.deepEqual(computations(database), [{ name: "child", computed: 1 },
+      { name: "parent", computed: request }]);
     assert.deepEqual(database.diagnostics(), [first, second]);
     assert.equal(afterDependency, 0);
   }
   assert.deepEqual(database.run(child, null), { kind: "refused", diagnostics: [first, second] });
-  assert.deepEqual(database.stats(), [{ name: "child", computed: 1, hits: 2 }, { name: "parent", computed: 2, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "child", computed: 1 }, { name: "parent", computed: 2 }]);
 });
 
 test("same-query different canonical keys are not a cycle and cleanup retains each still-active key", () => {
   const query = { name: "countdown", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: (context, key) => key === 0
     ? { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 0, diagnostics: [] }
     : context.get(query, key - 1, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(query, 3), { kind: "completed", value: 3, diagnostics: [] });
   assert.deepEqual(database.run(query, 2), { kind: "completed", value: 2, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "countdown", computed: 4, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "countdown", computed: 4 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -747,9 +742,9 @@ test("same-query different canonical keys are not a cycle and cleanup retains ea
 test("an ordinary Error carrying a copied refusal tag is never converted into an expected outcome", () => {
   const fake = Object.assign(Error("query: abandoned computation"), { kind: "refused", diagnostics: [diagnostic(1, "a.ts", "fake")] });
   const query = { name: "forgery", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => { throw fake; } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (let request = 0; request < 2; request += 1) assert.throws(() => database.run(query, null), error => error === fake);
-  assert.deepEqual(database.stats(), [{ name: "forgery", computed: 2, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "forgery", computed: 2 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -762,11 +757,11 @@ test("an ordinary Error while constructing a dependency is not cached or convert
     try { return database.get(child, null, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })); }
     finally { if (override) throw original; }
   } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.throws(() => database.run(parent, null), error => error === original);
   override = false;
   assert.deepEqual(database.run(parent, null), { kind: "refused", diagnostics: [refusal] });
-  assert.deepEqual(database.stats(), [{ name: "child", computed: 1, hits: 0 }, { name: "parent", computed: 2, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "child", computed: 1 }, { name: "parent", computed: 2 }]);
   assert.deepEqual(database.diagnostics(), [refusal]);
 });
 
@@ -779,12 +774,12 @@ test("throwing after a completed sibling does not discard its memo, diagnostics 
     if (throws) throw original;
     return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] };
   }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.throws(() => database.run(parent, null), error => error === original);
   assert.deepEqual(database.diagnostics(), [childDiagnostic]);
   throws = false;
   assert.deepEqual(database.run(parent, null), { kind: "completed", value: 8, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "child", computed: 1, hits: 1 }, { name: "parent", computed: 2, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "child", computed: 1 }, { name: "parent", computed: 2 }]);
   assert.deepEqual(database.diagnostics(), [childDiagnostic]);
 });
 
@@ -796,11 +791,11 @@ test("deep content keys use the real iterative encoder without a query-depth or 
   const query = { name: "deep", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => {
     calls += 1; return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] };
   } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(query, left), { kind: "completed", value: 7, diagnostics: [] });
   assert.deepEqual(database.run(query, right), { kind: "completed", value: 7, diagnostics: [] });
   assert.equal(calls, 1);
-  assert.deepEqual(database.stats(), [{ name: "deep", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "deep", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -811,14 +806,14 @@ test("the actual ids boundary rejects a cyclic key before any memo entry or comp
   } };
   const cycle = [];
   cycle.push(cycle);
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.throws(() => database.run(query, cycle), { name: "TypeError", message: "ids: cyclic key data at $root[0]" });
   assert.equal(calls, 0);
-  assert.deepEqual(database.stats(), []);
+  assert.deepEqual(computations(database), []);
   assert.deepEqual(database.diagnostics(), []);
   assert.deepEqual(database.run(query, [0]), { kind: "completed", value: 7, diagnostics: [] });
   assert.equal(calls, 1);
-  assert.deepEqual(database.stats(), [{ name: "invalid-key", computed: 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "invalid-key", computed: 1 }]);
 });
 
 test("a query name cannot silently select another definition or reinterpret its memo's Value type", () => {
@@ -827,7 +822,7 @@ test("a query name cannot silently select another definition or reinterpret its 
   const other = { name: "same", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => {
     wrongCalls += 1; return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: "wrong", diagnostics: [] };
   } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(original, null), { kind: "completed", value: 7, diagnostics: [] });
   for (const key of [null, "different"]) {
     assert.throws(() => database.run(other, key), error => {
@@ -841,7 +836,7 @@ test("a query name cannot silently select another definition or reinterpret its 
   }
   assert.equal(wrongCalls, 0);
   assert.deepEqual(database.run(original, null), { kind: "completed", value: 7, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "same", computed: 1, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "same", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -853,45 +848,31 @@ test("an explicitly scheduled inner query leaves its parent's frame and sibling 
     assert.equal(value, 8);
     return context.get(leaf, null, none, sibling => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + sibling, diagnostics: [] }));
   }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(outer, null), { kind: "completed", value: 15, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "inner", computed: 1, hits: 0 }, { name: "leaf", computed: 1, hits: 1 },
-    { name: "outer", computed: 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "inner", computed: 1 }, { name: "leaf", computed: 1 },
+    { name: "outer", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
-
-test("statistics use total UTF-16 name ordering, independent of request order or locale", () => {
-  const ordered = ["", "\u0000", "A", "\uD800", "\uD800\uDC00", "\uDBFF\uDFFF", "\uDFFF", "\uE000"];
-  for (const names of [[...ordered].reverse(), [ordered[4], ordered[0], ordered[7], ordered[2],
-    ordered[6], ordered[1], ordered[5], ordered[3]]]) {
-    const database = product.createDatabase(null, unbounded, noCycle, "recorded");
-    for (const name of names) {
-      const query = { name, keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: name, diagnostics: [] }) };
-      assert.deepEqual(database.run(query, null), { kind: "completed", value: name, diagnostics: [] });
-    }
-    assert.deepEqual(database.stats(), ordered.map(name => ({ name, computed: 1, hits: 0 })));
-    assert.deepEqual(database.diagnostics(), []);
-  }
-});
 
 test("the root database exposes no synchronous get and a captured reentrant run is rejected without a child frame", () => {
   let calls = 0;
   const query = { name: "root", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => {
     calls += 1; return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] };
   } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
-  assert.deepEqual(Object.keys(database), ["inputs", "run", "readCompleted", "errorOf", "isRecordLimitRefusal", "diagnostics", "stats", "trace"]);
+  const database = observedDatabase(null, unbounded, noCycle);
+  assert.deepEqual(Object.keys(database.database), ["inputs", "run", "readCompleted", "errorOf", "isRecordLimitRefusal", "diagnostics"]);
   assert.equal(database.get, undefined);
   assert.equal(calls, 0);
-  assert.deepEqual(database.stats(), []);
+  assert.deepEqual(computations(database), []);
   assert.deepEqual(database.diagnostics(), []);
   assert.deepEqual(database.run(query, null), { kind: "completed", value: 7, diagnostics: [] });
   const parent = { name: "parent", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => database.run(query, null) };
   assert.throws(() => database.run(parent, null), { name: "TypeError",
     message: "query: run cannot be nested; request dependencies through context.get" });
   assert.equal(calls, 1);
-  assert.deepEqual(database.stats(), [{ name: "parent", computed: 1, hits: 0 }, { name: "root", computed: 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "parent", computed: 1 }, { name: "root", computed: 1 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -904,13 +885,13 @@ test("one hundred thousand genuine dependency edges finish iteratively and retai
       resumed += 1;
       return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] };
     }) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(query, depth), { kind: "completed", value: depth, diagnostics: [] });
   assert.equal(resumed, depth);
-  assert.deepEqual(database.stats(), [{ name: "deep-chain", computed: depth + 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "deep-chain", computed: depth + 1 }]);
   assert.deepEqual(database.run(query, depth), { kind: "completed", value: depth, diagnostics: [] });
   assert.deepEqual(database.run(query, depth - 1), { kind: "completed", value: depth - 1, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "deep-chain", computed: depth + 1, hits: 2 }]);
+  assert.deepEqual(computations(database), [{ name: "deep-chain", computed: depth + 1 }]);
   assert.equal(resumed, depth);
   assert.deepEqual(database.diagnostics(), []);
 });
@@ -922,29 +903,29 @@ test("heterogeneous dependencies preserve each exact value type through one cont
     none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: `${key}:${value}`, diagnostics: [] })) };
   const root = { name: "root", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(text, "typed",
     none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value === "typed:6", diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   assert.deepEqual(database.run(root, null), { kind: "completed", value: true, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "number", computed: 1, hits: 0 }, { name: "root", computed: 1, hits: 0 },
-    { name: "text", computed: 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "number", computed: 1 }, { name: "root", computed: 1 },
+    { name: "text", computed: 1 }]);
   assert.deepEqual(database.run(text, "typed"), { kind: "completed", value: "typed:6", diagnostics: [] });
 });
 
 test("public dependency steps reject zero, repeated and delayed scheduling and clean every active frame", () => {
-  const leaf = { name: "leaf", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
+  let calls = 0;
+  const leaf = { name: "leaf", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => { calls += 1; return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }; } };
   const resume = value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] });
   for (const requests of [0, 2]) {
-    const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+    const database = product.createDatabase(null, unbounded, noCycle);
     const malformed = { name: "malformed", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "dependency", schedule: scheduler => {
       for (let request = 0; request < requests; request += 1) scheduler.request(leaf, null, none, resume);
     } }) };
     assert.throws(() => database.run(malformed, null), { name: "TypeError",
       message: "query: a dependency step must schedule exactly one request" });
     assert.deepEqual(database.run(leaf, null), { kind: "completed", value: 7, diagnostics: [] });
-    assert.deepEqual(database.stats(), [{ name: "leaf", computed: 1, hits: 0 },
-      { name: "malformed", computed: 1, hits: 0 }]);
+    assert.equal(calls, requests === 0 ? 1 : 2);
   }
   let retained;
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = product.createDatabase(null, unbounded, noCycle);
   const query = { name: "retained", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "dependency", schedule: scheduler => {
     retained = scheduler;
     scheduler.request(leaf, null, none, resume);
@@ -952,7 +933,7 @@ test("public dependency steps reject zero, repeated and delayed scheduling and c
   assert.deepEqual(database.run(query, null), { kind: "completed", value: 7, diagnostics: [] });
   assert.throws(() => retained.request(leaf, null, none, resume), { name: "TypeError",
     message: "query: dependency scheduling must be synchronous" });
-  assert.deepEqual(database.stats(), [{ name: "leaf", computed: 1, hits: 0 }, { name: "retained", computed: 1, hits: 0 }]);
+  assert.equal(calls, 3);
 });
 
 
@@ -975,24 +956,23 @@ test("the actual four-file query owner compiles against fresh real dependency pu
 
 test("invalid record maxima are caller defects, not a refusal, rounding or a hidden default", () => {
   for (const maximumRecords of [-1, -0, -0.5, 0.5, NaN, Infinity, -Infinity, 9007199254740992, 1e21]) {
-    assert.throws(() => product.createDatabase(null, { maximumRecords }, noCycle, "recorded"), {
+    assert.throws(() => observedDatabase(null, { maximumRecords }, noCycle), {
       name: "TypeError", message: "query: maximumRecords must be a nonnegative safe integer",
     });
   }
   for (const maximumRecords of [0, 1, 2, Number.MAX_SAFE_INTEGER]) {
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "recorded");
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     assert.equal(database.inputs, null);
-    assert.deepEqual(database.stats(), []);
+    assert.deepEqual(computations(database), []);
     assert.deepEqual(database.diagnostics(), []);
-    assert.deepEqual(database.trace(), []);
   }
 });
 
 test("database methods are detachable, compute has no hidden this, and the supplied record maximum is captured", () => {
   const limits = { maximumRecords: 12 };
-  const database = product.createDatabase(({ value: 7 }), limits, noCycle, "recorded");
+  const database = observedDatabase(({ value: 7 }), limits, noCycle);
   limits.maximumRecords = 0;
-  const { run, stats, diagnostics, trace } = database;
+  const { run, diagnostics } = database;
   let receivedThis = "not-called";
   const child = { name: "child", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: function (current) {
     receivedThis = this;
@@ -1005,9 +985,8 @@ test("database methods are detachable, compute has no hidden this, and the suppl
   } };
   assert.deepEqual(run(parent, null), { kind: "completed", value: 8, diagnostics: [] });
   assert.equal(receivedThis, undefined);
-  assert.deepEqual(stats(), [{ name: "child", computed: 1, hits: 0 }, { name: "parent", computed: 1, hits: 0 }]);
+  assert.deepEqual(computations(database), [{ name: "child", computed: 1 }, { name: "parent", computed: 1 }]);
   assert.deepEqual(diagnostics(), []);
-  assert.equal(trace().length, 6);
 });
 
 test("ordinary thrown computations are not cached or converted to language refusals", () => {
@@ -1017,12 +996,12 @@ test("ordinary thrown computations are not cached or converted to language refus
     if (throws) throw original;
     return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] };
   } };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (let request = 0; request < 2; request += 1) assert.throws(() => database.run(query, null), error => error === original);
   throws = false;
   assert.deepEqual(database.run(query, null), { kind: "completed", value: 7, diagnostics: [] });
   assert.deepEqual(database.run(query, null), { kind: "completed", value: 7, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "throw", computed: 3, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "throw", computed: 3 }]);
   assert.deepEqual(database.diagnostics(), []);
 });
 
@@ -1053,7 +1032,7 @@ test("S2-8: a closed cycle is classified once, whole and in one canonical order,
     const root = { name: "root", keyData: key => key, answerPolicy: { kind: "refusal-only" },
       compute: context => context.get(signature, "size", none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: [value], diagnostics: [] })) };
     const rows = { S: [signature, "size"], T: [type, "array"], K: [constant, "n"] };
-    const database = product.createDatabase(null, unbounded, cycle => { classified.push(cycle); return errors(cycle); }, "recorded");
+    const database = observedDatabase(null, unbounded, cycle => { classified.push(cycle); return errors(cycle); });
     if (first === "root") assert.deepEqual(database.run(root, null), { kind: "completed", value: [outcomes.S], diagnostics: [] });
     else assert.deepEqual(database.run(...rows[first]), { kind: "completed", value: outcomes[first], diagnostics: [] });
     assert.deepEqual(classified, [expectedCycle]);
@@ -1067,10 +1046,8 @@ test("S2-8: a closed cycle is classified once, whole and in one canonical order,
     });
     memoised.push(values);
     assert.equal(classified.length, 1);
-    assert.deepEqual(database.stats().filter(row => row.name !== "root"),
-      ["K", "S", "T"].map(name => ({ name, computed: 1, hits: 1 })));
-    assert.deepEqual(database.trace().filter(event => event.kind === "completion" && event.outcome.startsWith("cycle"))
-      .map(event => [event.fact.query, event.outcome]), [["K", "cycle-ok"], ["S", "cycle-ok"], ["T", "cycle-ok"]]);
+    assert.deepEqual(computations(database).filter(row => row.name !== "root"),
+      ["K", "S", "T"].map(name => ({ name, computed: 1 })));
     assert.deepEqual(database.diagnostics(), []);
   }
   assert.deepEqual(memoised, [memoised[0], memoised[0], memoised[0], memoised[0]]);
@@ -1083,11 +1060,11 @@ test("S2-8: the cycle carries the typed key; one query's keys order by encoded k
     const pair = { name: "pair", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(key => `cycle:${key}`) },
       compute: (context, key) => context.get(pair, key === "a" ? "b" : "a", { witness: `from ${key}`, earned: [] },
         value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-    const database = product.createDatabase(null, unbounded, cycle => { classified.push(cycle); return errors(cycle); }, "recorded");
+    const database = observedDatabase(null, unbounded, cycle => { classified.push(cycle); return errors(cycle); });
     assert.deepEqual(database.run(pair, first), { kind: "completed", value: `cycle:${first}`, diagnostics: [] });
     assert.deepEqual(classified, [{ members: [{ fact: fact("pair", "a", "S1:a"), witness: "from a", answerPolicy: "typed-error" },
       { fact: fact("pair", "b", "S1:b"), witness: "from b", answerPolicy: "typed-error" }] }]);
-    assert.deepEqual(database.stats(), [{ name: "pair", computed: 2, hits: 0 }]);
+    assert.deepEqual(computations(database), [{ name: "pair", computed: 2 }]);
   }
   const seen = [];
   let resumed = 0;
@@ -1096,7 +1073,7 @@ test("S2-8: the cycle carries the typed key; one query's keys order by encoded k
       resumed += 1;
       return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] };
     }) };
-  const database = product.createDatabase(null, unbounded, cycle => { seen.push(cycle); return errors(cycle); }, "recorded");
+  const database = observedDatabase(null, unbounded, cycle => { seen.push(cycle); return errors(cycle); });
   const given = { kind: "record", fields: [["b", 2], ["a", 1]] };
   const result = database.run(self, given);
   assert.equal(result.kind, "completed");
@@ -1110,9 +1087,7 @@ test("S2-8: the cycle carries the typed key; one query's keys order by encoded k
   assert.equal(seen[0].members[0].witness, 9);
   assert.equal(resumed, 0);
   assert.deepEqual(database.run(self, record), result);
-  assert.deepEqual(database.stats(), [{ name: "self", computed: 1, hits: 1 }]);
-  assert.deepEqual(database.trace().map(event => event.kind === "dependency" ? event.state : event.kind === "start" ? "start" : event.outcome),
-    ["cold", "start", "active", "cycle-ok", "warm"]);
+  assert.deepEqual(computations(database), [{ name: "self", computed: 1 }]);
 });
 
 test("S2-8: a requester outside the cycle is resumed with the head's own outcome; a same-query ancestor stays active", () => {
@@ -1120,12 +1095,12 @@ test("S2-8: a requester outside the cycle is resumed with the head's own outcome
   const query = { name: "prefix", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(key => key * 10) },
     compute: (context, key) => context.get(query, key === 0 ? 1 : key === 1 ? 2 : 1, { witness: key, earned: [] },
       value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, cycle => { classified.push(cycle.members.map(member => member.fact.key)); return errors(cycle); }, "recorded");
+  const database = observedDatabase(null, unbounded, cycle => { classified.push(cycle.members.map(member => member.fact.key)); return errors(cycle); });
   assert.deepEqual(database.run(query, 0), { kind: "completed", value: 11, diagnostics: [] });
   assert.deepEqual(classified, [[1, 2]]);
   assert.deepEqual(database.run(query, 1), { kind: "completed", value: 10, diagnostics: [] });
   assert.deepEqual(database.run(query, 2), { kind: "completed", value: 20, diagnostics: [] });
-  assert.deepEqual(database.stats(), [{ name: "prefix", computed: 3, hits: 2 }]);
+  assert.deepEqual(computations(database), [{ name: "prefix", computed: 3 }]);
 });
 
 test("S2-8: the classifier decides each member's outcome; a row cannot alter it; a refused head abandons its requester", () => {
@@ -1143,8 +1118,8 @@ test("S2-8: the classifier decides each member's outcome; a row cannot alter it;
     compute: context => context.get(first, null, { witness: "B", earned: [earnedB] }, resume) };
   const root = { name: "root", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: context => context.get(first, null, { witness: "root", earned: [earnedRoot] }, resume) };
-  const database = product.createDatabase(null, unbounded, cycle => cycle.members.map(member =>
-    member.fact.query === "A" ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause, diagnostics: [] }), "recorded");
+  const database = observedDatabase(null, unbounded, cycle => cycle.members.map(member =>
+    member.fact.query === "A" ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause, diagnostics: [] }));
   const refused = database.run(root, null);
   assert.deepEqual(refused, { kind: "refused", diagnostics: [earnedA, refusal] },
     "the complete result of the refused head: the chunk it stated, then the classified refusal");
@@ -1157,10 +1132,8 @@ test("S2-8: the classifier decides each member's outcome; a row cannot alter it;
   assert.deepEqual(database.run(root, null), { kind: "refused", diagnostics: [earnedA, refusal] });
   assert.equal(resumed, 0);
   assert.deepEqual(database.diagnostics(), [refusal, earnedA, earnedB, earnedRoot]);
-  assert.deepEqual(database.stats(), [{ name: "A", computed: 1, hits: 2 }, { name: "B", computed: 1, hits: 1 },
-    { name: "root", computed: 2, hits: 0 }]);
-  assert.deepEqual(database.trace().filter(event => event.kind === "completion").map(event => [event.fact.query, event.outcome]),
-    [["A", "cycle-refused"], ["B", "cycle-ok"], ["root", "abandoned"], ["root", "abandoned"]]);
+  assert.deepEqual(computations(database), [{ name: "A", computed: 1 }, { name: "B", computed: 1 },
+    { name: "root", computed: 2 }]);
 });
 
 test("K3374: registered capabilities classify mixed cycles identically from every rotation without fabricating bodies", () => {
@@ -1188,11 +1161,11 @@ test("K3374: registered capabilities classify mixed cycles identically from ever
       rootRuns += 1;
       return context.get(body, null, { witness: "root", earned: [earned[3]] }, resume);
     } };
-    const database = product.createDatabase(null, unbounded, cycle => {
+    const database = observedDatabase(null, unbounded, cycle => {
       classified.push(cycle);
       return cycle.members.map(member => member.answerPolicy === "refusal-only"
         ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause: originalCause, diagnostics: [] });
-    }, "recorded");
+    });
     const rows = { A: a, B: body, C: c, root };
     const initial = database.run(rows[first], null);
     const refused = { kind: "refused", diagnostics: [earned[1], refusal] };
@@ -1212,7 +1185,7 @@ test("K3374: registered capabilities classify mixed cycles identically from ever
     }
     assert.deepEqual(database.run(root, null), refused);
     assert.deepEqual(database.run(root, null), refused);
-    assert.deepEqual(database.stats().find(entry => entry.name === "root"), { name: "root", computed: rootRuns, hits: 0 });
+    assert.deepEqual(computations(database).find(entry => entry.name === "root"), { name: "root", computed: rootRuns });
     const independent = { name: "independent", keyData: key => key, answerPolicy: { kind: "refusal-only" },
       compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
     assert.deepEqual(database.run(independent, null), { kind: "completed", value: 7, diagnostics: [] });
@@ -1233,10 +1206,10 @@ test("K3374: an error classification for a refusal-only row is an owning invaria
       resumed += 1;
       return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] };
     }) };
-  const database = product.createDatabase(null, unbounded, cycle => {
+  const database = observedDatabase(null, unbounded, cycle => {
     assert.deepEqual(cycle.members.map(member => member.answerPolicy), ["refusal-only"]);
     return invalid ? [{ kind: "error", data: null, emissions: [], cause, diagnostics: [] }] : [{ kind: "refused", diagnostic: refusal }];
-  }, "recorded");
+  });
   for (const attempt of [1, 2]) {
     assert.throws(() => database.run(row, null), error => error.message === "The cycle classifier cannot return an error outcome for a refusal-only query."
       && error.cause.owner === "query" && error.cause.query.name === "verified-body" && error.cause.query.encodedKey === "N", `attempt ${attempt}`);
@@ -1245,7 +1218,7 @@ test("K3374: an error classification for a refusal-only row is an owning invaria
   invalid = false;
   assert.deepEqual(database.run(row, null), { kind: "refused", diagnostics: [refusal] });
   assert.deepEqual(database.run(row, null), { kind: "refused", diagnostics: [refusal] });
-  assert.deepEqual(database.stats(), [{ name: "verified-body", computed: 3, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "verified-body", computed: 3 }]);
   assert.equal(resumed, 0);
 });
 
@@ -1268,12 +1241,12 @@ test("S2-8: earned cycle diagnostics originate once for all-typed members from e
       compute: context => context.get(c, null, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
     const independent = { name: "independent", keyData: key => key, answerPolicy: { kind: "refusal-only" },
       compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
-    const database = product.createDatabase(null, unbounded, cycle => {
+    const database = observedDatabase(null, unbounded, cycle => {
       classified += 1;
       assert.deepEqual(cycle.members.map(member => member.fact.query), ["A", "B", "C"]);
       return cycle.members.map(member => ({ kind: "error", data: null, emissions: [], cause: originalCause,
         diagnostics: member.fact.query === "A" ? [originated] : [] }));
-    }, "recorded");
+    });
     assert.equal(database.run({ A: a, B: b, C: c, root }[first], null).kind, "completed");
     assert.equal(resumed, 0, `${first}/cycle members never resume`);
     for (const member of [a, b, c]) {
@@ -1303,12 +1276,12 @@ test("S2-8: a throwing classifier or row, or an outcome list of the wrong length
     if (mode === "row") throw rowError;
     return 2;
   }) }, compute: context => context.get(first, null, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, cycle => {
+  const database = observedDatabase(null, unbounded, cycle => {
     if (mode === "classifier") throw classifierError;
     if (mode === "short") return errors(cycle).slice(1);
     if (mode === "long") return [...errors(cycle), { kind: "error", data: null, emissions: [], cause, diagnostics: [] }];
     return cycle.members.map((member, index) => ({ kind: "error", data: null, emissions: [], cause, diagnostics: index === 0 ? [originated] : [] }));
-  }, "recorded");
+  });
   assert.throws(() => database.run(first, null), error => error === classifierError);
   mode = "row";
   assert.throws(() => database.run(first, null), error => error === rowError);
@@ -1322,7 +1295,7 @@ test("S2-8: a throwing classifier or row, or an outcome list of the wrong length
   assert.deepEqual(database.run(first, null), { kind: "completed", value: 1, diagnostics: [originated] });
   assert.deepEqual(database.run(second, null), { kind: "completed", value: 2, diagnostics: [] });
   assert.deepEqual(database.diagnostics(), [originated]);
-  assert.deepEqual(database.stats(), [{ name: "A", computed: 5, hits: 0 }, { name: "B", computed: 5, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "A", computed: 5 }, { name: "B", computed: 5 }]);
 });
 
 test("S2-27: a cycle of one hundred thousand members closes and settles iteratively, with no depth limit", () => {
@@ -1334,12 +1307,12 @@ test("S2-27: a cycle of one hundred thousand members closes and settles iterativ
       resumed += 1;
       return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] };
     }) };
-  const database = product.createDatabase(null, unbounded, cycle => { sizes.push(cycle.members.length); return errors(cycle); }, "recorded");
+  const database = observedDatabase(null, unbounded, cycle => { sizes.push(cycle.members.length); return errors(cycle); });
   assert.deepEqual(database.run(query, 0), { kind: "completed", value: 0, diagnostics: [] });
   assert.deepEqual(database.run(query, depth), { kind: "completed", value: depth, diagnostics: [] });
   assert.deepEqual(sizes, [depth + 1]);
   assert.equal(resumed, 0);
-  assert.deepEqual(database.stats(), [{ name: "deep-cycle", computed: depth + 1, hits: 1 }]);
+  assert.deepEqual(computations(database), [{ name: "deep-cycle", computed: depth + 1 }]);
 });
 
 test("S2-27: diagnostics earned before a refused dependency are kept once; the abandoned computation has no memo entry", () => {
@@ -1358,14 +1331,14 @@ test("S2-27: diagnostics earned before a refused dependency are kept once; the a
     compute: context => context.get(f, null, { witness: null, earned: [outer] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: value + 1, diagnostics: [] })) };
   const quiet = { name: "quiet", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: context => context.get(big, null, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (let request = 1; request <= 2; request += 1) {
     assert.deepEqual(database.run(g, null), { kind: "refused", diagnostics: [limit] });
     supplied.length = 0;
     assert.deepEqual(database.diagnostics(), [limit, conflict, outer], "kept once, not once per abandonment");
     supplied.push(conflict);
-    assert.deepEqual(database.stats(), [{ name: "big", computed: 1, hits: request - 1 },
-      { name: "f", computed: request, hits: 0 }, { name: "g", computed: request, hits: 0 }]);
+    assert.deepEqual(computations(database), [{ name: "big", computed: 1 },
+      { name: "f", computed: request }, { name: "g", computed: request }]);
   }
   assert.equal(resumed, 0);
   assert.deepEqual(database.run(quiet, null), { kind: "refused", diagnostics: [limit] });
@@ -1376,49 +1349,9 @@ test("S2-27: diagnostics earned before a refused dependency are kept once; the a
   assert.deepEqual(database.run(g, null), { kind: "completed", value: 8, diagnostics: [outer] },
     "the kernel composes: what g stated with its request, then what its final result carries (nothing)");
   assert.deepEqual(database.diagnostics(), [limit, outer, later], "stated once by g, published once with its result");
-  assert.deepEqual(database.trace().filter(event => event.kind === "completion").map(event => [event.fact.query, event.outcome]),
-    [["big", "refused"], ["f", "abandoned"], ["g", "abandoned"], ["f", "abandoned"], ["g", "abandoned"],
-      ["quiet", "abandoned"], ["f", "ok"], ["g", "ok"]]);
 });
 
-test("S2-27: the trace is the ordered record of request, start and completion; cold before warm and the warm opposite", () => {
-  const add = { name: "add", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 42, diagnostics: [] }) };
-  const total = { name: "total", keyData: key => key, answerPolicy: { kind: "refusal-only" },
-    compute: context => context.get(add, null, none, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-  const addFact = fact("add", null, "N");
-  const totalFact = fact("total", null, "N");
-  const cold = product.createDatabase(null, unbounded, noCycle, "recorded");
-  cold.run(total, null);
-  const before = cold.trace();
-  cold.run(add, null);
-  assert.deepEqual(cold.trace(), [
-    { kind: "dependency", from: null, to: totalFact, state: "cold" },
-    { kind: "start", fact: totalFact },
-    { kind: "dependency", from: totalFact, to: addFact, state: "cold" },
-    { kind: "start", fact: addFact },
-    { kind: "completion", fact: addFact, outcome: "ok" },
-    { kind: "completion", fact: totalFact, outcome: "ok" },
-    { kind: "dependency", from: null, to: addFact, state: "warm" },
-  ]);
-  assert.equal(before.length, 6, "a snapshot does not grow with later work");
-  const warm = product.createDatabase(null, unbounded, noCycle, "recorded");
-  warm.run(add, null);
-  warm.run(total, null);
-  assert.deepEqual(warm.trace(), [
-    { kind: "dependency", from: null, to: addFact, state: "cold" },
-    { kind: "start", fact: addFact },
-    { kind: "completion", fact: addFact, outcome: "ok" },
-    { kind: "dependency", from: null, to: totalFact, state: "cold" },
-    { kind: "start", fact: totalFact },
-    { kind: "dependency", from: totalFact, to: addFact, state: "warm" },
-    { kind: "completion", fact: totalFact, outcome: "ok" },
-  ]);
-  for (const database of [cold, warm]) {
-    assert.deepEqual(database.stats(), [{ name: "add", computed: 1, hits: 1 }, { name: "total", computed: 1, hits: 0 }]);
-  }
-});
-
-test("off-trace warm requests charge each retained earned chunk and preserve the original first stop", () => {
+test("warm requests charge each retained earned chunk and preserve the original first stop", () => {
   for (const capacity of [0, 1, 5, 32]) {
     const earned = diagnostic(1, "a.ts", "same actual earned reference");
     const chunk = [earned];
@@ -1434,12 +1367,12 @@ test("off-trace warm requests charge each retained earned chunk and preserve the
       return next();
     } };
     const maximumRecords = 5 + 2 * capacity;
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "off");
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     assert.equal(database.run(leaf, null).kind, "completed");
     const result = database.run(loop, null);
     assert.deepEqual(result, stoppedAt(maximumRecords, "warm-loop", "N"));
     assert.equal(requests, capacity + 1);
-    assert.deepEqual(database.stats(), [{ name: "warm-leaf", computed: 1, hits: capacity }, { name: "warm-loop", computed: 1, hits: 0 }]);
+    assert.deepEqual(computations(database), [{ name: "warm-leaf", computed: 1 }, { name: "warm-loop", computed: 1 }]);
     const retained = database.diagnostics();
     assert.equal(retained.length, capacity + 2);
     assert.equal(retained.slice(0, -1).every(value => value === earned), true, "no diagnostic deduplication or identity reconstruction");
@@ -1448,7 +1381,6 @@ test("off-trace warm requests charge each retained earned chunk and preserve the
     assert.equal(requests, capacity + 1);
     assert.deepEqual(database.diagnostics(), retained);
     assert.deepEqual(database.errorOf(unitAt("warm-loop", null)), { kind: "uncomputed" });
-    assert.deepEqual(database.trace(), []);
   }
 });
 
@@ -1466,7 +1398,7 @@ test("composed diagnostic and publication references are admitted before copying
       const maximumRecords = 3 + 2 * size + extra;
       const row = { name: "diagnostic-refs", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({
         kind: "ok", value: size, diagnostics, emissions: [], positions: [{ position: resultPosition, error: null }] }) };
-      const database = product.createDatabase(null, { maximumRecords }, noCycle, "off");
+      const database = observedDatabase(null, { maximumRecords }, noCycle);
       const result = database.run(row, null);
       assert.equal(result.kind, extra === 0 ? "completed" : "refused");
       assert.equal(reads === 0, extra === -1, "no composed diagnostic copy or completed-unit diagnostic Set before admission");
@@ -1474,7 +1406,7 @@ test("composed diagnostic and publication references are admitted before copying
       assert.equal(retained.length, size + (extra === -1 ? 1 : 0));
       assert.equal(retained.slice(0, size).every(value => value === earned), true);
       if (extra === -1) assert.equal(retained.at(-1), result.diagnostics[0]);
-      else assert.equal(database.run(row, null).kind, "completed", "warm off-trace requests allocate nothing");
+      else assert.equal(database.run(row, null).kind, "completed", "warm requests allocate nothing");
     }
   }
 });
@@ -1488,7 +1420,7 @@ test("failed diagnostic composition releases its unpublished reservation and pre
   const row = { name: "copy-defect", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({
     kind: "ok", value: 7, diagnostics: broken ? new BrokenDiagnostics(diagnostic(1, "a.ts", "original")) : [],
     emissions: [], positions: [{ position: resultPosition, error: null }] }) };
-  const database = product.createDatabase(null, { maximumRecords: 5 }, noCycle, "off");
+  const database = observedDatabase(null, { maximumRecords: 5 }, noCycle);
   assert.throws(() => database.run(row, null), error => error === original);
   assert.deepEqual(database.errorOf(unitAt("copy-defect", null)), { kind: "uncomputed" });
   broken = false;
@@ -1496,22 +1428,22 @@ test("failed diagnostic composition releases its unpublished reservation and pre
   assert.deepEqual(database.diagnostics(), []);
 });
 
-test("query definition and counter records are bounded even when computations throw or never enter", () => {
+test("query definition records are bounded even when computations throw or never enter", () => {
   const original = Error("original defect");
   const row = name => ({ name, keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => { throw original; } });
-  const database = product.createDatabase(null, { maximumRecords: 3 }, noCycle, "off");
+  const database = observedDatabase(null, { maximumRecords: 3 }, noCycle);
   const first = row("first");
   assert.throws(() => database.run(first, null), error => error === original);
   assert.throws(() => database.run(row("second"), null), error => error === original);
   const stopped = database.run(row("third"), null);
   assert.deepEqual(stopped, stoppedAt(3, "third", "N"));
   for (let index = 0; index < 64; index += 1) assert.equal(database.run(row(`later-${index}`), null).diagnostics[0], stopped.diagnostics[0]);
-  assert.deepEqual(database.stats(), ["first", "second", "third"].map(name => ({ name, computed: name === "third" ? 0 : 1, hits: 0 })));
+  assert.deepEqual(computations(database), ["first", "second"].map(name => ({ name, computed: 1 })));
   assert.throws(() => database.run(row("first"), null), error => error.name === "Error", "definition identity still applies at the bound");
   assert.deepEqual(database.diagnostics(), stopped.diagnostics);
-  const empty = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "off");
+  const empty = observedDatabase(null, { maximumRecords: 0 }, noCycle);
   for (let index = 0; index < 64; index += 1) assert.equal(empty.run(row(`empty-${index}`), null).kind, "refused");
-  assert.deepEqual(empty.stats(), []);
+  assert.deepEqual(computations(empty), []);
 });
 
 test("a failed earned-chunk snapshot refunds its entire unpublished chunk and diagnostic reservation", () => {
@@ -1525,7 +1457,7 @@ test("a failed earned-chunk snapshot refunds its entire unpublished chunk and di
   const row = { name: "earned-copy", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => broken
     ? context.get(leaf, null, { witness: null, earned: new BrokenDiagnostics(diagnostic(1, "a.ts", "earned")) }, () => { throw new Error("not resumed"); })
     : { kind: "ok", value: 7, diagnostics: [], emissions: [], positions: [{ position: resultPosition, error: null }] } };
-  const database = product.createDatabase(null, { maximumRecords: 7 }, noCycle, "off");
+  const database = observedDatabase(null, { maximumRecords: 7 }, noCycle);
   assert.equal(database.run(leaf, null).kind, "completed");
   assert.throws(() => database.run(row, null), error => error === original);
   assert.deepEqual(database.errorOf(unitAt("earned-copy", null)), { kind: "uncomputed" });
@@ -1544,39 +1476,35 @@ test("the record bound is charged before allocation: below, at and over, for a c
   const leafFact = fact("leaf", null, "N");
   const completed = { kind: "completed", value: 7, diagnostics: [] };
   const exhausted = (maximumRecords, at) => stoppedAt(maximumRecords, at.query, at.encodedKey);
-  for (const maximumRecords of [0, 3]) {
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "recorded");
+  for (const maximumRecords of [0, 1, 2]) {
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     assert.deepEqual(database.run(leaf, null), exhausted(maximumRecords, leafFact));
-    assert.deepEqual(database.stats(), maximumRecords === 0 ? [] : [{ name: "leaf", computed: 0, hits: 0 }]);
-    assert.deepEqual(database.trace(), []);
+    assert.equal(database.count("leaf"), maximumRecords === 2 ? 1 : 0);
   }
-  const atCold = product.createDatabase(null, { maximumRecords: 6 }, noCycle, "recorded");
+  const atCold = observedDatabase(null, { maximumRecords: 3 }, noCycle);
   assert.deepEqual(atCold.run(leaf, null), completed);
-  assert.deepEqual(atCold.run(leaf, null), exhausted(6, leafFact), "a warm request is one more record");
-  const atWarm = product.createDatabase(null, { maximumRecords: 7 }, noCycle, "recorded");
-  assert.deepEqual(atWarm.run(leaf, null), completed);
-  assert.deepEqual(atWarm.run(leaf, null), completed);
-  assert.deepEqual(atWarm.run(leaf, null), exhausted(7, leafFact));
-  const belowDependency = product.createDatabase(null, { maximumRecords: 10 }, noCycle, "recorded");
-  assert.deepEqual(belowDependency.run(parent, null), exhausted(10, leafFact));
-  assert.deepEqual(belowDependency.diagnostics(), [earned, limitReached(10, "leaf", "N")], "the abandoned requester keeps what it had earned");
-  assert.deepEqual(belowDependency.stats(), [{ name: "leaf", computed: 0, hits: 0 }, { name: "parent", computed: 1, hits: 0 }]);
+  assert.deepEqual(atCold.run(leaf, null), completed);
+  assert.equal(atCold.count("leaf"), 1);
+  const belowDependency = observedDatabase(null, { maximumRecords: 5 }, noCycle);
+  assert.deepEqual(belowDependency.run(parent, null), exhausted(5, leafFact));
+  assert.deepEqual(belowDependency.diagnostics(), [earned, limitReached(5, "leaf", "N")], "the abandoned requester keeps what it had earned");
+  assert.deepEqual(computations(belowDependency), [{ name: "parent", computed: 1 }]);
   const again = belowDependency.run(parent, null);
-  assert.deepEqual(again, exhausted(10, leafFact), "the bound of one database is reported once, at the fact where it was first met");
+  assert.deepEqual(again, exhausted(5, leafFact), "the bound of one database is reported once, at the fact where it was first met");
   assert.equal(again.diagnostics[0], belowDependency.diagnostics()[1]);
-  assert.deepEqual(belowDependency.diagnostics(), [earned, limitReached(10, "leaf", "N")]);
-  const atDependency = product.createDatabase(null, { maximumRecords: 16 }, noCycle, "recorded");
+  assert.deepEqual(belowDependency.diagnostics(), [earned, limitReached(5, "leaf", "N")]);
+  const atDependency = observedDatabase(null, { maximumRecords: 10 }, noCycle);
   assert.deepEqual(atDependency.run(parent, null), { kind: "completed", value: 7, diagnostics: [earned] });
-  const belowClosing = product.createDatabase(null, { maximumRecords: 5 }, noCycle, "recorded");
-  assert.deepEqual(belowClosing.run(self, null), exhausted(5, fact("self", null, "N")));
-  const atClosing = product.createDatabase(null, { maximumRecords: 7 }, errors, "recorded");
+  const belowClosing = observedDatabase(null, { maximumRecords: 2 }, errors);
+  assert.deepEqual(belowClosing.run(self, null), exhausted(2, fact("self", null, "N")));
+  const atClosing = observedDatabase(null, { maximumRecords: 3 }, errors);
   assert.deepEqual(atClosing.run(self, null), { kind: "completed", value: 0, diagnostics: [] });
 });
 
 test("G-3: a database reports its bound once; a later run that stops at another fact is refused with the diagnostic naming the first", () => {
   const first = { name: "first", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 1, diagnostics: [] }) };
   const other = { name: "other", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 2, diagnostics: [] }) };
-  const database = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "off");
+  const database = observedDatabase(null, { maximumRecords: 0 }, noCycle);
   const stopped = database.run(first, "a");
   assert.deepEqual(stopped, stoppedAt(0, "first", "S1:a"));
   const later = database.run(other, "b");
@@ -1591,22 +1519,22 @@ test("records of work that leaves nothing behind are released: a thrown computat
   const original = Error("defect");
   const leaf = { name: "leaf", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
   const thrower = { name: "thrower", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => { throw original; } };
-  for (const [maximumRecords, expected] of [[8, stoppedAt(8, "leaf", "N")],
-    [9, { kind: "completed", value: 7, diagnostics: [] }]]) {
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "recorded");
+  for (const [maximumRecords, expected] of [[3, stoppedAt(3, "leaf", "N")],
+    [4, { kind: "completed", value: 7, diagnostics: [] }]]) {
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     assert.throws(() => database.run(thrower, null), error => error === original);
     assert.deepEqual(database.run(leaf, null), expected);
   }
   const child = { name: "child", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "refused", diagnostics: [refusal] }) };
-  for (const [earned, maximumRecords, expected] of [
-    [[], 12, "refused"], [[kept], 14, "bound"], [[kept], 15, "refused"],
+  for (const [earned, maximumRecords] of [
+    [[], 6], [[kept], 8],
   ]) {
     const parent = { name: "parent", keyData: key => key, answerPolicy: { kind: "refusal-only" },
       compute: context => context.get(child, null, { witness: null, earned }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-    const database = product.createDatabase(null, { maximumRecords }, noCycle, "recorded");
+    const database = observedDatabase(null, { maximumRecords }, noCycle);
     assert.deepEqual(database.run(parent, null), { kind: "refused", diagnostics: [refusal] });
-    assert.deepEqual(database.run(child, null), expected === "bound" ? stoppedAt(maximumRecords, "child", "N") : { kind: "refused", diagnostics: [refusal] });
-    assert.deepEqual(database.diagnostics(), [refusal, ...earned, ...(expected === "bound" ? [limitReached(maximumRecords, "child", "N")] : [])]);
+    assert.deepEqual(database.run(child, null), { kind: "refused", diagnostics: [refusal] });
+    assert.deepEqual(database.diagnostics(), [refusal, ...earned]);
   }
 });
 
@@ -1624,14 +1552,13 @@ test("fresh actual declarations retain construction, snapshots, readonly fields,
   }
   const positive = resolve(stage, "positive.mts");
   writeFileSync(positive, `import { createDatabase } from "./query/index.js";
-import type { ClassifyCycle, ClosedCycle, CreateDatabase, CycleOutcome, Database, FactKey, Query, QueryAbandonment, QueryLimits, QueryStat, RunResult, TraceEvent, TraceRecording } from "./query/contract.js";
+import type { ClassifyCycle, ClosedCycle, CreateDatabase, CycleOutcome, Database, FactKey, Query, QueryAbandonment, QueryLimits, RunResult } from "./query/contract.js";
 import type { Cause, Diagnostic } from "./diag/contract.js";
 type Inputs = { readonly name: string };
 type Witness = { readonly site: string };
 type Row<Key extends null | number, Value> = Query<Inputs, Key, Value, Witness, null>;
 const create: CreateDatabase = createDatabase;
 const limits: QueryLimits = { maximumRecords: 64 };
-const silent: TraceRecording = "off";
 const refusal: Diagnostic = { code: { kind: "checker", number: 1, rendered: "TS1" }, severity: "error",
   site: { kind: "file", path: "actual.ts" }, source: null, evidence: [], message: "actual refusal",
   arguments: [], related: [], fix: null };
@@ -1639,7 +1566,7 @@ const ground: Cause = { kind: "unit", unit: { request: { query: "classified", ke
 const classify: ClassifyCycle<Witness, null> = (cycle: ClosedCycle<Witness>): readonly CycleOutcome<null>[] =>
   cycle.members.map((member, index) => index === 0 && member.witness.site.length > 0
     ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause: ground, diagnostics: [] });
-const database: Database<Inputs, Witness, null> = create({ name: "actual" }, limits, classify, "recorded");
+const database: Database<Inputs, Witness, null> = create({ name: "actual" }, limits, classify);
 const stopped: QueryAbandonment = { kind: "abandoned", diagnostics: [refusal], earned: [] };
 const gives: Row<null, number> = { name: "gives", compute: () => stopped, keyData: key => key, answerPolicy: { kind: "refusal-only" } };
 const actualKey = { id: 7, evidence: (): void => {} };
@@ -1647,11 +1574,9 @@ const typed: Query<Inputs, typeof actualKey, number, Witness, null> = { name: "t
   compute: (context, key) => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: key.id + context.fact.encodedKey.length, diagnostics: [] }),
   answerPolicy: { kind: "typed-error", construct: (key, cause) => ({ value: key.id, positions: [{ position: { kind: "result" }, error: { kind: "error", causes: [cause] } }] }) } };
 void database.run(typed, actualKey);
-void create({ name: "silent" }, limits, classify, silent).run(gives, null);
+void create({ name: "silent" }, limits, classify).run(gives, null);
 const inputs: Inputs = database.inputs;
-const statistics: readonly QueryStat[] = database.stats();
 const diagnostics: readonly Diagnostic[] = database.diagnostics();
-const trace: readonly TraceEvent[] = database.trace();
 const key: FactKey = { query: "actual", key: null, encodedKey: "N" };
 const text: Row<number, string> = {
   name: "text",
@@ -1670,30 +1595,18 @@ function consume(result: RunResult<number>): number {
     case "refused": return result.diagnostics[0].message.length;
   }
 }
-function describe(event: TraceEvent): string {
-  switch (event.kind) {
-    case "dependency": return (event.from === null ? "root" : event.from.query) + ">" + event.to.query + ":" + event.state;
-    case "start": return event.fact.query;
-    case "completion": return event.fact.query + ":" + event.outcome;
-  }
-}
 const value: number = consume(database.run(count, null));
 consume({ kind: "completed", value: 7, diagnostics: [] });
 consume({ kind: "refused", diagnostics: [refusal] });
-void inputs; void statistics; void diagnostics; void trace.map(describe); void value; void key;
+void inputs; void diagnostics; void value; void key;
 `);
   const cases = [
     ["readonly-inputs", "database.inputs = database.inputs;", 2540, 3, 10],
     ["removed-synchronous-get", "void database.get;", 2339, 3, 15],
     ["readonly-run-port", "database.run = database.run;", 2540, 3, 10],
-    ["readonly-stats-port", "database.stats = database.stats;", 2540, 3, 10],
     ["readonly-diagnostics-port", "database.diagnostics = database.diagnostics;", 2540, 3, 10],
-    ["readonly-trace-port", "database.trace = database.trace;", 2540, 3, 10],
-    ["readonly-statistics", "database.stats().push();", 2339, 3, 18],
     ["readonly-diagnostics", "database.diagnostics().push();", 2339, 3, 24],
-    ["readonly-trace", "database.trace().push();", 2339, 3, 18],
     ["readonly-limit", "limits.maximumRecords = 3;", 2540, 3, 8],
-    ["readonly-statistic-row", "for (const statistic of database.stats()) {\n  statistic.computed = 2;\n}", 2540, 4, 13],
     ["readonly-fact-key", 'const key: Port.FactKey = { query: "one", key: null, encodedKey: "N" };\nkey.encodedKey = "B1";', 2540, 4, 5],
     ["readonly-completed-value", 'const result: Port.RunResult<number> = { kind: "completed", value: 7, diagnostics: [] };\nresult.value = 9;', 2540, 4, 8],
     ["missing-limit", 'const wrong: Port.QueryLimits = {}; void wrong;', 2741, 3, 7],
@@ -1726,8 +1639,9 @@ void inputs; void statistics; void diagnostics; void trace.map(describe); void v
   located("error-outcome-without-earned-diagnostics", 'const wrong: Port.CycleOutcome<null> = { kind: "error", data: null, emissions: [], cause: { kind: "unit", unit: { request: { query: "q", key: null }, position: { kind: "result" } } } }; void wrong;', 2322, "wrong", 1);
   located("verdict-parameter-removed", 'const wrong: Port.Query<null, null, number, null, null, null> | null = null; void wrong;', 2314, "Port.Query", 1);
   located("missing-classifier", 'void createDatabase(null, { maximumRecords: 2 });', 2554, "createDatabase", 1);
-  located("missing-trace-choice", 'void createDatabase(null, { maximumRecords: 2 }, () => []);', 2554, "createDatabase", 1);
-  located("wrong-trace-choice", 'void createDatabase(null, { maximumRecords: 2 }, () => [], "on");', 2345, '"on"', 1);
+  located("removed-stats", "void database.stats;", 2339, "stats", 1);
+  located("removed-trace", "void database.trace;", 2339, "trace", 1);
+  located("removed-trace-choice", 'void createDatabase(null, { maximumRecords: 2 }, () => [], "on");', 2554, '"on"', 1);
   located("empty-abandonment", 'const wrong: Port.QueryAbandonment = { kind: "abandoned", diagnostics: [], earned: [] }; void wrong;', 2322, "diagnostics", 1);
   located("missing-request", 'function legacy(context: Port.QueryContext<null, null, null>, query: Port.Query<null, null, number, null, null>, resume: (value: number) => Port.QueryComputation<null, number, null, null>): void { context.get(query, null, resume); } void legacy;', 2554, ".get", 2);
   located("removed-context-diagnostics", 'function read(context: Port.QueryContext<null, null, null>): void { void context.diagnostics; } void read;', 2339, ".diagnostics", 2);
@@ -1738,7 +1652,7 @@ void inputs; void statistics; void diagnostics; void trace.map(describe); void v
   const expected = [];
   for (const [name, body, code, line, column] of cases) {
     const file = `${name}.mts`;
-    writeFileSync(resolve(stage, file), `import { createDatabase } from "./query/index.js"; import type * as Port from "./query/contract.js";\nconst database = createDatabase(null, { maximumRecords: 2 }, () => [], "off"); void database; const limits: Port.QueryLimits = { maximumRecords: 2 }; void limits;\n${body}\n`);
+    writeFileSync(resolve(stage, file), `import { createDatabase } from "./query/index.js"; import type * as Port from "./query/contract.js";\nconst database = createDatabase(null, { maximumRecords: 2 }, () => []); void database; const limits: Port.QueryLimits = { maximumRecords: 2 }; void limits;\n${body}\n`);
     files.push(resolve(stage, file));
     expected.push({ file, line, column, code });
   }
@@ -1782,7 +1696,7 @@ test("an abandonment stated by a computation ends it without a memo entry; its r
   } };
   const parent = { name: "parent", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: context => context.get(stops, null, { witness: null, earned: [above] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   for (let request = 1; request <= 2; request += 1) {
     assert.deepEqual(database.run(parent, null), { kind: "refused", diagnostics: [refusal] });
     assert.deepEqual(database.diagnostics(), [refusal, found, above]);
@@ -1790,21 +1704,8 @@ test("an abandonment stated by a computation ends it without a memo entry; its r
   }
   assert.deepEqual(database.run(stops, null), { kind: "refused", diagnostics: [refusal] });
   assert.deepEqual(database.diagnostics(), [refusal, found, above]);
-  assert.deepEqual(database.stats(), [{ name: "parent", computed: 2, hits: 0 }, { name: "stops", computed: 3, hits: 0 }]);
-  assert.deepEqual(database.trace().filter(event => event.kind === "completion").map(event => [event.fact.query, event.outcome]),
-    [["stops", "abandoned"], ["parent", "abandoned"], ["stops", "abandoned"], ["parent", "abandoned"], ["stops", "abandoned"]]);
+  assert.deepEqual(computations(database), [{ name: "parent", computed: 2 }, { name: "stops", computed: 3 }]);
 });
-
-function measure(expected, scenario, classify = errors) {
-  const database = product.createDatabase(null, { maximumRecords: expected + 3 }, classify, "recorded");
-  const spare = { name: "zz-spare", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
-  assert.equal(database.run(spare, null).kind, "completed");
-  scenario(database);
-  let warm = 0;
-  while (warm <= 50 && database.run(spare, null).kind === "completed") warm += 1;
-  return { remaining: warm, database };
-}
-const completionsOf = database => database.trace().filter(event => event.kind === "completion").map(event => `${event.fact.query}:${event.outcome}`);
 
 test("R1-a, R1-b: a cycle retains exactly its members' records, under a requester whose list is kept and as the root", () => {
   const earnedA = diagnostic(1, "a.ts", "earned by A");
@@ -1814,36 +1715,44 @@ test("R1-a, R1-b: a cycle retains exactly its members' records, under a requeste
   const a = { name: "A", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(b, null, { witness: "A", earned: [earnedA] }, resume) };
   const b = { name: "B", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => "error") }, compute: context => context.get(a, null, { witness: "B", earned: [] }, resume) };
   const r = { name: "R", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(a, null, { witness: "R", earned: [earnedR] }, resume) };
-  const under = measure(6 + 7 + 9 + 6 + 1, database => { assert.deepEqual(database.run(r, null), { kind: "refused", diagnostics: [earnedA, refusal] }); },
+  const under = observedDatabase(null, { maximumRecords: 15 },
     cycle => cycle.members.map(member => member.fact.query === "A" ? { kind: "refused", diagnostic: refusal } : { kind: "error", data: null, emissions: [], cause, diagnostics: [] }));
-  assert.equal(under.remaining, 3, "spare 6; R seven including its chunk and diagnostic reference; A nine including four diagnostic references; B six; closing request one");
-  assert.deepEqual(completionsOf(under.database).slice(1), ["A:cycle-refused", "B:cycle-ok", "R:abandoned"]);
-  assert.deepEqual(under.database.diagnostics(), [earnedA, earnedR, refusal, limitReached(32, "zz-spare", "N")],
-    "the measuring loop ends at the bound, which is reported once");
+  assert.deepEqual(under.run(r, null), { kind: "refused", diagnostics: [earnedA, refusal] });
+  assert.equal(under.readCompleted(a, null).kind, "refused");
+  assert.equal(under.readCompleted(b, null).value, "error");
+  assert.equal(under.readCompleted(r, null), null);
+  assert.deepEqual(under.diagnostics(), [earnedA, earnedR, refusal]);
   const c = { name: "C", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 1) }, compute: context => context.get(d, null, none, resume) };
   const d = { name: "D", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 2) }, compute: context => context.get(c, null, none, resume) };
-  const root = measure(6 + 6 + 6 + 1, database => { assert.deepEqual(database.run(c, null), { kind: "completed", value: 1, diagnostics: [] }); });
-  assert.equal(root.remaining, 3);
+  for (const maximumRecords of [5, 6]) {
+    const root = observedDatabase(null, { maximumRecords }, errors);
+    const result = root.run(c, null);
+    if (maximumRecords === 5) {
+      assert.deepEqual(result, stoppedAt(5, "C", "N"));
+      assert.equal(root.readCompleted(c, null), null);
+      assert.equal(root.readCompleted(d, null), null);
+    } else {
+      assert.deepEqual(result, { kind: "completed", value: 1, diagnostics: [] });
+      assert.equal(root.readCompleted(d, null).value, 2);
+    }
+  }
 });
 
 test("R1-c: exhaustion at the request that would close a cycle abandons every active computation; nothing is memoised and what was earned is kept", () => {
   const earnedA = diagnostic(1, "a.ts", "earned by A");
   const earnedR = diagnostic(2, "r.ts", "earned by the requester");
   const resume = value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] });
-  const a = { name: "A", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(b, null, { witness: "A", earned: [earnedA] }, resume) };
-  const b = { name: "B", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(c, null, none, resume) };
-  const c = { name: "C", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(a, null, none, resume) };
-  const r = { name: "R", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(a, null, { witness: "R", earned: [earnedR] }, resume) };
-  const spare = { name: "zz-spare", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] }) };
-  const database = product.createDatabase(null, { maximumRecords: 30 }, noCycle, "recorded");
-  assert.equal(database.run(spare, null).kind, "completed");
-  assert.deepEqual(database.run(r, null), stoppedAt(30, "A", "N"));
-  assert.deepEqual(completionsOf(database).slice(1), ["C:abandoned", "B:abandoned", "A:abandoned", "R:abandoned"]);
-  assert.deepEqual(database.stats().filter(row => row.name !== "zz-spare"), ["A", "B", "C", "R"].map(name => ({ name, computed: 1, hits: 0 })));
-  assert.deepEqual(database.diagnostics(), [earnedA, earnedR, limitReached(30, "A", "N")]);
-  let warm = 0;
-  while (warm <= 50 && database.run(spare, null).kind === "completed") warm += 1;
-  assert.equal(warm, 2, "28 of 30 retained: spare six, R and A seven each, B and C four each");
+  const a = { name: "A", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) }, compute: context => context.get(b, null, { witness: "A", earned: [earnedA] }, resume) };
+  const b = { name: "B", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) }, compute: context => context.get(c, null, none, resume) };
+  const c = { name: "C", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) }, compute: context => context.get(a, null, none, resume) };
+  const r = { name: "R", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => 0) }, compute: context => context.get(a, null, { witness: "R", earned: [earnedR] }, resume) };
+  const database = observedDatabase(null, { maximumRecords: 12 }, errors);
+  assert.deepEqual(database.run(r, null), stoppedAt(12, "A", "N"));
+  for (const row of [r, a, b, c]) {
+    assert.equal(database.count(row.name), 1);
+    assert.equal(database.readCompleted(row, null), null);
+  }
+  assert.deepEqual(database.diagnostics(), [earnedA, earnedR, limitReached(12, "A", "N")]);
 });
 
 test("R1-d: two cycles in one strongly connected group are classified alike and give the same outcomes for every first demand", () => {
@@ -1860,11 +1769,11 @@ test("R1-d: two cycles in one strongly connected group are classified alike and 
         return next(0);
       } });
     Object.assign(rows, { A: row("A", ["B"]), B: row("B", ["A", "C"]), C: row("C", ["D"]), D: row("D", ["C", "A"]), W: row("W", ["A", "C"]) });
-    const database = product.createDatabase(null, unbounded, cycle => {
+    const database = observedDatabase(null, unbounded, cycle => {
       const text = cycle.members.map(member => member.fact.query).join("+");
       classified.push(text);
       return cycle.members.map(() => ({ kind: "error", data: null, emissions: [], cause: { kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: { module: text, index: 0 } } }, diagnostics: [] }));
-    }, "recorded");
+    });
     for (const name of order) assert.equal(database.run(rows[name], null).kind, "completed", name);
     results.push({ classified: classified.sort(), values: Object.fromEntries(names.map(name => [name, database.run(rows[name], null).value])) });
   }
@@ -1881,18 +1790,18 @@ test("K-1: an abandonment at an earlier point than the one already kept for its 
   const q = { name: "Q", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: () => ({ kind: "refused", diagnostics: [refusesQ] }) };
   const x = { name: "X", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => context.get(p, null, none,
     () => context.get(q, null, { witness: null, earned: [earned] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] }))) };
-  const bounded = product.createDatabase(null, { maximumRecords: 24 }, noCycle, "recorded");
+  const bounded = observedDatabase(null, { maximumRecords: 12 }, noCycle);
   assert.deepEqual(bounded.run(x, null), { kind: "refused", diagnostics: [refusesQ] });
   assert.deepEqual(bounded.diagnostics(), [refusesQ, earned]);
-  assert.deepEqual(bounded.run(x, null), stoppedAt(24, "P", "N"),
-    "the second run of X is admitted cold and has no record for its warm request of P");
-  assert.deepEqual(bounded.diagnostics(), [refusesQ, earned, limitReached(24, "P", "N")], "what the first abandonment kept is still reported");
+  assert.deepEqual(bounded.run(x, null), stoppedAt(12, "X", "N"),
+    "the second run of X is admitted cold and cannot retain a second earned chunk");
+  assert.deepEqual(bounded.diagnostics(), [refusesQ, earned, limitReached(12, "X", "N")], "what the first abandonment kept is still reported");
   let mode = "first";
   const y = { name: "Y", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => mode === "first"
     ? context.get(q, null, { witness: null, earned: [earned] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] }))
     : context.get(p, null, { witness: null, earned: [] }, () => context.get(q, null,
       { witness: null, earned: mode === "nothing" ? [] : [earned, later] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] }))) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   database.run(y, null);
   assert.deepEqual(database.diagnostics(), [refusesQ, earned]);
   mode = "further";
@@ -1917,7 +1826,7 @@ test("K-3240: a request states an increment; chunks survive abandonment at the s
     context.get(gate, [phase, request, request === refuseAt ? phase : null], { witness: null, earned }, then);
   const x = { name: "X", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: context => ask(context, 1, [first],
     () => ask(context, 2, [second], () => ask(context, 3, [third], () => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: "done", diagnostics: [last] })))) };
-  const database = product.createDatabase(null, unbounded, noCycle, "recorded");
+  const database = observedDatabase(null, unbounded, noCycle);
   const attempt = at => { refuseAt = at; const result = database.run(x, null); phase += 1; return result; };
   assert.deepEqual(attempt(2), { kind: "refused", diagnostics: [stops[0]] });
   assert.deepEqual(database.diagnostics(), [first, second, stops[0]], "the chunk stated with the refused request is kept with the one before it");
@@ -1930,7 +1839,7 @@ test("K-3240: a request states an increment; chunks survive abandonment at the s
     "the chunks in order, then what the final result carries");
   assert.deepEqual(database.diagnostics(), [first, second, third, last, stops[0], stops[1], stops[2]], "published once; nothing kept beside the result");
   assert.deepEqual(database.run(x, null), completed, "a memo hit returns the composed result");
-  assert.deepEqual(database.stats().find(row => row.name === "X"), { name: "X", computed: 4, hits: 1 });
+  assert.deepEqual(computations(database).find(row => row.name === "X"), { name: "X", computed: 4 });
 });
 
 test("R1: a fact abandoned with a kept chunk and later settled as a cycle member is reported once, in its result", () => {
@@ -1943,7 +1852,7 @@ test("R1: a fact abandoned with a kept chunk and later settled as a cycle member
     () => context.get(b, null, { witness: "A", earned: [] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] }))) };
   const b = { name: "B", keyData: key => key, answerPolicy: { kind: "typed-error", construct: unitError(() => "B-error") },
     compute: context => context.get(a, null, { witness: "B", earned: [] }, value => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value, diagnostics: [] })) };
-  const database = product.createDatabase(null, unbounded, errors, "recorded");
+  const database = observedDatabase(null, unbounded, errors);
   assert.deepEqual(database.run(a, null), { kind: "refused", diagnostics: [stop] });
   assert.deepEqual(database.diagnostics(), [stop, kept], "kept for the abandoned attempt");
   phase = 1;
@@ -1951,7 +1860,7 @@ test("R1: a fact abandoned with a kept chunk and later settled as a cycle member
   assert.deepEqual(database.diagnostics(), [stop, kept], "the settled member's result replaces what was kept: once");
 });
 
-test("with trace off the first scalar fact costs definition, fact and position; empty warm and closing requests allocate no record", () => {
+test("the first scalar fact costs definition, fact and position; empty warm and closing requests allocate no record", () => {
   const original = Error("defect");
   const leaf = { name: "leaf", keyData: key => key, answerPolicy: { kind: "refusal-only" }, compute: (_, key) => ({ kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: key, diagnostics: [] }) };
   const parent = { name: "parent", keyData: key => key, answerPolicy: { kind: "refusal-only" },
@@ -1963,20 +1872,18 @@ test("with trace off the first scalar fact costs definition, fact and position; 
     if (throws) throw original;
     return { kind: "ok", emissions: [], positions: [{ position: { kind: "result" }, error: null }], value: 7, diagnostics: [] };
   } };
-  const none0 = product.createDatabase(null, { maximumRecords: 0 }, noCycle, "off");
+  const none0 = observedDatabase(null, { maximumRecords: 0 }, noCycle);
   assert.deepEqual(none0.run(leaf, 1), stoppedAt(0, "leaf", "F1:"));
-  const one = product.createDatabase(null, { maximumRecords: 3 }, noCycle, "off");
+  const one = observedDatabase(null, { maximumRecords: 3 }, noCycle);
   for (let request = 0; request < 1000; request += 1) assert.deepEqual(one.run(leaf, 1), { kind: "completed", value: 1, diagnostics: [] });
   assert.deepEqual(one.run(leaf, 2), stoppedAt(3, "leaf", "F2:"));
-  assert.deepEqual(one.trace(), []);
-  assert.deepEqual(one.stats(), [{ name: "leaf", computed: 1, hits: 999 }]);
-  const two = product.createDatabase(null, { maximumRecords: 6 }, noCycle, "off");
+  assert.deepEqual(computations(one), [{ name: "leaf", computed: 1 }]);
+  const two = observedDatabase(null, { maximumRecords: 6 }, noCycle);
   assert.deepEqual(two.run(parent, null), { kind: "completed", value: 2, diagnostics: [] });
   assert.deepEqual(two.run(leaf, 2), stoppedAt(6, "leaf", "F2:"));
-  const closing = product.createDatabase(null, { maximumRecords: 3 }, errors, "off");
+  const closing = observedDatabase(null, { maximumRecords: 3 }, errors);
   assert.deepEqual(closing.run(self, null), { kind: "completed", value: 0, diagnostics: [] });
-  assert.deepEqual(closing.trace(), []);
-  const released = product.createDatabase(null, { maximumRecords: 3 }, noCycle, "off");
+  const released = observedDatabase(null, { maximumRecords: 3 }, noCycle);
   assert.throws(() => released.run(thrower, null), error => error === original);
   throws = false;
   assert.deepEqual(released.run(thrower, null), { kind: "completed", value: 7, diagnostics: [] });

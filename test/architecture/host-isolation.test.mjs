@@ -375,14 +375,23 @@ test("HIR named headers require the matching same-Phase syntax owner", async () 
   }
 });
 
-const sdkContract = 'import type { CompilerExtension, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts";\nexport type CheckerExtensions = object & { readonly identityKind: "checker-extensions" };\nexport type CheckerExtensionValue = { readonly kind: "compiler-extension"; readonly value: CompilerExtension } | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider } | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };\nexport type ExtensionOf = (table: CheckerExtensions, reference: number) => CheckerExtensionValue;';
+const checkerBrand = 'export type CheckerExtensions = object & { readonly identityKind: "checker-extensions" };';
+const sdkContract = `import type { CompilerExtension, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts";
+import type { NativeNominalHoldingOf, NativeResultLocationOf } from "../snapshot/contract.js";
+export type CheckerOutput = { readonly kind: "compiler-extension"; readonly value: CompilerExtension }
+  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider;
+      readonly nominalHoldingOf?: NativeNominalHoldingOf; readonly resultLocationOf?: NativeResultLocationOf }
+  | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };
+export interface CheckerRegistration { readonly reference: number; readonly outputs: readonly CheckerOutput[]; }`;
 
-test("front uses actual pinned SDK declarations and the sole closed ExtensionOf contract value port", async () => {
+test("front uses actual pinned SDK declarations and the closed checker registration input", async () => {
   const contract = path("front");
   const entry = path("front", "capture.ts");
+  const snapshot = path("snapshot");
   await fixture([[contract, sdkContract],
+    [snapshot, "export type NativeNominalHoldingOf = (value: number) => number; export type NativeResultLocationOf = (value: number) => number;"],
     [entry, 'import type { Type } from "@tsonic/tsts"; export function flags(deps: { readonly type: Type }, input: number): number { return deps.type.flags + input; }']], async ({ root, deps }) => {
-    const report = await compileIsolated(deps, module("front"), { root, sourceFiles: [contract, entry], interfaceSources: [], declarationSources: [], outputDirectory: ".temp/isolation" });
+    const report = await compileIsolated(deps, module("front"), { root, sourceFiles: [contract, entry], interfaceSources: [snapshot], declarationSources: [snapshot], outputDirectory: ".temp/isolation" });
     assert.equal(report.status, "passed", label(report));
     assert.equal(report.loadedInventory.some(file => file.includes("/packages/tsts/dist/")), true);
   });
@@ -391,7 +400,7 @@ test("front uses actual pinned SDK declarations and the sole closed ExtensionOf 
 test("real pipeline isolation emits only permitted component query types and the identical front brand", async () => {
   const contract = path("pipeline");
   const entry = path("pipeline", "index.ts");
-  await fixture([[path("front"), sdkContract], [path("infer"), 'export type Infer = (deps: { readonly bias: number }, input: number) => number;'],
+  await fixture([[path("front"), checkerBrand], [path("infer"), 'export type Infer = (deps: { readonly bias: number }, input: number) => number;'],
     [contract, 'import type { CheckerExtensions } from "../front/contract.js";\nexport type { CheckerExtensions } from "../front/contract.js";\nimport type { Infer } from "../infer/contract.js";\nexport interface Input { readonly extensions: CheckerExtensions; readonly infer: Infer; readonly value: number; }\nexport type Run = (input: Input) => number;'],
     [entry, 'import type { Run } from "./contract.js"; export const run: Run = input => input.infer({ bias: 1 }, input.value);']], async ({ root, deps }) => {
     const report = await compileIsolated(deps, module("pipeline"), { root, sourceFiles: [contract, entry], interfaceSources: [path("front"), path("infer")], declarationSources: [path("front"), path("infer")], outputDirectory: ".temp/isolation" });
@@ -501,74 +510,57 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
   const { findings: inspection, graph } = await deps.inspect(repository, inventory, ["packages/host/tsconfig.json"]);
   assert.equal(JSON.stringify(inspection), "[]", `actual contract findings: ${JSON.stringify(inspection).slice(0, 6000)}`);
   const expectedInventory = [...modules.map(module => module.contract),
+    ...["effects.ts", "index.ts"].map(name => `${host}/plugins/${name}`),
     ...["index.ts", "invariant.ts", "order.ts"].map(name => `${host}/diag/${name}`),
     ...["index.ts", "identity.ts", "key.ts"].map(name => `${host}/ids/${name}`),
-    ...["index.ts", "arena.ts", "data.ts", "publication-fields.ts", "publication-read.ts", "work.ts", "value.ts", "interner.ts", "canonical.ts", "copy.ts", "text-readers.ts", "text-values.ts", "text-components.ts", "text-records.ts",
-      "substitute.ts", "graph-stage.ts", "intern-graph.ts", "print.ts", "parse.ts", "verify.ts", "verify-bindings.ts", "selector-path.ts", "native-facts.ts", "native-facts-data.ts", "native-carrier.ts", "literal-compatibility.ts", "source-choice.ts"].map(name => `${host}/ir-types/${name}`),
-    ...["index.ts", "pragmas.ts", "endpoints.ts", "children.ts", "walk.ts", "declaration-scopes.ts", "grouping-frontier.ts", "print.ts", "parse.ts", "verify.ts", "verify-syntax.ts",
+    ...["index.ts", "arena.ts", "data.ts", "publication-fields.ts", "publication-read.ts", "work.ts", "value.ts", "interner.ts", "canonical.ts", "copy.ts", "identity.ts",
+      "substitute.ts", "graph-stage.ts", "intern-graph.ts", "verify-bindings.ts", "selector-path.ts", "native-facts.ts", "native-facts-data.ts", "native-carrier.ts", "literal-compatibility.ts", "native-sum.ts", "source-choice.ts"].map(name => `${host}/ir-types/${name}`),
+    ...["index.ts", "pragmas.ts", "endpoints.ts", "children.ts", "walk.ts", "declaration-scopes.ts", "grouping-frontier.ts", "operators.ts",
       "child-slot-storage.ts", "control-slots.ts", "declaration-slots.ts", "documentation-slots.ts", "expression-slots.ts", "header-slots.ts", "jsx-slots.ts", "module-slots.ts", "type-slots.ts",
-      "copy-auxiliary.ts", "copy-expressions.ts", "copy-node.ts", "copy-statements.ts", "copy-syntax.ts", "copy-types.ts", "checked-phase-copy.ts",
-      "binding-data.ts", "bindings.ts", "capture-data.ts", "verify-export-bindings.ts", "text-read-bindings.ts", "text-causes.ts",
-      "verify-bindings.ts", "verify-captures.ts", "storage.ts", "storage-inputs.ts", "static-storage.ts", "layout.ts", "text-data.ts", "text-syntax.ts", "text-construction.ts", "text-read-model.ts",
-      "text-readers.ts", "text-read-scalars.ts", ...Array.from({ length: 10 }, (unusedValue, position) => `text-read-${position}.ts`),
-      ...Array.from({ length: 14 }, (unusedValue, position) => `text-read-syntax-${position}.ts`)].map(name => `${host}/ir-hir/${name}`),
-    ...["index.ts", "print.ts", "parse.ts", "text-layouts.ts", "text-construction.ts", "text-syntax-construction.ts",
-      "argument-operation.ts", "bound-type-image.ts", "class-construction.ts", "text-class-construction.ts", "verify-construction.ts",
-      "text-model.ts", "text-body.ts", "text-phase-values.ts", "text-phase-declarations.ts", "text-type-values.ts",
-      "text-rule-decisions.ts", "text-rule-inputs.ts", "text-captures.ts", "text-causes.ts", "text-memory.ts", "text-syntax-values.ts",
-      "text-syntax-statements.ts", "text-syntax-types.ts", "text-syntax-jsx.ts", "text-syntax-docs.ts",
-      "verify.ts", "verify-occurrences.ts", "verify-applications.ts", "verify-instances.ts", "verify-interface.ts", "verify-class.ts", "chapter-syntax.ts", "selection-key.ts", "syntax-compare.ts",
-      ...["common", "docs", "jsx", "statements", "types", "values"].map(name => `syntax-compare-${name}.ts`)].map(name => `${host}/ir-tir/${name}`),
-    ...["capture-law.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
-      "text-constraints.ts", "text-contributions.ts", "text-data.ts", "text-decision-values.ts",
-      "text-decisions.ts", "text-evidence.ts", "text-invocations.ts", "text-operations.ts", "text-pointers.ts",
-      "text-rule-inputs.ts", "verify-contributions.ts", "verify-solution.ts", "verify.ts"].map(name => `${host}/ir-infer/${name}`),
-    ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "parse.ts", "print.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
-      "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
-    ...["canonical-facts.ts", "canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts",
-      "canonical-tir.ts", "canonical-types.ts", "canonical.ts", "data.ts", "index.ts", "instantiate-facts.ts", "member-image.ts",
-      "instantiate-phase.ts", "instantiate-syntax.ts", "instantiate-tir.ts", "instantiate-construction.ts",
-      "instantiate.ts", "initialization-text.ts", "parse-core.ts", "parse-diagnostics.ts", "parse-inference.ts",
-      "parse-class-construction.ts", "parse-phase-declarations.ts", "parse-phase.ts", "parse-syntax-auxiliary.ts",
-      "parse-syntax-expressions.ts", "parse-syntax-jsdoc.ts", "parse-syntax-references.ts",
-      "parse-syntax-statements.ts", "parse-syntax-types.ts", "parse-syntax-values.ts", "parse-syntax.ts",
-      "parse-tir.ts", "parse-types.ts", "parse-values.ts", "parse.ts", "print-syntax-auxiliary.ts",
-      "print-syntax-expressions.ts", "print-syntax-statements.ts", "print-syntax-types.ts", "print-syntax.ts",
-      "print.ts", "program-values.ts", "syntax-arena.ts", "text-core.ts", "text-causes.ts", "text-inference.ts",
-      "text-module-bindings.ts", "verify-module-bindings.ts",
-      "text-class-construction.ts", "text-phase-declarations.ts", "text-phase.ts", "text-tir.ts", "text-types.ts", "text-values.ts",
-      "verify-index.ts", "verify-initialization.ts", "verify-module.ts", "verify-structure.ts", "verification-work.ts", "verify-metadata-operands.ts", "work.ts", "work-data.ts"].map(name => `${host}/ir-program/${name}`),
+      "copy-auxiliary.ts", "copy-expressions.ts", "copy-node.ts", "copy-statements.ts", "copy-syntax.ts", "copy-types.ts",
+      "binding-data.ts", "bindings.ts", "capture-data.ts", "storage.ts", "storage-inputs.ts", "static-storage.ts", "class-source.ts",
+      "call-bindings.ts", "suspension-channels.ts", "layout.ts"].map(name => `${host}/ir-hir/${name}`),
+    ...["index.ts", "argument-operation.ts", "chapter-syntax.ts", "class-construction.ts", "forwarding-result.ts",
+      "operations.ts", "selection-key.ts"].map(name => `${host}/ir-tir/${name}`),
+    ...["capture-law.ts", "contribution-order.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "suspension.ts"]
+      .map(name => `${host}/ir-infer/${name}`),
+    ...["completion.ts", "constant-projection.ts", "control.ts", "index.ts", "local-ownership.ts", "operation-failure.ts",
+      "project-values.ts", "storage-exposures.ts"].map(name => `${host}/ir-mir/${name}`),
+    ...["canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts", "canonical-types.ts",
+      "data.ts", "index.ts", "member-image.ts", "instantiate-phase.ts", "instantiate-syntax.ts", "instantiate-tir.ts",
+      "instantiate-construction.ts", "instantiate-iterator.ts", "instantiate.ts", "program-values.ts", "syntax-arena.ts",
+      "specialization-work.ts", "work.ts", "work-data.ts"].map(name => `${host}/ir-program/${name}`),
     ...["account.ts", "components.ts", "dominators.ts", "graph.ts", "index.ts", "loops.ts", "ordering.ts", "solve.ts"].map(name => `${host}/dataflow/${name}`),
-    ...["index.ts", "conditions.ts", "conditions-data.ts", "counted-guard.ts", "counted-loops.ts", "field-refinements.ts", "parse.ts", "print.ts", "dependency-data.ts", "execution-entry.ts", "verify-dependencies.ts", "verify-facts.ts", "verify-metadata.ts",
-      "verify-relations.ts", "verify-summary.ts", "summary-key.ts", "escape-key.ts", "verify-observations.ts", "application-data.ts", "apply-initialization.ts",
-      "apply-summary.ts", "apply-values.ts", "arena-data.ts", "binding-inputs.ts", "cells-data.ts", "initialization-data.ts", "mir-point.ts",
-      "relations-data.ts", "summary-data.ts", "summary-equals.ts", "verification.ts", "verify-bindings.ts", "verify-body-nodes.ts", "verify-cells.ts",
-      "verify-initialization.ts", "verify-liveness.ts", "verify-position.ts"].map(name => `${host}/ir-facts/${name}`),
+    ...["index.ts", "conditions.ts", "conditions-data.ts", "dependency-data.ts", "execution-entry.ts",
+      "summary-key.ts", "escape-key.ts", "application-data.ts", "apply-initialization.ts",
+      "apply-summary.ts", "apply-values.ts", "arena-data.ts", "cells-data.ts", "initialization-data.ts", "mir-point.ts",
+      "relational-keys.ts", "relations-data.ts", "summary-data.ts", "summary-equals.ts", "verification.ts"].map(name => `${host}/ir-facts/${name}`),
     ...["index.ts", "roles.ts", "verify-catalogue.ts", "admit-guarantees.ts", "verify-summaries.ts",
-      "verify-bound.ts", "provider-catalogue.ts"].map(name => `${host}/libraries/${name}`),
+      "provider-catalogue.ts"].map(name => `${host}/libraries/${name}`),
     ...["index.ts", "bind-declared.ts", "declared-work.ts", "translate-native.ts", "unknown-declared.ts", "components.ts", "dependencies.ts", "converge.ts"].map(name => `${host}/summaries/${name}`),
     ...["index.ts", "round.ts", "storage.ts", "source.ts", "proof.ts", "calls.ts", "captures.ts", "exits.ts",
-      "created-results.ts", "initialization.ts", "open-calls.ts", "places.ts", "projected-fields.ts", "projection-effects.ts", "static-calls.ts", "summary-subjects.ts",
-      "value-flow.ts", "values.ts", "writes.ts"].map(name => `${host}/analyses/body/${name}`),
+      "created-results.ts", "drive-holdings.ts", "formed-fields.ts", "held-aliases.ts", "initialization.ts", "open-calls.ts", "places.ts", "projected-fields.ts", "projection-effects.ts", "static-calls.ts", "summary-subjects.ts",
+      "suspension.ts", "value-flow.ts", "values.ts", "writes.ts"].map(name => `${host}/analyses/body/${name}`),
     ...["index.ts", "model.ts", "storage-use.ts"].map(name => `${host}/analyses/liveness/${name}`),
     ...["index.ts", "verify-extensions.ts", "verify-packages.ts", "verify.ts"].map(name => `${host}/snapshot/${name}`),
     ...["index.ts"].map(name => `${host}/step/${name}`),
     ...["database.ts", "index.ts", "memo.ts"].map(name => `${host}/query/${name}`),
     ...["bindings.ts", "capture.ts", "checker.ts", "diagnostics.ts", "handles.ts", "identities.ts", "index.ts",
-      "literals.ts", "lower.ts", "lower-call-receiver.ts", "lower-calls.ts", "lower-exports.ts", "lower-imports.ts", "lower-layout.ts", "lower-members.ts", "member-description.ts", "checked-declarations.ts", "source-bodies.ts",
+      "literals.ts", "lower.ts", "lower-array-selection.ts", "lower-call-receiver.ts", "lower-calls.ts", "lower-exports.ts", "lower-imports.ts", "lower-iteration.ts", "lower-layout.ts", "lower-members.ts", "lower-suspension.ts", "member-description.ts", "checked-declarations.ts", "source-bodies.ts",
       "type-conversion.ts", "options.ts", "program-data.ts", "provider-model.ts", "syntax-capture.ts", "syntax-support.ts"].map(name => `${host}/front/${name}`),
-    ...["definitions.ts", "index.ts", "placement.ts", "signatures.ts", "cycles.ts", "enums.ts", "heritage.ts", "members.ts", "type-production.ts"].map(name => `${host}/decls/${name}`),
+    ...["definitions.ts", "index.ts", "placement.ts", "signatures.ts", "cycles.ts", "enums.ts", "heritage.ts", "iterator-result.ts", "members.ts", "type-production.ts"].map(name => `${host}/decls/${name}`),
     ...["embed.ts", "errors.ts", "frontier.ts", "index.ts", "literal-default.ts", "literal-fit.ts", "member-pause.ts", "operators.ts", "schemes.ts", "variables.ts",
-      "candidates.ts", "captures.ts", "construction.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
-    ...["authored-call.ts", "constraints.ts", "construction-target.ts", "frontier.ts", "groups.ts", "index.ts", "own-signature.ts", "solve-pause.ts", "solve.ts",
-      "candidates.ts", "captures.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
+      "candidates.ts", "captures.ts", "closure.ts", "closure-contribution.ts", "construction.ts", "dispatch.ts", "sums.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
+    ...["authored-call.ts", "callback-context.ts", "constraints.ts", "construction-target.ts", "frontier.ts", "groups.ts", "index.ts", "iterator-selection.ts", "own-signature.ts", "solve-pause.ts", "solve.ts",
+      "candidates.ts", "captures.ts", "call-application.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
     ...["elaborate.ts", "index.ts", "module.ts", "declarations.ts", "imports.ts", "class-construction.ts"].map(name => `${host}/elaborate/${name}`),
     ...["checked-inputs.ts", "driver.ts", "external-entries.ts", "infer-deps-step.ts", "inference-step.ts", "lower-mir-step.ts", "module-initialization.ts", "semantic-queries.ts", "wiring.ts",
-      "analysis-barrier.ts", "analysis-stop.ts", "index.ts", "layout-queries.ts", "publication.ts", "required-executions.ts", "source-barrier.ts", "static-values.ts", "typed-barrier.ts"].map(name => `${host}/pipeline/${name}`),
+      "analysis-barrier.ts", "analysis-stop.ts", "capture-selection.ts", "class-declaration-code.ts", "class-member-slot.ts", "index.ts", "iterator-executions.ts", "layout-queries.ts", "provider-members.ts", "publication.ts", "ready-executions.ts", "receiver-dispatch.ts", "reference-outputs.ts", "required-executions.ts", "source-barrier.ts", "static-values.ts", "typed-barrier.ts"].map(name => `${host}/pipeline/${name}`),
     ...["index.ts", "production.ts"].map(name => `${host}/validate/${name}`),
-    ...["index.ts", "lower.ts", "state.ts", "model.ts", "operands.ts", "control.ts", "condition.ts", "calls.ts", "bindings.ts", "array-initialization.ts", "class-construction.ts"].map(name => `${host}/lower-mir/${name}`),
-    ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
-    ...["index.ts", "materialize.ts"].map(name => `${host}/metadata/${name}`)].sort();
+    ...["index.ts", "lower.ts", "state.ts", "model.ts", "operands.ts", "operations.ts", "control.ts", "condition.ts", "calls.ts", "bindings.ts", "accessors.ts", "array-initialization.ts", "class-construction.ts", "suspension.ts"].map(name => `${host}/lower-mir/${name}`),
+    ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "integer-transfer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
+    ...["index.ts", "materialize.ts"].map(name => `${host}/metadata/${name}`),
+    `${host}/orchestration/handoff.ts`, `${host}/orchestration/index.ts`].sort();
   assert.equal(JSON.stringify(inventory), JSON.stringify(expectedInventory), "the complete actual current root equals the explicit reviewed inventory");
   for (const module of modules) await context.test(module.name, async () => {
     const ownSources = inventory.filter(path => sourceOwner(hostCatalogue, path)?.name === module.name);
@@ -603,60 +595,40 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
     const imports = entries => entries.map(([owner, names]) =>
       `import type { ${names} } from ${JSON.stringify(resolve(repository, "packages/host/dist", owner, "contract.js"))};`).join("\n");
     const rows = [
-      ["old-mir", [["ir-mir", "VerifyMir, MirBody"], ["ir-tir", "TirBody"], ["ir-types", "TypeOf, SignatureOf"]],
-        "export function read(verify: VerifyMir, body: MirBody, source: TirBody, typeOf: TypeOf, signatureOf: SignatureOf) { return verify(body, source, typeOf, signatureOf); }", 2554],
+      ["removed-infer-document", [["ir-infer", "ParseConstraints"]],
+        "export function read(parse: ParseConstraints) { return parse; }", 2305],
+      ["removed-mir-verifier", [["ir-mir", "VerifyMir"]],
+        "export type Removed = VerifyMir;", 2305],
       ["removed-decls-inputs-name", [["decls", "DeclsInputs"]],
         "export function read(deps: DeclsInputs) { return deps; }", 2305],
       ["removed-pipeline-error-data-alias", [["pipeline", "SemanticCycleErrorData"]],
         "export function read(data: SemanticCycleErrorData) { return data; }", 2305],
-      ["old-mir-context", [["ir-mir", "MirVerificationContext"]],
-        "export function read(context: MirVerificationContext) { const { bodyOwner, ...legacy } = context; void bodyOwner; const current: MirVerificationContext = legacy; return current; }", 2741],
-      ["old-hir-body-path-context", [["ir-hir", "HirVerificationContext"]],
-        "export function read(context: HirVerificationContext) { const { bodyPathOf, ...legacy } = context; void bodyPathOf; const current: HirVerificationContext = legacy; return current; }", 2741],
-      ["old-hir-definition-path-context", [["ir-hir", "HirVerificationContext"]],
-        "export function read(context: HirVerificationContext) { const { definitionPathOf, ...legacy } = context; void definitionPathOf; const current: HirVerificationContext = legacy; return current; }", 2741],
-      ["old-hir-native-array-context", [["ir-hir", "HirVerificationContext"]],
-        "export function read(context: HirVerificationContext) { const { nativeArrayAnnotationOf, ...legacy } = context; void nativeArrayAnnotationOf; const current: HirVerificationContext = legacy; return current; }", 2741],
+      ["retired-hir-verification", [["ir-hir", "VerifyHir"]],
+        "export type Removed = VerifyHir;", 2305],
+      ["retired-checked-image", [["ir-hir", "ProjectCheckedContent"]],
+        "export type Removed = ProjectCheckedContent;", 2305],
       ["old-backward", [["dataflow", "BackwardProblem, BlockState"], ["ir-mir", "MirTerminator"]],
         "export function read(problem: BackwardProblem<number>, term: MirTerminator, states: readonly BlockState<number>[]) { return problem.terminator(term, states); }", 2554],
-      ["old-program-context", [["ir-program", "ProgramVerificationContext"]],
-        "export function read(context: ProgramVerificationContext) { const { resources, ...legacy } = context; const current: ProgramVerificationContext = { ...legacy, limits: resources }; return current; }", 2353],
-      ["old-program-signature-context", [["ir-program", "ProgramVerificationContext"]],
-        "export function read(context: ProgramVerificationContext) { const { signatureIdOf, ...legacy } = context; void signatureIdOf; const current: ProgramVerificationContext = legacy; return current; }", 2741],
-      ["old-program-module-path-context", [["ir-program", "ProgramVerificationContext"]],
-        "export function read(context: ProgramVerificationContext) { const { modulePathOf, ...legacy } = context; void modulePathOf; const current: ProgramVerificationContext = legacy; return current; }", 2741],
-      ["old-program-definition-path-context", [["ir-program", "ProgramVerificationContext"]],
-        "export function read(context: ProgramVerificationContext) { const { definitionPathOf, ...legacy } = context; void definitionPathOf; const current: ProgramVerificationContext = legacy; return current; }", 2741],
+      ["removed-program-proof-context", [["ir-program", "ProgramVerificationContext"]],
+        "export type Removed = ProgramVerificationContext;", 2305],
       ["removed-unpaid-seed", [["ir-types", "SeedTypeInterner"]],
         "export type Removed = SeedTypeInterner;", 2724],
-      ["admit-table-without-work", [["ir-types", "AdmitTypeTable, TypeTable"]],
-        "export function read(admit: AdmitTypeTable, table: TypeTable) { return admit(table); }", 2554],
-      ["publication-without-usage", [["ir-types", "TypePublication, TypePublicationResult"]],
-        "export function read(value: TypePublication) { const result: TypePublicationResult = { kind: 'complete', value }; return result; }", 2322],
-      ["tir-module-without-module", [["ir-tir", "VerifyTirModule, TirVerifierInput"]],
-        "export function read(verify: VerifyTirModule, input: TirVerifierInput) { return verify(input); }", 2554],
-      ["tir-without-admission", [["ir-tir", "VerifyTir, TirVerifierInput"]],
-        "export function read(verify: VerifyTir, input: TirVerifierInput) { return verify(input); }", 2554],
-      ["tir-without-bound-invocation", [["ir-tir", "VerifyTir, TirBody, TirReadyReadAdmission, TirVerifierInput"]],
-        "export function read<Stop extends object>(verify: VerifyTir, input: TirVerifierInput, body: TirBody, admit: TirReadyReadAdmission<Stop>) { return verify(input, body, admit); }", 2554],
-      ["tir-module-without-admission", [["ir-tir", "VerifyTirModule, TirVerifierInput"]],
-        "export function read(verify: VerifyTirModule, input: TirVerifierInput) { return verify(input, input.module); }", 2554],
-      ["tir-scope-without-subject-and-visitor", [["ir-tir", "TirBindingTarget, TirVerifierInput"]],
-        "export function read(input: TirVerifierInput, target: TirBindingTarget) { return input.bindingScopesOf(target); }", 2554],
-      ["tir-removed-binding-owner-projection", [["ir-tir", "TirBindingOwners"]],
-        "export type Removed = TirBindingOwners;", 2724],
+      ["retired-types-table-ingress", [["ir-types", "AdmitTypeTable"]],
+        "export type Removed = AdmitTypeTable;", 2305],
+      ["retired-types-table-republication", [["ir-types", "ExportTypes"]],
+        "export type Removed = ExportTypes;", 2305],
+      ["retired-typed-proof", [["ir-tir", "VerifyTir"]],
+        "export type Removed = VerifyTir;", 2305],
+      ["retired-module-proof", [["ir-tir", "VerifyTirModule"]],
+        "export type Removed = VerifyTirModule;", 2305],
+      ["retired-facts-proof", [["ir-facts", "VerifyFacts"]],
+        "export type Removed = VerifyFacts;", 2305],
+      ["typed-operations-without-checked-source", [["ir-tir", "TirOperationsOf, TirBody"]],
+        "export function read(operations: TirOperationsOf, body: TirBody) { return operations(body); }", 2554],
       ["tir-closed-source-file-phase", [["ir-tir", "TypedSourceFile"]],
         "export function read(phase: TypedSourceFile) { const invalid: TypedSourceFile = { ...phase, checker: phase }; return invalid; }", 2353],
       ["tir-closed-nested-phase", [["ir-types", "BindingVector"]],
         "export function read(bindings: BindingVector) { const invalid: BindingVector = { ...bindings, views: bindings }; return invalid; }", 2353],
-      ["tir-removed-reflective-rule", [["ir-tir", "TirRule"]],
-        "export function read(): TirRule { return 'no-checker-payload'; }", 2322],
-      ["old-tir-flat-binding-scopes", [["ir-tir", "TirVerifierInput"]],
-        "export function read(input: TirVerifierInput) { const { bindingScopesOf, ...legacy } = input; void bindingScopesOf; const old = { ...legacy, bindingScopes: [] }; const current: TirVerifierInput = old; return current; }", 2741],
-      ["tir-site-with-body-node", [["ir-tir", "TirSite"], ["ids", "NodeRef"]],
-        "export function read(node: NodeRef) { const site: TirSite = { kind: 'node', node }; return site; }", 2322],
-      ["tir-module-with-body-site", [["ir-tir", "VerifyTirModule"], ["ids", "BodyId"]],
-        "export function read(body: BodyId): VerifyTirModule { return () => ({ kind: 'complete', violations: [{ rule: 'body-owner', site: { kind: 'body', body }, detail: [] }] }); }", 2322],
       ["signature-with-type-root", [["ir-types", "SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits, TypePublicationWork"], ["ids", "TyId"]],
         "export function read(substitute: SubstituteSignature, interner: TypeInterner, type: TyId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [type], bindings, limits, 'lexical', work); }", 2322],
       ["removed-scalar-substitute", [["ir-types", "Substitute, TypeInterner, BindingVector, TypeExpansionLimits, TypePublicationWork"], ["ids", "TyId"]],
@@ -669,52 +641,43 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
         "export function read(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits) { return substitute(interner, [signature], bindings, limits, 'lexical'); }", 2554],
       ["signature-with-unknown-substitution-mode", [["ir-types", "SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits, TypePublicationWork"], ["ids", "SigId"]],
         "export function read(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [signature], bindings, limits, 'implicit', work); }", 2345],
-      ["deleted-program-id-history-rule", [["ir-program", "ProgramRule"]],
-        "export function read() { const rule: ProgramRule = 'instantiation-preserves-existing-ids'; return rule; }", 2322],
+      ["removed-program-proof-rule", [["ir-program", "ProgramRule"]],
+        "export type Removed = ProgramRule;", 2305],
       ["old-binding-element", [["ir-tir", "TypedBinding, TypedBindingElement"]],
         "export function read(binding: TypedBinding) { const current: TypedBindingElement = binding; return current; }", 2322],
       ["old-library-binding", [["libraries", "LibraryExportBinding"]],
         "export type Removed = LibraryExportBinding;", 2724],
       ["old-library-context", [["libraries", "LibraryVerificationContext"]],
-        "export type Removed = LibraryVerificationContext;", 2724],
-      ["old-library-projection", [["libraries", "LibraryRoleVerificationContext"], ["ids", "LibraryExportIdentity"]],
-        "export function read(context: LibraryRoleVerificationContext, identity: LibraryExportIdentity) { return context.signatureOfExport(identity); }", 2339],
+        "export type Removed = LibraryVerificationContext;", 2305],
+      ["old-library-projection", [["libraries", "LibraryRoleVerificationContext"]],
+        "export type Removed = LibraryRoleVerificationContext;", 2305],
       ["old-summary-single-input", [["summaries", "BindDeclaredSummary, DeclaredSummaryInput"]],
         "export function read(bind: BindDeclaredSummary, input: DeclaredSummaryInput) { return bind(input); }", 2554],
-      ["unsupported-schema", [["ir-program", "SupportedProgramSchema"]],
-        "export const value: SupportedProgramSchema = 2;", 2322],
-      ...["block-terminator-total", "unwind-cleanup-complete", "suspension-return-cleanup", "effect-path-exact", "rvalue-effect-free"]
-        .map(rule => ["removed-" + rule, [["ir-mir", "MirRule"]], `export const value: MirRule = ${JSON.stringify(rule)};`, 2322]),
-      ...["module", "definition"].map(kind => ["removed-tir-" + kind, [["ir-tir", "TirSite"]],
-        `export const value: TirSite["kind"] = ${JSON.stringify(kind)};`, 2322]),
+      ["removed-schema", [["ir-program", "SupportedProgramSchema"]],
+        "export type Removed = SupportedProgramSchema;", 2305],
       ["removed-library-member-rule", [["libraries", "LibraryRule"]],
         'export const value: LibraryRule = "summary-binding-member-exact";', 2322],
     ];
     const positive = imports([
-      ["ir-mir", "VerifyMir, MirBody, MirVerificationContext, MirTerminator"],
-      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "ProgramVerificationContext, SupportedProgramSchema, SignatureRecord, PublishedBody"],
-      ["ir-types", "AdmitTypeTable, TypeTableAdmissionStop, TypeTableAdmissionWork, TypePublicationWork, TypeTable, TypePublicationResult, SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits"],
-      ["ir-tir", "TypedBinding, TypedBindingElement, VerifyTir, VerifyTirModule, TirVerifierInput, TirModule, TirBody, TirSite, TirReadyReadAdmission"], ["libraries", "LibraryRoleVerificationContext"],
-      ["ids", "LibraryExportIdentity, ModuleId, NodeId, BlockId, SigId"],
-    ]) + '\nexport function current<Stop extends TypeTableAdmissionStop>(verify: VerifyMir, body: MirBody, mir: MirVerificationContext, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], program: ProgramVerificationContext, binding: TypedBinding, libraries: LibraryRoleVerificationContext, identity: LibraryExportIdentity, admitTable: AdmitTypeTable, table: TypeTable, typeWork: TypeTableAdmissionWork<Stop>, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nconst schema: SupportedProgramSchema = 1; const definition = libraries.definitionOfExport(identity);\nreturn { findings: verify(body, mir), before: problem.terminator(term, states, null, account, block), resources: program.resources, mirVerification: program.mirVerification, element, hole, schema, definition, interner: admitTable(table, typeWork), signature: program.signatureIdOf(record.definition, record.kind, record.ordinal, record.bindings) };\n}\n';
-    write("positive.mts", positive + '\nexport function currentPublication(result: TypePublicationResult) { return result.kind === "complete" ? [result.work, result.createdRecords] : null; }\nexport function currentTir<Stop extends object>(verifyBody: VerifyTir, verifyModule: VerifyTirModule, input: TirVerifierInput, body: TirBody, module: TirModule, admit: TirReadyReadAdmission<Stop>) { const outside = verifyModule(input, module, admit); return { body: verifyBody(input, admit)(body), outside: outside.kind === "complete" ? outside.violations.map(violation => [violation.site.module, violation.site.node]) : outside.stop }; }\nexport function currentTirSite(module: ModuleId, node: NodeId): TirSite { return { kind: "node", module, node }; }\nexport function currentProgramSignature(substitute: SubstituteSignature, interner: TypeInterner, artifact: PublishedBody, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [artifact.tir.signature], bindings, limits, "lexical", work); }\nexport function currentSelectedSignature(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [signature], bindings, limits, "selected", work); }\n');
-    write("positive-hir-paths.mts", imports([["ir-hir", "HirVerificationContext, HirRule"], ["ids", "BodyId, DefId"]]) +
-      '\nexport function current(context: HirVerificationContext, body: BodyId, definition: DefId) { const rule: HirRule = "identity-path-exact"; return { body: context.bodyPathOf(body), definition: context.definitionPathOf(definition), rule }; }\n');
-    write("positive-program-paths.mts", imports([["ir-program", "ProgramVerificationContext, ProgramRule"], ["ids", "ModuleId, DefId"]]) +
-      '\nexport function current(context: ProgramVerificationContext, module: ModuleId, definition: DefId) { const rule: ProgramRule = "identity-path-exact"; return { module: context.modulePathOf(module), definition: context.definitionPathOf(definition), rule }; }\n');
-    write("positive-tir-scopes.mts", imports([["ir-tir", "TirVerifierInput, TirBindingTarget, TirBindingOwnerVisit, TirReadyReadAdmission, TirBody, VerifyTir, VerifyTirModule"], ["ir-types", "BodyInstance"]]) +
-      '\nexport function current<Stop extends object>(input: TirVerifierInput, subject: TirBody, instance: BodyInstance, visit: TirBindingOwnerVisit<Stop>, admit: TirReadyReadAdmission<Stop>, verify: VerifyTir, verifyModule: VerifyTirModule): Stop | null { const body: TirBindingTarget = { kind: "body", instance }; const scope = input.bindingScopesOf(body, subject, visit); if (scope.kind === "resource-stop") return scope.stop; const checked = verify(input, admit)(subject); if (checked.kind === "resource-stop") return checked.stop; const chapter = verifyModule(input, input.module, admit); return chapter.kind === "resource-stop" ? chapter.stop : null; }\n');
+      ["ir-mir", "MirTerminator, VisitMirControlEdges"],
+      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SignatureRecord, PublishedBody"],
+      ["ir-types", "InternTypeGraph, TypeGraphDeps, TypeGraphInput, TypePublicationWork, SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits"],
+      ["ir-tir", "TypedBinding, TypedBindingElement, TirBody, TirOperationsOf, TirOperationSource"],
+      ["ids", "BlockId, SigId"],
+    ]) + '\nexport function current(visit: VisitMirControlEdges, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], binding: TypedBinding, construct: InternTypeGraph, inputs: TypeGraphDeps, graph: TypeGraphInput, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nreturn { edges: visit(term, { kind: "targets", admit: () => null, visit: () => null }), before: problem.terminator(term, states, null, account, block), element, hole, issued: construct(inputs, graph), signature: record.signature };\n}\n';
+    write("positive.mts", positive + '\nexport function currentTir(operations: TirOperationsOf, body: TirBody, source: TirOperationSource) { return operations(body, source); }\nexport function currentProgramSignature(substitute: SubstituteSignature, interner: TypeInterner, artifact: PublishedBody, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [artifact.tir.signature], bindings, limits, "lexical", work); }\nexport function currentSelectedSignature(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [signature], bindings, limits, "selected", work); }\n');
     write("positive-decls-deps.mts", imports([["decls", "DeclsDeps"]]) +
       '\nexport function current(deps: DeclsDeps) { return deps.modules; }\n');
-    write("positive-library-association.mts", imports([["summaries", "DeclaredSummaryInput"], ["libraries", "NativeExportAssociation"]]) +
-      '\nexport function current(input: DeclaredSummaryInput): readonly NativeExportAssociation[] | null { return input.kind === "native" ? input.associations : null; }\n');
+    write("positive-library-association.mts", imports([["summaries", "DeclaredSummaryInput"],
+      ["libraries", "BindProviderLibraries, NativeExportAssociation, ProviderLibraryCapture"], ["snapshot", "PackageLibraryData"]]) +
+      '\nexport function current(input: DeclaredSummaryInput): readonly NativeExportAssociation[] | null { return input.kind === "native" ? input.associations : null; }\nexport function admit(bind: BindProviderLibraries, capture: ProviderLibraryCapture, data: readonly PackageLibraryData[]) { return bind(capture, data); }\n');
     for (const [name, entries, text] of rows) write(name + ".mts", imports(entries) + "\n" + text + "\n");
     write("tsconfig.json", JSON.stringify({ compilerOptions: {
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noUnusedLocals: true,
       noUnusedParameters: true, noImplicitReturns: true, noFallthroughCasesInSwitch: true, skipLibCheck: false,
       noEmit: true, target: "es2022", lib: ["es2022"], types: [], module: "nodenext", moduleResolution: "nodenext",
       verbatimModuleSyntax: true,
-    }, files: ["positive.mts", "positive-hir-paths.mts", "positive-program-paths.mts", "positive-tir-scopes.mts", "positive-decls-deps.mts",
+    }, files: ["positive.mts", "positive-decls-deps.mts",
       "positive-library-association.mts", ...rows.map(([name]) => name + ".mts")] }));
     const result = spawnSync(process.execPath, [deps.compiler, "--project", resolve(root, "tsconfig.json"), "--pretty", "false"], {
       cwd: root, encoding: "utf8", maxBuffer: 4_194_304, timeout: 90_000,

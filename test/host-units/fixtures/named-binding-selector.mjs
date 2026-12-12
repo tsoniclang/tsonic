@@ -7,7 +7,6 @@ export async function checkNamedBindingSelectors() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { checkedBindingKeyOf, checkedSourceBindingFieldOf } = await import("../../../packages/host/dist/ir-hir/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../../packages/host/dist/ir-program/index.js");
   const { accountFailure, chargeResultEntries, chargeWork, createAccount } = await import("../../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
   const { readType } = await import("../../../packages/host/dist/ir-types/index.js");
@@ -63,8 +62,4 @@ export async function checkNamedBindingSelectors() {
   const reads = body.mir.places.filter(place => place.base.kind === "place" && place.base.projection.kind === "field");
   assert.deepEqual(reads.map(row => [row.base.tir.node, row.base.projection.member.decision.primary]),
     elements.map((row, index) => [row.id, expectedFields[index]]));
-  const printed = printModuleBodies(result.value.index, chapter);
-  const parsed = parseModuleBodies(result.value.index, printed);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(result.value.index, parsed.value) === printed, true);
 }

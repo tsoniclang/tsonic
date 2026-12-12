@@ -2,9 +2,9 @@ import type { CallerRefusal, DataflowAccount } from "../dataflow/contract.js";
 import type { BoundProducerId, OriginsId, ValueContextId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type {
-  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryBacking, SummaryRetention, SummaryResultCell,
+  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryRetention, SummaryCompletionCell, SummaryCompletionValue,
 } from "./summary-data.js";
-import type { LogicalCellRef } from "./cells-data.js";
+import type { LogicalCellRef, LogicalCellRow } from "./cells-data.js";
 import type { MirPoint, RelationalOwner, SummaryKey } from "./relations-data.js";
 import type { OpenBoundaryRef, OriginsRef, RelationalArena } from "./arena-data.js";
 import type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationEvent } from "./initialization-data.js";
@@ -15,6 +15,7 @@ export interface ValueEntryBinding {
 }
 
 export interface AppliedProducerValue {
+  readonly callableReceiver?: AppliedOriginsValue;
   readonly at: { readonly execution: Execution; readonly point: MirPoint };
   readonly context: ValueContextId;
   readonly producer: { readonly owner: RelationalOwner; readonly producer: BoundProducerId };
@@ -37,6 +38,16 @@ export interface AppliedValues {
   readonly subjects: readonly AppliedSubject[];
 }
 
+export interface DiscardedCompletionCell {
+  readonly kind: "discarded-completion";
+  readonly exit: "return" | "unwind";
+}
+
+export interface BoundHeldProjection {
+  readonly kind: "held-projection";
+  readonly cell: LogicalCellRow;
+}
+
 export interface SummaryApplicationInput {
   readonly summary: Summary;
   readonly callee: SummaryKey;
@@ -44,7 +55,7 @@ export interface SummaryApplicationInput {
   readonly context: ValueContextId;
   readonly caller: RelationalArena;
   readonly entries: readonly ValueEntryBinding[];
-  readonly cells: readonly BoundInitializationCell[];
+  readonly cells: readonly (BoundInitializationCell | DiscardedCompletionCell | BoundHeldProjection)[];
   readonly events: readonly InitializationEvent[];
   readonly eventBindings: readonly BoundInitializationEvent[];
 }
@@ -59,12 +70,21 @@ export interface SummaryApplicationLimits {
 
 export type AppliedCell =
   | { readonly kind: "written" }
+  | DiscardedCompletionCell
+  | BoundHeldProjection
   | { readonly kind: "located"; readonly targets: readonly [LogicalCellRef, ...LogicalCellRef[]]; readonly same: LogicalCellRef | null };
 
-export interface AppliedWrite {
-  readonly target: AppliedCell & { readonly kind: "located" };
+export interface AppliedWrite<Target = AppliedCell & { readonly kind: "located" }> {
+  readonly target: Target;
   readonly value: AppliedOriginsValue;
 }
+
+export type AppliedExitWrite = AppliedWrite<BoundHeldProjection | (AppliedCell & { readonly kind: "located" })>;
+
+export type AppliedCompletionValue =
+  | { readonly kind: "cell"; readonly source: SummaryCompletionCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }
+  | { readonly kind: "class-default"; readonly source: Extract<SummaryCompletionValue, { readonly kind: "class-default" }>;
+      readonly baseline: "absent" | AppliedOriginsValue };
 
 export interface AppliedContext {
   readonly receiver: AppliedOriginsValue | null;
@@ -97,8 +117,8 @@ export interface AppliedSummary {
   readonly thrown: AppliedOriginsValue;
   readonly writes: readonly AppliedWrite[];
   readonly concurrentWrites: readonly AppliedWrite[];
-  readonly contentsOnReturn: readonly AppliedWrite[];
-  readonly contentsOnUnwind: readonly AppliedWrite[];
+  readonly contentsOnReturn: readonly AppliedExitWrite[];
+  readonly contentsOnUnwind: readonly AppliedExitWrite[];
   readonly parameters: readonly { readonly source: ParameterEffect; readonly values: readonly AppliedSubject[] }[];
   readonly captures: readonly { readonly source: CaptureEffect; readonly values: readonly AppliedSubject[];
     readonly cells: readonly AppliedCell[] }[];
@@ -106,6 +126,5 @@ export interface AppliedSummary {
     readonly into: EscapeTarget }[];
   readonly callbacks: readonly AppliedCallback[];
   readonly initialization: readonly BoundInitializationRow[];
-  readonly resultCells: readonly { readonly source: SummaryResultCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }[];
-  readonly backing: readonly { readonly source: SummaryBacking; readonly pointer: AppliedOriginsValue; readonly cell: AppliedCell }[];
+  readonly completionValues: readonly AppliedCompletionValue[];
 }

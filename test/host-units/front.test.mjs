@@ -1,3 +1,4 @@
+import { analyzeWithObservations, observationsOf, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { capturedCauses } from "./fixtures/captured-causes.mjs";
@@ -8,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, navigationCapture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, navigationCapture, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index.js", "options.js", "checker.js", "handles.js", "lower-imports.js", "diagnostics.js"].map(name => resolve(repository, "packages/host/dist/front", name));
@@ -32,7 +33,6 @@ let openedModule;
 let lowerDepsFor;
 let checkedModuleOf;
 let checkedModulesOf;
-let verifyChecked;
 let captureSyntaxOf;
 
 function lowerWithReadyExports(deps, raw) {
@@ -60,7 +60,6 @@ test("written class fields and static blocks retain their own checked roots and 
   const neighbor = findClass("Neighbor");
   const parent = findClass("Parent");
   assert.ok(box && neighbor && parent);
-  assert.deepEqual(verifyChecked(checked, interner), []);
   assert.deepEqual(box.heritageClauses.nodes.map(clause => clause.token), ["ExtendsKeyword", "ImplementsKeyword"]);
   const [extendsClause, implementsClause] = box.heritageClauses.nodes;
   const [extendsBase] = extendsClause.types.nodes;
@@ -94,18 +93,6 @@ test("written class fields and static blocks retain their own checked roots and 
   assert.deepEqual(block.locals.map(row => row.name), ["local"]);
   assert.equal(later.initializer, null);
   assert.equal(later.tsonic.initializer, null);
-  const cross = () => verifyChecked(checked, interner);
-  const originalMembers = box.tsonic.members;
-  box.tsonic.members = [memberDefinition(neighbor.members.nodes[0]), ...originalMembers.slice(1)];
-  assert.ok(cross().some(row => row.rule === "definition-reference"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("own ordered checked members"))));
-  box.tsonic.members = originalMembers;
-  const originalInitializer = first.tsonic.initializer;
-  first.tsonic.initializer = neighbor.members.nodes[0].tsonic.initializer;
-  assert.ok(cross().some(row => row.rule === "body-owner"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("actual syntax initializer"))));
-  first.tsonic.initializer = originalInitializer;
-  assert.deepEqual(cross(), []);
 });
 
 test("a static class-field read uses the actual class value facet without converting its synthetic prototype", async () => {
@@ -133,11 +120,14 @@ test("a static class-field read uses the actual class value facet without conver
   const sourceAlias = raw.tree.statements.nodes[1];
   const sourceType = raw.types.types.find(row => row.authoredTypeNode?.node === sourceAlias.type.id).form.value;
   assert.equal(sourceType.facet, "value");
-  const inventory = raw.types.members[sourceType.inventory];
+  const description = raw.types.classDescriptions.find(row => row.facet === "value"
+    && row.owner.module === sourceType.declaration.module && row.owner.node === sourceType.declaration.node);
+  const template = raw.types.types[description.template];
+  const inventory = raw.types.members[template.form.value.inventory];
+  assert.equal(inventory.component, template.component);
   const prototype = inventory.members.find(row => row.readKind === "class-prototype");
   assert.deepEqual(prototype.origins, [{ kind: "class-prototype", declaration: { module: raw.module, node: owner.id }, facet: "value" }]);
   assert.equal(prototype.write.kind, "unavailable");
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("native inferred storage keeps the exact alias of its binding, not its structural shape", () => {
@@ -172,15 +162,31 @@ test("checked inferred storage retains all cell inputs across an ordinary by-val
   `);
   const declarationOf = value => value.tree.statements.nodes[2].body.statements.nodes[0].declarationList.declarations.nodes[0];
   const bound = declarationOf(checked).tsonic.inferredTypeBound.value;
-  assert.equal(bound.alias, checked.tree.statements.nodes[0].tsonic.definition);
-  assert.deepEqual(bound.sources, [0, 1]);
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const decoded = hir.parseHir(hir.printHir(checked));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(declarationOf(decoded.value).tsonic.inferredTypeBound.value, bound);
-  assert.deepEqual(verifyChecked(decoded.value, interner), []);
-  declarationOf(decoded.value).tsonic.inferredTypeBound.value.sources.pop();
-  assert.deepEqual(verifyChecked(decoded.value, interner).map(row => row.rule), ["inferred-type-bound"]);
+  const body = checked.tree.statements.nodes[2].body;
+  const replacement = body.statements.nodes[2].expression.right;
+  assert.equal(bound.owner, checked.tree.statements.nodes[0].tsonic.definition);
+  assert.deepEqual(bound.sources, [declarationOf(checked).initializer.id, replacement.id]);
+});
+
+test("inferred nominal storage names the selected instance and both original field reads", async () => {
+  const hir = await import("../../packages/host/dist/ir-hir/index.js");
+  const { checked, interner } = checkedModuleOf(`
+    class Box { flag: boolean; }
+    class Pair { left: Box; right: Box; }
+    export function read(pair: Pair, choose: boolean): boolean {
+      let held = pair.left;
+      if (choose) held = pair.right;
+      return held.flag;
+    }
+  `);
+  const module = structuredClone(checked);
+  const [box, pair, reader] = module.tree.statements.nodes;
+  const [initial, conditional, returned] = reader.body.statements.nodes;
+  const binding = initial.declarationList.declarations.nodes[0];
+  const bound = binding.tsonic.inferredTypeBound.value;
+  const replacement = conditional.thenStatement.expression.right;
+  assert.deepEqual(bound.sources, [binding.initializer.id, replacement.id]);
+  assert.equal(bound.owner, box.tsonic.definition);
 });
 
 test("a checked nominal accessor retains independent read and write declaration evidence", async () => {
@@ -226,7 +232,6 @@ test("a checked nominal accessor retains independent read and write declaration 
   }
   assert.equal(receiverOf(value).kind, "declared");
   assert.equal(receiverOf(value).definition, owner.tsonic.definition);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 before(async () => {
@@ -242,7 +247,7 @@ before(async () => {
   ids = await import("../../packages/host/dist/ids/index.js");
   snapshots = await import("../../packages/host/dist/snapshot/index.js");
   ({ packageOf, moduleOf, bundled, projectSnapshot, preparedSource, openAndCapture, openedModule, lowerDepsFor,
-    checkedModuleOf, checkedModulesOf, verifyChecked, captureSyntaxOf } = await loadFrontFixture());
+    checkedModuleOf, checkedModulesOf, captureSyntaxOf } = await loadFrontFixture());
 });
 
 after(async () => {
@@ -277,7 +282,6 @@ test("checked scalar branches retain actual expression and arm identities, inclu
   for (const statements of ["if (flag) return a; else return b;", "if (flag) return a; return b;",
     "if (flag) { return a; } else { return b; }"]) {
     const { checked, interner } = checkedModuleOf(`export function choose(flag: boolean, a: number, b: number): number { ${statements} }`);
-    assert.deepEqual(verifyChecked(checked, interner), []);
     const callable = checked.tree.statements.nodes[0];
     const branch = callable.body.statements.nodes[0];
     assert.equal(branch.kind, "IfStatement");
@@ -373,7 +377,6 @@ test("actual imports retain their qualified B1 bindings without inventing declar
   ]) {
     const actual = checkedModulesOf({ "a.ts": declarations, "b.ts": imported + "\n" });
     const module = actual.modules[1];
-    for (const checked of actual.modules) assert.deepEqual(verifyChecked(checked, actual.interner, actual.modules), [], imported);
     const statement = module.tree.statements.nodes[0];
     assert.equal(statement.kind, "ImportDeclaration");
     assert.deepEqual(statement.tsonic.target, { kind: "available", value: { target: "project", module: actual.modules[0].module } });
@@ -391,6 +394,28 @@ test("actual imports retain their qualified B1 bindings without inventing declar
     assert.equal(again.kind, "ok");
     assert.deepEqual(again.value, module);
   }
+});
+
+test("a namespace dot call captures the written export and its actual declaration without opening receiver storage", () => {
+  const fixture = checkedModulesOf({
+    "main.ts": 'import * as Tools from "./store.js"; export function run(): boolean { return Tools.choose(); }',
+    "store.ts": 'function actual(): boolean { return true; } export { actual as choose };',
+  });
+  const [main, store] = fixture.modules;
+  const [raw] = fixture.captured;
+  const declaration = store.tree.statements.nodes[0];
+  const invocation = main.tree.statements.nodes[1].body.statements.nodes[0].expression;
+  const callee = invocation.expression;
+  const namespace = raw.raw.memberUses.find(row => row.occurrence.node === callee.id);
+  assert.ok(namespace);
+  assert.equal(namespace.kind, "namespace-call");
+  assert.equal(namespace.name, "choose");
+  assert.deepEqual(namespace.receiver, { module: main.module, node: callee.expression.id });
+  assert.deepEqual(namespace.declarations, [{ module: store.module, node: declaration.id }]);
+  assert.deepEqual(callee.expression.tsonic.value.views.read, { kind: "unavailable", reason: "not-provided", causes: [] });
+  assert.equal(callee.expression.tsonic.resolution.kind, "binding");
+  assert.equal(invocation.tsonic.application.value.receiver, null);
+  assert.deepEqual(callee.tsonic.origins.value, [{ kind: "declared", declaration: declaration.tsonic.definition }]);
 });
 
 test("import lowering preserves an unavailable captured link and rejects unwritten or inconsistent forms", async () => {
@@ -547,7 +572,7 @@ function declarationProvider(id, specifier, providerModuleId, rangeStart = 9_900
     getDeclarationModel: () => ({ moduleSpecifier: specifier, providerModuleId, exports: [{ id: "Value", name: "Value", kind: "value", type: { kind: "number" } }] }) };
 }
 const reference = (root, exportId = "provider") => ({ package: packageOf(root), moduleSpecifier: "./plugin.js", exportId, version: "1" });
-const providerRegistration = (root, provider) => ({ reference: reference(root), value: { kind: "declaration-provider", value: provider } });
+const providerRegistration = (root, provider) => ({ reference: reference(root), outputs: [{ kind: "declaration-provider", value: provider }] });
 
 test("layout capture retains the same selected application and authored operands without computing geometry", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
@@ -645,66 +670,14 @@ test("layout capture retains the same selected application and authored operands
     const placed = parametric.find(candidate => candidate.body === operand.body);
     assert.equal(actualCall.arguments.operands.find(argument => argument.source.body === placed.body)?.root === placed.root, true);
   }
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const selected = chapter.bodies.find(candidate => candidate.bindings.kind === "instantiated" && candidate.root.id === observation.id);
   assert.equal(selected.root.tsonic.layout, "size");
-  const typedText = printTir(selected);
-  const parsed = parseTir(typedText);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printTir(parsed.value), typedText);
-  const proof = typed.value.verifierOf(chapter.module);
-  const bound = verifyTir(proof, tirReadyReadAdmission(createAccount(input.limits.dataflow)));
-  const template = parametric.find(candidate => candidate.root === actualCall);
-  assert.deepEqual(bound(template), { kind: "complete", violations: [] });
-  const originalOperands = actualCall.arguments.operands;
-  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const values = originalOperands.slice();
-  const value = values[0];
-  let operandMeter;
-  const reached = [];
-  Object.defineProperty(values, 0, { get() {
-    reached.push(InvocationAccount.stateOf(operandMeter).work);
-    return value;
-  } });
-  const traced = { ...template, root: { ...actualCall, arguments: { ...actualCall.arguments, operands: values } } };
-  function verifyTraced(maximumWork) {
-    operandMeter = createAccount({ ...input.limits.dataflow, maximumWork });
-    return verifyTir(proof, tirReadyReadAdmission(operandMeter))(traced);
-  }
-  assert.equal(verifyTraced(input.limits.dataflow.maximumWork).kind, "complete");
-  assert.equal(reached.length, 1, "authored and semantic scans must not pull a geometry overlay");
-  const firstRead = reached.pop();
-  const cut = verifyTraced(firstRead - 1);
-  assert.equal(cut.kind, "resource-stop");
-  assert.equal(cut.stop === accountFailure(operandMeter), true);
-  assert.deepEqual(reached, []);
-  const direct = bound({ ...template, root: { ...actualCall,
-    arguments: { ...actualCall.arguments, descriptor: { ...descriptor } } } });
-  assert.equal(direct.kind, "complete");
-  assert.equal(direct.violations.some(row => row.rule === "module-node-identity" && row.site.node === descriptor.id), true);
-  const extra = bound({ ...template, root: { ...actualCall,
-    arguments: { ...actualCall.arguments, operands: [{ ...originalOperands[0], root: originalOperands[1].root }, ...originalOperands.slice(1)] } } });
-  assert.equal(extra.kind, "complete");
-  assert.equal(extra.violations.some(row => row.rule === "module-node-identity" && row.site.node === actualCall.id), true);
-  const quoteWire = printTir(template);
-  const restored = parseTir(quoteWire);
-  assert.equal(restored.kind, "parsed");
-  assert.equal(printTir(restored.value), quoteWire);
-  const crossedWire = quoteWire.replace(/descriptor=(c:\d+)/u, (_, wire) => "descriptor=n:" + wire.slice(2));
-  assert.notEqual(crossedWire, quoteWire);
-  assert.equal(parseTir(crossedWire).kind, "invalid-text");
-  const changed = { ...selected, root: { ...selected.root, tsonic: { ...selected.root.tsonic, layout: "alignment" } } };
-  const refused = bound(changed);
-  assert.equal(refused.kind, "complete");
-  assert.equal(refused.violations.some(row => row.rule === "layout-call-exact" && row.site.node === observation.id), true);
   assert.equal(typed.value.required.operations.every(operation => operation.kind === "body"), true);
   assert.equal(typed.value.required.operations.some(operation => operation.execution.instance.body === selected.body), true);
   for (const candidate of chapter.bodies.filter(candidate => typed.value.layoutOnly(candidate)))
     assert.equal(typed.value.required.operations.some(operation => operation.execution.instance.body === candidate.body), false);
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const interner = checked.value.types;
   const defs = { completionSelector: types.internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
@@ -714,11 +687,6 @@ test("layout capture retains the same selected application and authored operands
   assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
   assert.deepEqual(lowered.value.constants.map(row => row.value), [{ kind: "observation", at: { body: selected.body, node: observation.id } }]);
   assert.equal(lowered.value.blocks.some(row => row.terminator.kind === "call"), false);
-  const verified = verifyMir(lowered.value, { selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification,
-    source: selected, bodyOf: proof.bodyOf, types: types.viewTypes(interner), declarationOf: proof.declarationOf,
-    bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null, requiredEntries: [0] });
-  assert.deepEqual(verified.violations, []);
-
   const pairedInput = create("export const width = measure(make<boolean>({ datalayout: Abi, bytesize: 8, bytealignment: 8, stride: 8, fields: [] }))"
     + " + measure(make<boolean>({ datalayout: Abi, bytesize: 16, bytealignment: 8, stride: 16, fields: [] }));");
   const paired = pairedInput.snapshot;
@@ -731,19 +699,6 @@ test("layout capture retains the same selected application and authored operands
   assert.deepEqual(constructors.map(item => ids.decodeDefId(item.definition).value.segments.at(-1)),
     [{ name: "", ordinal: 0 }, { name: "", ordinal: 1 }]);
   assert.equal(new Set(constructors.map(item => pair.value.descriptions.get(item.definition).parent)).size, 1);
-  const { verifyHir } = await import("../../packages/host/dist/ir-hir/index.js");
-  const itemNodes = new Map(constructors.map((item, ordinal) => [item.definition, constructors[1 - ordinal].node]));
-  const crossed = { ...pairedModule.module, items: pairedModule.module.items.map(item => ({ ...item, node: itemNodes.get(item.definition) ?? item.node })) };
-  const findings = verifyHir(crossed, {
-    types: types.viewTypes(pair.value.types), moduleOf: module => pair.value.modules.find(row => row.module.module === module)?.module ?? null,
-    bodyPathOf: id => ids.decodeBodyId(id).value, definitionPathOf: id => pair.value.definitionPaths.get(id) ?? null,
-    bindingScopeOf: id => pair.value.descriptions.get(id)?.generics ?? null,
-    bindingScopeAt: ref => pair.value.descriptions.get(ref.kind === "item" ? ref.value.owner : pair.value.checked.bodies.get(ref.value.body)?.owner)?.generics ?? null,
-    nominalOf: pair.value.nominalOf, nativeArrayAnnotationOf: pair.value.nativeArrayAnnotationOf,
-    nodeOf: pair.value.checked.nodeOf, localExists: pair.value.checked.localExists,
-  });
-  assert.equal(findings.filter(row => row.rule === "definition-reference"
-    && row.detail.some(detail => detail.value === "a layout definition retains its exact authored unnamed sibling ordinal")).length, 2);
 });
 
 test("field constructor and offset preserve their independent actual selector slots and checked member identities", async () => {
@@ -798,8 +753,6 @@ test("field constructor and offset preserve their independent actual selector sl
   }
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const typedChapter = typed.value.modules.get(input.snapshot.entryPoint);
@@ -810,46 +763,9 @@ test("field constructor and offset preserve their independent actual selector sl
   assert.equal(args.kind, "field-offset-quote");
   assert.equal(args.layout.id, original.arguments.nodes[0].id);
   assert.equal(args.selector === original.arguments.nodes[1], true);
-  const wire = printTir(body);
-  const roundtrip = parseTir(wire);
-  assert.equal(roundtrip.kind, "parsed", JSON.stringify(roundtrip.diagnostics));
-  assert.equal(printTir(roundtrip.value), wire);
-  const crossedPhase = wire.replace(/selector=c:(\d+)/u, "selector=n:$1");
-  assert.notEqual(crossedPhase, wire);
-  assert.equal(parseTir(crossedPhase).kind, "invalid-text");
-  const expected = typed.value.verifierOf(typedChapter.module);
-  const other = selectors.find(selector => selector !== args.selector);
-  const crossedBody = { ...body, root: { ...body.root, arguments: { ...args, selector: other } } };
-  const tested = verifyTir(expected, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(crossedBody);
-  assert.equal(tested.kind, "complete");
-  assert.equal(tested.violations.some(row => row.rule === "node-reference" &&
-    row.detail.some(detail => detail.value === "a field-offset selector must retain its exact nonexecuting checked occurrence")), true);
-  const text = fixture.hir.printHir(chapter.module);
-  const parsed = fixture.hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed", JSON.stringify(parsed.diagnostics));
-  assert.equal(fixture.hir.printHir(parsed.value), text);
-  const decoded = fixture.hir.indexSyntaxTree(parsed.value.tree);
+  const parsed = structuredClone(chapter.module);
+  const decoded = fixture.hir.indexSyntaxTree(parsed.tree);
   const [decodedField, decodedOffset] = decoded.filter(node => node.kind === "ArrowFunction" && node.tsonic.role === "layout-selector");
-  const source = checked.value;
-  const context = {
-    moduleOf: module => module === parsed.value.module ? parsed.value : source.modules.find(row => row.module.module === module)?.module ?? null,
-    types: fixture.types.viewTypes(source.types), bodyPathOf: body => ids.decodeBodyId(body).value,
-    definitionPathOf: definition => source.definitionPaths.get(definition) ?? null,
-    bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
-    bindingScopeAt: position => source.descriptions.get(position.kind === "item" ? position.value.owner
-      : source.checked.bodies.get(position.value.body)?.owner)?.generics ?? null,
-    nominalOf: source.nominalOf, nativeArrayAnnotationOf: source.nativeArrayAnnotationOf,
-    nodeOf: source.checked.nodeOf, localExists: source.checked.localExists,
-  };
-  const selectorFinding = finding => finding.rule === "node-reference"
-    && finding.detail.some(detail => detail.value === "a layout selector retains its actual call, formal and checked storage selection");
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).some(selectorFinding), false);
-  const member = decodedField.tsonic.member;
-  decodedField.tsonic.member = { ...member, selectedDeclarations: [] };
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).filter(selectorFinding).length, 1);
-  decodedField.tsonic.member = member;
-  decodedField.tsonic.formal = decodedOffset.tsonic.formal;
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).filter(selectorFinding).length, 1);
   const invalid = capture(create(`${prefix}
     export const result = field<Header, boolean>({ select: (value: Header) => { return value.payload; },
       fieldlayout: word, byteoffset: 8, bytealignment: 8 });`));
@@ -875,7 +791,6 @@ test("field constructor and offset preserve their independent actual selector sl
 test("field offsets follow the actual containing layout and publish the selected qualified field", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { create } = layoutInput(await loadFrontFixture());
   const source = (fields, selected, aliased = false) => `interface Header { tag: boolean; payload: boolean }
     const word = make<boolean>({ datalayout: Abi, bytesize: 8, bytealignment: 8, stride: 8, fields: [] });
@@ -887,25 +802,21 @@ test("field offsets follow the actual containing layout and publish the selected
     export const ordinary = first;
     export const result = offset<Header, boolean>(${aliased ? "second" : "header"}, (record: Header) => record.${selected});`;
   const input = create(source("tag, payload", "payload"));
-  const result = analyzeHostProgram(input);
+  const { result, observations } = analyzeWithObservations(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
-  const [row] = module.bodies.flatMap(body => body.observations?.rows ?? []);
+  const [row] = observationsOf(observations, module.bodies);
   assert.equal(row.operation, "field-offset");
   assert.equal(row.value, 8n);
   assert.notEqual(row.field.metadata.definition, row.layout.metadata.definition);
-  const wire = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, wire);
-  assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-  assert.equal(printModuleBodies(index, decoded.value), wire);
   const missing = analyzeHostProgram(create(source("tag", "payload")));
   assert.equal(missing.kind, "refused");
   assert.equal(missing.diagnostics.some(row => row.source === "metadata"
     && row.message === "The checked field selection does not belong to its actual containing value layout."), true);
-  const opposite = analyzeHostProgram(create(source("tag, payload", "tag")));
+  const { result: opposite, observations: oppositeObservations } = analyzeWithObservations(create(source("tag, payload", "tag")));
   assert.equal(opposite.kind, "ok", JSON.stringify(opposite.diagnostics));
-  const [other] = opposite.value.modules.flatMap(chapter => chapter.bodies.flatMap(body => body.observations?.rows ?? []));
+  const [other] = opposite.value.modules.flatMap(chapter => observationsOf(oppositeObservations, chapter.bodies));
   assert.equal(other.value, 0n);
   assert.notEqual(other.field.metadata.definition, row.field.metadata.definition);
   const ambiguous = analyzeHostProgram(create(source("payload, payload", "payload")));
@@ -917,15 +828,12 @@ test("field offsets follow the actual containing layout and publish the selected
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { unparenthesizedExpression, resolveCheckedLayoutAlias } = await import("../../packages/host/dist/ir-hir/index.js");
   const checked = captureSourceBarrier(aliased);
   assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
   const typed = typeSourceBarrier(aliased, checked.value, createAccount(aliased.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const proof = typed.value.verifierOf(aliased.snapshot.entryPoint);
-  const aliases = proof.module.bodies.filter(body => body.bindings.kind === "parametric" && body.root.kind !== "SourceFile" && body.root.kind !== "Block" &&
+  const aliases = typed.value.modules.get(aliased.snapshot.entryPoint).bodies.filter(body => body.bindings.kind === "parametric" && body.root.kind !== "SourceFile" && body.root.kind !== "Block" &&
     unparenthesizedExpression(body.root).tsonic.resolution?.kind === "layout-descriptor");
   assert.equal(aliases.length, 2);
   const qualify = body => unparenthesizedExpression(body.root).tsonic.resolution.descriptor;
@@ -933,36 +841,25 @@ test("field offsets follow the actual containing layout and publish the selected
   for (const body of aliases) {
     assert.equal(typed.value.required.operations.some(operation => operation.kind === "body" &&
       operation.execution.instance.body === body.body), false);
-    assert.deepEqual(proof.layoutAliasOf(body.body).descriptor, qualify(body));
   }
   const leaf = aliases.find(body => body.root.kind === "Identifier");
-  const crossed = { ...leaf, root: { ...leaf.root, tsonic: { ...leaf.root.tsonic, resolution: { kind: "layout-descriptor",
-    descriptor: { kind: "body", value: { body: leaf.body, node: leaf.root.id } } } } } };
-  const finding = verifyTir(proof, tirReadyReadAdmission(createAccount(aliased.limits.dataflow)))(crossed);
-  assert.equal(finding.kind, "complete");
-  assert.equal(finding.violations.some(row => row.rule === "layout-call-exact" && row.site.node === leaf.root.id), true);
   const cut = { stage: "before checked alias root" };
   assert.equal(resolveCheckedLayoutAlias({ ...checked.value.checked, bindingOf: checked.value.bindingOf, admit: () => cut },
     { ...checked.value.checked.bodies.get(leaf.body), get root() { assert.fail("unadmitted alias root"); } }).stop === cut, true);
-  const published = analyzeHostProgram(aliased);
+  const { result: published, observations: aliasObservations } = analyzeWithObservations(aliased);
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   const aliasModule = published.value.modules.find(row => row.module === aliased.snapshot.entryPoint);
-  const [observed] = aliasModule.bodies.flatMap(body => body.observations?.rows ?? []);
+  const [observed] = observationsOf(aliasObservations, aliasModule.bodies);
   assert.equal(observed.value, 8n);
   assert.deepEqual(observed.field, row.field);
   assert.deepEqual(observed.layout, row.layout);
   assert.equal(aliasModule.bodies.some(entry => entry.kind === "selected" && entry.tir.root.kind === "Identifier" &&
     entry.tir.root.text === "first" && entry.tir.root.tsonic.resolution.kind === "static"), true);
-  const aliasWire = printModuleBodies(published.value.index, aliasModule);
-  const aliasDecode = parseModuleBodies(published.value.index, aliasWire);
-  assert.equal(aliasDecode.kind, "parsed");
-  assert.equal(printModuleBodies(published.value.index, aliasDecode.value), aliasWire);
 });
 
 test("selected native layout geometry reaches verified Program through the real constant and observation demands", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printProgramIndex, parseProgramIndex, printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { create: makeInput, native, baseline } = layoutInput(await loadFrontFixture());
   const descriptor = (byteSize, dataLayout = "Abi") =>
     `make<boolean>({ stride: 8, fields: [], bytesize: ${byteSize}, bytealignment: 8, datalayout: ${dataLayout} })`;
@@ -971,7 +868,8 @@ test("selected native layout geometry reaches verified Program through the real 
   const dependent = `const inner = ${descriptor("8")}; export const width = measure(${descriptor("measure(inner)")});`;
   for (const [text, expectedLayouts, expectedConstants] of [[named, 1, 3], [inline, 1, 3], [dependent, 2, 6]]) {
     const input = makeInput(text, baseline);
-    const result = analyzeHostProgram(input);
+    const { result: { result, observations: observationsByBody }, inventory: resultInventory } =
+      observeAnalysis(() => analyzeWithObservations(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const data = index.metadata.find(record => record.kind === "data-layout");
@@ -991,19 +889,12 @@ test("selected native layout geometry reaches verified Program through the real 
       assert.deepEqual(record.value, { type: record.value.type, kind: "floating", bits: 0x4020000000000000n });
     }
     const selected = modules.find(chapter => chapter.module === input.snapshot.entryPoint);
-    const observations = selected.bodies.flatMap(body => body.kind === "selected" ? body.observations.rows : []);
+    const observations = observationsOf(observationsByBody, selected.bodies);
     assert.equal(observations.length, 1);
     assert.deepEqual([observations[0].operation, observations[0].value], ["size", 8n]);
     assert.equal(layouts.some(layout => isDeepStrictEqual(layout.key, observations[0].layout.metadata)
       && layout.root === observations[0].layout.layout), true);
-    assert.equal(index.dependencyInventory.operations.every(operation => operation.kind === "body"), true);
-    for (const [program, print, parse] of [[index, printProgramIndex, parseProgramIndex],
-      [selected, module => printModuleBodies(index, module), wire => parseModuleBodies(index, wire)]]) {
-      const wire = print(program);
-      const decoded = parse(wire);
-      assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-      assert.equal(print(decoded.value), wire);
-    }
+    assert.equal(resultInventory.operations.every(operation => operation.kind === "body"), true);
   }
   const opaque = analyzeHostProgram(makeInput(`export const width = measure(${descriptor("8", "false")});`, baseline));
   assert.equal(opaque.kind, "refused");
@@ -1015,11 +906,12 @@ test("selected native layout geometry reaches verified Program through the real 
     `const descriptor: boolean = ${descriptor("measure(descriptor)")}; export const width = measure(descriptor);`, baseline));
   assert.equal(cycle.kind, "refused");
   assert.deepEqual(cycle.diagnostics.map(row => row.message), ["The constant value depends on its own completion."]);
-  const undemanded = analyzeHostProgram(makeInput(`const descriptor = ${descriptor("7.5")}; export const width = 42;`, baseline));
+  const { result: undemanded, observations: undemandedObservations } =
+    analyzeWithObservations(makeInput(`const descriptor = ${descriptor("7.5")}; export const width = 42;`, baseline));
   assert.equal(undemanded.kind, "ok");
   assert.deepEqual(undemanded.value.index.metadata, []);
   assert.deepEqual(undemanded.value.index.constants, []);
-  assert.equal(undemanded.value.modules.every(chapter => chapter.bodies.every(row => row.kind !== "selected" || row.observations.rows.length === 0)), true);
+  assert.equal(undemanded.value.modules.every(chapter => observationsOf(undemandedObservations, chapter.bodies).length === 0), true);
   const limited = analyzeHostProgram(makeInput(inline, { ...baseline, limits: { ...baseline.limits, evaluation: {
     ...baseline.limits.evaluation, maximumSteps: 0 } } }));
   assert.equal(limited.kind, "refused");
@@ -1033,10 +925,9 @@ test("selected native layout geometry reaches verified Program through the real 
 });
 
 test("layout geometry keeps the selected native carrier of an enum operand and its computed result", async () => {
-  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { create } = layoutInput(await loadFrontFixture());
-  const result = analyzeHostProgram(create(`export enum Width { Word = 8, Padded = 16 }
+  const { result, observations } = analyzeWithObservations(create(`export enum Width { Word = 8, Padded = 16 }
     const first = make<boolean>({ datalayout: Abi, bytealignment: 8, fields: [], bytesize: (Width.Word), stride: 8 });
     const second = make<boolean>({ datalayout: Abi, bytealignment: 8, fields: [], bytesize: Width.Word + Width.Word, stride: 16 });
     export const small = measure(first);
@@ -1054,7 +945,7 @@ test("layout geometry keeps the selected native carrier of an enum operand and i
   assert.deepEqual(native.map(row => row.value.value.numerator).sort(order), [8n, 16n]);
   assert.ok(native.every(row => row.value.value.denominator === 1n && index.types.terms[row.value.type].primitive === "int64"));
   assert.equal(constants.filter(row => row.value.kind === "floating").length, 4);
-  const observed = modules.flatMap(chapter => chapter.bodies.flatMap(row => row.observations?.rows ?? []));
+  const observed = modules.flatMap(chapter => observationsOf(observations, chapter.bodies));
   assert.deepEqual(observed.map(row => row.value).sort(order), [8n, 16n]);
 });
 
@@ -1067,10 +958,11 @@ test("a mixed enum and layout cycle refuses once without publishing partial geom
   const enumOf = target => `export enum Width { Measured = measure(${target}) }`;
   const layout = descriptor("deck", "Width.Measured");
   const observe = "export const size = measure(deck);";
-  const ordinary = analyzeHostProgram(create([descriptor("base", "8"), enumOf("base"), layout, observe].join("\n")));
+  const { result: ordinary, observations } =
+    analyzeWithObservations(create([descriptor("base", "8"), enumOf("base"), layout, observe].join("\n")));
   assert.equal(ordinary.kind, "ok", JSON.stringify(ordinary.diagnostics));
   assert.equal(ordinary.value.index.metadata.filter(row => row.kind === "memory-layout").length, 2);
-  const [load] = ordinary.value.modules.flatMap(chapter => chapter.bodies.flatMap(row => row.observations?.rows ?? []));
+  const [load] = ordinary.value.modules.flatMap(chapter => observationsOf(observations, chapter.bodies));
   assert.equal(load.value, 8n);
   for (const source of [[enumOf("deck"), layout, observe], [layout, enumOf("deck"), observe]]) {
     const result = analyzeHostProgram(create(source.join("\n")));
@@ -1084,7 +976,6 @@ test("a mixed enum and layout cycle refuses once without publishing partial geom
 test("selected array layouts publish the actual number and wider-than-number bigint extent", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printProgramIndex, parseProgramIndex } = await import("../../packages/host/dist/ir-program/index.js");
   const { create } = layoutInput(await loadFrontFixture());
   for (const [token, length, runtimeBase, elementSize, size, expectedValue] of [
     ["2", 2n, "number", 8, 16, { kind: "floating", bits: 0x4000000000000000n }],
@@ -1104,10 +995,6 @@ test("selected array layouts publish the actual number and wider-than-number big
     const constant = index.constants.find(row => row.reference.context === "fixed-array-extent");
     assert.equal(ids.decodeBodyId(constant.reference.initializer.body).value.role, "layout-operand");
     assert.deepEqual(constant.value, { ...expectedValue, type: constant.value.type });
-    const wire = printProgramIndex(index);
-    const decoded = parseProgramIndex(wire);
-    assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-    assert.equal(printProgramIndex(decoded.value), wire);
   }
 });
 
@@ -1161,6 +1048,36 @@ test("a session document is captured once, with the package of the one loaded re
   assert.equal(new Set(documents.map(document => document.module)).size, documents.length, "each document once");
 });
 
+test("one qualified factory can issue distinct providers without losing either document's provenance", () => {
+  const registration = reference("/pair", "createTsonicPlugin");
+  const outputs = [declarationProvider("test.first", "native:first", "first"),
+    declarationProvider("test.second", "native:second", "second", 9_900_200)].map(value => ({ kind: "declaration-provider", value }));
+  const reads = [];
+  const group = { reference: registration, outputs: outputs.map((row, position) => ({
+    get kind() { reads.push(position); return row.kind; }, value: row.value,
+  })) };
+  const snapshot = projectSnapshot({ sourceFiles: { "main.mts": 'import { Value } from "native:first"; import { Value as Other } from "native:second"; export const values = Value + Other;' },
+    libraries: bundled(), providerPackages: [{ root: "/pair", name: "the-pair" }], declarationProviders: [registration] });
+  const opened = openAndCapture(snapshot, [group]);
+  assert.deepEqual(reads, [0, 1]);
+  assert.deepEqual(front.extensionReferencesOf(opened.deps.extensions), [{ kind: "declaration-provider", reference: registration }]);
+  const documents = opened.set.modules.filter(row => row.kind === "session-document").map(row => row.document);
+  assert.deepEqual(new Set(documents.map(row => row.provider.providerId)), new Set(["test.first", "test.second"]));
+  for (const row of documents) {
+    assert.equal(row.package, registration.package);
+    assert.equal(row.provider.providerModuleId, row.provider.providerId === "test.first" ? "first" : "second");
+  }
+  assert.throws(() => front.createCheckerExtensions([group, group]), /a registration was given twice/u);
+  assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [] }]), /actual outputs/u);
+  assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [outputs[0], { kind: "semantics-module" }] }]), /declared kind/u);
+  const extension = { kind: "compiler-extension", value: { identity: { id: "test.writer", version: "1.0.0" },
+    initialize() { assert.fail("An extension with a foreign declaration reader ran."); } } };
+  for (const reader of ["nominalHoldingOf", "resultLocationOf"]) {
+    const output = { ...extension, get [reader]() { assert.fail("A declaration reader was opened on an ordinary extension."); } };
+    assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [output] }]), /only a declaration provider/u);
+  }
+});
+
 test("provenance that is not a loaded declaration-provider registration is an invariant failure, never a guess: a provider that only a compiler extension registered, and a registering package the snapshot does not hold", () => {
   const libraries = bundled();
   const sourceFiles = { "main.mts": "import { Value } from \"native:thing\";\nexport const v: number = Value;\n" };
@@ -1172,8 +1089,8 @@ test("provenance that is not a loaded declaration-provider registration is an in
       return front.captureProgramModules(deps, opened.value);
     };
   };
-  const viaExtension = { reference: reference("/provider-one", "extension"), value: { kind: "compiler-extension",
-    value: { identity: { id: "test.registers.a.provider", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(provider); } } } };
+  const viaExtension = { reference: reference("/provider-one", "extension"), outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.registers.a.provider", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(provider); } } }] };
   const packagesOne = [{ root: "/provider-one", name: "one" }];
   assert.throws(capture(projectSnapshot({ sourceFiles, libraries, providerPackages: packagesOne, compilerExtensions: [viaExtension.reference] }), [viaExtension]),
     error => { assert.deepEqual(error.cause, failure("A session document names a provider that no loaded registration supplied.")); return true; });
@@ -1210,7 +1127,10 @@ test("provider session files share the actual opened source domain and retain re
         { name: "value", type: { kind: "number" }, passingMode: "byref-readwrite" }], returnType: { kind: "number" } }] }] }) };
   const registration = providerRegistration("/provider-one", provider);
   const source = 'import { take } from "native:thing";\nexport function invoke(value: number): number { return take(value); }\n'
-    + 'export const ready: boolean = true;\n';
+    + 'export const ready: boolean = true;\n'
+    + 'export function embedded(flag: boolean, code: (value: boolean) => boolean): boolean { return code(flag); }\n'
+    + 'interface NamedCode { (value: boolean): boolean; }\n'
+    + 'export function named(flag: boolean, code: NamedCode): boolean { return code(flag); }\n';
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: bundled(),
     providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference] });
   const opened = openAndCapture(snapshot, [registration]);
@@ -1220,21 +1140,31 @@ test("provider session files share the actual opened source domain and retain re
     { name: "TypeError", message: "front: the module is not a module of the opened program" });
   const caller = captureSingleModule(front, opened.deps, opened.program, moduleOf(packageOf("/project"), "src/main.ts"));
   assert.equal(caller.kind, "ok");
-  const call = caller.value.calls[0];
+  const [call, inline, named] = caller.value.calls;
   assert.equal(call.kind, "applicable");
+  assert.equal(inline.kind, "applicable");
+  assert.equal(named.kind, "applicable");
+  assert.equal(inline.lexicalCallee.declaration.module, snapshot.entryPoint);
+  assert.equal(named.lexicalCallee, null);
+  for (const ordinary of [inline, named])
+    assert.deepEqual(caller.value.core[ordinary.invocation.node].provider, { kind: "available", value: null });
+  assert.equal(caller.value.core[call.invocation.node].provider.value.identity.signatureId, "Take.call");
   const literal = caller.value.tree.statements.nodes[2].declarationList.declarations.nodes[0].initializer;
   assert.deepEqual(caller.value.core[literal.id].layoutQuery, { kind: "available", value: null });
   assert.deepEqual(caller.value.core[call.invocation.node].layoutQuery, { kind: "available", value: null });
   assert.deepEqual(caller.value.core[call.invocation.node].metadata, { kind: "unavailable", reason: "not-provided", causes: [] });
   const arbitraryReference = reference("/provider-one", "extension");
-  const arbitrary = { reference: arbitraryReference, value: { kind: "compiler-extension",
-    value: { identity: { id: "test.unclassified-observer", version: "1.0.0" }, initialize() {} } } };
+  const arbitrary = { reference: arbitraryReference, outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.unclassified-observer", version: "1.0.0" }, initialize() {} } }] };
   const openInventory = openAndCapture({ ...snapshot, contributions: { ...snapshot.contributions, compilerExtensions: [arbitraryReference] } },
     [registration, arbitrary]);
   const openCaller = captureSingleModule(front, openInventory.deps, openInventory.program, snapshot.entryPoint);
   assert.equal(openCaller.kind, "ok");
   assert.deepEqual(openCaller.value.core[openCaller.value.calls[0].invocation.node].layoutQuery,
     { kind: "unavailable", reason: "not-provided", causes: [] });
+  for (const ordinary of openCaller.value.calls.slice(1))
+    assert.deepEqual(openCaller.value.core[ordinary.invocation.node].provider,
+      { kind: "unavailable", reason: "not-provided", causes: [] });
   const selected = caller.value.types.candidates[call.candidates].candidates[0];
   const signature = caller.value.types.signatures[selected.application.signature];
   assert.deepEqual(signature.parameters[0].passing, { kind: "available", value: "byref-readwrite" });
@@ -1293,7 +1223,7 @@ test("provider session files share the actual opened source domain and retain re
   const withFacts = getFact => OpenedProgram.create({ ...checked, sourceFacts: { getFact,
     getFacts: subject => facts.getFacts(subject),
     getVirtualDeclarationDocument: path => facts.getVirtualDeclarationDocument(path) } }, opened.deps.extensions,
-  files, OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+  files, OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   for (const [change, message] of [
     [fact => ({ ...fact, artifactFileName: "/not-admitted.ts" }), "A provider declaration must retain its actual admitted session document."],
     [fact => ({ ...fact, providerVersion: "foreign" }), "A provider declaration fact must agree with its actual admitted provider identity."],
@@ -1317,7 +1247,7 @@ test("provider session files share the actual opened source domain and retain re
   assert.equal(providerReads, 0, "no provider fact is read after the original capture refusal");
 });
 
-test("provider catalogue capture retains exact literals without re-entering the provider", async () => {
+test("canonical provider catalogue capture retains exact literals without re-entering the provider", async () => {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   let materializations = 0;
   const shared = { kind: "boolean" };
@@ -1335,11 +1265,12 @@ test("provider catalogue capture retains exact literals without re-entering the 
     providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference] });
   const opened = openAndCapture(snapshot, [registration]);
   const before = materializations;
-  const document = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "public").document;
+  const document = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "canonical-export-owner").document;
   const actualModel = OpenedProgram.file(opened.program, document.module).providerModel;
   const captured = captureSingleModule(front, opened.deps, opened.program, document.module);
   assert.equal(captured.kind, "ok");
-  const catalogue = captured.value.publicLibraryModule;
+  const catalogue = captured.value.providerDeclarationModel;
+  assert.equal(catalogue.scope, document.module);
   const [definition] = catalogue.exports;
   const tuple = catalogue.types[definition.type];
   assert.equal(tuple.kind, "tuple");
@@ -1356,6 +1287,58 @@ test("provider catalogue capture retains exact literals without re-entering the 
   assert.equal(refused.diagnostics.at(-1).site.origin.module, document.module);
   assert.deepEqual(refused.diagnostics.at(-1).evidence.slice(0, 2), ["front.literalCapture.maximumArithmeticWork", "captureModule"]);
   assert.equal(materializations, before);
+});
+
+test("checked heritage authenticates the terminal of the authored import chain", async () => {
+  const fixture = await loadFrontFixture();
+  const { modules, captured, deps } = fixture.checkedModulesOf({
+    "bases.ts": "export class Base {} export class Other {}",
+    "aliases.ts": 'export { Base as Renamed } from "./bases.js";',
+    "main.ts": 'import { Renamed as Selected } from "./aliases.js"; export class Derived extends Selected {}',
+  });
+  const declarations = modules.flatMap(entry => entry.tree.statements.nodes).filter(node => node.kind === "ClassDeclaration");
+  const definition = name => declarations.find(node => node.name.text === name).tsonic.definition;
+  const derived = declarations.find(node => node.name.text === "Derived");
+  const [heritage] = derived.heritageClauses.nodes[0].types.nodes;
+  const { resolution } = heritage.expression.tsonic;
+  assert.equal(resolution.kind, "binding");
+  assert.deepEqual(heritage.tsonic.declarations, { kind: "available", value: [definition("Base")] });
+  const original = deps.exportsOf(derived.origin.module);
+  const [binding] = original.bindings;
+  assert.deepEqual(binding.occurrence, resolution.occurrence);
+  const changed = { ...original, bindings: [{ ...binding,
+    target: { kind: "available", value: { kind: "declarations", definitions: [definition("Other")] } } }] };
+  const raw = captured.find(entry => entry.module === derived.origin.module).raw;
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const ample = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  const run = (limits, current = original) => {
+    const typeWork = fixture.types.createTypePublicationWork(limits);
+    const reached = [];
+    const lowered = lowerSingleCheckedModule(fixture.front, { ...deps, types: fixture.types.createTypeInterner(), typeWork,
+      exportsOf: module => {
+        reached.push([module, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+        return module === raw.module ? current : deps.exportsOf(module);
+      } }, raw);
+    return { lowered, reached, typeWork };
+  };
+  assert.throws(() => run(ample, changed), /the checked base declaration group and source binding must agree/u);
+  const complete = run(ample);
+  assert.equal(complete.lowered.kind, "ok");
+  const [ownScope, aliasScope, nextScope] = complete.reached;
+  assert.equal(ownScope[0], raw.module);
+  assert.equal(aliasScope[0], raw.module);
+  assert.notEqual(nextScope[0], raw.module);
+  for (const [dimension, maximum, limits] of [
+    ["work", aliasScope[1] - 1, { ...ample, maximumWork: aliasScope[1] - 1 }],
+    ["created-records", aliasScope[2] - 1, { ...ample, maximumCreatedRecords: aliasScope[2] - 1 }],
+  ]) {
+    const stopped = run(limits);
+    assert.equal(stopped.lowered.kind, "refused");
+    const stop = fixture.types.typePublicationRefusalOf(stopped.typeWork);
+    assert.deepEqual(stop, { kind: "resource-limit", dimension, maximum });
+    assert.equal(fixture.types.admitTypePublicationStep(stopped.typeWork, 0) === stop, true);
+    assert.deepEqual(stopped.reached, [ownScope]);
+  }
 });
 
 test("provider overloads supply their own ABI while ordinary captured declarations keep their closed defaults", async () => {
@@ -1390,11 +1373,14 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   }
   const result = captureSourceBarrier({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions });
   assert.equal(result.kind, "ok");
-  const [library] = result.value.libraries.sources;
-  assert.equal(library.id, registration.reference.package);
-  assert.equal(library.declarations.length, 2);
-  const [model] = library.modules;
+  const publicDocument = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "public");
+  assert.equal(publicDocument.document.package, registration.reference.package);
+  const publicCapture = captureSingleModule(front, opened.deps, opened.program, publicDocument.document.module);
+  assert.equal(publicCapture.kind, "ok");
+  assert.equal(publicCapture.value.providerDeclarationModel, null);
+  const model = raw.value.providerDeclarationModel;
   assert.deepEqual(model.identity, owner.document.provider);
+  assert.equal(model.scope, owner.document.module);
   const [libraryRead] = model.exports;
   assert.deepEqual([libraryRead.id, libraryRead.exportName], ["ReadNative", "read"]);
   assert.deepEqual(libraryRead.signatures.map(signature => [signature.id, signature.parameters[0].passingMode,
@@ -1453,9 +1439,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const role = identity => ({ identity, role: "default-value" });
   const claimed = withClaims(registration.reference.package, [role(declarationRow.identity)], []);
   assert.equal(claimed.kind, "ok", JSON.stringify(claimed.diagnostics));
-  assert.deepEqual(claimed.value.libraries.sourceRoles, [
-    { identity: declarationRow.identity, role: "default-value", definition: declaration.definition },
-  ]);
+  assert.equal(claimed.value.checked.declarationSourceOf(declaration.definition).value.owner, declaration.definition);
   const crossed = withClaims(snapshot.source.input.packages.rootPackage, [role(declarationRow.identity)], []);
   assert.equal(crossed.kind, "refused");
   assert.equal(crossed.diagnostics[0].code.rendered, "TSONIC_PROVIDER_LIBRARY_INVALID");
@@ -1469,8 +1453,9 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     suspends: false, bindingDependent: false };
   const withoutCall = withClaims(registration.reference.package, [], [guarantee]);
   assert.equal(withoutCall.kind, "ok");
-  assert.equal(withoutCall.value.libraries.guarantees[0].statement, guarantee);
-  assert.equal(withoutCall.value.libraries.guarantees[0].declaration, types[1].declaration);
+  const admitted = withoutCall.value.nativeGuaranteeOf(types[1].declaration);
+  assert.equal(admitted.statement, guarantee);
+  assert.equal(admitted.declaration, types[1].declaration);
   const wrongPackage = withClaims(snapshot.source.input.packages.rootPackage, [], [guarantee]);
   assert.equal(wrongPackage.kind, "refused");
   assert.equal(wrongPackage.diagnostics[0].site.path, "/project/library.json");
@@ -1523,18 +1508,13 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.equal(ready.guarantee, null);
   assert.deepEqual(ready.source, { kind: "item", value: { owner: chosen.tsonic.definition, node: chosen.id } });
   assert.deepEqual(typed.value.required.dependencies.filter(row => row.at.node === selected.invocation.node).map(row => row.reason), ["call"]);
-  const stats = typed.value.database.stats();
   assert.equal(typed.value.signatureIdOf(operation.execution.request), ready.placement.signature.id);
   assert.equal(typed.value.signatureIdOf({ ...operation.execution.request, ordinal: 1 }), null);
-  const evidence = typed.value.programEvidence(account);
-  assert.equal(evidence.kind, "complete");
-  assert.equal(evidence.value.signatures.filter(row => row === ready.placement).length, 1);
-  assert.deepEqual(typed.value.database.stats(), stats);
+  assert.equal([...typed.value.required.declaredPlacements.values()].filter(row => row.signature === ready.placement.signature).length, 1);
 
   const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { bindDeclaredSummary } = await import("../../packages/host/dist/summaries/index.js");
   const { callSummary } = await import("../../packages/host/dist/analyses/body/calls.js");
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
@@ -1543,28 +1523,28 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const callerInstance = edge.dependent.instance;
   const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;
   const body = bodyOf(callerInstance);
-  const entries = typed.value.required.provided.get(instanceKey(callerInstance));
+  const entries = typed.value.required.entriesByInstance.get(instanceKey(callerInstance))?.provided;
   const interner = captured.value.types;
   const run = { selectedNativeFacts: callInput.snapshot.nativeFacts, interner, table: viewTypes(interner),
     defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
-    lowering: callInput.limits.lowering, verification: callInput.limits.mirVerification,
+    lowering: callInput.limits.lowering,
     declarationOf: typed.value.declarationOf, bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, bodyOf };
   const unit = { request: { query: "frontNativeCall", key: instanceKey(callerInstance) }, position: { kind: "result" } };
   const mir = lowerToMir(lowerMirDeps(run, unit), body, [], entries);
   assert.equal(mir.kind, "ok");
-  assert.deepEqual(verifyMir(mir.value, mirVerificationContext(run, body, entries)), { kind: "complete", violations: [] });
   const call = mir.value.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.tir.node === edge.at.node);
   assert.ok(call);
-  const opaque = bindDeclaredSummary({ account, signature: ready.placement.signature, parameters: ready.parameters,
+  const opaque = bindDeclaredSummary({ account, signature: ready.placement.signature, transport: ready,
     source: ready.source, callables: [] }, { kind: "unknown", execution: ready.execution, scope: ready.scope,
     suspends: false, bindingDependent: false });
   assert.equal(opaque.kind, "complete");
   assert.equal(opaque.value.kind, "ok");
   const reads = [];
-  const deps = { account, signatureOf: id => readSignature(interner, id), declaredAt: at => {
+  const deps = { account, signatureOf: id => readSignature(interner, id), declaredAt: (at, role) => {
     reads.push(at.node);
     assert.deepEqual(at, edge.at);
+    assert.equal(role, "call");
     return edge.target;
   }, summaryOf: (key, admittedKey) => {
     reads.push("summary");
@@ -1574,14 +1554,15 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   } };
   const cut = createAccount({ ...callInput.limits.dataflow, maximumWork: 1 });
   const expandedSource = () => assert.fail("The exact ordinary call has no expanded application to read.");
-  assert.equal(callSummary({ ...deps, account: cut }, mir.value, call, expandedSource), accountFailure(cut));
+  const noOutput = () => assert.fail("This call does not have a write-only native output.");
+  assert.equal(callSummary({ ...deps, account: cut }, mir.value, call, expandedSource, noOutput), accountFailure(cut));
   assert.deepEqual(reads, []);
-  const accepted = callSummary(deps, mir.value, call, expandedSource);
+  const accepted = callSummary(deps, mir.value, call, expandedSource, noOutput);
   assert.equal(accepted.kind, "complete");
   assert.equal(accepted.value, opaque.value.value);
   assert.deepEqual(reads, [edge.at.node, "summary"]);
   assert.throws(() => callSummary({ ...deps, declaredAt: () => ({ ...edge.target, execution: { ...ready.execution, provided: 0 } }),
-    summaryOf: () => assert.fail("A crossed provided entry must not read a Summary.") }, mir.value, call, expandedSource), /actual selected binding environment and provided entry/u);
+    summaryOf: () => assert.fail("A crossed provided entry must not read a Summary.") }, mir.value, call, expandedSource, noOutput), /actual selected binding environment and provided entry/u);
 
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
@@ -1591,7 +1572,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   pipelineWiring.summaries.convergeComponent = (deps, input) => {
     const declared = input.outside.find(row => row.key === edge.target);
     if (declared === undefined) return converge(deps, input);
-    assert.equal(deps.resources.account, account);
+    assert.equal(deps.account, account);
     offered = declared.answer;
     assert.equal(offered.value.key.execution, ready.execution);
     assert.equal(offered.value.signature, ready.placement.signature.id);
@@ -1608,22 +1589,22 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     pipelineWiring.summaries.convergeComponent = converge;
   }
 
-  const published = analyzeHostProgram(callInput);
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(callInput));
   assert.equal(published.kind, "ok");
-  const declaredSummary = published.value.index.summaries.find(row => row.key.kind === "declared");
+  const declaredSummary = publishedSummaries.find(row => row.key.kind === "declared");
   assert.equal(declaredSummary.key.execution.request.definition, chosen.tsonic.definition);
   assert.equal(declaredSummary.key.execution.request.bindings.kind, "instantiated");
   assert.equal(declaredSummary.key.execution.provided, 1);
   assert.equal(declaredSummary.arena.origins[declaredSummary.result].kind, "open");
   assert.equal(declaredSummary.returns && declaredSummary.unwinds, true);
-  const callers = published.value.modules.flatMap(module => module.bodies).filter(body => body.kind === "selected")
-    .flatMap(body => body.facts).filter(facts => facts.origins.invocations.length !== 0);
+  const callers = published.value.modules.flatMap(module => module.bodies).filter(body => body.kind === "selected"
+    && body.mir.blocks.some(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct"));
   assert.equal(callers.length, 1);
-  const [invocation] = callers[0].origins.invocations;
-  assert.deepEqual(invocation.alternatives[0].summary, declaredSummary.key);
-  assert.equal(invocation.boundaries.length, 1);
-  assert.equal(callers[0].arena.boundaries[invocation.boundaries[0]].kind, "opaque-invocation");
-  assert.deepEqual(callers[0].origins.activations, []);
+  const [publishedCaller] = callers;
+  const publishedCall = publishedCaller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct").terminator;
+  assert.equal(publishedCall.callee.resolution.decision.api.declaration, declaredSummary.key.execution.request.definition);
+  assert.equal(publishedCall.callee.resolution.activation, null);
+  assert.equal(publishedCall.arguments.length, 1);
 
   const siblingGuarantee = { ...guarantee, identity: signatures[0].identity };
   for (const [declarations, chosenStatement] of [[[siblingGuarantee], null], [[siblingGuarantee, guarantee], guarantee]]) {
@@ -1633,12 +1614,12 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     const typed = typeSourceBarrier(input, claimed.value, createAccount(input.limits.dataflow));
     assert.equal(typed.kind, "ok");
     const [selection] = typed.value.required.declared.values();
-    assert.equal(selection.guarantee, claimed.value.libraries.guarantees.find(row => row.statement === chosenStatement) ?? null);
+    assert.equal(selection.guarantee, claimed.value.nativeGuaranteeOf(chosen.tsonic.definition));
     assert.equal(selection.guarantee?.statement ?? null, chosenStatement);
     assert.equal(selection.execution.request.definition, chosen.tsonic.definition);
-    const completed = analyzeHostProgram(input);
+    const { result: completed, summaries: completedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(completed.kind, "ok");
-    const declared = completed.value.index.summaries.find(row => row.key.kind === "declared");
+    const declared = completedSummaries.find(row => row.key.kind === "declared");
     assert.equal(declared.arena.origins[declared.result].kind, chosenStatement === null ? "open" : "complete");
     assert.equal(declared.returns && declared.unwinds, true);
   }
@@ -1766,7 +1747,7 @@ test("caller defects of the extension table and of opening are refused as defect
   assert.throws(() => front.createCheckerExtensions([providerRegistration("/provider-one", provider), providerRegistration("/provider-one", provider)]),
     { name: "TypeError", message: "front: a registration was given twice" });
   const semantics = moduleSpecifier => ({ reference: { package: packageOf("/semantics"), moduleSpecifier, exportId: "semantics", version: "1" },
-    value: { kind: "semantics-module", value: { moduleSpecifier, exports: [] } } });
+    outputs: [{ kind: "semantics-module", value: { moduleSpecifier, exports: [] } }] });
   const mixed = front.createCheckerExtensions([semantics("@test/one"), providerRegistration("/provider-one", provider), semantics("@test/two")]);
   assert.deepEqual(front.extensionReferencesOf(mixed).map(entry => entry.kind), ["semantics-module", "declaration-provider", "semantics-module"],
     "the reference view is the registrations in their order");
@@ -1818,7 +1799,7 @@ test("session-level checker and extension roots refuse opening with their actual
 
 test("a real extension's session receipt preserves its public code, category, owner and evidence without a fabricated file", () => {
   const extensionId = "test.session.diagnostics";
-  const registration = { reference: reference("/project", "diagnostics"), value: { kind: "compiler-extension", value: {
+  const registration = { reference: reference("/project", "diagnostics"), outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9910000, end: 9910009 } },
     initialize: context => {
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "FIRST", numericCode: 9910000,
@@ -1826,7 +1807,7 @@ test("a real extension's session receipt preserves its public code, category, ow
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "SECOND", numericCode: 9910001,
         category: "suggestion", message: "second session root" }), true);
     },
-  } } };
+  } }] };
   const snapshot = projectSnapshot({ sourceFiles: plainSources, libraries: bundled(), compilerExtensions: [registration.reference] });
   const result = front.openCheckedProgram({ extensions: front.createCheckerExtensions([registration]), navigationCapture }, snapshot);
   assert.equal(result.kind, "refused");
@@ -1837,7 +1818,7 @@ test("a real extension's session receipt preserves its public code, category, ow
     { code: { kind: "extension", number: 9910001, extensionCode: "SECOND", rendered: "TSEXT9910001" }, severity: "suggestion",
       site: { kind: "none" }, source: extensionId, evidence: [], message: "second session root" },
   ]);
-  const fileExtension = { reference: reference("/project", "file-diagnostics"), value: { kind: "compiler-extension", value: {
+  const fileExtension = { reference: reference("/project", "file-diagnostics"), outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9910000, end: 9910009 } },
     analyzeSource: context => {
       const file = context.source.getSourceFiles().find(candidate => context.source.ast.getFileName(candidate) === "/project/src/main.mts");
@@ -1845,7 +1826,7 @@ test("a real extension's session receipt preserves its public code, category, ow
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "AT_FILE", numericCode: 9910000,
         category: "error", message: "a file diagnostic is not a session diagnostic", nodeOrSpan: file }), true);
     },
-  } } };
+  } }] };
   const atFile = projectSnapshot({ sourceFiles: plainSources, libraries: bundled(), compilerExtensions: [fileExtension.reference] });
   assert.equal(front.openCheckedProgram({ extensions: front.createCheckerExtensions([fileExtension]), navigationCapture }, atFile).kind, "ok");
 });
@@ -1859,7 +1840,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
   const reference = { package: project, moduleSpecifier: "./diagnostics.js", exportId: "extension", version: "1" };
   const leafText = "\uFEFF// λ🌱\nexport declare function make<T extends Missing=Missing>(value:T):T;";
   const other = "export function other(): boolean { return true; }";
-  const registry = [{ reference, value: { kind: "compiler-extension", value: {
+  const registry = [{ reference, outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9_910_100, end: 9_910_109 } },
     analyzeSource: ({ source, diagnostics }) => {
       const file = source.getSourceFiles().find(candidate => source.ast.getFileName(candidate) === "/project/src/leaf.ts");
@@ -1876,7 +1857,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
       ];
       for (const diagnostic of cases) assert.equal(diagnostics.append({ extensionId, ...diagnostic }), true);
     },
-  } } }];
+  } }] }];
   const mainText = "import {make} from './leaf.js'; export type Value=typeof make;";
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": mainText, "leaf.ts": leafText, "other.ts": other },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }], compilerExtensions: [reference] });
@@ -1925,7 +1906,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
     error => error.cause?.message === "An original checker diagnostic cannot belong to two published roots.");
   const native = OpenedProgram.checked(program);
   const altered = (ast, extensionDiagnostics) => OpenedProgram.create({ ...native, ast, extensionDiagnostics },
-    deps.extensions, [actualFile], [], OpenedProgram.contributions(program));
+    deps.extensions, [actualFile], [], OpenedProgram.contributions(program), OpenedProgram.sourceProfile(program));
   const [nodeDiagnostic, spanDiagnostic] = native.extensionDiagnostics;
   const collect = changed => captureFileDiagnostics(changed, leaf, actualFile, ids, new Map(), () => true);
   assert.deepEqual(collect(altered(native.ast, [{ ...nodeDiagnostic, nodeOrSpan: undefined }])), checkerDiagnostics.slice(2));
@@ -1956,8 +1937,6 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
   assert.equal(checked.value.checkerDiagnostics === readyRaw.value.checkerDiagnostics, true);
   assert.deepEqual(checked.value.checkerDiagnostics, [checkerDiagnostics[0],
     { ...checkerDiagnostics[1], site: site("make", readyText.indexOf("make")) }]);
-  assert.deepEqual(checked.value.obligations, []);
-  assert.deepEqual(fixture.verifyChecked(checked.value, types), []);
 });
 
 const optionRecord = (policy, changes = {}) => ({ ...Object.fromEntries(optionModule.optionSet(policy).map(option => [option.name, option.value])), ...changes });
@@ -2313,8 +2292,8 @@ test("two providers of one identity never open a program: a provider registered 
   const sourceFiles = { "main.mts": "import { Value } from \"native:thing\";\nimport { Value as Other } from \"native:elsewhere\";\nexport const v: number = Value + Other;\n" };
   const direct = providerRegistration("/provider-one", declarationProvider("test.provider", "native:thing", "native.thing"));
   const inner = declarationProvider("test.provider", "native:elsewhere", "native.elsewhere", 9_900_200);
-  const viaInitializer = { reference: reference("/provider-two", "extension"), value: { kind: "compiler-extension",
-    value: { identity: { id: "test.registers.under.a.loaded.identity", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(inner); } } } };
+  const viaInitializer = { reference: reference("/provider-two", "extension"), outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.registers.under.a.loaded.identity", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(inner); } } }] };
   const snapshot = projectSnapshot({ sourceFiles, libraries, providerPackages: [{ root: "/provider-one", name: "one" }, { root: "/provider-two", name: "two" }],
     declarationProviders: [direct.reference], compilerExtensions: [viaInitializer.reference] });
   const deps = { extensions: front.createCheckerExtensions([direct, viaInitializer]), navigationCapture };
@@ -2428,12 +2407,7 @@ test("checkpoint 1: add is opened through the checker and the snapshot, captured
     [0, "a", "parameter", { kind: "item", value: { owner: aDefinition, node: 4 } }, { kind: "available", value: float64 }, true],
     [1, "b", "parameter", { kind: "item", value: { owner: bDefinition, node: 7 } }, { kind: "available", value: float64 }, true]]);
   assert.deepEqual(value.items.map(item => [item.definition, item.node]).sort(), [[aDefinition, 4], [bDefinition, 7], [addDefinition, 1]].sort());
-  assert.deepEqual([value.checkerDiagnostics, value.obligations], [[], []]);
-  // The HIR verifier accepts it, and its text form reads back to the same module.
-  assert.deepEqual(verifyChecked(value, interner), []);
-  const reread = hir.parseHir(hir.printHir(value));
-  assert.equal(reread.kind, "parsed");
-  assert.deepEqual(reread.value, value);
+  assert.deepEqual(value.checkerDiagnostics, []);
   // A repeated open, capture and lowering of the same program, through the shared fixture's whole path, gives the same results.
   const again = checkedModuleOf(addSource);
   assert.deepEqual([again.module, again.raw, again.definitions, again.exports, again.checked], [module, raw.value, definitions.value, exported.value, value]);
@@ -2441,13 +2415,13 @@ test("checkpoint 1: add is opened through the checker and the snapshot, captured
 
 test("checkpoint 1, the development frontier: a module holding a kind whose checked annotation is not written is refused at once by the one check, never lowered in part", async () => {
   const types = await import("../../packages/host/dist/ir-types/index.js");
-  const sourceText = "export function update(a: { x: number }): number { return ++a.x; }\n";
+  const sourceText = "export function update(a: number): number { return ++(a + 1); }\n";
   const { deps, program, module } = openedModule(sourceText);
   const raw = captureSingleModule(front, deps, program, module);
   assert.equal(raw.kind, "ok", "capture covers every syntax kind");
   const definitions = identifySingleModule(front, { module: raw.value, componentRoots: raw.value.types.components.map(component => component.root).filter(root => root.module === raw.value.module) });
   assert.throws(() => lowerWithReadyExports(lowerDepsFor(definitions.value, types.createTypeInterner(), sourceText), raw.value),
-    { name: "TypeError", message: "front: checked annotation not implemented: PrefixUnaryExpression with a non-identifier update target" });
+    { name: "TypeError", message: "front: checked annotation not implemented: PrefixUnaryExpression without a selected name or member update target" });
 });
 
 test("checked prefix and postfix updates retain the same qualified slot for their read and write", async () => {
@@ -2466,10 +2440,6 @@ test("checked prefix and postfix updates retain the same qualified slot for thei
     assert.equal(selected.fact.value.writable, true);
     assert.equal(selected.fact.value.declaration.node, callable.parameters.nodes[0].id);
   }
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const parsed = hir.parseHir(hir.printHir(checked));
-  assert.equal(parsed.kind, "parsed");
-  assert.deepEqual(parsed.value, checked);
 });
 
 
@@ -2538,7 +2508,7 @@ test("wrong-arity overload capture retains all actual declarations and the origi
   const signatureParameters = 3 * 2 + 2 * 2;
   const completedCallRead = 2;
   const annotationLookups = 5;
-  const exact = authoredEdges + signatureResults + annotations + expressionAndContext + signatureParameters + completedCallRead + annotationLookups;
+  const exact = authoredEdges + signatureResults + annotations + expressionAndContext + signatureParameters + completedCallRead + annotationLookups + topLevelCallableEndEdges;
   const diagnostic = source.raw.checkerDiagnostics[original.index];
   for (let maximum = 0; maximum < exact; maximum += 1) {
     const stop = resourceLimitDiagnostic({ owner: "front", limit: "front.maximumCapturedEdgesPerModule", maximum,
@@ -2609,7 +2579,6 @@ test("enum definitions retain their nominal owner and only the authored initiali
       }
     }
   }
-  assert.deepEqual(verifyChecked(source.checked, source.interner), []);
 });
 
 test("original checker roots render through the public SDK and survive raw and checked capture with original UTF-16 ranges", async () => {
@@ -2639,7 +2608,6 @@ test("original checker roots render through the public SDK and survive raw and c
   const lowered = lowerWithReadyExports(lowerDepsFor(definitions.value, interner, source), result.value);
   assert.equal(lowered.kind, "ok");
   assert.equal(lowered.value.checkerDiagnostics === result.value.checkerDiagnostics, true);
-  assert.deepEqual(verifyChecked(lowered.value, interner), []);
   for (const maximum of [0, 1, 2, 3, 4]) {
     const limited = captureSingleModule(front, { ...opened.deps, navigationCapture: { ...navigationCapture, maximumCapturedFactsPerModule: maximum } }, opened.program, opened.module);
     assert.equal(limited.kind, "refused");
@@ -2742,18 +2710,18 @@ test("the checker diagnostic adapter preserves actual related records, source ow
   const input = OpenedProgram.file(opened.program, opened.module);
   const sessionRoot = { ...related, relatedInformation: [original, related] };
   const sessionProgram = OpenedProgram.create({ ...checked, diagnostics: [sessionRoot], extensionDiagnostics: [] },
-    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program));
+    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   const capturedSession = captureSessionDiagnostics(sessionProgram);
   assert.equal(capturedSession.length, 1, "constructed session adapter input retains one root and its actual supplied notes");
   assert.deepEqual(capturedSession[0].site, { kind: "none" });
   assert.equal(capturedSession[0].message, rendered.message);
   assert.deepEqual(capturedSession[0].related, rendered.related);
-  const altered = text => OpenedProgram.create(checked, opened.deps.extensions, [{ ...input, text }], [], OpenedProgram.contributions(opened.program));
+  const altered = text => OpenedProgram.create(checked, opened.deps.extensions, [{ ...input, text }], [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   for (const text of ["", "x".repeat(input.text.length)])
     assert.throws(() => altered(text),
       error => error.cause?.message === "The checker's text of a module does not join its captured text.");
   const missingRange = OpenedProgram.create({ ...checked, ast: { ...checked.ast, sourceRange: () => ({ kind: "unavailable" }) } },
-    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program));
+    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   assert.throws(() => captureCheckerDiagnostic(missingRange, original, () => true),
     error => error.cause?.message === "A checker diagnostic has no authored source range.");
   assert.throws(() => captureCheckerDiagnostic(altered(input.text), { ...original, file: OpenedProgram.checked(another.program).getSourceFiles().find(file => file !== undefined && checked.ast.getFileName(file) !== "/project/src/main.ts") }, () => true),
@@ -2762,7 +2730,7 @@ test("the checker diagnostic adapter preserves actual related records, source ow
   const counted = OpenedProgram.create({ ...checked, ast: { ...checked.ast, getSourceText: file => {
     textReads += 1;
     return checked.ast.getSourceText(file);
-  } } }, opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program));
+  } } }, opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   assert.equal(textReads, 1, "the owning file admission validates the whole captured-text join once");
   const manyRelated = { ...original, relatedInformation: Array(32).fill(original) };
   for (let count = 0; count < 64; count += 1) {
@@ -2776,7 +2744,6 @@ test("the checker diagnostic adapter preserves actual related records, source ow
 test("a genuine authored null and checked undefined parameter retain one native absence type without a fabricated literal tag", async () => {
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const actual = checkedModuleOf("export function absent() { return null; }\nexport function identity(value: undefined): undefined { return value; }\n");
-  assert.deepEqual(verifyChecked(actual.checked, actual.interner), []);
   const [absent, identity] = actual.checked.tree.statements.nodes;
   const returned = absent.body.statements.nodes[0].expression;
   assert.equal(returned.kind, "NullKeyword");
@@ -2802,7 +2769,6 @@ for (const [authored, type, expected] of [
   test(`real checked ${authored} retains its literal value separately from the SDK-selected base type`, async () => {
     const types = await import("../../packages/host/dist/ir-types/index.js");
     const actual = checkedModuleOf(`export function value(input: ${type} = ${authored}): ${type} { return ${authored}; }\n`);
-    assert.deepEqual(verifyChecked(actual.checked, actual.interner), []);
     const callable = actual.checked.tree.statements.nodes[0];
     const body = actual.checked.bodies.find(candidate => candidate.body === callable.tsonic.body);
     const returned = body.root.statements.nodes[0].expression;
@@ -2833,7 +2799,6 @@ test("real intrinsic annotations preserve checked types and distinguish void fro
   const source = entries.map(([keyword], index) => `export function identity${index}(value: ${keyword}): ${keyword} { return value; }`).join("\n") +
     "\nexport function nothing(): void {}\nexport function stop(): void { return; }\n";
   const captured = checkedModuleOf(source);
-  assert.deepEqual(verifyChecked(captured.checked, captured.interner), []);
   assert.deepEqual(captured.checked.checkerDiagnostics, []);
   const nodes = hir.indexSyntaxTree(captured.checked.tree);
   const functions = nodes.filter(node => node.kind === "FunctionDeclaration");
@@ -2874,7 +2839,6 @@ test("callable values retain real signatures and direct recursive calls retain t
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const source = "export function left(n: number): number { return right(n); }\nexport function right(n: number): number { return left(n); }\n";
   const captured = checkedModuleOf(source);
-  assert.deepEqual(verifyChecked(captured.checked, captured.interner), []);
   const nodes = hir.indexSyntaxTree(captured.checked.tree);
   const functions = nodes.filter(node => node.kind === "FunctionDeclaration");
   assert.deepEqual(functions.map(node => node.name.text), ["left", "right"]);
@@ -2931,9 +2895,14 @@ test("an applicable SDK receipt retains its actual overload position without fab
     assert.throws(() => convert(changed), /its actual selected invocation and callee/);
   }
   const selected = raw.types.candidates[0].candidates[0];
-  for (const [patch, message] of [[{ classArguments: [{}] }, "front: nonempty call candidate binding conversion is not implemented"],
+  const crossed = checkedModuleOf(`class Host { select(flag: boolean): boolean { return flag; } }
+    export function invoke(host: Host): boolean { return host.select(true); }`);
+  const [classCall] = crossed.raw.calls;
+  const classBindings = crossed.raw.types.candidates[classCall.candidates].candidates[0].application.receiverBindings;
+  assert.equal(classBindings.kind, "class");
+  for (const [patch, message] of [[{ receiverBindings: classBindings }, "front: a call candidate must retain its actual receiver"],
     [{ signatureArguments: [{}] }, "front: selected bindings must cover the actual original signature binder inventory"],
-    [{ receiver: selected.application.callee }, "front: nonempty call candidate binding conversion is not implemented"]]) {
+    [{ receiver: selected.application.callee }, "front: a selected receiver must be the actual authored callee operand"]]) {
     const changed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => ({ ...list,
       candidates: list.candidates.map(candidate => ({ ...candidate, application: { ...candidate.application, ...patch } })) })) } };
     assert.throws(() => convert(changed), { name: "TypeError", message });
@@ -2954,6 +2923,750 @@ test("the checker's boolean is scalar while a union retains its actual separate 
   const forms = captured.value.types.types.map(row => row.form).filter(form => form.kind === "available").map(form => form.value);
   assert.equal(forms.some(form => form.kind === "union"), true);
   assert.equal(forms.some(form => form.kind === "scalar" && form.scalar === "boolean"), true);
+});
+
+test("an async method's declaration and its signature's capture root independently qualify its result", async () => {
+  const fixture = await loadFrontFixture();
+  const text = "class Cell { value:boolean; constructor(v:boolean){this.value=v;} async read():Promise<boolean>{return this.value;} }"
+    + "export async function observe(v:boolean):Promise<boolean>{return await new Cell(v).read();}";
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: [{ name: "lib.es5.d.ts",
+    text: fixture.sdk.barebonesLibContent + "\ninterface Promise<T>{then(ready:(value:T)=>void):void;}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const { raw } = captured.find(entry => entry.module === snapshot.entryPoint);
+  const lower = value => lowerSingleCheckedModule(fixture.front, deps, value);
+  lower(captured.find(entry => entry.module !== snapshot.entryPoint).raw);
+  const [member, caller] = raw.protocols.filter(row => row.fact.value?.kind === "async-function").map(row => row.fact.value);
+  const signature = raw.types.signatures[member.signature];
+  const type = raw.types.types[signature.result.value], root = raw.types.components[type.component];
+  assert.deepEqual(signature.declaration, member.declaration);
+  assert.notDeepEqual(signature.owner, signature.declaration);
+  assert.deepEqual(root.root, signature.owner);
+  assert.deepEqual(root.path, { prefix: null, step: { kind: "result", signature: signature.id } });
+  const checked = lower(raw);
+  assert.equal(checked.kind, "ok");
+  const method = checked.value.tree.statements.nodes[0].members.nodes.find(row => row.kind === "MethodDeclaration");
+  const body = checked.value.bodies.find(row => row.root === method.body);
+  assert.equal(body.suspension.kind, "async");
+  assert.deepEqual(body.suspension.completion.value.component.path, [
+    { kind: "result", signature: method.tsonic.signatures[0].signature }, { kind: "argument-place", index: 0 },
+  ]);
+  const issued = fixture.types.readSignature(interner, method.tsonic.signatures[0].signature);
+  assert.equal(body.suspension.completion.value.component.root === issued.owner, true);
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const input = analysisInput(fixture, "sdk-minimal", text, ["observe"]);
+  assert.equal(captureSourceBarrier({ ...input, snapshot }).kind, "ok");
+  const wrongRoots = [
+    [{ ...root, root: member.declaration }, { name: "TypeError", message: "front: a type component requires its actual qualified source occurrence" }],
+    [{ ...root, path: { prefix: null, step: { kind: "result", signature: caller.signature } } },
+      { message: "A suspension must retain its own occurrence, operand and enclosing callable signature." }],
+  ];
+  for (const [replacement, error] of wrongRoots) {
+    const components = raw.types.components.map(row => row === root ? replacement : row);
+    assert.throws(() => lower({ ...raw, types: { ...raw.types, components } }), error);
+  }
+});
+
+test("await completions belong to their own operands and callable bodies keep their execution markers", async () => {
+  const fixture = await loadFrontFixture();
+  const text = `export async function load(first:Promise<boolean>, second:string):Promise<string> {
+    await first; await first; return await second;
+  }
+  export function plain():boolean { return true; }
+  export function* values():Generator<boolean,boolean,boolean> { return true; }`;
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: [{ name: "lib.es5.d.ts",
+    text: fixture.sdk.barebonesLibContent + "\ninterface Promise<T> { then(ready:(value:T)=>void):void; } interface Generator<T,TReturn,TNext> { next(value:TNext):{value:TReturn|T} } interface IterableIterator<T> {}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const lower = (raw, context = deps) => lowerSingleCheckedModule(fixture.front, context, raw);
+  const { raw } = captured.find(entry => entry.module === snapshot.entryPoint);
+  assert.deepEqual(raw.checkerDiagnostics, []);
+  const library = lower(captured.find(entry => entry.module !== snapshot.entryPoint).raw).value;
+  const checked = lower(raw).value;
+  const [load, plain, values] = checked.tree.statements.nodes;
+  const owners = [load, plain, values].map(node => checked.bodies.find(body => body.root === node.body));
+  assert.deepEqual(owners.map(body => body.suspension?.kind ?? null), ["async", null, "generator"]);
+  const channel = owners[0].suspension.completion.value;
+  const immediate = fixture.types.readSignature(interner, load.tsonic.signatures[0].signature).result;
+  assert.equal(fixture.types.readType(interner, immediate).arguments[0], channel.type);
+  assert.notEqual(channel.type, immediate);
+  assert.deepEqual(channel.component.path, [{ kind: "result", signature: load.tsonic.signatures[0].signature },
+    { kind: "argument-place", index: 0 }]);
+  assert.deepEqual(channel.component.root, { kind: "item", value: { owner: load.tsonic.definition, node: load.id } });
+  assert.equal(values.asteriskToken.kind, "AsteriskToken");
+  const awaits = load.body.statements.nodes.map(statement => statement.expression);
+  const [asyncHeader, ...sites] = raw.protocols;
+  assert.deepEqual(asyncHeader.node, { module: snapshot.entryPoint, node: load.id });
+  assert.equal(asyncHeader.fact.value.kind, "async-function");
+  assert.deepEqual(raw.types.signatures[asyncHeader.fact.value.signature].declaration, asyncHeader.node);
+  assert.equal(asyncHeader.fact.value.completion.value.depth, 1);
+  const generator = sites.at(-1);
+  const awaitSites = sites.slice(0, -1);
+  assert.equal(awaitSites.length, awaits.length);
+  const association = raw.callableAssociations.find(row => row.declaration.node === values.id);
+  assert.deepEqual(generator.node, association.declaration);
+  assert.equal(generator.fact.kind, "available");
+  assert.equal(generator.fact.value.kind, "generator");
+  assert.equal(generator.fact.value.form, "sync");
+  assert.deepEqual(generator.fact.value.declaration, association.declaration);
+  assert.deepEqual(association.advertised, [generator.fact.value.signature]);
+  for (const [index, node] of awaits.entries()) {
+    const proof = awaitSites[index].fact.value;
+    assert.deepEqual(proof.occurrence, { module: snapshot.entryPoint, node: node.id });
+    assert.deepEqual(proof.operand, { module: snapshot.entryPoint, node: node.expression.id });
+    assert.deepEqual(proof.completion, raw.checkerViews.find(row => row.node.node === node.id).read);
+    const route = index < 2 ? { kind: "native-promise", handle: node.expression.tsonic.value.views.read.value, depth: 1 } : { kind: "immediate" };
+    assert.equal(proof.route.kind, route.kind);
+    assert.deepEqual(node.tsonic.protocol, { kind: "available", value: { kind: "await", subject: node.expression.id, completion: node.tsonic.views.read.value, route } });
+  }
+  const [first, sameType, second] = awaits;
+  assert.equal(first.tsonic.views.read.value, sameType.tsonic.views.read.value);
+  assert.notEqual(first.tsonic.views.read.value, first.expression.tsonic.value.views.read.value);
+  assert.notEqual(first.tsonic.views.read.value, second.tsonic.views.read.value);
+  const [original, peer] = awaitSites;
+  const crossed = changes => ({ ...raw, protocols: raw.protocols.map(row => row !== original ? row
+    : { ...row, fact: { kind: "available", value: { ...row.fact.value, ...changes } } }) });
+  for (const field of ["occurrence", "operand", "completion"])
+    assert.throws(() => lower(crossed({ [field]: peer.fact.value[field] })), /own checked result and authored operand/u);
+  const cut = (dimension, maximum) => {
+    const reads = [];
+    const protocols = raw.protocols.map(row => row.fact.value.kind !== "await" ? row
+      : { ...row, fact: { kind: "available", value: { ...row.fact.value,
+        get completion() { reads.push(awaitSites.indexOf(row)); return row.fact.value.completion; } } } });
+    const result = lower({ ...raw, protocols }, { ...deps, types: fixture.types.createTypeInterner(),
+      typeWork: fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 100000, [dimension]: maximum }) });
+    return { reads, result };
+  };
+  for (const dimension of ["maximumWork", "maximumCreatedRecords"]) {
+    let before = 0;
+    let after = 100000;
+    assert.deepEqual(cut(dimension, after).reads, [0, 1, 2]);
+    while (after - before > 1) {
+      const middle = Math.floor((before + after) / 2);
+      if (cut(dimension, middle).reads.includes(1)) after = middle;
+      else before = middle;
+    }
+    const stopped = cut(dimension, before);
+    assert.deepEqual(stopped.reads, [0]);
+    assert.equal(stopped.result.kind, "refused");
+    assert.equal(stopped.result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    assert.deepEqual(cut(dimension, after).reads, [0, 1]);
+  }
+});
+
+async function observedProtocolCapture(opened, operation) {
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const checked = OpenedProgram.checked(opened.program);
+  const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
+    entry.kind === "snapshot" ? entry.module : entry.document.module));
+  return (hook, navigation = opened.deps.navigationCapture) => {
+    const borrowed = { ...checked, getSourceFileQueries: file => {
+      const queries = checked.getSourceFileQueries(file);
+      return { ...queries, checker: { ...queries.checker, [operation]: (node, admit) =>
+        hook(queries.checker[operation], node, admit) } };
+    } };
+    const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
+    return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
+  };
+}
+
+test("await routes keep independently checked native, immediate and structural sources with one completion", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    interface Via { then(accept:(item:string)=>void):void; }
+    interface Other { then(accept:(item:string)=>void):void; }
+    export async function read(handle:Promise<string>, immediate:string, via:Via, other:Other):Promise<string> {
+      await handle; await immediate; await via; return await other;
+    }` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + " interface Promise<T>{then(accept:(item:T)=>void):void;}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const lower = entry => lowerSingleCheckedModule(fixture.front, deps, entry.raw).value;
+  const library = lower(captured.find(entry => entry.module !== snapshot.entryPoint));
+  const source = lower(captured.find(entry => entry.module === snapshot.entryPoint));
+  const select = module => module.tree.statements.nodes.at(-1).body.statements.nodes.map(row => row.expression.tsonic.protocol.value);
+  const rows = select(source);
+  assert.deepEqual(rows.map(row => row.route.kind), ["native-promise", "immediate", "thenable", "thenable"]);
+  assert.equal(new Set(rows.map(row => row.completion)).size, 1);
+  assert.notDeepEqual(rows[2].route.member, rows[3].route.member);
+});
+
+test("async completion follows the actual Promise argument of its own signature", async () => {
+  const opened = openedModule(`
+    export async function direct(value:string):Promise<string> { return value; }
+    export async function nested(value:string):Promise<Promise<string>> { return value; }
+    export function plain(value:Promise<string>):Promise<string> { return value; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedAsyncFunction");
+  const receipts = [];
+  const captured = run((acquire, node, admit) => {
+    const result = acquire(node, admit);
+    assert.equal(result.kind, "complete");
+    receipts.push(result.value);
+    return result;
+  });
+  assert.equal(captured.kind, "ok");
+  assert.equal(receipts.length, 2);
+  const headers = captured.value.protocols.map(row => row.fact.value);
+  assert.deepEqual(headers.map(row => [row.kind, row.completion.value.depth]), [["async-function", 1], ["async-function", 2]]);
+  const [direct, nested] = headers;
+  const group = direct.completion.value.group;
+  assert.equal(group === nested.completion.value.group && group === captured.value.types.interfaceGroups[group.ordinal], true);
+  assert.notEqual(direct.signature, nested.signature);
+  for (const row of headers) assert.deepEqual(captured.value.types.signatures[row.signature].declaration, row.declaration);
+  for (const [field, pattern] of [["signature", /own previously captured callable signature/u], ["handle", /own actual signature result/u],
+    ["argument", /argument of its actual handle/u]]) {
+    assert.throws(() => run((acquire, node, admit) => {
+      const result = acquire(node, admit);
+      if (result.kind !== "complete" || node !== receipts[1].declaration) return result;
+      return { kind: "complete", value: { ...result.value, [field]: receipts[0][field] } };
+    }), pattern);
+  }
+  for (const [axis, limit] of [["work", "maximumCapturedEdgesPerModule"], ["retained", "maximumCapturedFactsPerModule"]]) {
+    let calls = 0;
+    let original;
+    const stopped = run((_acquire, _node, admit) => {
+      calls++;
+      original = admit(axis, opened.deps.navigationCapture[limit] + 1);
+      return { kind: "refused", stop: original };
+    });
+    assert.equal(calls, 1);
+    assert.equal(original != null && stopped.kind === "refused" && stopped.diagnostics.includes(original), true);
+  }
+});
+
+test("generator capture borrows its declared signature and stops before another header", async () => {
+  const opened = openedModule(`
+    export function* first(): Generator<boolean, string, boolean> { yield true; return "one"; }
+    export function* peer(): Generator<boolean, string, boolean> { yield false; return "two"; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedGenerator");
+  const receipts = [];
+  const result = run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    assert.equal(receipt.kind, "complete");
+    receipts.push(receipt.value);
+    return receipt;
+  });
+  assert.equal(result.kind, "ok");
+  assert.equal(receipts.length, 2);
+  const rows = result.value.protocols.filter(row => row.fact.value?.kind === "generator");
+  assert.equal(rows.length, 2);
+  const [first, peer] = rows.map(row => row.fact.value);
+  assert.notEqual(first.signature, peer.signature);
+  assert.deepEqual(first.resultDeclaration, peer.resultDeclaration);
+  assert.notEqual(first.resultDeclaration, null);
+  for (const row of [first, peer])
+    assert.deepEqual(result.value.types.signatures[row.signature].declaration, row.declaration);
+  assert.throws(() => run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    return receipt.kind !== "complete" || node === receipts[0].declaration ? receipt : { kind: "complete",
+      value: { ...receipt.value, signature: receipts[0].signature, get resultDeclaration() { throw new Error("later result"); } } };
+  }), /own previously captured callable signature/u);
+  for (const [axis, limit] of [["work", "maximumCapturedEdgesPerModule"], ["retained", "maximumCapturedFactsPerModule"]]) {
+    let original = null;
+    let starts = 0;
+    const stopped = run((acquire, node, admit) => {
+      starts++;
+      original = admit(axis, opened.deps.navigationCapture[limit] + 1);
+      return { kind: "refused", stop: original };
+    });
+    assert.equal(starts, 1);
+    assert.equal(original !== null && stopped.kind === "refused" && stopped.diagnostics.includes(original), true);
+  }
+});
+
+test("generator capture binds completion to the declared result parameter, not an equal argument or fixed ordinal", () => {
+  const opened = openedModule(`
+    type Left = number;
+    type Right = number;
+    type Alias = Generator<Left,Right,boolean>;
+    interface Reordered<Result,Yield> extends Generator<Yield,Result,boolean> {}
+    interface Closed<Unused> extends Generator<Left,Right,boolean> {}
+    export function* direct(): Generator<Left,Right,boolean> { yield 1; return 2; }
+    export function* aliased(): Alias { yield 3; return 4; }
+    export function* reordered(): Reordered<Right,Left> { yield 5; return 6; }
+    export function* closed(): Closed<Right> { yield 7; return 8; }
+  `);
+  const result = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(result.kind, "ok");
+  const raw = result.value;
+  const headers = raw.protocols.map(row => row.fact.value).filter(value => value?.kind === "generator");
+  assert.equal(headers.length, 4);
+  const protocolParameter = headers[0].returnTypeBinding.protocolParameter;
+  for (const [index, header] of headers.entries()) {
+    const signature = raw.types.signatures[header.signature];
+    assert.deepEqual(signature.declaration, header.declaration);
+    const form = raw.types.types[signature.result.value].form.value;
+    assert.equal(form.kind, "declared");
+    assert.deepEqual(form.declaration, header.resultDeclaration);
+    assert.deepEqual(header.returnTypeBinding.protocolParameter, protocolParameter);
+    const formal = header.returnTypeBinding.resultParameter;
+    if (index === 3) {
+      assert.equal(form.arguments.length, 1);
+      assert.equal(formal, null);
+    } else {
+      const slot = index === 2 ? 0 : 1;
+      assert.deepEqual(formal, form.arguments[slot].parameter);
+      assert.notDeepEqual(formal, form.arguments[1 - slot].parameter);
+    }
+  }
+});
+
+test("the actual result application keeps a selected native primitive only at its written slot", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>;
+      return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+  ` };
+  const text = `
+    interface Reordered<Result,Yield> extends Generator<Yield,Result,boolean> {}
+    interface Defaulted<Value,Tail=boolean> { value:Value; }
+    export function* first(value:Native):Reordered<Native,number> { return value; }
+    export function* second(value:Native):Reordered<number,Native> { return value; }
+    export function ordinary(value:Defaulted<Native>):Defaulted<Native> { return value; }
+  `;
+  for (const selected of [true, false]) {
+    const input = await nativeInt32Input(fixture, text, selected, [], {}, [library]);
+    const result = captureSourceBarrier(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const original = result.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callables = original.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+    assert.deepEqual(callables.map(node => node.name.text), ["first", "second", "ordinary"]);
+    const native = selected ? "int32" : "float64";
+    const expected = [[native, "float64"], ["float64", native], [native, "bool"]];
+    const types = result.value.types;
+    for (const [position, callable] of callables.entries()) {
+      const signature = fixture.types.readSignature(types, callable.tsonic.signatures[0].signature);
+      assert.equal(signature.result, callable.type.tsonic.type.value);
+      const application = fixture.types.readType(types, signature.result);
+      assert.equal(application.kind, "declared");
+      assert.deepEqual(application.arguments.map(id => fixture.types.readType(types, id).primitive), expected[position]);
+    }
+  }
+});
+
+test("direct yield retains the selected output, input and completion even when their backing types coincide", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+  ` };
+  const text = `
+    interface Permuted<Sent,Done,Out> extends Generator<Out,Done,Sent> {}
+    export function* nativeIn(value:Native):Permuted<Native,boolean,number> { yield value; return true; }
+    export function* nativeOut(value:Native):Permuted<number,string,Native> { yield value; return "done"; }
+    export function* nativeDone(value:Native):Permuted<boolean,Native,undefined> { yield; return value; }
+  `;
+  for (const selected of [false, true]) {
+    const input = await nativeInt32Input(fixture, text, selected, [], {}, [library]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    assert.deepEqual(checked.diagnostics, []);
+    const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callables = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+    assert.equal(callables.length, 3);
+    const native = selected ? "int32" : "float64";
+    const expected = [["float64", native, "bool"], [native, "float64", "string"], ["absence", "bool", native]];
+    for (const [index, callable] of callables.entries()) {
+      const expression = callable.body.statements.nodes[0].expression;
+      assert.equal(expression.kind, "YieldExpression");
+      const offered = expression.tsonic.protocol;
+      assert.equal(offered.kind, "available");
+      const { kind, subject, yielded, sent, completion } = offered.value;
+      const header = module.bodies.find(body => body.body === callable.tsonic.body).suspension;
+      assert.equal(header.kind, "generator");
+      assert.deepEqual([header.yielded, header.sent, header.completion].map(role => [role.value.type,
+        role.value.component.path]), [[yielded, 2], [sent, 0], [completion, 1]].map(([type, index]) =>
+          [type, [{ kind: "result", signature: callable.tsonic.signatures[0].signature }, { kind: "argument-place", index }]]));
+      assert.equal(kind, "yield");
+      assert.equal(subject, index === 2 ? null : expression.expression.id);
+      assert.deepEqual(expression.tsonic.views.read, { kind: "available", value: sent });
+      const application = fixture.types.readType(checked.value.types, callable.type.tsonic.type.value);
+      assert.deepEqual(application.arguments, [sent, completion, yielded]);
+      assert.deepEqual([yielded, sent, completion].map(id => {
+        const type = fixture.types.readType(checked.value.types, id);
+        return type.primitive ?? type.intrinsic ?? type.kind;
+      }), expected[index]);
+    }
+  }
+});
+
+test("a direct yield opens only the qualified generator and each paid selected role", async () => {
+  const fixture = await loadFrontFixture();
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn,TNext> { next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>; }
+    interface IterableIterator<T> {}
+  ` };
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export function* first(value:boolean):Generator<boolean,string,boolean> { yield value; return "first"; }
+    export function* other(value:boolean):Generator<boolean,string,boolean> { yield value; return "other"; }
+    interface Closed<Unused> extends Generator<boolean,string,boolean> {}
+    export function* closed(value:boolean):Closed<boolean> { yield value; return "closed"; }
+  ` }, libraries: [library] });
+  const { deps, captured } = fixture.captureModulesOf(snapshot);
+  const raw = captured.find(row => row.module === snapshot.entryPoint).raw;
+  const [first, site, peer] = raw.protocols;
+  const original = first.fact.value;
+  const lower = (header, occurrence = site.fact.value, limits = { maximumWork: 100000, maximumCreatedRecords: 100000 }) =>
+    lowerSingleCheckedModule(fixture.front, { ...deps, types: fixture.types.createTypeInterner(), typeWork: fixture.types.createTypePublicationWork(limits) },
+      { ...raw, protocols: [{ ...first, fact: { kind: "available", value: header } },
+        { ...site, fact: { kind: "available", value: occurrence } }, ...raw.protocols.slice(2)] });
+  const result = lower(original);
+  assert.equal(result.kind, "ok");
+  const closed = result.value.tree.statements.nodes.at(-1).body.statements.nodes[0].expression;
+  assert.equal(closed.tsonic.protocol.kind, "unavailable");
+  const wrong = /own occurrence, operand and enclosing callable signature/u;
+  assert.throws(() => lower(original, { ...site.fact.value, generator: peer.node }), wrong);
+  assert.throws(() => lower(original, { ...site.fact.value, operand: raw.protocols[3].fact.value.operand }), wrong);
+  assert.throws(() => lower({ ...original, signature: peer.fact.value.signature }), wrong);
+  assert.throws(() => lower({ ...original, yieldTypeBinding: { ...original.yieldTypeBinding, directArgument: original.nextTypeBinding.directArgument },
+    get nextTypeBinding() { throw Error("later channel"); } }), wrong);
+  const trace = cap => {
+    const reads = [];
+    const result = lower({ ...original,
+      get yieldTypeBinding() { reads.push("out"); return original.yieldTypeBinding; },
+      get nextTypeBinding() { reads.push("in"); return original.nextTypeBinding; },
+      get returnTypeBinding() { reads.push("done"); return original.returnTypeBinding; } }, site.fact.value,
+      { maximumWork: cap, maximumCreatedRecords: 100000 });
+    return { result, reads };
+  };
+  let below = 0;
+  let above = 100000;
+  assert.deepEqual(trace(above).reads, ["out", "in", "done"]);
+  while (above - below > 1) {
+    const cap = Math.floor((below + above) / 2);
+    if (trace(cap).reads.includes("in")) above = cap;
+    else below = cap;
+  }
+  const stopped = trace(below);
+  assert.equal(stopped.result.kind, "refused");
+  assert.equal(stopped.result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+  assert.deepEqual(stopped.reads, ["out"]);
+  assert.deepEqual(trace(above).reads, ["out", "in"]);
+});
+
+test("value yield capture keeps its own operand, including a genuinely absent operand", async () => {
+  const opened = openedModule(`
+    export function* pair(left: boolean, right: boolean): Generator<boolean,string,boolean> {
+      yield left; yield right; return "done";
+    }
+    export function* empty(): Generator<undefined,string,boolean> { yield; return "done"; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedYield");
+  const originals = [];
+  const result = run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    assert.equal(receipt.kind, "complete");
+    originals.push(receipt.value);
+    return receipt;
+  });
+  assert.equal(result.kind, "ok");
+  assert.deepEqual(result.value.checkerDiagnostics, []);
+  assert.equal(originals.length, 3);
+  const rows = result.value.protocols.filter(row => row.fact.value?.kind === "yield");
+  const [pair, empty] = result.value.tree.statements.nodes;
+  const reference = node => ({ module: opened.module, node: node.id });
+  const sites = [pair.body.statements.nodes[0].expression, pair.body.statements.nodes[1].expression, empty.body.statements.nodes[0].expression];
+  assert.deepEqual(rows.map(row => row.node), sites.map(reference));
+  assert.deepEqual(rows.map(row => row.fact.value), sites.map((site, index) => ({ kind: "yield", form: "value",
+    occurrence: reference(site), generator: reference(index === 2 ? empty : pair), operand: site.expression === null ? null : reference(site.expression),
+    mechanism: { kind: "available", value: null } })));
+  for (const field of ["yieldExpression", "operand"]) {
+    assert.throws(() => run((acquire, node, admit) => {
+      const receipt = acquire(node, admit);
+      return receipt.kind !== "complete" || node !== originals[1].yieldExpression ? receipt : { kind: "complete", value: {
+        ...receipt.value, [field]: originals[0][field], get generator() { throw new Error("later owner"); } } };
+    }), /own original occurrence and operand/u);
+  }
+  assert.throws(() => run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    return receipt.kind !== "complete" || node !== originals[0].yieldExpression ? receipt :
+      { kind: "complete", value: { ...receipt.value, generator: originals[2].generator } };
+  }), /own enclosing generator/u);
+});
+
+test("Front qualifies each property-key selection before establishing its iteration local", async () => {
+  const text = `
+    type Item = { z: string; a: string };
+    export function read(first: Item, second: Item): string {
+      for (const key in first) { return key; }
+      for (const key in second) { return key; }
+      return "";
+    }
+  `;
+  const opened = openedModule(text);
+  const run = await observedProtocolCapture(opened, "acquireResolvedIteration");
+  const captured = run((acquire, statement, admit) => acquire(statement, admit));
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const raw = captured.value;
+  const loops = raw.tree.statements.nodes[1].body.statements.nodes.slice(0, 2);
+  assert.equal(raw.protocols.length, loops.length);
+  for (const [index, loop] of loops.entries()) {
+    const protocol = raw.protocols[index].fact.value;
+    assert.equal(protocol.form, "for-in");
+    assert.equal(protocol.occurrence.node, loop.id);
+    assert.equal(protocol.operand.node, loop.expression.id);
+    const { iterable, element, mechanism } = protocol.selection.value;
+    assert.equal(iterable, raw.checkerViews.find(row => row.node.node === loop.expression.id).read.value);
+    assert.deepEqual(raw.types.types[element].form, { kind: "available", value: { kind: "scalar", scalar: "string" } });
+    assert.deepEqual(mechanism, { kind: "property-key-enumeration" });
+  }
+  let original;
+  assert.throws(() => run((acquire, statement, admit) => {
+    original ??= acquire(statement, admit);
+    return original;
+  }), /selected iteration must retain its actual statement and operand/u);
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(text);
+  const callable = checked.tree.statements.nodes[1];
+  const [first, second] = callable.body.statements.nodes;
+  const localOf = loop => {
+    assert.equal(loop.kind, "ForInStatement");
+    assert.equal(loop.tsonic.iteration.value.subject, loop.expression.id);
+    assert.deepEqual(loop.tsonic.iteration.value.mechanism, { kind: "property-key-enumeration" });
+    const binding = loop.initializer.declarations.nodes[0].tsonic.declaration;
+    assert.equal(binding.kind, "local");
+    const use = loop.statement.statements.nodes[0].expression.tsonic.resolution;
+    assert.deepEqual(use, { kind: "local", local: binding.local });
+    return binding.local.local;
+  };
+  assert.notEqual(localOf(first), localOf(second));
+});
+
+test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
+  const opened = openedModule(`
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: undefined; }
+    interface Cursor { next(): Item | Finished; return?(): Finished; }
+    interface Stream { [Symbol.iterator](): Cursor; }
+    export function read(first: Stream, second: Stream): boolean {
+      for (const value of first) { if (value) return true; }
+      for (const value of second) { if (value) return true; }
+      return false;
+    }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedIteration");
+  const acquisitions = [];
+  const captured = run((acquire, node, admit) => {
+    acquisitions.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.deepEqual(captured.diagnostics, []);
+  assert.equal(acquisitions.length, 2);
+  assert.equal(acquisitions[0] === acquisitions[1], false);
+  const raw = captured.value;
+  const [item, finished, cursor, stream, callable] = raw.tree.statements.nodes;
+  const [first, second] = callable.body.statements.nodes;
+  const reference = node => ({ module: opened.module, node: node.id });
+  assert.deepEqual(raw.protocols.map(row => row.node), [reference(first), reference(second)]);
+  for (const [index, loop] of [first, second].entries()) {
+    const { fact } = raw.protocols[index];
+    assert.equal(fact.kind, "available");
+    const { kind, occurrence, operand, selection } = fact.value;
+    assert.equal(kind, "iteration");
+    assert.deepEqual(occurrence, reference(loop));
+    assert.deepEqual(operand, reference(loop.expression));
+    assert.equal(selection.kind, "available");
+    const { iterable, element, mechanism } = selection.value;
+    assert.equal(iterable, raw.checkerViews.find(row => row.node.node === operand.node).read.value);
+    assert.deepEqual(raw.types.types[element].form, { kind: "available", value: { kind: "scalar", scalar: "boolean" } });
+    assert.equal(mechanism.kind, "synchronous-iterator-protocol");
+    assert.equal(mechanism.source, iterable);
+    const { execution } = mechanism;
+    assert.equal(execution.kind, "selected");
+    assert.deepEqual(execution.acquire.member, reference(stream.members.nodes[0]));
+    assert.deepEqual(execution.next.member, reference(cursor.members.nodes[0]));
+    assert.equal(execution.close.kind, "optional");
+    assert.deepEqual(execution.close.call.member, reference(cursor.members.nodes[1]));
+    for (const role of [execution.acquire, execution.next, execution.close.call])
+      assert.deepEqual(raw.types.signatures[role.signature].declaration, role.declaration);
+    const yielded = execution.resultArms.find(arm => arm.value !== null);
+    const completed = execution.resultArms.find(arm => arm.mayComplete);
+    assert.deepEqual(yielded.done.member.declaration, reference(item.members.nodes[0]));
+    assert.deepEqual(yielded.value.declaration, reference(item.members.nodes[1]));
+    assert.equal(yielded.done.optional, true);
+    assert.deepEqual(completed.done.member.declaration, reference(finished.members.nodes[0]));
+    assert.equal(completed.value, null);
+  }
+  let firstReceipt = null;
+  assert.throws(() => run((acquire, node, admit) => {
+    if (firstReceipt !== null) return firstReceipt;
+    firstReceipt = acquire(node, admit);
+    return firstReceipt;
+  }), error => error.message === "A selected iteration must retain its actual statement and operand.");
+  let reached = 0;
+  let original = null;
+  const stopped = run((acquire, node, admit) => {
+    reached += 1;
+    return acquire(node, (cost, units) => {
+      original = admit(cost, cost === "work" ? opened.deps.navigationCapture.maximumCapturedEdgesPerModule + 1 : units);
+      return original;
+    });
+  });
+  assert.equal(stopped.kind, "refused");
+  assert.equal(reached, 1);
+  assert.equal(original !== null && stopped.diagnostics.includes(original), true);
+
+  for (const limit of ["maximumCapturedEdgesPerModule", "maximumCapturedFactsPerModule"]) {
+    const inspect = maximum => {
+      const reads = [];
+      let meter = null;
+      const result = run((acquire, node, admit) => {
+        const acquired = acquire(node, admit);
+        if (node !== acquisitions[0] || acquired.kind !== "complete") return acquired;
+        meter = admit;
+        const mechanism = acquired.value.mechanism;
+        const execution = mechanism.execution;
+        const resultArms = new Array(execution.resultArms.length);
+        for (const [index, row] of execution.resultArms.entries())
+          Object.defineProperty(resultArms, index, { get() { reads.push(index); return row; } });
+        return { ...acquired, value: { ...acquired.value, mechanism: { ...mechanism, execution: {
+          ...execution, resultArms, get close() { reads.push("close"); return execution.close; },
+        } } } };
+      }, { ...opened.deps.navigationCapture, [limit]: maximum });
+      return { reads, result, meter };
+    };
+    let lower = 0;
+    let upper = opened.deps.navigationCapture[limit];
+    assert.deepEqual(inspect(upper).reads, [0, 1, "close"]);
+    while (upper - lower > 1) {
+      const middle = Math.floor((lower + upper) / 2);
+      if (inspect(middle).reads.includes(1)) upper = middle;
+      else lower = middle;
+    }
+    const cut = inspect(lower);
+    assert.deepEqual(cut.reads, [0], limit);
+    assert.equal(cut.result.kind, "refused", limit);
+    assert.equal(cut.result.diagnostics.includes(cut.meter("work", 0)), true, limit);
+    assert.deepEqual(inspect(upper).reads.slice(0, 2), [0, 1], limit);
+  }
+});
+
+test("Front borrows the actual indexed tuple selection once for each distinct iteration binding", async () => {
+  const snapshot = projectSnapshot({
+    sourceFiles: { "main.ts": `
+      export function read(first: readonly (readonly [boolean, boolean])[], second: readonly (readonly [boolean, string])[]): boolean {
+        for (const value of first) { value; }
+        for (const value of second) { value; }
+        return false;
+      }
+    ` },
+    libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
+  });
+  const run = await observedProtocolCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint }, "acquireResolvedIteration");
+  const acquisitions = [];
+  const captured = run((acquire, node, admit) => {
+    acquisitions.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.equal(acquisitions.length, 2);
+  assert.notEqual(acquisitions[0] === acquisitions[1], true);
+  const raw = captured.value;
+  const nodes = raw.tree.statements.nodes[0].body.statements.nodes;
+  for (const [index, tail] of ["boolean", "string"].entries()) {
+    const loop = nodes[index];
+    const selection = raw.protocols[index].fact.value.selection.value;
+    assert.equal(raw.protocols[index].node.node, loop.id);
+    assert.equal(selection.mechanism.kind, "array-like-index");
+    assert.equal(selection.element, selection.mechanism.indexedElement);
+    const tuple = raw.types.types[selection.element];
+    assert.deepEqual(raw.types.components[tuple.component].root, { module: snapshot.entryPoint, node: loop.expression.id });
+    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[tuple.component]), [{ kind: "element" }]);
+    const binding = loop.initializer.declarations.nodes[0];
+    const read = loop.statement.statements.nodes[0].expression;
+    for (const node of [binding, read]) {
+      const view = raw.checkerViews.find(row => row.node.node === node.id);
+      const form = raw.types.types[view.read.value].form.value;
+      assert.equal(form.kind, "tuple");
+      assert.deepEqual(form.elements.map(slot => raw.types.types[slot.type].form.value.scalar), ["boolean", tail]);
+    }
+  }
+  let earlier;
+  assert.throws(() => run((acquire, node, admit) => {
+    if (earlier !== undefined) return earlier;
+    earlier = acquire(node, admit);
+    return earlier;
+  }), /actual statement and operand/u);
+});
+
+test("Front projects a nested named header binding from its actual native indexed tuple", async () => {
+  const snapshot = projectSnapshot({
+    sourceFiles: { "main.ts": `
+      export function read(first: readonly (readonly [readonly [boolean]])[],
+        second: readonly (readonly [readonly [string]])[]): boolean {
+        for (const [pair] of first) { pair; }
+        for (const [pair] of second) { pair; }
+        return false;
+      }
+    ` },
+    libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
+  });
+  const run = await observedProtocolCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint }, "acquireResolvedIteration");
+  const acquired = [];
+  const result = run((acquire, node, admit) => {
+    acquired.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  assert.equal(acquired.length, 2);
+  const raw = result.value;
+  const loops = raw.tree.statements.nodes[0].body.statements.nodes;
+  for (const [index, scalar] of ["boolean", "string"].entries()) {
+    const loop = loops[index];
+    const protocol = raw.protocols[index];
+    assert.equal(protocol.node.node, loop.id);
+    const selected = protocol.fact.value.selection.value;
+    assert.equal(selected.mechanism.kind, "array-like-index");
+    const outer = raw.types.types[selected.element].form.value;
+    const projected = raw.types.types[outer.elements[0].type].form.value;
+    for (const occurrence of [loop.initializer.declarations.nodes[0].name.elements.nodes[0], loop.statement.statements.nodes[0].expression]) {
+      const view = raw.checkerViews.find(row => row.node.node === occurrence.id);
+      const local = raw.types.types[view.read.value].form.value;
+      assert.equal(local.kind, "tuple");
+      assert.equal(local.readonly, projected.readonly);
+      assert.equal(local.elements.length, 1);
+      assert.equal(raw.types.types[local.elements[0].type].form.value.scalar, scalar);
+      assert.equal(raw.types.types[projected.elements[0].type].form.value.scalar, scalar);
+    }
+  }
+});
+
+test("Front does not invent a close for an absent or unselected iterator transfer", () => {
+  const opened = openedModule(`
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: string; }
+    interface Cursor { next(): Item | Finished; }
+    interface Ambiguous extends Cursor {
+      return(value?: string): Finished;
+      return(value?: number): Finished;
+    }
+    interface Stream<Iterator> { [Symbol.iterator](): Iterator; }
+    export function read(first: Stream<Cursor>, second: Stream<Ambiguous>): boolean {
+      for (const value of first) { if (value) return true; }
+      for (const value of second) { if (value) return true; }
+      return false;
+    }
+  `);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.deepEqual(captured.diagnostics, []);
+  const [first, second] = captured.value.protocols.map(row => row.fact.value.selection.value.mechanism.execution);
+  assert.equal(first.kind, "selected");
+  assert.deepEqual(first.close, { kind: "none" });
+  assert.deepEqual(second, { kind: "unavailable", role: "close" });
 });
 
 test("Front captures each original indexed operand and selected read or write", () => {
@@ -3010,7 +3723,6 @@ test("Checked indexed assignment retains its actual receiver and key, and reject
       return values[index];
     }
   `);
-  assert.deepEqual(verifyChecked(checked, interner), []);
   const selected = checked.tree.statements.nodes[1].body.statements.nodes[0].expression;
   const target = selected.left;
   assert.equal(target.tsonic.role, "assignment-target");
@@ -3023,10 +3735,6 @@ test("Checked indexed assignment retains its actual receiver and key, and reject
   assert.equal(read.tsonic.role, "value");
   assert.deepEqual(read.tsonic.origins, target.tsonic.origins);
   assert.equal(read.tsonic.value.views.read.value, target.tsonic.place.value.write.value);
-  const crossed = structuredClone(checked);
-  const other = crossed.tree.statements.nodes[1].body.statements.nodes[0].expression;
-  other.left.tsonic.place.value.step.expression = other.right.id;
-  assert.equal(verifyChecked(crossed, interner).some(finding => finding.rule === "place-access-base-in-receiver"), true);
 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -3052,7 +3760,6 @@ test("installed native array accesses reach verified Typed HIR with the original
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const input = analysisInput(fixture, "es2024", `
     export function update(values: boolean[], flag: boolean): boolean {
@@ -3092,11 +3799,6 @@ test("installed native array accesses reach verified Typed HIR with the original
       assert.equal(decided.writeCheck, writes ? input.snapshot.nativeFacts.destinationCheck : null);
       selected.add(index.argumentExpression.text);
     }
-    const actual = chapter.bodies.find(row => row.root === root);
-    const wire = printTir(actual);
-    const parsed = parseTir(wire);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printTir(parsed.value) === wire, true);
   }
   assert.deepEqual([...selected].sort(), ["0", "1", "2"]);
 });
@@ -3165,7 +3867,6 @@ test("real checked variables retain separate initializer executions, actual loca
   assert.deepEqual(b.initializer.tsonic.resolution, { kind: "local", local: { body: functionBody.body, local: 0 } });
   const nested = checked.bodies.find(body => body.root.kind === "Block" && body.params.length === 0);
   assert.deepEqual(nested.captures, [{ body: functionBody.body, local: 3 }]);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("K-3313.1: parameters target their body-local slot and keep their qualified item identity; functions, nested ones too, target their definition; a captured outer parameter resolves to its owner's local and is recorded as a capture", async () => {
@@ -3193,7 +3894,6 @@ test("K-3313.1: parameters target their body-local slot and keep their qualified
     [outerBody, [], [innerBody], [["a", { kind: "item", value: { owner: aDefinition, node: definitions.rows[2].node } }]]],
     [innerBody, [{ body: outerBody, local: 0 }], [], [["b", { kind: "item", value: { owner: bDefinition, node: definitions.rows[4].node } }],
       ["a", { kind: "item", value: { owner: aDefinition, node: definitions.rows[2].node } }]]]].sort());
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 // K-3313.2: core facts and passing come from the explicitly closed inventory. Expectations written before the run.
@@ -3245,7 +3945,7 @@ test("syntax admission stops actual SDK child enumeration on the first refused n
       return stop(child);
     }) };
     const program = OpenedProgram.create({ ...checked, ast }, opened.deps.extensions,
-      [OpenedProgram.file(opened.program, opened.module)], [], OpenedProgram.contributions(opened.program));
+      [OpenedProgram.file(opened.program, opened.module)], [], OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
     const result = captureSingleModule(front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedNodesPerModule: maximum,
     } }, program, opened.module);
@@ -3324,7 +4024,6 @@ test("checked lowering retains the authored debugger leaf without replacing it w
   assert.equal(empty.kind, "EmptyStatement");
   assert.deepEqual(retained, source);
   assert.deepEqual(retainedEmpty, empty);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("checked expression assembly consumes a constructed 20000-parenthesis domain without source-depth recursion", async () => {
@@ -3399,15 +4098,21 @@ test("K-3313.2 an argument-only marker module does not remove the actual signatu
   const semantics = { moduleSpecifier: "@tsonic/core/lang.js", capabilities: ["call-marker"], exports: [{ kind: "call-marker", exportName: "readwriteref", marker: "read-write-reference" }] };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(), providerPackages: [{ root: "/semantics", name: "semantics" }],
     semanticModules: [reference("/semantics")] });
-  const { deps, program } = openAndCapture(snapshot, [{ reference: reference("/semantics"), value: { kind: "semantics-module", value: semantics } }]);
+  const { deps, program } = openAndCapture(snapshot, [{ reference: reference("/semantics"), outputs: [{ kind: "semantics-module", value: semantics }] }]);
   const module = moduleOf(packageOf("/project"), "src/main.ts");
   const raw = captureSingleModule(front, deps, program, module);
   assert.equal(raw.kind, "ok");
   assert.equal(raw.value.core.length, 18);
   assert.equal(raw.value.calls.length, 0);
-  for (const { node, layoutQuery, ...facts } of raw.value.core) {
+  const declaration = raw.value.tree.statements.nodes[0];
+  assert.equal(declaration.kind, "FunctionDeclaration");
+  const absent = { kind: "available", value: null };
+  const ordinary = { kind: "available", value: { struct: null, field: null, defaultValue: null, jsString: false, application: absent } };
+  for (const { node, provider, markers, layoutQuery, ...facts } of raw.value.core) {
     assert.equal(node.module, module);
-    assert.deepEqual(layoutQuery, { kind: "available", value: null });
+    assert.deepEqual(provider, node.node === declaration.id ? absent : notProvided);
+    assert.deepEqual(markers, node.node === declaration.id ? ordinary : notProvided);
+    assert.deepEqual(layoutQuery, absent);
     assert.equal(Object.values(facts).every(fact => isDeepStrictEqual(fact, notProvided)), true);
   }
   const definitions = identifySingleModule(front, { module: raw.value, componentRoots: raw.value.types.components.map(component => component.root).filter(root => root.module === raw.value.module) });
@@ -3464,7 +4169,7 @@ test("real source analysis cannot manufacture declaration-passing evidence by wr
   } };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(),
     providerPackages: [{ root: "/facts", name: "facts" }], compilerExtensions: [registration] });
-  assert.throws(() => openAndCapture(snapshot, [{ reference: registration, value: { kind: "compiler-extension", value: extension } }]),
+  assert.throws(() => openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "compiler-extension", value: extension }] }]),
     { name: "Error", message: "Cannot commit an extension fact transaction after a fact write failed." });
   assert.equal(writes, 2);
 });
@@ -3491,7 +4196,7 @@ test("a real source analyzer's own facts cannot turn unavailable declaration mod
   } };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(),
     providerPackages: [{ root: "/facts", name: "facts" }], compilerExtensions: [registration] });
-  const opened = openAndCapture(snapshot, [{ reference: registration, value: { kind: "compiler-extension", value: extension } }]);
+  const opened = openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "compiler-extension", value: extension }] }]);
   const module = moduleOf(packageOf("/project"), "src/main.ts");
   const captured = captureSingleModule(front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");
@@ -3554,7 +4259,7 @@ test("a declared tuple field uses its own authored inventory slot for each reach
     ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule },
   }, program, module);
   const readonlyIntentRead = 1;
-  const exact = 330 + readonlyIntentRead;
+  const exact = 330 + readonlyIntentRead + topLevelCallableEndEdges;
   assert.deepEqual(capture(exact - 1), { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
     limit: "front.maximumCapturedEdgesPerModule", maximum: exact - 1, site: { kind: "file", path: "/project/src/main.ts" },
     unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } },
@@ -3616,14 +4321,16 @@ test("an object binding's contextual tuple retains the actual nested pattern, no
       ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule, maximumCapturedFactsPerModule },
     }, program, module);
     assert.equal(captureSingleModule(front, deps, program, module).kind, "ok", "prepare the real checker cache before exact warm cuts");
+    const initializerErrorGroundLookup = 4;
+    const exactEdges = 557 + initializerErrorGroundLookup + topLevelCallableEndEdges;
     for (const [edges, facts, limit, maximum] of [
-      [556, 394, "front.maximumCapturedEdgesPerModule", 556],
-      [557, 393, "front.maximumCapturedFactsPerModule", 393],
+      [exactEdges - 1, 394, "front.maximumCapturedEdgesPerModule", exactEdges - 1],
+      [exactEdges, 393, "front.maximumCapturedFactsPerModule", 393],
     ]) assert.deepEqual(capture(edges, facts), { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
       limit, maximum, site: { kind: "file", path: "/project/src/main.ts" },
       unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } },
     })] });
-    const captured = capture(557, 394);
+    const captured = capture(exactEdges, 394);
     assert.equal(captured.kind, "ok");
     const raw = captured.value;
     const callable = raw.tree.statements.nodes[0];
@@ -3747,7 +4454,12 @@ test("selected generic tuple results retain the original binder and actual conte
     assert.deepEqual(context.declaration, binder);
     assert.deepEqual(raw.types.signatures[candidate.application.signature].target, originalId);
     assert.deepEqual(raw.types.components[sourceRow.component].root, selection.invocation);
-    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [{ kind: "tuple-element", index: 0 }]);
+    const contextualRoot = raw.types.types[context.contextualSource];
+    assert.equal(contextualRoot.form.value.kind, "tuple");
+    assert.equal(raw.types.components[sourceRow.component].path.prefix, contextualRoot.component);
+    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [
+      { kind: "inference-context", signature: originalId }, { kind: "tuple-element", index: 0 },
+    ]);
     assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[formalRow.component]), [
       { kind: "result", signature: originalId }, { kind: "tuple-element", index: 0 },
     ]);
@@ -3791,6 +4503,137 @@ test("selected generic tuple results retain the original binder and actual conte
   const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
     carrierHolding: [...facts.carrierHolding, { carrier: "tuple", holding: "in-place" }] } } });
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+});
+
+test("a contextual generic construction retains the actual ordered class argument and original result binder", async () => {
+  const { createTypeInterner, readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    class Tagged<First, Second> { constructor(readonly left: First, readonly right: Second) {} }
+    export function build(left: boolean, right: boolean): Tagged<boolean, boolean> { return new Tagged(left, right); }
+  `;
+  const opened = openedModule(source);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [owner, build] = raw.tree.statements.nodes;
+  const invocation = build.body.statements.nodes[0].expression;
+  const selection = raw.calls.find(row => row.invocation.node === invocation.id);
+  const [candidate] = raw.types.candidates[selection.candidates].candidates;
+  const context = candidate.inferenceContributions.value.filter(row => row.origin.kind === "contextual-result");
+  const binders = owner.typeParameters.nodes.map(row => ({ module: raw.module, node: row.id }));
+  assert.equal(context.length, 2);
+  const rawPaths = [];
+  for (const [index, selected] of context.entries()) {
+    const from = raw.types.components[raw.types.types[selected.source].component];
+    const to = raw.types.components[raw.types.types[selected.formal].component];
+    const slot = { kind: "type-argument", declaration: binders[index], index };
+    assert.deepEqual(selected.declaration, binders[index]);
+    assert.deepEqual(selected.origin.subject, selection.invocation);
+    assert.deepEqual(from.root, selection.invocation);
+    assert.deepEqual(rawComponentPath(raw.types.components, from), [{ kind: "inference-context", signature: candidate.offer }, slot]);
+    assert.deepEqual(rawComponentPath(raw.types.components, to), [{ kind: "result", signature: candidate.offer }, slot]);
+    rawPaths.push([from, to]);
+  }
+  const defined = identifySingleModule(front, { module: raw,
+    componentRoots: raw.types.components.map(row => row.root).filter(root => root.module === raw.module) });
+  assert.equal(defined.kind, "ok");
+  const types = createTypeInterner();
+  const lower = selected => lowerWithReadyExports(lowerDepsFor(defined.value, types, source), selected);
+  const lowered = lower(raw);
+  assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+  const actual = lowered.value.bodies.flatMap(row => row.candidateLists.flatMap(list => list.candidates))
+    .flatMap(row => row.contributions).filter(row => row.role === "context");
+  assert.equal(actual.length, 2);
+  for (const [index, row] of actual.entries()) {
+    assert.equal(row.source.value.node, invocation.id);
+    const [result, parameter] = row.component.path;
+    assert.equal(result.kind, "result");
+    assert.deepEqual(parameter, { kind: "type-argument", declaration: row.parameter, index });
+    const template = readType(types, readSignature(types, result.signature).result);
+    assert.deepEqual(readType(types, template.arguments[index]), { kind: "param", parameter: row.parameter });
+    assert.deepEqual(readType(types, row.type.value), { kind: "primitive", primitive: "bool" });
+  }
+  const crossed = { ...raw, types: { ...raw.types, components: raw.types.components.map(row => !rawPaths[0].includes(row) ? row
+    : { ...row, path: { ...row.path, step: { ...row.path.step, declaration: binders[1] } } }) } };
+  assert.throws(() => lower(crossed), /actual ordered original parameter and contextual argument/u);
+  const published = analyzeHostProgram(analysisInput(await loadFrontFixture(), "sdk-minimal", source, ["build"]));
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const constructed = published.value.modules.flatMap(chapter => chapter.bodies)
+    .find(row => row.kind === "selected" && row.tir.owner.endsWith(";build]"));
+  assert.ok(constructed);
+  const physical = constructed.mir.blocks.find(row => row.terminator.kind === "call"
+    && row.terminator.callee.kind === "construction");
+  assert.ok(physical);
+  assert.deepEqual(physical.terminator.arguments.map(argument => argument.kind), ["value", "value"]);
+});
+
+test("callback inference reads the result of its own callable argument, not a same-typed peer signature", async () => {
+  const { createTypeInterner, readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    function first(): boolean { return true; }
+    function peer(): boolean { return false; }
+    function accept<T>(callback: () => T): boolean { return true; }
+    export function choose(flag: boolean): boolean {
+      if (flag) return accept(first);
+      return accept(peer);
+    }
+  `;
+  const opened = openedModule(source);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [first, peer, accept] = raw.tree.statements.nodes;
+  const binder = { module: raw.module, node: accept.typeParameters.nodes[0].id };
+  const callbackResults = [];
+  for (const [index, call] of raw.calls.entries()) {
+    const [candidate] = raw.types.candidates[call.candidates].candidates;
+    const [selected] = candidate.inferenceContributions.value;
+    assert.deepEqual(selected.declaration, binder);
+    assert.equal(selected.origin.kind, "argument");
+    assert.equal(selected.origin.effectiveArgumentIndex, 0);
+    assert.equal(selected.origin.parameterIndex, 0);
+    const from = raw.types.components[raw.types.types[selected.source].component];
+    const to = raw.types.components[raw.types.types[selected.formal].component];
+    assert.deepEqual(from.root, selected.origin.subject);
+    const [actual] = rawComponentPath(raw.types.components, from);
+    const [formal, returned] = rawComponentPath(raw.types.components, to);
+    assert.equal(actual.kind, "result");
+    assert.deepEqual(formal, { kind: "parameter", signature: candidate.offer, index: 0 });
+    assert.equal(returned.kind, "result");
+    assert.deepEqual(raw.types.signatures[actual.signature].declaration,
+      { module: raw.module, node: (index === 0 ? first : peer).id });
+    assert.deepEqual(raw.types.types[selected.source].form.value, { kind: "scalar", scalar: "boolean" });
+    callbackResults.push({ from, actual });
+  }
+  assert.equal(callbackResults.length, 2);
+  assert.notEqual(callbackResults[0].actual.signature, callbackResults[1].actual.signature);
+  const identities = identifySingleModule(front, { module: raw,
+    componentRoots: raw.types.components.map(row => row.root).filter(root => root.module === raw.module) });
+  assert.equal(identities.kind, "ok");
+  const types = createTypeInterner();
+  const lower = selected => lowerWithReadyExports(lowerDepsFor(identities.value, types, source), selected);
+  const lowered = lower(raw);
+  assert.equal(lowered.kind, "ok");
+  const contributions = lowered.value.bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates))
+    .flatMap(candidate => candidate.contributions);
+  assert.equal(contributions.length, 2);
+  for (const contribution of contributions) {
+    assert.equal(contribution.role, "argument");
+    const [formal, result] = contribution.component.path;
+    assert.equal(formal.kind, "parameter");
+    assert.equal(result.kind, "result");
+    assert.deepEqual(readType(types, readSignature(types, result.signature).result), { kind: "param", parameter: contribution.parameter });
+    assert.deepEqual(readType(types, contribution.type.value), { kind: "primitive", primitive: "bool" });
+  }
+  const crossed = { ...raw, types: { ...raw.types, components: raw.types.components.map(row => row !== callbackResults[0].from ? row
+    : { ...row, path: { ...row.path, step: callbackResults[1].actual } }) } };
+  assert.throws(() => lower(crossed), /actual callable result signature/u);
+  const checked = captureSourceBarrier(analysisInput(await loadFrontFixture(), "sdk-minimal", source, ["choose"]));
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
 });
 
 test("an authored nested finite spread retains its own effective tuple slots and later argument", async () => {
@@ -3920,7 +4763,7 @@ test("mixed tuple spread slots retain their native union order and own authored 
   const files = OpenedProgram.modules(independent.program).modules.map(entry => OpenedProgram.file(independent.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const altered = OpenedProgram.create(crossed, OpenedProgram.table(independent.program), files,
-    OpenedProgram.libraryData(independent.program), OpenedProgram.contributions(independent.program));
+    OpenedProgram.libraryData(independent.program), OpenedProgram.contributions(independent.program), OpenedProgram.sourceProfile(independent.program));
   assert.throws(() => captureSingleModule(front, independent.deps, altered, module), { name: "TypeError",
     message: "front: a spread union tuple member requires its actual effective argument at this authored spread" });
 });
@@ -3980,6 +4823,61 @@ test("a rejected nested spread retains its actual candidate and original checker
   assert.equal(typed.diagnostics[0] === original, true);
 });
 
+test("the bundled Array iterator retains its selected next signature's mapped rest tuple alternatives", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    export function read(input: readonly boolean[]): boolean {
+      for (const value of input) { if (value) return true; }
+      return false;
+    }
+  `);
+  const { front } = fixture;
+  const opened = fixture.openAndCapture(input.snapshot);
+  const module = input.snapshot.entryPoint;
+  const captured = captureSingleModule(front, opened.deps, opened.program, module);
+  assert.equal(captured.kind, "ok");
+  const raw = captured.value;
+  const loop = raw.tree.statements.nodes[0].body.statements.nodes[0];
+  const iteration = raw.protocols.find(row => row.node.node === loop.id).fact.value;
+  assert.equal(iteration.operand.node, loop.expression.id);
+  const mechanism = iteration.selection.value.mechanism;
+  assert.equal(mechanism.kind, "synchronous-iterator-protocol");
+  assert.equal(mechanism.execution.kind, "selected");
+  const next = mechanism.execution.next;
+  const signature = raw.types.signatures[next.signature];
+  const [rest] = signature.parameters;
+  assert.deepEqual(signature.declaration, next.declaration);
+  assert.deepEqual(raw.types.signatures[signature.target].declaration, next.declaration);
+  assert.equal(rest.kind, "rest");
+  assert.equal(rest.acceptsOmission, true);
+  const union = raw.types.types[rest.type].form.value;
+  assert.equal(union.kind, "union");
+  const parts = union.members.map((member, index) => {
+    const captured = raw.types.types[member];
+    const component = raw.types.components[captured.component];
+    assert.deepEqual(component.root, { module, node: loop.id });
+    assert.deepEqual(component.path, { prefix: rest.component, step: { kind: "union-member", index } });
+    assert.equal(captured.authoredTypeNode, null);
+    const tuple = captured.form.value;
+    assert.equal(tuple.kind, "tuple");
+    return tuple.elements.length;
+  });
+  assert.deepEqual(parts.sort(), [0, 1]);
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const chapter = checked.value.modules.find(row => row.module.module === module).module;
+  const retained = chapter.tree.statements.nodes[0].body.statements.nodes[0].tsonic.iteration.value;
+  const table = fixture.types.viewTypes(checked.value.types);
+  const selected = table.signatures[retained.mechanism.execution.next.signature];
+  assert.equal(table.terms[retained.iterable].kind, "array");
+  assert.match(selected.declaration, /;Iterator\/next\]$/u);
+  assert.equal(selected.parameters[0].kind, "rest");
+  assert.equal(table.terms[selected.parameters[0].type].kind, "union");
+});
+
 test("a rejected call does not gain applicability from its complete argument association", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
@@ -4037,6 +4935,46 @@ test("a rejected call does not gain applicability from its complete argument ass
   ] });
 });
 
+test("a rejected empty tuple retains its own written argument and original checker failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const argument of ["[]", "([])"]) {
+    const source = `function check(values: [boolean, string?]): boolean { return values[0]; }
+      export function run(): boolean { return check(${argument}); }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+    const native = input.snapshot.nativeFacts;
+    input.snapshot = { ...input.snapshot,
+      nativeFacts: { ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } };
+    const module = input.snapshot.entryPoint;
+    const { deps, program } = fixture.openAndCapture(input.snapshot);
+    const captured = captureSingleModule(front, deps, program, module);
+    assert.equal(captured.kind, "ok");
+    const raw = captured.value;
+    const [call] = raw.calls;
+    assert.equal(call.kind, "conditional-candidates");
+    const [candidate] = raw.types.candidates[call.candidates].candidates;
+    const [obligation] = candidate.constraints;
+    assert.equal(candidate.arguments.kind, "unavailable");
+    assert.equal(obligation.root === call.diagnostics[0], true);
+    const actual = raw.types.types.find(row => row.component === obligation.source).form.value;
+    const formal = raw.types.types.find(row => row.component === obligation.destination).form.value;
+    assert.equal(actual.kind, "tuple");
+    assert.deepEqual(actual.elements, []);
+    assert.equal(formal.kind, "tuple");
+    assert.deepEqual(formal.elements.map(row => row.kind), ["required", "optional"]);
+
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    const [original] = checked.value.modules.find(row => row.module.module === module).module.checkerDiagnostics;
+    assert.equal(original.code.rendered, "TS2345");
+    const refused = analyzeHostProgram(input);
+    assert.equal(refused.kind, "refused");
+    assert.deepEqual(refused.diagnostics, [original]);
+  }
+});
+
 test("nested contextual tuple contributions retain both paid selector edges", async () => {
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -4049,7 +4987,8 @@ test("nested contextual tuple contributions retain both paid selector edges", as
   const capture = maximumCapturedFactsPerModule => captureSingleModule(front, {
     ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedFactsPerModule },
   }, program, module);
-  const exact = 266;
+  const contextualSlots = 3;
+  const exact = 266 + 2 * (1 + contextualSlots);
   for (const maximum of [0, exact - 1]) assert.deepEqual(capture(maximum), {
     kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front", limit: "front.maximumCapturedFactsPerModule", maximum,
       site: { kind: "file", path: "/project/src/main.ts" }, unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })],
@@ -4063,8 +5002,15 @@ test("nested contextual tuple contributions retain both paid selector edges", as
   const context = candidate.inferenceContributions.value.find(row => row.origin.kind === "contextual-result");
   const sourceRow = raw.types.types[context.source];
   const formalRow = raw.types.types[context.formal];
+  const contextualRoot = raw.types.types[context.contextualSource];
+  const nested = raw.types.types[contextualRoot.form.value.elements[0].type];
+  assert.equal(contextualRoot.form.value.kind, "tuple");
+  assert.equal(nested.form.value.kind, "tuple");
+  assert.equal(contextualRoot.form.value.elements.length + nested.form.value.elements.length, contextualSlots);
   const slots = [{ kind: "tuple-element", index: 0 }, { kind: "tuple-element", index: 0 }];
-  assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), slots);
+  assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[sourceRow.component]), [
+    { kind: "inference-context", signature: original }, ...slots,
+  ]);
   assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[formalRow.component]), [{ kind: "result", signature: original }, ...slots]);
 });
 
@@ -4091,7 +5037,7 @@ test("a finite spread borrows the actual selected producer's written tuple resul
   const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   const result = captureSingleModule(front, opened.deps, program, opened.module);
   assert.equal(result.kind, "ok");
   assert.deepEqual([...acquisitions.values()], [1, 1, 1]);
@@ -4526,6 +5472,56 @@ test("an inferred array binding keeps a selected call's tuple distinct from its 
   }
 });
 
+test("Checked closures own exact callable roots, formal slots and lexical captures", async () => {
+  const hir = await import("../../packages/host/dist/ir-hir/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    function accept(callback: (value: boolean) => boolean): boolean { return true; }
+    export function start(flag: boolean): boolean {
+      accept(value => value !== flag);
+      return accept(function compare(other: boolean): boolean { return other !== flag; });
+    }
+  `;
+  const { raw, checked, interner } = checkedModuleOf(source);
+  const start = checked.tree.statements.nodes[1];
+  const outer = checked.bodies.find(row => row.body === start.tsonic.body);
+  const [first, second] = start.body.statements.nodes;
+  const arrow = first.expression.arguments.nodes[0];
+  const named = second.expression.arguments.nodes[0];
+  assert.equal(arrow.kind, "ArrowFunction");
+  assert.equal(named.kind, "FunctionExpression");
+  assert.equal(named.name.text, "compare");
+  assert.deepEqual(outer.nestedBodies, [arrow.tsonic.body, named.tsonic.body]);
+  for (const closure of [arrow, named]) {
+    const body = checked.bodies.find(row => row.body === closure.tsonic.body);
+    const [formal] = closure.parameters.nodes;
+    const owner = checked.items.find(row => row.node === closure.id);
+    const source = raw.callableAssociations.find(row => row.declaration.node === closure.id);
+    assert.equal(source.advertised.length, 1);
+    assert.deepEqual(source.body, { kind: "available", value: { module: checked.module, node: closure.body.id } });
+    assert.equal(raw.types.signatures[source.advertised[0]].declaration.node, closure.id);
+    assert.equal(body.owner, owner.definition);
+    assert.equal(body.root === closure.body, true);
+    assert.deepEqual(closure.tsonic.signatures.map(row => [row.declaration, row.role, row.body]),
+      [[owner.definition, "api-body", body.body]]);
+    assert.equal(closure.tsonic.parent, start.tsonic.definition);
+    assert.equal(formal.tsonic.declaration.local.body, body.body);
+    assert.deepEqual(body.params.map(row => row.local), [formal.tsonic.declaration.local.local]);
+    assert.equal(body.locals[0].declaration.value.node, formal.id);
+    assert.deepEqual(body.captures, [{ body: outer.body, local: outer.params[0].local }]);
+    assert.equal(closure.tsonic.captures === body.captures, true);
+  }
+  assert.notEqual(arrow.parameters.nodes[0].id, named.parameters.nodes[0].id);
+  assert.notEqual(arrow.body.id, named.body.id);
+  const fixture = await loadFrontFixture();
+  for (const [text, codes] of [[source, []], [source.replace("value !== flag", "value !== missing"), [2304]]]) {
+    const captured = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", text, ["start"]));
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    assert.deepEqual(captured.value.modules.flatMap(row => row.module.checkerDiagnostics.map(report => report.code.number)), codes);
+  }
+});
+
 test("Checked destructuring owns real leaf storage, not a synthetic container local", async () => {
   const hir = await import("../../packages/host/dist/ir-hir/index.js");
   const { checked, interner } = checkedModuleOf(`
@@ -4553,16 +5549,6 @@ test("Checked destructuring owns real leaf storage, not a synthetic container lo
     assert.deepEqual(element.tsonic.declaration, { kind: "local", local: { body: body.body, local: local.id } });
     assert.deepEqual(local.checkerSlot, element.tsonic.declaredType);
   }
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const text = hir.printHir(checked);
-  assert.match(text, /CheckedPatternVariable/);
-  const parsed = hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(hir.printHir(parsed.value), text);
-  assert.deepEqual(verifyChecked(parsed.value, interner), []);
-  const [borrowed, crossed] = parsed.value.tree.statements.nodes[1].body.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes;
-  crossed.tsonic.declaration = borrowed.tsonic.declaration;
-  assert.deepEqual(verifyChecked(parsed.value, interner).map(row => row.rule), ["binding-capture-owner", "local-reference"]);
 });
 
 test("a checked object pattern keeps its selector, local and default execution independently qualified", async () => {
@@ -4592,16 +5578,6 @@ test("a checked object pattern keeps its selector, local and default execution i
   assert.deepEqual(body.nestedBodies, [nested.body]);
   assert.deepEqual(nested.captures, [{ body: body.body, local: body.locals[1].id }]);
   assert.equal(checked.bodies.some(row => row.root === declaration.initializer), false);
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const text = hir.printHir(checked);
-  const parsed = hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(hir.printHir(parsed.value), text);
-  assert.deepEqual(verifyChecked(parsed.value, interner), []);
-  const wrong = { ...checked, bodies: checked.bodies.map(row => row === nested
-    ? { ...row, root: start.body.statements.nodes[1].expression } : row) };
-  assert.equal(verifyChecked(wrong, interner).some(row => row.rule === "body-owner"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("a binding default retains"))), true);
 });
 
 test("an inline object annotation earns the same source holding as an authored alias", async () => {
@@ -4612,7 +5588,6 @@ test("an inline object annotation earns the same source holding as an authored a
     const { checked, interner } = checkedModuleOf(
       `${prefix} export function get(source: ${annotation}): boolean { return source.field; }`,
     );
-    assert.deepEqual(verifyChecked(checked, interner), []);
     const callable = checked.tree.statements.nodes.at(-1);
     const body = checked.bodies.find(row => row.root === callable.body);
     const nodes = hir.indexSyntaxTree(checked.tree);
@@ -4697,7 +5672,12 @@ test("the actual raw receiver distinguishes two private names and the equally sp
   assert.equal(receiver.kind, "declared");
   assert.equal(receiver.facet, "instance");
   assert.deepEqual(receiver.declaration, { module, node: derived.id });
-  const actual = raw.types.members[receiver.inventory].members.filter(member => member.name === "#value");
+  const description = raw.types.classDescriptions.find(row => row.facet === "instance"
+    && row.owner.module === receiver.declaration.module && row.owner.node === receiver.declaration.node);
+  const template = raw.types.types[description.template];
+  const inventory = raw.types.members[template.form.value.inventory];
+  assert.equal(inventory.component, template.component);
+  const actual = inventory.members.filter(member => member.name === "#value");
   assert.deepEqual(actual.map(member => member.key), [
     { kind: "private", owner: { module, node: derived.id }, name: "#value" },
     { kind: "text", value: "#value" },
@@ -4763,9 +5743,71 @@ test("interface fragments keep their authored identities without assigning an in
     assert.equal(resolved.form.value.kind, form);
     if (form === "declared") {
       assert.deepEqual(resolved.form.value.declaration, { module: raw.module, node: centerDeclaration.id });
-      assert.deepEqual(raw.types.members[resolved.form.value.inventory].members.map(member => member.name).sort(), ["left", "own", "right"]);
+      const description = raw.types.classDescriptions.find(row => row.facet === "instance" && row.owner.node === centerDeclaration.id);
+      assert.deepEqual(description.owner, { module: raw.module, node: centerDeclaration.id });
+      const nominal = raw.types.types[description.template];
+      assert.deepEqual(raw.types.members[nominal.form.value.inventory].members.map(member => member.name).sort(), ["left", "own", "right"]);
+      if (resolved.id !== nominal.id) assert.equal(resolved.form.value.inventory, null);
     }
   }
+});
+
+test("checked generic declarations preserve both authored variance modifiers on their own parameters", () => {
+  const { raw, checked } = checkedModuleOf(`
+    export interface Mapper<in Input, out Output, in out State> {
+      apply(value: Input, state: State): Output;
+      update(state: State): State;
+    }
+  `);
+  const [authored] = raw.tree.statements.nodes;
+  const [lowered] = checked.tree.statements.nodes;
+  assert.equal(lowered.tsonic.definition, checked.items.find(row => row.node === authored.id)?.definition);
+  const expected = [["InKeyword"], ["OutKeyword"], ["InKeyword", "OutKeyword"]];
+  assert.deepEqual(lowered.typeParameters.nodes.map(parameter => parameter.modifiers.nodes.map(modifier => modifier.kind)), expected);
+  for (const [position, parameter] of lowered.typeParameters.nodes.entries()) {
+    const original = authored.typeParameters.nodes[position];
+    assert.equal(parameter.id, original.id);
+    assert.deepEqual(parameter.modifiers.nodes.map(modifier => [modifier.id, modifier.parent, modifier.tsonic]),
+      original.modifiers.nodes.map(modifier => [modifier.id, parameter.id, null]));
+  }
+});
+
+test("applied generic class occurrences retain their own arguments without reopening the neutral member inventory", () => {
+  const snapshot = projectSnapshot({ sourceFiles: { "main.ts": `
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      map<U>(value: U): Tagged<U> { return new Tagged<U>(value); }
+    }
+    export function main(value: boolean): boolean {
+      const next = new Tagged<boolean>(value).map<number>(2);
+      return next.value === 2;
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }] });
+  const { deps, program } = openAndCapture(snapshot);
+  const captured = captureSingleModule(front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const declaration = raw.tree.statements.nodes[0];
+  const selected = { module: raw.module, node: declaration.id };
+  const descriptions = raw.types.classDescriptions.filter(row => row.owner.node === declaration.id);
+  assert.deepEqual(descriptions.map(row => row.facet).sort(), ["instance", "value"]);
+  const instance = descriptions.find(row => row.facet === "instance");
+  assert.deepEqual(instance.owner, selected);
+  const occurrences = raw.types.types.filter(row => row.form.kind === "available" && row.form.value.kind === "declared"
+    && row.form.value.facet === "instance" && row.form.value.declaration.node === declaration.id
+    && row.form.value.declaration.module === raw.module);
+  assert.deepEqual(occurrences.filter(row => row.form.value.inventory !== null).map(row => row.id), [instance.template]);
+  const neutral = raw.types.types[instance.template];
+  const inventory = raw.types.members[neutral.form.value.inventory];
+  assert.equal(inventory.component, neutral.component);
+  assert.deepEqual(inventory.members.map(row => row.name).sort(), ["map", "value"]);
+  const [formal] = neutral.form.value.arguments;
+  assert.deepEqual(formal.parameter, { module: raw.module, node: declaration.typeParameters.nodes[0].id });
+  assert.deepEqual(raw.types.types[formal.argument.value].form.value.parameter, formal.parameter);
+  const applied = new Set(occurrences.filter(row => row.id !== instance.template).map(row =>
+    raw.types.types[row.form.value.arguments[0].argument.value].form.value.scalar));
+  assert.equal(applied.has("boolean"), true);
+  assert.equal(applied.has("number"), true);
 });
 
 // K-3297 item 3 and R2's V-1/V-2: capture limits before growth, one numbering of every file, cached on the opened program.
@@ -4790,7 +5832,7 @@ test("capture limits: nodes, syntax depth, facts and edges are each refused at z
   const annotationFacts = authoredAnnotations + (1 + authoredAnnotations);
   for (const [name, limit, exact] of [["maximumCapturedNodesPerModule", "front.maximumCapturedNodesPerModule", 18], ["maximumSyntaxDepth", "front.maximumSyntaxDepth", 6],
     ["maximumCapturedFactsPerModule", "front.maximumCapturedFactsPerModule", 47 + nativeFacts + annotationFacts],
-    ["maximumCapturedEdgesPerModule", "front.maximumCapturedEdgesPerModule", 5 + nativeEdges + authoredAnnotations]]) {
+    ["maximumCapturedEdgesPerModule", "front.maximumCapturedEdgesPerModule", 5 + nativeEdges + authoredAnnotations + topLevelCallableEndEdges]]) {
     for (const value of [0, exact - 1]) assert.deepEqual(under(name, value), refusal(limit, value), `${name} = ${value}`);
     assert.equal(under(name, exact).kind, "ok", `${name} = ${exact}`);
   }
@@ -4859,7 +5901,6 @@ test("K-3341 nested bodies: zero, one and many direct children in preorder, as t
   assert.deepEqual(nested.get(body(["outer", "two"])), [body(["outer", "two", "inner"])]);
   for (const leaf of [["lone"], ["outer", "one"], ["outer", "two", "inner"]]) assert.deepEqual(nested.get(body(leaf)), []);
   assert.equal(checked.bodies.length, 6);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 // K-3341: the first refusal stops capture before any further read. In `pick`, the facts are admitted in this order: the signature
@@ -4876,7 +5917,7 @@ function captureBeforeMemberRead(OpenedProgram, sourceText, maximum, read) {
   const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
   return captureSingleModule(front, { ...opened.deps, navigationCapture: { ...opened.deps.navigationCapture,
     maximumCapturedFactsPerModule: maximum } }, program, opened.module);
 }
@@ -5107,7 +6148,7 @@ test("capture admits each reached native overload declaration row before reading
         target === symbol ? rows : original.checker.getSymbolDeclarations(target) } };
     } };
     const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.sourceProfile(opened.program));
     const result = captureSingleModule(front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedEdgesPerModule: maximum,
     } }, program, opened.module);

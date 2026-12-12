@@ -18,6 +18,7 @@ import type { ExtensionConditionalCapture } from "../../../extensions/conditiona
 import type { ConditionalRoot, ContextFlags, ElementFlags, IndexInfo, ObjectFlags, Signature, StructuredType, TupleElementInfo, Type, TypeAlias, TypeData, TypeFlags, UnionOrIntersectionType } from "../types.js";
 import type { orderedSet } from "../utilities.js";
 import type { Checker, CheckMode, InferenceContext, IntersectionFlags, IterationTypeKind, IterationTypes, IterationTypesResolver, IterationUse, keyBuilder, ObjectLiteralDiscriminator, PredicateSemantics, TupleNormalizer, TypeFacts, TypeSystemEntity, TypeSystemPropertyName, UnionReduction, WideningContext, WideningKind } from "./state.js";
+import { type MappedIndexedSource } from "./symbols.js";
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.maybeMappedType","kind":"method","status":"implemented","sigHash":"377954a102197a6c49b7f324fdfede01850e33b53b9fcd340d7a67bd68565afb","bodyHash":"e3115a80760e0547a006329a4e7f415cf04b5f7dedd3ead4b78ff57b2522d721"}
  *
@@ -289,6 +290,7 @@ export declare function Checker_checkMappedType(receiver: GoPtr<Checker>, node: 
  * }
  */
 export declare function Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver: GoPtr<Checker>, fn: GoPtr<Node>, returnType: GoPtr<Type>): void;
+export declare function Checker_checkCallableEnd(checker: GoPtr<Checker>, declaration: GoPtr<Node>, requiresReturn: boolean): boolean;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkBaseTypeAccessibility","kind":"method","status":"implemented","sigHash":"56c0c1212d7d83aaf82e135d984976a7039ba3679f10d86a909d8210510ce86e","bodyHash":"e1e55dc8cf7091f688af5c54377e61d95551bbc7dcd0bae38e558de2e7e24808"}
  *
@@ -323,7 +325,7 @@ export declare function Checker_checkBaseTypeAccessibility(receiver: GoPtr<Check
  * }
  */
 export declare function Checker_checkIteratedTypeOrElementType(receiver: GoPtr<Checker>, use: IterationUse, inputType: GoPtr<Type>, sentType: GoPtr<Type>, errorNode: GoPtr<Node>): GoPtr<Type>;
-export declare function Checker_checkForOfIterationWithExtensionSelection(receiver: GoPtr<Checker>, statement: Node, iterationKind: "for-of" | "for-await-of", inputType: GoPtr<Type>, sentType: GoPtr<Type>, errorNode: GoPtr<Node>): ExtensionCheckedIterationResult;
+export declare function Checker_checkForOfIterationWithExtensionSelection(receiver: GoPtr<Checker>, statement: Node, expression: Node, iterationKind: "for-of" | "for-await-of", inputType: Type, sentType: GoPtr<Type>): ExtensionCheckedIterationResult;
 export declare function Checker_checkYieldStarWithExtensionSelection(receiver: GoPtr<Checker>, inputType: GoPtr<Type>, sentType: GoPtr<Type>, asynchronous: bool): GoPtr<ExtensionCheckedYieldStarResult>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getIteratedTypeOrElementType","kind":"method","status":"implemented","sigHash":"0f0d4a167758d8fc19cee150bca9739b72c2d7ce0eb1f448d803a9ba7191902b","bodyHash":"9ea356abc30dfdf30fe198592eeea25fb8a6c72251efdf4b40b4a104ba6dc9a1"}
@@ -4122,7 +4124,7 @@ export declare function Checker_isNonGenericTopLevelType(receiver: GoPtr<Checker
  * }
  */
 export declare function Checker_instantiateTypeWorker(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>): GoPtr<Type>;
-export declare function Checker_instantiateTypeWorkerWithCapture(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>, capture: ExtensionConditionalCapture | undefined): GoPtr<Type>;
+export declare function Checker_instantiateTypeWorkerWithCapture(receiver: GoPtr<Checker>, t: GoPtr<Type>, m: GoPtr<TypeMapper>, alias: GoPtr<TypeAlias>, capture: ExtensionConditionalCapture | undefined, indexedSource?: MappedIndexedSource): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.instantiateAnonymousType","kind":"method","status":"implemented","sigHash":"0f96dd463b356e114b7466778e800c407288d6452db6b0d39ec104cc10484144","bodyHash":"c57986ca23bf16818a067679587c8d9af7968ff4c82655b1bb5f59dff1f59c7c"}
  * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"R5-15/M11 retains only the genuinely fresh mapped parameter against this actual new mapped instantiation before publication; no declared binder, copied field, semantic cache or public query is changed."}

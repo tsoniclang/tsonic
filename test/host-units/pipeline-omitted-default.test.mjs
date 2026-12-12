@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
@@ -12,9 +13,9 @@ const limits = {
     maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 },
   summaries: { maximumIterationsPerComponent: 100, maximumComponentSize: 128 },
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
-  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
+  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
-  lowering: { maximumRecords: 10000 }, mirVerification: { maximumWork: 100000 },
+  lowering: { maximumRecords: 10000 },
 };
 
 for (const [argument, provided] of [["", 0], ["supplied", 1]]) {
@@ -29,16 +30,12 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     const extensions = fixture.front.createCheckerExtensions([]);
     const inputs = { snapshot, extensions, limits };
     const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-    const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-    const result = analyzeHostProgram(inputs);
+
+    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(inputs));
     assert.equal(result.kind, "ok", result.kind === "ok" ? undefined : JSON.stringify(result.diagnostics));
     const module = result.value.modules.find(row => row.module === snapshot.entryPoint);
-    const printed = printModuleBodies(result.value.index, module);
-    const decoded = parseModuleBodies(result.value.index, printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printModuleBodies(result.value.index, decoded.value), printed);
     const lowered = { types: result.value.index.types, bodies: module.bodies };
-    const inventory = result.value.index.dependencyInventory;
+    const inventory = resultInventory;
     assert.notEqual(inventory, null);
     const edges = inventory.dependencies;
     const selected = lowered.bodies.filter(body => body.kind === "selected" && body.tir.root.kind === "Block");
@@ -68,27 +65,12 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     assert.deepEqual(invocation[0].target, { kind: "body", execution: { instance: callee.instance, provided } });
     assert.equal(edges.some(edge => edge.dependent.instance.body === caller.instance.body
       && edge.target.kind === "body" && edge.target.execution.instance.body === formal.initializer), provided === 0);
-    const facts = caller.facts[0];
-    const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-    const transport = alternative.arguments[0];
-    const slot = facts.arena.contexts[alternative.context].arguments[0];
-    assert.equal(alternative.arguments.length, 1);
-    assert.equal(alternative.summary.execution.provided, provided);
-    assert.equal(transport.parameter, formal.declaration);
-    assert.equal(transport.parameterIndex, 0);
     if (provided === 0) {
-      assert.deepEqual(slot, { kind: "omitted" });
-      assert.deepEqual(Object.keys(transport).sort(), ["formal", "kind", "parameter", "parameterIndex"]);
-      assert.equal(transport.kind, "omitted");
       assert.deepEqual(application.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer: initializer.instance.body }]);
       assert.deepEqual(application.arguments, [{ kind: "omitted", parameter: 0, value: { kind: "initializer", instance: initializer.instance } }]);
       assert.deepEqual(actual.arguments, [{ kind: "omitted" }]);
       assert.equal(caller.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"), false);
     } else {
-      assert.equal(transport.kind, "provided");
-      assert.equal(transport.authoredIndex, 0);
-      assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
-      assert.equal(facts.arena.origins[slot.origins].includesAbsence, false);
       const variable = caller.tir.root.statements.nodes[0].declarationList.declarations.nodes[0];
       const supplied = lowered.bodies.find(body => body.kind === "selected" && body.instance.body === variable.tsonic.initializer);
       assert.equal(supplied.tir.root.kind, "FalseKeyword");
@@ -97,10 +79,7 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
       assert.equal(actual.arguments[0].kind, "value");
     }
     assert.deepEqual(callee.mir.entries.map(row => row.provided), [provided]);
-    assert.deepEqual(callee.facts.map(row => row.execution.provided), [provided]);
     const [entry] = callee.mir.entries;
-    const [entryFacts] = callee.facts;
-    assert.equal(entryFacts.arena.contexts[0].arguments[0].kind, provided === 0 ? "omitted" : "provided");
     const terminator = callee.mir.blocks[entry.block].terminator;
     assert.equal(terminator.kind === "call" && terminator.callee.kind === "body" && terminator.callee.instance.body === formal.initializer,
       provided === 0, "only an actual omitted entry executes the initializer");

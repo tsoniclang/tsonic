@@ -1,1 +1,0 @@
-{"kind":"accepted","value":{"kind":"invalid-text","offset":2977,"line":12,"column":179,"expected":["JSON escape"],"found":"\\"},"diagnostics":[]}

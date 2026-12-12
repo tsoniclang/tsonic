@@ -1,8 +1,8 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, ReceiverAccess, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, ObjectDataProperty, PropertyDeclaration, PropertySignatureDeclaration, SyntaxKind } from "../ir-hir/contract.js";
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall, MemberTypeAnswer, MemberTypeNeed, ObjectFieldStorage, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 
@@ -118,6 +118,21 @@ export type CheckedArrayMemberOf = (selection: CheckedMemberSelector,
   | { readonly kind: "unavailable" }
   | TypePublicationStop;
 
+export interface CheckedArrayIterator {
+  readonly loop: ForOfStatement<CheckedPhase>;
+  readonly carrier: TyId;
+  readonly element: TyId;
+  readonly readonly: boolean;
+  readonly description: CheckedInterfaceDescription;
+  readonly declaration: DefId;
+}
+
+export type CheckedArrayIteratorOf = (selection: IteratorCallRequest,
+  admit: (work: number, records: number) => TypePublicationStop | null) =>
+  | { readonly kind: "complete"; readonly value: CheckedArrayIterator }
+  | { readonly kind: "unavailable" }
+  | TypePublicationStop;
+
 export interface HeritageOfDeps {
   readonly types: TypeInterner;
   readonly typeWork: TypePublicationWork;
@@ -129,6 +144,23 @@ export interface HeritageOfDeps {
 
 export type HeritageOf = (deps: HeritageOfDeps, request: ClassHeritageRequest, unit: UnitRequest, origin: Origin) =>
   Extract<Step<UnitResult<ClassHeritage>, never, never, Diagnostic>, { readonly kind: "done" }>;
+
+export type ClassInterfaceOf = (deps: HeritageOfDeps, request: ClassInterfaceRequest, unit: UnitRequest, origin: Origin) =>
+  Extract<Step<UnitResult<ClassInterface>, never, never, Diagnostic>, { readonly kind: "done" }>;
+
+export interface NativePropertySource {
+  readonly node: PropertyDeclaration<CheckedPhase> | PropertySignatureDeclaration<CheckedPhase>;
+  readonly writable: boolean;
+  readonly receiver: ReceiverAccess | "static";
+  readonly getter: HirCallableEndpoint | null;
+  readonly setter: HirCallableEndpoint | null;
+  readonly endpoint: (role: "getter" | "setter", unit: UnitRequest) => Result<HirCallableEndpoint>;
+}
+
+export interface NativePropertySources {
+  readonly ready: (definition: DefId) => NativePropertySource | null;
+  readonly prepare: (definition: DefId) => NativePropertySource | TypePublicationStop | null;
+}
 
 /** What Decls reads: data, and the type interner. */
 export interface DeclsDeps {
@@ -146,6 +178,8 @@ export interface DeclsDeps {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
+  readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
+  readonly nativeProperties: NativePropertySources | null;
 }
 
 /** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */
@@ -207,9 +241,40 @@ export type ErrorSignature = (deps: DeclsDeps, request: SignatureRequest, cause:
 
 export type PlaceSignature = (deps: DeclsDeps, placement: SignaturePlacement, unit: UnitRequest, cuts: CheckedTypingCuts) => DeclsStep<PlacedSignature, never>;
 
-export type MembersOf = (deps: DeclsDeps, type: TyId) => Step<UnitResult<MemberInventory>, never, never, Diagnostic>;
+export type MembersOf = (deps: DeclsDeps, request: MemberInventoryRequest) => Step<UnitResult<MemberInventory>, never, never, Diagnostic>;
 
 export type MemberTypeOf = (deps: DeclsDeps, request: MemberTypeRequest) => DeclsStep<MemberTypes, never>;
+
+export interface MemberQualificationDeps<Marker> {
+  readonly declarations: DeclsDeps;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
+  readonly protectionOf: (definition: DefId) => Marker | null;
+}
+
+export type AccessorQualification<Marker> = { readonly kind: "qualified"; readonly arm: QualifiedAccessorArm }
+  | { readonly kind: "protected"; readonly marker: Marker };
+
+export interface AccessorQualificationDeps<Marker> extends MemberQualificationDeps<Marker>, HirBindingViews {}
+
+export type DeclaringMemberInstance = <Marker>(deps: MemberQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
+  origin: Origin, unit: UnitRequest) => Result<TyId | { readonly kind: "protected"; readonly marker: Marker }>;
+
+export type QualifyAccessorArm = <Marker>(deps: AccessorQualificationDeps<Marker>, request: AccessorArmRequest, unit: UnitRequest) =>
+  Result<AccessorQualification<Marker>>;
+
+export type ProjectObjectFieldStorage = <Marker>(deps: MemberQualificationDeps<Marker>, receiver: TyId,
+  field: ObjectDataProperty<CheckedPhase>, unit: UnitRequest) => Result<ObjectFieldStorage<Marker>>;
+
+export type IteratorCallQualification<Marker> = { readonly kind: "qualified"; readonly call: QualifiedIteratorCall }
+  | { readonly kind: "protected"; readonly marker: Marker }
+  | { readonly kind: "unavailable" };
+
+export type QualifyIteratorCall = <Marker>(deps: MemberQualificationDeps<Marker>, request: IteratorCallRequest, unit: UnitRequest) =>
+  Result<IteratorCallQualification<Marker>>;
+
+export type ProjectIteratorResult = <Marker>(deps: MemberQualificationDeps<Marker>, request: AppliedIteratorCall, unit: UnitRequest) =>
+  Result<{ readonly kind: "projected"; readonly signature: Signature } | { readonly kind: "protected"; readonly marker: Marker }>;
 
 export interface SelectedIndexedRead {
   readonly type: TyId;
@@ -224,11 +289,11 @@ export type TypeProductionPause = { readonly root: SourceNodeRef; readonly origi
       readonly completed: SelectedIndexedRead | null }
 );
 
-export type TypeProductionStep = Step<UnitResult<TypeEvidence>, MemberRuleNeed | TypeProductionNeed, TypeProductionPause, Diagnostic>;
+export type TypeProductionStep = Step<UnitResult<TypeEvidence>, MemberTypeNeed | TypeProductionNeed, TypeProductionPause, Diagnostic>;
 export type ProduceType = (deps: DeclsDeps, request: TypeProductionRequest, checkedOperator: HirNode, unit: UnitRequest,
   match: (check: TypeTerm, pattern: TypeTerm) => TypePatternMatchOutcome) => TypeProductionStep;
 export type ResumeProduceType = (deps: DeclsDeps, paused: TypeProductionPause,
-  answers: readonly (MemberRuleAnswer | TypeProductionAnswer)[]) => TypeProductionStep;
+  answers: readonly (MemberTypeAnswer | TypeProductionAnswer)[]) => TypeProductionStep;
 
 /**
  * Part 1, `declaredSignatureOf`: the declared signature of the endpoint the request names, under its bindings.

@@ -1,7 +1,7 @@
 import type { Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, Origin, RawTypeId, SigId, TyId } from "../ids/contract.js";
-import type { IndexInventoryEntry, MemberDescriptionInventory, MemberDescriptionRecipe, MemberInventoryEntry, MemberOrigin } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareIndexSignatures, compareMemberKeys, refuseTypeConstruction } from "../ir-types/index.js";
+import type { DeclaredMemberArms, IndexInventoryEntry, MemberDescriptionInventory, MemberDescriptionRecipe, MemberInventoryEntry, MemberKey, MemberOrigin } from "../ir-types/contract.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, compareMemberKeys, refuseTypeConstruction } from "../ir-types/index.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import type { RawFact, RawMember, RawMemberTable, RawNodeRef } from "./contract.js";
 import { lowerMemberHeader } from "./lower-members.js";
@@ -124,9 +124,8 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
       constructs: [...constructs.values()].sort((first, second) => first.signature - second.signature) };
     return done(inventory);
   };
-  const member: MemberDescriptionRecipe["member"] = (unit, selector, access) => {
-    if (access !== "read" && access !== "write" && access !== "read-write")
-      throw new TypeError("front: a selected member requires its exact requested access");
+  const selectRow = (unit: UnitRequest, selector: number | DeclaredMemberArms | MemberKey,
+    access?: DeclaredMemberArms["access"]): Result<SelectedMember | null> => {
     const rows = headerRows(unit);
     if (rows.kind !== "ok") return rows;
     let row: SelectedMember | undefined;
@@ -137,7 +136,7 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
       if (!Number.isSafeInteger(selector) || Object.is(selector, -0) || row === undefined)
         throw new TypeError("front: a selected member must name an actual inventory position");
     } else {
-      if (selector.access !== access)
+      if (access !== undefined && ("kind" in selector || selector.access !== access))
         throw new TypeError("front: a declared member selector requires its exact requested access arms");
       const matches = (origins: readonly MemberOrigin[], declaration: DefId): Result<boolean> => {
         for (let position = 0; position < origins.length; position += 1) {
@@ -153,6 +152,15 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
         if (stop !== null) return stop;
         const candidate = rows.value[position];
         if (candidate === undefined) throw new TypeError("front: each neutral header position must be present");
+        if ("kind" in selector) {
+          let cut: ConversionStop | null = null;
+          const order = compareAdmittedMemberKeys(candidate.header.key, selector,
+            work => (cut = admitTypePublicationStep(typeWork, work)) === null);
+          if (cut !== null) return refusal(unit, cut);
+          if (order === 0) return done(candidate);
+          if (order !== null && order > 0) break;
+          continue;
+        }
         if (selector.access !== "write") {
           const read = matches(candidate.header.readOrigins, selector.read);
           if (read.kind === "refused") return read;
@@ -167,10 +175,20 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
           throw new TypeError("front: a declared member selector requires one actual neutral header");
         row = candidate;
       }
-      if (row === undefined)
-        throw new TypeError("front: a declared member selector requires its original neutral header and roles");
     }
-    const selected = row;
+    return done(row ?? null);
+  };
+  const header: MemberDescriptionRecipe["header"] = (unit, selector) => {
+    const row = selectRow(unit, selector);
+    return row.kind === "ok" ? done(row.value?.header ?? null) : row;
+  };
+  const member: MemberDescriptionRecipe["member"] = (unit, selector, access) => {
+    if (access !== "read" && access !== "write" && access !== "read-write")
+      throw new TypeError("front: a selected member requires its exact requested access");
+    const row = selectRow(unit, selector, access);
+    if (row.kind !== "ok") return row;
+    const selected = row.value;
+    if (selected === null) throw new TypeError("front: a declared member selector requires its original neutral header and roles");
     const role = (read: () => RawFact<RawTypeId | null>): Result<TyId | null> => {
       const stop = admit(unit);
       if (stop !== null) return stop;
@@ -188,5 +206,39 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
     const write = role(() => selected.source.write);
     return write.kind === "ok" ? done({ access, read: read.value, write: write.value }) : write;
   };
-  return { origin, inventory: inventoryOf, member };
+  const declaresMethod: MemberDescriptionRecipe["declaresMethod"] = (unit, declaration, optional) => {
+    const first = admit(unit, 2);
+    if (first !== null) return first;
+    const { owner, node } = declaration;
+    const rows = original.members;
+    let matched = false;
+    for (let position = 0; position < rows.length; ++position) {
+      const paid = admit(unit, 3);
+      if (paid !== null) return paid;
+      const candidate = rows[position];
+      if (candidate === undefined) throw new TypeError("front: each native member description row must be present");
+      if (candidate.readKind !== "method" || candidate.optional !== optional) continue;
+      const origins = candidate.origins;
+      for (let index = 0; index < origins.length; ++index) {
+        const reached = admit(unit, 3);
+        if (reached !== null) return reached;
+        const source = origins[index];
+        if (source === undefined) throw new TypeError("front: each native member origin must be present");
+        if (source.kind !== "declaration" || source.access !== "read") continue;
+        const reference = source.declaration;
+        if (reference.node !== node) continue;
+        const identity = admit(unit, 1 + reference.module.length + owner.length);
+        if (identity !== null) return identity;
+        const definition = deps.definitionOf(reference);
+        const compared = admit(unit, definition.length);
+        if (compared !== null) return compared;
+        if (definition !== owner) continue;
+        if (matched) return done(false);
+        matched = true;
+        break;
+      }
+    }
+    return done(matched);
+  };
+  return { origin, inventory: inventoryOf, header, member, declaresMethod };
 }
