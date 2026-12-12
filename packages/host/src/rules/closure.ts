@@ -1,6 +1,6 @@
 import { captureRequiresLocation } from "../ir-infer/index.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, nativeCarrierOf, readSignature, readType, refuseTypeConstruction, nativeSignatureAbiFlow, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, nativeCarrierOf, nativeSumCarrierOf, readSignature, readType, refuseTypeConstruction, nativeSignatureAbiFlow, viewTypes } from "../ir-types/index.js";
 import type { DecideClosure } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 
@@ -17,15 +17,24 @@ export const decideClosure: DecideClosure = (deps, input, work) => {
     if (before !== null) return refuseTypeConstruction(work.typeWork, before, origin, work.unit);
     const capture = captures[index];
     if (capture === undefined) return callerDefect("a closure requires its ordered captured locals", origin);
-    if (captureRequiresLocation(capture.reassignable, capture.incoming))
-      return notDecidedYet("a shared captured location in a managed callable", origin);
+    const location = captureRequiresLocation(capture.reassignable, capture.incoming);
+    if (location && capture.incoming.kind === "parameter" && capture.incoming.passing !== "by-value" && capture.incoming.passing !== "move")
+      return notDecidedYet("a managed capture of a caller-supplied address", origin);
     let stop: TypePublicationStop | null = null;
-    const carrier = nativeCarrierOf(viewTypes(deps.types), capture.value.type, type => {
-      stop = admitTypePublicationStep(work.typeWork);
-      return stop === null ? readType(deps.types, type) : null;
-    });
+    const admit = (steps: number, entries: number) => {
+      stop = admitTypePublicationStep(work.typeWork, steps, entries);
+      return stop === null;
+    };
+    const table = viewTypes(deps.types);
+    const carrier = nativeCarrierOf(table, capture.value.type, type => admit(1, 0) ? readType(deps.types, type) : null);
     if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
-    if (carrier.kind !== "primitive") return notDecidedYet("a non-scalar managed capture", origin);
+    if (carrier.kind === "primitive") continue;
+    if (location && carrier.kind === "needs-selected-association" && admit(1, 0)) {
+      const sum = nativeSumCarrierOf(readType(deps.types, carrier.type), type => table.terms[type], admit);
+      if (sum === "primitive-sum" || sum === "reference-sum") continue;
+    }
+    if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
+    return notDecidedYet("a non-scalar managed capture", origin);
   }
   if (formation === null && !input.capturesReceiver)
     return notDecidedYet("the selected capture-free native callable formation law", origin);

@@ -1,14 +1,15 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BlockId, BoundProducerId, LocalId, NodeId, SourceNodeRef } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, LocalId, NodeId, PlaceId, SourceNodeRef } from "../../ids/contract.js";
 import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
-import type { BoundProducer, CaptureLocation, LogicalCellRow, Producer, RelationalArena } from "../../ir-facts/contract.js";
+import type { BoundProducer, CaptureLocation, LogicalCellRow, Producer, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import type { CallCaptureTransport, SelectedCall } from "./calls.js";
 import type { StorageLive, StorageReach } from "./storage.js";
+import { lexicalCapturePlace } from "./initialization.js";
 import { solveStorageLive } from "./storage.js";
 import { bodyFrontier, readLocal } from "./places.js";
 
@@ -49,49 +50,59 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
     if (reachable[block.id] !== true || entry[block.id] === null) continue;
     const terminator = block.terminator;
     if (terminator.kind !== "call") continue;
+    const direct = terminator.callee.kind === "body" ? terminator.callee.captures : null;
+    let managed: Summary | null = null;
     if (terminator.callee.kind === "indirect" && selected !== null) {
       const inspect = chargeWork(account, 2);
       if (inspect !== null) return inspect;
       const summary = selected.get(block.id);
       if (summary === undefined || !("arena" in summary) || summary.captures.length === 0) continue;
-      const setup = chargeWork(account, 3) ?? chargeResultEntries(account, 2);
-      if (setup !== null) return setup;
-      const incoming = summary.arena.contexts[0]?.captures;
-      const empty = arena.origins[0];
-      if (incoming?.length !== summary.captures.length || empty?.kind !== "complete" || empty.producers.length !== 0 || empty.includesAbsence)
-        return bodyFrontier("A managed delegate requires its actual captured value environment.");
-      const held: CallCaptureTransport[] = [];
-      for (let index = 0; index < incoming.length; index += 1) {
-        const paid = chargeWork(account, 3) ?? chargeResultEntries(account, 3)
-          ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
-        if (paid !== null) return paid;
-        const capture = incoming[index];
-        const origins = capture !== undefined && "origins" in capture ? summary.arena.origins[capture.origins] : undefined;
-        if (capture?.index !== index || origins?.kind !== "complete" || origins.producers.length !== 0 || origins.includesAbsence)
-          return bodyFrontier("A managed delegate requires origin-free captured values, not shared locations.");
-        held.push({ kind: "held", place: null, binding: { index, origins: empty.id } });
-        contextReferences += 1;
-      }
-      calls.set(block.id, held);
-      continue;
-    }
-    if (terminator.callee.kind !== "body") continue;
-    const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+      managed = summary;
+    } else if (direct === null) continue;
+    const growth = chargeWork(account, managed === null ? 1 : 3) ?? chargeResultEntries(account, 2);
     if (growth !== null) return growth;
+    const environment = managed?.arena.contexts[0]?.captures;
+    const empty = managed === null ? undefined : arena.origins[0];
+    if (managed !== null && (environment?.length !== managed.captures.length || empty?.kind !== "complete"
+      || empty.producers.length !== 0 || empty.includesAbsence))
+      return bodyFrontier("A managed delegate requires its actual captured environment.");
     const callCaptures: CallCaptureTransport[] = [];
-    for (let index = 0; index < terminator.callee.captures.length; index += 1) {
-      const captureWork = chargeWork(account, 1);
-      if (captureWork !== null) return captureWork;
-      const capture = requirePresent(terminator.callee.captures[index], { owner: "analyses/body", query: null, origin: terminator.origin,
-        message: "A selected body call retains every actual capture transport." });
-      const place = capture.place;
-      if (capture.capture === "captured-value") {
-        const growth = chargeResultEntries(account, 2)
-          ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
-        if (growth !== null) return growth;
-        contextReferences += 1;
-        callCaptures.push({ kind: "value", place });
-        continue;
+    const count = direct?.length ?? environment?.length ?? 0;
+    for (let index = 0; index < count; index += 1) {
+      let place: PlaceId;
+      if (direct !== null) {
+        const captureWork = chargeWork(account, 1);
+        if (captureWork !== null) return captureWork;
+        const capture = requirePresent(direct[index], { owner: "analyses/body", query: null, origin: terminator.origin,
+          message: "A selected body call retains every actual capture transport." });
+        place = capture.place;
+        if (capture.capture === "captured-value") {
+          const growth = chargeResultEntries(account, 2)
+            ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
+          if (growth !== null) return growth;
+          contextReferences += 1;
+          callCaptures.push({ kind: "value", place });
+          continue;
+        }
+      } else {
+        const paid = chargeWork(account, 3);
+        if (paid !== null) return paid;
+        const capture = environment?.[index];
+        if (managed === null || capture?.index !== index || empty === undefined)
+          return bodyFrontier("A managed capture requires its selected index.");
+        if ("origins" in capture) {
+          const retained = chargeResultEntries(account, 3) ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
+          if (retained !== null) return retained;
+          const origins = managed.arena.origins[capture.origins];
+          if (origins?.kind !== "complete" || origins.producers.length !== 0 || origins.includesAbsence)
+            return bodyFrontier("A managed value capture requires its actual value origins.");
+          callCaptures.push({ kind: "held", place: null, binding: { index, origins: empty.id } });
+          contextReferences += 1;
+          continue;
+        }
+        const location = lexicalCapturePlace(deps, mir, terminator, managed, capture.cell);
+        if (location.kind !== "complete") return location;
+        place = location.value;
       }
       const growth = chargeResultEntries(account, 6);
       if (growth !== null) return growth;

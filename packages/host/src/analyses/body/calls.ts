@@ -59,7 +59,7 @@ export function bindIncomingValue<State>(deps: BodyRoundDeps, project: ReadAppli
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
     const place = capture.place;
     if (capture.kind === "held" && call.callee.kind === "indirect" && producer.path === null) return capture.binding.origins;
-    if (place === null || call.callee.kind !== "body") return frontier(call, "An incoming capture requires its actual call role.");
+    if (place === null || call.callee.kind !== "body" && capture.kind !== "location") return frontier(call, "An incoming capture requires its actual call role.");
     return resolve(readCapture(place), place);
   }
   if (producer.kind === "parameter" && call.callee.kind !== "body")
@@ -856,9 +856,13 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       if (accepted) continue;
     }
     if (retained.into.kind === "external") continue;
-    if (retained.into.kind !== "return" && retained.into.kind !== "throw"
-      && (retained.into.kind !== "capture" || retained.into.path !== null || operation.callee.kind !== "body")
-      || retained.value.kind !== "caller")
+    if (retained.into.kind === "capture" && retained.into.path === null) {
+      const slot = chargeWork(deps.account, 2);
+      if (slot !== null) return slot;
+      const binding = arena.contexts[context]?.captures[retained.into.index];
+      if (binding?.index === retained.into.index && "location" in binding) continue;
+    }
+    if (retained.into.kind !== "return" && retained.into.kind !== "throw" || retained.value.kind !== "caller")
       return frontier(operation, "BodyAnalysis requires the actual external retention transport for these applied effects.");
   }
   for (const capture of value.captures) {

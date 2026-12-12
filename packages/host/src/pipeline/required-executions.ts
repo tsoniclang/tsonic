@@ -804,20 +804,21 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (stop !== null) return null;
       return { kind: "body", execution };
     };
-    const recordDispatch = <Target extends SummaryKey>(at: NodeRef, role: ExecutionDispatchRole, target: Target, signature: Signature): DataflowResult<Target> => {
-      const retained = retainDispatch(account, dispatch, operation.execution, at, role, target, signature.id);
+    const recordDispatch = <Target extends SummaryKey>(at: NodeRef, role: ExecutionDispatchRole, target: Target, signature: Signature,
+      lexicalOwner?: BodyId): DataflowResult<Target> => {
+      const retained = retainDispatch(account, dispatch, operation.execution, at, role, target, signature.id, lexicalOwner);
       if (retained.kind !== "complete") return retained;
       dispatch = retained.value;
       return { kind: "complete", value: target };
     };
     const reachedDispatch = (at: NodeRef, role: ExecutionDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
-      reachedClass: ReachedClass | undefined, formals: readonly ReachedFormal[] | null): DataflowResult<BodyOperation> => {
+      reachedClass: ReachedClass | undefined, formals: readonly ReachedFormal[] | null, lexicalOwner?: BodyId): DataflowResult<BodyOperation> => {
       const contextual = reachedClass !== undefined || formals !== null;
       const allocate = chargeResultEntries(account, contextual ? 5 : 3);
       if (allocate !== null) return allocate;
       const execution: Execution = contextual ? { instance, provided, environment: { receiver: reachedClass ?? null, formals: formals ?? [] } }
         : { instance, provided };
-      return recordDispatch(at, role, { kind: "body", execution }, signature);
+      return recordDispatch(at, role, { kind: "body", execution }, signature, lexicalOwner);
     };
     const accessorAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["accessorAt"] = (at, node, role, application, formalClassOf) => {
       const absent = () => fail("A selected accessor requires its actual complete qualified role and endpoint.");
@@ -1031,7 +1032,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           other = other.expression;
           if (operand.id !== other.id) return fail("A reached native code call retains the same wrapped operand.");
         }
-        const invoke = (reached: ReachedCode): DataflowResult<BodyOperation> => {
+        const invoke = (reached: ReachedCode, lexicalOwner?: BodyId): DataflowResult<BodyOperation> => {
           const decision = application.callee.decision;
           const signatures = chargeWork(account, 2);
           if (signatures !== null) return signatures;
@@ -1044,7 +1045,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
             return fail("A reached native code call supplies its actual fixed argument list.");
           if ("kind" in provided) return provided;
-          return reachedDispatch(at, "code", reached.instance, provided.count, child, reached.receiver ?? undefined, null);
+          return reachedDispatch(at, "code", reached.instance, provided.count, child, reached.receiver ?? undefined, null, lexicalOwner);
         };
         const queueReturn = (producer: CallExpression<TypedPhase>, view: TyId | null,
           placement: { readonly initializer: TirBody; readonly declaration: NodeId } | null): DataflowResult<null> => {
@@ -1115,20 +1116,22 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (formation.kind !== "complete") return formation;
           return formation.value === null ? { kind: "complete", value: null } : invoke(formation.value.reached);
         }
-        if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
-          || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
+        if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== checkedLocal.local.body
+          || code !== null && local.local.body !== at.body || checkedLocal.local.local !== local.local.local)
           return fail("A reached native code call must read its actual local or by-value formal.");
         if (code === null) {
+          let lexicalOwner: BodyId | undefined;
           const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
             () => fail("A saved native code value requires its actual immutable local and initializer."), (owner, root, formed, view, initializer, declaration) => {
               if (root.kind === "CallExpression" && formed.kind === "CallExpression" && owner === body)
                 return queueReturn(formed, view, { initializer, declaration });
+              lexicalOwner = owner.body;
               return placedCodeFormation(source, sources, account, root, formed, view,
                 owner === body ? operation.execution.environment : undefined);
             });
           if (selected.kind !== "complete") return selected;
           if (selected.value === null) return { kind: "complete", value: null };
-          code = selected.value.reached;
+          return invoke(selected.value.reached, lexicalOwner);
         }
         return invoke(code);
       },
@@ -1209,7 +1212,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (read.kind !== "complete") return analysisStop(read, unit);
       if (read.value === null) continue;
       if (read.value.target !== edge.target) return fail("A surviving dispatch retains its original reached execution.");
-      const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, edge.target, read.value.signature);
+      const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, edge.target, read.value.signature, read.value.lexicalOwner);
       if (retained.kind !== "complete") return analysisStop(retained, unit);
       dispatch = retained.value;
     }

@@ -585,6 +585,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let hasOpenCalls = false;
   let appliesCallbacks = false;
   let hasHeldCalls = false;
+  let hasCapturedCells = false;
   let hasIncomingFieldCalls = false;
   let hasFieldPlacements = false;
   let hasArgumentFieldNeeds = false;
@@ -687,7 +688,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           }
           return stop;
         },
-        role => { hasHeldCalls ||= role.kind === "projected" && role.anchor.kind === "held"; });
+        role => {
+          hasHeldCalls ||= role.kind === "projected" && role.anchor.kind === "held";
+          hasCapturedCells ||= role.kind === "capture";
+        });
       if (inventory.kind !== "complete") return inventory;
       imported.value = inventory.value;
     }
@@ -1322,8 +1326,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else group.set(source.producer, new Map([[receiver, bound]]));
     return bound;
   };
-  const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasTrackedStatics || createdUnwinds !== null
-    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeContentWrites !== null || appliesCallbacks;
+  const needsStoredValues = hasHeldCalls || hasTrackedStatics || hasCapturedCells || appliesCompletionFields || appliesCallbacks || suspensions !== null;
+  const hasPreparedOrigins = arrays !== null || createdReturns !== null || needsStoredValues || createdUnwinds !== null
+    || immutableOperations !== null || formedHandles !== null || solved.value.nativeContentWrites !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
   const tracksDrives = (receivesHandles || formsDeferred) && suspensions !== null;
@@ -1331,7 +1336,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
-      ...(hasHeldCalls || hasTrackedStatics || appliesCompletionFields || appliesCallbacks || suspensions !== null ? { storedValue } : {}),
+      ...(needsStoredValues ? { storedValue } : {}),
       ...(solved.value.nativeContentWrites === null ? {} : { nativeContentWrites: solved.value.nativeContentWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
@@ -2411,9 +2416,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (relayed !== null) return relayed;
       }
       const captureRetention = (summary.arena.boundaries.length === 0 ? null : transport?.retainEffects(applied.value, arena, boundary))
-        ?? retainCallCaptures(deps, input, terminator, point, applied.value, capturedLocals,
-          arena, retention, copiedEntries, boundary, value => appliedRetentionValue(deps, values.value, applied.value,
-            value, createdReturn, createdUnwind, admitUnion));
+        ?? retainCallCaptures(deps, input, terminator, point, applied.value, callCaptures, capturedLocals,
+          arena, retention, copiedEntries, boundary, value => {
+            if (value.kind === "caller") return appliedRetentionValue(deps, values.value, applied.value,
+              value, createdReturn, createdUnwind, admitUnion);
+            const producer = storedValue(terminator, applied.value, value.value, createdReturn, createdUnwind, boundary);
+            return typeof producer !== "number" ? producer : exactValueOrigins(deps, values.value, producer, admitUnion);
+          });
       if (captureRetention !== null) return captureRetention;
       if (summary.unwinds && terminator.unwind.kind === "escape") {
         const joinRoom = joinedPlacement ? chargeResultEntries(account, 1) : null;

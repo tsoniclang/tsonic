@@ -400,7 +400,7 @@ interface Lowering extends SuspensionConversion {
   nativeArraySelections: Map<NodeId, NativeArrayMemberSource | NativeArrayIteratorSource> | null;
   readonly bodies: Hir.HirBody[];
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
-  readonly captures: Map<BodyId, { readonly ordered: LocalRef[]; readonly members: Map<BodyId, Set<LocalRef["local"]>> }>;
+  readonly captures: Map<BodyId, { invoked?: Set<LocalRef["local"]>; readonly ordered: LocalRef[]; readonly members: Map<BodyId, Set<LocalRef["local"]>> }>;
   readonly core: ReadonlyMap<NodeId, RawCoreCapture>;
   absentCore: Hir.HirCoreCapture | null;
   readonly storage: Map<NodeId, RawStorageCapture>;
@@ -668,6 +668,58 @@ function targetOf(lowering: Lowering, declaration: NodeId): { readonly kind: "lo
  * A use resolves to the target of the declaration it names. A use of an outer body's local is a capture: it resolves
  * to the owner's local, and every body between the use and the owner records it once, in order of first use.
  */
+function captureLocal(lowering: Lowering, body: BodyId, local: LocalRef): void {
+  const recorded = lowering.captures.get(body) ?? { ordered: [], members: new Map<BodyId, Set<LocalRef["local"]>>() };
+  const members = recorded.members.get(local.body) ?? new Set<LocalRef["local"]>();
+  if (!members.has(local.local)) {
+    members.add(local.local);
+    recorded.members.set(local.body, members);
+    recorded.ordered.push(local);
+  }
+  lowering.captures.set(body, recorded);
+}
+
+function relayInvokedLocations(lowering: Lowering, bodies: ReadonlyMap<BodyId, Hir.HirBody>): TypePublicationStop | null {
+  for (const [body, row] of lowering.captures) {
+    if (row.invoked === undefined) continue;
+    const parent = lowering.captureParent.get(body);
+    const owner = parent === undefined ? undefined : bodies.get(parent);
+    if (parent === undefined || owner === undefined) return throwInvariant(invariant("A captured invocation requires its lexical parent."));
+    for (const initial of row.invoked) {
+      let index = initial;
+      for (let remaining = owner.locals.length; remaining > 0; remaining -= 1) {
+        const paid = admitTypePublicationStep(lowering.typeWork, 4);
+        if (paid !== null) return paid;
+        const local = owner.locals[index];
+        if (local?.role !== "binding" || local.mutable || local.declaration.kind !== "item") break;
+        const definition = local.declaration.value.owner;
+        const lookup = admitTypePublicationStep(lowering.typeWork, definition.length + 2, 1);
+        if (lookup !== null) return lookup;
+        const root = bodies.get(encodeBodyId({ owner: definition, role: "initializer", ordinal: 0 }))?.root;
+        if (root?.kind === "Identifier" && root.tsonic.role === "value") {
+          const target = root.tsonic.resolution;
+          if (target.kind !== "local" || target.local.body !== parent) break;
+          index = target.local.local;
+          continue;
+        }
+        if (root?.kind !== "ArrowFunction" && root?.kind !== "FunctionExpression" || !("captures" in root.tsonic)) break;
+        for (let position = 0; position < root.tsonic.captures.length; position += 1) {
+          const read = admitTypePublicationStep(lowering.typeWork, 3);
+          if (read !== null) return read;
+          const capture = root.tsonic.captures[position];
+          if (capture === undefined || capture.body !== parent || !owner.locals[capture.local]?.mutable
+            || row.members.get(parent)?.has(capture.local)) continue;
+          const reserve = admitTypePublicationStep(lowering.typeWork, 2, 2);
+          if (reserve !== null) return reserve;
+          captureLocal(lowering, body, capture);
+        }
+        break;
+      }
+    }
+  }
+  return null;
+}
+
 function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"): ConversionResult<Hir.HirResolution> {
   const reference = lowering.references.get(use);
   const raw = reference?.target;
@@ -687,16 +739,8 @@ function resolutionOf(lowering: Lowering, use: NodeId, meaning: "type" | "value"
   const local = first !== undefined && first.module === lowering.raw.module ? lowering.locals.get(first.node) : undefined;
   if (local === undefined) return lowerBindingTarget(lowering, selected);
   if (meaning === "type") return { kind: "complete", value: { kind: "local", local } };
-  for (let body = lowering.bodyOf.get(use); body !== undefined && body !== local.body; body = lowering.captureParent.get(body)) {
-    const recorded = lowering.captures.get(body) ?? { ordered: [], members: new Map<BodyId, Set<LocalRef["local"]>>() };
-    const members = recorded.members.get(local.body) ?? new Set<LocalRef["local"]>();
-    if (!members.has(local.local)) {
-      members.add(local.local);
-      recorded.members.set(local.body, members);
-      recorded.ordered.push(local);
-    }
-    lowering.captures.set(body, recorded);
-  }
+  for (let body = lowering.bodyOf.get(use); body !== undefined && body !== local.body; body = lowering.captureParent.get(body))
+    captureLocal(lowering, body, local);
   return { kind: "complete", value: { kind: "local", local } };
 }
 
@@ -1974,6 +2018,17 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
       const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
         : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null, storedName);
       if (stopped !== null) return stopped;
+      if (valueOperand !== null) {
+        const name = unparenthesizedExpression<Checked>(callee);
+        const target = name.kind === "Identifier" && name.tsonic.role === "value" ? name.tsonic.resolution : null;
+        if (target?.kind === "local" && target.local.body === lowering.captureParent.get(body)) {
+          const captured = lowering.captures.get(body);
+          if (captured === undefined) return throwInvariant(invariant("A call through an enclosing local must capture it."));
+          const paid = admitTypePublicationStep(lowering.typeWork, 2, captured.invoked === undefined ? 2 : 1);
+          if (paid !== null) return paid;
+          (captured.invoked ??= new Set()).add(target.local.local);
+        }
+      }
       const search = call.stringSearch;
       let stringSearch: ItemNodeRef | null = null;
       if (search !== null) {
@@ -3095,6 +3150,8 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
         ...(diagnostics === undefined ? {} : { initializerDiagnostics: diagnostics }) };
     });
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));
+  const relay = relayInvokedLocations(lowering, bodyRows);
+  if (relay !== null) return publicationRefusal(raw, relay);
   const bodies = actualBodies.map(body => ({ ...body, locals: [...body.locals, ...body.captures.map((reference, index): Hir.HirLocal => {
     const source = bodyRows.get(reference.body)?.locals[reference.local];
     if (source === undefined || !Object.is(source.id, reference.local))

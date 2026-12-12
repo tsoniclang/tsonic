@@ -59,7 +59,8 @@ export function entryPlacementReader(index: EntryPlacementIndex | null): Executi
 }
 
 export function retainDispatch(account: DataflowAccount, index: DispatchIndex | null, dependent: Execution, at: NodeRef,
-  role: ExecutionDispatchRole, target: SummaryKey, signature: ExecutionDispatchSelection["signature"]): DataflowResult<DispatchIndex> {
+  role: ExecutionDispatchRole, target: SummaryKey, signature: ExecutionDispatchSelection["signature"],
+  lexicalOwner?: ExecutionDispatchSelection["lexicalOwner"]): DataflowResult<DispatchIndex> {
   const stop = chargeWork(account, 1) ?? admitSummaryIdentity({ kind: "body", execution: dependent }, account);
   if (stop !== null) return stop;
   const site = chargeWork(account, at.body.length);
@@ -96,7 +97,8 @@ export function retainDispatch(account: DataflowAccount, index: DispatchIndex | 
   if (retain !== null) return retain;
   const result = index ?? new Map<string, Map<NodeId, DispatchOccurrence>>();
   const rows = prior ?? new Map<NodeId, DispatchOccurrence>();
-  if (role === "method" || role === "code") rows.set(at.node, { target, signature, role });
+  if (role === "method" || role === "code") rows.set(at.node, lexicalOwner === undefined ? { target, signature, role }
+    : { target, signature, role, lexicalOwner });
   else if (role === "getter" || role === "setter") {
     const arms = accessors ?? { getter: null, setter: null };
     arms[role] = { target, signature };

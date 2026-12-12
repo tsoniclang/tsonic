@@ -8,6 +8,7 @@ import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { completionOriginAt } from "./created-results.js";
+import type { CallCaptureTransport } from "./calls.js";
 import type { ReadCallBoundary } from "./created-results.js";
 import { bodyFrontier, readLocal } from "./places.js";
 import { orderedRows } from "./source.js";
@@ -55,7 +56,7 @@ export function retainValue(deps: BodyRoundDeps, execution: Execution, site: Mir
 
 export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, applied: AppliedSummary,
-  captured: ReadonlyMap<number, CaptureLocation>, arena: RelationalArena,
+  captures: readonly CallCaptureTransport[], captured: ReadonlyMap<number, CaptureLocation>, arena: RelationalArena,
   retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null,
   readBoundary: ReadCallBoundary, retainCompleted: (subject: AppliedSubject) => OriginsId | DataflowStop | null): DataflowStop | null {
   const prior = accountFailure(deps.account);
@@ -115,16 +116,19 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
       continue;
     }
     if (row.into.kind !== "capture" || row.into.path !== null) continue;
-    const capture = operation.callee.kind === "body" ? operation.callee.captures[row.into.index] : undefined;
-    if (capture?.capture !== "captured-location" || row.value.kind !== "caller")
+    const capture = captures[row.into.index];
+    if (capture?.kind !== "location")
       return bodyFrontier("BodyAnalysis requires the actual immediate capture target and value binding of this retained store.");
     const local: LocalId = readLocal(input.mir, { kind: "place", place: capture.place });
     const incoming = captured.get(local);
     if (incoming === undefined) continue;
+    const origins = retainCompleted(row.value);
+    if (origins === null) return bodyFrontier("A retained capture write requires its actual applied value.");
+    if (typeof origins !== "number") return origins;
     const target = chargeResultEntries(deps.account, 1);
     if (target !== null) return target;
     const retained = retainValue(deps, input.execution, operation, point, { kind: "capture", index: incoming.index, path: null },
-      row.value.value.origins, arena, retention, copiedEntries);
+      origins, arena, retention, copiedEntries);
     if (retained !== null) return retained;
   }
   return null;

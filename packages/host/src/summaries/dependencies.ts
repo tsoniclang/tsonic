@@ -309,11 +309,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
             if (ready.value !== null) return add(at, "code", ready.value);
           } else if (target.kind === "Identifier" && target.tsonic.role === "value") {
             const resolution = target.tsonic.resolution;
-            if (resolution.kind === "static") {
+            if (resolution.kind === "static" || resolution.kind === "local" && resolution.local.body !== input.tir.body) {
               const ready = deps.codeAt(at, node, applied, null);
               if (ready.kind !== "complete") return ready;
               if (ready.value !== null) return add(at, "code", ready.value);
-            } else if (resolution.kind === "local" && resolution.local.body === input.tir.body) {
+            } else if (resolution.kind === "local") {
               const local = resolution.local;
               if (formalReads?.get(local.local)?.input.kind === "code") {
                 const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);

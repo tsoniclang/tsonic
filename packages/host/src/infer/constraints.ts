@@ -93,7 +93,7 @@ interface Draft {
   readonly variables: InferenceVariable[];
   readonly constraints: DraftConstraint[];
   readonly evidence: DraftEvidence[];
-  assertionOperands: DraftEvidence[] | null;
+  readonly captures: DraftCapture[];
 }
 
 interface CarrierDemand {
@@ -373,7 +373,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const scope = deps.bindingScopeOf(body.owner);
     drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
       authored: discovered.authored,
-      typeOf: new Map(), variables: [], constraints: [], evidence: [], assertionOperands: null });
+      typeOf: new Map(), variables: [], constraints: [], evidence: [], captures: [] });
   }
   if (drafts.length > 1) {
     const before = admitTypePublicationStep(deps.typeWork, 1 + drafts.length, 1 + drafts.length);
@@ -433,6 +433,10 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           type: internType(deps.types, { kind: "open", group: group.id, variable }), binding: input.binding });
       }
       (generation.callbackInputs ??= new Map()).set(reference, { body: reference, captureFree: body.captures.length === 0, formals });
+    }
+    if (body.captures.length !== 0) {
+      const refusal = captureSlots(walk, body, body.root, draft.captures, null);
+      if (refusal !== undefined) return { kind: "done", value: refusal };
     }
     const pending: Frame[] = [{ kind: "enter", node: body.root, statementList: false,
       ...(concise ? { returnPosition: true } : {}),
@@ -754,7 +758,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         captures: constraint.captures.map(capture => ({ ...capture, type: typeOf(capture.type) })) }
       : constraint);
     const evidence: InferenceValue[] = [];
-    for (const entry of draftEvidence(draft)) {
+    for (const entry of draft.evidence) {
       const part = typeof entry.type === "number" ? undefined : generation.outsideParts.get(inferredPartKey(entry.type.part));
       const error: InferenceValue["error"] = part === undefined || part.error === null
         ? null : { kind: "error", causes: [{ kind: "unit", unit: part.origin }] };
@@ -763,15 +767,11 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         { query: "constraintsOf", key: group.id }) };
       evidence.push(value);
     }
-    sets.push({ group: group.id, body: draft.body.body, variables: draft.variables, candidates, constraints, evidence });
+    const captures = draft.captures.map(capture => ({ ...capture, type: typeOf(capture.type) }));
+    sets.push({ group: group.id, body: draft.body.body, variables: draft.variables, candidates, constraints, evidence, captures });
   }
   return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts,
     callbackInputsOf: callbackInputs === null ? null : body => callbackInputs.get(body), constraints: sets }, diagnostics: [] } };
-}
-
-function* draftEvidence(draft: Draft): Iterable<DraftEvidence> {
-  yield* draft.evidence;
-  if (draft.assertionOperands !== null) yield* draft.assertionOperands;
 }
 
 function allocate(walk: Walk, variable: Omit<Extract<InferenceVariable, { readonly kind: "signature" }>, "id">
@@ -1584,8 +1584,6 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (node.tsonic.views.read.kind !== "available")
       return notInferredYet(PORT, "a non-null assertion without its actual checked result", node.origin);
     const operand = typeAt(walk, node.expression);
-    const retained = retainAssertionOperand(walk, node.expression, operand);
-    if (retained !== undefined) return retained;
     walk.typeOf.set(node.id, operand);
   }
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
@@ -1594,8 +1592,6 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value)
       return notInferredYet(PORT, "an assertion without the same ready authored target and checked result", node.origin);
     const operand = typeAt(walk, node.expression);
-    const retained = retainAssertionOperand(walk, node.expression, operand);
-    if (retained !== undefined) return retained;
     let selected: Slot = result.value;
     if (node.kind !== "SatisfiesExpression") {
       if (operand !== selected) {
@@ -1831,12 +1827,19 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (shortCircuitOperatorOf(node.operatorToken.kind, "short-circuit") === null || result.kind !== "available")
         return notInferredYet(PORT, "a short-circuit expression without its authored operator and checked result", node.origin);
       const right = typeAt(walk, node.right);
-      if (right !== result.value) {
-        const target = readType(walk.generation.deps.types, result.value);
-        if (target.kind === "primitive" && target.primitive === "bool")
-          flow(walk, node.right, right, result.value, "selection", { kind: "body", value: refOf(walk, node) });
+      const { deps, group } = walk.generation;
+      const target = readType(deps.types, result.value);
+      let storage = result.value;
+      if (target.kind === "literal" && target.value.kind === "boolean") {
+        const stop = admitTypePublicationStep(deps.typeWork, 2);
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
+        const control = readySlotType(walk.generation, typeAt(walk, node.left));
+        const guard = control === undefined ? null : readType(deps.types, control);
+        if (guard?.kind !== "literal" || guard.value.kind !== "boolean") storage = target.base;
       }
-      walk.typeOf.set(node.id, result.value);
+      if (storage !== result.value || right !== storage && target.kind === "primitive" && target.primitive === "bool")
+        flow(walk, node.right, right, storage, "selection", { kind: "body", value: refOf(walk, node) });
+      walk.typeOf.set(node.id, storage);
       return;
     }
     const compoundOperator = compoundAssignmentOperatorOf(node.operatorToken.kind);
@@ -2329,6 +2332,47 @@ function returnValue(walk: Walk, expression: Expression<CheckedPhase>): Refusal 
   return undefined;
 }
 
+function captureSlots(walk: Walk, created: HirBody, node: HirNode, captures: DraftCapture[], operandEvidence: DraftEvidence[] | null): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const progress: { stop: TypePublicationStop | null; refusal?: Refusal } = { stop: null };
+  const take = (work: number) => (progress.stop ??= admitTypePublicationStep(deps.typeWork, work)) === null;
+  const complete = visitBodyCaptureEvidence(deps, created, take, (evidence, owner, local, formal) => {
+    progress.stop ??= admitTypePublicationStep(deps.typeWork, 1, operandEvidence === null ? 1 : 2);
+    if (progress.stop !== null) return false;
+    let type: Slot;
+    if (formal !== null) {
+      const selected = parametersOf(walk.generation.parameters, owner).get(formal.local);
+      if (selected?.parameter !== formal) return callerDefect(PORT, "a closure capture uses its actual formal position");
+      const selectedType = parameterType(walk.generation, owner, selected);
+      if (typeof selectedType === "object" && "kind" in selectedType) { progress.refusal = selectedType; return false; }
+      type = selectedType;
+    } else if (local.role === "binding") {
+      const binding = localBinding(deps, evidence.local);
+      const declared = binding.declaration.tsonic.declaredType;
+      if (declared.kind !== "available") return notInferredYet(PORT, "the actual declaration type availability of a captured local", node.origin);
+      type = declared.value ?? { part: { definition: binding.definition, part: { kind: "variable" } } };
+    } else if (local.role === "iteration") {
+      const { declaration } = localBinding(deps, evidence.local);
+      if (declaration.kind !== "VariableDeclaration") return callerDefect(PORT, "a captured iteration binding has its actual declaration");
+      const binding = iterationBindingType(walk, evidence.local, declaration);
+      if (binding.kind === "refused") { progress.refusal = binding; return false; }
+      type = binding.storage;
+    } else {
+      if (local.checkerSlot.kind !== "available") return notInferredYet(PORT, "the actual storage slot of a captured local", node.origin);
+      type = local.checkerSlot.value;
+    }
+    const declaration = deps.checkedNodeOf(local.declaration);
+    if (declaration === null) return callerDefect(PORT, "a closure capture needs its independently qualified local declaration");
+    captures.push({ ...evidence, type });
+    operandEvidence?.push({ type, node: declaration, component: local.declaration });
+    return true;
+  });
+  if (!complete) return progress.refusal ?? refuseTypeConstruction(deps.typeWork,
+    present(progress.stop ?? undefined, "the capture read's original stop"), node.origin, unit);
+  return undefined;
+}
+
 function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "ArrowFunction" | "FunctionExpression" }>): Refusal | undefined {
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
@@ -2371,41 +2415,8 @@ function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "
     { type: completion, node: annotation ?? created.root, component: annotation === null
       ? { kind: "body", value: { body: created.body, node: created.root.id } }
       : annotationComponent(created.owner, annotation) });
-  const progress: { stop: TypePublicationStop | null; refusal?: Refusal } = { stop: null };
-  const take = (work: number) => (progress.stop ??= admitTypePublicationStep(deps.typeWork, work)) === null;
-  const complete = visitBodyCaptureEvidence(deps, created, take, (evidence, owner, local, formal) => {
-    progress.stop ??= admitTypePublicationStep(deps.typeWork, 1, 2);
-    if (progress.stop !== null) return false;
-    let type: Slot;
-    if (formal !== null) {
-      const selected = parametersOf(walk.generation.parameters, owner).get(formal.local);
-      if (selected?.parameter !== formal) return callerDefect(PORT, "a closure capture uses its actual formal position");
-      const selectedType = parameterType(walk.generation, owner, selected);
-      if (typeof selectedType === "object" && "kind" in selectedType) { progress.refusal = selectedType; return false; }
-      type = selectedType;
-    } else if (local.role === "binding") {
-      const binding = localBinding(deps, evidence.local);
-      const declared = binding.declaration.tsonic.declaredType;
-      if (declared.kind !== "available") return notInferredYet(PORT, "the actual declaration type availability of a captured local", node.origin);
-      type = declared.value ?? { part: { definition: binding.definition, part: { kind: "variable" } } };
-    } else if (local.role === "iteration") {
-      const { declaration } = localBinding(deps, evidence.local);
-      if (declaration.kind !== "VariableDeclaration") return callerDefect(PORT, "a captured iteration binding has its actual declaration");
-      const binding = iterationBindingType(walk, evidence.local, declaration);
-      if (binding.kind === "refused") { progress.refusal = binding; return false; }
-      type = binding.storage;
-    } else {
-      if (local.checkerSlot.kind !== "available") return notInferredYet(PORT, "the actual storage slot of a captured local", node.origin);
-      type = local.checkerSlot.value;
-    }
-    const declaration = deps.checkedNodeOf(local.declaration);
-    if (declaration === null) return callerDefect(PORT, "a closure capture needs its independently qualified local declaration");
-    captures.push({ ...evidence, type });
-    walk.draft.evidence.push({ type, node: declaration, component: local.declaration });
-    return true;
-  });
-  if (!complete) return progress.refusal ?? refuseTypeConstruction(deps.typeWork,
-    present(progress.stop ?? undefined, "the capture read's original stop"), node.origin, unit);
+  const refusal = captureSlots(walk, created, node, captures, walk.draft.evidence);
+  if (refusal !== undefined) return refusal;
   walk.draft.constraints.push({ kind: "closure", occurrence, created: created.body, callable: read.value,
     completion, result, captures, bindings: walk.draft.bindings });
   walk.generation.selectionContexts.push({ kind: "closure", occurrence, origin: node.origin });
@@ -3100,15 +3111,6 @@ function retainDestinationLiteral(walk: Walk, node: Expression<CheckedPhase>, de
   walk.draft.evidence.push({ type: destination, node, component: { kind: "body", value: occurrence } },
     { type, node, component: { kind: "body", value: occurrence } });
   return true;
-}
-
-function retainAssertionOperand(walk: Walk, node: Expression<CheckedPhase>, type: Slot): Refusal | undefined {
-  if (walk.draft.body.captures.length === 0) return undefined;
-  const { deps, group } = walk.generation;
-  const paid = admitTypePublicationStep(deps.typeWork, 1, walk.draft.assertionOperands === null ? 2 : 1);
-  if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
-  (walk.draft.assertionOperands ??= []).push({ type, node, component: { kind: "body", value: refOf(walk, node) } });
-  return undefined;
 }
 
 function flow(walk: Walk, source: HirNode, from: Slot, to: Slot, role: FlowConstraint["role"], target: SourceNodeRef): void {

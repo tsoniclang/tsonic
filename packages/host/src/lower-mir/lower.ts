@@ -12,7 +12,7 @@ import { fixedFormalCount, isNativeIntegerPrimitive, sameInstance } from "../ir-
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, PropertyAccess, PropertyChain, PropertyRead, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { held, holdReceiver, observePendingRead, popOperand, projectSumMember, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
+import { exposeLocal, held, holdReceiver, observePendingRead, popOperand, projectSumMember, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIteration, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
@@ -305,6 +305,11 @@ function finish(lowering: Lowering, entries: readonly number[]): MirBody | null 
     }
   }
   if (!omittedEntries(lowering, entries)) return null;
+  if (lowering.outerLocals.size !== 0 && state.blocks.some(({ terminator }) =>
+    terminator?.kind === "call" && terminator.callee.kind === "indirect")) {
+    for (const local of lowering.preservedLocals)
+      if (state.locals[local]?.mode === "captured-location" && placeOfLocal(state, local) === null) return null;
+  }
   return finishBody(state);
 }
 
@@ -542,10 +547,11 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
             return callerDefect("a managed callable requires its actual captured body instance", node.origin);
           for (const capture of child.captures) {
             const local = localFromSource(lowering, capture.local);
-            if (capture.capture !== "captured-value" || local === undefined || state.locals[local]?.storage !== inputs[operands.length])
-              return callerDefect("a managed callable requires its selected scalar capture storage", node.origin);
+            if (capture.capture === null || local === undefined || state.locals[local]?.storage !== inputs[operands.length])
+              return callerDefect("a managed callable requires its selected capture storage", node.origin);
             const place = placeOfLocal(state, local);
             if (place === null) return false;
+            if (capture.capture === "captured-location") exposeLocal(lowering, local);
             operands.push({ kind: "place", place });
           }
         }

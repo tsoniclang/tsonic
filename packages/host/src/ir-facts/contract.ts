@@ -1,6 +1,6 @@
 
 import type {
-  BlockId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
+  BlockId, BodyId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
   PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, ReferenceArgumentView } from "../ir-types/contract.js";
@@ -142,6 +142,7 @@ export interface ObservationFact {
 }
 
 export interface ExecutionDispatchSelection {
+  readonly lexicalOwner?: BodyId;
   readonly target: SummaryKey;
   readonly signature: SigId;
 }

@@ -470,10 +470,39 @@ test("a managed closure carries a scalar through a placed initializer and its se
   const edges = inventory.dependencies.filter(edge => edge.target.kind === "body" && edge.target.execution.instance.body === instance.body);
   assert.deepEqual(edges.map(edge => edge.reason).sort(), ["code", "formation"]);
   const mutable = source.replace("const limit", "let limit").replace("return value()", "limit = false; return value()");
-  assert.throws(() => stages(nativeCodeInput(analysisInput(fixture, "sdk-minimal", mutable, ["run"]), "allocated-reference")),
-    /not decided yet: a shared captured location in a managed callable/);
+  const changed = analyzeHostProgram(nativeCodeInput(analysisInput(fixture, "sdk-minimal", mutable, ["run"]), "allocated-reference"));
+  assert.equal(changed.kind, "ok", changed.diagnostics[0]?.message);
+  const selected = changed.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
+  const reader = selected.find(row => row.instance.body === instance.body);
+  assert.equal(reader.tir.captures[0].capture, "captured-location");
+  assert.deepEqual(reader.tir.captures[0].local, child.tir.captures[0].local);
   assert.throws(() => stages(nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]))),
     /not decided yet: a selected native captured environment/);
+});
+
+test("a placed callback call relays only its actual writable lexical location, including through an immutable alias", async () => {
+  const fixture = await loadFrontFixture();
+  for (const invoke of ["replace()", "alias()"]) {
+    const source = `export function run(): boolean {
+      let current: boolean = true;
+      const replace = (): boolean => { current = false; return true; };
+      const alias = replace;
+      const compared = ${invoke};
+      return compared && !current;
+    }`;
+    const result = analyzeHostProgram(nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]), "allocated-reference"));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const bodies = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
+    const call = bodies.find(row => row.tir.root.kind === "CallExpression");
+    const alias = bodies.find(row => row.tir.root.kind === "Identifier");
+    const creator = bodies.find(row => row.tir.root.kind === "ArrowFunction");
+    assert.deepEqual(alias.tir.captures.map(row => row.capture), ["captured-value"]);
+    assert.deepEqual(call.tir.captures.map(row => row.capture), ["captured-value", "captured-location"]);
+    assert.deepEqual(call.tir.captures[1], creator.tir.captures[0]);
+    const cell = call.mir.locals.find(local => local.mode === "captured-location");
+    assert.deepEqual(cell.source, creator.tir.captures[0].local);
+    assert.ok(call.mir.places.some(place => place.base.kind === "local" && place.base.local === cell.id));
+  }
 });
 
 test("allocated callable code is required without calling it; only formation takes the selection's allocation exit", async () => {

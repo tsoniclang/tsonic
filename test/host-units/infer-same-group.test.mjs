@@ -1339,7 +1339,7 @@ test("many real captured formals read their SAME demanded owner parameter vector
   assert.equal(reads, owner.params.length, "no capture-times-formals search");
 });
 
-for (const [operand, grouping] of [["a", 0], ["((a))", 2]])
+for (const operand of ["a", "((a))"])
 test(`Elaborate replays the actual solved placed-body rows for ${operand} without selecting modes or guessing storage`, () => {
   const program = ready(`export function select(a: boolean, b = ${operand}): boolean { return b; }\n`);
   const records = [...drive(program).values()];
@@ -1372,13 +1372,18 @@ test(`Elaborate replays the actual solved placed-body rows for ${operand} withou
       typing: { ...input.typing, solution: { ...record.solution,
         bodies: record.solution.bodies.map(row => row.body === body.body ? { ...row, captures } : row) } } }),
     /actual ordered qualified body captures/u);
-  assert.throws(() => wiring.elaborate.elaborate(deps, { ...input, typing: { ...input.typing, constraints: { ...constraints, evidence: [] } } }),
-    /which no parameter names/u, "no initializer completion or checked slot is substituted for absent actual read evidence");
+  assert.deepEqual(constraints.captures[0].local, captured.capturedFrom);
+  assert.equal(constraints.captures[0].type, captured.storage);
+  for (const captures of [[], [{ ...constraints.captures[0], local: { body: body.body, local: 0 } }]])
+    assert.throws(() => wiring.elaborate.elaborate(deps, { ...input,
+      typing: { ...input.typing, constraints: { ...constraints, captures } } }),
+    /declaration storage for every solved capture|capture storage requires its actual ordered declaration/u,
+    "no expression read or initializer completion substitutes for the actual declaration");
 
-  for (let maximumWork = 0; maximumWork <= grouping; maximumWork++) {
+  for (let maximumWork = 0; maximumWork <= 3; maximumWork++) {
     const typeWork = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords: 0 });
     const limited = wiring.elaborate.elaborate({ ...deps, typeWork }, input);
-    if (maximumWork === grouping) {
+    if (maximumWork === 3) {
       assert.equal(limited.kind, "ok");
       assert.equal(limited.value.locals.find(local => local.role === "capture").storage, captured.storage);
       continue;
@@ -1386,8 +1391,7 @@ test(`Elaborate replays the actual solved placed-body rows for ${operand} withou
     assert.equal(limited.kind, "no-result");
     assert.equal(limited.causes[0].kind, "producer");
     assert.equal(limited.causes[0].refusal === fixture.types.typePublicationRefusalOf(typeWork), true);
-    const at = maximumWork === 0 ? body.root : body.root.expression;
-    assert.deepEqual(limited.diagnostics[0].site, { kind: "source", origin: at.origin });
+    assert.deepEqual(limited.diagnostics[0].site, { kind: "source", origin: body.root.origin });
   }
 });
 

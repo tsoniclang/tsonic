@@ -587,6 +587,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   };
   const storageOf: (TyId | undefined)[] = [];
   const captureLocals = new Map<BodyId, Map<LocalId, LocalId | null>>();
+  if (constraints.captures.length !== typing.captures.length)
+    return callerDefect("a body requires declaration storage for every solved capture", rootOrigin);
   for (const row of typing.captures) {
     let rows = captureLocals.get(row.local.body);
     if (rows === undefined) { rows = new Map(); captureLocals.set(row.local.body, rows); }
@@ -601,8 +603,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (rows.get(captured.local) !== null) return callerDefect("a body cannot duplicate its actual captured local slot", rootOrigin);
     rows.set(captured.local, local.id);
   }
-  for (const rows of captureLocals.values()) for (const slot of rows.values())
-    if (slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
+  for (let index = 0; index < typing.captures.length; index += 1) {
+    const paid = admitTypePublicationStep(deps.typeWork, 3);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, rootOrigin, executionUnit);
+    const captured = typing.captures[index]?.local;
+    const declaration = constraints.captures[index];
+    if (captured === undefined || declaration?.local.body !== captured.body || declaration.local.local !== captured.local)
+      return callerDefect("capture storage requires its actual ordered declaration", rootOrigin);
+    const slot = captureLocals.get(captured.body)?.get(captured.local);
+    if (slot === undefined || slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
+    storageOf[slot] = finalType(declaration.type, rootOrigin);
+  }
   for (const solved of solution.constraints) {
     if (solved.constraint.body !== body.body) continue;
     const constraint = constraints.constraints[solved.constraint.index]
@@ -689,9 +700,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (capture.local.body === body.body) continue;
         const slot = captureLocals.get(capture.local.body)?.get(capture.local.local);
         const storage = finalType(capture.type, origin);
-        if (slot === undefined || slot === null || storageOf[slot] !== undefined && storageOf[slot] !== storage)
+        if (slot === undefined || slot === null || storageOf[slot] !== storage)
           return callerDefect("a forwarded capture must retain its exact incoming storage", origin);
-        storageOf[slot] = storage;
       }
       (closures ??= new Map()).set(position, decision.closure);
     } else if (constraint.kind === "construct-literal") {
@@ -1350,7 +1360,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     params.push(selected.value);
   }
   const variablesByNode = new Map<NodeId, VariableDeclaration<TypedPhase>>();
-  const readEvidence = new Set<NodeId>();
   const localClassView = (node: Identifier<CheckedPhase>, storage: TyId, result: TyId) => {
     if (storage === result) return null;
     const term = deps.typeOf(storage);
@@ -1387,34 +1396,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       bindings: instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(input.scope) },
       source: evidence(storage), checked: evidence(present) }, view, { typeWork: deps.typeWork, unit: { query: "elaborateBody", key: body.body } });
   };
-  if (captureLocals.size !== 0) for (const evidence of constraints.evidence) {
-    const component = evidence.value.component;
-    if (component.kind !== "body" || component.value.body !== body.body || readEvidence.has(component.value.node)) continue;
-    readEvidence.add(component.value.node);
-    let node = nodes[positionOf(component.value)];
-    while (node?.kind === "ParenthesizedExpression") {
-      const stop = admitTypePublicationStep(deps.typeWork);
-      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
-      const operand = node.expression;
-      if (nodes[nodePosition(operand.id)] !== operand)
-        return callerDefect("a grouped capture operand must retain its actual checked child in this body", node.origin);
-      node = operand;
-    }
-    if (node?.kind !== "Identifier" || node.tsonic.role !== "value" && node.tsonic.role !== "assignment-target"
-      || node.tsonic.resolution.kind !== "local") continue;
-    const reference = node.tsonic.resolution.local;
-    const slot = captureLocals.get(reference.body)?.get(reference.local);
-    if (slot === undefined || slot === null) continue;
-    const type = finalType(evidence.value.type, node.origin);
-    const checkedSlot = body.locals[slot]?.checkerSlot;
-    const presence = checkedSlot?.kind === "available" ? localPresence(node, checkedSlot.value, type) : null;
-    if (presence !== null && "kind" in presence)
-      return refuseTypeConstruction(deps.typeWork, presence, node.origin, { query: "elaborateBody", key: body.body });
-    const storage = presence?.storage ?? type;
-    if (storageOf[slot] !== undefined && storageOf[slot] !== storage)
-      return callerDefect("the actual captured local reads disagree on their finalized storage type", node.origin);
-    storageOf[slot] = storage;
-  }
   for (const local of body.locals) {
     if (local.role === "parameter" || local.role === "capture") continue;
     if (local.declaration.kind === "item" && deps.cuts.declaration(local.declaration.value.owner) !== null) continue;
@@ -1935,7 +1916,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const logical = shortCircuitOperatorOf(node.operatorToken.kind, role);
       const checked = node.tsonic.value.views.read;
       const plan = logical === "coalesce" ? selections?.get(position) : undefined;
-      const result = logical === "coalesce" ? typeof plan === "object" ? plan.result : undefined : checked.kind === "available" ? checked.value : undefined;
+      const selected = flows[nodePosition(node.right.id)];
+      const result = logical === "coalesce" ? typeof plan === "object" ? plan.result : undefined
+        : selected?.role === "selection" ? selected.destination : checked.kind === "available" ? checked.value : undefined;
       if (logical === null || result === undefined)
         return callerDefect("a short-circuit expression without its actual operator and selected result", node.origin);
       if (logical === "coalesce") selections?.delete(position);
@@ -2330,10 +2313,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               const capture = child.captures[index];
               const source = checked.captures[index];
               const slot = original.captures[index];
-              if (capture?.capture !== "captured-value" || source === undefined || slot === undefined
+              if (capture === undefined || capture.capture === null || source === undefined || slot === undefined
                 || capture.local.body !== source.body || capture.local.local !== source.local
                 || slot.body !== source.body || slot.local !== source.local)
-                return callerDefect("a managed callable requires its exact ordered captured values", node.origin);
+                return callerDefect("a managed callable requires its exact ordered captures", node.origin);
               const local = source.body === body.body ? source.local : captureLocals.get(source.body)?.get(source.local);
               const storage = local == null ? undefined : storageOf[local];
               if (storage === undefined) return callerDefect("a captured value requires its actual creator storage", node.origin);

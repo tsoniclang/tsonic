@@ -456,6 +456,7 @@ export interface ConstraintSet {
   readonly variables: readonly InferenceVariable[];
   readonly candidates: readonly InferenceCandidateList[];
   readonly evidence: readonly InferenceValue[];
+  readonly captures: readonly ClosureCapture[];
   readonly constraints: readonly Constraint[];
 }
 
