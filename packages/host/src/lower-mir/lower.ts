@@ -8,7 +8,7 @@ import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
-import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
+import { fixedFormalCount, isNativeIntegerPrimitive, sameInstance } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, PropertyAccess, PropertyChain, PropertyRead, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
@@ -17,7 +17,7 @@ import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue,
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
 import { applyAccessor, enterAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
-import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
+import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, internalBodyOf, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
 import { emitPlaceCheck, writeInvocation, writeOperation } from "./operations.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
@@ -526,14 +526,30 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         if (template?.body !== instance.body || instance.bindings.kind !== "instantiated" || rawType(phase) !== operation.decision.result)
           return callerDefect("an allocated closure must retain its actual native body and carrier", node.origin);
         value(lowering, phase, node);
+        const inputs = operation.decision.operands;
+        const operands: MirOperand[] = [];
         if (operation.decision.operation.binding === "receiver") {
-          if (lowering.receiver === null || body.receiver === undefined || operation.decision.operands.length !== 1
+          if (lowering.receiver === null || body.receiver === undefined
             || operation.decision.operands[0] !== body.receiver.storage)
             return callerDefect("a receiver-bound callable requires its actual lexical class receiver", node.origin);
           const place = placeOfLocal(state, lowering.receiver);
-          return place !== null && writeInvocation(lowering, node, operation, [{ kind: "place", place }], null);
+          if (place === null) return false;
+          operands.push({ kind: "place", place });
         }
-        return writeInvocation(lowering, node, operation, [], null);
+        if (inputs.length > operands.length) {
+          const child = internalBodyOf(lowering, node, instance.body);
+          if (!sameInstance(child.instance, instance) || child.captures.length !== inputs.length - operands.length)
+            return callerDefect("a managed callable requires its actual captured body instance", node.origin);
+          for (const capture of child.captures) {
+            const local = localFromSource(lowering, capture.local);
+            if (capture.capture !== "captured-value" || local === undefined || state.locals[local]?.storage !== inputs[operands.length])
+              return callerDefect("a managed callable requires its selected scalar capture storage", node.origin);
+            const place = placeOfLocal(state, local);
+            if (place === null) return false;
+            operands.push({ kind: "place", place });
+          }
+        }
+        return writeInvocation(lowering, node, operation, operands, null);
       }
       const decision = phase.closure.decision;
       if (decision.captures.length !== 0 || decision.execution.kind !== "pure" || template?.dependence !== "parametric")

@@ -8,6 +8,7 @@ import type { AppliedFieldRetention, CallCaptureTransport, IncomingValue, ReadAp
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
+import { capturesAt } from "./captures.js";
 import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isOpenCall, scalarArgument } from "./calls.js";
 import type { NativeContentWrite, ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
@@ -1254,8 +1255,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const createdReturn = prepared?.returns?.get(block) ?? null;
         const createdUnwind = prepared?.unwinds?.get(block) ?? null;
         const point = { block, statement: null };
-        const boundCaptures = terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), {
-          owner: "analyses/body", query: null, origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." });
+        const boundCaptures = capturesAt(captures, block, terminator);
         const result = callValueEffects(deps, input, terminator, point, selected,
           arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
           state.origins, cellSlots, boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,

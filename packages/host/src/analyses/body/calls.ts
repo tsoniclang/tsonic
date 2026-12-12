@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowResult, DataflowStop } from "../../dataflow
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { UnitRef } from "../../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../../diag/index.js";
-import type { AppliedSubject, AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, EscapeTarget, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, BoundInitializationRow, CaptureBinding, CapturedValue, CaptureLocation, EscapeTarget, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../../ir-mir/index.js";
@@ -23,9 +23,10 @@ import { selectedCallDecision, selectedSourceApplication } from "./source.js";
 import { callbackOutcomes } from "./open-calls.js";
 import type { CallbackOutcomes } from "./open-calls.js";
 
-export type CallCaptureTransport = { readonly place: PlaceId } & (
-  | { readonly kind: "value" }
-  | { readonly kind: "location"; readonly binding: CaptureLocation });
+export type CallCaptureTransport =
+  | { readonly kind: "value"; readonly place: PlaceId }
+  | { readonly kind: "location"; readonly place: PlaceId; readonly binding: CaptureLocation }
+  | { readonly kind: "held"; readonly place: null; readonly binding: CapturedValue };
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" | "receiver" }>;
@@ -53,10 +54,12 @@ export function bindIncomingValue<State>(deps: BodyRoundDeps, project: ReadAppli
     return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
   const resolve: ResolveIncoming = (actual, place) => typeof actual !== "number" || producer.path === null
     ? actual : project(state, call, summary, producer, producer.path, actual, place);
-  if (producer.kind === "capture" && call.callee.kind === "body") {
+  if (producer.kind === "capture" && (call.callee.kind === "body" || call.callee.kind === "indirect")) {
     const capture = captures[producer.index];
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
     const place = capture.place;
+    if (capture.kind === "held" && call.callee.kind === "indirect" && producer.path === null) return capture.binding.origins;
+    if (place === null || call.callee.kind !== "body") return frontier(call, "An incoming capture requires its actual call role.");
     return resolve(readCapture(place), place);
   }
   if (producer.kind === "parameter" && call.callee.kind !== "body")
@@ -1002,7 +1005,7 @@ export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirT
     if (read !== null) return read;
     const capture = requirePresent(selected[position], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A body call retains every actual prepared capture transport." });
-    if (capture.kind === "location") captures.push(capture.binding);
+    if (capture.kind !== "value") captures.push(capture.binding);
     else {
       const growth = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
       if (growth !== null) return growth;

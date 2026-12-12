@@ -295,17 +295,17 @@ export function prepareFunctionLocals(lowering: Lowering): boolean {
   return true;
 }
 
-function initializerOf(lowering: Lowering, node: NodeHeader, body: BodyId): InternalBodyInput {
+export function internalBodyOf(lowering: Lowering, node: NodeHeader, body: BodyId): InternalBodyInput {
   if (lowering.internalOf === null) {
     const index = new Map<BodyId, InternalBodyInput>();
     for (const input of lowering.internal) {
-      if (index.has(input.instance.body)) return callerDefect("ambiguous supplied initializer executions", node.origin);
+      if (index.has(input.instance.body)) return callerDefect("ambiguous supplied internal executions", node.origin);
       index.set(input.instance.body, input);
     }
     lowering.internalOf = index;
   }
   return requirePresent(lowering.internalOf.get(body),
-    failure("caller defect: a placed initializer has no supplied execution data", node.origin));
+    failure("caller defect: a nested body has no supplied execution data", node.origin));
 }
 
 function preparePattern(lowering: Lowering, node: VariableDeclaration<TypedPhase>, lexical: boolean): boolean {
@@ -546,7 +546,7 @@ export function executePlacedBlock(lowering: Lowering, node: NodeHeader, body: B
 
 function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceId | null, storage: TyId | null, initializer: BodyId): boolean {
   const site = siteOf(lowering.body, node);
-  const input = initializerOf(lowering, node, initializer);
+  const input = internalBodyOf(lowering, node, initializer);
   if (input.asynchronous && !lowering.body.asynchronous)
     return callerDefect("a joined initializer requires its actual asynchronous enclosing execution", node.origin);
   const signature = lowering.signatureOf(input.signature);

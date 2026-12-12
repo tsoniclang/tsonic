@@ -309,8 +309,21 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
       return bodyFrontier("An allocating operation requires its selected allocation failure.");
     if (text && type.kind !== "string") return bodyFrontier("A string operation requires its native string result.");
     if (closure && (type.kind !== "callable" || deps.nativeFacts.nativeCallableCreation !== "allocated-reference"
-      || selected.permissionScope !== null || invoke.operands.length !== (operation.binding === "receiver" ? 1 : 0)))
+      || selected.permissionScope !== null || invoke.operands.length !== selected.decision.operands.length
+      || operation.binding === "receiver" && invoke.operands.length === 0))
       return bodyFrontier("A managed delegate formation requires its actual allocated callable result.");
+    if (closure) for (let index = operation.binding === "receiver" ? 1 : 0; index < invoke.operands.length; index += 1) {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const operand = invoke.operands[index];
+      const captured = operand?.kind === "place" ? body.places[operand.place] : undefined;
+      if (captured?.base.kind !== "local" || captured.storage !== selected.decision.operands[index])
+        return bodyFrontier("A managed capture requires the selected storage of a local.");
+      const holding = valueKind(deps, captured.storage);
+      const stop = accountFailure(account);
+      if (stop !== null) return stop;
+      if (holding !== "primitive") return bodyFrontier("A managed value capture requires a native primitive.");
+    }
     return immutable(block, invoke) ?? { kind: "complete", value: destination };
   }
   const kind = valueKind(deps, result);

@@ -444,6 +444,38 @@ test("placed and immediate factory results invoke their own closures, not anothe
   }
 });
 
+test("a managed closure carries a scalar through a placed initializer and its selected code edge", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `export function run():boolean { const limit:boolean=true; const value = ():boolean => limit; return value(); }`;
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]), "allocated-reference");
+  const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const bodies = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
+  const formations = bodies.flatMap(row => row.mir.blocks.flatMap(({ terminator }) =>
+    terminator.kind === "invoke" && terminator.operation.decision.operation.kind === "closure-allocate"
+      ? [{ creator: row, terminator }] : []));
+  assert.equal(formations.length, 1);
+  const [{ creator, terminator }] = formations;
+  const { instance } = terminator.operation.decision.operation;
+  const child = bodies.find(row => row.instance.body === instance.body);
+  assert.deepEqual(child.instance, instance);
+  assert.equal(child.tir.captures.length, 1);
+  assert.equal(child.tir.captures[0].capture, "captured-value");
+  assert.deepEqual(child.tir.captures, creator.tir.captures);
+  assert.equal(terminator.operands.length, 1);
+  const place = creator.mir.places[terminator.operands[0].place];
+  assert.equal(place.base.kind, "local");
+  assert.equal(creator.mir.locals[place.base.local].mode, "captured-value");
+  assert.deepEqual(terminator.operation.decision.operands, [place.storage]);
+  const edges = inventory.dependencies.filter(edge => edge.target.kind === "body" && edge.target.execution.instance.body === instance.body);
+  assert.deepEqual(edges.map(edge => edge.reason).sort(), ["code", "formation"]);
+  const mutable = source.replace("const limit", "let limit").replace("return value()", "limit = false; return value()");
+  assert.throws(() => stages(nativeCodeInput(analysisInput(fixture, "sdk-minimal", mutable, ["run"]), "allocated-reference")),
+    /not decided yet: a shared captured location in a managed callable/);
+  assert.throws(() => stages(nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]))),
+    /not decided yet: a selected native captured environment/);
+});
+
 test("allocated callable code is required without calling it; only formation takes the selection's allocation exit", async () => {
   const fixture = await loadFrontFixture();
   const source = `

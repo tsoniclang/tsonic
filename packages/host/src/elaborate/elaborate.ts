@@ -8,7 +8,7 @@ import { binaryOperatorOf, checkedArgumentOperandOf, checkedArgumentPlacementOf,
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedLocalFreeClosureTemplateOf, checkedNamespaceCallDesignatorOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureCapture, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, NarrowedRefinement, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirDeclaredReceiver, TirEnumResolution, TirLiteralReceiver } from "../ir-tir/contract.js";
@@ -585,6 +585,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     (classQualifierTypes ??= new Map()).set(terminal, type);
     return null;
   };
+  const storageOf: (TyId | undefined)[] = [];
+  const captureLocals = new Map<BodyId, Map<LocalId, LocalId | null>>();
+  for (const row of typing.captures) {
+    let rows = captureLocals.get(row.local.body);
+    if (rows === undefined) { rows = new Map(); captureLocals.set(row.local.body, rows); }
+    if (rows.has(row.local.local)) return callerDefect("a body cannot repeat a qualified capture", rootOrigin);
+    rows.set(row.local.local, null);
+  }
+  for (const local of body.locals) if (local.role === "capture") {
+    const captured = local.capturedFrom;
+    const rows = captured === null ? undefined : captureLocals.get(captured.body);
+    if (captured === null || rows === undefined || !rows.has(captured.local))
+      return callerDefect("an actual capture slot must name a retained qualified capture", rootOrigin);
+    if (rows.get(captured.local) !== null) return callerDefect("a body cannot duplicate its actual captured local slot", rootOrigin);
+    rows.set(captured.local, local.id);
+  }
+  for (const rows of captureLocals.values()) for (const slot of rows.values())
+    if (slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
   for (const solved of solution.constraints) {
     if (solved.constraint.body !== body.body) continue;
     const constraint = constraints.constraints[solved.constraint.index]
@@ -663,6 +681,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("closure elaboration needs the actual solved creator, child and carrier", origin);
       const cut = admitTypePublicationStep(deps.typeWork, 1, closures === null ? 2 : 1);
       if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, origin, { query: "elaborateBody", key: body.body });
+      if (captureLocals.size !== 0) for (let index = 0; index < constraint.captures.length; index += 1) {
+        const read = admitTypePublicationStep(deps.typeWork, 3);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, executionUnit);
+        const capture: ClosureCapture | undefined = constraint.captures[index];
+        if (capture === undefined) return callerDefect("a closure constraint has a missing capture", origin);
+        if (capture.local.body === body.body) continue;
+        const slot = captureLocals.get(capture.local.body)?.get(capture.local.local);
+        const storage = finalType(capture.type, origin);
+        if (slot === undefined || slot === null || storageOf[slot] !== undefined && storageOf[slot] !== storage)
+          return callerDefect("a forwarded capture must retain its exact incoming storage", origin);
+        storageOf[slot] = storage;
+      }
       (closures ??= new Map()).set(position, decision.closure);
     } else if (constraint.kind === "construct-literal") {
       const node = nodes[position];
@@ -1251,7 +1281,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     || signature.typeParameters.some((parameter, ordinal) => parameter.declaration !== scope.methodParameters[ordinal])))
     callerDefect("the signature must retain the actual ordered callable binders", rootOrigin);
   if (signature.parameters.length !== body.params.length) callerDefect("the signature and the body differ in their parameter count", rootOrigin);
-  const storageOf: (TyId | undefined)[] = [];
   const params: ParameterDeclaration<TypedPhase>[] = [];
   const expectedInitializers = new Set<BodyId>();
   for (const parameter of body.params) if (parameter.initializer !== null) expectedInitializers.add(parameter.initializer);
@@ -1321,23 +1350,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     params.push(selected.value);
   }
   const variablesByNode = new Map<NodeId, VariableDeclaration<TypedPhase>>();
-  const captureLocals = new Map<BodyId, Map<LocalId, LocalId | null>>();
-  for (const row of typing.captures) {
-    let rows = captureLocals.get(row.local.body);
-    if (rows === undefined) { rows = new Map(); captureLocals.set(row.local.body, rows); }
-    if (rows.has(row.local.local)) return callerDefect("a body cannot repeat a qualified capture", rootOrigin);
-    rows.set(row.local.local, null);
-  }
-  for (const local of body.locals) if (local.role === "capture") {
-    const captured = local.capturedFrom;
-    const rows = captured === null ? undefined : captureLocals.get(captured.body);
-    if (captured === null || rows === undefined || !rows.has(captured.local))
-      return callerDefect("an actual capture slot must name a retained qualified capture", rootOrigin);
-    if (rows.get(captured.local) !== null) return callerDefect("a body cannot duplicate its actual captured local slot", rootOrigin);
-    rows.set(captured.local, local.id);
-  }
-  for (const rows of captureLocals.values()) for (const slot of rows.values())
-    if (slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
   const readEvidence = new Set<NodeId>();
   const localClassView = (node: Identifier<CheckedPhase>, storage: TyId, result: TyId) => {
     if (storage === result) return null;
@@ -2299,7 +2311,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             const placement = admitTypePublicationStep(deps.typeWork, 4 + child.body.length + child.owner.length);
             if (placement !== null) return refuseTypeConstruction(deps.typeWork, placement, node.origin, executionUnit);
             const original = deps.bodyOf(child.body);
-            if (original === null || !checkedLocalFreeClosureTemplateOf(node, original, deps.bindingScopeOf(child.owner)))
+            if (original === null || checkedCallableBodyOf(node, original) !== checked
+              || deps.bindingScopeOf(child.owner).methodParameters.length !== 0
+              || checked.captures.length !== child.captures.length || original.captures.length !== child.captures.length)
               return notElaboratedYet("an allocated callable without its actual closed native body", node.origin);
             const signature = deps.signatureOf(child.signature);
             const bound = decision.binding === "receiver";
@@ -2309,8 +2323,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               return notElaboratedYet("a callable with a different native receiver environment", node.origin);
             const kept = admitTypePublicationStep(deps.typeWork, bound ? 2 : 1, 6);
             if (kept !== null) return refuseTypeConstruction(deps.typeWork, kept, node.origin, executionUnit);
+            const operands: TyId[] = bound && classReceiver !== undefined ? [classReceiver.storage] : [];
+            for (let index = 0; index < child.captures.length; index += 1) {
+              const cut = admitTypePublicationStep(deps.typeWork, 4);
+              if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, node.origin, executionUnit);
+              const capture = child.captures[index];
+              const source = checked.captures[index];
+              const slot = original.captures[index];
+              if (capture?.capture !== "captured-value" || source === undefined || slot === undefined
+                || capture.local.body !== source.body || capture.local.local !== source.local
+                || slot.body !== source.body || slot.local !== source.local)
+                return callerDefect("a managed callable requires its exact ordered captured values", node.origin);
+              const local = source.body === body.body ? source.local : captureLocals.get(source.body)?.get(source.local);
+              const storage = local == null ? undefined : storageOf[local];
+              if (storage === undefined) return callerDefect("a captured value requires its actual creator storage", node.origin);
+              operands.push(storage);
+            }
             closure = { kind: "allocated-reference", operation: { permissionScope: null, decision: {
-              kind: "selected", operands: bound && classReceiver !== undefined ? [classReceiver.storage] : [],
+              kind: "selected", operands,
               result: decision.carrier, execution: decision.execution,
               operation: { kind: "closure-allocate", binding: decision.binding, provided: signature.parameters.length,
                 instance: { body: child.body, bindings: { kind: "instantiated", bindings: child.lexicalBindings } } },

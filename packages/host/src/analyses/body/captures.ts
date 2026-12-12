@@ -4,9 +4,10 @@ import { requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, LocalId, NodeId, SourceNodeRef } from "../../ids/contract.js";
 import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
 import type { BoundProducer, CaptureLocation, LogicalCellRow, Producer, RelationalArena } from "../../ir-facts/contract.js";
+import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import type { CallCaptureTransport } from "./calls.js";
+import type { CallCaptureTransport, SelectedCall } from "./calls.js";
 import type { StorageLive, StorageReach } from "./storage.js";
 import { solveStorageLive } from "./storage.js";
 import { bodyFrontier, readLocal } from "./places.js";
@@ -19,9 +20,17 @@ type CaptureArena = Pick<RelationalArena, "contexts" | "origins"> & {
 type AdmitCaptures = (limit: "maximumRelationalRecordsPerBody" | "maximumRelationalReferencesPerBody",
   size: number, retained?: number) => DataflowStop | null;
 
+export function capturesAt(calls: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, block: BlockId,
+  operation: Extract<MirTerminator, { readonly kind: "call" }>): readonly CallCaptureTransport[] {
+  if (operation.callee.kind === "indirect") return calls.get(block) ?? [];
+  if (operation.callee.kind !== "body") return [];
+  return requirePresent(calls.get(block), { owner: "analyses/body", query: null, origin: operation.origin,
+    message: "An executing body call retains its actual prepared capture inventory." });
+}
+
 export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, arena: CaptureArena,
   source: ReadonlyMap<NodeId, TirSyntaxOccurrence>, entry: readonly StorageReach[], reachable: readonly boolean[],
-  capturedLocals: ReadonlyMap<number, CaptureLocation>,
+  selected: ReadonlyMap<BlockId, SelectedCall> | null, capturedLocals: ReadonlyMap<number, CaptureLocation>,
   cellLocals: number[], bounded: AdmitCaptures, contextReferences: number):
   DataflowResult<{ readonly calls: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>;
     readonly references: number }> {
@@ -39,7 +48,34 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
   for (const block of mir.blocks) {
     if (reachable[block.id] !== true || entry[block.id] === null) continue;
     const terminator = block.terminator;
-    if (terminator.kind !== "call" || terminator.callee.kind !== "body") continue;
+    if (terminator.kind !== "call") continue;
+    if (terminator.callee.kind === "indirect" && selected !== null) {
+      const inspect = chargeWork(account, 2);
+      if (inspect !== null) return inspect;
+      const summary = selected.get(block.id);
+      if (summary === undefined || !("arena" in summary) || summary.captures.length === 0) continue;
+      const setup = chargeWork(account, 3) ?? chargeResultEntries(account, 2);
+      if (setup !== null) return setup;
+      const incoming = summary.arena.contexts[0]?.captures;
+      const empty = arena.origins[0];
+      if (incoming?.length !== summary.captures.length || empty?.kind !== "complete" || empty.producers.length !== 0 || empty.includesAbsence)
+        return bodyFrontier("A managed delegate requires its actual captured value environment.");
+      const held: CallCaptureTransport[] = [];
+      for (let index = 0; index < incoming.length; index += 1) {
+        const paid = chargeWork(account, 3) ?? chargeResultEntries(account, 3)
+          ?? bounded("maximumRelationalReferencesPerBody", 1, contextReferences);
+        if (paid !== null) return paid;
+        const capture = incoming[index];
+        const origins = capture !== undefined && "origins" in capture ? summary.arena.origins[capture.origins] : undefined;
+        if (capture?.index !== index || origins?.kind !== "complete" || origins.producers.length !== 0 || origins.includesAbsence)
+          return bodyFrontier("A managed delegate requires origin-free captured values, not shared locations.");
+        held.push({ kind: "held", place: null, binding: { index, origins: empty.id } });
+        contextReferences += 1;
+      }
+      calls.set(block.id, held);
+      continue;
+    }
+    if (terminator.callee.kind !== "body") continue;
     const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
     if (growth !== null) return growth;
     const callCaptures: CallCaptureTransport[] = [];

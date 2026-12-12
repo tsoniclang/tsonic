@@ -25,7 +25,7 @@ import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumen
 import { selectedCallDecision, orderedRows, selectedOperandPresence, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
-import { prepareCallCaptures } from "./captures.js";
+import { capturesAt, prepareCallCaptures } from "./captures.js";
 import { callbackCompletionImage, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineSlotOf, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
 import { arrayAlternative, caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, objectReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
@@ -1252,7 +1252,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const firstLocalProducer = producers.length;
   const firstLocalBound = boundProducers.length;
   const callLocations = prepareCallCaptures(deps, input, arena, source.value, solved.value.entry, solved.value.reachable,
-    capturedLocals, cellLocals, bounded, contextReferences);
+    solved.value.calls, capturedLocals, cellLocals, bounded, contextReferences);
   if (callLocations.kind !== "complete") return callLocations;
   contextReferences = callLocations.value.references;
   const firstAppliedField = cells.length;
@@ -2094,8 +2094,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const seen = read(argument.value, terminator.tir.node, assigned, point);
         if (seen !== null) return seen;
       }
-      const callCaptures = terminator.callee.kind !== "body" ? [] : requirePresent(callLocations.value.calls.get(block.id), {
-        owner: "analyses/body", query: null, origin: terminator.origin, message: "An executing body call retains its actual prepared capture inventory." });
+      const callCaptures = capturesAt(callLocations.value.calls, block.id, terminator);
       for (let position = 0; position < callCaptures.length; position += 1) {
         const captureRead = chargeWork(account, 1);
         if (captureRead !== null) return captureRead;

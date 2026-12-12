@@ -6811,7 +6811,7 @@ test("the actual capture-location inventory stops before even reading its body a
   for (const stopped of [false, true]) {
     const account = createAccount({ ...limits, maximumWork: 0 });
     const original = stopped ? refuseAccount(account, { kind: "refused", diagnostics: [] }) : null;
-    const result = prepareCallCaptures({ account }, unread, unread, unread, unread, unread, unread, unread, unread, unread, 0);
+    const result = prepareCallCaptures({ account }, unread, unread, unread, unread, unread, unread, unread, unread, unread, unread, 0);
     assert.equal(result, original ?? accountFailure(account));
   }
 });

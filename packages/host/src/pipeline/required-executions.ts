@@ -4,7 +4,7 @@ import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCoreCarrier, Identifier } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedImmutableInitializerOf, checkedLocalFreeClosureTemplateOf,
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedImmutableInitializerOf,
   isCalleeWrapper, resolveAdmittedModuleBinding } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
@@ -34,16 +34,15 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
   if (sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression") return { kind: "complete", value: null };
   if (actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
-    return fail("A supplied native code value requires its actual capture-free Checked formation.");
+    return fail("A supplied native code value requires its actual Checked formation.");
   const checked = sourceArgument.tsonic;
   const chosen = actual.tsonic;
   const template = chosen.callable.template;
   const formation = chosen.closure;
-  if (checked.captures.length !== 0) return { kind: "complete", value: null };
   if (formation.kind === "deferred" || chosen.type !== from || template?.dependence !== "parametric"
     || template.body !== checked.body || chosen.callable.definition !== checked.definition)
-    return fail("A supplied native code value retains its actual selected capture-free template.");
-  if (formation.kind === "decided" && (formation.decision.carrier !== from || formation.decision.captures.length !== 0))
+    return fail("A supplied native code value retains its actual selected callable template.");
+  if (formation.kind === "decided" && (formation.decision.carrier !== from || formation.decision.captures.length !== 0 || checked.captures.length !== 0))
     return fail("A supplied native code value retains its actual selected carrier and captures.");
   const childRead = chargeWork(account, 2 + template.body.length);
   if (childRead !== null) return childRead;
@@ -51,8 +50,8 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   const scope = source.descriptions.get(checked.definition)?.generics;
   const type = readType(source.types, from);
   const childSignature = type.kind === "callable" ? type.calls[0] : undefined;
-  if (child === undefined || scope === undefined || !checkedLocalFreeClosureTemplateOf(sourceArgument, child, scope)
-    || childSignature === undefined)
+  if (child === undefined || scope === undefined || checkedCallableBodyOf(sourceArgument, child) !== checked
+    || scope.methodParameters.length !== 0 || child.captures.length !== checked.captures.length || childSignature === undefined)
     return fail("A supplied native code value requires its independently owned body and physical signature.");
   const abi = nativeCallableAbiFlow(viewTypes(source.types), from, to, "present",
     amount => chargeWork(account, amount));
@@ -61,8 +60,9 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   if (formation.kind === "allocated-reference") {
     const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 2);
     if (paid !== null) return paid;
-    const { result, operation } = formation.operation.decision;
-    if (result !== from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
+    const { result, operation, operands } = formation.operation.decision;
+    if (operands.length !== child.captures.length + (operation.binding === "receiver" ? 1 : 0)
+      || result !== from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
       return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
     const receiver = operation.binding === "receiver" ? environment?.receiver ?? null : null;
     return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature, receiver } } };

@@ -2803,7 +2803,7 @@ test("actual selected parameter headers place a separate default execution only 
       assert.equal(produced({ ...deps, limits: { maximumRecords } }, program.tir, [input]).kind, "refused", `${kind} default under ${maximumRecords}`);
     assert.equal(produced({ ...deps, limits: { maximumRecords: size } }, program.tir, [input]).kind, "ok");
     assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error)
-      && error.message === `${CALLER_DEFECT}a placed initializer has no supplied execution data`);
+      && error.message === `${CALLER_DEFECT}a nested body has no supplied execution data`);
     const placed = header.tsonic.initializer;
     header.tsonic.initializer = null;
     assert.throws(() => produced(deps, program.tir, [input]), notLoweredYet("a parameter initializer without its placed execution"));
@@ -3710,8 +3710,8 @@ test("for declaration initialization executes once and ends only the lexical hea
 
 test("declarations keep actual missing initializer, destination and qualified capture inputs as defects, not inline defaults", () => {
   const cases = [
-    ["missing-input", () => {}, () => [], "a placed initializer has no supplied execution data"],
-    ["duplicate-input", () => {}, input => [input, input], "ambiguous supplied initializer executions"],
+    ["missing-input", () => {}, () => [], "a nested body has no supplied execution data"],
+    ["duplicate-input", () => {}, input => [input, input], "ambiguous supplied internal executions"],
     ["signature", (program, input) => { input.signature = program.tir.signature; }, input => [input], "an initializer signature differs from its selected destination"],
     ["capture", (_program, input) => { input.captures = [{ local: { body: bodyId("binding.unknown"), local: 9 }, capture: "captured-location" }]; }, input => [input], "an initializer capture has no selected caller storage"],
     ["storage", program => { program.tir.locals[1].storage = T.bool; }, input => [input], "a variable declaration differs from its selected local storage"],
