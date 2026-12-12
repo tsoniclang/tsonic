@@ -853,7 +853,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (decision.refinement !== null && (constraint.access !== "read" || decision.refinement.source !== decision.member.read))
         return callerDefect("a refined field value must retain its selected read storage", origin);
       const finalized = finalType(constraint.result, origin);
-      const expressionType = constraint.optionalChain ? deps.typeOf(finalized) : null;
+      const expressionType = constraint.chain === "result" || constraint.chain === "guarded-result" ? deps.typeOf(finalized) : null;
       if (result === null || result !== finalized && (expressionType?.kind !== "optional" || expressionType.value !== result))
         return callerDefect("a selected member access retains its actual finalized result type", origin);
       const location = decision.member.location;
@@ -1558,7 +1558,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       tsonic = { role: "assignment-target", selection, access, ...(receiverCheck && { receiverCheck }) };
     } else {
       if (checked.role !== "value" || member.read === null) return callerDefect("a member read requires its actual selected type", node.origin);
-      const type = node.questionDotToken !== null ? variables[position]?.type : refinement === null ? member.read : refinement.result;
+      const type = node.flags.includes("OptionalChain") ? variables[position]?.type : refinement === null ? member.read : refinement.result;
       if (type === undefined) return callerDefect("an optional member read needs its actual solved result", node.origin);
       tsonic = { role: "value", ...valueOf(position, type, node.origin, refinement), selection, ...(receiverCheck && { receiverCheck }) };
     }
@@ -2753,7 +2753,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const operation = operations[position] ?? compilerDefect("a native extent has no selected operation", node.origin);
           const extent = operation.decision.operation;
           const name = node.name;
-          if (node.questionDotToken !== null || extent.kind !== node.tsonic.role
+          if (extent.kind !== node.tsonic.role
             || extent.declaration.owner !== node.tsonic.selectedMember.owner || extent.declaration.node !== node.tsonic.selectedMember.node
             || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")
             return callerDefect("a native extent must retain its actual checked declaration and selector", node.origin);
@@ -2761,7 +2761,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const source = operandType(node.expression);
           const present = operation.decision.operands[0];
           if (present === undefined) return callerDefect("a native extent requires its selected receiver", node.origin);
-          if (source !== present) {
+          if (source !== present && node.questionDotToken === null) {
             const selected = refinementOf(node, source, present, null);
             if (selected.kind === "refused") return selected;
             if (selected.value.kind !== "decided" || selected.value.decision.kind !== "narrowed")
@@ -2769,9 +2769,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             receiverCheck = selected.value.decision;
           }
           read.operations.add(position);
-          expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression), questionDotToken: null,
+          const type = node.flags.includes("OptionalChain") ? variables[position]?.type : operation.decision.result;
+          if (type === undefined) return callerDefect("a chained extent needs its actual solved result", node.origin);
+          expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+            questionDotToken: node.questionDotToken === null ? null
+              : { ...header(node.questionDotToken), kind: "QuestionDotToken", tsonic: null },
             name: { ...header(name), kind: "Identifier", text: name.text, tsonic: { role: "property-name", key: name.tsonic.key.value } },
-            tsonic: { ...valueOf(position, operation.decision.result, node.origin), role: node.tsonic.role,
+            tsonic: { ...valueOf(position, type, node.origin), role: node.tsonic.role,
               operation: { kind: "decided", decision: operation }, ...(receiverCheck && { receiverCheck }) } };
           return;
         }

@@ -927,6 +927,8 @@ interface ReachedField {
   readonly optional: boolean;
 }
 
+type FieldContinuation = ReachedField & { readonly sameChain: boolean };
+
 interface CheckedField {
   readonly access: Access;
   readonly proof: SourceObjectField;
@@ -935,12 +937,21 @@ interface CheckedField {
 
 type ObjectOperandSelection<Proof> = (holding: SourceObjectHolding, container: ObjectContainer, parent: SourceObjectField | null) => Proof | null;
 
-function fieldHolding(source: CheckedField, value: FieldValue, admit: CheckedSourceObjectRead["admit"], optional: boolean): SourceObjectHolding | null {
+function fieldHolding(source: CheckedField, value: FieldValue, read: CheckedSourceObjectRead, optional: boolean, sameChain: boolean): SourceObjectHolding | null {
+  const { admit } = read;
   const payload = source.access.tsonic;
-  const storage = optional ? value.presence?.storage : value.type;
-  const receiver = optional ? value.presence?.present : value.type;
-  if (payload.role !== "value" || payload.value.views.read.kind !== "available"
-    || receiver === undefined || payload.value.views.read.value !== storage || !admit(0, 1)) return null;
+  const required = !optional || sameChain ? value.type : undefined;
+  const storage = optional ? value.presence?.storage ?? required : required;
+  const receiver = optional ? value.presence?.present ?? required : required;
+  if (payload.role !== "value" || receiver === undefined || storage === undefined) return null;
+  const checked = payload.value.views.read;
+  if (checked.kind !== "available") return null;
+  if (checked.value !== storage) {
+    if (!sameChain || value.presence !== null || !admit(2, 0)) return null;
+    const lifted = read.typeOf(checked.value);
+    if (lifted?.kind !== "optional" || lifted.value !== storage) return null;
+  }
+  if (!admit(0, 1)) return null;
   const { proof } = source;
   const declaration = fieldMemberOwner(value, proof.field);
   switch (proof.kind) {
@@ -1048,7 +1059,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
   };
   const field = (access: Access, before: LocalRef | null, role: "value" | "assignment-target" | null): HoldingProof<CheckedField> => {
     let current = access;
-    let pending: ReachedField[] | null = null;
+    let pending: FieldContinuation[] | null = null;
     let visited: Set<Access> | null = null;
     const finish = (base: CheckedField | null): CheckedField | null => {
       let ready = base;
@@ -1057,7 +1068,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         const next = pending.pop();
         const value = ready.value;
         if (next === undefined || value === null) return null;
-        const holding = fieldHolding(ready, value, admit, next.optional);
+        const holding = fieldHolding(ready, value, read, next.optional, next.sameChain);
         ready = holding === null ? null : select(next, holding, value.container, ready.proof);
       }
       return ready;
@@ -1078,8 +1089,9 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
       if (receiver === null) return null;
       if (receiver.kind === "PropertyAccessExpression") {
         if (!admit(1, pending === null ? 5 : 3)) return null;
+        const sameChain = receiver === expression && current.flags.includes("OptionalChain") && receiver.flags.includes("OptionalChain");
         (visited ??= new Set()).add(current);
-        (pending ??= []).push({ access: current, declaration, optional });
+        (pending ??= []).push({ access: current, declaration, optional, sameChain });
         current = receiver;
         continue;
       }
@@ -1208,7 +1220,7 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
   const source = settleHolding(sourceObjectFields(body, read).field(operand, null, null), read);
   if (source === null || source.value === null) return null;
   const { value, proof } = source;
-  const holding = fieldHolding(source, value, read.admit, false);
+  const holding = fieldHolding(source, value, read, false, false);
   return holding === null ? null : select(holding, value.container, proof);
 }
 

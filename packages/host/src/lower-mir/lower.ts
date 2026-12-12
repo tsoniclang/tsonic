@@ -10,7 +10,7 @@ import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.
 import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
 import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
-import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
+import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, PropertyAccess, PropertyChain, PropertyRead, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIteration, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
@@ -200,8 +200,9 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "hold-call-operand" ? holdCallOperand(lowering, next.node)
         : next.kind === "accessor-receiver" ? finishAccessorReceiver(lowering, next)
         : next.kind === "accessor-apply" ? applyAccessor(lowering, next.node, next.member, next.write, next.receiver)
-        : next.kind === "optional-member-receiver" ? optionalMemberReceiver(lowering, next)
-        : next.kind === "optional-member-end" ? optionalMemberEnd(lowering, next)
+        : next.kind === "property-chain-segment" ? propertyRead(lowering, next.node, next.chain)
+        : next.kind === "property-chain-guard" ? guardPropertyRead(lowering, next)
+        : next.kind === "property-chain-end" ? finishPropertyChain(lowering, next.chain)
         : next.kind === "accessor-set" ? finishAccessorSet(lowering, next)
         : next.kind === "construct" ? finishConstruction(lowering, next)
         : next.kind === "call-rest" ? beginCallRest(lowering, next)
@@ -648,7 +649,12 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     }
     case "ElementAccessExpression": {
       const payload = node.tsonic;
-      if ("selection" in payload && payload.role === "value") return memberRead(lowering, node, payload);
+      if ("selection" in payload && payload.role === "value") {
+        if (node.flags.includes("OptionalChain") || node.questionDotToken !== null)
+          return notLoweredYet("an optional element read without its selected evaluation", node.origin);
+        value(lowering, payload, node);
+        return memberRead(lowering, node, payload, null);
+      }
       if (!("index" in payload) || payload.role !== "value" || node.questionDotToken !== null)
         return notLoweredYet("an element read without its selected native index", node.origin);
       const storage = rawType(payload);
@@ -657,30 +663,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       value(lowering, payload, node);
       return enterIndex(lowering, { kind: "index-receiver", node, decision: payload.index, storage, assignment: null });
     }
-    case "PropertyAccessExpression": {
-      const payload = node.tsonic;
-      if (payload.role === "enum-member") return enumOperand(lowering, node, payload, payload.resolution);
-      if (payload.role === "array-extent" || payload.role === "string-extent") {
-        const operation = payload.operation.kind === "decided" ? payload.operation.decision : null;
-        const selection = operation?.decision.operation;
-        if (operation === null || selection?.kind !== payload.role || node.questionDotToken !== null)
-          return callerDefect("a native extent has no actual selected read", node.origin);
-        value(lowering, payload, node);
-        const direct = selection.kind === "array-extent" && selection.holding === "in-place" ? directStaticValue(node.expression) : null;
-        lowering.work.push({ kind: "operation", node, operation, form: "unary" });
-        if (payload.receiverCheck !== undefined)
-          lowering.work.push({ kind: "narrow", node, narrowing: payload.receiverCheck });
-        if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
-        else {
-          const place = placeOfStatic(state, direct.definition, direct.storage, node.expression.origin);
-          if (place === null) return false;
-          pushOperand(lowering, held(place, direct.storage, siteOf(body, node.expression)));
-        }
-        return true;
-      }
-      if (payload.role !== "value") return notLoweredYet(`a property access of role ${payload.role}`, node.origin);
-      return memberRead(lowering, node, payload);
-    }
+    case "PropertyAccessExpression": return propertyRead(lowering, node, null);
     case "ParenthesizedExpression":
     case "NonNullExpression":
     case "AsExpression":
@@ -1128,81 +1111,134 @@ function scheduleFieldKey(lowering: Lowering, access: MemberAccess, pending: Ext
   }
 }
 
-function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<TypedMember, { readonly role: "value" }>): boolean {
+function propertyRead(lowering: Lowering, node: PropertyAccess, chain: PropertyChain | null): boolean {
+  const payload = node.tsonic;
+  const optional = node.flags.includes("OptionalChain");
+  if (payload.role === "enum-member" && !optional) return enumOperand(lowering, node, payload, payload.resolution);
+  if (payload.role !== "value" && payload.role !== "array-extent" && payload.role !== "string-extent")
+    return notLoweredYet(`a property access of role ${payload.role}`, node.origin);
+  if (!optional && (chain !== null || node.questionDotToken !== null))
+    return callerDefect("a property guard and its segments belong to an actual chain", node.origin);
+  value(lowering, payload, node);
+  if (optional && chain === null) {
+    chain = { node, result: rawType(payload), branches: null };
+    lowering.work.push({ kind: "property-chain-end", node, chain });
+  }
+  if (payload.role === "value") return memberRead(lowering, node, payload, chain);
+  const selected = payload.operation.kind === "decided" ? payload.operation.decision : null;
+  const selection = selected?.decision.operation;
+  if (selected === null || selection?.kind !== payload.role)
+    return callerDefect("a native extent has no actual selected read", node.origin);
+  const pending = { kind: "operation", node, operation: selected, form: "unary" } satisfies PropertyRead;
+  if (chain !== null) {
+    if (payload.receiverCheck !== undefined)
+      return callerDefect("a chained native extent cannot manufacture another receiver check", node.origin);
+    schedulePropertyReceiver(lowering, node, chain, pending);
+    return true;
+  }
+  const direct = selection.kind === "array-extent" && selection.holding === "in-place" ? directStaticValue(node.expression) : null;
+  lowering.work.push(pending);
+  if (payload.receiverCheck !== undefined) lowering.work.push({ kind: "narrow", node, narrowing: payload.receiverCheck });
+  if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
+  else {
+    const place = placeOfStatic(lowering.state, direct.definition, direct.storage, node.expression.origin);
+    if (place === null) return false;
+    pushOperand(lowering, held(place, direct.storage, siteOf(lowering.body, node.expression)));
+  }
+  return true;
+}
+
+function schedulePropertyReceiver(lowering: Lowering, node: PropertyAccess, chain: PropertyChain, read: PropertyRead): void {
+  lowering.work.push(node.questionDotToken === null ? read : { kind: "property-chain-guard", node, chain, read });
+  const receiver = node.expression;
+  lowering.work.push(receiver.kind === "PropertyAccessExpression" && receiver.flags.includes("OptionalChain")
+    ? { kind: "property-chain-segment", node: receiver, chain } : { kind: "expression", node: receiver });
+}
+
+function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<TypedMember, { readonly role: "value" }>, chain: PropertyChain | null): boolean {
   if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
   const member = payload.selection.decision;
   const access = member.decision.location;
-  if (node.questionDotToken !== null) {
-    value(lowering, payload, node);
-    lowering.work.push({ kind: "optional-member-receiver", node, member, result: rawType(payload) },
-      { kind: "expression", node: node.expression });
-    return true;
-  }
+  if (chain !== null && (node.kind !== "PropertyAccessExpression" || payload.receiverCheck !== undefined
+    || access.kind === "static" || access.kind === "accessor" && access.receiver === "static"))
+    return callerDefect("a chained read needs its actual selected instance member", node.origin);
   if (access.kind === "accessor" || access.kind === "structural-property") {
-    value(lowering, payload, node);
+    if (chain !== null && node.kind === "PropertyAccessExpression") {
+      schedulePropertyReceiver(lowering, node, chain, { kind: "accessor-receiver", node, member, write: null });
+      return true;
+    }
     return enterAccessor(lowering, node, member, null);
   }
   if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
   if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
-  const storage = rawType(payload);
-  if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
-  value(lowering, payload, node);
+  const storage = member.decision.read;
+  if (storage === null || chain === null && storage !== rawType(payload))
+    return callerDefect("a field read inconsistent with its selected storage", node.origin);
   if (access.kind === "static")
     return scheduleStaticMember(lowering, node, access.qualifier, { kind: "field-read", node, member, storage,
       receiver: { kind: "static", definition: access.field.owner } });
   const receiver = node.expression;
-  const direct = access.receiver === "in-place" ? directStaticValue(receiver) : null;
+  const direct = access.receiver === "in-place" && chain === null ? directStaticValue(receiver) : null;
   const staticRoot = direct === null ? null : placeOfStatic(lowering.state, direct.definition, direct.storage, receiver.origin);
   if (direct !== null && staticRoot === null) return false;
   const pending: Extract<Work, { readonly kind: "field-read" }> = { kind: "field-read", node, member, storage,
     receiver: access.receiver === "in-place" ? { kind: "in-place", staticRoot } : { kind: "by-reference" } };
+  if (chain !== null && node.kind === "PropertyAccessExpression") {
+    schedulePropertyReceiver(lowering, node, chain, pending);
+    return true;
+  }
   if (staticRoot !== null && node.kind === "PropertyAccessExpression") return fieldRead(lowering, pending);
   scheduleFieldKey(lowering, node, pending);
   if (staticRoot === null) lowering.work.push({ kind: "expression", node: receiver });
   return true;
 }
 
-function optionalMemberReceiver(lowering: Lowering, work: Extract<Work, { readonly kind: "optional-member-receiver" }>): boolean {
-  const { node, member, result } = work;
-  const subject = popOperand(lowering, failure("an optional member read has no evaluated receiver", node.origin));
+function guardPropertyRead(lowering: Lowering, { node, chain, read }: Extract<Work, { readonly kind: "property-chain-guard" }>): boolean {
+  const subject = popOperand(lowering, failure("a property guard has no evaluated receiver", node.origin));
   const type = lowering.typeOf(subject.storage);
-  const location = member.decision.location;
-  const read = member.decision.read;
-  if (type.kind !== "optional" && type.kind !== "shape" && (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)
-    || read === null || node.kind !== "PropertyAccessExpression"
-    || location.kind !== "accessor" && location.kind !== "structural-property" && location.kind !== "data"
-    || location.kind === "accessor" && location.receiver === "static" || location.kind === "data" && location.check.kind !== "none")
-    return callerDefect("an optional member read retains its optional receiver and selected instance member", node.origin);
+  const storage = type.kind === "optional" ? type.value : subject.storage;
+  if (read.kind === "operation") {
+    if (read.operation.decision.operands[0] !== storage)
+      return callerDefect("a guarded extent must use the actual present receiver", node.origin);
+  } else if (type.kind !== "optional" && type.kind !== "shape"
+    && (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null))
+    return callerDefect("a guarded member must use its optional or reference receiver", node.origin);
   if (!saveBeforeControl(lowering, true, true)) return false;
   const heldSubject = holdReceiver(lowering, subject);
   if (heldSubject === null) return false;
   const site = siteOf(lowering.body, node);
-  const destination = temporary(lowering, result, site);
+  const end = siteOf(lowering.body, chain.node);
+  const existing = chain.branches;
+  const destination = existing === null ? temporary(lowering, chain.result, end) : existing.destination;
   if (destination === null) return false;
-  const absent = newBlock(lowering.state, site);
+  const absent = existing === null ? newBlock(lowering.state, end) : existing.absent;
   if (absent === null) return false;
   const present = newBlock(lowering.state, site);
   if (present === null) return false;
-  const exit = newBlock(lowering.state, site);
+  const exit = existing === null ? newBlock(lowering.state, end) : existing.exit;
   if (exit === null) return false;
   terminate(lowering.state, { ...site, kind: "absence-test", operand: { kind: "place", place: heldSubject }, absent, present });
-  enterBlock(lowering.state, absent);
-  if (!initializeAbsence(lowering, node, destination, result)) return false;
-  terminate(lowering.state, { ...site, kind: "goto", target: exit });
+  if (existing === null) {
+    chain.branches = { destination, absent, exit };
+    enterBlock(lowering.state, absent);
+    if (!initializeAbsence(lowering, chain.node, destination, chain.result)) return false;
+    terminate(lowering.state, { ...end, kind: "goto", target: exit });
+  }
   enterBlock(lowering.state, present);
   const receiver = type.kind === "optional"
     ? newPlace(lowering.state, { kind: "checked", place: heldSubject, projection: { kind: "refined" }, tir: site.tir }, type.value, site.origin)
     : heldSubject;
   if (receiver === null) return false;
-  lowering.work.push({ kind: "optional-member-end", node, result, destination, exit });
-  return location.kind === "data" ? fieldRead(lowering, { kind: "field-read", node, member, storage: read,
-    receiver: location.receiver === "by-reference" ? { kind: "by-reference" } : { kind: "in-place", staticRoot: null } }, receiver)
-    : applyAccessor(lowering, node, member, null, receiver);
+  if (read.kind === "field-read") return fieldRead(lowering, read, receiver);
+  if (read.kind === "accessor-receiver") return applyAccessor(lowering, node, read.member, null, receiver);
+  pushOperand(lowering, held(receiver, storage, site));
+  return operation(lowering, read);
 }
 
-function optionalMemberEnd(lowering: Lowering, work: Extract<Work, { readonly kind: "optional-member-end" }>): boolean {
-  const { node, result, destination, exit } = work;
-  const selected = popOperand(lowering, failure("an optional member read has no present value", node.origin));
+function finishPropertyChain(lowering: Lowering, { node, result, branches }: PropertyChain): boolean {
+  if (branches === null) return callerDefect("a property chain contains no actual guard", node.origin);
+  const { destination, exit } = branches;
+  const selected = popOperand(lowering, failure("a property chain has no present value", node.origin));
   const site = siteOf(lowering.body, node);
   const from = selected.storage;
   let assignment: MirRvalue;
@@ -1210,7 +1246,7 @@ function optionalMemberEnd(lowering: Lowering, work: Extract<Work, { readonly ki
   else {
     const term = lowering.typeOf(result);
     if (term.kind !== "optional" || term.value !== from)
-      return callerDefect("an optional member result retains the selected present type", node.origin);
+      return callerDefect("a property chain result retains the selected present type", node.origin);
     assignment = { kind: "convert", to: result, operand: selected.operand, operation: {
       permissionScope: null, decision: { kind: "selected", operands: [from], result, execution: { kind: "pure" },
         operation: { kind: "conversion", from, to: result, embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" } } },

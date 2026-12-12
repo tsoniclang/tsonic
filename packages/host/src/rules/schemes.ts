@@ -7,7 +7,7 @@ import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayIndexDecision, ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
-  ConstraintDecision, NominalViewRequest, PropertyKeyIterationDecision, StringIterationDecision, StringSearchConstraint,
+  ConstraintDecision, NominalViewRequest, PropertyChainRole, PropertyKeyIterationDecision, StringIterationDecision, StringSearchConstraint,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -607,12 +607,15 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
       if (operation.kind === "refused") return operation;
       if (operation.kind === "operator-refusal") return refuseOperator(operation.reason, input.origin, work);
       if (operation.kind !== "selected") return refuseTypeConstruction(work.typeWork, operation, input.origin(), work.unit);
-      if (variable === null && value.result !== operation.result)
+      const outcome = value.operator === "array-extent" || value.operator === "string-extent"
+        ? propertyChainResult(deps, value.chain, operation.result, work) : operation.result;
+      if (typeof outcome !== "number") return refuseTypeConstruction(work.typeWork, outcome, input.origin(), work.unit);
+      if (variable === null && value.result !== outcome)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);
       const key = input.contribution.key;
       return ok({
         bounds: variable === null ? [] : [bound(key, variable, "producer",
-          { value: resultEvidence(deps, operation.result, value.occurrence, evidence), error: null })],
+          { value: resultEvidence(deps, outcome, value.occurrence, evidence), error: null })],
         decision: { kind: "op", operation },
         selectedCandidate: null,
       });
@@ -666,9 +669,8 @@ function pauseAccessor(owner: MemberOwner, member: MemberAccessOrigins,
     request: { occurrence, operand, receiver, access, role, key: member.key, origins, origin } }, destination, origin);
 }
 
-function selectedMemberResult(deps: RulesDeps, destination: Extract<MemberDestination, { readonly kind: "contribution" }>,
-  selected: TyId, origin: Origin, work: RuleWork): TyId | TypePublicationStop {
-  if (!destination.optionalChain) return selected;
+function propertyChainResult(deps: RulesDeps, chain: PropertyChainRole, selected: TyId, work: RuleWork): TyId | TypePublicationStop {
+  if (chain !== "result" && chain !== "guarded-result") return selected;
   const paid = admitTypePublicationStep(work.typeWork, 2);
   if (paid !== null) return paid;
   const term = readType(deps.types, selected);
@@ -678,7 +680,7 @@ function selectedMemberResult(deps: RulesDeps, destination: Extract<MemberDestin
     typeBase: table.terms.length, signatureBase: table.signatures.length,
     terms: [{ kind: "optional", value: selected }], signatures: [],
   });
-  return result.kind === "complete" ? result.value.types[0] ?? callerDefect("an optional member result must retain its selected payload", origin) : result;
+  return result.kind === "complete" ? result.value.types[0] ?? callerDefect("a property chain result must retain its selected payload", null) : result;
 }
 
 function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<MemberPhase, { readonly kind: "accessor" }>,
@@ -743,7 +745,7 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
   if (bindings.kind !== "instantiated")
     return callerDefect("an accessor must retain its receiver-applied scope", request.origin);
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
-  const expressionType = selectedMemberResult(deps, destination, valueType, request.origin, work);
+  const expressionType = propertyChainResult(deps, destination.chain, valueType, work);
   if (typeof expressionType !== "number") return { kind: "done", value: refuseTypeConstruction(work.typeWork, expressionType, request.origin, work.unit) };
   if (variable === null && (destination.result !== expressionType || (request.access === "read-write" && write !== destination.result)))
     return notDecidedYet("an accessor whose selected value type differs from the actual closed access", request.origin);
@@ -980,10 +982,10 @@ function finishMemberDecision(deps: RulesDeps, decision: MemberDecision, access:
   origin: Origin, work: RuleWork): MemberStep {
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
-  const refinement = !destination.optionalChain && access === "read" && destination.checkedRead !== null
+  const refinement = destination.chain === "ordinary" && access === "read" && destination.checkedRead !== null
     ? narrowOptionalRead(deps, selected, destination.checkedRead, presence, work) : null;
   if (refinement?.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(work.typeWork, refinement, origin, work.unit) };
-  const result = selectedMemberResult(deps, destination, refinement === null ? selected : refinement.result, origin, work);
+  const result = propertyChainResult(deps, destination.chain, refinement === null ? selected : refinement.result, work);
   if (typeof result !== "number") return { kind: "done", value: refuseTypeConstruction(work.typeWork, result, origin, work.unit) };
   const value = resultEvidence(deps, result, destination.occurrence, []);
   return { kind: "done", value: ok({ kind: "contribution", value: {
@@ -1175,7 +1177,7 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
           const retain = admitTypePublicationStep(work.typeWork, 1, 1);
           if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
           return finishMethodDesignator(deps, { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key,
-            result: constraint.result, checkedRead: null, optionalChain: false }, method, constraint, method.designatorRead, readType(deps.types, method.designatorRead), input.origin, work);
+            result: constraint.result, checkedRead: null, chain: "ordinary" }, method, constraint, method.designatorRead, readType(deps.types, method.designatorRead), input.origin, work);
         }
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);
         if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
@@ -1188,10 +1190,10 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         }
         return MemberSuspension.pause(owner, { kind: "method-inventory", request, key: constraint.key, method },
           { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-            checkedRead: null, optionalChain: false }, input.origin);
+            checkedRead: null, chain: "ordinary" }, input.origin);
       }
       let subject = selected.value.type;
-      if (constraint.optionalChain) {
+      if (constraint.chain === "guard" || constraint.chain === "guarded-result") {
         const paid = admitTypePublicationStep(work.typeWork, 2);
         if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit) };
         const type = readType(deps.types, subject);
@@ -1211,7 +1213,7 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin },
         key: constraint.key, origins: constraint.origins, access: constraint.access }, subject, receiver.value, input.storage,
       { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-        checkedRead: input.checkedRead, optionalChain: constraint.optionalChain }, input.nativeProperty, work);
+        checkedRead: input.checkedRead, chain: constraint.chain }, input.nativeProperty, work);
     },
   };
 }

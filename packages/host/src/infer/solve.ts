@@ -1118,7 +1118,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
-      const authoredGuard = constraint.optionalChain && constraint.access === "read" && node?.kind === "PropertyAccessExpression";
+      const authoredGuard = (constraint.chain === "guard" || constraint.chain === "guarded-result")
+        && constraint.access === "read" && node?.kind === "PropertyAccessExpression";
       let requiredReference: TyId | null = null;
       let guardedReceiver: TypeTerm | null = null;
       if (authoredGuard && !reads.some(value => value.error !== null) && !common.evidence.some(value => value.error !== null)) {
@@ -1210,7 +1211,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           if (actual === undefined) return callerDefect(PORT, "an application-result field needs its solved receiver");
           const actualType = readType(deps.types, actual);
           let selected = actual;
-          if (constraint.optionalChain) {
+          if (authoredGuard) {
             if (actualType.kind !== "optional") return callerDefect(PORT, "an application-result chain needs its actual optional receiver");
             const payload = admitTypePublicationStep(deps.typeWork);
             if (payload !== null) return refuseTypeConstruction(deps.typeWork, payload, origin, unit);

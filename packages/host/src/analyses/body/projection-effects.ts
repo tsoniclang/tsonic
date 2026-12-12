@@ -707,6 +707,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const receiverPlace = mir.places[base.place];
     let holderBase = receiverPlace?.base;
     const guarded = node.kind === "PropertyAccessExpression" && node.questionDotToken !== null;
+    const holding = guarded && holderBase?.kind === "checked" ? "reference-optional" : "reference";
     if (holderBase?.kind === "checked" && holderBase.projection.kind === "refined" && (guarded || "receiverCheck" in node.tsonic)) {
       const paid = chargeWork(account, 3);
       if (paid !== null) return paid;
@@ -766,7 +767,6 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       continue;
     }
     const previous = holder === undefined ? undefined : holders.get(holder.id);
-    const holding = guarded ? "reference-optional" : "reference";
     if (receiverSource === null || holder?.role.kind !== "temporary" || holder.mode !== "local"
       || previous !== undefined && (!sameReceiver(previous, receiverSource) || references.get(holder.id) !== holding))
       return bodyFrontier("A projected receiver must borrow the actual checked reference through its stable held local.");
@@ -880,15 +880,24 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         const admitted = chargeWork(account, 3);
         if (admitted !== null) return admitted;
         const payload = node.expression.tsonic;
-        if (node.tsonic.role !== "value" || node.tsonic.selection.kind !== "decided"
-          || local?.role.kind !== "temporary" || local.mode !== "local" || temporary?.storage !== local.storage
+        const read = node.tsonic;
+        if (local?.role.kind !== "temporary" || local.mode !== "local" || temporary?.storage !== local.storage
           || payload === null || !("convertedType" in payload) || payload.convertedType !== local.storage)
-          return bodyFrontier("An optional member retains its evaluated receiver and selected read.");
+          return bodyFrontier("A property guard retains its evaluated receiver.");
+        if (read.role === "array-extent" || read.role === "string-extent") {
+          const operation = chargeWork(account, 2);
+          if (operation !== null) return operation;
+          const selected = read.operation;
+          const decision = selected.kind === "decided" ? selected.decision.decision : null;
+          if (decision?.operation.kind !== read.role || decision.operands[0] !== view.storage)
+            return bodyFrontier("A property guard retains its actual selected extent read.");
+        } else if (read.role !== "value" || read.selection.kind !== "decided")
+          return bodyFrontier("A property guard retains its selected member read.");
         const storage = deps.typeOf(local.storage);
         const cut = accountFailure(account);
         if (cut !== null) return cut;
         if (storage.kind !== "optional" || storage.value !== view.storage)
-          return bodyFrontier("An optional member retains the present carrier of its evaluated receiver.");
+          return bodyFrontier("A property guard retains the present carrier of its evaluated receiver.");
         const keep = chargeResultEntries(account, 1);
         if (keep !== null) return keep;
         refined.set(view.id, local.id);

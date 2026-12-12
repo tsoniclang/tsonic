@@ -3,7 +3,7 @@ import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef
 import type { BindingScope, BindingVector, CategoryEvidence, LiteralValue, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForInOrOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
-import type { StringSearchConstraint } from "../ir-infer/contract.js";
+import type { PropertyChainRole, StringSearchConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { hostDiagnosticCode, requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
@@ -135,7 +135,8 @@ interface Walk {
 }
 
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
-  readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee; readonly argumentPlacement?: true } &
+  readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee; readonly argumentPlacement?: true;
+  readonly chainContinues?: true } &
   ({ readonly kind: "enter"; readonly statementList: boolean;
     readonly nativeDefault: "none" | "owned" | "operand" | "fallback" }
     | { readonly kind: "leave"; readonly inferredNumbers?: ReadonlyMap<NodeId, TyId> }
@@ -604,6 +605,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           const argumentPlacement = node.kind === "ParenthesizedExpression" && frame.argumentPlacement === true
             || (node.kind === "CallExpression" || node.kind === "NewExpression") && placement === null
               && child !== node.expression && child.parent === node.id;
+          const chainContinues = node.kind === "PropertyAccessExpression" && child.kind === "PropertyAccessExpression"
+            && node.flags.includes("OptionalChain");
           pending.push({ kind: "enter", node: child, nativeDefault: inferredNumbers?.has(child.id) ? "owned"
             : node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
@@ -613,12 +616,14 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
             ...(authoredCallee ? { authoredCallee: true } : {}),
             ...(argumentPlacement ? { argumentPlacement: true } : {}),
+            ...(chainContinues ? { chainContinues: true } : {}),
             ...(index === 0 && method !== undefined ? { methodCallee: method } : {}),
             ...(caseSubject === undefined ? {} : { caseSubject }) });
         }
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
-          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true, frame.methodCallee, frame.inferredNumbers);
+          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true,
+            frame.methodCallee, frame.inferredNumbers, frame.chainContinues === true);
         if (result?.kind === "form-cut") return { kind: "paused", requests: [result], earned: [],
           paused: { group, eligibleCandidates, requestBodies: [reference], requests: [result] } };
         if (result !== undefined) return { kind: "done", value: result };
@@ -1267,7 +1272,7 @@ function objectBindingFits(walk: Walk, pattern: BindingPattern<CheckedPhase>, so
       return callerDefect(PORT, "an object binding fit must target its own actual named leaf");
     const occurrence = refOf(walk, element);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: element.origin, method: null });
-    walk.draft.constraints.push({ kind: "member", occurrence, receiver, key, access: "read", optionalChain: false, result: member.read,
+    walk.draft.constraints.push({ kind: "member", occurrence, receiver, key, access: "read", chain: "ordinary", result: member.read,
       origins: member.readOrigins, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: source, component: { kind: "body", value: refOf(walk, source) } },
       { type: member.read, node: element, component: { kind: "body", value: occurrence } });
@@ -1455,7 +1460,8 @@ function stringSearchConstraint(walk: Walk, node: CallExpression<CheckedPhase>, 
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
-  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined): Refusal | FormCutRequest | undefined {
+  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined, inferredNumbers: ReadonlyMap<NodeId, TyId> | undefined,
+  chainContinues: boolean): Refusal | FormCutRequest | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") return iterationBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
@@ -1642,15 +1648,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   }
   else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
     const optionalChain = node.flags.includes("OptionalChain");
-    if (optionalChain && (node.kind !== "PropertyAccessExpression" || node.questionDotToken === null
-      || node.tsonic.role !== "value" || methodCallee !== undefined))
+    if (optionalChain && (node.kind !== "PropertyAccessExpression" || methodCallee !== undefined
+      || node.tsonic.role !== "value" && node.tsonic.role !== "array-extent" && node.tsonic.role !== "string-extent"))
       return notInferredYet(PORT, "the present member read and the absent outcome of its optional chain", node.origin);
+    const chain: PropertyChainRole = !optionalChain ? "ordinary" : chainContinues
+      ? node.questionDotToken === null ? "segment" : "guard"
+      : node.questionDotToken === null ? "result" : "guarded-result";
     if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent")) {
       const occurrence = refOf(walk, node);
       const receiver = typeAt(walk, node.expression);
       const result = present(walk.operators.get(node.id), "the actual native extent result position");
       walk.draft.constraints.push({ kind: "op", occurrence, operator: node.tsonic.role, operands: [receiver], result,
-        declaration: node.tsonic.selectedMember, permissionScope: null });
+        declaration: node.tsonic.selectedMember, chain, permissionScope: null });
       walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
         { type: result, node, component: { kind: "body", value: occurrence } });
       walk.typeOf.set(node.id, result);
@@ -1679,7 +1688,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin, method: methodCallee ?? null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver,
-      key, access, optionalChain, result, origins: selected.origins.value, bindings: walk.draft.bindings });
+      key, access, chain, result, origins: selected.origins.value, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     walk.typeOf.set(node.id, result);

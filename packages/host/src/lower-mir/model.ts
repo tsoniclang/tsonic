@@ -20,7 +20,24 @@ export interface CheckedWrite {
 export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" }
   | { readonly kind: "static"; readonly definition: DefId };
 
-export type MemberAccess = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+export type PropertyAccess = PropertyAccessExpression<TypedPhase>;
+export type MemberAccess = PropertyAccess | ElementAccessExpression<TypedPhase>;
+export interface PropertyChain {
+  readonly node: PropertyAccess;
+  readonly result: TyId;
+  branches: { readonly destination: PlaceId; readonly absent: BlockId; readonly exit: BlockId } | null;
+}
+
+export type PropertyRead = Extract<Work, { readonly kind: "accessor-receiver" | "field-read" }>
+  | (Extract<Work, { readonly kind: "operation" }> & { readonly node: PropertyAccess; readonly form: "unary" });
+
+interface PropertyGuard {
+  readonly kind: "property-chain-guard";
+  readonly node: PropertyAccess;
+  readonly chain: PropertyChain;
+  readonly read: PropertyRead;
+}
+
 export type AccessorWrite =
   | { readonly kind: "assignment"; readonly node: BinaryExpression<TypedPhase>;
       readonly calculation: TypedOperation | null; readonly conditional: boolean }
@@ -147,9 +164,9 @@ export type Work =
   | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
   | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
       readonly receiver: PlaceId | null }
-  | { readonly kind: "optional-member-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly result: TyId }
-  | { readonly kind: "optional-member-end"; readonly node: MemberAccess; readonly result: TyId;
-      readonly destination: PlaceId; readonly exit: BlockId }
+  | { readonly kind: "property-chain-segment"; readonly node: PropertyAccess; readonly chain: PropertyChain }
+  | { readonly kind: "property-chain-end"; readonly node: PropertyAccess; readonly chain: PropertyChain }
+  | PropertyGuard
   | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: MemberAccess;
       readonly receiver: PlaceId | null; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;

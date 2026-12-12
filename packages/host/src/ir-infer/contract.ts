@@ -100,6 +100,7 @@ export interface WrittenOperatorConstraint extends OperatorConstraintInputs {
 export interface ExtentConstraint extends OperatorConstraintInputs {
   readonly operator: "array-extent" | "string-extent";
   readonly declaration: ItemNodeRef;
+  readonly chain: PropertyChainRole;
   readonly permissionScope: null;
 }
 
@@ -122,13 +123,15 @@ export interface ConditionalConstraint extends OperatorConstraintInputs {
 
 export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | StringSearchConstraint | ExpressionOperatorConstraint | ConditionalConstraint;
 
+export type PropertyChainRole = "ordinary" | "segment" | "guard" | "result" | "guarded-result";
+
 export interface MemberConstraint {
   readonly kind: "member";
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: MemberKey;
   readonly access: MemberAccessRole;
-  readonly optionalChain: boolean;
+  readonly chain: PropertyChainRole;
   readonly result: TyId;
   readonly origins: readonly MemberOrigin[];
   readonly bindings: BindingVector;
