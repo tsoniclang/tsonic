@@ -282,7 +282,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         hasOptional ||= projections.includesAbsence;
         if (projections.optionalValues?.has(local.id) === true) kind = "reference-optional";
       }
-      if (kind === null && (storage.kind === "shape" || storage.kind === "optional" || storage.kind === "merged-interface"
+      if (kind === null && (storage.kind === "shape" || storage.kind === "optional" || storage.kind === "merged-interface" || storage.kind === "intersection"
         || storage.kind === "declared" && storage.facet === "instance" || storage.kind === "intrinsic" && (storage.intrinsic === "unknown" || storage.intrinsic === "any"))) {
         if (referenceProducers === null) {
           const prepared = localReferenceProducers(mir, account);
@@ -308,12 +308,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       local.source.body === tir.body && (local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"))) {
       const formal = deps.sourceObjectHolding(account, input.execution.instance, local.source, local.storage);
       if (formal.kind !== "complete") return formal;
-      let holding = formal.value;
-      if (holding === null && local.role.kind === "user") {
-        const nominal = deps.sourceNominalHoldingOf(account, local.storage);
-        if (nominal.kind !== "complete") return nominal;
-        holding = nominal.value;
-      }
+      const holding = formal.value;
       if (holding !== null) {
         if (local.role.kind === "parameter") {
           const retained = chargeResultEntries(account, referenceFormals === null ? 2 : 1);

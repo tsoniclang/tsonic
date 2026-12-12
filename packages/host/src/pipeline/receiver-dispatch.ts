@@ -9,7 +9,7 @@ import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDi
 import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BindingScope, BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, MemberOrigin, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, nativeSignatureAbiFlow, prepareClassBindings, projectBindingValues, readSignature, readType, viewTypes } from "../ir-types/index.js";
 import { memberImplementation, methodBindings } from "./class-member-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
@@ -425,7 +425,11 @@ function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: Clas
 function openMemberSlot(account: DataflowAccount, slot: MemberInventory["members"][number],
   endpoint: HirCallableEndpoint, role: ClassDispatchRole, crossed: () => never, unproved: () => DataflowStop): DataflowStop | null {
   if (slot.kind !== (role === "method" ? "method" : "accessor") || slot.optional) return unproved();
-  const origins = role === "setter" ? slot.writeOrigins : slot.readOrigins;
+  return requireMemberOrigin(account, role === "setter" ? slot.writeOrigins : slot.readOrigins, endpoint, crossed);
+}
+
+function requireMemberOrigin(account: DataflowAccount, origins: readonly MemberOrigin[], endpoint: HirCallableEndpoint,
+  crossed: () => never): DataflowStop | null {
   for (let position = 0; position < origins.length; position += 1) {
     const paid = chargeWork(account, 1);
     if (paid !== null) return paid;
@@ -599,9 +603,22 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
     const request: SignatureRequest = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal,
       bindings: { kind: "instantiated", bindings } };
     const signature = deps.readDeclared(request);
+    if (signature === null || signature.id !== decision.completion.signature) return unproved();
+    const lookup = reached === null ? read(5) : null;
+    if (lookup !== null) return lookup;
+    const incoming = reached === null ? body.locals[typedLocal.local.local] : undefined;
+    if (incoming?.role === "binding") {
+      if (method.postfixToken !== null) return unproved();
+      const open = requireMemberOrigin(account, checkedMember.origins.value, endpoint, crossed);
+      if (open !== null) return open;
+      const selected = literalDispatch(deps, body, receiver, typedReceiver, endpoint, signature, crossed);
+      if (selected.kind !== "complete") return selected;
+      if (selected.value === null) return unproved();
+      const keep = chargeResultEntries(account, 1);
+      return keep ?? { kind: "complete", value: { ...selected.value, authored, decision } };
+    }
     const inventory = deps.memberInventory(access.id);
-    if (signature === null || signature.id !== decision.completion.signature || inventory?.receiver !== carrier
-      || inventory.completeness.kind !== "complete") return unproved();
+    if (inventory?.receiver !== carrier || inventory.completeness.kind !== "complete") return unproved();
     let memberIndex = 0;
     for (; memberIndex < inventory.members.length; memberIndex += 1) {
       const paid = read();
@@ -615,21 +632,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
     }
     if (memberIndex === inventory.members.length) return crossed();
     if (reached === null) {
-      const lookup = read(5);
-      if (lookup !== null) return lookup;
-      const incoming = body.locals[typedLocal.local.local];
       const slot = inventory.members[memberIndex];
-      if (incoming?.role === "binding") {
-        if (slot === undefined) return crossed();
-        const open = openMemberSlot(account, slot, endpoint, "method", crossed, unproved);
-        if (open !== null) return open;
-        const selected = literalDispatch(deps, body, receiver, typedReceiver, endpoint, signature, crossed);
-        if (selected.kind !== "complete") return selected;
-        if (selected.value !== null) {
-          const keep = chargeResultEntries(account, 1);
-          return keep ?? { kind: "complete", value: { ...selected.value, authored, decision } };
-        }
-      }
       if (incoming?.role !== "parameter" || incoming.storage !== carrier || methodSource === null
         || slot?.kind !== "method" || slot.optional) return unproved();
       const candidateRead = read(4 + owner.length);

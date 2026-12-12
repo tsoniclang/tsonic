@@ -162,7 +162,8 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
       continue;
     }
     if ((property.kind !== "PropertyAssignment" && property.kind !== "ShorthandPropertyAssignment") || property.name.kind !== "Identifier" ||
-      property.modifiers !== null || property.postfixToken !== null || property.type !== null)
+      property.modifiers !== null || property.postfixToken !== null || property.type !== null ||
+      property.kind === "ShorthandPropertyAssignment" && (property.equalsToken !== null || property.objectAssignmentInitializer !== null))
       throw new TypeError("front: checked object property must be a plain data-property assignment");
     const selected = selections?.get(property.id);
     if (!rejected && selected?.kind !== "property")
@@ -181,7 +182,7 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
     }
     if (property.kind === "ShorthandPropertyAssignment") {
       const name = valueOf(property.name);
-      if (name.kind !== "Identifier" || property.equalsToken !== null || property.objectAssignmentInitializer !== null)
+      if (name.kind !== "Identifier")
         throw new TypeError("front: a shorthand property must read its own identifier");
       nodes.push({ ...property, name, modifiers: null, postfixToken: null, type: null, equalsToken: null, objectAssignmentInitializer: null,
         tsonic: { core: coreOf(property.id), key, origins, ...(objectMember === null ? {} : { objectMember }) } });

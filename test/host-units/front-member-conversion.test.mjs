@@ -512,14 +512,15 @@ test("object property lowering selects by the full checked occurrence, not shape
   ]));
   const read = node => [...bodies.values()].find(property => property.initializer.id === node.id).initializer;
   const noMethod = () => assert.fail("a data property has no method declaration");
-  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, deps.typeWork,
+  const noSpread = () => assert.fail("a data property is not a spread");
+  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, noSpread, deps.typeWork,
     (_index, id) => bodies.get(id).tsonic.objectMember, noMethod, noMethod);
   assert.deepEqual(lower(sourceShape.members), body.root.properties);
   const limited = types.createTypePublicationWork({ maximumWork: 10000, maximumCreatedRecords: 3 });
   const first = sourceShape.members[0];
   const beforeIdentity = { ...first.origins[0], occurrence: { body: body.body, get node() { assert.fail("the first retained data-property entry was not admitted"); } } };
   const stopped = lowerObjectProperties(literal, body.body, [{ ...first, origins: [beforeIdentity] }],
-    noMethod, noMethod, limited, noMethod, noMethod, noMethod);
+    noMethod, noMethod, noSpread, limited, noMethod, noMethod, noMethod);
   assert.equal(stopped.kind, "resource-limit");
   assert.throws(() => lower([...sourceShape.members, sourceShape.members[0]]), /cannot select two checked members/u);
   const expected = sourceShape.members[0];
@@ -606,8 +607,8 @@ test("factory method bodies retain their shared captured slot and their own impl
     assert.equal(contextual.members.some(row => row.origins.some(origin => origin.declaration === body.owner)), false);
   }
   const project = (work, members = own.members, complete = node => bodies.find(method => method.id === node.id), steps = [], syntax = original) => {
-    const notData = () => assert.fail("a method is not an initialized data property");
-    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, work,
+    const notData = () => assert.fail("a method is not an initialized data property or spread");
+    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, notData, work,
       (_index, id) => bodies.find(method => method.id === id).tsonic.objectMember, id => {
       steps.push(id);
       return bodies.find(method => method.id === id).tsonic.definition;

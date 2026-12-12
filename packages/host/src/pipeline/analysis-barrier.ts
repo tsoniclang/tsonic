@@ -441,7 +441,16 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             const interfaceStop = accountFailure(account);
             if (interfaceStop !== null) return interfaceStop;
             const holding = checkedSourceObjectHoldingOf(body, local, storage, read);
-            return accountFailure(account) ?? { kind: "complete", value: holding };
+            const stopped = accountFailure(account);
+            if (stopped !== null) return stopped;
+            if (holding !== null || inputs.snapshot.nativeFacts.nominalReferenceView !== "preserve-reference")
+              return { kind: "complete", value: holding };
+            const binding = chargeWork(account, 1);
+            if (binding !== null) return binding;
+            const slot = body.locals[local.local];
+            const nominal = slot?.id === local.local && slot.role === "binding" && slot.checkerSlot.kind === "available"
+              && slot.checkerSlot.value === storage ? checkedNominalReferenceHoldingOf(storage, read) : null;
+            return accountFailure(account) ?? { kind: "complete", value: nominal };
           },
           sourceNominalHoldingOf: (meter, type) => {
             const setup = chargeWork(meter, 1);

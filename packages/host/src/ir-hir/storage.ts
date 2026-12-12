@@ -588,14 +588,22 @@ export const checkedNominalReferenceHoldingOf: CheckedNominalReferenceHoldingOf 
   const optional = carrier?.kind === "optional";
   if (optional && !read.admit(1, 0)) return null;
   const present = optional ? read.typeOf(carrier.value) : carrier;
-  if (present?.kind !== "declared" || present.facet !== "instance" || present.extent !== null
-    || !read.admit(2 + present.definition.length, 0)) return null;
-  const owner = read.itemOf(present.definition);
-  if (owner?.kind !== "InterfaceDeclaration" && owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== present.definition)
-    return null;
-  const admitted = owner.kind === "InterfaceDeclaration" ? ordinaryObjectRepresentation(owner.tsonic.core)
-    : checkedReferenceClass(owner, read.admit);
-  return !admitted ? null : optional ? "reference-optional" : "reference";
+  const parts = present?.kind === "intersection" ? present.members : null;
+  const count = parts?.length ?? 1;
+  if (count === 0) return null;
+  for (let position = 0; position < count; ++position) {
+    if (parts !== null && !read.admit(2, 0)) return null;
+    const id = parts?.[position];
+    const term = id === undefined ? present : read.typeOf(id);
+    if (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null
+      || !read.admit(2 + term.definition.length, 0)) return null;
+    const owner = read.itemOf(term.definition);
+    if (owner?.kind !== "InterfaceDeclaration" && (parts !== null || owner?.kind !== "ClassDeclaration")
+      || owner.tsonic.definition !== term.definition) return null;
+    if (owner.kind === "InterfaceDeclaration" ? !ordinaryObjectRepresentation(owner.tsonic.core)
+      : !checkedReferenceClass(owner, read.admit)) return null;
+  }
+  return optional ? "reference-optional" : "reference";
 };
 
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (declaration, endpoint, result, read) => {

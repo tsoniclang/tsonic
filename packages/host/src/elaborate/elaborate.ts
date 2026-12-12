@@ -1,5 +1,5 @@
 import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
-import { requirePresent, throwInvariant } from "../diag/index.js";
+import { hostDiagnosticCode, requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { intrinsicAwaitRouteOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId, withAdmittedIntegerWidth } from "../ids/index.js";
@@ -25,6 +25,28 @@ const failure = (kind: string, what: string, origin: Origin | null): InvariantFa
 const notElaboratedYet = (what: string, origin: Origin | null): never => throwInvariant(failure("not elaborated yet", what, origin));
 const callerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("caller defect", what, origin));
 const compilerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("compiler defect", what, origin));
+
+function literalReceiverView<State>(deps: ElaborateDeps<State>, storage: TyId, view: TyId): boolean | TypePublicationStop {
+  if (view === storage) return true;
+  const header = admitTypePublicationStep(deps.typeWork, 2);
+  if (header !== null) return header;
+  const actual = readType(deps.types, storage);
+  if (actual.kind !== "intersection") return false;
+  const requested = readType(deps.types, view);
+  const parts = requested.kind === "intersection" ? requested.members : null;
+  const count = parts?.length ?? 1;
+  if (count > actual.members.length) return false;
+  let matched = 0;
+  for (let index = 0; index < actual.members.length; ++index) {
+    const paid = admitTypePublicationStep(deps.typeWork, parts === null ? 1 : 2);
+    if (paid !== null) return paid;
+    const expected = parts === null ? view : parts[matched];
+    const member = actual.members[index];
+    if (member === undefined || expected === undefined || member > expected) return false;
+    if (member === expected && ++matched === count) return true;
+  }
+  return false;
+}
 
 type ClassKeyPlan =
   | { readonly kind: "expression"; readonly root: Expression<CheckedPhase> }
@@ -3171,7 +3193,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (field.kind === "MethodDeclaration") {
             if (field.name.kind === "ComputedPropertyName" || field.tsonic.body === null)
               return notElaboratedYet("a literal method without its selected body and static name", field.origin);
-            const child = children.get(field.tsonic.body);
+            const child = childStates.get(field.tsonic.body);
+            if (child !== undefined && "kind" in child) {
+              if (child.kind !== "no-result") return callerDefect("a literal method requires a demanded body", field.origin);
+              blockStatement(frame, { ...child, instance, diagnostics: [] });
+              return;
+            }
             const receiver = child?.receiver;
             if (child === undefined || receiver?.role !== "object-method" || receiver.literal.body !== body.body
               || receiver.literal.node !== node.id || receiver.storage !== construction.decision.result)
@@ -3265,7 +3292,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
         const read = node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
         if (read?.kind !== "available") return callerDefect("a receiver occurrence requires its actual checked type", node.origin);
-        if (literalReceiver !== undefined && read.value === literalReceiver.storage) {
+        if (literalReceiver !== undefined) {
+          const view = literalReceiverView(deps, literalReceiver.storage, read.value);
+          if (typeof view !== "boolean") return refuseTypeConstruction(deps.typeWork, view, node.origin, unit);
+          if (!view) {
+            const keep = admitTypePublicationStep(deps.typeWork, 1, 9);
+            if (keep !== null) return refuseTypeConstruction(deps.typeWork, keep, node.origin, unit);
+            const code = hostDiagnosticCode("TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+            return { kind: "refused", diagnostics: [{
+              code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin: node.origin },
+              source: "elaborate", evidence: [], message: "The checked receiver requires an interface not supplied by the constructed object.",
+              arguments: [], related: [], fix: null,
+            }] };
+          }
           expressions[position] = { ...header(node), kind: "ThisKeyword",
             tsonic: { role: "receiver", owner: body.owner, ...valueOf(position, read.value, node.origin) } };
           return;
