@@ -8,7 +8,7 @@ import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, Nati
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
   nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, nativeStringUnionBaseOf, optionalValueDomainOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { selectSumEquality } from "./sums.js";
+import { selectReferenceOrSumEquality } from "./sums.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
 function floatingCandidate(term: TypeTerm | undefined): boolean {
@@ -221,21 +221,7 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     return { kind: "selected", operation: { kind: "absence-test", negated: operator === "!=" || operator === "!==" },
       operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
   }
-  const nominal = qualification?.kind === "nominal-reference-equality" ? qualification : null;
   const rightTerm = terms[1];
-  if (nominal !== null || equality && carrier.kind === "callable" && rightTerm?.kind === "callable") {
-    const read = admitTypePublicationStep(work.typeWork);
-    if (read !== null) return read;
-    if (nominal !== null && (!equality || carrier !== nominal.left || rightTerm !== nominal.right
-      || nominal.left.facet !== "instance" || nominal.right.facet !== "instance" || nominal.left.extent !== null || nominal.right.extent !== null))
-      return callerDefect("a nominal reference comparison requires its actual declared instances", origin);
-    const family = nominal === null ? "callable" : "nominal";
-    const model = deps.selectedNativeFacts.nativeReferenceEquality;
-    if (model !== family && model !== "callable-and-nominal")
-      return notDecidedYet(`the selected native ${family} equality law at ${at(occurrence)}`, origin);
-    return { kind: "selected", operation: { kind: "reference-identity", negated: operator === "!=" || operator === "!==" },
-      operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
-  }
   if (equality || operator === "<" || operator === ">" || operator === "<=" || operator === ">=") {
     const table = viewTypes(deps.types);
     let stopped: TypePublicationStop | null = null;
@@ -245,8 +231,9 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       stopped = admitTypePublicationStep(work.typeWork, 1);
       return stopped === null ? table.terms[type] : null;
     };
-    if (equality && (qualification?.kind === "sum-equality" || carrier.kind === "union" || rightTerm?.kind === "union")) {
-      const selected = selectSumEquality(deps, left, right, operator === "!=" || operator === "!==", qualification, work);
+    if (equality && (qualification?.kind === "reference-holding" || carrier.kind === "union" || rightTerm?.kind === "union"
+      || carrier.kind === "callable" || rightTerm?.kind === "callable" || carrier.kind === "optional" && rightTerm?.kind === "optional")) {
+      const selected = selectReferenceOrSumEquality(deps, left, right, operator === "!=" || operator === "!==", occurrence, origin, qualification, work);
       if (selected !== null) return selected;
     }
     if (equality && (carrier.kind === "optional" || rightTerm?.kind === "optional")) {

@@ -1372,9 +1372,7 @@ export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
 export type OperatorQualification =
   | QualifiedOperatorPresence
   | { readonly kind: "numeric-category"; readonly bases: readonly CheckedNumericBase[] }
-  | { readonly kind: "sum-equality"; readonly referenceHolding: ReferenceHoldingOf }
-  | { readonly kind: "nominal-reference-equality"; readonly left: Extract<TypeTerm, { readonly kind: "declared" }>;
-      readonly right: Extract<TypeTerm, { readonly kind: "declared" }> }
+  | { readonly kind: "reference-holding"; readonly referenceHolding: ReferenceHoldingOf }
   | { readonly kind: "class-test"; readonly source: CheckedClassTest };
 
 export interface OperatorContributionScheme {

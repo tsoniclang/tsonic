@@ -1341,29 +1341,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       if ((operator === "==" || operator === "!=" || operator === "===" || operator === "!==") && first !== undefined && second !== undefined) {
         const left = resolved(first);
         const right = resolved(second);
-        if (left.kind === "declared" && right.kind === "declared" && left.facet === "instance" && right.facet === "instance"
-          && left.extent === null && right.extent === null) {
-          const leftReference = referenceHolding(deps, left);
-          const reference = leftReference === true && left !== right ? referenceHolding(deps, right) : leftReference;
-          const cut = reference === true ? admitTypePublicationStep(deps.typeWork, 0, 1) : typeof reference === "boolean" ? null : reference;
-          if (cut !== null) {
-            const origin = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence })?.origin
-              ?? deps.hirBody(constraint.occurrence.body).root.origin;
-            return refuseTypeConstruction(deps.typeWork, cut, origin, unit);
-          }
-          if (reference === true) qualification = { kind: "nominal-reference-equality", left, right };
-        }
         const operand = left.kind === "optional" && right.kind === "intrinsic" && right.intrinsic === "absence" ? 0
           : right.kind === "optional" && left.kind === "intrinsic" && left.intrinsic === "absence" ? 1 : null;
-        const optional = operand === 0 ? left : operand === 1 ? right : null;
-        if (optional === null && (left.kind === "union" || right.kind === "union"
-          || left.kind === "optional" && readType(deps.types, left.value).kind === "union"
-          || right.kind === "optional" && readType(deps.types, right.value).kind === "union")) {
-          const cut = admitTypePublicationStep(deps.typeWork, 1, 1);
+        const firstPayload = left.kind === "optional" ? readType(deps.types, left.value) : left;
+        const secondPayload = right.kind === "optional" ? readType(deps.types, right.value) : right;
+        const optional = operand === 0 ? firstPayload : operand === 1 ? secondPayload : null;
+        const sum = operand === null && (firstPayload.kind === "union" || secondPayload.kind === "union");
+        if (sum || firstPayload.kind === "declared" && secondPayload.kind === "declared" || optional?.kind === "declared") {
+          const cut = admitTypePublicationStep(deps.typeWork, sum ? 1 : 0, 1);
           if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, deps.hirBody(constraint.occurrence.body).root.origin, unit);
-          qualification = { kind: "sum-equality", referenceHolding: type => referenceHolding(deps, type) };
+          qualification = { kind: "reference-holding", referenceHolding: type => referenceHolding(deps, type) };
         }
-        if (operand !== null && optional?.kind === "optional" && readType(deps.types, optional.value).kind === "shape") {
+        if (operand !== null && optional?.kind === "shape") {
           const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
           const before = admitTypePublicationStep(deps.typeWork);
           if (node?.kind === "BinaryExpression" && node.tsonic.role === "comparison") {

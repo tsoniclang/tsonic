@@ -3848,6 +3848,32 @@ test("nominal identity uses two actual reference classes and its independent sel
   assert.deepEqual(types.map(type => type.definition.slice(type.definition.lastIndexOf(";") + 1)), ["Page]", "Derived]"]);
 });
 
+test("optional operands retain their storage and use absence or the selected identity family", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const [source, model, other, kind, negated, operands] of [
+    ["class Page {} export function compare(left: Page | undefined, right: Page): boolean { return left === right; }",
+      "nominal", "callable", "reference-identity", false, ["optional", "declared"]],
+    ["type Read = () => string; export function compare(left: Read | undefined, right: Read | null): boolean { return left !== right; }",
+      "callable", "nominal", "reference-identity", true, ["optional", "optional"]],
+    ["class Page {} export function compare(value: Page | null): boolean { return null === value; }",
+      null, null, "absence-test", false, ["intrinsic", "optional"]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["compare"]);
+    const run = nativeReferenceEquality => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+      nativeFacts: { ...input.snapshot.nativeFacts, nativeReferenceEquality } } });
+    if (other !== null) assert.throws(() => run(other), new RegExp(`selected native ${model} equality law`));
+    const result = run(model);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";compare]"));
+    const [statement] = body.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.value.kind === "binary");
+    const decision = statement.value.operation.decision;
+    assert.deepEqual(decision.operation, { kind, negated });
+    assert.deepEqual(decision.operands.map(type => result.value.index.types.terms[type].kind), operands);
+  }
+});
+
 test("a static member receiver uses the actual class value facet, not a callable endpoint", () => {
   const actual = ready(`
     export function read(): boolean { return First.flag; }
