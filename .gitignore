@@ -1,0 +1,4 @@
+.analysis/
+.temp/
+/node_modules/
+/dist/
