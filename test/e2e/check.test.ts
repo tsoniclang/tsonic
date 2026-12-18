@@ -47,6 +47,33 @@ test("case policy and package declarations are resolved by the compiler", () => 
     assert.ok(rejected({ ...input, useCaseSensitiveFileNames: false }).some(issue => issue.code === 2307));
 });
 
+test("selected libraries keep their source identity and resolve siblings from their actual directory", () => {
+    const input = project("export const answer: number = selected;");
+    const library = "/profiles/core/index.d.ts";
+    const sibling = "/profiles/core/values.d.ts";
+    const names = ["Boolean", "Number", "String", "Function", "Object", "RegExp", "IArguments",
+        "NewableFunction", "CallableFunction"];
+    const text = [
+        '/// <reference path="./values.d.ts" />',
+        "interface Array<T> { length: number; }",
+        ...names.map(name => "interface " + name + " {}"),
+    ].join("\n");
+    input.files.set(library, text);
+    input.files.set(sibling, "declare const selected: number;");
+    input.files.set("/src/values.d.ts", "declare const selected: string;");
+    const request = { ...input, selectedLibraries: new Map([["lib.es5.d.ts", library]]) };
+    const program = accepted(request);
+    const file = program.getSourceFile(library);
+    if (!file) assert.fail("Missing selected library");
+    assert.equal(program.ast.getSourceText(file), text);
+    assert.ok(program.getSourceFileQueries(file).sourceFile === file);
+    assert.ok(program.getSourceFile(sibling) !== undefined);
+    assert.ok(program.getSourceFile("/src/values.d.ts") === undefined);
+
+    input.files.set(sibling, "declare const selected: string;");
+    assert.ok(rejected(request).some(issue => issue.code === 2322 && issue.fileName === entry));
+});
+
 test("explicitly empty selected libraries do not fall back to bundled definitions", () => {
     const input = project("export const n = 1;");
     const errors = rejected({ ...input, selectedLibraries: new Map() });

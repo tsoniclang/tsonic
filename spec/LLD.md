@@ -124,6 +124,14 @@ emission request is present. Compiler options are TSTS project inputs.
 | Project selection | Closed choice between a configuration file name and explicit roots with compiler options. Use the corresponding TSTS input fields, never both. Require roots for the explicit form; an empty vector stays empty. |
 | Source extensions (declaration checkpoint) | Bind the approved source declaration inputs to their module identity. Supply actual declarations through TSTS and their matching SourceSemanticsModule exports. Do not accept arbitrary raw modules, plugins or callbacks from a project. |
 
+Pass the library selection to TSTS unchanged. Omitting `selectedLibraries`
+uses normal compiler library resolution. Supplying it, even empty, makes
+the map authoritative for default, explicit and referenced library names.
+Its values are source paths, not text to mount under another name. A
+relative reference in a selected library resolves from that file. The
+independent `includeBundledLibraries` setting controls visibility of the
+bundled files; visibility does not fill gaps in an explicit selection.
+
 These are values of one request, not two implementations. Derive the
 project variants from the compiler's input types. The external file map
 and compiler's own option input describe variable named data. Neither is

@@ -71,7 +71,7 @@ rows may share one project.
 | --- | --- | --- |
 | P01 | Explicit roots with an unrelated invalid file and an unused configuration file: only compiler-selected files participate | Empty roots stay empty; conflicting project modes reject before session creation |
 | P02 | Configuration entry extending a second file, relative imports and actual declaration files resolve through the supplied environment | Missing entry is an input failure; malformed contents or missing base report the compiler diagnostic |
-| P03 | Case policy, explicit libraries and a package resolved through its declaration entry match a direct session | Change only the case policy or remove that declaration; no file from the machine fills the gap |
+| P03 | Case policy, selected library identity, relative references from its directory and a package resolved through its declaration entry match a direct session | Change the selected sibling's type, empty the selection, change only the case policy or remove the declaration. No implicit library or ambient file fills a gap. |
 | P04 | Check with normal options, explicit noCheck false and inherited false | Effective noCheck true cannot yield an accepted check; invalid option diagnostics without a file survive |
 | P05 | Valid project exposes actual roots, source text, nested child order, names, ranges and file queries | Same-path file from an independent session fails membership and cannot be used as this result's file |
 | P06 | Two runs with changed source at the same path, including Unicode, comments and line endings | First result remains valid and distinct; spans round-trip via compiler range operations, not string indexing by byte |
