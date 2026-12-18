@@ -24,7 +24,7 @@ any of these tests have run.
                                 v
                   Host: decide source outcome
                      /                       \
-          rejected: diagnostics       accepted: CheckedSourceProgram
+          failure: reason/diagnostics accepted: CheckedSource
                                       |      |          |          |
                                     roots  syntax   queries    typed facts
                                       +------ same program --------+
@@ -54,9 +54,52 @@ nor a separately lowered program is the contract.
 | Source outcome | Host | Retain the authoritative diagnostic streams. Publish a successful program only if required checking and source rules succeeded. |
 | Use of the result | Consumer, outside Host | Read the actual program. Decide implementability, representation, code generation and execution separately. |
 
-These are responsibilities, not six mandatory packages. The minimum useful
-Host is a request boundary, a compiler invocation and an outcome decision.
-A new module needs a concrete example where that composition is insufficient.
+## Module architecture
+
+One library and one public operation. The solid path runs for ordinary
+projects. The lower half is the internal boundary for declaration work,
+not a second compiler or an active extended check.
+
+    @tsonic/host -> checkSource -> project/request
+                         |------> one TSTS session
+                         +------> project/outcome -> CheckedSource or failure
+
+    source/modules -> independent language families -> source/declarations
+             |                     |                         |
+             +---------------------+-------------------------+
+                                   |
+                       @tsoniclang/tsts public types
+
+A feature owns its declaration constraints and any necessary rules for
+using that declaration. Do not mirror the feature tree under separate
+declaration, validation and semantic hierarchies. A feature that needs
+only a declaration has no checker. No feature imports another feature.
+Only module assembly knows the set of features.
+
+The SDK owns the actual selection. For example, a renamed export and a
+local variable of the same function type can share a signature declaration
+but have different selected callee declarations. Use the compiler's
+application at the occurrence, never a Host pair of a declaration and
+a separately supplied call. Selection does not imply an extension:
+it must be the configured export in the appropriate namespace.
+
+The declaration boundary checks what the SDK cannot safely infer from a
+list of marker declarations: overlapping module identities and multiple
+meanings for a single export in one namespace. No feature registers
+itself. Ordinary checking does not construct or scan any module inventory.
+
+CheckedSource is a statically restricted view of the actual checked object.
+It is neither a second representation nor a security membrane. Clients
+receive the original syntax and source queries. Host does not publish
+compiler internals, a generic annotation bag or an extension loading API.
+Expose extension answers through the appropriate typed source relationships
+as each real producer is connected. Never advertise an inactive capability.
+
+Keep modules local and functional. A family owns only its source-specific
+distinctions. Families do not call each other's checkers; shared selection
+belongs at the real compiler boundary. Components can be exercised without
+running downstream tools. See [module contracts](LLD.md#module-contracts)
+and the [checkpoint boundary](PLAN.md).
 
 ## Non-negotiable properties
 

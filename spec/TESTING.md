@@ -1,10 +1,43 @@
 # Host acceptance
 
-**Proposed tests, not results.** End to end means real source inputs through
+**Acceptance requirements, not a pass report.** End to end means real source inputs through
 the public Host operation to its accepted checked program or rejection.
 No emitter, generated project, runtime, foreign build, network lookup or
 sibling test suite is an oracle. The one parser and checker under test is
 the pinned TSTS package. [LLD](LLD.md) defines the observables.
+
+## Skeleton verification
+
+Use the [public compiler SDK](LLD.md#1-compiler-boundary) from sibling
+`../tsts`. Run its guarded product check including replay before Host
+verification. Verify the compiler source pin, SDK entry and toolchain
+identity; version 0.0.0 alone is insufficient.
+Run `npm ci --ignore-scripts` and `npm test` from the Host root in a bounded
+process group. Build Host first. Type-check tests against emitted declarations
+with strict null, indexed access, exact optional and unused checks, including
+dependency declarations. Run the unfiltered Node test suite. No target
+repository, network service, fixture compiler or prebuilt Host is required.
+
+- Project units import their own emitted modules. Exercise input forwarding,
+  contradictory modes, disabled checking, original compiler objects and
+  the error categories. Do not print entire compiler objects on failure.
+- Compile independent clients against each family's emitted types. Require
+  both admissible and impossible combinations, including marker family,
+  width, provider arity and module capability. Compile-time shape is not
+  proof of origin. Test the actual declaration admission boundary with
+  conflicting names, distinct namespaces, overlapping identities and
+  disjoint versions. No fake checker success or extension activation.
+- Inspect production imports, including type-only references, against the
+  [module contracts](LLD.md#module-contracts). An otherwise valid sibling
+  type import must fail this check. Check public tests for internal Host
+  imports. This is a development test, not an additional product compiler.
+
+- Public clients use only the package root for Host. End-to-end tests run
+  real source text through checkSource and inspect the resulting compiler
+  syntax, queries or refusal. Test helpers must not provide semantic answers.
+  Include a real checker selection and its refusal, not just parse success.
+- The skeleton suite covers the entire active public path, not every case
+  in the release matrix. No skipped test or stub for an unimplemented family.
 
 ## Method
 
@@ -63,6 +96,13 @@ rows may share one project.
 | X07 | Pointer, raw identity, function pointer and fixed-array types with real type operands; actual load, store and identity operations | Wrong marker family, unvisited selection and same-name local call never create a successful intrinsic |
 | X08 | Actual memory descriptor, binding and size request; explicit string type and conversion | Nonapplicable call and ordinary string have no invented operation; no layout number or implicit conversion |
 | X09 | Project mixing ordinary and augmented uses of structurally equal types, including a dependency re-export | Adding an unrelated extension does not change the ordinary answers; same program checked without the declaration does not acquire its facts |
+| X10 | Renamed and forwarded real export paired with fake of typeof real, same applicable signature | Only the actual symbol or alias opts in. Same-type unrelated builder receiver is not a selected chain |
+| X11 | Bare and parenthesized shapes and fields, empty shape, computed constant key and duplicate effective key | Incomplete summary cannot certify emptiness; annotated and reordered destination does not replace initializer evidence |
+| X12 | Compile-time condition on if and conditional expression; unroll on for-of iterable | A conjunct, branch, for-in or nested argument does not occupy that slot |
+| X13 | First direct context directive, value wrapper, safety type and builder uses | Later, nested or unrelated equal-typed calls do not have the same role |
+| X14 | Quoted call and construction; selector refers to its parameter | Block/async quotation, wrong receiver, same type on another member and mismatched overload |
+| X15 | Both pointer view and projection forms; native vs raw pointer operations; exact extent, index and length | Different call's callbacks, element vs byte displacement, absent vs unvisited pointee and different typed/raw hash promises |
+| X16 | All nine descriptor operations, cross-file named descriptor, conversions and keep-alive | Wrong declaration and replaced operand fail; no calculated addresses, offsets or lifetime proof |
 | Q01 | Real public acquisition of a selected operation, with the admission callback recording the requested reads | First reached denial returns that exact stop; unavailable and completed-negative remain distinct, without a retry |
 | Q02 | Strict compilation against the root package with correct key, subject and discriminant narrowing | Wrong payload fields, use of the success value on failure and mixing the two project modes fail type checking |
 | Q03 | Repeated reads and two different query orders on equivalent immutable projects | No answer, diagnostic, syntax or identity changes; no cross-session cache dependence |
