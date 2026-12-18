@@ -55,10 +55,10 @@ test("a re-export and a typed lookalike share a signature, not the declaration o
         ast.is.IsIdentifier(node) && ast.is.IsCallExpression(ast.parent(node)));
     assert.equal(references.length, 2);
     const selected = references.map(reference => {
-        const answer = checker.acquireResolvedCall(ast.parent(reference), () => null);
+        const answer = checker.getResolvedCallInfo(ast.parent(reference), () => null);
         if (answer.kind !== "complete") assert.fail("Missing application");
-        assert.ok(checker.getSignatureDeclaration(answer.value.signature) === original);
-        const callee = answer.value.callee;
+        assert.ok(checker.getSignatureDeclaration(answer.value.selectedSignature) === original);
+        const callee = answer.value.sourceCallee;
         assert.ok(callee.expression === reference);
         return callee.selectedDeclaration;
     });
@@ -125,16 +125,16 @@ test("an optional overloaded method preserves the selected declaration and exact
     assert.equal(calls.length, 2);
     const stop = { reason: "no admission" };
     let admissions = 0;
-    const refused = checker.acquireResolvedCall(calls[0], () => {
+    const refused = checker.getResolvedCallInfo(calls[0], () => {
         admissions++;
         return stop;
     });
     assert.ok(refused.kind === "refused" && refused.stop === stop);
     assert.equal(admissions, 1);
     const selected = calls.map(call => {
-        const outcome = checker.acquireResolvedCall(call, () => null);
+        const outcome = checker.getResolvedCallInfo(call, () => null);
         if (outcome.kind !== "complete") assert.fail("No overload");
-        const { optionalChain, signature } = outcome.value;
+        const { optionalChain, selectedSignature: signature } = outcome.value;
         assert.ok(outcome.value.call === call);
         assert.equal(optionalChain, true);
         return written(checker.getSignatureDeclaration(signature));
@@ -150,14 +150,14 @@ test("an omitted argument, explicit undefined and one spread binding two formals
         take(...([1,"s"] as const));
     `);
     const mappings = nodes.filter(ast.is.IsCallExpression).map(call => {
-        const answer = checker.acquireResolvedCall(call, () => null);
+        const answer = checker.getResolvedCallInfo(call, () => null);
         if (answer.kind !== "complete") assert.fail("Missing application");
         const selection = answer.value;
-        assert.equal(selection.parameters.length, 2);
+        assert.equal(selection.sourceSelectedSignatureParameters.length, 2);
         return {
-            written: selection.sourceArguments.map(written),
-            bindings: selection.arguments.map(argument =>
-                [argument.parameterIndex, argument.sourceArgumentIndex, argument.effectiveArgumentIndex]),
+            written: selection.sourceArguments.map(argument => written(argument.expression)),
+            bindings: selection.sourceArgumentBindings.map(argument =>
+                [argument.sourceParameterIndex, argument.sourceArgumentIndex, argument.effectiveArgumentIndex]),
         };
     });
     assert.deepEqual(mappings, [
@@ -176,7 +176,9 @@ test("property and element accesses select independent read and write declaratio
     const accesses = nodes.filter(node =>
         ast.is.IsPropertyAccessExpression(node) || ast.is.IsElementAccessExpression(node));
     const selected = accesses.map(access => {
-        const result = checker.acquireMember(access, () => null);
+        const result = ast.is.IsPropertyAccessExpression(access)
+            ? checker.getResolvedPropertyAccessInfo(access, () => null)
+            : checker.getResolvedElementAccessInfo(access, () => null);
         if (result.kind !== "complete") assert.fail(result.kind);
         const answer = result.value;
         return [answer.accessMode, written(answer.selectedReadDeclaration), written(answer.selectedWriteDeclaration)];

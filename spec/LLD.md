@@ -80,9 +80,9 @@ definition for that identity, not one fragment per family.
 ### Selection at use
 
 Obtain the owning file from the actual checked program. After an applicable
-acquisition use `selection.callee.selectedDeclaration` for the selected
-callee when supplied, `acquireMember` on the original access for the
-selected member, and `selection.signature` for the chosen signature. They answer
+acquisition use `selection.sourceCallee.selectedDeclaration` for the selected
+callee when supplied, `getResolvedPropertyAccessInfo` or
+`getResolvedElementAccessInfo` on the actual access, and `selection.selectedSignature` for the chosen signature. They answer
 different questions. An alias path, where needed, is a separate SDK query.
 Absence is not authorization to substitute a signature declaration. Keep
 the entire original result, including refusal or unavailability. Do not
@@ -104,7 +104,7 @@ ambient project files. No private imports, substitute parser, secondary
 checker or install-time dependency selection.
 
 Project, Compilation, checkProject, CheckedSourceProgram, AstReader,
-Checker and SourceSemanticsModule belong to the SDK. The extended
+TypeCheckerQueries and SourceSemanticsModule belong to the SDK. The extended
 queries and typed keys in sections 3–4 are migration obligations, not
 evidence that every API already ships. Reference the SDK's actual types;
 do not transcribe their fields into
@@ -238,8 +238,8 @@ unless the question needs the path. Bound a path by detecting revisits
 within that query, not by an arbitrary depth cutoff.
 
 The public checker distinguishes ordinary queries and acquisition of
-particular evidence. For instance getResolvedCallInfo is not a substitute
-for an unavailable acquireResolvedCall. The latter has an outer result:
+particular evidence through the same operation. For instance,
+`getResolvedCallInfo(call, admit)` has an outer result:
 complete with a value, unavailable, or refused with the supplied stop.
 Inspect the inner application's applicability separately. Use the same
 discipline for property and element access, resolved storage, iteration,
