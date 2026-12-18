@@ -48,7 +48,7 @@ test("the compiler's own extension diagnostics decide acceptance without a secon
                 if (!node) assert.fail("Missing checked source");
                 diagnostics.append({
                     extensionId: "fixture", extensionCode: "source", numericCode: 9100000,
-                    message: "Selected source", node, category,
+                    message: "Selected source", nodeOrSpan: node, category,
                 });
             },
         }]);
@@ -57,7 +57,7 @@ test("the compiler's own extension diagnostics decide acceptance without a secon
         const diagnostics = session.program.extensionDiagnostics;
         assert.equal(diagnostics.length, 1);
         assert.equal(diagnostics[0]?.category, category);
-        assert.ok(diagnostics[0]?.node === session.program.getSourceFile("/src/main.ts"));
+        assert.ok(diagnostics[0]?.nodeOrSpan === session.program.getSourceFile("/src/main.ts"));
         if (category === "warning") {
             if (result.kind !== "accepted") assert.fail(result.kind);
             assert.ok(result.program === session.program);
