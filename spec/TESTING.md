@@ -1,135 +1,136 @@
-# Host acceptance
+# Acceptance of the checked frontend
 
-**Acceptance requirements, not a pass report.** End to end means real source inputs through
-the public Host operation to its accepted checked program or rejection.
-No emitter, generated project, runtime, foreign build, network lookup or
-sibling test suite is an oracle. The one parser and checker under test is
-the pinned TSTS package. [LLD](LLD.md) defines the observables.
+**Required tests, not reported passes.** [Plan](PLAN.md) gives the execution order. [Audit](AUDIT.md) is the baseline and does not count towards acceptance. Scope: public frontend behavior, its component tests and independent compiler integrity. No backend or installed runtime for a target is an oracle for Tsonic semantics.
 
-## Skeleton verification
+## How a case earns a result
 
-Use the [public compiler SDK](LLD.md#1-compiler-boundary) from sibling
-`../tsts`. Run its guarded product check including replay before Host
-verification. Verify the compiler source pin, SDK entry and toolchain
-identity; version 0.0.0 alone is insufficient.
-Run `npm ci --ignore-scripts` and `npm test` from the Host root in a bounded
-process group. Build Host first. Type-check tests against emitted declarations
-with strict null, indexed access, exact optional and unused checks, including
-dependency declarations. Run the unfiltered Node test suite. No target
-repository, network service, fixture compiler or prebuilt Host is required.
+1. Use a real source project. Public tests import the root of `@tsonic/host`, submit actual files, declarations and explicit environmental inputs and inspect the result. Use real external contracts only for facts that come from outside checked definitions. Never supply an expected answer as the implementation of a missing rule.
+2. State the independent expected observation: e.g. a selected declaration by **actual defining occurrence**, exact domain, result and source span, not a display string or self-comparison. Keep a positive and nearest negative that differ in the deciding input. Require the exact rejection category, use, cause and relevant declaration. A parse failure cannot stand in for an ownership error.
+3. Exercise imported and local forms where identity matters. Compare references **within** a result and source facts across runs. Verify direct TSTS language entry vs Host for transport; use the specified examples, not agreement between them, for correctness. Verify the original syntax remains whole after all queries. Assert identity predicates with small labels, not deep inspection of compiler graphs.
+4. Run unit tests at the owner before integration. Pure scalar, application, evaluation and flow rules need boundary cases with independently calculated answers. Integration supplies the real compiler subjects; type-only examples, hand-built syntax and a synthetic “already checked” result cannot establish an end-to-end case. The same cases must work in public builds, not only a private test interface.
+5. Exercise every distinct rule and invalid example in [G0–G5](LANGUAGE.md), not one token per group. Blocks with omitted context need real imports and surrounding declarations. Split unrelated errors. A diagnostic example containing a live failure must instead be checked for the **presence of the live operation** when the language requires runtime failure. No execution of user code as part of the test oracle.
 
-- Project units import their own emitted modules. Exercise input forwarding,
-  contradictory modes, disabled checking, original compiler objects and
-  the error categories. Do not print entire compiler objects on failure.
-- Compile independent clients against each family's emitted types. Require
-  both admissible and impossible combinations, including marker family,
-  width, provider arity and module capability. Compile-time shape is not
-  proof of origin. Test the actual declaration admission boundary with
-  conflicting names, distinct namespaces, overlapping identities and
-  disjoint versions. No fake checker success or extension activation.
-- Inspect production imports, including type-only references, against the
-  [module contracts](LLD.md#module-contracts). An otherwise valid sibling
-  type import must fail this check. Check public tests for internal Host
-  imports. This is a development test, not an additional product compiler.
+## Foundation and source integrity
 
-- Public clients use only the package root for Host. End-to-end tests run
-  real source text through checkSource and inspect the resulting compiler
-  syntax, queries or refusal. Test helpers must not provide semantic answers.
-  Include a real checker selection and its refusal, not just parse success.
-- The skeleton suite covers the entire active public path, not every case
-  in the release matrix. No skipped test or stub for an unimplemented family.
-
-## Method
-
-- Use real projects represented by small file maps, real declaration files
-  and the compiler's source extension. Include one ordinary control for
-  each extension case. No fabricated checker results, fake symbol IDs,
-  snapshots of compiler internals or stand-in fact resolvers.
-- Compare a project with the same inputs through the public compiler alone
-  where the question is preservation. Across sessions compare authored
-  facts, source spans, declaration locations and selected roles, not object
-  addresses. Within one result require exact object identity where promised.
-- Also assert an independently specified answer: the declaration actually
-  selected, original argument or diagnostic, expected narrowing, correct
-  absence or specific rejection. Agreement with the compiler alone does
-  not establish that an extension rule exists.
-- Exercise each negative at the boundary under test. If an earlier parse
-  error prevents a later condition, retain that error as its own case and
-  construct a valid input reaching the intended boundary. A negative that
-  accepts arbitrary failure does not count.
-- Report small scalar differences: file, range, kind, role, owner and
-  diagnostic identity. Do not serialize, deep-compare or dump the compiler
-  object graph. Do not traverse all possible types to count coverage.
-
-## Acceptance matrix
-
-Every row has both an observation and an opposite. A row is complete only
-when both work through the indicated public contract. Several related
-rows may share one project.
-
-| ID | Real input and required observation | Opposite or edge |
+| ID | Required positive | Opposite or independent control |
 | --- | --- | --- |
-| P01 | Explicit roots with an unrelated invalid file and an unused configuration file: only compiler-selected files participate | Empty roots stay empty; conflicting project modes reject before session creation |
-| P02 | Configuration entry extending a second file, relative imports and actual declaration files resolve through the supplied environment | Missing entry is an input failure; malformed contents or missing base report the compiler diagnostic |
-| P03 | Case policy, selected library identity, relative references from its directory and a package resolved through its declaration entry match a direct session | Change the selected sibling's type, empty the selection, change only the case policy or remove the declaration. No implicit library or ambient file fills a gap. |
-| P04 | Check with normal options, explicit noCheck false and inherited false | Effective noCheck true cannot yield an accepted check; invalid option diagnostics without a file survive |
-| P05 | Valid project exposes actual roots, source text, nested child order, names, ranges and file queries | Same-path file from an independent session fails membership and cannot be used as this result's file |
-| P06 | Two runs with changed source at the same path, including Unicode, comments and line endings | First result remains valid and distinct; spans round-trip via compiler range operations, not string indexing by byte |
-| D01 | Syntax, binding, configuration, resolution and semantic errors in separate validly constructed projects | No accepted program; original category, code, file, site, related sites and diagnostic groups remain intact |
-| D02 | Two independent real errors, including one in a checked but uncalled declaration | Neither reachability nor matching text suppresses an error; reading the result again does not emit more |
-| D03 | Compiler extension warning and error where supplied, including a source-level configuration conflict | Warning alone does not reject; a real error does; a Host request conflict is not relabelled as a compiler error |
-| S01 | Named and namespace imports, renamed re-export, type-only and side-effect import, cycle and merged declarations | Same spelling in another file, local shadow and wrong package are not selected by name |
-| S02 | Closed and open generic uses, mapped and conditional types, Pick, ReturnType, indexed access, template types, readonly tuple with optional/rest elements | Preserve written type nodes when two reduced types compare equal; an open type is not a concrete choice |
-| S03 | Overloaded generic method with a real receiver, inferred and explicit type arguments, construction and tagged template | Different overload, spread, omitted default and supplied undefined keep distinct original uses and compiler answers |
-| S04 | Element and property access, separate getter and setter, compound assignment, update and destructuring | Same result type cannot substitute a different property, direct field, wrong receiver or opposite direction |
-| S05 | Discriminated union, mixed union and intersection; guard narrows one use | Observations before the guard, after reassignment and in the alternate arm do not inherit the first narrowing |
-| S06 | Type assertion, non-null assertion on a call, type query and satisfies clause | Runtime typeof, optional call, nullish coalescing, user-written guard and throw remain actual distinct nodes |
-| S07 | Class with private names, computed key, field initializer, nested closure, default and decorator in a valid configuration | Declaration-only member and omitted initializer do not gain bodies; illegal private access remains a source error |
-| S08 | Labelled loop with continue, try/finally, two exits, generator delegation, async iteration and await | Original operands, lexical nesting, return and suspension sites remain distinguishable, no extra source nodes |
-| S09 | Valid compiler-supported JSX and a declaration-only input without extension modules | No Host syntax whitelist or fabricated execution; wrong JSX configuration follows direct compiler diagnostics |
-| X01 | Renamed and re-exported configured primitive; two different declared widths with the same base | Local and foreign names and a different package version do not inherit it; conflicting declarations cannot use last-writer wins |
-| X02 | Signed and unsigned extremes, token 9007199254740993, hexadecimal, bigint, separators and unary negative zero | Original token and unary operator remain available despite checker normalization; native-sized width is not guessed |
-| X03 | Actual struct marker with two fields in source order, default request and readonly member | Incomplete field list, duplicate or computed property: preserve originals, reject only a demonstrated source violation, never certify missing fields from a partial summary |
-| X04 | Actual reference call around an indexed storage expression with a side-effecting index; verify exact storage operand and marker mode | Arithmetic result in place of writable storage, wrong formal, shadowed function, invalid arity and plain by-value call |
-| X05 | Explicit borrow and move occurrences of the same declaration | No later operation is substituted for the earlier one; no inferred lifetime outcome |
-| X06 | Quoted attribute constructor with selected overload and member selector on the selected subject | Same-name peer, wrong selector, string lookalike, actual ordinary callback and real runtime decorator remain distinct |
-| X07 | Pointer, raw identity, function pointer and fixed-array types with real type operands; actual load, store and identity operations | Wrong marker family, unvisited selection and same-name local call never create a successful intrinsic |
-| X08 | Actual memory descriptor, binding and size request; explicit string type and conversion | Nonapplicable call and ordinary string have no invented operation; no layout number or implicit conversion |
-| X09 | Project mixing ordinary and augmented uses of structurally equal types, including a dependency re-export | Adding an unrelated extension does not change the ordinary answers; same program checked without the declaration does not acquire its facts |
-| X10 | Renamed and forwarded real export paired with fake of typeof real, same applicable signature | Only the actual symbol or alias opts in. Same-type unrelated builder receiver is not a selected chain |
-| X11 | Bare and parenthesized shapes and fields, empty shape, computed constant key and duplicate effective key | Incomplete summary cannot certify emptiness; annotated and reordered destination does not replace initializer evidence |
-| X12 | Compile-time condition on if and conditional expression; unroll on for-of iterable | A conjunct, branch, for-in or nested argument does not occupy that slot |
-| X13 | First direct context directive, value wrapper, safety type and builder uses | Later, nested or unrelated equal-typed calls do not have the same role |
-| X14 | Quoted call and construction; selector refers to its parameter | Block/async quotation, wrong receiver, same type on another member and mismatched overload |
-| X15 | Both pointer view and projection forms; native vs raw pointer operations; exact extent, index and length | Different call's callbacks, element vs byte displacement, absent vs unvisited pointee and different typed/raw hash promises |
-| X16 | All nine descriptor operations, cross-file named descriptor, conversions and keep-alive | Wrong declaration and replaced operand fail; no calculated addresses, offsets or lifetime proof |
-| Q01 | Real public acquisition of a selected operation, with the admission callback recording the requested reads | First reached denial returns that exact stop; unavailable and completed-negative remain distinct, without a retry |
-| Q02 | Strict compilation against the root package with correct key, subject and discriminant narrowing | Wrong payload fields, use of the success value on failure and mixing the two project modes fail type checking |
-| Q03 | Repeated reads and two different query orders on equivalent immutable projects | No answer, diagnostic, syntax or identity changes; no cross-session cache dependence |
-| Q04 | Ordinary minimal, multi-file and extension-heavy projects measured against direct sessions with identical inputs and reads | No second tree, extra compiler run or second full syntax pass to transport facts; any difference requires an identified source rule |
+| B01 | Clean pinned inputs, exact staged change, verified effective closure and deterministic translation/replay | Change preimage, add an unaccounted source, change a required selector or substitution; fail before blessing a build. Check submodules unchanged. |
+| B02 | TS stock compiler matches pristine pinned TS-Go on diagnostics, emit, declarations, incremental reuse and SDK builds | Stock TS rejects unapplied `Box` in the HKT control; Tsonic can accept it in the right slot. Alternate TS/Tsonic/TS in one process and reverse order. No retry, shared mutable options or cross-cache hit. |
+| B03 | Imported `int32`, actual conversion, identity inference, competing overload and arithmetic through sealed public SDK and Host | Shadow, type-only call, wrong role, reversed candidates and equal-domain lookalike. Break one typed operation edge: fail the build or language construction, never accept via ordinary TS. |
+| B04 | [Relay](HLD.md#why-the-boundary-must-be-here): one original call, same declaration, open parameter and two applied domains. Read in opposite orders, before and after the outer calls. Check complete assembly and actual build consumers. | Cross an unrelated specialization with the inner call, spoof a reference or mutate a consumer-owned result. Reject crossed inputs and preserve all answers. Omit one required language source from the real build: fail. |
+| P01 | Explicit roots, empty roots, unrelated file not selected; config including relative base, reference and package declaration | Conflicting modes, duplicate canonical input, bad field or missing entry config: `invalid-request`. Missing source root, missing extended config or config cycle: project diagnostics. |
+| P02 | Actual selected library, nested declaration, path/case policy, package conditions and containing importer | Change just one library or case rule. No implicit ambient declaration or retry behind a provider. One claimed export cannot confer authority on a different version. |
+| P03 | Strict effective settings and full checks on referenced files | Disabled checking, inherited weakening, skip flags, suppression in one file, unsupported emit options and JS-only input cannot yield success. A string containing `@ts-ignore` is ordinary text. |
+| P04 | Import, namespace alias, renamed re-export, type-only import, side effect, duplicate spelling, valid cycle and ordinary merging | Alias cycle without definition, augmentation of intrinsic, conflicting provider, same signature on different definition, unrelated shadow and namespace crossing. |
+| P05 | Ordered root/file/node identity, comments, original numeric spelling and UTF-16 ranges with astral characters and CRLF | Same path from another session, copied handles, printer nodes, stale inputs and wrong specialization are refused. Earlier program unchanged after later runs. |
+| P06 | Two independent real errors including an uncalled definition, error chain, related file, warning-only case, no-file error and original order | No partial program on syntax, binding, resolution, static, semantic or provider failure; no duplicates on repeated reads. No text/code filter. |
+| P07 | Repeat the shadowed default, field order, top-level await and BigInt controls in the audit using the fixed source rules | JS output defaults, helper names and declaration portability cannot determine Tsonic acceptance. Changing an actual external declaration can. |
+| P08 | Emitted strict declarations narrow each result, operation, context and role; static module dependency and cycle tests cover type-only edges too | Reject impossible payloads, invalid field combos, access to program on failure, private imports and extra APIs. Inspect root exports, not just internal code. |
+| P09 | Ordinary types, literal, tuple, union and intersection, mapped, conditional, indexed access, templates, generic overloads, constraints and utility types; verify open vs applied views | Same reduced type cannot hide a wrong source node or explicit substitution. No use-site narrowing reused globally. |
+| P10 | Calls with real receiver, default, rest, spread, omission and explicit absence, constructor, tagged template, getter/setter, computed key and destructuring | Different key or receiver, duplicate evaluation, getter-as-field and reversed read/write roles are wrong. |
+| P11 | Class, private name, callback field, override, async iteration, generator delegation, labelled exits, try/finally, optional operation and closure | Illegal access, method mutation even via a structural view, intercepted property use and prototype change rejected. Retain each suspension and original operand. |
+| P12 | Inspect declaration-only inputs, authored type queries, assertions, JSX and decorators with actual declared contracts | No invented bodies, implicit runtime factory or metadata calls. An unresolved required contract must not pass as erased syntax. |
+| P13 | One body satisfying two overloads by a real category test; compatible method, constructor, callback, override and successful foreign contract | Always-false `flag`, contradictory overlapping claims, narrower parameter hidden behind method syntax or constructor assignment. Test even without calls. No runtime overload discriminator. |
+| P14 | Truthful predicate, assertion with a throwing false path, ordinary one-sided Boolean guard, saved scalar across mutation, and preservation across a known unrelated write | `nonempty("")`, an empty assertion, second getter, alias overwrite during a later operand or before a handler, opaque callback, mutation at suspension. No stale guarantee on either exit. |
+| P15 | Finish a finite type computation with adequate capacity. Keep two independent same-site failures with distinct context chains and one repeated cause only once. | Hit inherited template, instantiation, relation or flow limits before deciding. Preserve earlier errors but block; no silent recovery, spurious source rejection or fallback candidate. Distinguish a proved cycle. |
+| P16 | Dependency completes before importer, successful await, harmless function-only cycle, type-only cycle and a read after startup. Repeat with reversed roots. | Direct mutual early reads, one order-sensitive edge, read through a getter or invoked function and a required completion within the cycle. Failed dependency never delivers a ready value. |
 
-## Interpretation
+**Reference test for P05/B04.** In a real declaration client try direct access to `SourceFile.IsDeclarationFile` and assignment to a writable structural alias. Neither should type-check. From an untyped client try the same edit, mutate a returned collection, then read file membership, classification, selection and diagnostics afresh. Nothing observed through the program may change. Keep the positive query, `ast.isDeclarationFile(file)`, and verify both declaration and implementation files. Do not require that a local write itself throws.
 
-A valid absent fact is not a passing positive. In particular, TSTS can
-publish an argument fact without proving writable storage; an attribute
-entry need not identify the eventual constructor; and a compiler key for
-a formal does not prove ordinary source declarations produce it. For each
-case require an actual producer through this Host input. If the pinned
-compiler cannot supply a required answer, mark the affected case blocked
-with a minimal input and a precise question. Do not fake a provider,
-promote a consumer observation into source authority or count an
-unreachable test as passing. For facts outside the agreed input surface,
-verify absence, not an invented producer.
+**Build test for B01/B04.** Require a real runtime import of the language implementation, then resolve and use the installed package's public declarations from an independent client. Keep `dist/api.d.ts` at the advertised location. Re-exporting a type from the sibling implementation instead of a self-contained public contract must fail the package check even if declaration emission exits successfully. Verify the generated SDK's file set against the actual seed installer.
 
-## Release of a Host checkpoint
+**Keep the two languages separate (B02–B04).** Repeat the [two-order SDK control](AUDIT.md#a-correct-marker-can-accompany-the-wrong-selection) with and without the ordinary TS extension. Its facts must not change the stock selection. Now bind the real language `int32` as `word` in Tsonic: select its exact overload in either order. A local `type word = number` is not that binding. A transparent alias **of the authentic** `int32` preserves the domain. Test the Tsonic entry and per-file reader as actual declaration clients: no extension registration, no plugin fact lookup and no access to an alternative context-free checker. A client bypassing static typing cannot activate those routes either. Request the inner `relay` call through the file: an ambiguous request must not resolve to any one of its three answers.
 
-Run strict compilation and the complete unfiltered Host suite from a clean
-build under the workspace resource rules. Verify no test needs a target,
-workspace artifacts, ambient package search or a precompiled Host. Report
-the dependency revision, exercised rows, actual failures, skipped checks
-and measurements. Keep wall time and peak memory separate; report cold
-and repeated reads separately. Do not claim a speedup from structural
-counts. Review each new dependency, traversal and retained structure
-against one concrete failed case. A regression is fixed in its deciding
-owner, never by widening a fixture, weakening a gate or introducing an
-alternate path.
+**Cross-owner controls.** Inspect the producer and consumer, not only the final verdict.
+
+- **Reference identity (B04, P02, P05).** For the same program, compare lookup, node ownership, parent of a top-level statement and file queries by identity. Resolve its actual import to the second file. Reject a crossed specifier, a copied token and a diagnostic-only root pretending to be a member. Do not reject a valid reference through another file in the same program.
+- **Parameter order (P07, O07).** Compare an outer name shadowed only by a local in the body, a later parameter of the same name, an earlier initialized parameter and a closure invoked too soon. Supplying a later owner before a failing default changes cleanup duties, not lexical visibility.
+- **Live modules (P16).** Add and remove just the back edge from the two-module example. Check dependency order and one execution obligation through a diamond with a re-export. Compare the sole import use in a type, an inactive static arm, a still-open arm and a runtime branch. Only the last two require live initialization. An explicit side-effect import requires it in all four. Expose an early callback read with no import cycle; a deferred read of the same binding after installation succeeds.
+- **Effects of a predicate (P13–P14).** A predicate tests a text field and overwrites it with a number before returning true. Reject a promise about the field on return, but allow a promise about a separately saved immutable value. Require the same on a callback exit.
+
+## Language behavior
+
+| ID | Required observation | Counterexample |
+| --- | --- | --- |
+| N01 | All integer widths and signs; min/max and adjacent values, radix, separators, leading sign, exact `9007199254740993` with and without suffix | One outside each bound, fractional implicit fit, mixed typed domains, rounded input and invented native width. Distinguish requested native-width profiles. |
+| N02 | Binary16/32/64 ties, nearest rounding, subnormal, infinities, NaN, signed zero, selected decimal domain and a lone UTF-16 surrogate | Double rounding, decimal through binary64, whole code point in a single code unit, empty string for `char`, unknown required format. |
+| N03 | Both orders of scalar overloads, literal default, singleton preference, typed conversion through generic/member/array/union and imported forwarding | Two equally good integer candidates, conflicting per-argument preference, coercion from typed float, declaration-order selection. |
+| N04 | `int8(100)+100` denotes −56; widen before vs after; all arithmetic, division, remainder, bit operations, shifts and prefix/postfix selectors | Wrong signed minimum, oversized/negative shifts, zero division or lossy conversion. Distinguish selected live failure, caught static failure and escaping static diagnostic. |
+| N05 | Value copy, identity assignment, nested reference, independent value default, optional default and empty array of owners | Copy owner, widen mutable nested field, restore lost write access, fabricated zero default, partial field inventory mistaken for empty. |
+| N06 | Single absence for null and undefined, optional call, present zero, omission vs supplied expression, default and dictionary membership | `next()!` retains the call and no invented guard; possible absence cannot cross an unrepresentable required native value boundary. |
+| N07 | Selected class and constrained generic operations, built-ins satisfying result requirements, unequal input/result types, single left-to-right evaluation | Ordinary named method, extracted operator, foreign key, swapped operand, ambiguous signature, synthesized compound operation. |
+| N08 | G1 category table, including both spellings of absence and template observation; bare numeric singleton directly, via transparent aliases and fixed by a domain. Test a copied aggregate with permuted fields. | Inferring width from `typeof`, deriving a static input from an ordinary broad value or re-fitting an already typed singleton. Opposite release order for otherwise equal owned fields must not disappear. |
+| N09 | Compare the same ordinary object and a distinct object. For binary floats verify `7 % 4` gives 3, negative exact remainder keeps negative zero, finite modulo infinity preserves the dividend; exercise live and required evaluations. | No implicit comparison of two copied points. Distinguish NaN on floating modulo zero from integer failure. No JS shift masking or coercive equality. |
+| E01 | Live `next(a)` vs `comptime(next(a))`, recursive factorial, private locals, loops, exact aliases, immutable result, checked failure handling | Executing a live binding, ordinary parameter at definition, ambient I/O, wrong value category, nested object identity, resource or escaping address. |
+| E02 | `index<false,Choice>` vs `index<true,Choice>`, inactive tile request, selected return type and ordered first failure | Unconditional exactness, dropped forwarded conditions, ordinary if treated as static, unresolved name or impossible bare literal in inactive arm. |
+| E03 | Empty and nested expansion, ordered fields of different types and reordered structurally equal records; one syntax call, distinct selected overloads | Unknown inventory, ordinary loop, non-iterable position, erased runtime control, lost first selection or invented access to a getter. |
+| E04 | Exact receiver/overload and constructor quotation, non-execution of selected code, typed metadata arguments | Peer subject, writable callback treated as method, ordinary lambda, invalid body shape, wrong constructor and live argument where a static one is needed. |
+| E05 | Finite recursive requests, mutual recursion with established signatures, repeated equal requests, nested expansion at configured bounds | Unresolved circular dependency and expanding specializations are different. Test one-under work, storage, depth, count and growth independently. No later evaluation or partial publication. |
+| E06 | Read the type of a genuine singleton string. Keep its producing live call. Use the G2 saved-before-recursion control and inspect the selected write. | Ordinary multiplication behind an interpolated identifier, imported aliases and enum constants cannot supply a singleton by hidden execution. G2's saved-after-recursion case reports the actual choice/effect cycle, not a resource stop. |
+| D01 | Fixed extent zero and positive, exact length, initialization, declaration-use consistency, copy and borrowed mutation | Broad, fractional, negative, oversized, wrong initializer length, resizable view and moving an indexed owner. |
+| D02 | `2×3` by `3×4` gives `2×4`; same symbolic K and explicit vs inferred calls; equality of computed concrete lengths | `2×3` by `4×5`, a union to hide conflict, widened axis, reversed operands, invalid type formed but never used, unrelated symbolic expressions. |
+| D03 | Concatenating lengths 2 and 5 retains 7, even across imports. Actual concatenation remains live. | Overflow selects the explicit guard; wrapping is not a library length proof. Missing necessary imported computation blocks rather than guessing. |
+| D04 | Same-value guard permits `Fin<4>`; separate array with same proven extent; saved getter result; direct exact index vs live checked index | Getter reread, mutation through alias, join with missing check, stale bound after arithmetic, zero bound, cast and out-of-bounds destination before RHS. |
+| D05 | Ordinary array read of a present absent element versus out-of-range read, replacement and caught failure, receiver/index effects once, stable length and checked loan | Empty or negative index, invalidation through an alias during store or loan, sparse creation and length growth by assignment. Neither `!` nor a prior check on a different array removes the operation. |
+| K01 | Imported `Twice<Row,float32>` and nested application, named binary constructor, forwarding a constructor and alias ignoring its argument | Completed type in constructor slot, wrong arity, restrictive slot, partial application, implicit inversion, attempted first-class constructor or same-name fake. |
+| K02 | `mapTwice` selects the same constructor for both calls, ordinary callable passed explicitly, intermediate types and actual transfers retained | A copy-only mapper cannot implement an unrestricted operation. Never infer a constructor from the common result alone. |
+| O01 | Moves on all exits, fresh owners, conditional movement, partial field transfer and repair, manual release vs automatic and `using` | Second use, owner copy, move of borrowed or scoped resource, whole cleanup on partial value, implicit last-use transfer. |
+| O02 | Failure before/after handoff, later argument throws, partial vs completed aggregate order, interrupted replacement, pending return, nested cleanup, finally | No double release, leaked pending result, resurrection, rollback after installation, hidden output flag or swallowed primary failure. |
+| O03 | Shared reads, disjoint storage, reborrow, last dependent use, alternate result origins and aliasing through object fields, closures, loops and suspension | Overlapping pending arguments, shared mutation, same object under two keys, local escape, owner released before retained view or incomplete job. Check normal/throw resumption and closing an iterator with a live yielded view. |
+| O04 | Real element slot with side-effecting key, forwarding, invariant write, initialized `Ref`, uninitialized `Out`, multiple output rollback and normal completion | Getter, temporary, read-before-init, widened writable slot, second output write, leaking address, failure after installing one owner. |
+| O05 | Selected unsafe operation, safe wrapper with actual guarantees, exact leading directive and inherited unsatisfied precondition | Same-name call, late directive, capture, contradiction, trusting an integer as a valid live address, wrong overload or lost obligation. |
+| O06 | Exact retention contract and terminal event of the same job, including thrown completion; alias/override/callback substitution and recursive contracts | Different job, missing exit promise, cancellation without completion, crossed formal, borrowed result with no basis, user-invented no-retention claim. |
+| O07 | Trace pending arguments, delivered values, partially bound pattern, output releases at each boundary and primary failure. Cover recursive access paths and loop-carried aliases. | No cleanup twice, no assumption that failure implies an output was never installed, no tracked obligation hidden inside a thrown payload. A possible recursive write never establishes definite initialization. |
+| O08 | G4 `redirect`: inspect the new borrow then release its owner. Trace the installed view on normal, conditional and failed writes, via direct, imported, forwarded and indirect calls. | Release before last use of the new view, claim only the new origin after a conditional write, assume `Ref` rollback on throw, or keep a value after failed `Out`. |
+| O09 | Discard a successful owner, release two collected rest elements in descending index order, and close an iterator before start, after yield and on early loop exit. Verify terminal failure and single delivery. | Failed discard prevents the next operation. No second release, dropping the unfinished iterator, closing with an outstanding view, assuming close always terminates, or repeatable delivery of an owner. Contrast a repeatable scalar. |
+
+**Numeric identity for N02/N08/N09.** Instantiate G1's `reciprocal` in both orders. Check the two opposite infinities, then compare the two zero inputs and require true. A guard testing equality with zero must not advertise a particular sign. Check an integer zero control where the sign makes no distinction. A NaN operand stays unordered and never equal to itself. Repeat via an imported alias and a forwarded type parameter. Verify the actual selected domain and static inputs, not only their printed forms.
+
+**Distinguish ownership boundaries in O02/O07.** Use G4's `start` and the two reversed `initialize` paths. Observe responsibility, order and exits in the typed reader:
+
+1. Throw while evaluating the second supplied argument: only the first pending argument is discharged there. Fail instead in its default after the third argument was delivered: release the third and then the first. Repeat after partial destructuring.
+2. In G4's `outer` vary `reverse` independently of `failInside`. With both installs complete, `"inside"` discharges inner second then first (outer left then right); `"later"` discharges outer right then left. Also fail opening the second resource in execution order: release only the one installed. Fail during the first release; the other is still owed. No caller release after a failed forward.
+3. Throw an ordinary value, a nested owner, a dependent view and an implicit failure separately. Test catch and rethrow. Widen a recursive possible effect without losing its origin or manufacturing successful cleanup.
+
+**Transfer and termination controls for O08/O09.**
+
+- Apply every row of G4's `redirect` table at a handler, directly and through `typeof redirect`. Make argument delivery fail before the same unconditional write: retain the old origin on that path. Refuse a callback assignment that would discard a retained access. Keep the origin of an independent earlier copy. Contrast a successful output with one rolled back before the handler.
+- Compare a direct discard, the same operation at a comma operand, and an attempted assignment concealing a duty behind `void`. Inspect the failure successor, not just the release. If two collected files fail on exit, the last element's failure is primary. Failure acquiring the second owes only the first.
+- Inspect a generator never advanced, one suspended, one exhausted, an early loop break, a body throw and a delegated asynchronous close. Check the obligations at **each** edge; include a close which yields and an advance which throws. A never-started body contributes no acquired locals. A failed completion only ends duties the actual contract discharges.
+- Compare two reads of an already completed scalar with replay of an owner delivery through an alias. Check failed delivery and a terminal event for the wrong operation. No positive based on a promise's name or a hidden wait.
+
+**Call versus completion (O04/O07/O09).** In G4's `readLater` move only the slot read across the wait. Compare the first body read of `deferred` with a scalar copied by its caller. An output written only after the wait fails even under an immediate `await`. Install the output unconditionally before returning the operation: its later rejection must not undo that write. Make a default fail before the write. Compare a plain function that throws, a generator never delivered and an async function delivering a rejection. Check the handler, slot state and pending cleanup separately. A failure in a supplied operand instead reaches none of these callees.
+
+**Exercise diagnostics at their producer.** For P15, instantiate the same failing `unroll` expression for two different fields with identical displayed types. Require both fields' contexts even when primary text and location coincide. Reference one invalid outside declaration twice and require one original report. An incomplete check cannot certify how many additional issues would have appeared.
+
+**Distinguish absence of evidence from contrary evidence in O06.** Use a temporary input whose lifetime ends on return. An exact non-retaining binding permits the call. Omitting the required retention fact blocks the call. A binding explicitly retaining that input beyond its lifetime rejects the use. Make this the only call and put it in an inactive static arm: neither a missing nor an unused, correctly bound retention permission prevents success. With that same inactive arm, an index past the last formal still produces a binding diagnostic; a negative index gives `invalid-request` before binding. No failed case may publish a program.
+
+## Whole-program release tests
+
+- **X01 · One tree.** Use the complete G0 example with real declarations through the public entry. Verify all answers, not only the return type. Split across packages and rename imports. Change the constructor, write permission and exact width separately. Verify generic and concrete views and their originating definitions, including multiple specializations of one use.
+- **X02 · Stability.** Alternate decisions in one expression, entry/config routes, cold and warm requests, independent sessions, import cycles, different read order and edited input. Verify reference ownership, exact declaration chains, no replayed side effects and no new diagnostics after success. Preserve inactive syntax without active facts. Distinguish blocked, rejected and unimplemented.
+- **X03 · Cost and scope.** Measure small, multi-file and specialization-heavy projects through direct TSTS language checking and Host with identical observations. Record wall time, peak memory, derived context count and query costs separately. No second check, copied syntax tree, serialized graph or backend dependency. Native output speed is not this milestone's gate.
+- **X04 · Close the inventory.** Map every rule and its opposite, selected tests and actual outputs; inspect the owner of each decision. Exercise newly introduced upstream cases during rebase. Test that removed marker/option routes cannot activate source semantics. A green test suite cannot replace an unresolved contract or a required negative.
+
+## Verification procedure
+
+For compiler product changes use the guarded, pinned TSTS workflow, including its `scripts/check.sh`, independent native TS differential, SDK, artifact, bootstrap and replay checks (`scripts/replay.sh`) as specified by that repository. Verify the **pristine** baseline and the **effective** product separately. Do not replace the existing independent checks with language-specific examples. Run focused owner tests and the full affected suites, then the complete unfiltered Host suite from a clean build (`npm ci --ignore-scripts` and `npm test`) with its strict declaration-only clients, unit, architecture and public end-to-end tests. Use resource-bounded scopes, record actual revisions, failures, skips, limits, durations and exit status. The compiler's own JS build is not user-program emission. No CIL, Mojo, Rust or JS backend tests count toward frontend acceptance.
+
+For design-only changes check document links, identifiers, examples, source claims and contradictions. A syntax parser validating a negative example does not make it semantically valid. An unexecuted future case is not a test pass.
+
+## JavaScript extraction checks
+
+These are the [first end-to-end target checks](PLAN.md#javascript-target-extraction), **after** frontend acceptance and **before** any other target. Require the public route, not a private emitter test.
+
+1. Check with no target installed. Expect an accepted program and no JS. Submit that same program to the driver with JS explicitly selected. Verify no second check or private compiler access. For rejected and blocked inputs, verify no target invocation.
+2. Load the emitted module in a JS engine. Call both functions below with the runtime input `100`. Check the reader selected signed eight-bit and binary64 addition respectively, then independently observe `-56` and `200`. Repeat with a side-effecting operand and check it runs once. The input must not be a compile-time constant inside the function.
+
+```ts
+import type { int8 } from "@tsonic/types";
+
+export function narrow(value: int8): int8 { return value + 100; }
+export function wide(value: number): number { return value + 100; }
+```
+
+3. Execute the accepted single-absence, static-choice and exceptional-cleanup controls. Observe the absent branch for both source spellings, only the selected branch's effects, and one release on the failing path in source order. Inspect the same checked uses before and after emission.
+4. Check that an unsupported target operation produces a target diagnostic, no runnable output and no changed source verdict. Independently check the ordinary TS emitter, declaration writer and compiler bootstrap; none substitutes for these JS target tests.
