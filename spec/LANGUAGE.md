@@ -1,6 +1,6 @@
 # Tsonic language contract
 
-**Source contract · not yet implemented.** Tsonic uses TypeScript notation. A Tsonic program is checked as Tsonic from the beginning; it need not first pass the TypeScript checker. This page fixes the common boundary. The six chapters below own the detailed rules and examples. [Architecture](HLD.md) and [implementation decisions](LLD.md) describe how to realize them, not competing definitions of the language.
+**Source contract · not yet implemented.** Every Tsonic program must parse unchanged using the pinned TypeScript grammar. No new punctuation, contextual parser mode or rewriting before parsing. A Tsonic program is checked as Tsonic from the beginning; it need not first pass the TypeScript checker. This page fixes the common boundary. The six chapters below own the detailed rules and examples. [Architecture](HLD.md) and [implementation decisions](LLD.md) describe how to realize them, not competing definitions of the language.
 
 | Chapter | Source question | Required distinction |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The prohibition on unchecked escape concerns **what a use can establish**. A typ
 | Written form | Meaning |
 | --- | --- |
 | `number`, `boolean`, `string`, `bigint`, `null`, `undefined` | Built-in domains; see G1 for defaults and the one absence rule. An unsuffixed numeral is not automatically a machine integer. |
-| `@tsonic/types` | Selected declaration module for G1 scalar domains, `Struct`, `FixedArray`, `Fin`, `Owned`, `Borrow`, `BorrowMut`, `ReadonlyRef`, `Ref`, `Out` and `TypeConstructor`. Where a scalar conversion or fixed-array construction exists, its value declaration is a separate binding from the type. |
+| `@tsonic/types` | Selected declaration module for G1 scalar domains, `Struct`, `FixedArray`, `Fin`, `Owned`, `Borrow`, `BorrowMut`, `ReadonlyRef`, `Ref`, `Out` and `TypeConstructor`. It also supplies the [type test](language/G0-language-foundations.md#runtime-type-patterns) `is` and its type-argument wildcard `_`. Where a scalar conversion or fixed-array construction exists, its value declaration is a separate binding from the type. |
 | `@tsonic/core` | Selected operation declarations: `defaultvalue`, `operator` selectors, `comptime`, `comptimeif`, `compileerror`, `unroll`, `fieldsof`, `move`, `sharedborrow`, `mutableborrow`, `readonlyref`, `readwriteref`, `writeonlyref` and `unsafecontext`. |
 | Library operations and protocols | `Symbol.dispose` is the selected release protocol. A library can require a typed quotation at an exact parameter. Matrix, MapFor, attribute builders, pointer arithmetic, layout queries, launch, job completion and synchronization do not introduce new keywords or name-based rules. |
 

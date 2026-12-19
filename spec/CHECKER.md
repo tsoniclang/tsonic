@@ -109,6 +109,14 @@ Use G1's category mapping for expression `typeof`, static evaluation and both fl
 
 Associate an observation with its value or source storage and dependencies. A stable scalar copy has its own value. A projection through an alias depends on the relevant reachable slot, not just the alias variable. Invalidate dependent observations **at** each possible interfering write, alias replacement, resize, callback or suspension on the paths it can affect. Account for effects during later operand evaluation and on failed calls before entering a handler. Then add only guarantees established on that exit, including proved predicate outcomes about that same value. Do not reapply a predicate to a slot the call may have replaced. Intersect surviving guarantees at joins. A saved result from one getter is not evidence about another invocation. Apply this one procedure to ordinary unions, absence, discriminants and `Fin`.
 
+### Runtime type patterns
+
+Resolve the imported `is` operation and each `_` by bound declaration, including renames. Require a direct call with one explicit pattern and one ordinary value argument, not a first-class alias, optional call or spread. A homonym remains an ordinary function or type. Resolve the pattern as type syntax, not a second value operand. An application must satisfy its constructor's arity and constraints. An unbound open parameter cannot be used as a test head, but an exact argument supplied by an enclosing specialization is a real dependency of the test.
+
+Compare a scalar by canonical domain and a class by declaration identity, projecting the actual arguments up the base chain before matching slots. Match nested class applications inside an argument by exact identity, not by subclassing. Each wildcard binds an independent captured argument with its declared constraints. Scope captures to the stable observation; two values passing the same pattern cannot exchange their unknown writable components. Preserve existing precise information on the positive edge. Exclude on the negative edge only alternatives **entirely** covered by the pattern. An observation on an unstable read cannot narrow a later evaluation.
+
+Publish one type-test operation at this use: subject, resolved test head, ordered exact or captured arguments, the two refinements and any decision already implied by source facts. Preserve subject evaluation, including failure, regardless of a known answer. An executable test must not become a compile-time decision merely because the pattern is a known type. The checker neither chooses a tag representation nor requests general reflection.
+
 ### What is compared?
 
 Do not conflate three questions:

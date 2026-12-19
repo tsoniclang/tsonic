@@ -66,7 +66,7 @@ Retain both the application the author wrote and the type it denotes. These are 
 
 ## TypeScript notation, not TypeScript compatibility
 
-Use familiar syntax where it expresses the intended operation. **Compatibility with existing TypeScript programs is not a goal.** The Tsonic checker decides source validity. Neither a TypeScript checker accepting an expression nor JavaScript being able to execute it is a reason to admit it.
+The original text must parse as TypeScript, with the original token boundaries, tree and ranges. Extensions use ordinary declarations, references, type applications, calls and control structures. There is no source preprocessor. **Compatibility with existing TypeScript programs is not a goal.** The Tsonic checker decides source validity. Neither a TypeScript checker accepting an expression nor JavaScript being able to execute it is a reason to admit it. Conversely, `F<T>` is legal syntax even when the TypeScript checker would reject a type parameter in the role of `F`.
 
 ```ts
 class Meter {
@@ -216,6 +216,30 @@ In this source function type, either input may supply the returned view; the fun
 The rule covers methods and constructors exactly as it covers function values. Inputs flow **from the caller into** the implementation, results in the opposite direction. A method that accepts only text cannot implement `put(value: string | int32)`. The same restriction applies to `new (value: string | int32) => Sink`. Check the promises of every accepted entry, not just one matching pair. Neither method syntax nor unused results permit losing a transfer, failure or release obligation.
 
 An inferred requirement can therefore be a public API change. An implementation detail that does not affect the contract need not be exported.
+
+### Runtime type patterns
+
+`is<Pattern>(expression)` asks a Boolean question about the value produced **now**. Import the operation and its type-only wildcard from `@tsonic/types`. No new form of `instanceof` or general runtime type object is introduced.
+
+```ts
+import { is, type int32, type _ } from "@tsonic/types";
+
+class Pair<Left, Right> {
+    constructor(public left: Left, public right: Right) {}
+}
+
+function inspect(value: unknown): int32 {
+    if (is<Pair<int32, string>>(value)) return value.left;
+    if (is<Pair<int32, _>>(value)) return value.left;
+    return 0;
+}
+```
+
+- A scalar test compares the **actual domain**, not whether today's value would fit. Binary64 `3` does not pass `is<int32>`. Alias spelling cannot change the answer. Absence matches neither a scalar nor a class here.
+- A class pattern tests the declared class or an instance derived from it, using the actual substitution **at that class**. An unrelated class with identical public fields fails. Concrete arguments compare by exact source type identity, not assignment compatibility. Never inspect the contents of a collection to infer its type. A named specialization may itself be an argument. A transparent alias does not create a new class or domain.
+- Each `_` matches one independently chosen, fixed argument. It is legal only in an argument position of the pattern. It neither means `any` nor asks whether the argument is `unknown`. In the second branch the right-hand type is not known: `value.right = "hello"` is invalid because the argument could be `boolean`. Two wildcards do not imply equal types. A later exact test can refine the same stable observation. Do not leak a captured argument as a freely chosen type. An ordinary class check `value instanceof Pair` establishes the family, not the arguments.
+- Evaluate the operand once even when the answer is known. Preserve its effects and abrupt completion. A successful test grants no permissions beyond the observed value's existing access. A failed exact test does not exclude other specializations. No cast, structural inspection, unchecked escape or ownership or lifetime test is implied.
+- The testable heads are native scalar domains and declared classes. Do not turn an interface, function signature, free wildcard, unchecked type or structural description into a runtime test. A pattern requiring unavailable target identity must receive a target diagnostic, not a result based on erased identities. An untested generic application alone does not request runtime metadata.
 
 ### What a test proves
 
