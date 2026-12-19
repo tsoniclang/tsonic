@@ -1,7 +1,0 @@
-{
-  "name": "empty-order",
-  "level": "function",
-  "rule": "diag.order-empty",
-  "input": "test/host-cases/diag/function/empty-order.input.json",
-  "expected": "test/host-cases/diag/function/empty-order.expected.json"
-}

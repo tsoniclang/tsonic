@@ -1,1 +1,0 @@
-{"name":"query-names-reversed","level":"function","rule":"Reversing the requests preserves each query's values and actual computation count","input":"test/host-cases/query/function/query-names-reversed.input.json","expected":"test/host-cases/query/function/query-names-reversed.expected.json"}

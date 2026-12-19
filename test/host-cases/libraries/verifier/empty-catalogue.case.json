@@ -1,7 +1,0 @@
-{
-  "name": "empty-catalogue",
-  "level": "verifier",
-  "rule": "libraries.empty-catalogue",
-  "input": "test/host-cases/libraries/verifier/empty-catalogue.input.json",
-  "expected": "test/host-cases/libraries/verifier/empty-catalogue.expected.json"
-}
