@@ -17,6 +17,12 @@ There is one Tsonic entry: `@tsonic/host` exports `checkSource(project: SourcePr
 
 ### Effective options and declaration inputs
 
+`environment.libraries` lists the logical library names for an input without its own `lib` selection. An explicit `environment.libraryFiles` maps canonical names such as `lib.es5.d.ts` to absolute files in the source map. Select this set *instead of* the compiler's bundle, including when empty. Resolve each file's own relative references from that file. Check transitive library references without a bundled retry; never apply bundled declaration amendments to caller-supplied text.
+
+An optional `environment.providers` list selects exact declaration modules, not plugins. Each entry supplies `owner`, `specifier`, `fileName` (an absolute `.d.ts` input in the same project), `packageName`, `packageVersion` and `subpath`. Capture the fields once. A malformed record is an invalid request. An absent declaration, two claims on a specifier, one canonical file with two identities, package identity collisions and claims on language modules are binding diagnostics. An owned failure must not reveal a physical package as another candidate. A different version in a different compilation gets a different document. Use ordinary resolution with the containing file and selected conditions only for unowned names.
+
+`program.document(file)` identifies the exact selected language or supplied document; it does not return the ordinary TypeScript extension registry. A document binds actual checked declarations, not runtime or safety guarantees. Keep supplied obligations tied to those declarations. A file without document ownership has no such receipt. A different program's file is invalid input, including a file with the same name and contents.
+
 | Input | Decision owner and observable result |
 | --- | --- |
 | Roots or configuration chain | Project reader. Resolve names against the file that declares each path. Preserve exact spelling and base directories. A supplied-but-missing config file is an invalid request; missing files referenced *by* an admitted config are project diagnostics. |
@@ -25,9 +31,11 @@ There is one Tsonic entry: `@tsonic/host` exports `checkSource(project: SourcePr
 | Libraries and foreign metadata | Explicit declaration selection, transitive references and named provider ownership. No default library inferred from JS target version. Only the actual environment establishes compiler-recognized definitions. Imported source participates under the same rules. |
 | Output and build | Neither root accepts JS target/module writer, decorator emission, helper, declaration writer, incremental output or target-project settings as source inputs. Reject unknown settings with their owning source location. Do not represent “source only” by passing `noEmit` to the ordinary compiler. |
 
+**Bundled source contracts.** Select the actual bundled file before making a Tsonic amendment. Use the pinned revision, exact declaration range and complete original lines; a mismatch is an assembly defect. In `lib.es5.d.ts` the opaque base `Function` does not offer the three unchecked `call`, `apply` and `bind` promises. Preserve the typed callable and constructor declarations and all unrelated members. In `lib.es2015.iterable.d.ts` and `lib.es2018.asynciterable.d.ts` the `return` member remains optional, but **its argument**, when called, must meet the declared completion type. This permits substitution of an actual generator that requires that argument. Check these effective files in full. The same file name in a user's project is not authority to amend it. Never amend the ordinary TS library or use an error-code filter. Other selected libraries have no exemption from the same input rules.
+
 Validate a fact where the information to check it first exists:
 
-1. **Host** checks the shape of the request, not the meaning of a declaration. A negative formal index is not a position.
+1. **The shared project entry** checks the shape of the request before constructing the program, not the meaning of a declaration. A negative formal index is not a position.
 2. **TSTS binding** checks supplied claims against the actual bound declaration and overload, even if the only call is inactive. Formal indices count declared positions, never spread elements or printed names. The receiver is distinct. A well-formed index beyond the last formal, an equal-shaped peer or an impossible mode is a binding diagnostic. For completion, match the actual result origin, terminal operation and exits.
 3. **TSTS at the use** substitutes the selected generic inputs and asks only for guarantees the operation needs. An omitted retention guarantee does not invalidate a binding. An inactive call requires none. Missing evidence blocks a use that needs it; known retention beyond the actual lifetime rejects the use. The checker does not consult a foreign runtime.
 
@@ -35,7 +43,7 @@ Validate a fact where the information to check it first exists:
 
 | Discriminant | Payload and producer |
 | --- | --- |
-| `invalid-request` | Offending request field and structural reason. Host, before program construction. |
+| `invalid-request` | Offending request field and structural reason. The project entry, before program construction. |
 | `rejected` | Original source/configuration diagnostics, including any binding/provider errors. No usable program. |
 | `blocked` | Named missing required environment fact, unsupported implementation or resource limit, with the deciding use and request chain. No usable program. Not an assertion that the program is ill-typed. |
 | `accepted` | The exact TSTS checked Tsonic program, including non-error diagnostics. No projection that drops the semantic reader. |
@@ -43,6 +51,8 @@ Validate a fact where the information to check it first exists:
 Malformed data and expected failures use these results, not exceptions. No public partial success. An internal invariant violation or broken compiler installation is a compiler failure, never a source verdict. If checking stops incomplete, return `blocked` with earlier authentic diagnostics; do not claim a complete diagnostic set. A fully determined source error is `rejected`. Preserve original severity, code, source file, UTF-16 half-open range, related sites, chain and deterministic ordering. A configuration diagnostic may lack a file. One origin reports an error once; propagating failure through several queries must not create new emissions. Do not coalesce distinct equal messages by text. Wrong-program query inputs are invalid consumer usage, not new source errors.
 
 ### Completion and diagnostic identity
+
+A missing project root is an error, not permission to discard errors in other selected files. When syntax and global declarations allow semantic checking, collect those independent results in the same compiler session. For example, an absent root and an existing file containing an unresolved name and an incompatible initializer produce three reports, in either root order. Do not recheck a file in isolation or invent diagnostics for inputs that could not be checked.
 
 Distinguish **why** a decision stopped at its producer. A definite contradiction (including an unsatisfied source promise) is a source diagnostic. A missing required platform fact, an unimplemented required capability and a compiler limit are separate reasons for `blocked`. Missing required source declarations and malformed binding claims are not requests to guess a platform fact. If a required check is incomplete, the overall result is blocked even when an independent earlier error was settled. Keep that error. A failed speculative candidate cannot publish a diagnostic as though it won; inability to finish comparing candidates cannot authorize a different winner.
 
@@ -54,11 +64,8 @@ An origin is the issuing rule, subject, committed use or declaration context and
 
 | Owner | Allowed direct dependencies and output |
 | --- | --- |
-| `tsonic/src/index.ts` | Re-export entry and named request/result types only. |
-| `src/project/request.ts` | Explicit input validation and preparation. SDK types only. Pass the typed environment without interpreting declarations. |
-| `src/check.ts` | Prepared project → TSTS's `checkTsonicProject` once → public result. No syntax or checker algorithm. |
-| `src/project/outcome.ts` | Discriminate outcomes without recomputing validity. Reuse the SDK result where no mapping is necessary; remove the module if it only aliases a type. |
-| `tsts/assembly/sdk` | Project construction, actual parser/binder/checker integration, program-owned views and publication. No Host dependency. |
+| `tsonic/src/index.ts` | Re-export `checkTsonicProject` as `checkSource` from the SDK root, with `SourceProject`, `TsonicOutcome` as `CheckResult` and `TsonicProgram` as `CheckedSource`. No other production module, option conversion or second verdict. |
+| `tsts/assembly/sdk` | Single request validation and preparation, project construction, actual parser/binder/checker integration, program-owned views and publication. No Host dependency. |
 | `tsts/assembly/language` | Named TypeScript owners in [Checker](CHECKER.md). Use generated typed checker services and source declarations, not SDK publication or command-line machinery. |
 | `tsts` source preparation | Pinned compiler inputs, selected integration edits, normal generic GoToTS generation, independent stock baseline. No target policy. |
 | Output driver | After frontend acceptance: pass the checked program and explicit output request to the selected target. No dependency on the driver in the checker, SDK source entry or Host. Never dispatch a failed or blocked program. |

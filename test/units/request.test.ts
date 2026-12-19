@@ -1,47 +1,38 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { prepareProject } from "../../dist/project/request.js";
-import type { SourceProject } from "@tsonic/host";
+import { checkSource, type SourceProject } from "@tsonic/host";
+import { accepted, entry, environment, project } from "../e2e/project.ts";
 
-const environment = {
-    files: new Map([["/src/project.json", "{}"]]),
-    currentDirectory: "/src",
-    includeBundledLibraries: false,
-    useCaseSensitiveFileNames: true,
-};
-const roots = { ...environment, mode: "roots", rootFiles: [], compilerOptions: {} } satisfies SourceProject;
-const config = { ...environment, mode: "config", configFileName: "/src/project.json" } satisfies SourceProject;
-
-test("root and config requests forward only their own compiler inputs", () => {
-    const selectedLibraries = new Map([["lib.es5.d.ts", "/src/base.d.ts"]]);
-    const prepared = prepareProject({ ...roots, selectedLibraries });
-    if (prepared.kind !== "ready") assert.fail(prepared.field);
-    assert.ok(prepared.options.files === roots.files);
-    assert.ok(prepared.options.selectedLibraries === selectedLibraries);
-    assert.ok(prepared.options.rootFiles === roots.rootFiles);
-    assert.ok(prepared.options.compilerOptions === roots.compilerOptions);
-    assert.equal("configFileName" in prepared.options, false);
-
-    const configured = prepareProject(config);
-    if (configured.kind !== "ready") assert.fail(configured.field);
-    assert.equal(configured.options.configFileName, config.configFileName);
-    assert.equal("rootFiles" in configured.options, false);
-    assert.equal("compilerOptions" in configured.options, false);
+test("roots and config choose only their own source inputs, not ambient files or output options", () => {
+    const input = project("export {};");
+    const configFileName = "/src/project.json";
+    input.files.set(configFileName, JSON.stringify({ files: [] }));
+    const config = { ...environment, mode: "config", configFileName, files: input.files } satisfies SourceProject;
+    assert.equal(accepted(config).roots.length, 0);
+    assert.equal(accepted(input).roots.length, 1);
+    const invalid: readonly object[] = [
+        { ...input, configFileName }, { ...config, rootFiles: [entry] },
+        { ...input, rootFiles: ["./main.ts"] }, { ...input, useCaseSensitiveFileNames: false,
+            files: new Map([[entry, "export {};"], [entry.toUpperCase(), "export {};"]]) },
+    ];
+    for (const replacement of invalid) {
+        const outcome = checkSource({ ...input, ...replacement });
+        assert.equal(outcome.kind, "invalid-request");
+    }
 });
 
 test("a request cannot discover a project or enable compiler plugins", () => {
-    const sparse: string[] = [];
-    sparse.length = 1;
-    assert.deepEqual(prepareProject({ ...roots, rootFiles: sparse }),
-        { kind: "invalid-request", field: "rootFiles" });
-    for (const configFileName of ["project.json", "/src/absent.json"]) {
-        assert.deepEqual(prepareProject({ ...config, configFileName }),
-            { kind: "invalid-request", field: "configFileName" });
+    const input = project("export {};");
+    const extras: readonly object[] = [
+        { compilerOptions: { noCheck: true } }, { extensionHostOptions: {} }, { target: "es2024" },
+        { extensions: [] }, { noEmit: false }, { analyze: () => assert.fail("invoked") },
+    ];
+    for (const unwanted of extras) {
+        const outcome = checkSource({ ...input, ...unwanted });
+        if (outcome.kind !== "invalid-request") assert.fail("Accepted unexpected input");
+        assert.equal(outcome.field, Object.keys(unwanted)[0]);
     }
-    assert.deepEqual(prepareProject({ ...roots, currentDirectory: "." }),
-        { kind: "invalid-request", field: "currentDirectory" });
-    const injected = { ...roots, extensionHostOptions: { extensions: [] } };
-    assert.deepEqual(prepareProject(injected), { kind: "invalid-request", field: "extensions" });
-    const plugin = { ...roots, extensions: [{ analyzeSource: () => assert.fail("untrusted callback") }] };
-    assert.deepEqual(prepareProject(plugin), { kind: "invalid-request", field: "extensions" });
+    const nested = { ...input, environment: { ...input.environment, plugins: [] } };
+    const outcome = checkSource(nested);
+    assert.ok(outcome.kind === "invalid-request" && outcome.field === "environment.plugins");
 });

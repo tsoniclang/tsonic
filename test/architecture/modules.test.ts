@@ -4,37 +4,44 @@ import { sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 
-const families = [
-    "attributes", "compile-time", "fixed-arrays", "memory", "ownership", "pointers",
-    "primitives", "references", "safety", "strings", "values",
-];
-const familyFiles = families.map(name => name + "/declarations.ts");
 const sdk = "@tsoniclang/tsts";
-const project = ["./project/request.js", "./project/outcome.js"];
 
-function allowed(file: string, specifier: string, typeOnly: boolean): boolean {
-    if (file === "index.ts") return [...project, "./check.js"].includes(specifier);
-    if (file === "check.ts") return specifier === sdk || project.includes(specifier);
-    if (!typeOnly) return false;
-    if (familyFiles.includes(file)) return specifier === sdk || specifier === "../source/declarations.js";
-    if (file === "source/modules.ts") {
-        return specifier === sdk || specifier === "./declarations.js"
-            || families.some(name => specifier === "../" + name + "/declarations.js");
+function boundary(file: string, syntax: ts.SourceFile): void {
+    const exported = new Map<string, string>();
+    for (const statement of syntax.statements) {
+        if (!ts.isExportDeclaration(statement) || !statement.moduleSpecifier
+            || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== sdk
+            || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) {
+            assert.fail(file + ": only named exports from the SDK root may cross the boundary");
+        }
+        for (const item of statement.exportClause.elements) {
+            const mode = statement.isTypeOnly || item.isTypeOnly ? "type" : "value";
+            const name = item.name.text;
+            assert.ok(!exported.has(name), "Duplicate export " + name);
+            exported.set(name, mode + ":" + (item.propertyName ?? item.name).text);
+        }
     }
-    return specifier === sdk;
+    assert.deepEqual(Object.fromEntries(exported), {
+        checkSource: "value:checkTsonicProject",
+        SourceProject: "type:SourceProject",
+        CheckResult: "type:TsonicOutcome",
+        CheckedSource: "type:TsonicProgram",
+    });
 }
 
 function checkImports(file: string, source: string): void {
     const syntax = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+    if (file === "index.ts") return boundary(file, syntax);
     function visit(node: ts.Node): void {
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             const name = node.moduleSpecifier;
             if (!name) return;
             if (!ts.isStringLiteral(name)) assert.fail(file + ": expected a literal specifier");
             const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly === true : node.isTypeOnly;
-            const valid = file.startsWith("test/e2e/")
-                ? ["@tsonic/host", sdk, "./project.ts", "node:assert/strict", "node:test"].includes(name.text)
-                : allowed(file, name.text, typeOnly);
+            const valid = file.startsWith("test/e2e/") && (
+                ["@tsonic/host", "./project.ts", "node:assert/strict", "node:test"].includes(name.text)
+                || (name.text === sdk && typeOnly)
+            );
             assert.ok(valid, file + " cannot depend on " + name.text);
         } else if (ts.isImportTypeNode(node) || ts.isImportEqualsDeclaration(node)
             || (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
@@ -53,17 +60,20 @@ function sources(directory: string) {
 
 test("Host dependencies follow the module boundary, including erased type edges", () => {
     const files = sources("src");
-    const expected = [
-        "index.ts", "check.ts", "project/request.ts", "project/outcome.ts",
-        "source/declarations.ts", "source/modules.ts", ...familyFiles,
-    ];
-    assert.deepEqual(files.sort(), expected.sort());
+    assert.deepEqual(files, ["index.ts"]);
     for (const file of files) checkImports(file, readFileSync("src/" + file, "utf8"));
     for (const file of sources("test/e2e")) checkImports("test/e2e/" + file, readFileSync("test/e2e/" + file, "utf8"));
 });
 
 test("a sibling type, runtime dependency, deep SDK import or private end-to-end shortcut fails", () => {
-    const file = "values/declarations.ts";
+    for (const invalid of [
+        'export { checkProject as checkSource } from "@tsoniclang/tsts";',
+        'export * from "@tsoniclang/tsts";',
+        'export { checkSource } from "./check.js";',
+        'import "./project/request.js";',
+        'export function checkSource() {}',
+    ]) assert.throws(() => checkImports("index.ts", invalid));
+    const file = "test/e2e/example.ts";
     assert.throws(() => checkImports(file, 'import type { SafetySubject } from "../safety/declarations.js";'),
         /cannot depend/);
     assert.throws(() => checkImports(file, 'import "@tsoniclang/tsts";'), /cannot depend/);

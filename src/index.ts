@@ -1,3 +1,4 @@
-export { checkSource, type CheckResult } from "./check.js";
-export type { SourceProject } from "./project/request.js";
-export type { CheckedSource } from "./project/outcome.js";
+export { checkTsonicProject as checkSource } from "@tsoniclang/tsts";
+export type {
+    SourceProject, TsonicOutcome as CheckResult, TsonicProgram as CheckedSource,
+} from "@tsoniclang/tsts";

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkSource, type SourceProject } from "@tsonic/host";
-import { checkProject } from "@tsoniclang/tsts";
-import { accepted, entry, environment, options, project, rejected } from "./project.ts";
+import { accepted, entry, environment, project, rejected } from "./project.ts";
 
 test("explicit roots ignore unrelated files and config; an empty root set stays empty", () => {
     const input = project("export const ok = true;");
@@ -23,16 +22,17 @@ test("config inheritance controls checking and resolves actual imports", () => {
     ]);
     const input = { ...environment, mode: "config", files, configFileName } satisfies SourceProject;
     assert.ok(rejected(input).some(issue => issue.code === 5083));
-    files.set("/src/base.json", JSON.stringify({ compilerOptions: { ...options, noCheck: false } }));
+    files.set("/src/base.json", JSON.stringify({ compilerOptions: { strict: true, noCheck: false } }));
     const program = accepted(input);
     const declarations = program.getSourceFile("/src/lib.d.ts");
     assert.ok(declarations !== undefined && program.ast.isDeclarationFile(declarations));
-    files.set("/src/base.json", JSON.stringify({ compilerOptions: { ...options, noCheck: true } }));
-    assert.equal(checkSource(input).kind, "checking-disabled");
+    files.set("/src/base.json", JSON.stringify({ compilerOptions: { strict: true, noCheck: true } }));
+    assert.ok(rejected(input).some(issue => issue.code === 100001));
     files.set(configFileName, "bad");
     assert.ok(rejected(input).some(issue => issue.code === 1005 && issue.file !== undefined));
     files.delete(configFileName);
-    assert.deepEqual(checkSource(input), { kind: "invalid-request", field: "configFileName" });
+    const missing = checkSource(input);
+    assert.ok(missing.kind === "invalid-request" && missing.field === "configFileName");
 });
 
 test("case policy and package declarations are resolved by the compiler", () => {
@@ -61,7 +61,7 @@ test("selected libraries keep their source identity and resolve siblings from th
     input.files.set(library, text);
     input.files.set(sibling, "declare const selected: number;");
     input.files.set("/src/values.d.ts", "declare const selected: string;");
-    const request = { ...input, selectedLibraries: new Map([["lib.es5.d.ts", library]]) };
+    const request = { ...input, environment: { ...input.environment, libraryFiles: new Map([["lib.es5.d.ts", library]]) } };
     const program = accepted(request);
     const file = program.getSourceFile(library);
     if (!file) assert.fail("Missing selected library");
@@ -76,7 +76,7 @@ test("selected libraries keep their source identity and resolve siblings from th
 
 test("explicitly empty selected libraries do not fall back to bundled definitions", () => {
     const input = project("export const n = 1;");
-    const errors = rejected({ ...input, selectedLibraries: new Map() });
+    const errors = rejected({ ...input, environment: { ...input.environment, libraryFiles: new Map() } });
     assert.ok(errors.some(issue => issue.code === 2726));
     assert.ok(accepted(input).getSourceFile(entry) !== undefined);
 });
@@ -84,7 +84,7 @@ test("explicitly empty selected libraries do not fall back to bundled definition
 test("configuration includes and excludes enumerate the in-memory tree only", () => {
     const configFileName = "/src/tsconfig.json";
     const files = new Map([
-        [configFileName, JSON.stringify({ compilerOptions: options, include: ["lib/**/*.ts"], exclude: ["lib/skip"] })],
+        [configFileName, JSON.stringify({ compilerOptions: { strict: true }, include: ["lib/**/*.ts"], exclude: ["lib/skip"] })],
         ["/src/lib/deep/main.ts", "const invalid: number = false;"],
         ["/src/lib/skip/broken.ts", "const incomplete = ;"],
         ["/src/outside.ts", "const other = ;"],
@@ -101,18 +101,28 @@ test("compiler byte offsets are not used as JavaScript offsets in diagnostics", 
     assert.match(issue.message, /missing/);
 });
 
-test("fileless options and independent source errors survive in original compiler order", () => {
+test("fileless selection failures and independent source errors retain their original sites", () => {
     const input = project("function unused(){ return absent; } const bad: number = false;");
-    const compilerOptions = { ...options, target: "invalid" };
-    const direct = checkProject({ ...input, compilerOptions });
-    if (direct.kind !== "program") assert.fail("Compiler discarded the independent program");
-    const issues = rejected({ ...input, compilerOptions });
-    assert.ok(issues.some(issue => issue.code === 6046 && issue.file === undefined));
-    assert.ok(issues.some(issue => issue.code === 2322));
-    assert.ok(issues.some(issue => issue.code === 2304));
-    const sites = issues.map(issue => [issue.code, issue.category, issue.loc.pos, issue.loc.end]);
-    assert.deepEqual(sites, direct.program.diagnostics.map(issue =>
-        [issue.code, issue.category, issue.loc.pos, issue.loc.end]));
+    const issues = rejected({ ...input, rootFiles: [...input.rootFiles, "/src/missing.ts"] });
+    assert.deepEqual(issues.map(issue => issue.code), [6053, 2304, 2322]);
+    assert.equal(issues[0]?.file, undefined);
+    assert.ok(issues[1]?.file && issues[1].file === issues[2]?.file);
+    const source = input.files.get(entry);
+    if (!source) assert.fail("Missing source");
+    assert.deepEqual(issues.slice(1).map(issue => source.slice(issue.loc.pos, issue.loc.end)), ["absent", "bad"]);
+});
+
+test("suppression comments, skipping and writer options cannot admit an unchecked file", () => {
+    const invalid = project("// @ts-ignore\nconst bad: number = false;");
+    assert.ok(rejected(invalid).some(issue => issue.code === 100002));
+    accepted(project('const text = "// @ts-ignore";'));
+    for (const compilerOptions of [{ noCheck: true }, { skipLibCheck: true }, { target: "es2022" }]) {
+        const configFileName = "/src/config.json";
+        const input = project("export const valid = true;");
+        input.files.set(configFileName, JSON.stringify({ compilerOptions, files: ["main.ts"] }));
+        const config = { ...environment, mode: "config", files: input.files, configFileName } satisfies SourceProject;
+        assert.ok(rejected(config).some(issue => issue.code === 100001));
+    }
 });
 
 test("syntax errors and duplicate bindings reject before a program can escape", () => {

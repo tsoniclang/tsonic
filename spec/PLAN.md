@@ -49,7 +49,7 @@ In that same experiment run `relay` with one original inner call. Check the thre
 
 ### Host transition inventory
 
-The current entry is `src/index.ts` → `src/check.ts` → `src/project/{request,outcome}.ts`. The declaration-only families do not participate in the actual call. Keep the public concept of checking, not a second authority in private types. Delete superseded declarations and admission code at the Host switch; never keep both contracts. Each source capability below has a destination or explicit exclusion. Future unimplemented operations remain outside executable acceptance.
+The public `src/index.ts` must expose the checking entry itself, not a second authority in private types. The following is a removal and destination checklist, not a list of permissible Host files. Each source capability has a destination or explicit exclusion. Unimplemented operations remain outside executable acceptance.
 
 | Host owner | Destination and tests |
 | --- | --- |

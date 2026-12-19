@@ -1,78 +1,34 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkProject, type CompilerExtension } from "@tsoniclang/tsts";
-import { sourceOutcome } from "../../dist/project/outcome.js";
+import { checkSource } from "@tsonic/host";
+import { checkTsonicProject } from "@tsoniclang/tsts";
+import { accepted, entry, project, rejected } from "../e2e/project.ts";
 
-function sessionFor(source: string, noCheck: boolean, extensions: readonly CompilerExtension[] = []) {
-    const result = checkProject({
-        includeBundledLibraries: true,
-        useCaseSensitiveFileNames: true,
-        currentDirectory: "/src",
-        files: new Map([["/src/main.ts", source]]),
-        rootFiles: ["main.ts"],
-        compilerOptions: { strict: true, lib: ["es5"], noCheck },
-        extensions,
-    });
-    if (result.kind !== "program") assert.fail("Expected a program");
-    return result;
-}
-
-test("acceptance borrows the single final program, including its AST and queries", () => {
-    const session = sessionFor("const valid = true;", false);
-    const checked = session.program;
-    const result = sourceOutcome(session);
-    if (result.kind !== "accepted") assert.fail(result.kind);
-    assert.ok(result.program === checked);
+test("one checking authority owns file identity, diagnostics and final acceptance", () => {
+    assert.ok(checkSource === checkTsonicProject);
+    const program = accepted(project("export const message = 'test';"));
+    const root = program.roots[0];
+    if (!root) assert.fail("Missing root");
+    assert.ok(root === program.getSourceFile(entry));
+    assert.ok(program.getSourceFileQueries(root).sourceFile === root);
+    assert.equal(program.diagnostics.length, 0);
+    assert.ok(Object.isFrozen(program));
+    const bad = rejected(project("export const missing: number = false; function f(){ return absent; }"));
+    assert.deepEqual(bad.map(issue => issue.code), [2322, 2304]);
+    assert.ok(bad[0]?.file !== undefined && bad[0].file === bad[1]?.file);
+    assert.ok(!program.containsSourceFile(bad[0].file));
 });
 
-test("rejection retains both original diagnostic collections and no program", () => {
-    const session = sessionFor("const invalid: string = 42;", false);
-    const checked = session.program;
-    const result = sourceOutcome(session);
-    if (result.kind !== "rejected") assert.fail(result.kind);
-    assert.ok(result.diagnostics === checked.diagnostics);
-    assert.ok(result.extensionDiagnostics === checked.extensionDiagnostics);
-    assert.ok(result.diagnostics.some(issue => issue?.code === 2322));
-    assert.equal(result.diagnostics.find(issue => issue.code === 2322)?.fileName, "/src/main.ts");
-    assert.equal("program" in result, false);
-});
-
-test("the compiler's own extension diagnostics decide acceptance without a second check", () => {
-    for (const category of ["warning", "error"] as const) {
-        let visits = 0;
-        const session = sessionFor("export const valid = 1;", false, [{
-            identity: { id: "fixture", version: "1", diagnosticRange: { start: 9100000, end: 9100000 } },
-            analyzeSource({ source, diagnostics }) {
-                visits++;
-                const node = source.getSourceFile("/src/main.ts");
-                if (!node) assert.fail("Missing checked source");
-                diagnostics.append({
-                    extensionId: "fixture", extensionCode: "source", numericCode: 9100000,
-                    message: "Selected source", nodeOrSpan: node, category,
-                });
-            },
-        }]);
-        const result = sourceOutcome(session);
-        assert.equal(visits, 1);
-        const diagnostics = session.program.extensionDiagnostics;
-        assert.equal(diagnostics.length, 1);
-        assert.equal(diagnostics[0]?.category, category);
-        assert.ok(diagnostics[0]?.nodeOrSpan === session.program.getSourceFile("/src/main.ts"));
-        if (category === "warning") {
-            if (result.kind !== "accepted") assert.fail(result.kind);
-            assert.ok(result.program === session.program);
-        } else {
-            if (result.kind !== "rejected") assert.fail(result.kind);
-            assert.ok(result.extensionDiagnostics === diagnostics);
-            assert.equal("program" in result, false);
-        }
+test("neither an unchecked setup nor an incomplete comparison can escape as a checked program", () => {
+    const code = "type Repeat<T> = T extends unknown ? Repeat<T> : never; type Demand = Repeat<true>;";
+    for (const prefix of ["", "const bad: string = false; "]) {
+        const result = checkSource(project(prefix + code));
+        if (result.kind !== "blocked") assert.fail(result.kind);
+        assert.equal("program" in result, false);
+        assert.equal(result.stop.kind, "limit");
+        assert.equal(result.stop.fileName, entry);
+        assert.equal(result.diagnostics.some(issue => issue.code === 2322), prefix.length !== 0);
     }
-});
-
-test("a diagnostic-free noCheck session is not an accepted program", () => {
-    const session = sessionFor("const invalid: string = 42;", true);
-    assert.equal(session.program.diagnostics.length, 0);
-    const result = sourceOutcome(session);
-    assert.equal(result.kind, "checking-disabled");
-    assert.equal("program" in result, false);
+    const input = project("// @ts-nocheck\nexport const valid = 1;");
+    assert.ok(rejected(input).some(issue => issue.code === 100002));
 });

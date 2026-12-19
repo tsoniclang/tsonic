@@ -12,6 +12,8 @@ export type PublicContract = [
     ExpectFalse<(Omit<Roots, "configFileName"> & { configFileName: string }) extends SourceProject ? true : false>,
     ExpectFalse<(Omit<Config, "rootFiles"> & { rootFiles: string[] }) extends SourceProject ? true : false>,
     ExpectFalse<(Omit<Config, "compilerOptions"> & { compilerOptions: {} }) extends SourceProject ? true : false>,
+    ExpectFalse<(Omit<Roots, "compilerOptions"> & { compilerOptions: {} }) extends SourceProject ? true : false>,
+    ExpectFalse<"checkProject" extends keyof typeof import("@tsonic/host") ? true : false>,
     ExpectFalse<"program" extends keyof CheckedSource ? true : false>,
     ExpectFalse<"sourceFacts" extends keyof CheckedSource ? true : false>,
     ExpectFalse<"extensionHostOptions" extends keyof SourceProject ? true : false>,

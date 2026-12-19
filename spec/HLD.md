@@ -53,7 +53,7 @@ The boxes inside the checker are collaborating decisions, **not** independent pa
 
 | Owner | Decides | Must not decide |
 | --- | --- | --- |
-| Project boundary (`tsonic`) | Admissible request, selected inputs, stopping and public success/failure | Expression meaning, overloads, interpreting diagnostic text |
+| Project boundary (`tsonic`) | Named checking entry and source inputs/results shared with the TSTS language entry | A second admission or verdict, expression meaning, overloads, interpreting diagnostic text |
 | Generated TSTS syntax and binding | Real files, tokens, node roles, scopes, alias targets and flow | Native type from a name or backend version |
 | TSTS language implementation | Type formation, inference, operations, evaluation, origin and exit obligations; diagnostics at the deciding use | Storage layout, compiler invocation for another language |
 | Language declarations | Which definition supplies a recognized intrinsic, operator, mode or kind | New semantics from structural resemblance, user-defined truth about an external API |
@@ -61,9 +61,11 @@ The boxes inside the checker are collaborating decisions, **not** independent pa
 | Environment supplied to checking | Exact declarations, external contracts, platform facts requested by the program | Compiler-host defaults, hidden decisions about source validity |
 | Later backend | Represent checked behavior or identify an unsupported capability | Change source meaning, rerun overload resolution or turn a static obligation into a dynamic guard |
 
-The Host is intentionally thin. Its job is **not** to repair a broad TypeScript type using metadata after the fact. Metadata describing an actual decision is valuable; metadata that competes with the checker is not. A declaration provider introduces symbols, not an alternative implementation of inference.
+The Host is the public name for the TSTS source entry, not a service around it. Its job is **not** to repair a broad TypeScript type using metadata after the fact. Metadata describing an actual decision is valuable; metadata that competes with the checker is not. A declaration provider introduces symbols, not an alternative implementation of inference.
 
 For example, [both references can already be marked as integers](AUDIT.md#a-correct-marker-can-accompany-the-wrong-selection) while the ordinary TypeScript checker still selects the first of two numerically identical overloads. A Tsonic caller must see the native distinction **during** selection. The existing compiler bootstrap checks ordinary TypeScript; its annotation tools are not a second way to check Tsonic.
+
+The source environment supplies declarations that can stand behind their promises. An opaque `Function` is not evidence that an arbitrary argument list can be passed to it. A generator requiring a completion value cannot promise callers that they can always leave that value out. Fix such contradictions in the selected library contract, **not** by making method parameters less strict, skipping declaration checks or altering ordinary TypeScript.
 
 ### Guarantees across the boundary
 
