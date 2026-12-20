@@ -1,0 +1,43 @@
+import type { Span } from "../model/span.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+
+export type ResultKind = "VoidType" | "BooleanType";
+export type Form = "Function" | "BindingName" | ResultKind | "GroupedType" | "Block";
+
+export class Completion implements ImplicitlyCopyable {
+    readonly form: Form;
+    readonly span: Span;
+    readonly width: uint32;
+
+    constructor(form: Form, span: Span, width: uint32) {
+        this.form = form;
+        this.span = span;
+        this.width = width;
+    }
+}
+
+export class Completions {
+    private events = new List<Completion>();
+    private decoded = new List<string | null>();
+
+    count(): uint32 { return this.events.count(); }
+    at(position: uint32): Completion { return this.events.at(position); }
+
+    name(this: mut<Completions>, span: Span, decoded: string | null): void {
+        this.decoded.append(decoded);
+        this.events.append(new Completion("BindingName", span, 1));
+    }
+
+    decodedName(position: uint32): string | null { return this.decoded.at(position); }
+
+    leaf(this: mut<Completions>, form: ResultKind | "Block", span: Span): void {
+        this.events.append(new Completion(form, span, 1));
+    }
+
+    close(this: mut<Completions>, form: "GroupedType" | "Function", span: Span, first: uint32): void {
+        const end = this.count();
+        if (first >= end) throw new Error("Missing child");
+        this.events.append(new Completion(form, span, end - first + 1));
+    }
+}

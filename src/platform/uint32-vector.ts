@@ -18,6 +18,13 @@ export class Uint32Vector {
         this.used = 0;
     }
 
+    pop(this: mut<Uint32Vector>): uint32 {
+        if (this.used === 0) throw new RangeError("Empty index stack");
+        const value = this.at(this.used - 1);
+        this.used -= 1;
+        return value;
+    }
+
     reserve(this: mut<Uint32Vector>, count: uint32): boolean {
         if (!isUint32(count) || count > this.limit) return false;
         if (count > this.storage.length) {

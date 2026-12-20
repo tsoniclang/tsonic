@@ -22,30 +22,30 @@ function stopped(outcome: Outcome, dimension: Dimension, ceiling: number, used: 
 }
 
 test("exact module, source and node requirements; function storage is indivisible", () => {
-    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0)).kind(), Accepted);
-    stopped(check(good, new ProjectLimits(0, 0, 0, 0)), "modules", 0, 0, 1, "inventory", null);
+    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0, 128)).kind(), Accepted);
+    stopped(check(good, new ProjectLimits(0, 0, 0, 0, 128)), "modules", 0, 0, 1, "inventory", null);
     for (let bytes = 0; bytes < 31; bytes++) {
-        stopped(check(good, new ProjectLimits(1, bytes, 0, 0)), "bytes", bytes, 0, 31, "decode", null);
+        stopped(check(good, new ProjectLimits(1, bytes, 0, 0, 128)), "bytes", bytes, 0, 31, "decode", null);
     }
-    stopped(check(good, new ProjectLimits(1, 31, 0, 0)), "nodes", 0, 0, 1, "module", [0, 0]);
+    stopped(check(good, new ProjectLimits(1, 31, 0, 0, 128)), "nodes", 0, 0, 1, "module", [0, 0]);
     for (let nodes = 1; nodes <= 4; nodes++) {
-        stopped(check(good, new ProjectLimits(1, 31, nodes, 0)), "nodes", nodes, 1, 4, "function", [0, 31]);
+        stopped(check(good, new ProjectLimits(1, 31, nodes, 0, 128)), "nodes", nodes, 1, 4, "function", [0, 31]);
     }
     for (let nodes = 5; nodes <= 8; nodes++) {
-        stopped(check(two, new ProjectLimits(1, 58, nodes, 0)), "nodes", nodes, 5, 4, "function", [27, 58]);
+        stopped(check(two, new ProjectLimits(1, 58, nodes, 0, 128)), "nodes", nodes, 5, 4, "function", [27, 58]);
     }
-    assert.equal(check(two, new ProjectLimits(1, 58, 9, 0)).kind(), Accepted);
+    assert.equal(check(two, new ProjectLimits(1, 58, 9, 0, 128)).kind(), Accepted);
 });
 
 test("the first unpaid operation wins, before scanning trailing input or sorting diagnostics", () => {
     const trailing = good + " /*";
-    stopped(check(trailing, new ProjectLimits(1, 34, 4, 0)), "nodes", 4, 1, 4, "function", [0, 31]);
-    const issues = check(trailing, new ProjectLimits(1, 34, 5, 1)).diagnostics();
+    stopped(check(trailing, new ProjectLimits(1, 34, 4, 0, 128)), "nodes", 4, 1, 4, "function", [0, 31]);
+    const issues = check(trailing, new ProjectLimits(1, 34, 5, 1, 128)).diagnostics();
     assert.equal(issues.count(), 1);
     assert.equal(issues.at(0).code(), "SYN01");
-    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 0)), "diagnostics", 0, 0, 1, "BODY01", [33, 34]);
-    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 1)), "diagnostics", 1, 1, 1, "ENTRY02", [24, 31]);
-    const rejected = check(wrongResult, new ProjectLimits(1, 34, 5, 2));
+    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 0, 128)), "diagnostics", 0, 0, 1, "BODY01", [33, 34]);
+    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 1, 128)), "diagnostics", 1, 1, 1, "ENTRY02", [24, 31]);
+    const rejected = check(wrongResult, new ProjectLimits(1, 34, 5, 2, 128));
     assert.equal(rejected.kind(), Rejected);
     assert.deepEqual([rejected.diagnostics().at(0).code(), rejected.diagnostics().at(1).code()], ["ENTRY02", "BODY01"]);
 });
@@ -53,15 +53,15 @@ test("the first unpaid operation wins, before scanning trailing input or sorting
 test("decode charge is for the entire view before its contents, in sorted module order", () => {
     const row = new SourceInput(root(), "entry.ts", "src/entry.ts", Uint8Array.of(0xed, 0xa0, 0x80));
     for (const bytes of [0, 1, 2]) {
-        const project = new SourceProject(root(), [row], new ProjectLimits(1, bytes, 0, 0));
+        const project = new SourceProject(root(), [row], new ProjectLimits(1, bytes, 0, 0, 128));
         stopped(checkSource(project), "bytes", bytes, 0, 3, "decode", null);
     }
-    const invalid = checkSource(new SourceProject(root(), [row], new ProjectLimits(1, 3, 0, 0)));
+    const invalid = checkSource(new SourceProject(root(), [row], new ProjectLimits(1, 3, 0, 0, 128)));
     assert.equal(invalid.kind(), Invalid);
     assert.equal(invalid.inputIssues().at(0).code(), "IN05");
     const other = source("bad!", new ModuleKey("a", "entry"));
     for (const inputs of [[source(two), other], [other, source(two)]]) {
-        const checkWith = (bytes: number) => checkSource(new SourceProject(root(), inputs, new ProjectLimits(2, bytes, 9, 0)));
+        const checkWith = (bytes: number) => checkSource(new SourceProject(root(), inputs, new ProjectLimits(2, bytes, 9, 0, 128)));
         for (let bytes = 4; bytes <= 61; bytes++) stopped(checkWith(bytes), "bytes", bytes, 4, 58, "decode", null);
         assert.equal(checkWith(62).kind(), Accepted);
     }

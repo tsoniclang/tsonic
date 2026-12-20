@@ -9,7 +9,7 @@ the corresponding earlier assumption; never keep two scanners or checkers.
    raw ranges while decoding escapes. Test scalar names through a real
    duplicate, exported entry and public reader. Separately test numeric,
    string and punctuation boundaries. See [Scanning](SCANNING.md).
-2. **Syntax ownership.** Replace the fixed four-child reservation with
+2. **[Syntax ownership](TREE.md).** Replace the fixed four-node layout with
    bounded preorder rows, ordered direct child ranges and role-specific
    data. Keep code and source names separate. Budget before descending,
    release speculative work on ambiguity and refuse at the actual limit.

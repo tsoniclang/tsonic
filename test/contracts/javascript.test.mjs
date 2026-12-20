@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { checkSource, Invalid, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
 
 const root = new ModuleKey("package", "entry");
-const limits = new ProjectLimits(1, 31, 5, 0);
+const limits = new ProjectLimits(1, 31, 5, 0, 128);
 const project = (inputs) => new SourceProject(root, inputs, limits);
 const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
 
@@ -22,12 +22,13 @@ test("untyped projects cannot pass a structural imitation or silently coerce lim
     invalid(project(null), "IN01", "inputs");
     invalid(new SourceProject(root, [], {}), "IN01", "limits");
     for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
-        for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics"].entries()) {
-            const caps = [1, 31, 5, 0];
+        for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth"].entries()) {
+            const caps = [1, 31, 5, 0, 128];
             caps[index] = amount;
             invalid(new SourceProject(root, [], new ProjectLimits(...caps)), "IN02", field);
         }
     }
+    invalid(new SourceProject(root, [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
     invalid(project(new Array(1)), "IN03", "row");
     invalid(project([{}]), "IN03", "row");
     invalid(project([new SourceInput(null, "a", "b", new Uint8Array())]), "IN03", "key");

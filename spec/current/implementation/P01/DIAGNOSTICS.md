@@ -19,7 +19,7 @@ can refer to its site but cannot emit it again.
 | Input code | Producer and primary data |
 | --- | --- |
 | IN01 | Invalid envelope, root shape or root key: field |
-| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics order |
+| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics, depth order |
 | IN03 | Missing row, malformed key/path or invalid byte view: inventory field |
 | IN04 | Duplicate module: repeated key |
 | IN05 | Malformed UTF-8: module key and diagnostic path |

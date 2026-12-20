@@ -29,10 +29,12 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const types = new Types();
     const callables = new Uint32Vector(bindings.count());
     const annotations = new Uint32Vector(bindings.count());
-    for (let position: uint32 = 0; position < bindings.count(); position++) {
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const annotation = syntax.child(bindings.functionNode(id), 1);
-        const kind = syntax.kind(annotation);
+        let type = annotation;
+        while (syntax.kind(type) === "GroupedType") type = syntax.child(type, 0);
+        const kind = syntax.kind(type);
         if (kind !== "VoidType" && kind !== "BooleanType") throw new Error("Invalid result annotation");
         const result = types.primitive(kind === "VoidType" ? "Void" : "Boolean");
         callables.append(types.callable(result).index());

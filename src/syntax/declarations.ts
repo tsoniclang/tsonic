@@ -4,6 +4,8 @@ import { Span } from "../model/span.js";
 import type { Expectation, Production, TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Completions } from "./events.js";
 import { Scanner } from "./scan.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
@@ -69,6 +71,7 @@ class Parser {
     private readonly text: SourceText;
     private scanner: Scanner;
     private builder: SyntaxBuilder;
+    private groups: Uint32Vector;
     private complete = true;
     private inside = false;
 
@@ -76,6 +79,7 @@ class Parser {
         this.text = unit.text();
         this.scanner = new Scanner(this.text);
         this.builder = new SyntaxBuilder(unit);
+        this.groups = new Uint32Vector(this.text.length);
     }
 
     parse(this: mut<Parser>, reports: mut<Reports>): Syntax | null {
@@ -136,12 +140,9 @@ class Parser {
         if (!this.scanner.scan(reports)) return false;
         if (this.scanner.kind() !== "Colon") return this.failure(reports, "Colon", "Result", false);
         if (!this.scanner.scan(reports)) return false;
-        const resultKind = this.scanner.kind();
-        if (resultKind !== "Void" && resultKind !== "BooleanType") {
-            return this.failure(reports, "Result", "Result", word(resultKind) || resultKind === "LParen");
-        }
-        const result = this.span();
-        if (!this.scanner.scan(reports)) return false;
+        const events = new Completions();
+        events.name(name, decoded);
+        if (!this.result(events, reports)) return false;
         if (this.scanner.kind() === "Semicolon" || this.scanner.kind() === "End") {
             reports.report(Finding.missingBody(this.span(), name));
             return false;
@@ -151,8 +152,31 @@ class Parser {
         const blockStart = this.scanner.start();
         if (!this.scanner.scan(reports)) return false;
         if (this.scanner.kind() !== "RBrace") return this.failure(reports, "RBrace", "Block", this.scanner.kind() !== "End");
-        return this.builder.appendFunction(exported, new Span(start, this.scanner.end()), name, decoded, result,
-            resultKind === "Void" ? "VoidType" : "BooleanType", new Span(blockStart, this.scanner.end()), reports);
+        events.leaf("Block", new Span(blockStart, this.scanner.end()));
+        events.close("Function", new Span(start, this.scanner.end()), 0);
+        return this.builder.appendFunction(exported, events, reports);
+    }
+
+    private result(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        const first = events.count();
+        this.groups.clear();
+        while (this.scanner.kind() === "LParen") {
+            if (!reports.enterType(this.groups.count(), this.span())) return false;
+            this.groups.append(this.scanner.start());
+            if (!this.scanner.scan(reports)) return false;
+        }
+        const kind = this.scanner.kind();
+        if (kind !== "Void" && kind !== "BooleanType") {
+            return this.failure(reports, "Result", "Result", word(kind));
+        }
+        events.leaf(kind === "Void" ? "VoidType" : "BooleanType", this.span());
+        if (!this.scanner.scan(reports)) return false;
+        while (this.groups.count() !== 0) {
+            if (this.scanner.kind() !== "RParen") return this.failure(reports, "RParen", "Result", false);
+            events.close("GroupedType", new Span(this.groups.pop(), this.scanner.end()), first);
+            if (!this.scanner.scan(reports)) return false;
+        }
+        return true;
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
@@ -162,9 +186,9 @@ class Parser {
             if (kind === "End" || kind === "Other") return false;
             if (depth === 0 && (kind === "Export" || kind === "Function")) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
-            if (kind === "LBrace") depth++;
+            if (kind === "LBrace") depth += 1;
             if (kind === "RBrace") {
-                if (depth > 0) depth--;
+                if (depth > 0) depth -= 1;
                 if (depth === 0) return this.scanner.scan(reports);
             }
             if (!this.scanner.scan(reports)) return false;

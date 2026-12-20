@@ -1,6 +1,6 @@
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { ChargeSite, Counter, type LexicalCode, type LimitIssue, type SourceCode } from "./limits.js";
+import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SourceCode } from "./limits.js";
 import { orderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
@@ -183,19 +183,35 @@ export class Reports {
     private readonly unit: UnitSource;
     private nodes: Counter;
     private diagnostics: Counter;
+    private readonly depth: uint32;
+    private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
 
     constructor(unit: UnitSource, limits: ProjectLimits) {
         this.unit = unit;
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
+        this.depth = limits.depth();
     }
 
-    stopped(): boolean { return this.nodes.stopped() || this.diagnostics.stopped(); }
+    stopped(): boolean { return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped(); }
     hasErrors(): boolean { return this.findings.count() !== 0; }
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
-    limit(): LimitIssue { return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue(); }
+    limit(): LimitIssue {
+        if (this.nestingFailure !== null) return this.nestingFailure;
+        return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+    }
+
+    enterType(this: mut<Reports>, active: uint32, span: Span): boolean {
+        if (this.stopped()) return false;
+        const site = new ChargeSite(this.unit.key(), span, "type");
+        if (active >= this.depth) {
+            this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
+            return false;
+        }
+        return this.nodes.admit(1, site);
+    }
 
     admitNodes(this: mut<Reports>, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
@@ -224,7 +240,7 @@ export class Reports {
         const order = orderedPositions(this.findings.count(), (first, second) =>
             compareFindings(this.findings.at(first), this.findings.at(second)));
         const items = new List<Diagnostic>();
-        for (let index: uint32 = 0; index < order.count(); index++) {
+        for (let index: uint32 = 0; index < order.count(); index += 1) {
             items.append(new Diagnostic(this.unit, this.findings.at(order.at(index)), lines));
         }
         return new Diagnostics(items);

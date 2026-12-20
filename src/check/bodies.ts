@@ -9,7 +9,7 @@ import { type Bodies, BodyBuilder, CheckedBody } from "./operations.js";
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     const builder = new BodyBuilder(syntax.count());
-    for (let position: uint32 = 0; position < bindings.count(); position++) {
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.functionNode(id);
         const name = bindings.nameNode(id);
@@ -24,10 +24,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         if (kind === "Boolean") {
             const end = syntax.span(block).end();
             if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation)))) return null;
-            builder.append(id, definition, name, annotation, block, null);
+            builder.append(syntax, id, definition, name, annotation, block, null);
         } else if (kind === "Void") {
             const checked = new CheckedBody(id, definition, block, scope, headers.callableType(id), result);
-            builder.append(id, definition, name, annotation, block, checked);
+            builder.append(syntax, id, definition, name, annotation, block, checked);
         } else {
             throw new Error("Unhandled function result");
         }

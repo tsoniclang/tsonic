@@ -17,7 +17,7 @@ test("a body builder transfers its stores only once and cannot append after clos
     const selected = bodies.entryFor(main);
     if (selected === null) assert.fail("Expected entry");
     const body = bodies.entry(selected);
-    assert.throws(() => builder.append(main, body.functionNode(), bindings.nameNode(main),
+    assert.throws(() => builder.append(syntax, main, body.functionNode(), bindings.nameNode(main),
         headers.annotation(main), body.body(), body), /Closed bodies/);
     assert.equal(closed.count(), 0);
 });

@@ -3,31 +3,23 @@ import type { Reports } from "../model/issues.js";
 import type { UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Completions, Form } from "./events.js";
 
-export type ResultKind = "VoidType" | "BooleanType";
-export type NodeKind = "Module" | "Function" | "BindingName" | ResultKind | "Block";
-
-const moduleKind = 0;
-const functionKind = 1;
-const nameKind = 2;
-const voidKind = 3;
-const booleanKind = 4;
-const blockKind = 5;
+export type NodeKind = "Module" | Form;
 
 class TreeRows {
     readonly source: UnitSource;
+    kinds = new List<NodeKind>();
     starts: Uint32Vector;
     ends: Uint32Vector;
-    kinds: Uint32Vector;
     payloads: Uint32Vector;
-    functions: Uint32Vector;
-    exports: Uint32Vector;
-    names: Uint32Vector;
-    results: Uint32Vector;
-    blocks: Uint32Vector;
+    childStarts: Uint32Vector;
+    children: Uint32Vector;
+    declarations: Uint32Vector;
     words: TextIndex;
 
     constructor(source: UnitSource) {
@@ -35,54 +27,80 @@ class TreeRows {
         this.source = source;
         this.starts = new Uint32Vector(limit);
         this.ends = new Uint32Vector(limit);
-        this.kinds = new Uint32Vector(limit);
         this.payloads = new Uint32Vector(limit);
-        this.functions = new Uint32Vector(limit);
-        this.exports = new Uint32Vector(limit);
-        this.names = new Uint32Vector(limit);
-        this.results = new Uint32Vector(limit);
-        this.blocks = new Uint32Vector(limit);
+        this.childStarts = new Uint32Vector(limit);
+        this.children = new Uint32Vector(limit);
+        this.declarations = new Uint32Vector(limit);
         this.words = new TextIndex(limit);
-        this.append(moduleKind, new Span(0, source.text().length), 0);
+        this.append("Module", new Span(0, source.text().length), 0);
     }
 
-    append(this: mut<TreeRows>, kind: uint32, span: Span, payload: uint32): uint32 {
+    append(this: mut<TreeRows>, kind: NodeKind, span: Span, payload: uint32): void {
         if (!span.within(this.source.text().length)) throw new Error("Invalid node span");
-        const index = this.kinds.count();
         this.kinds.append(kind);
         this.starts.append(span.start());
         this.ends.append(span.end());
         this.payloads.append(payload);
-        return index;
+        this.childStarts.append(this.children.count());
+    }
+
+    appendChildren(this: mut<TreeRows>, events: Completions, end: uint32, pending: mut<Uint32Vector>): void {
+        const width = events.at(end).width;
+        const start = end + 1 - width;
+        const mark = pending.count();
+        let childEnd = end;
+        while (childEnd > start) {
+            const position = childEnd - 1;
+            const childWidth = events.at(position).width;
+            if (childWidth > childEnd - start) throw new Error("Overlapping child ranges");
+            pending.append(position);
+            childEnd -= childWidth;
+        }
+        let ordinal = this.kinds.count();
+        for (let index = pending.count(); index > mark; index -= 1) {
+            this.children.append(ordinal);
+            ordinal += events.at(pending.at(index - 1)).width;
+        }
     }
 }
 
 export class SyntaxBuilder {
     private rows: TreeRows | null;
+    private pending: Uint32Vector;
 
     constructor(unit: UnitSource) {
         this.rows = new TreeRows(unit);
+        this.pending = new Uint32Vector(unit.text().length + 1);
     }
 
-    appendFunction(this: mut<SyntaxBuilder>, exported: boolean, declaration: Span, name: Span, decoded: string | null,
-        result: Span, resultKind: ResultKind, block: Span, reports: mut<Reports>): boolean {
-        if (this.rows === null) throw new Error("Closed syntax");
-        if (!reports.admitNodes(4, declaration)) return false;
+    appendFunction(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>): boolean {
         const rows = this.rows;
-        const word = decoded ?? rows.source.text().slice(name.start(), name.end());
-        if (word === null) throw new Error("Invalid name range");
-        const nameIndex = rows.words.intern(word);
-        if (nameIndex === null) return reports.capacity(name);
-        const position = rows.functions.count();
-        const definition = rows.append(functionKind, declaration, position);
-        const identifier = rows.append(nameKind, name, nameIndex);
-        const annotation = rows.append(resultKind === "VoidType" ? voidKind : booleanKind, result, 0);
-        const body = rows.append(blockKind, block, 0);
-        rows.functions.append(definition);
-        rows.exports.append(exported ? 1 : 0);
-        rows.names.append(identifier);
-        rows.results.append(annotation);
-        rows.blocks.append(body);
+        if (rows === null) throw new Error("Closed syntax");
+        const last = events.count() - 1;
+        const root = events.at(last);
+        if (root.form !== "Function" || root.width !== events.count()) throw new Error("Incomplete declaration");
+        if (!reports.admitNodes(4, root.span)) return false;
+        rows.declarations.append(rows.kinds.count());
+        this.pending.append(last);
+        let name: uint32 = 0;
+        while (this.pending.count() !== 0) {
+            const position = this.pending.pop();
+            const event = events.at(position);
+            let payload: uint32 = 0;
+            if (event.form === "BindingName") {
+                const span = event.span;
+                const word = events.decodedName(name) ?? rows.source.text().slice(span.start(), span.end());
+                name += 1;
+                if (word === null) throw new Error("Invalid name range");
+                const index = rows.words.intern(word);
+                if (index === null) return reports.capacity(span);
+                payload = index;
+            } else if (event.form === "Function" && exported) {
+                payload = 1;
+            }
+            rows.append(event.form, event.span, payload);
+            if (event.width > 1) rows.appendChildren(events, position, this.pending);
+        }
         return true;
     }
 
@@ -111,44 +129,29 @@ export class Syntax {
     count(): uint32 { return this.rows.kinds.count(); }
     lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
     columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
-
-    kind(node: NodeId): NodeKind {
-        switch (this.rows.kinds.at(node.index())) {
-            case moduleKind: return "Module";
-            case functionKind: return "Function";
-            case nameKind: return "BindingName";
-            case voidKind: return "VoidType";
-            case booleanKind: return "BooleanType";
-            case blockKind: return "Block";
-            default: throw new Error("Invalid node kind");
-        }
-    }
+    kind(node: NodeId): NodeKind { return this.rows.kinds.at(node.index()); }
 
     span(node: NodeId): Span {
         return new Span(this.rows.starts.at(node.index()), this.rows.ends.at(node.index()));
     }
 
     childCount(node: NodeId): uint32 {
-        const kind = this.kind(node);
-        if (kind === "Module") return this.rows.functions.count();
-        return kind === "Function" ? 3 : 0;
+        if (node.index() === 0) return this.rows.declarations.count();
+        const start = this.rows.childStarts.at(node.index());
+        const after = node.index() + 1;
+        const end = after === this.count() ? this.rows.children.count() : this.rows.childStarts.at(after);
+        return end - start;
     }
 
     child(node: NodeId, position: uint32): NodeId {
-        const kind = this.kind(node);
-        if (kind === "Module") return new NodeId(this.rows.functions.at(position));
-        if (kind === "Function") {
-            const row = this.rows.payloads.at(node.index());
-            if (position === 0) return new NodeId(this.rows.names.at(row));
-            if (position === 1) return new NodeId(this.rows.results.at(row));
-            if (position === 2) return new NodeId(this.rows.blocks.at(row));
-        }
-        throw new RangeError("Invalid child position");
+        if (node.index() === 0) return new NodeId(this.rows.declarations.at(position));
+        if (!isUint32(position) || position >= this.childCount(node)) throw new RangeError("Invalid child position");
+        return new NodeId(this.rows.children.at(this.rows.childStarts.at(node.index()) + position));
     }
 
     isExported(node: NodeId): boolean {
         if (this.kind(node) !== "Function") throw new Error("Expected function");
-        return this.rows.exports.at(this.rows.payloads.at(node.index())) === 1;
+        return this.rows.payloads.at(node.index()) === 1;
     }
 
     nameId(node: NodeId): NameId {

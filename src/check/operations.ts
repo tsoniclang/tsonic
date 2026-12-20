@@ -2,6 +2,7 @@ import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../m
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Syntax } from "../syntax/tree.js";
 
 export type UseKind = "Function" | "DefiningName" | "Annotation" | "Block";
 
@@ -100,7 +101,7 @@ export class BodyBuilder {
         this.roles.append(role);
     }
 
-    append(this: mut<BodyBuilder>, declaration: DeclarationId, definition: NodeId, name: NodeId,
+    append(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, name: NodeId,
         annotation: NodeId, block: NodeId, body: CheckedBody | null): void {
         if (this.rows === null) throw new Error("Closed bodies");
         if (this.entries.count() !== declaration.index()) throw new Error("Body outside declaration order");
@@ -108,7 +109,12 @@ export class BodyBuilder {
         if (body !== null) this.rows.append(body);
         this.associate(definition, declarationRole, declaration);
         this.associate(name, nameRole, declaration);
-        this.associate(annotation, annotationRole, declaration);
+        let type = annotation;
+        this.associate(type, annotationRole, declaration);
+        while (syntax.kind(type) === "GroupedType") {
+            type = syntax.child(type, 0);
+            this.associate(type, annotationRole, declaration);
+        }
         this.associate(block, blockRole, declaration);
     }
 

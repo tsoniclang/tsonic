@@ -6,7 +6,7 @@ import { decimal, digit, identifierPart, identifierStart } from "./characters.js
 
 function fixedHex(source: SourceText, cursor: mut<SourceCursor>, count: uint32): uint32 | null {
     let value: uint32 = 0;
-    for (let position: uint32 = 0; position < count; position++) {
+    for (let position: uint32 = 0; position < count; position += 1) {
         const part = digit(source.scalarAt(cursor.position()));
         if (part === null) return null;
         cursor.read();

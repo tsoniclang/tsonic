@@ -15,7 +15,7 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
         || bodies.count() !== bindings.count() || bodies.contextFor(module) !== null) {
         throw new Error("Unclosed module");
     }
-    for (let position: uint32 = 0; position < bindings.count(); position++) {
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const declaration = bindings.declarationAt(position);
         const definition = syntax.child(module, position);
         const name = syntax.child(definition, 0);
@@ -39,10 +39,15 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== "Function"
             || bodies.useAt(name, context) !== "DefiningName"
-            || bodies.useAt(annotation, context) !== "Annotation"
             || bodies.useAt(block, context) !== "Block"
             || bodies.exitOf(scope, context)?.exit() !== "Normal") {
             throw new Error("Inconsistent checked entry");
+        }
+        let type = annotation;
+        while (true) {
+            if (bodies.useAt(type, context) !== "Annotation") throw new Error("Missing annotation use");
+            if (syntax.kind(type) !== "GroupedType") break;
+            type = syntax.child(type, 0);
         }
     }
     const root = bodies.entryFor(selected);

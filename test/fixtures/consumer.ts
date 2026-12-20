@@ -3,7 +3,7 @@ import { checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } fro
 export const good = "export function main(): void {}";
 export const two = "function helper(): void {}\n" + good;
 export const wrongResult = "export function main(): boolean {}";
-export const generous = new ProjectLimits(0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
+export const generous = new ProjectLimits(0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
 
 export function root(): ModuleKey {
     return new ModuleKey("app", "entry");

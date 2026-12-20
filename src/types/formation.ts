@@ -28,7 +28,7 @@ export class Types {
     }
 
     primitive(this: mut<Types>, kind: PrimitiveKind): TypeId {
-        for (let position: uint32 = 0; position < this.count(); position++) {
+        for (let position: uint32 = 0; position < this.count(); position += 1) {
             if (this.rows.at(position).kind === kind) return new TypeId(position);
         }
         const id = new TypeId(this.count());
@@ -38,7 +38,7 @@ export class Types {
 
     callable(this: mut<Types>, result: TypeId): TypeId {
         if (this.kind(result) === "Callable") throw new Error("Expected a built-in result");
-        for (let position: uint32 = 0; position < this.count(); position++) {
+        for (let position: uint32 = 0; position < this.count(); position += 1) {
             const row = this.rows.at(position);
             if (row.result !== null && row.result.index() === result.index()) return new TypeId(position);
         }

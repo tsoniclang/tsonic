@@ -1,10 +1,10 @@
 import { Choice } from "../platform/choice.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
-import { ChargeSite, Counter, LimitIssue } from "./limits.js";
+import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "project" | "root" | "inputs" | "limits" | "modules" | "bytes" | "nodes" | "diagnostics"
+type InvalidField = "project" | "root" | "inputs" | "limits" | Dimension
     | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
 export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06";
 
@@ -25,7 +25,7 @@ export class InputIssue {
         return new InputIssue("IN01", field, null, null);
     }
 
-    static limit(field: "modules" | "bytes" | "nodes" | "diagnostics"): InputIssue {
+    static limit(field: Dimension): InputIssue {
         return new InputIssue("IN02", field, null, null);
     }
 

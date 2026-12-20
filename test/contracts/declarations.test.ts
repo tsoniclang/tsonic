@@ -20,6 +20,7 @@ test("installed-shape declarations distinguish the owners of every public refere
         ["program.contexts(program.entries().at(0));", 2345],
         ["entry.body().same(entry.resultType());", 2345],
         ["const nodes: typeof source.nodes = program.entries;", 2322],
+        ['import { ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0);', 2554],
         ["source.node({ same() { return true; } });", 2345],
         ["new NodeRef(0);", 2693],
         ['import { References } from "@tsonic/host";', 2305],

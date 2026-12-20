@@ -36,7 +36,8 @@ test("module lookup uses two scalar strings in UTF-16 order, not display names",
     assert.equal(unit.text().matches(0, 2, "ok"), true);
     assert.equal(unit.logicalPath(), "a.ts");
     assert.equal(unit.diagnosticPath(), "p/a.ts");
-    const limits = new ProjectLimits(1, 2, 3, 0);
+    const limits = new ProjectLimits(1, 2, 3, 0, 128);
     assert.equal(ProjectLimits.present(limits), true);
-    assert.deepEqual([limits.modules(), limits.bytes(), limits.nodes(), limits.diagnostics()], [1, 2, 3, 0]);
+    assert.deepEqual([limits.modules(), limits.bytes(), limits.nodes(), limits.diagnostics(), limits.depth()],
+        [1, 2, 3, 0, 128]);
 });

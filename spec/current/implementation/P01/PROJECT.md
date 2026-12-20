@@ -14,7 +14,7 @@ the Node client, not the portable implementation language.
 | --- | --- | --- |
 | `ModuleKey` | `packageInstance: string, module: string` | Logical identity, not physical filename |
 | `SourceInput` | `key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: Uint8Array` | Supplied text encoded as bytes; exact view, not its entire backing buffer |
-| `ProjectLimits` | `modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32` | Explicit independent ceilings, zero is meaningful |
+| `ProjectLimits` | `modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32` | Explicit independent ceilings, zero is meaningful. [Active nesting](../P02/TREE.md) is a separate dimension |
 | `SourceProject` | `root: ModuleKey, inputs: readonly SourceInput[], limits: ProjectLimits` | Application root plus available inventory |
 
 ```ts
@@ -25,7 +25,7 @@ import {
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const unit = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const project = new SourceProject(key, [unit], new ProjectLimits(1, 31, 5, 0));
+const project = new SourceProject(key, [unit], new ProjectLimits(1, 31, 5, 0, 128));
 const outcome = checkSource(project);
 ```
 

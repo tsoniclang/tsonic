@@ -29,7 +29,7 @@ export class AdmittedProject {
 function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mut<Problems>): List<SourceInput> | null {
     const rows = new List<SourceInput>();
     let invalid: "key" | "logicalPath" | "diagnosticPath" | "utf8" | null = null;
-    for (let index: uint32 = 0; index < count; index++) {
+    for (let index: uint32 = 0; index < count; index += 1) {
         const input = inputAt(inputs, index);
         if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
         if (invalid === "key") continue;
@@ -75,18 +75,19 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit("bytes"));
     if (!isUint32(limits.nodes())) return problems.invalid(InputIssue.limit("nodes"));
     if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit("diagnostics"));
+    if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit("depth"));
     const count = inputCount(inputs);
     if (!problems.admitModules(limits, count)) return null;
     const rows = descriptors(inputs, count, problems);
     if (rows === null) return null;
     const order = orderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
-    for (let index: uint32 = 1; index < count; index++) {
+    for (let index: uint32 = 1; index < count; index += 1) {
         const previous = rows.at(order.at(index - 1)).key();
         const key = rows.at(order.at(index)).key();
         if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
     }
     const units = new List<UnitSource>();
-    for (let index: uint32 = 0; index < count; index++) {
+    for (let index: uint32 = 0; index < count; index += 1) {
         const input = rows.at(order.at(index));
         const key = input.key();
         const bytes = input.utf8();

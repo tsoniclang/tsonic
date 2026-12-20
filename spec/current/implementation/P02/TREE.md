@@ -1,0 +1,58 @@
+# P02 | Declaration storage and nesting
+
+A node has a unit-local identity, kind, exact half-open range, typed
+payload and ordered direct children. Source order, not parser completion
+order, determines preorder identities. The exported bit belongs to the
+declaration. A name belongs to an exact text interner. Parentheses are
+source nodes: `((void))` retains two groups and the inner keyword. Each
+type occurrence has an annotation use and resolves to the same result.
+The signature retains the outer annotation for result diagnostics.
+
+## Closing a declaration
+
+A declaration owns a temporary flat sequence of **completion events**,
+not a second syntax tree. A terminal contributes one event. An enclosing
+production marks its first event and closes after its children. Its event
+records the total width in events of the subtree, counting itself.
+A parser can therefore enclose an already recognized left operand without
+inserting a parent ahead of it or copying previous operands. A failed
+production can discard its uncommitted suffix. Neither a partial prefix nor
+a speculative identifier enters committed name lookup.
+
+The fixed function contribution (function, binding name, one result root
+and block) still commits at the closing brace in one request. Each
+additional type group pays for one node before expanding the interior.
+A failed declaration discards its local parse data, **not** its consumed
+resource account. Refusal of the last group must not scan a later token.
+
+Pack committed rows in one iterative traversal. Start at the last event.
+Stepping backwards over immediate children by each child's subtree width
+discovers siblings from right to left. Push those event positions on a
+single stack. Reading that suffix in reverse gives the direct children
+from left to right; advance the next child position by the preceding
+subtree width. Store the actual child ordinals. Pop in left-to-right
+preorder. No arithmetic reconstruction of roles or children in the reader,
+per-node list or recursion over the syntax. Keep top-level declarations
+in their own ordered range. No event sequence or traversal stack escapes.
+
+For `export function main(): ((void)) {}`, the completion events are
+name, void, group, group, block, function. Widths are 1,1,2,3,1,6.
+The committed module and its six descendants are 0–6. The function's
+direct children are **2, 3 and 6**, not 2, 3 and 4. Check both intermediate
+groups' exact ranges and uses, not just the leaf and exit.
+
+## Limits
+
+The fifth required `ProjectLimits` argument is the maximum active syntax
+nesting depth, an unsigned count. Zero permits syntax with no nested
+productions. Count a parenthesized type at its opening delimiter before
+entering it. Siblings reuse active depth, not cumulative node admissions.
+Depth exhaustion reports dimension `depth`, active count, request 1 and
+the opening delimiter, without entering the child. Nested grouping is
+iterative even under a maximum unsigned ceiling. Do not use engine stack
+failure as a depth limit. A malformed or missing project ceiling is IN02.
+
+Tests: check the same program with 0, 1 and 2 depth units; reject a node
+shortage before a malformed child, and a missing closer at its real site.
+A large exact-depth case must parse, check and read to the innermost
+leaf without recursion in the portable implementation.

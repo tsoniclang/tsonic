@@ -94,7 +94,7 @@ test("rechecking mutated buffers and inventory does not rewrite a previous sourc
 
 test("outcomes do not expose partial programs or other failure channels", () => {
     const outcomes = [check(good), check(""), checkSource(new SourceProject(root(), [], generous)),
-        check(good, new ProjectLimits(0, 0, 0, 0))];
+        check(good, new ProjectLimits(0, 0, 0, 0, 128))];
     assert.deepEqual(outcomes.map(result => result.kind()), [Accepted, Rejected, Invalid, Limited]);
     for (const result of outcomes) {
         if (result.kind() !== Accepted) assert.throws(() => result.program(), /Expected left arm/);

@@ -19,7 +19,7 @@ import { Accepted, checkSource, ModuleKey, ProjectLimits, SourceInput, SourcePro
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0));
+const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0, 128));
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();
@@ -28,7 +28,8 @@ if (result.kind() === Accepted) {
 }
 ```
 
-The four limits cover modules, source bytes, syntax nodes and diagnostics.
+The five limits cover modules, source bytes, syntax nodes, diagnostics and
+maximum active nesting depth.
 Read the [outcome and reference contracts](spec/current/implementation/P01/PUBLICATION.md)
 for invalid projects, source errors, exhausted limits and cross-program reads.
 

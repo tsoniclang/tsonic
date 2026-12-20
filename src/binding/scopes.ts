@@ -78,7 +78,7 @@ export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | nu
     const names = new Uint32Vector(count);
     const blocks = new Uint32Vector(count);
     const families = new List<Family>();
-    for (let position: uint32 = 0; position < count; position++) {
+    for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.child(root, position);
         const name = syntax.child(definition, 0);
         const familyIndex = syntax.nameId(name).index();
