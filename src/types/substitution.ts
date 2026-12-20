@@ -107,7 +107,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     return types.union(items, reports, site);
 }
 
-class Environment {
+export class Environment {
     readonly scope: uint32;
     readonly owner: DeclarationId;
     readonly argumentsList: TypeList;
@@ -230,16 +230,21 @@ export class Substitutions {
         return new Environment(scope, owner, argumentsList);
     }
 
-    requirement(this: mut<Substitutions>, types: mut<Types>, environment: Environment, signature: TypeId,
+    bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): Environment | null {
+        if (!this.validate(types, owner, actuals, reports, site)) return null;
+        return new Environment(this.environment(owner, types.internSequence(actuals)), owner, actuals);
+    }
+
+    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, signature: TypeId,
         reports: mut<Reports>, site: Span): TypeId | null {
         return this.image(types, environment.owner, signature, environment.argumentsList, environment.scope, reports, site);
     }
 
     apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
         actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
-        if (!this.validate(types, owner, actuals, reports, site)) return null;
-        const scope = this.environment(owner, types.internSequence(actuals));
-        return this.image(types, owner, template, actuals, scope, reports, site);
+        const bound = this.bind(types, owner, actuals, reports, site);
+        return bound === null ? null : this.project(types, bound, template, reports, site);
     }
 
     private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,

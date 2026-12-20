@@ -415,13 +415,37 @@ Match only a public instance method with the same decoded name. IMPL01
 reports a missing instance member on the claim, IMPL02 an incompatible
 member on its declaration name. Both relate the original requirement.
 
+Use this same claim representation on a type parameter. Form the whole
+binder vector before resolving dependent bounds such as `T extends I<U>`.
+The receiver of an interface requirement is T; a `this` **inside the
+authored bound argument** still refers to its lexical enclosing instance.
+Validate applications even when an alias discards its input. A class
+supplies its declared claims with its own arguments substituted; another
+parameter supplies only its declared bounds. Match by interface identity
+and invariant argument identities, not by fields or apparent shape. A
+missing promise reports BOUND01 at the failing argument, related to the
+required head. In an `is` pattern only, a whole-argument wildcard leaves
+that position unspecified. Compare fixed constructors and arguments
+without solving the wildcard or constructing an ordinary application.
+
+Resolve a call on a parameter from its bound requirements only. Coalesce
+the same requirement declaration at the same signature, not distinct
+declarations with matching names. Use ordinary applicability, dominance
+and selected access modes. Retain the bound head with the requirement
+on the call, its callee and selected name; `requirementHead()` never
+denotes a guessed class method. An uncalled method reports BODY05,
+an unavailable member FIELD04. These are declaration decisions even if
+there is no concrete call. Never give an interface requirement an entry.
+
 Compare receiver access separately from positional inputs. Rename method
 type binders by position after substituting the enclosing parameters
 and self. Charge their arity before expansion. Compare canonical signatures
 including arity, modes and result, never input spellings. For example,
 `put<U>(item:U,owner:this):void` can be met by
 `put<V>(other:V,parent:Bucket):void` on Bucket, but not by using
-a variable from the enclosing class in place of V. Conformance also
+a variable from the enclosing class in place of V. Each bound required
+by the implementation must already be supplied by the promise after
+enclosing substitution and binder renaming. Conformance also
 requires the [origin and exit contracts](../../GENERICS.md) when those
 are present. Do not use argument conversions or inspect the callee body.
 

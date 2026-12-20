@@ -47,7 +47,7 @@ class Pair {
 
 type Match = "Yes" | "No" | "Unknown";
 
-function match(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Match | null {
+export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Match | null {
     if (!reports.admitWork("relation", 1, site)) return null;
     const stack = new List<Pair>();
     const seen = new PairIndex();
@@ -57,14 +57,17 @@ function match(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Repo
         const pair = stack.pop();
         const source = pair.subject;
         const target = pair.pattern;
-        if (source.index() === target.index() || types.kind(target) === "Wildcard") continue;
-        if (!types.patterned(target)) {
+        if (source.index() === target.index() || types.kind(target) === "Wildcard" || types.kind(source) === "Wildcard") continue;
+        if (!types.patterned(target) && !types.patterned(source)) {
             if (!types.open(source) && !types.open(target)) return "No";
             result = "Unknown";
             continue;
         }
-        if (types.kind(source) !== "Nominal") {
-            if (!types.open(source)) return "No";
+        if (types.kind(source) !== "Nominal" || types.kind(target) !== "Nominal") {
+            if (types.kind(source) === "Nominal" || types.kind(target) === "Nominal") {
+                const other = types.kind(source) === "Nominal" ? target : source;
+                if (!types.open(other)) return "No";
+            }
             result = "Unknown";
             continue;
         }
@@ -130,7 +133,7 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
         let outcome: Match = types.open(input) || openPattern ? "Unknown" : "No";
         if (partials !== null) {
             for (let index: uint32 = 0; index < partials.count(); index += 1) {
-                const result = match(types, input, partials.at(index), reports, site);
+                const result = matchPattern(types, input, partials.at(index), reports, site);
                 if (result === null) return null;
                 if (result !== "No") outcome = result;
                 if (result === "Yes") break;

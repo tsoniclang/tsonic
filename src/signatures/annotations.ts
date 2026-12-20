@@ -90,6 +90,9 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, substitutions: mut<Substitutions>, reports: mut<Reports>): TypeId | null {
     switch (syntax.kind(node)) {
+        case "ArityLiteral":
+            reports.report(Finding.kindBound(syntax.span(node)));
+            return null;
         case "VoidType": return types.primitive("Void");
         case "BooleanType": return types.primitive("Boolean");
         case "StringType": return types.primitive("String");
@@ -257,14 +260,14 @@ export class SignatureFormation {
     }
 
     constraintArguments(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
-        claim: NodeId, reports: mut<Reports>): TypeList | null {
+        claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         const argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
         const contract = bindings.typeBinding(syntax.child(claim, 0));
         if (contract?.kind !== "Source") throw new Error("Missing source constraint");
         if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
-        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), null, reports)) return null;
+        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
             const actual = this.annotations.get(syntax.child(claim, slot));
             if (actual === null) return null;

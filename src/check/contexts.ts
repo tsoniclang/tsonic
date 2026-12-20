@@ -273,13 +273,16 @@ export class BodyBuilder {
                 this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     const bound = syntax.child(binder, slot);
-                    const end = syntax.subtreeEnd(bound);
-                    for (let index = bound.index(); index < end; index += 1) {
-                        const node = new NodeId(index);
-                        const form = syntax.kind(node);
-                        this.associate(node, form === "TypeHead" || form === "ArityLiteral" ? form : "ConstructorBound",
-                            declaration, null);
+                    if (syntax.kind(bound) === "TypeHead") {
+                        this.associate(bound, "TypeHead", declaration, null);
+                        continue;
                     }
+                    const first = syntax.child(bound, 1);
+                    const constructor = syntax.kind(first) === "ArityLiteral";
+                    this.associate(bound, constructor ? "ConstructorBound" : "ConstraintApplication", declaration, null);
+                    this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
+                    if (constructor) this.associate(first, "ArityLiteral", declaration, null);
+                    this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
         }

@@ -55,26 +55,34 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
     if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(declaration));
 }
 
+export function checkContract(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
+    context: ContextId, claim: NodeId): DeclarationId | null {
+    const head = syntax.constraintHead(claim);
+    if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
+    const binding = bindings.typeBinding(head);
+    if (binding?.kind === "Capability" && head.index() === claim.index()) return null;
+    if (binding?.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
+    if (claim.index() !== head.index()) {
+        if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
+        for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
+            const argument = syntax.child(claim, index);
+            const actual = headers.typeAt(argument);
+            if (actual === null) throw new Error("Missing constraint argument");
+            checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(argument), context, null, actual);
+        }
+    }
+    return binding.owner;
+}
+
 export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     declaration: DeclarationId, context: ContextId, claims: NodeId): void {
     if (bodies.useAt(claims, context) !== "Implements") throw new Error("Missing implementation list");
     for (let slot: uint32 = 0; slot < syntax.childCount(claims); slot += 1) {
         const claim = syntax.child(claims, slot);
+        const contract = checkContract(syntax, bindings, headers, bodies, context, claim);
+        if (contract === null) continue;
+        const owner = contract.index();
         const head = syntax.constraintHead(claim);
-        if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
-        const binding = bindings.typeBinding(head);
-        if (binding?.kind === "Capability" && head.index() === claim.index()) continue;
-        if (binding?.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
-        if (claim.index() !== head.index()) {
-            if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
-            for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
-                const argument = syntax.child(claim, index);
-                const actual = headers.typeAt(argument);
-                if (actual === null) throw new Error("Missing constraint argument");
-                checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(argument), context, null, actual);
-            }
-        }
-        const owner = binding.owner.index();
         for (let index = owner + 1; index < bindings.count() && syntax.containingDeclaration(index) === owner; index += 1) {
             const requirement = bindings.declarationAt(index);
             const method = headers.implementation(head, requirement);

@@ -84,9 +84,11 @@ export class MethodSelection {
     readonly declaration: DeclarationId;
     readonly base: NodeId;
     readonly access: "Static" | "Read" | "Mut";
+    readonly bound: NodeId | null;
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | "Read" | "Mut") {
+        base: NodeId, access: "Static" | "Read" | "Mut", bound: NodeId | null) {
+        this.bound = bound;
         this.kind = kind;
         this.type = type;
         this.declaration = declaration;

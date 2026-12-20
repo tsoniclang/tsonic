@@ -1,3 +1,5 @@
+import { List } from "../platform/list.js";
+import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -10,7 +12,31 @@ import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
 
+export class Methods {
+    readonly kind: "Methods" = "Methods";
+    private readonly first: MethodSelection;
+    private rest: List<MethodSelection> | null = null;
+
+    constructor(first: MethodSelection) { this.first = first; }
+
+    append(this: mut<Methods>, selection: MethodSelection): void {
+        if (this.rest === null) this.rest = new List<MethodSelection>();
+        this.rest.append(selection);
+    }
+
+    count(): uint32 { return 1 + (this.rest?.count() ?? 0); }
+
+    method(slot: uint32): MethodSelection {
+        if (slot === 0) return this.first;
+        if (this.rest === null) throw new RangeError("Invalid method");
+        return this.rest.at(slot - 1);
+    }
+
+    at(slot: uint32): DeclarationId { return this.method(slot).declaration; }
+}
+
 export class JointFamily {
+    readonly kind: "JointFamily" = "JointFamily";
     private readonly first: Family;
     private readonly second: Family;
 
@@ -79,7 +105,13 @@ function dominates(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Ty
     return strict;
 }
 
-export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, family: Family | JointFamily,
+type Candidates = Family | JointFamily | Methods;
+
+export function candidateType(headers: Headers, family: Candidates, slot: uint32): TypeId {
+    return family.kind === "Methods" ? family.method(slot).type : headers.callableType(family.at(slot));
+}
+
+export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, family: Candidates,
     literals: PendingOperands | null, reports: mut<Reports>): uint32 | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
@@ -97,7 +129,7 @@ export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, heade
             reports.report(Finding.unselected(syntax.span(syntax.child(call, 0)), syntax.span(syntax.definitionName(definition))));
             return null;
         }
-        const signature = headers.callableType(declaration);
+        const signature = candidateType(headers, family, slot);
         const wrong = mismatch(syntax, call, builder, types, signature, literals, reports);
         if (reports.stopped()) return null;
         if (wrong !== null) {
@@ -116,7 +148,7 @@ export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, heade
             applicable.append(winner);
         }
         applicable.append(slot);
-        const current = headers.callableType(family.at(winner));
+        const current = candidateType(headers, family, winner);
         if (dominates(syntax, call, builder, types, signature, current, literals, reports)) winner = slot;
         if (reports.stopped()) return null;
     }
@@ -126,19 +158,18 @@ export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, heade
             reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
         } else {
             const failed = family.at(rejected);
-            reports.report(wrongArgument(syntax, call, builder, types, headers.callableType(failed), rejectedArgument,
+            reports.report(wrongArgument(syntax, call, builder, types, candidateType(headers, family, rejected), rejectedArgument,
                 syntax.definition(failed.index()), literals));
         }
         return null;
     }
-    const declaration = family.at(winner);
-    const signature = headers.callableType(declaration);
+    const signature = candidateType(headers, family, winner);
     if (applicable !== null) {
         for (let index: uint32 = 0; index < applicable.count(); index += 1) {
             const slot = applicable.at(index);
             if (slot === winner) continue;
             const other = family.at(slot);
-            if (dominates(syntax, call, builder, types, signature, headers.callableType(other), literals, reports)) continue;
+            if (dominates(syntax, call, builder, types, signature, candidateType(headers, family, slot), literals, reports)) continue;
             if (!reports.stopped()) {
                 const name = syntax.definitionName(syntax.definition(other.index()));
                 reports.report(Finding.ambiguousCall(site, syntax.span(name)));

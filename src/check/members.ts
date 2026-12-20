@@ -1,7 +1,9 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
+import { Methods } from "./selection.js";
+import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { accepts, supportsCopy } from "../types/relations.js";
@@ -44,13 +46,46 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
     }
 }
 
+function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId,
+    type: TypeId, reports: mut<Reports>): Methods | null {
+    const group = headers.conformance.contracts.forType(type);
+    if (group === null) return null;
+    const name = syntax.child(node, 1);
+    const site = syntax.span(name);
+    if (!reports.admitWork("candidate", group.count(), site)) return null;
+    const seen = group.count() > 1 ? new PairIndex() : null;
+    let methods: Methods | null = null;
+    for (let index: uint32 = 0; index < group.count(); index += 1) {
+        const claim = group.at(index);
+        const member = bindings.member(claim.environment.owner, name, "Instance");
+        if (member === null) continue;
+        const signature = headers.conformance.requirements.lookup(claim.head.index(), member.index());
+        if (signature === null) return null;
+        if (seen !== null && seen.insert(member.index(), signature, 0) !== null) continue;
+        const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
+            syntax.child(node, 0), headers.receiverAccess(member), claim.head);
+        if (methods === null) methods = new Methods(selection);
+        else methods.append(selection);
+    }
+    return methods;
+}
+
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: Headers,
     node: NodeId, builder: mut<BodyBuilder>, initialization: mut<Initialization> | null, destination: "Write" | "Update" | null,
-    invoked: boolean, owned: boolean, reports: mut<Reports>): FieldAction | MethodSelection | null {
+    invoked: boolean, owned: boolean, reports: mut<Reports>): FieldAction | Methods | null {
     const base = builder.action(syntax.ungroup(syntax.child(node, 0)));
     if (base === null) return null;
     const name = syntax.child(node, 1);
     const types = headers.types();
+    if (types.kind(base.type) === "Variable") {
+        const methods = requirements(syntax, bindings, headers, node, base.type, reports);
+        if (reports.stopped()) return null;
+        if (methods !== null) {
+            if (invoked) return methods;
+            reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
+            return null;
+        }
+    }
     const owner = types.kind(base.type) === "Nominal" ? types.nominalOwner(base.type) : null;
     const shared = base.kind === "ClassQualifier";
     const member = owner === null ? null : bindings.member(owner, name, shared ? "Static" : "Instance");
@@ -79,8 +114,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         const receiver = syntax.child(node, 0);
         const access = shared ? "Static" : headers.receiverAccess(member);
-        builder.decide(name, new MethodSelection("MethodName", type, member, receiver, access));
-        return new MethodSelection("MethodTarget", type, member, receiver, access);
+        return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null));
     }
     if (destination !== null) {
         const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";

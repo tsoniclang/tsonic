@@ -8,8 +8,9 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
-import { checkInterfaces } from "./interfaces.js";
-import { checkApplications, checkCapabilities } from "./capabilities.js";
+import { checkInterfaces, type Conformance } from "./interfaces.js";
+import { checkApplications } from "./contracts.js";
+import { checkCapabilities } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
@@ -18,14 +19,14 @@ export class Headers {
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
-    private readonly implementations: PairIndex;
+    readonly conformance: Conformance;
     private readonly domains: Uint32Vector;
     readonly requirements: ValueRequirements;
 
     constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
-        requirements: ValueRequirements, implementations: PairIndex, storage: Storage) {
+        requirements: ValueRequirements, conformance: Conformance, storage: Storage) {
         this.pendingStorage = storage;
-        this.implementations = implementations;
+        this.conformance = conformance;
         this.requirements = requirements;
         this.domains = domains;
         this.table = types;
@@ -45,7 +46,7 @@ export class Headers {
     resolved(id: DeclarationId): boolean { return this.annotations.get(this.syntax.definition(id.index())) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): uint32 | null {
-        return this.implementations.lookup(head.index(), requirement.index());
+        return this.conformance.implementations.lookup(head.index(), requirement.index());
     }
 
     declaredType(id: DeclarationId): TypeId {
@@ -149,12 +150,12 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
         }
     }
-    const implementations = checkInterfaces(syntax, bindings, types, formation, reports);
-    if (implementations === null) return null;
+    const conformance = checkInterfaces(syntax, bindings, types, formation, reports);
+    if (conformance === null) return null;
     const storage = new Storage();
     if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
-    if (!checkApplications(syntax, types, formation, reports)) return null;
+    if (!checkApplications(syntax, types, formation, conformance.contracts, reports)) return null;
     if (!formation.substitutions.finishRequirements(types, reports)) return null;
-    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, implementations, storage);
+    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, conformance, storage);
 }

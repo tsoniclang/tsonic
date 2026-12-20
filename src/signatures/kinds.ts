@@ -67,6 +67,10 @@ export class Kinds {
                         if (arity > 0) types.declareKind(owner, position, arity);
                         continue;
                     }
+                    if (role.kind === "Source" && syntax.kind(role.site) === "Interface") {
+                        this.constrained.insert(owner.index(), 0, 0);
+                        continue;
+                    }
                     if (role.kind !== "Capability" || head.index() !== bound.index()) {
                         if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
                         continue;

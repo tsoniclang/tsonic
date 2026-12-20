@@ -22,8 +22,11 @@ actual supplied constructor, even for a transparent alias.
 An interface declares requirements, not a type of object. For example,
 `class Pixel implements Drawable` must have a public instance method with
 the exact signature of each requirement. The reader exposes the selected
-method through `implementation(head, requirement)`; generic bounds on
-calls remain open.
+method through `implementation(head, requirement)`. A generic body such as
+`function draw<T extends Drawable>(item:T):int32 {return item.draw();}`
+selects the declared requirement and retains its `requirementHead()`,
+not a guessed implementation. The checker validates interface bounds
+on type applications, including through aliases.
 The core `@reference` decorator enables identity comparison, not copying.
 A value class can opt into `Copyable` for explicit `copy(value)` or
 `ImplicitlyCopyable` for ordinary value binding as well. Both require

@@ -377,6 +377,13 @@ export class CheckedUse {
         return action.outcome;
     }
 
+    requirementHead(): NodeRef | null {
+        const action = this.#data.bodies.actionAt(this.#node);
+        const method = action?.kind === "MethodCall" ? action.target : action;
+        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a method");
+        return method.bound === null ? null : this.#data.refs.issue("node", method.bound.index());
+    }
+
     receiverAccess(): "Read" | "Mut" | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {

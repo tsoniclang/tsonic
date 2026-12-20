@@ -11,7 +11,7 @@ import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
-import { checkAnnotation, checkClaims, checkSignature } from "./declarations.js";
+import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./declarations.js";
 import { CheckedProgram } from "./program.js";
 
 function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody): void {
@@ -128,8 +128,18 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 } else {
                     for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                         const bound = syntax.child(binder, index);
-                        if (bodies.useAt(bound, context) !== "TypeHead" || bindings.typeBinding(bound)?.kind !== "Capability"
-                            || headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
+                        const owner = checkContract(syntax, bindings, headers, bodies, context, bound);
+                        if (owner === null) {
+                            if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
+                        } else {
+                            const head = syntax.constraintHead(bound);
+                            for (let member = owner.index() + 1; member < bindings.count()
+                                && syntax.containingDeclaration(member) === owner.index(); member += 1) {
+                                if (headers.conformance.requirements.lookup(head.index(), member) === null) {
+                                    throw new Error("Missing applied requirement");
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -309,13 +319,21 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 const selector = syntax.child(site, 1);
                 const member = bodies.actionAt(selector);
                 if (operation.kind === "MethodTarget") {
-                    if (base === null || member?.kind !== "MethodName"
+                    const bound = operation.bound;
+                    const contract = bound === null ? null : bindings.typeBinding(bound);
+                    const owner = contract?.kind === "Source" ? contract.owner
+                        : base !== null && headers.types().kind(base.type) === "Nominal" ? headers.types().nominalOwner(base.type) : null;
+                    if (base === null || member?.kind !== "MethodName" || owner === null
+                        || member.bound?.index() !== bound?.index()
+                        || (bound !== null && (contract?.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
+                            || headers.conformance.contracts.subject(bound) !== base.type.index()
+                            || headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index()))
                         || operation.base.index() !== syntax.child(site, 0).index()
                         || member.declaration.index() !== operation.declaration.index()
                         || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
                         || member.access !== operation.access || (base.kind === "ClassQualifier") !== (operation.access === "Static")
                         || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
-                        || bindings.member(headers.types().nominalOwner(base.type), selector,
+                        || bindings.member(owner, selector,
                             operation.access === "Static" ? "Static" : "Instance")?.index() !== operation.declaration.index()) {
                         throw new Error("Crossed method selection");
                     }

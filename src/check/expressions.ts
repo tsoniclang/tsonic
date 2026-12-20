@@ -13,6 +13,7 @@ import { accepts, supportsCopy, join } from "../types/relations.js";
 import { absentEdges, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { checkAccess, forgetReplacements, needsAccessCheck } from "./access.js";
 import { arithmetic, type Candidates, candidatesFor, checkCount, updateOperator } from "./arithmetic.js";
+import type { Methods } from "./selection.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
@@ -34,7 +35,7 @@ class Visit {
     private candidates: Candidates | null = null;
     readonly checked: boolean;
     protectedOperation = false;
-    readonly callee: NamedCallee | null;
+    callee: NamedCallee | null;
     next: uint32;
     literals: PendingOperands | null = null;
     blocked = false;
@@ -325,7 +326,7 @@ function returned(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, annot
 }
 
 function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
+    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | null {
     const initialization = locals.writes.owner === null ? null : locals.writes;
     const node = visit.node;
     const types = headers.types();
@@ -377,6 +378,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         }
         case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
         case "GroupedExpression": {
+            if (visit.callee?.kind === "Methods") return visit.callee;
             const child = builder.action(syntax.child(node, 0));
             return child === null ? null : new EvaluationAction("Group", child.type);
         }
@@ -460,7 +462,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
                 if (reports.stopped()) return null;
             }
         }
-        let action = decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
+        const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
+        let action = decision?.kind === "Methods" ? null : decision;
         if ((action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
@@ -483,6 +486,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             return kind === "Return" ? "Return" : "Normal";
         }
         const parent = pending.at(pending.count() - 1);
+        if (decision?.kind === "Methods") parent.callee = decision;
         if (visit.callee?.kind !== "OverflowScope" && (visit.protectedOperation
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {
             parent.protectedOperation = true;
