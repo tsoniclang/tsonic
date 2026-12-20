@@ -1,4 +1,5 @@
-import type { Action, BodyBuilder } from "../check/operations.js";
+import type { BodyBuilder } from "../check/contexts.js";
+import type { Action } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -81,6 +82,7 @@ class Frame {
         switch (this.action.kind) {
             case "AndThen": return this.first === true;
             case "OrElse": return this.first === false;
+            case "Coalesce": return this.first === "Absence";
             case "Conditional": return this.first === (this.next === 1);
             default: return true;
         }
@@ -106,6 +108,7 @@ class Frame {
             case "ExplicitCopy":
             case "CheckOverflow":
             case "Conditional":
+            case "Coalesce":
             case "AndThen":
             case "OrElse": return right;
             case "Not": return left === false;
@@ -150,6 +153,7 @@ function eligible(syntax: Syntax, types: Types, action: Action): boolean {
         case "ExplicitCopy":
         case "CheckOverflow":
         case "Conditional":
+        case "Coalesce":
         case "AndThen":
         case "OrElse":
         case "Not":

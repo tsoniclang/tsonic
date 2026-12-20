@@ -309,6 +309,25 @@ export class Types {
             const type = flat.at(order.at(index));
             if (index === 0 || type.index() !== unique.at(unique.count() - 1).index()) unique.append(type);
         }
+        return this.sortedUnion(unique);
+    }
+
+    present(this: mut<Types>, source: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
+        const kind = this.kind(source);
+        if (kind === "Absence") return this.primitive("Never");
+        if (kind !== "Union") return source;
+        const arms = this.alternatives(source);
+        if (!reports.admitWork("relation", arms.count, site)) return null;
+        const kept = new TypeList();
+        for (let slot: uint32 = 0; slot < arms.count; slot += 1) {
+            const type = this.slots.at(arms.start + slot);
+            if (this.kind(type) !== "Absence") kept.append(type);
+        }
+        return kept.count() === arms.count ? source : this.sortedUnion(kept);
+    }
+
+    private sortedUnion(this: mut<Types>, unique: TypeList): TypeId {
+        if (unique.count() === 0) return this.primitive("Never");
         if (unique.count() === 1) return unique.at(0);
         const domain = this.internSequence(unique);
         const index = this.count();

@@ -70,8 +70,9 @@ values. No consumer reapplies a literal sign or rounds a token again.
 After a completed operand the scanner can compose adjacent angles into
 shifts and comparisons. It cannot do this at a type closer. In decreasing
 precedence: calls, prefix, multiplicative, additive, shifts, ordered
-comparisons, equality, bitwise AND, XOR, OR, logical AND, logical OR,
-conditional. No chained numeric comparison or integer truthiness.
+comparisons, equality, bitwise AND, XOR, OR, logical AND, logical OR or coalescing,
+conditional. Adjacent coalescing and logical operators require grouping in
+both directions. A conditional arm begins a fresh grouping boundary. No chained numeric comparison or integer truthiness.
 
 A single known numeric destination, including a fixed direct or callable
 formal, can contextualize literal-only arithmetic. An established operand
@@ -100,8 +101,30 @@ every source operation or a global table. A known count outside the
 left domain's width is NUM04 at the count with the left operand related.
 Retain the runtime operation even for a valid known count.
 
+## Coalescing
+
+Treat `value ?? fallback` as two ordered children with one read of value.
+If value is absent, execute fallback. Otherwise keep the actual value,
+including false, signed zero or empty text. Check both children even if
+one will not run. A procedure result on either side is BODY03. The
+fallback alone cannot prevent continuation when a present result is
+possible; on an absence-only left side it is mandatory.
+
+Form the present type from the canonical alternatives at the left
+operand. Exclude only the root absence arm, preserving order and exact
+nominal arguments; the empty remainder is Never. Charge the input width
+before filtering. Keep the original operand type as well as the
+Coalesce decision's `presentType()` and joined result. A result
+destination or, if unavailable, a single established present numeric type
+can contextualize a pending fallback. Apply the ordinary conditional join,
+including its prohibition on implicit cross-domain conversion. A return
+needs an owned selected result, not a read loan. Constant eligibility
+covers both operands and execution takes only the selected continuation.
+
 ## Checked source
 
+Keep the immutable decisions in `check/operations` separate from the
+context builder and its site and entry tables in `check/contexts`.
 Check each child under its actual position in source order using an
 explicit stack. Select one operation for each occurrence, including
 branches not evaluated at runtime. Grouping preserves the position.

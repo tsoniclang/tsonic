@@ -27,6 +27,7 @@ function binary(kind: TokenKind): InfixForm | null {
         case "NotEqual": return "StrictNotEqual";
         case "And": return "LogicalAnd";
         case "Or": return "LogicalOr";
+        case "Coalesce": return kind;
         default: return null;
     }
 }
@@ -40,6 +41,7 @@ function priority(form: Pending): uint32 {
         case "GroupedExpression":
         case "Consequent": return 0;
         case "Conditional": return 1;
+        case "Coalesce":
         case "LogicalOr": return 2;
         case "LogicalAnd": return 3;
         case "BitOr": return 4;
@@ -223,6 +225,10 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         const infix = binary(token);
         if (pending.count() !== 0) {
             const top = pending.at(pending.count() - 1).form;
+            if ((top === "Coalesce" && (infix === "LogicalOr" || infix === "LogicalAnd"))
+                || (infix === "Coalesce" && (top === "LogicalOr" || top === "LogicalAnd"))) {
+                return failure(scanner, reports, "Expression", "Expression", true);
+            }
             if ((top === "Call" || top === "Construct") && token === "Comma") {
                 if (!scanner.scan(reports)) return false;
                 needOperand = true;

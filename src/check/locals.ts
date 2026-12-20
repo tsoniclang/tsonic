@@ -7,7 +7,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { accepts, supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
-import { type BodyBuilder, LocalAction } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { LocalAction } from "./operations.js";
 
 export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
     reports: mut<Reports>): LocalAction | null {

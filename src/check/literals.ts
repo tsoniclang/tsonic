@@ -9,7 +9,8 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { type Literal, readLiteral } from "../types/literals.js";
 import { encodeLiteral, type NumericBits } from "../types/numbers.js";
-import { type BodyBuilder, EvaluationAction, NumericAction } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { EvaluationAction, NumericAction } from "./operations.js";
 
 class Fit {
     readonly domain: NumericKind;
@@ -121,11 +122,11 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     const kind = syntax.kind(site);
     const count = syntax.childCount(site);
     const equality = kind === "StrictEqual" || kind === "StrictNotEqual";
-    let context = kind === "Let" || kind === "Const" || kind === "Assign" || kind === "Return" || kind === "Conditional" || operator !== null ? expected : null;
+    let context = kind === "Let" || kind === "Const" || kind === "Assign" || kind === "Return" || kind === "Conditional" || kind === "Coalesce" || operator !== null ? expected : null;
     if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
     const shifted = operator !== null && shift(operator);
     if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
-    if (equality || (operator !== null && !shifted && count === 2)) {
+    if (equality || (kind === "Coalesce" && context === null) || (operator !== null && !shifted && count === 2)) {
         const left = pending.at(0);
         const right = pending.at(1);
         if (left !== null && right !== null) {

@@ -47,7 +47,10 @@ does not identify a particular caller's function. Calls needing generic
 substitution are not yet supported. The checker distinguishes explicit
 type arguments from comparisons. For example, `is<Box<int32>>(value)`
 has an exact nominal pattern and one read argument. Wildcard patterns
-and payload narrowing remain open.
+and payload narrowing remain open. The coalescing operator checks both
+operands but selects the fallback only for absence. For example, in
+`function count(input:uint32|null):uint32{return input ?? 4;}`, the
+returned value and the fallback literal both use `uint32`.
 
 Scalar annotations (`int8` through
 `uint64`, `float32`, `float64`) and explicit conversions of established

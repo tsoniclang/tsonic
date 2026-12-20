@@ -7,7 +7,8 @@ import type { mut } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
-import { Arithmetic, type BodyBuilder } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { Arithmetic } from "./operations.js";
 
 export function updateOperator(kind: NodeKind): NumericOperator | null {
     switch (kind) {

@@ -9,7 +9,7 @@ import { Control } from "./control.js";
 import { LocalFlow } from "./locals.js";
 import { Initialization, type Split } from "./initialization.js";
 import { checkStatement } from "./expressions.js";
-import { type Bodies, BodyBuilder, CheckedBody, Completion } from "./operations.js";
+import { type Bodies, BodyBuilder, CheckedBody, Completion } from "./contexts.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;

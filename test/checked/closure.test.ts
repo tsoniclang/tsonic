@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkBodies } from "../../dist/check/bodies.js";
-import { BodyBuilder } from "../../dist/check/operations.js";
+import { BodyBuilder } from "../../dist/check/contexts.js";
 import { finish } from "../../dist/checked/finalize.js";
 import { References } from "../../dist/checked/references.js";
 import { Choice } from "../../dist/platform/choice.js";

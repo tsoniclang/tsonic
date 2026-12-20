@@ -1,5 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies } from "../check/operations.js";
+import type { Bodies } from "../check/contexts.js";
 import type { EntryId } from "../model/ids.js";
 import type { Choice } from "../platform/choice.js";
 import type { uint32 } from "../platform/core.js";

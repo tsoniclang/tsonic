@@ -10,7 +10,8 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts, supportsCopy } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
-import { type BodyBuilder, Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
 
 export type NamedCallee = PatternOperation | Family | CopyOperation | Scalar | OverflowScope;
 

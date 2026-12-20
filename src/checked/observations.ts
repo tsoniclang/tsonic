@@ -1,5 +1,6 @@
 import type { NamedLink } from "../binding/links.js";
-import { selectedSignature, type BranchOutcome, type CheckedBody, type CheckedContext, type ExitKind, type UseKind } from "../check/operations.js";
+import type { CheckedBody, CheckedContext } from "../check/contexts.js";
+import { selectedSignature, type BranchOutcome, type ExitKind, type UseKind } from "../check/operations.js";
 import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -250,6 +251,12 @@ export class CheckedUse {
         if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
         if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
         return null;
+    }
+
+    presentType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Coalesce") throw new Error("Not a coalescing expression");
+        return this.#data.refs.issue("type", action.present.index());
     }
 
     patternType(): TypeRef {

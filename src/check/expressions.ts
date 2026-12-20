@@ -14,7 +14,8 @@ import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCall
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
-import { type Action, type BodyBuilder, Branch, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { type Action, Branch, Coalesce, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -33,6 +34,7 @@ class Visit {
     literals: PendingOperands | null = null;
     blocked = false;
     private thenBlocked = false;
+    present: TypeId | null = null;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
         expected: TypeId | null, checked: boolean, position: Position,
@@ -60,6 +62,7 @@ class Visit {
 
     childType(syntax: Syntax, headers: Headers, builder: BodyBuilder): TypeId | null {
         const kind = syntax.kind(this.node);
+        if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope") return this.expected;
         if ((kind === "Assign" || this.update) && this.next === 1) {
@@ -79,7 +82,13 @@ class Visit {
         this.literals.add(this.next - 1, literal);
     }
 
-    completeChild(this: mut<Visit>, syntax: Syntax, blocked: boolean): void {
+    completeChild(this: mut<Visit>, syntax: Syntax, types: mut<Types>, child: Action | null,
+        blocked: boolean, reports: mut<Reports>): void {
+        if (syntax.kind(this.node) === "Coalesce") {
+            if (this.next === 1 && child !== null) this.present = types.present(child.type, reports, syntax.span(this.node));
+            if (blocked && (this.next === 1 || (this.present !== null && types.kind(this.present) === "Never"))) this.blocked = true;
+            return;
+        }
         if (!blocked) return;
         const kind = syntax.kind(this.node);
         if (kind === "Conditional" && this.next === 2) this.thenBlocked = true;
@@ -185,6 +194,30 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
     return new EvaluationAction(operation, types.primitive("Boolean"));
 }
 
+function coalesce(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, visit: Visit,
+    reports: mut<Reports>): Coalesce | null {
+    const node = visit.node;
+    const first = syntax.child(node, 0);
+    const second = syntax.child(node, 1);
+    const left = builder.action(first);
+    const right = builder.action(second);
+    if (left === null || right === null) return null;
+    const kind = types.kind(left.type);
+    const other = types.kind(right.type);
+    if (kind === "Void" || other === "Void") {
+        reports.report(Finding.mismatch("BODY03", syntax.span(kind === "Void" ? first : second), null, "Value", "Void"));
+        return null;
+    }
+    const present = visit.present ?? left.type;
+    const result = kind === "Never" ? left.type : join(types, present, right.type, visit.expected, reports, syntax.span(node));
+    if (result === null) {
+        if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
+            types.kind(present), other));
+        return null;
+    }
+    return new Coalesce(result, present);
+}
+
 function conditional(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, expected: TypeId | null,
     reports: mut<Reports>): Action | null {
     const valid = condition(syntax, builder, types, syntax.child(node, 0), reports);
@@ -278,6 +311,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "LogicalOr": return logical(syntax, builder, types, node, reports);
         case "StrictEqual":
         case "StrictNotEqual": return equality(syntax, bindings, builder, types, node, reports);
+        case "Coalesce": return coalesce(syntax, builder, types, visit, reports);
         case "Conditional":
             return conditional(syntax, builder, types, node, visit.expected, reports);
         case "Call": return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
@@ -313,7 +347,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
                 : kind === "GroupedExpression" ? visit.position
                 : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
             const result = kind === "Return" || kind === "Let" || kind === "Const" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
-                && (kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
+                && (kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             const expected = visit.childType(syntax, headers, builder);
             visit.next += 1;
             pending.append(new Visit(syntax, bindings, owner, child, result, expected,
@@ -339,7 +373,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
                 pending.at(pending.count() - 1).defer(signed);
                 continue;
             }
-            const expected = kind === "Assign" ? builder.action(syntax.child(node, 0))?.type ?? null : visit.expected;
+            const expected = kind === "Assign" ? builder.action(syntax.child(node, 0))?.type ?? null : visit.expected ?? visit.present;
             resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
             if (reports.stopped()) return null;
         }
@@ -365,7 +399,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {
             parent.protectedOperation = true;
         }
-        parent.completeChild(syntax, blocked);
+        parent.completeChild(syntax, headers.types(), action, blocked, reports);
+        if (reports.stopped()) return null;
     }
     throw new Error("Missing statement");
 }

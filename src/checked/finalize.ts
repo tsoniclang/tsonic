@@ -1,6 +1,6 @@
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedBody } from "../check/operations.js";
+import type { Bodies, CheckedBody } from "../check/contexts.js";
 import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Choice } from "../platform/choice.js";
 import { Control } from "../check/control.js";

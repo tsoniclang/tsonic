@@ -6,7 +6,8 @@ import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { writable } from "./members.js";
-import { type Action, type BodyBuilder, selectedSignature } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { type Action, selectedSignature } from "./operations.js";
 
 type Access = "Evaluate" | "Read" | "Mut" | "Address";
 

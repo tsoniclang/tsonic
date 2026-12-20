@@ -6,7 +6,8 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { accepts, supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
-import { type BodyBuilder, EvaluationAction, FieldAction, MethodSelection } from "./operations.js";
+import type { BodyBuilder } from "./contexts.js";
+import { EvaluationAction, FieldAction, MethodSelection } from "./operations.js";
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
     selected: boolean, owned: boolean, initialization: Initialization | null, reports: mut<Reports>): EvaluationAction | null {
