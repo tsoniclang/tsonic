@@ -286,8 +286,8 @@ the actual PatternTarget, annotation and subject use in the TypeTest.
 The pattern does not contextually convert the subject: `is<int64>(3)`
 tests an int32. The callable type consumes the actual subject type and
 returns boolean. An exact pattern is the normalized type (patternType()),
-never its spelling or a target's storage test. This does not itself
-authorize narrowing. [Values](../../VALUES.md#closed-alternatives-and-absence)
+never its spelling or a target's storage test. Retain matchedType()
+and remainingType() as disjoint normalized subsets for a closed test. [Values](../../VALUES.md#closed-alternatives-and-absence)
 governs partitioning and wildcards. Type arity is SIG03, a void pattern
 is SIG01 and a void expression is not a supplied value (CALL03).
 
@@ -480,6 +480,29 @@ Count ready fields on the current path, undoing counts with the same
 changes; charge before enumerating missing fields for diagnostics.
 Keep the original control structure for the ordered cleanup obligations
 in [Resources](../../RESOURCES.md).
+
+Keep separate sparse cells for initialization and the current alternative
+set of each tested binding. An empty set removes a control edge, not a
+source check. Merge sorted canonical root arms for exact pattern tests;
+nested type arguments are not expanded into more root cases. In an open
+template preserve the pattern and subject, a safe upper bound for each
+edge and all uncertainty except exact identities. Repartition on concrete
+substitution. Subtracting T from `T | int32` leaves at most int32,
+possibly nothing. Equality to the canonical absence value and negation
+use the same two edges. A tested call result can make an edge impossible
+without turning a later call into a narrowed access.
+
+An access exposes both the type on the current edge and the binding's
+original storageType(). The latter governs a whole-slot write and scalar
+constant ownership. A conditional read of the int32 case of a union does
+not make the union initializer an int32 constant. For an exclusive argument
+record argumentPlace(slot) at the actual selected grant, including across
+grouping. An exact whole-slot grant invalidates the case before the next
+operand. An exact singleton non-absence payload grant protects the whole
+case but may change only that payload. No grant for a subset containing
+several arms. Use the same branch undo log for flow types, joining by union
+over continuing predecessors only. Charge before examining alternatives,
+changing grant-dependent facts or replaying changes.
 
 Each Block has a lexical scope, including an empty or unreachable block.
 Allocate block identities in declaration and source preorder after the

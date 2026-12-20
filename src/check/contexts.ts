@@ -1,5 +1,6 @@
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { Substitutions } from "../types/substitution.js";
@@ -10,6 +11,7 @@ class Sites {
     private headers = new List<HeaderUse | null>();
     private details: Uint32Vector;
     private actions = new List<Action>();
+    private payloads: PairIndex | null = null;
 
     constructor(nodes: uint32) { this.details = new Uint32Vector(nodes); }
 
@@ -41,6 +43,15 @@ class Sites {
         }
         const slot = this.details.at(node.index());
         return slot === 0 ? null : slot - 1;
+    }
+
+    takePayload(this: mut<Sites>, argument: NodeId): void {
+        if (this.payloads === null) this.payloads = new PairIndex();
+        if (this.payloads.insert(argument.index(), 0, 0) !== null) throw new Error("Repeated payload grant");
+    }
+
+    takesPayload(argument: NodeId): boolean {
+        return this.payloads !== null && this.payloads.lookup(argument.index(), 0) !== null;
     }
 
     role(node: NodeId): UseKind | null {
@@ -177,6 +188,7 @@ export class Bodies {
     }
 
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
+    takesPayload(argument: NodeId): boolean { return this.sites.takesPayload(argument); }
     actionAt(node: NodeId): Action | null { return this.sites.action(node); }
 
     useAt(node: NodeId, context: ContextId): UseKind | null {
@@ -361,6 +373,11 @@ export class BodyBuilder {
     }
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
+
+    takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
+        if (this.entries === null) throw new Error("Closed bodies");
+        this.sites.takePayload(argument);
+    }
 
     complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody | null): void {
         if (this.entries === null) throw new Error("Closed bodies");

@@ -32,8 +32,8 @@ export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<Body
             syntax.span(annotation ?? name), types.kind(type), types.kind(value.type)));
         return null;
     }
-    builder.decide(name, new LocalAction("LocalName", type, node));
-    return new LocalAction(empty ? "DeclareLocal" : "BindLocal", type, node);
+    builder.decide(name, new LocalAction("LocalName", type, node, type));
+    return new LocalAction(empty ? "DeclareLocal" : "BindLocal", type, node, type);
 }
 
 export class LocalFlow {
@@ -59,13 +59,13 @@ export class LocalFlow {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        const type = binding.type;
+        const type = destination === "Write" ? binding.type : this.writes.view(local, binding.type);
         if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;
         }
-        return new LocalAction(destination !== null ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local);
+        return new LocalAction(destination !== null ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local, binding.type);
     }
 
     assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId,
@@ -81,6 +81,7 @@ export class LocalFlow {
         }
         const state = builder.action(local)?.kind === "DeclareLocal" ? this.writes.installLocal(local) : "Ready";
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
-        return new LocalAction(action, types.primitive("Void"), local);
+        this.writes.invalidate(local, place.storage);
+        return new LocalAction(action, types.primitive("Void"), local, place.storage);
     }
 }

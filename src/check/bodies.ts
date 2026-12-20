@@ -5,6 +5,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import { applyEdge } from "./refinement.js";
 import { Control } from "./control.js";
 import { LocalFlow } from "./locals.js";
 import { Initialization, type Split } from "./initialization.js";
@@ -64,11 +65,13 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (point === "Alternate") {
                 const split = branches.at(branches.count() - 1);
                 if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
+                const action = builder.action(control.selection());
+                if (action?.kind === "Branch") applyEdge(writes, headers.types(), action.refinement, false);
                 control.alternate();
                 continue;
             }
             if (point === "Join") {
-                if (!writes.join(branches.pop(), control.thenContinues(), control.live(), syntax.span(control.selection()), reports)) return null;
+                if (!writes.join(branches.pop(), control.thenContinues(), control.live(), headers.types(), syntax.span(control.selection()), reports)) return null;
                 control.join();
                 continue;
             }
@@ -88,6 +91,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 const action = builder.action(statement);
                 const outcome = action?.kind === "Branch" ? action.outcome : "Either";
                 branches.append(writes.split(statement));
+                if (action?.kind === "Branch") applyEdge(writes, headers.types(), action.refinement, true);
                 control.advance(terminator !== "Normal", outcome);
             } else control.advance(terminator !== "Normal", null);
         }

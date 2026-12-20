@@ -140,7 +140,7 @@ function eligible(syntax: Syntax, types: Types, action: Action): boolean {
         case "LocalRead":
         case "LocalCopy": {
             if (syntax.kind(action.local) !== "Const") return false;
-            const kind = types.kind(action.type);
+            const kind = types.kind(action.storage);
             return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
         }
         case "Numeric":

@@ -9,7 +9,8 @@ import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, join } from "../types/relations.js";
-import { checkAccess, needsAccessCheck } from "./access.js";
+import { testEdges } from "./refinement.js";
+import { checkAccess, forgetReplacements, needsAccessCheck } from "./access.js";
 import { arithmetic, type Candidates, candidatesFor, checkCount, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
@@ -160,16 +161,18 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     }
     const position = target.slot;
     const signature = headers.callableType(owner);
-    const type = types.parameterType(signature, position);
+    const storage = types.parameterType(signature, position);
+    const binding = syntax.parameter(bindings.definition(owner), position);
+    const type = visit.destination() === "Write" ? storage : locals.writes.view(binding, storage);
     if (visit.destination() !== null) {
         if (types.parameterAccess(signature, position) !== "MutArgument") {
             const formal = syntax.parameter(bindings.definition(owner), position);
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(formal)));
             return null;
         }
-        return new ParameterAccess("ParameterPlace", type, position);
+        return new ParameterAccess("ParameterPlace", type, position, storage);
     }
-    if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position);
+    if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position, storage);
     if (!supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
@@ -178,7 +181,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return null;
     }
-    return new ParameterAccess("ParameterCopy", type, position);
+    return new ParameterAccess("ParameterCopy", type, position, storage);
 }
 
 function condition(syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId, reports: mut<Reports>): boolean {
@@ -303,10 +306,13 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             const test = syntax.child(node, 0);
             if (!condition(syntax, builder, types, test, reports)) return null;
             const result = types.primitive("Void");
-            if (visit.blocked) return new Branch(result, "Neither");
+            if (visit.blocked) return new Branch(result, "Neither", null);
+            const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, reports);
+            if (reports.stopped()) return null;
+            if (edges !== null) return new Branch(result, edges.outcome, edges.refinement);
             const truth = locals.constants().query(syntax, builder, types, test, reports);
             if (truth === null) return null;
-            return new Branch(result, truth === true ? "Then" : truth === false ? "Else" : "Either");
+            return new Branch(result, truth === true ? "Then" : truth === false ? "Else" : "Either", null);
         }
         case "TrueLiteral": return new EvaluationAction("True", types.primitive("Boolean"));
         case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
@@ -332,7 +338,8 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
                         syntax.span(formal), types.kind(place.type), types.kind(source.type)));
                     return null;
                 }
-                return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter);
+                locals.writes.invalidate(syntax.parameter(bindings.definition(owner), place.parameter), place.storage);
+                return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter, place.storage);
             }
             return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
                 : assignField(syntax, bindings, headers, node, builder, initialization, reports);
@@ -423,7 +430,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (reports.stopped()) return null;
         if (action !== null) {
             builder.decide(node, action);
-            if (!checkPlaces) checkPlaces = needsAccessCheck(headers, action);
+            if (needsAccessCheck(headers, action)) {
+                checkPlaces = true;
+                if (!forgetReplacements(syntax, headers, builder, bindings.definition(owner), locals.writes, node, action, reports)) return null;
+            }
         }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const producedType = action === null ? null : action.kind === "OperatorUpdate"

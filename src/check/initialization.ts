@@ -1,29 +1,39 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
+import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
+import { TypeList, type Types } from "../types/formation.js";
 import type { Syntax } from "../syntax/tree.js";
 
 type State = "Empty" | "Partial" | "Ready";
 
+type Fact = State | TypeId;
+
+function isState(fact: Fact): fact is State {
+    return fact === "Ready" || fact === "Empty" || fact === "Partial";
+}
+
 class Cell {
     readonly local: uint32 | null;
-    state: State = "Empty";
-    first: State | null = null;
-    second: State | null = null;
+    state: Fact;
+    first: Fact | null = null;
+    second: Fact | null = null;
 
-    constructor(local: uint32 | null) { this.local = local; }
+    constructor(local: uint32 | null, initial: Fact) {
+        this.local = local;
+        this.state = initial;
+    }
 }
 
 class Change {
     readonly slot: uint32;
-    readonly before: State;
-    readonly after: State;
+    readonly before: Fact;
+    readonly after: Fact;
 
-    constructor(slot: uint32, before: State, after: State) {
+    constructor(slot: uint32, before: Fact, after: Fact) {
         this.slot = slot;
         this.before = before;
         this.after = after;
@@ -73,7 +83,33 @@ export class Initialization {
 
     private at(index: uint32, field: boolean): State {
         const slot = this.indices.lookup(index, field ? 1 : 0);
-        return slot === null ? "Empty" : this.cells.at(slot).state;
+        const state = slot === null ? "Empty" : this.cells.at(slot).state;
+        if (!isState(state)) throw new Error("Expected initialization fact");
+        return state;
+    }
+
+    view(binding: NodeId, storage: TypeId): TypeId {
+        const slot = this.indices.lookup(binding.index(), 2);
+        if (slot === null) return storage;
+        const fact = this.cells.at(slot).state;
+        if (isState(fact)) throw new Error("Expected a type refinement");
+        return fact;
+    }
+
+    refine(this: mut<Initialization>, binding: NodeId, storage: TypeId, current: TypeId): void {
+        if (storage.index() === current.index()) {
+            this.invalidate(binding, storage);
+            return;
+        }
+        const next = this.cells.count();
+        const previous = this.indices.insert(binding.index(), 2, next);
+        if (previous === null) this.cells.append(new Cell(binding.index(), storage));
+        this.transition(previous ?? next, current);
+    }
+
+    invalidate(this: mut<Initialization>, binding: NodeId, storage: TypeId): void {
+        const slot = this.indices.lookup(binding.index(), 2);
+        if (slot !== null) this.transition(slot, storage);
     }
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
@@ -83,16 +119,17 @@ export class Initialization {
     private install(this: mut<Initialization>, index: uint32, field: boolean): State {
         const next = this.cells.count();
         const previous = this.indices.insert(index, field ? 1 : 0, next);
-        if (previous === null) this.cells.append(new Cell(field ? null : index));
+        if (previous === null) this.cells.append(new Cell(field ? null : index, "Empty"));
         const slot = previous ?? next;
         const state = this.cells.at(slot).state;
+        if (!isState(state)) throw new Error("Expected initialization fact");
         this.transition(slot, "Ready");
         return state;
     }
 
-    private transition(this: mut<Initialization>, slot: uint32, after: State): void {
+    private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
         const cell = this.cells.at(slot);
-        if (cell.state === after) return;
+        if (cell.state === after || (!isState(cell.state) && !isState(after) && cell.state.index() === after.index())) return;
         if (this.boundary !== 0 && (cell.local === null || cell.local < this.boundary)) {
             this.changes.append(new Change(slot, cell.state, after));
         }
@@ -132,27 +169,41 @@ export class Initialization {
         }
     }
 
-    private combine(this: mut<Initialization>, changes: List<Change>, left: boolean, right: boolean): void {
+    private combine(this: mut<Initialization>, changes: List<Change>, left: boolean, right: boolean,
+        types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < changes.count(); index += 1) {
             const slot = changes.at(index).slot;
             const cell = this.cells.at(slot);
             if (cell.first === null && cell.second === null) continue;
             const first = cell.first ?? cell.state;
             const second = cell.second ?? cell.state;
-            this.transition(slot, !left ? second : !right || first === second ? first : "Partial");
+            if (!left || !right || first === second) this.transition(slot, left ? first : second);
+            else if (isState(first) && isState(second)) this.transition(slot, "Partial");
+            else if (!isState(first) && !isState(second)) {
+                if (first.index() === second.index()) this.transition(slot, first);
+                else {
+                    const inputs = new TypeList();
+                    inputs.append(first);
+                    inputs.append(second);
+                    const result = types.union(inputs, reports, site);
+                    if (result === null) return false;
+                    this.transition(slot, result);
+                }
+            } else throw new Error("Crossed flow domains");
             cell.first = null;
             cell.second = null;
         }
+        return true;
     }
 
-    join(this: mut<Initialization>, split: mut<Split>, left: boolean, right: boolean, site: Span, reports: mut<Reports>): boolean {
+    join(this: mut<Initialization>, split: mut<Split>, left: boolean, right: boolean, types: mut<Types>,
+        site: Span, reports: mut<Reports>): boolean {
         if (!this.restore(split.mark, split.second, right, site, reports)) return false;
         this.boundary = split.outer;
         this.project(split.first, true);
         this.project(split.second, false);
-        this.combine(split.first, left, right);
-        this.combine(split.second, left, right);
-        return true;
+        return this.combine(split.first, left, right, types, site, reports)
+            && this.combine(split.second, left, right, types, site, reports);
     }
 
     readableReceiver(): boolean { return !this.reachable || this.readyFields === this.fields; }

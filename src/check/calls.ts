@@ -219,9 +219,11 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     const parameters = new ParameterList();
     parameters.append(subject, "ReadArgument");
     const result = types.primitive("Boolean");
+    const partition = types.partition(subject, pattern, reports, syntax.span(call));
+    if (partition === null) return null;
     const target = new PatternTarget(types.callable(parameters, result), operation, pattern);
     commitCallee(syntax, call, builder, target);
-    return new TypeTest(result, target);
+    return new TypeTest(result, target, partition);
 }
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,

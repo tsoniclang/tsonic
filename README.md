@@ -46,6 +46,12 @@ including when the same name is shadowed. A parameter or receiver such as
 `this: mut<Pixel>` takes exclusive access. `edit(p.red, p.green)` can take
 two writable fields, but `edit(p.red, p.red)` cannot.
 
+An exact `is<T>(value)` test partitions the possible source types rather
+than checking a target representation. After `if (x === null) return;`
+a parameter of type `int32 | null` is read as `int32` but still stored as
+the union. A `mut<int32>` argument addresses that payload; a
+`mut<int32 | null>` argument addresses the whole slot and can clear it.
+
 An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
 a later read of `x` is initialized. Each block has its own scope and exit

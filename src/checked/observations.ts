@@ -281,6 +281,18 @@ export class CheckedUse {
         return this.#data.refs.issue("type", action.present.index());
     }
 
+    matchedType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "TypeTest") throw new Error("Not a type test");
+        return this.#data.refs.issue("type", action.partition.matched.index());
+    }
+
+    remainingType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "TypeTest") throw new Error("Not a type test");
+        return this.#data.refs.issue("type", action.partition.remaining.index());
+    }
+
     patternType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         const target = action?.kind === "TypeTest" ? action.target : action;
@@ -343,6 +355,14 @@ export class CheckedUse {
             && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
             && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
         return this.#data.refs.issue("node", action.local.index());
+    }
+
+    storageType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
+            && action?.kind !== "ParameterRead" && action?.kind !== "ParameterCopy"
+            && action?.kind !== "ParameterPlace") throw new Error("Not a binding access");
+        return this.#data.refs.issue("type", action.storage.index());
     }
 
     branchOutcome(): BranchOutcome {
@@ -440,6 +460,12 @@ export class CheckedUse {
     argumentAt(slot: uint32): NodeRef {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
         return this.#data.refs.issue("node", this.#data.syntax.argument(this.#node, slot).index());
+    }
+
+    argumentPlace(slot: uint32): "Whole" | "Payload" {
+        if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
+        const actual = this.#data.syntax.argument(this.#node, slot);
+        return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
     argumentAccess(slot: uint32): ArgumentAccess {

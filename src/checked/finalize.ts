@@ -292,7 +292,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 const binding = bindings.value(syntax, scope, site);
                 if (form !== "ValueName" || binding === "Absence" || binding?.kind !== "Local"
                     || binding.declaration.index() !== operation.local.index() || operation.local.index() >= index
-                    || bodies.actionAt(operation.local)?.type.index() !== operation.type.index()
+                    || bodies.actionAt(operation.local)?.type.index() !== operation.storage.index()
                     || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
                     throw new Error("Crossed local use");
                 }
@@ -485,7 +485,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 const expected = headers.types().parameterType(body.callableType(), operation.parameter);
                 const target = bindings.value(syntax, scope, site);
                 if (target === null || target === "Absence" || target.kind !== "Parameter" || target.slot !== operation.parameter
-                    || expected.index() !== operation.type.index()) throw new Error("Crossed parameter access");
+                    || expected.index() !== operation.storage.index()) throw new Error("Crossed parameter access");
             }
         }
         checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());

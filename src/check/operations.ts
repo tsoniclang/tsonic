@@ -1,3 +1,4 @@
+import type { Partition } from "../types/formation.js";
 import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
@@ -34,12 +35,29 @@ export class Coalesce {
     }
 }
 
+export class Refinement {
+    readonly binding: NodeId;
+    readonly storage: TypeId;
+    readonly whenTrue: TypeId;
+    readonly whenFalse: TypeId;
+
+    constructor(binding: NodeId, storage: TypeId, whenTrue: TypeId, whenFalse: TypeId) {
+        this.binding = binding;
+        this.storage = storage;
+        this.whenTrue = whenTrue;
+        this.whenFalse = whenFalse;
+    }
+}
+
 export class Branch {
     readonly kind: "Branch" = "Branch";
     readonly type: TypeId;
     readonly outcome: BranchOutcome;
 
-    constructor(type: TypeId, outcome: BranchOutcome) {
+    readonly refinement: Refinement | null;
+
+    constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinement | null) {
+        this.refinement = refinement;
         this.type = type;
         this.outcome = outcome;
     }
@@ -50,7 +68,10 @@ export class LocalAction {
     readonly type: TypeId;
     readonly local: NodeId;
 
-    constructor(kind: LocalUse, type: TypeId, local: NodeId) {
+    readonly storage: TypeId;
+
+    constructor(kind: LocalUse, type: TypeId, local: NodeId, storage: TypeId) {
+        this.storage = storage;
         this.kind = kind;
         this.type = type;
         this.local = local;
@@ -190,7 +211,10 @@ export class ParameterAccess {
     readonly type: TypeId;
     readonly parameter: uint32;
 
-    constructor(kind: Access, type: TypeId, parameter: uint32) {
+    readonly storage: TypeId;
+
+    constructor(kind: Access, type: TypeId, parameter: uint32, storage: TypeId) {
+        this.storage = storage;
         this.kind = kind;
         this.type = type;
         this.parameter = parameter;
@@ -229,7 +253,10 @@ export class TypeTest {
     readonly type: TypeId;
     readonly target: PatternTarget;
 
-    constructor(type: TypeId, target: PatternTarget) {
+    readonly partition: Partition;
+
+    constructor(type: TypeId, target: PatternTarget, partition: Partition) {
+        this.partition = partition;
         this.type = type;
         this.target = target;
     }

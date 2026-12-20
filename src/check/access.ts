@@ -7,6 +7,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { writable } from "./members.js";
 import type { BodyBuilder } from "./contexts.js";
+import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 
 type Access = "Evaluate" | "Read" | "Mut" | "Address";
@@ -112,6 +113,23 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
     }
 }
 
+export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
+    writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
+    const types = headers.types();
+    const signature = selectedSignature(action);
+    if (signature === null || !types.hasMutableInput(signature)) return true;
+    if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
+    for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
+        if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
+        const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
+        if (argument?.kind !== "LocalRead" && argument?.kind !== "ParameterRead") continue;
+        if (argument.storage.index() !== types.parameterType(signature, slot).index()) continue;
+        if (argument.kind === "LocalRead") writes.invalidate(argument.local, argument.storage);
+        if (argument.kind === "ParameterRead") writes.invalidate(syntax.parameter(owner, argument.parameter), argument.storage);
+    }
+    return true;
+}
+
 export function needsAccessCheck(headers: Headers, action: Action): boolean {
     if (action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
     const signature = selectedSignature(action);
@@ -119,7 +137,7 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 }
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
-    builder: BodyBuilder, root: NodeId, reports: mut<Reports>): boolean {
+    builder: mut<BodyBuilder>, root: NodeId, reports: mut<Reports>): boolean {
     const held = new Grants();
     const empty = new List<DeclarationId>();
     const pending = new List<Task>();
@@ -141,9 +159,15 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
                 reports.report(Finding.access("ACCESS01", site, related));
                 return false;
             }
-            if (task.required !== null && task.required.index() !== action.type.index()) {
-                reports.report(Finding.access("ACCESS02", site, related));
-                return false;
+            const storage = action.kind === "LocalRead" || action.kind === "ParameterRead" ? action.storage : action.type;
+            if (task.required !== null && task.required.index() !== storage.index()) {
+                const kind = headers.types().kind(action.type);
+                if (task.required.index() !== action.type.index() || kind === "Absence" || kind === "Union"
+                    || kind === "Variable" || kind === "Application" || kind === "Never") {
+                    reports.report(Finding.access("ACCESS02", site, related));
+                    return false;
+                }
+                builder.takePayload(task.site);
             }
         }
 
