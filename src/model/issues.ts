@@ -15,23 +15,29 @@ export class Finding {
     readonly code: SourceCode;
     readonly span: Span;
     readonly related: Span | null;
+    readonly refinement: Span | null;
     readonly expected: Expected | null;
     readonly actual: Actual | null;
     readonly production: Production | null;
     readonly spelling: string | null;
 
     private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
-        actual: Actual | null, production: Production | null, spelling: string | null) {
+        actual: Actual | null, production: Production | null, spelling: string | null, refinement: Span | null = null) {
         this.code = code;
         this.span = span;
         this.related = related;
+        this.refinement = refinement;
         this.expected = expected;
         this.actual = actual;
         this.production = production;
         this.spelling = spelling;
     }
 
-    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
+    static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
+        return new Finding("LOOP02", call, dependency, null, null, null, null, test);
+    }
+
+    static simple(code: "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -186,13 +192,17 @@ export interface LineIndex {
 export class RelatedSites {
     readonly #site: Location | null;
 
-    constructor(site: Location | null) {
+    readonly #refinement: Location | null;
+
+    constructor(site: Location | null, refinement: Location | null) {
         this.#site = site;
+        this.#refinement = refinement;
     }
 
-    count(): uint32 { return this.#site === null ? 0 : 1; }
+    count(): uint32 { return this.#site === null ? 0 : this.#refinement === null ? 1 : 2; }
 
     at(position: uint32): Location {
+        if (position === 1 && this.#refinement !== null) return this.#refinement;
         if (position !== 0 || this.#site === null) throw new RangeError("Invalid related site");
         return this.#site;
     }
@@ -206,7 +216,8 @@ export class Diagnostic {
     constructor(finding: Finding, lines: SourceIndex) {
         this.#finding = finding;
         this.#primary = new Location(finding.span, lines);
-        this.#related = new RelatedSites(finding.related === null ? null : new Location(finding.related, lines));
+        this.#related = new RelatedSites(finding.related === null ? null : new Location(finding.related, lines),
+            finding.refinement === null ? null : new Location(finding.refinement, lines));
     }
 
     code(): SourceCode { return this.#finding.code; }
@@ -311,6 +322,8 @@ function rank(code: SourceCode): uint32 {
         case "SIG10": return 72;
         case "BOUND01": return 73;
         case "CALL06": return 74;
+        case "LOOP01": return 75;
+        case "LOOP02": return 76;
     }
 }
 
@@ -340,6 +353,28 @@ export class Reports {
     private readonly depth: uint32;
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
+    private flowDepth: uint32 = 0;
+
+    beginFlow(this: mut<Reports>): uint32 {
+        this.flowDepth += 1;
+        return this.findings.count();
+    }
+
+    settleFlow(this: mut<Reports>, mark: uint32, stable: boolean): boolean {
+        if (this.flowDepth === 0 || mark > this.findings.count()) throw new Error("Invalid flow boundary");
+        this.flowDepth -= 1;
+        if (!stable) {
+            while (this.findings.count() > mark) this.findings.pop();
+            return true;
+        }
+        if (this.flowDepth === 0) {
+            for (let index = mark; index < this.findings.count(); index += 1) {
+                const finding = this.findings.at(index);
+                if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
+            }
+        }
+        return true;
+    }
 
     constructor(limits: ProjectLimits, work: Counter) {
         this.nodes = new Counter("nodes", limits.nodes());
@@ -411,7 +446,8 @@ export class Reports {
 
     report(this: mut<Reports>, finding: Finding): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
-        if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
+        if (this.flowDepth !== 0 && this.findings.count() - this.diagnostics.used() > this.diagnostics.remaining()) return true;
+        if (this.flowDepth === 0 && !this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
         this.findings.append(finding);
         return true;
     }

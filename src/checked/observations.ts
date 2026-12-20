@@ -1,6 +1,6 @@
 import type { NamedLink } from "../binding/links.js";
-import type { CheckedBody, CheckedContext, ScopeExits } from "../check/contexts.js";
-import { selectedSignature, type BranchOutcome, type ExitKind, type UseKind } from "../check/operations.js";
+import type { CheckedBody, CheckedContext } from "../check/contexts.js";
+import { selectedSignature, type BranchOutcome, type UseKind } from "../check/operations.js";
 import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -402,6 +402,40 @@ export class CheckedUse {
         return this.#type(action.storage);
     }
 
+    #requireLoop(): void {
+        const form = this.#data.syntax.kind(this.#node);
+        if (form !== "While" && form !== "For") throw new Error("Not a loop");
+    }
+
+    loopInitializer(): NodeRef | null {
+        this.#requireLoop();
+        const init = this.#data.syntax.loopInitializer(this.#node);
+        return init === null ? null : this.#data.refs.issue("node", init.index());
+    }
+
+    loopTest(): NodeRef | null {
+        this.#requireLoop();
+        const test = this.#data.syntax.loopTest(this.#node);
+        return test === null ? null : this.#data.refs.issue("node", test.index());
+    }
+
+    loopStep(): NodeRef | null {
+        this.#requireLoop();
+        const step = this.#data.syntax.loopStep(this.#node);
+        return step === null ? null : this.#data.refs.issue("node", step.index());
+    }
+
+    loopBody(): NodeRef {
+        this.#requireLoop();
+        return this.#data.refs.issue("node", this.#data.syntax.loopBody(this.#node).index());
+    }
+
+    jumpTarget(): NodeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Break" && action?.kind !== "Continue") throw new Error("Not a loop transfer");
+        return this.#data.refs.issue("node", action.target.index());
+    }
+
     branchOutcome(): BranchOutcome {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "Branch") throw new Error("Not a branch");
@@ -595,53 +629,9 @@ export class CheckedUse {
     }
 
     scope(): ScopeRef {
-        if (this.#role !== "Block" || this.#owner.body === null) throw new Error("Not a block use");
+        if ((this.#role !== "Block" && this.#data.syntax.kind(this.#node) !== "For") || this.#owner.body === null) {
+            throw new Error("Not a lexical scope");
+        }
         return this.#data.refs.issue("scope", this.#data.bindings.scopeOf(this.#node).index());
-    }
-}
-
-export class CheckedExit {
-    readonly #block: NodeRef;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
-    readonly #reason: ExitKind;
-    readonly #source: NodeRef;
-
-    constructor(reason: ExitKind, source: NodeRef, block: NodeRef, scope: ScopeRef, context: ContextRef) {
-        this.#source = source;
-        this.#reason = reason;
-        this.#block = block;
-        this.#scope = scope;
-        this.#context = context;
-    }
-
-    kind(): ExitKind { return this.#reason; }
-    source(): NodeRef { return this.#source; }
-    block(): NodeRef { return this.#block; }
-    scope(): ScopeRef { return this.#scope; }
-    context(): ContextRef { return this.#context; }
-    cleanupCount(): uint32 { return 0; }
-}
-
-export class ExitRange {
-    readonly #data: ProgramData;
-    readonly #body: ScopeExits;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
-
-    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef) {
-        this.#data = data;
-        this.#body = body;
-        this.#scope = scope;
-        this.#context = context;
-    }
-
-    count(): uint32 { return this.#body.exitCount(); }
-
-    at(position: uint32): CheckedExit {
-        const exit = this.#body.exit(position);
-        const source = this.#data.refs.issue("node", exit.source.index());
-        const block = this.#data.refs.issue("node", this.#body.block.index());
-        return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }

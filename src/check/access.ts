@@ -187,7 +187,15 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             if (action === null) return false;
         }
 
-        const count = action.kind === "Branch" ? 1 : syntax.childCount(node);
+        if (action.kind === "Branch") {
+            const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
+            if (test !== null) {
+                if (!reports.admitWork("access", 1, site)) return false;
+                pending.append(new Operand(test, "Evaluate", null, null));
+            }
+            continue;
+        }
+        const count = syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
         if (signature !== null) {

@@ -5,8 +5,8 @@ export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./projec
 
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
-export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
-    ExitRange } from "./checked/observations.js";
+export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, CheckedUse } from "./checked/observations.js";
+export type { CheckedExit, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";

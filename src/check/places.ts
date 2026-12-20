@@ -34,14 +34,14 @@ export class Places {
     private active = new PairIndex();
     private children = new List<List<Place>>();
 
-    lookup(binding: NodeId): Place | null {
-        const slot = this.roots.lookup(binding.index(), 0);
+    lookup(binding: NodeId, storage: TypeId): Place | null {
+        const slot = this.roots.lookup(binding.index(), storage.index());
         return slot === null ? null : this.records.at(slot);
     }
 
     root(this: mut<Places>, binding: NodeId, storage: TypeId): Place {
         const position = this.records.count();
-        const previous = this.roots.insert(binding.index(), 0, position);
+        const previous = this.roots.insert(binding.index(), storage.index(), position);
         if (previous !== null) return this.records.at(previous);
         const place = new Place(position, binding, storage, null);
         this.records.append(place);

@@ -33,11 +33,29 @@ class Fork {
     }
 }
 
+class Loop {
+    readonly kind: "Loop" = "Loop";
+    readonly node: NodeId;
+    readonly end: uint32;
+    readonly entered: boolean;
+    readonly skips: boolean;
+    exits = false;
+    steps = false;
+
+    constructor(syntax: Syntax, node: NodeId, entered: boolean, skips: boolean) {
+        this.node = node;
+        this.end = syntax.subtreeEnd(node);
+        this.entered = entered;
+        this.skips = skips;
+    }
+}
+
 export class Control {
     private readonly syntax: Syntax;
     private readonly end: uint32;
     private index: uint32;
-    private pending = new List<Block | Fork>();
+    private pending = new List<Block | Fork | Loop>();
+    private loops = new List<Loop>();
     private reachable = true;
 
     constructor(syntax: Syntax, block: NodeId) {
@@ -54,16 +72,50 @@ export class Control {
         return frame;
     }
 
-    point(): "Enter" | "Leave" | "Statement" | "Alternate" | "Join" | "End" {
+    point(): "Enter" | "Leave" | "Open" | "Back" | "Statement" | "Alternate" | "Join" | "End" {
         if (this.pending.count() !== 0) {
             const frame = this.pending.at(this.pending.count() - 1);
             const first = frame.kind === "Fork" && frame.leavesThen === null;
             const boundary = first ? frame.alternate : frame.end;
             if (this.index > boundary) throw new Error("Skipped control edge");
-            if (this.index === boundary) return frame.kind === "Block" ? "Leave" : first ? "Alternate" : "Join";
+            if (this.index === boundary) return frame.kind === "Block" ? "Leave" : frame.kind === "Loop" ? "Back" : first ? "Alternate" : "Join";
         }
         if (this.index === this.end) return "End";
-        return this.syntax.kind(this.statement()) === "Block" ? "Enter" : "Statement";
+        const kind = this.syntax.kind(this.statement());
+        if (kind === "While" || kind === "For") return "Open";
+        return kind === "Block" ? "Enter" : "Statement";
+    }
+
+    loop(): NodeId | null {
+        return this.loops.count() === 0 ? null : this.loops.at(this.loops.count() - 1).node;
+    }
+
+    open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome): void {
+        const node = this.statement();
+        const reached = this.reachable && !initialStop;
+        const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"));
+        this.pending.append(loop);
+        this.loops.append(loop);
+        this.reachable = reached && (outcome === "Either" || outcome === "Then");
+        this.index = this.syntax.loopBody(node).index();
+    }
+
+    jump(this: mut<Control>, kind: "Break" | "Continue"): void {
+        if (!this.reachable) return;
+        const loop = this.loops.at(this.loops.count() - 1);
+        if (kind === "Break") loop.exits = true;
+        else loop.steps = true;
+    }
+
+    stepLive(): boolean { return this.reachable || this.loops.at(this.loops.count() - 1).steps; }
+    skips(): boolean { return this.loops.at(this.loops.count() - 1).skips; }
+
+    close(this: mut<Control>, repeat: boolean): void {
+        const loop = this.loops.pop();
+        const frame = this.pending.pop();
+        if (frame.kind !== "Loop" || loop.node.index() !== frame.node.index()) throw new Error("Wrong loop");
+        this.reachable = repeat ? loop.entered : loop.skips || loop.exits;
+        this.index = repeat ? loop.node.index() : loop.end;
     }
 
     enter(this: mut<Control>, first: uint32): void {

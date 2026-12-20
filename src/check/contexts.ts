@@ -21,6 +21,15 @@ class Sites {
         this.details.append(slot === null ? 0 : slot + 1);
     }
 
+    mark(): uint32 { return this.actions.count(); }
+
+    rewind(this: mut<Sites>, mark: uint32, first: uint32, end: uint32): void {
+        for (let index = first; index < end; index += 1) {
+            if (this.headers.at(index) === null && this.details.at(index) > mark) this.details.replace(index, 0);
+        }
+        while (this.actions.count() > mark) this.actions.pop();
+    }
+
     decide(this: mut<Sites>, node: NodeId, action: Action): void {
         const index = node.index();
         if (this.headers.at(index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
@@ -248,7 +257,20 @@ export class Bodies {
     }
 }
 
+export class BodyMark {
+    readonly sites: uint32;
+    readonly roots: uint32;
+    readonly payloads: uint32;
+
+    constructor(sites: uint32, roots: uint32, payloads: uint32) {
+        this.sites = sites;
+        this.roots = roots;
+        this.payloads = payloads;
+    }
+}
+
 export class BodyBuilder {
+    private payloads = new List<NodeId>();
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
     readonly roots = new List<NodeId>();
@@ -418,6 +440,14 @@ export class BodyBuilder {
         }
     }
 
+    mark(): BodyMark { return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count()); }
+
+    rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
+        this.sites.rewind(mark.sites, first, end);
+        while (this.roots.count() > mark.roots) this.roots.pop();
+        while (this.payloads.count() > mark.payloads) this.payloads.pop();
+    }
+
     demand(this: mut<BodyBuilder>, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (!this.template) this.roots.append(node);
@@ -432,7 +462,7 @@ export class BodyBuilder {
 
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
-        this.sites.takePayload(argument);
+        this.payloads.append(argument);
     }
 
     complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody | null): void {
@@ -445,6 +475,9 @@ export class BodyBuilder {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
         this.definitions = null;
+        for (let index: uint32 = 0; index < this.payloads.count(); index += 1) {
+            this.sites.takePayload(this.payloads.at(index));
+        }
         const entries = new Uint32Vector(0xffff_ffff);
         const offsets = new Uint32Vector(definitions.count());
         const contexts = new List<CheckedContext | null>();

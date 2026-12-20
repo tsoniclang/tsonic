@@ -1,0 +1,154 @@
+import type { DeclarationId, NodeId } from "../model/ids.js";
+import type { Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Bindings } from "../binding/scopes.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Control } from "./control.js";
+import { type BodyBuilder, type BodyMark, Completion, ScopeExits } from "./contexts.js";
+import { checkStatement } from "./expressions.js";
+import { Incoming, type Iteration } from "./initialization.js";
+import type { LocalFlow } from "./locals.js";
+import { applyEdge } from "./refinement.js";
+
+class Round {
+    readonly iteration: Iteration;
+    readonly decisions: BodyMark;
+    readonly obligations: uint32;
+    readonly diagnostics: uint32;
+    readonly scopes: uint32;
+
+    constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>, scopes: uint32) {
+        this.iteration = iteration;
+        this.decisions = builder.mark();
+        this.obligations = headers.requirements().mark();
+        this.diagnostics = reports.beginFlow();
+        this.scopes = scopes;
+    }
+}
+
+export class Repetition {
+    readonly node: NodeId;
+    readonly previous: List<Completion>;
+    exits = new List<Completion>();
+    private initialStop: NodeId | null = null;
+    private before = true;
+    private initialValid = true;
+    private round: Round | null = null;
+    valid = true;
+
+    constructor(node: NodeId, previous: List<Completion>) {
+        this.node = node;
+        this.previous = previous;
+    }
+
+    start(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, ranges: mut<List<ScopeExits | null>>,
+        reports: mut<Reports>): boolean {
+        const writes = locals.writes;
+        const node = this.node;
+        const site = syntax.span(node);
+        if (this.before) {
+            this.before = false;
+            if (syntax.kind(node) === "For") ranges.append(null);
+            const initial = syntax.loopInitializer(node);
+            if (initial !== null) {
+                writes.enter(control.live());
+                const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, reports);
+                if (reports.stopped()) return false;
+                this.initialValid = completion !== null;
+                if (completion === "NoReturn") this.initialStop = initial;
+            }
+        }
+        this.valid = this.initialValid;
+        if (this.initialStop !== null && control.live()) this.exits.append(new Completion("NoReturn", this.initialStop));
+        const iteration = writes.beginIteration(syntax.loopBody(node), site, reports);
+        if (iteration === null) return false;
+        this.round = new Round(iteration, builder, headers, reports, ranges.count());
+        const reached = control.live() && this.initialStop === null;
+        writes.enter(reached);
+        const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, reports);
+        if (reports.stopped()) return false;
+        if (result === null) this.valid = false;
+        if (result === "NoReturn" && reached) this.exits.append(new Completion("NoReturn", node));
+        const action = builder.action(node);
+        const branch = action?.kind === "Branch" ? action : null;
+        control.open(this.initialStop !== null, branch?.outcome ?? "Either");
+        const types = headers.types();
+        if (control.skips()) {
+            const mark = writes.mark();
+            if (!applyEdge(writes, types, branch?.refinement ?? null, false, site, reports)
+                || !writes.arrive(iteration, iteration.exits, types, site, reports)
+                || !writes.rewind(mark, site, reports)) return false;
+        }
+        return applyEdge(writes, types, branch?.refinement ?? null, true, site, reports);
+    }
+
+    transfer(this: mut<Repetition>, syntax: Syntax, headers: Headers, locals: LocalFlow, jump: Completion,
+        reports: mut<Reports>): boolean {
+        if (this.round === null) throw new Error("Transfer outside an iteration");
+        const loop = this.round.iteration;
+        const incoming = jump.kind === "Break" ? loop.exits : loop.steps;
+        return locals.writes.arrive(loop, incoming, headers.types(), syntax.span(jump.source), reports);
+    }
+
+    finish(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
+        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, ranges: mut<List<ScopeExits | null>>,
+        reports: mut<Reports>): "Repeat" | "Done" | null {
+        const round = this.round;
+        if (round === null) throw new Error("Missing iteration");
+        const writes = locals.writes;
+        const loop = round.iteration;
+        const site = syntax.span(this.node);
+        const types = headers.types();
+        if (control.live() && !writes.arrive(loop, loop.steps, types, site, reports)) return null;
+        if (!writes.rewind(loop.mark, site, reports) || !writes.resume(loop.steps, types, site, reports)) return null;
+        let backLive = control.stepLive();
+        const step = syntax.loopStep(this.node);
+        if (step !== null) {
+            writes.enter(backLive);
+            const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, reports);
+            if (reports.stopped()) return null;
+            if (completion === null) this.valid = false;
+            if (backLive && completion === "NoReturn") {
+                this.exits.append(new Completion("NoReturn", step));
+                backLive = false;
+            }
+        }
+        const back = new Incoming();
+        if (backLive && !writes.arrive(loop, back, types, site, reports)) return null;
+        if (!writes.rewind(loop.mark, site, reports)) return null;
+        const status = writes.feedback(loop, back, types, site, reports);
+        if (status === null || !reports.settleFlow(round.diagnostics, status === "Ready")) return null;
+        if (status === "Cycle") {
+            this.valid = false;
+            if (!writes.choices()?.diagnose(reports)) return null;
+        }
+        if (status === "Ready" && !writes.resume(loop.exits, types, site, reports)) return null;
+        if (!writes.endIteration(loop, status === "Repeat", site, reports)) return null;
+        this.round = null;
+        if (status === "Repeat") {
+            const end = syntax.subtreeEnd(this.node);
+            if (!reports.admitWork("flow", end - this.node.index(), site)) return null;
+            builder.rewind(round.decisions, this.node.index(), end);
+            headers.requirements().rewind(round.obligations);
+            locals.forgetConstants();
+            while (ranges.count() > round.scopes) ranges.pop();
+            this.exits = new List<Completion>();
+            control.close(true);
+            return "Repeat";
+        }
+        if (!reports.admitWork("flow", this.exits.count(), site)) return null;
+        const scope = syntax.kind(this.node) === "For" ? new List<Completion>() : null;
+        for (let index: uint32 = 0; index < this.exits.count(); index += 1) {
+            const edge = this.exits.at(index);
+            if (edge.kind === "Continue") continue;
+            if (scope !== null) scope.append(edge);
+            if (edge.kind !== "Break") this.previous.append(edge);
+        }
+        if (scope !== null) ranges.replace(round.scopes - 1, new ScopeExits(this.node, 0, scope, control.skips()));
+        control.close(false);
+        return "Done";
+    }
+}

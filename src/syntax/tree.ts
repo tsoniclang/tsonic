@@ -113,7 +113,7 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form === "Block" || event.form === "If") {
+            } else if (event.form === "Block" || event.form === "If" || event.form === "While" || event.form === "For") {
                 payload = event.width;
             } else if (event.literalOnly || (position === last && exported)) {
                 payload = 1;
@@ -340,8 +340,33 @@ export class Syntax {
         return kind === "UninitializedLet" || this.childCount(node) === 3 ? this.child(node, 1) : null;
     }
 
+    loopBody(loop: NodeId): NodeId {
+        return this.child(loop, this.childCount(loop) - 1);
+    }
+
+    loopInitializer(loop: NodeId): NodeId | null {
+        if (this.kind(loop) !== "For" || this.childCount(loop) === 1) return null;
+        const first = this.child(loop, 0);
+        const form = this.kind(first);
+        return form === "Let" || form === "Const" || form === "UninitializedLet" || form === "ExpressionStatement" ? first : null;
+    }
+
+    loopTest(loop: NodeId): NodeId | null {
+        const position = this.loopInitializer(loop) === null ? 0 : 1;
+        if (position + 1 >= this.childCount(loop)) return null;
+        const test = this.child(loop, position);
+        return this.kind(test) === "ForUpdate" ? null : test;
+    }
+
+    loopStep(loop: NodeId): NodeId | null {
+        if (this.kind(loop) !== "For" || this.childCount(loop) === 1) return null;
+        const last = this.child(loop, this.childCount(loop) - 2);
+        return this.kind(last) === "ForUpdate" ? last : null;
+    }
+
     subtreeEnd(node: NodeId): uint32 {
-        if (this.kind(node) === "Block" || this.kind(node) === "If") {
+        const kind = this.kind(node);
+        if (kind === "Block" || kind === "If" || kind === "While" || kind === "For") {
             const file = this.fileOf(node);
             return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
         }

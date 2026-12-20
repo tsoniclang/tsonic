@@ -150,7 +150,8 @@ export class Bindings {
     }
 
     scopeOf(block: NodeId): ScopeId {
-        if (this.rows.syntax.kind(block) !== "Block") throw new Error("Expected block");
+        const kind = this.rows.syntax.kind(block);
+        if (kind !== "Block" && kind !== "For") throw new Error("Expected lexical scope");
         return new ScopeId(this.rows.resolutions.at(block.index()));
     }
 
@@ -349,7 +350,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             next += 1;
         }
         locals.leave(position);
-        if (kind === "Block") {
+        if (kind === "Block" || kind === "For") {
             if (!locals.enter(syntax, syntax.definition(next - 1), node, rows.parameters, reports)) return null;
             rows.resolutions.append(syntax.fileCount() + rows.blocks.count());
             rows.owners.append(next - 1);

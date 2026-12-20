@@ -120,3 +120,14 @@ never manufacture an empty block for an omitted alternative. Cache each
 selection's subtree width like a block. Track open braces independently
 of selection depth for top-level recovery. Rejected and deeply nested forms
 must make progress without depending on the engine stack.
+
+## Repetition and transfers
+
+While and For enter the same iterative statement stack at the keyword
+and use the same subtree width as If and Block. A For initializer and
+update pay as statements, with the normal expression or declaration
+charges for their contents. Omitted positions do not manufacture nodes.
+The test is the expression itself. Break and Continue each pay for a
+single statement; the nearest enclosing loop is a checked association,
+not a syntax child. See [Loops](LOOPS.md) for the exact positions and
+scope discipline.

@@ -11,9 +11,10 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, join } from "../types/relations.js";
 import { absentEdges, Edges, ExpressionChoice, testEdges } from "./refinement.js";
+import { applyAlternatives } from "./effects.js";
 import { checkAccess, forgetReplacements, needsAccessCheck } from "./access.js";
 import { arithmetic, type Candidates, candidatesFor, checkCount, updateOperator } from "./arithmetic.js";
-import type { Methods } from "./selection.js";
+import { Alternatives, type Methods } from "./selection.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
@@ -24,6 +25,7 @@ import { type Action, Branch, ClassQualifier, Coalesce, type Construction, type 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
 class Visit {
+    alternatives: Alternatives | null = null;
     readonly node: NodeId;
     readonly construction: Construction | null;
     readonly position: Position;
@@ -64,7 +66,8 @@ class Visit {
         this.resultPosition = resultPosition;
         this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
         const form = syntax.kind(node);
-        this.next = form === "UninitializedLet" ? syntax.childCount(node)
+        this.next = form === "For" ? syntax.loopInitializer(node) === null ? 0 : 1
+            : form === "UninitializedLet" ? syntax.childCount(node)
             : form === "Let" || form === "Const" ? syntax.childCount(node) - 1
             : form === "Construct" || this.callee !== null ? 1 : 0;
     }
@@ -157,7 +160,7 @@ class Visit {
     completeChild(this: mut<Visit>, syntax: Syntax, edges: Edges | null, blocked: boolean): void {
         if (edges !== null) {
             const kind = syntax.kind(this.node);
-            if (kind === "GroupedExpression" || kind === "LogicalNot" || kind === "If" || kind === "LogicalOr"
+            if (kind === "GroupedExpression" || kind === "LogicalNot" || kind === "If" || kind === "For" || kind === "While" || kind === "LogicalOr"
                 || kind === "LogicalAnd" || (kind === "Conditional" && this.next === 1)) this.edges = edges;
         }
         if (!blocked) return;
@@ -337,10 +340,13 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             visit.expected, visit.checked, visit.update, family, reports);
     }
     switch (syntax.kind(node)) {
+        case "While":
+        case "For":
         case "If": {
-            const test = syntax.child(node, 0);
-            if (!condition(syntax, builder, types, test, reports)) return null;
+            const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
             const result = types.primitive("Void");
+            if (test === null) return new Branch(result, "Then", null);
+            if (!condition(syntax, builder, types, test, reports)) return null;
             if (visit.blocked) return new Branch(result, "Neither", null);
             const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
             if (reports.stopped()) return null;
@@ -371,7 +377,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
                     return null;
                 }
                 const binding = syntax.parameter(bindings.definition(owner), place.parameter);
-                if (!locals.writes.invalidateBinding(binding, syntax.span(node), reports)) return null;
+                if (!locals.writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
                 return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter, place.storage);
             }
             return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
@@ -391,8 +397,12 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "Coalesce": return coalesce(syntax, builder, types, visit, reports);
         case "Conditional":
             return conditional(syntax, builder, types, node, visit.expected, reports);
-        case "Call": return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
-            visit.checked, visit.protectedOperation, reports);
+        case "Call":
+            if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
+                && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives = new Alternatives();
+            return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,
+                visit.checked, visit.protectedOperation, visit.alternatives, reports);
+        case "ForUpdate":
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
         case "Return":
@@ -417,7 +427,9 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const node = visit.node;
         const kind = syntax.kind(node);
         if (kind === "Call" && visit.next === 1) visit.next = syntax.firstArgument(node);
-        if (visit.next < (kind === "Member" || kind === "If" ? 1 : syntax.childCount(node))) {
+        const end = kind === "For" ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
+            : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
+        if (visit.next < end) {
             if (visit.next === 1 || visit.next === 2) {
                 visit.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
                 if (reports.stopped()) return null;
@@ -471,9 +483,16 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (reports.stopped()) return null;
         if (action !== null) {
             builder.decide(node, action);
+            locals.writes.observe(syntax, definition, node, action, reports);
+            if (reports.stopped()) return null;
+            const alternatives = visit.alternatives?.viable ?? null;
+            const method = visit.callee?.kind === "Methods" ? visit.callee : null;
+            const delayed = alternatives !== null && applyAlternatives(syntax, builder, definition, locals.writes,
+                node, action, method, alternatives, headers.types(), reports);
+            if (reports.stopped()) return null;
             if (needsAccessCheck(headers, action)) {
                 checkPlaces = true;
-                if (!forgetReplacements(syntax, headers, builder, bindings.definition(owner), locals.writes, node, action, reports)) return null;
+                if (!delayed && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports)) return null;
             }
         }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";

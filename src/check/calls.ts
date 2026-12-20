@@ -9,7 +9,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
+import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
@@ -227,7 +227,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, checked: boolean, protectedOperation: boolean,
-    reports: mut<Reports>): TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
+    alternatives: mut<Alternatives> | null, reports: mut<Reports>): TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
@@ -257,7 +257,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         return new OverflowAction("CheckOverflow", named, type);
     }
     if (named.kind === "Family" || named.kind === "Methods") {
-        const winner = select(syntax, call, builder, headers, named, literals, reports);
+        const winner = select(syntax, call, builder, headers, named, literals, alternatives, reports);
         if (winner === null) return null;
         const declaration = named.at(winner.position);
         const signature = winner.signature;

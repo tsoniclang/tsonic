@@ -2,74 +2,16 @@ import { numericOperator } from "../syntax/events.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies, CheckedBody } from "../check/contexts.js";
+import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId } from "../model/ids.js";
 import { Choice } from "../platform/choice.js";
-import { Control } from "../check/control.js";
+import { checkExits } from "./exits.js";
 import type { uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
-import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
 import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./declarations.js";
 import { CheckedProgram } from "./program.js";
-
-function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody): void {
-    const control = new Control(syntax, body.body());
-    const root = body.root();
-    let count: uint32 = 0;
-    let next: uint32 = 0;
-    while (true) {
-        const point = control.point();
-        if (point === "End") break;
-        if (point === "Enter") {
-            const node = control.statement();
-            const scope = bindings.scopeOf(node);
-            if (scope.index() !== body.scope().index() + count || bindings.blockNode(scope).index() !== node.index()
-                || bindings.ownerOf(scope)?.index() !== body.declaration().index()) throw new Error("Wrong block binding");
-            count += 1;
-            control.enter(next);
-            continue;
-        }
-        if (point === "Leave") {
-            const closed = control.leave();
-            const exits = body.exits(bindings.scopeOf(closed.node));
-            if (exits === null || exits.block.index() !== closed.node.index()
-                || exits.first !== closed.first || exits.after !== next || exits.normal !== control.live()) {
-                throw new Error("Crossed scope exits");
-            }
-            continue;
-        }
-        if (point === "Alternate") {
-            control.alternate();
-            continue;
-        }
-        if (point === "Join") {
-            control.join();
-            continue;
-        }
-        const statement = control.statement();
-        const kind = syntax.kind(statement);
-        const exit = next < root.exitCount() ? root.exit(next) : null;
-        const terminal = exit !== null && exit.source.index() === statement.index();
-        if (terminal) {
-            if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")) {
-                throw new Error("Invalid terminal statement");
-            }
-            next += 1;
-        } else if (control.live() && kind === "Return") throw new Error("Skipped return exit");
-        const action = bodies.actionAt(statement);
-        if (kind === "If" && (action?.kind !== "Branch"
-            || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
-        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null);
-    }
-    if (control.live()) {
-        const exit = root.exit(next);
-        if (exit.kind !== "Normal" || exit.source.index() !== body.body().index()) throw new Error("Missing fallthrough");
-        next += 1;
-    }
-    if (count !== body.scopeCount() || next !== root.exitCount()) throw new Error("Unconsumed body exit");
-}
 
 export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
     selected: Choice<DeclarationId, Uint32Vector>): CheckedProgram {
@@ -297,10 +239,11 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
                 throw new Error("Numeric payload outside its source literal");
             }
-            if (form === "If") {
-                const test = bodies.actionAt(syntax.child(site, 0));
+            if (form === "If" || form === "For" || form === "While") {
+                const condition = form === "If" ? syntax.child(site, 0) : syntax.loopTest(site);
+                const test = condition === null ? null : bodies.actionAt(condition);
                 const type = test === null ? null : headers.types().kind(test.type);
-                if (operation.kind !== "Branch" || (type !== "Boolean" && type !== "Never")
+                if (operation.kind !== "Branch" || (condition === null ? operation.outcome !== "Then" : type !== "Boolean" && type !== "Never")
                     || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
             }
             if (form === "Let" || form === "Const" || form === "UninitializedLet") {

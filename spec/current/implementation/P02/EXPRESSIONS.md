@@ -577,14 +577,22 @@ inverse block and owning declaration for that scope. The function entry
 designates the outer block. Looking up an occurrence under a sibling
 block is invalid even when both have the same owner.
 
-Maintain one ordered terminal sequence per body. On block entry mark the
+Maintain an ordered terminal sequence for the body and each nested
+loop region. On block entry mark the
 next terminal; on leaving record the end and whether its closing edge is
 reachable. When a block and branch finish at the same source boundary,
 close the innermost one first. Each scope observes exactly its subrange
-of reachable Return and NoReturn sites, followed by one Normal at that
+of reachable abrupt exits (including loop transfers leaving the scope),
+followed by one Normal at that
 block if reachable. This represents every exited lexical scope without
 copying a return once per enclosing block. A child's Normal does not
 leave the parent. Validate the scope identities, sources, subranges and
 control edges in the original checked context. A later unreachable return
 cannot stand in for an actual site. Read the range lazily; a different
 context cannot borrow these exits.
+
+## Loops and stable call choices
+
+The [loop cursor](LOOPS.md) specifies the header roles, scope crossings,
+flow join and dependency boundary for overloaded calls. The same exact
+place and argument-grant rules apply to a repeated statement.

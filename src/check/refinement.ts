@@ -27,7 +27,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
     const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
-    return new Edges(outcome, place === null ? null : new Refinement(place, whenTrue, whenFalse, null));
+    return new Edges(outcome, place === null ? null : new Refinement(place, whenTrue, whenFalse, syntax.span(subject), syntax.span(subject), null));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
@@ -44,7 +44,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         let reversed: Refinement | null = null;
         for (let fact = composed.refinement; fact !== null; fact = fact.next) {
             if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
-            reversed = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, reversed);
+            reversed = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof, reversed);
         }
         const truth = composed.outcome;
         return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
@@ -83,7 +83,7 @@ export function applyEdge(writes: mut<Initialization>, types: Types, refinement:
     for (let fact = refinement; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
-        if (types.kind(type) !== "Never") writes.refine(fact.place, type);
+        if (types.kind(type) !== "Never") writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
     }
     return true;
 }
@@ -107,7 +107,7 @@ function evaluated(left: Refinement | null, right: Refinement | null, writes: In
         if (!reports.admitWork("flow", 1, site)) return null;
         if (known.lookup(fact.place.ordinal, 0) !== null) continue;
         const current = writes.view(fact.place);
-        result = new Refinement(fact.place, current, current, result);
+        result = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof, result);
     }
     return result;
 }
@@ -127,7 +127,8 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
         if (other === null) return null;
         const yes = direct ? conditional : types.primitive("Never");
         const no = skips || indirect ? other : types.primitive("Never");
-        combined = new Refinement(fact.place, and ? yes : no, and ? no : yes, combined);
+        combined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
+            and ? fact.trueProof : null, and ? null : fact.falseProof, combined);
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
@@ -138,6 +139,7 @@ export class ExpressionChoice {
     private readonly live: boolean;
     private readonly split: Split;
     private readonly taken: boolean;
+    private readonly runs: boolean;
     private readonly test: Refinement | null;
     private readonly site: Span;
     readonly kind: ChoiceKind;
@@ -155,6 +157,7 @@ export class ExpressionChoice {
         this.taken = kind !== "LogicalOr";
         this.test = decision?.refinement ?? null;
         this.first = allows(decision?.outcome ?? "Either", this.taken);
+        this.runs = this.first;
         this.second = allows(decision?.outcome ?? "Either", !this.taken);
         writes.enter(this.live && this.first);
         applyEdge(writes, types, this.test, this.taken, site, reports);
@@ -171,6 +174,7 @@ export class ExpressionChoice {
         if (!writes.alternate(this.split, this.first, this.site, reports)) return false;
         this.inSecond = true;
         writes.enter(this.live && this.second);
+        if (!this.runs && (this.kind === "LogicalOr" || this.kind === "LogicalAnd")) return true;
         return applyEdge(writes, types, this.test, !this.taken, this.site, reports);
     }
 

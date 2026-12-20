@@ -52,7 +52,7 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
 function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
     candidates: Candidates, literals: PendingOperands | null, update: boolean, reports: mut<Reports>): SlotCall | null {
     if (!argumentsReady(syntax, node, builder, literals)) return null;
-    const winner = select(syntax, node, builder, headers, candidates, literals, reports);
+    const winner = select(syntax, node, builder, headers, candidates, literals, null, reports);
     if (winner === null) return null;
     const declaration = candidates.at(winner.position);
     const signature = winner.signature;

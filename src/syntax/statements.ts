@@ -8,14 +8,16 @@ import { binding, failure, keyword } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
-type Form = "Return" | "ExpressionStatement" | "Let" | "Const" | "UninitializedLet";
+type Container = "Block" | "If" | "For" | "While";
+type Part = "Statement" | "Initializer" | "Update";
+type Form = "Break" | "Continue" | "ForUpdate" | "Return" | "ExpressionStatement" | "Let" | "Const" | "UninitializedLet";
 
-function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
+function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, part: Part, reports: mut<Reports>): boolean {
     const site = scanner.span();
     const first = events.count();
     const constant = keyword(scanner, "const");
     let form: Form;
-    if (constant || keyword(scanner, "let")) {
+    if (part !== "Update" && (constant || keyword(scanner, "let"))) {
         if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return false;
         if (!binding(scanner, events, reports)) return false;
         const annotated = scanner.kind() === "Colon";
@@ -30,9 +32,13 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint3
             if (constant || !annotated) return failure(scanner, reports, "Assign", "Local", false);
             form = "UninitializedLet";
         }
+    } else if (part === "Statement" && (keyword(scanner, "break") || keyword(scanner, "continue"))) {
+        form = keyword(scanner, "break") ? "Break" : "Continue";
+        if (!reports.admitNodes("statement", 1, site) || !scanner.scan(reports)) return false;
     } else {
-        const returned = keyword(scanner, "return");
+        const returned = part === "Statement" && keyword(scanner, "return");
         if (!returned && !startsExpression(scanner)) {
+            if (part !== "Statement") return failure(scanner, reports, "Expression", "For", false);
             return failure(scanner, reports, "RBrace", "Block", scanner.kind() !== "End");
         }
         if (!reports.admitNodes("statement", 1, site)) return false;
@@ -47,11 +53,16 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint3
                 events.close(token, scanner.range(site.start(), events.at(events.count() - 1).span.end()), first);
             }
         }
-        form = returned ? "Return" : "ExpressionStatement";
+        form = returned ? "Return" : part === "Update" ? "ForUpdate" : "ExpressionStatement";
+    }
+    if (part === "Update") {
+        events.close(form, scanner.range(site.start(), events.at(events.count() - 1).span.end()), first);
+        return true;
     }
     const explicit = scanner.kind() === "Semicolon";
+    if (!explicit && part === "Initializer") return failure(scanner, reports, "Semicolon", "For", false);
     if (!explicit && !scanner.lineBefore() && scanner.kind() !== "RBrace" && scanner.kind() !== "End") {
-        return failure(scanner, reports, "Semicolon", form === "Return" || form === "ExpressionStatement" ? form : "Local", false);
+        return failure(scanner, reports, "Semicolon", form === "Return" || form === "ExpressionStatement" || form === "Break" || form === "Continue" ? form : "Local", false);
     }
     const end = explicit ? scanner.end() : first === events.count() ? site.end() : events.at(events.count() - 1).span.end();
     events.close(form, scanner.range(site.start(), end), first);
@@ -59,23 +70,33 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint3
 }
 
 class Enclosing {
-    readonly kind: "Block" | "If";
+    readonly kind: Container;
     readonly first: uint32;
     readonly start: uint32;
     alternative = false;
 
-    constructor(kind: "Block" | "If", first: uint32, start: uint32) {
+    constructor(kind: Container, first: uint32, start: uint32) {
         this.kind = kind;
         this.first = first;
         this.start = start;
     }
 }
 
-function condition(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
+function header(scanner: mut<Scanner>, events: mut<Completions>, kind: "If" | "While" | "For",
+    depth: uint32, reports: mut<Reports>): boolean {
     if (!scanner.scan(reports)) return false;
-    if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", "If", false);
-    if (!scanner.scan(reports) || !readExpression(scanner, events, depth, reports)) return false;
-    if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", "If", false);
+    if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", kind, false);
+    if (!scanner.scan(reports)) return false;
+    if (kind === "For") {
+        if (scanner.kind() === "Semicolon") {
+            if (!scanner.scan(reports)) return false;
+        } else if (!statement(scanner, events, depth, "Initializer", reports)) return false;
+        if (scanner.kind() !== "Semicolon" && !readExpression(scanner, events, depth, reports)) return false;
+        if (scanner.kind() !== "Semicolon") return failure(scanner, reports, "Semicolon", kind, false);
+        if (!scanner.scan(reports)) return false;
+        if (scanner.kind() !== "RParen" && !statement(scanner, events, depth, "Update", reports)) return false;
+    } else if (!readExpression(scanner, events, depth, reports)) return false;
+    if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", kind, false);
     return scanner.scan(reports);
 }
 
@@ -99,31 +120,32 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
             braces += 1;
             if (!scanner.scan(reports)) return braces;
             continue;
-        } else if (keyword(scanner, "if")) {
+        } else if (keyword(scanner, "if") || keyword(scanner, "while") || keyword(scanner, "for")) {
+            const kind = keyword(scanner, "if") ? "If" : keyword(scanner, "while") ? "While" : "For";
             if (!reports.enter("statement", depth, scanner.span())) return braces;
-            pending.append(new Enclosing("If", events.count(), scanner.start()));
-            if (!condition(scanner, events, depth + 1, reports)) return braces;
+            pending.append(new Enclosing(kind, events.count(), scanner.start()));
+            if (!header(scanner, events, kind, depth + 1, reports)) return braces;
             continue;
         } else {
-            if (inside.kind === "If" && (scanner.kind() === "RBrace" || scanner.kind() === "End" || keyword(scanner, "else"))) {
-                failure(scanner, reports, "Statement", "If", false);
+            if (inside.kind !== "Block" && (scanner.kind() === "RBrace" || scanner.kind() === "End" || keyword(scanner, "else"))) {
+                failure(scanner, reports, "Statement", inside.kind, false);
                 return braces;
             }
-            if (inside.kind === "If" && (keyword(scanner, "let") || keyword(scanner, "const"))) {
-                failure(scanner, reports, "LBrace", "If", false);
+            if (inside.kind !== "Block" && (keyword(scanner, "let") || keyword(scanner, "const"))) {
+                failure(scanner, reports, "LBrace", inside.kind, false);
                 return braces;
             }
-            if (!statement(scanner, events, depth, reports)) return braces;
+            if (!statement(scanner, events, depth, "Statement", reports)) return braces;
         }
-        while (pending.at(pending.count() - 1).kind === "If") {
+        while (pending.at(pending.count() - 1).kind !== "Block") {
             const branch = pending.at(pending.count() - 1);
-            if (!branch.alternative && keyword(scanner, "else")) {
+            if (branch.kind === "If" && !branch.alternative && keyword(scanner, "else")) {
                 branch.alternative = true;
                 if (!scanner.scan(reports)) return braces;
                 break;
             }
             pending.pop();
-            events.close("If", scanner.range(branch.start, events.at(events.count() - 1).span.end()), branch.first);
+            events.close(branch.kind, scanner.range(branch.start, events.at(events.count() - 1).span.end()), branch.first);
         }
     }
 }

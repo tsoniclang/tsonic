@@ -12,6 +12,10 @@ import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
 
+export class Alternatives {
+    viable: List<Candidate> | null = null;
+}
+
 export class Methods {
     readonly kind: "Methods" = "Methods";
     private readonly first: MethodSelection;
@@ -112,7 +116,7 @@ export function candidateType(headers: Headers, family: Candidates, slot: uint32
 }
 
 export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
-    literals: PendingOperands | null, reports: mut<Reports>): Candidate | null {
+    literals: PendingOperands | null, alternatives: mut<Alternatives> | null, reports: mut<Reports>): Candidate | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);
@@ -184,6 +188,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             headers.requirements().forward(types, owner, slot, winner.actuals.at(slot), where);
         }
     }
+    if (alternatives !== null) alternatives.viable = applicable;
     return winner;
 }
 

@@ -63,6 +63,8 @@ export type SourceCode =
     | "BODY03"
     | "BODY04"
     | "BODY05"
+    | "LOOP01"
+    | "LOOP02"
     | "CALL01"
     | "CALL02"
     | "CALL03"

@@ -1,3 +1,4 @@
+import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
 import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
@@ -13,6 +14,7 @@ export type HeaderUse = "OperatorKey" | "OperatorBase" | "ConstructorBound" | "A
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
+type JumpKind = "Break" | "Continue";
 type Evaluation = "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
@@ -20,11 +22,23 @@ type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | Projection | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
-export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type UseKind = JumpKind | "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | Projection | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
+export type Action = Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
+
+export class Jump {
+    readonly kind: JumpKind;
+    readonly type: TypeId;
+    readonly target: NodeId;
+
+    constructor(kind: JumpKind, type: TypeId, target: NodeId) {
+        this.kind = kind;
+        this.type = type;
+        this.target = target;
+    }
+}
 
 export class Coalesce {
     readonly kind: "Coalesce" = "Coalesce";
@@ -41,9 +55,14 @@ export class Refinement {
     readonly place: Place;
     readonly whenTrue: TypeId;
     readonly whenFalse: TypeId;
+    readonly trueProof: Span | null;
+    readonly falseProof: Span | null;
     readonly next: Refinement | null;
 
-    constructor(place: Place, whenTrue: TypeId, whenFalse: TypeId, next: Refinement | null) {
+    constructor(place: Place, whenTrue: TypeId, whenFalse: TypeId, trueProof: Span | null,
+        falseProof: Span | null, next: Refinement | null) {
+        this.trueProof = trueProof;
+        this.falseProof = falseProof;
         this.next = next;
         this.place = place;
         this.whenTrue = whenTrue;

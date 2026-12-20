@@ -42,6 +42,8 @@ export class LocalFlow {
 
     constructor(writes: Initialization) { this.writes = writes; }
 
+    forgetConstants(this: mut<LocalFlow>): void { this.facts = null; }
+
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
         if (this.facts === null) this.facts = new ScalarFacts();
         return this.facts;
@@ -81,7 +83,7 @@ export class LocalFlow {
         }
         const state = builder.action(local)?.kind === "DeclareLocal" ? this.writes.installLocal(local) : "Ready";
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
-        if (!this.writes.invalidateBinding(local, syntax.span(node), reports)) return null;
+        if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage);
     }
 }

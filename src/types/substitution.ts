@@ -12,9 +12,9 @@ export class ValueRequirements {
     private required = new PairIndex();
     private reasons = new List<ValuePosition>();
     private dependencies = new PairIndex();
-    private waiting = new List<List<Obligation>>();
+    private waiting = new List<List<Forward>>();
     private ready = new TypeList();
-    private direct = new List<RequiredValue>();
+    private pending = new List<Forward>();
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
         const row = this.required.lookup(owner.index(), slot);
@@ -45,26 +45,31 @@ export class ValueRequirements {
     forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
         const kind = types.kind(actual);
         if (kind !== "Variable" && kind !== "Void") return;
-        const reason = this.get(owner, slot);
-        if (reason !== null) {
-            this.direct.append(new RequiredValue(actual, site, reason));
-            return;
-        }
-        const edge = new Obligation(actual, site);
-        const position = this.waiting.count();
-        const previous = this.dependencies.insert(owner.index(), slot, position);
-        if (previous === null) this.waiting.append(new List<Obligation>());
-        this.waiting.at(previous ?? position).append(edge);
+        this.pending.append(new Forward(owner, slot, actual, site));
+    }
+
+    mark(): uint32 { return this.pending.count(); }
+
+    rewind(this: mut<ValueRequirements>, mark: uint32): void {
+        while (this.pending.count() > mark) this.pending.pop();
     }
 
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.direct.count(); index += 1) {
-            const edge = this.direct.at(index);
-            if (!reports.admitWork("substitution", 1, edge.site)) return false;
-            this.value(types, edge.actual, edge.reason, reports, edge.site);
-            if (reports.stopped()) return false;
+        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
+            const edge = this.pending.at(index);
+            const reason = this.get(edge.owner, edge.slot);
+            if (reason !== null) {
+                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                this.value(types, edge.actual, reason, reports, edge.site);
+                if (reports.stopped()) return false;
+                continue;
+            }
+            const position = this.waiting.count();
+            const previous = this.dependencies.insert(edge.owner.index(), edge.slot, position);
+            if (previous === null) this.waiting.append(new List<Forward>());
+            this.waiting.at(previous ?? position).append(edge);
         }
-        if (this.direct.count() !== 0) this.direct = new List<RequiredValue>();
+        if (this.pending.count() !== 0) this.pending = new List<Forward>();
         for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
             const variable = types.variable(this.ready.at(index));
             const owner = variable.declaration;
@@ -85,23 +90,15 @@ export class ValueRequirements {
     }
 }
 
-class RequiredValue {
-    readonly actual: TypeId;
-    readonly site: Span;
-    readonly reason: ValuePosition;
-
-    constructor(actual: TypeId, site: Span, reason: ValuePosition) {
-        this.actual = actual;
-        this.site = site;
-        this.reason = reason;
-    }
-}
-
-class Obligation {
+class Forward {
+    readonly owner: DeclarationId;
+    readonly slot: uint32;
     readonly actual: TypeId;
     readonly site: Span;
 
-    constructor(actual: TypeId, site: Span) {
+    constructor(owner: DeclarationId, slot: uint32, actual: TypeId, site: Span) {
+        this.owner = owner;
+        this.slot = slot;
         this.actual = actual;
         this.site = site;
     }

@@ -65,7 +65,13 @@ An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
 a later read of `x` is initialized. Each block has its own scope and exit
 range. A return exits every enclosing block; a nested block that falls
-through does not exit its parent. Loops remain open. An open
+through does not exit its parent. A classic `for` or `while` exposes its
+initializer, test, step and body by role. The checker joins states that
+can return to the test and binds each `break` and `continue` to its
+actual enclosing loop. A loop cannot select an overload on the assumption
+that its own choice preserved an earlier presence check.
+
+An open
 template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
