@@ -55,7 +55,7 @@ export function arithmetic(syntax: Syntax, builder: BodyBuilder, types: mut<Type
     if (left === null) return null;
     if (update) {
         const place = builder.action(syntax.ungroup(first));
-        if (place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace") {
+        if (place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace" && place?.kind !== "ParameterPlace") {
             reports.report(Finding.member("FIELD06", syntax.span(first), null));
             return null;
         }

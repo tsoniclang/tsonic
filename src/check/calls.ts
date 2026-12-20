@@ -7,7 +7,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, TypeList, type Types } from "../types/formation.js";
+import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
 import { type BodyBuilder, Construction, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
@@ -292,8 +292,8 @@ function conversion(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, typ
         reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
         return null;
     }
-    const parameters = new TypeList();
-    parameters.append(argument);
+    const parameters = new ParameterList();
+    parameters.append(argument, "ReadArgument");
     const signature = types.callable(parameters, types.primitive(scalar.domain));
     return new ConversionTarget(signature, scalar, conversionRule(source, scalar.domain));
 }

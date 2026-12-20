@@ -32,7 +32,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05", span: Span): Finding {
+    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -98,6 +98,10 @@ export class Finding {
 
     static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null);
+    }
+
+    static access(code: "ACCESS01" | "ACCESS02" | "ACCESS03", site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
     }
 
     static local(code: "LOCAL01" | "LOCAL02" | "LOCAL03", site: Span, origin: Span): Finding {
@@ -273,6 +277,10 @@ function rank(code: SourceCode): uint32 {
         case "LOCAL01": return 53;
         case "LOCAL02": return 54;
         case "LOCAL03": return 55;
+        case "SIG08": return 56;
+        case "ACCESS01": return 57;
+        case "ACCESS02": return 58;
+        case "ACCESS03": return 59;
     }
 }
 

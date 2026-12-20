@@ -2,13 +2,15 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { type ArgumentAccess, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { Substitutions } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
+    private exclusive = new PairIndex();
 
     constructor(nodes: uint32) {
         this.rows = new Uint32Vector(nodes);
@@ -21,21 +23,43 @@ export class Annotations {
         this.rows.replace(node.index(), type.index() + 1);
     }
 
+    authorize(this: mut<Annotations>, syntax: Syntax, bindings: Bindings, parameter: NodeId): void {
+        const application = inputRoot(syntax, parameter);
+        if (syntax.kind(application) !== "TypeApplication") return;
+        const head = syntax.child(application, 0);
+        if (bindings.typeBinding(head)?.kind === "MutableAccess") {
+            this.exclusive.insert(application.index(), 0, parameter.index());
+        }
+    }
+
+    permits(application: NodeId): boolean { return this.exclusive.lookup(application.index(), 0) !== null; }
+
+    access(syntax: Syntax, parameter: NodeId): ArgumentAccess {
+        const application = inputRoot(syntax, parameter);
+        return this.exclusive.lookup(application.index(), 0) === parameter.index() ? "MutArgument" : "ReadArgument";
+    }
+
     get(node: NodeId): TypeId | null {
         const row = this.rows.at(node.index());
         return row === 0 ? null : new TypeId(row - 1);
     }
 }
 
-function callable(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations,
-    items: mut<TypeList>): TypeId | null {
+function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
+    let root = syntax.child(parameter, 1);
+    while (syntax.kind(root) === "GroupedType") root = syntax.child(root, 0);
+    return root;
+}
+
+function callable(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations): TypeId | null {
     const result = syntax.kind(node) === "Constructor" ? types.primitive("Void") : annotations.get(syntax.result(node));
     if (result === null) return null;
-    items.clear();
+    const items = new ParameterList();
     for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-        const type = annotations.get(syntax.parameter(node, slot));
+        const parameter = syntax.parameter(node, slot);
+        const type = annotations.get(parameter);
         if (type === null) return null;
-        items.append(type);
+        items.append(type, annotations.access(syntax, parameter));
     }
     return types.callable(items, result);
 }
@@ -74,7 +98,7 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
             annotations.assign(syntax.child(node, 0), type);
             return type;
         }
-        case "FunctionType": return callable(syntax, node, types, annotations, items);
+        case "FunctionType": return callable(syntax, node, types, annotations);
         case "UnionType": return union(syntax, node, types, annotations, items, substitutions, reports);
         default: throw new Error("Unexpected type syntax");
     }
@@ -114,6 +138,13 @@ export class SignatureFormation {
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
+        if (target.kind === "MutableAccess") {
+            if (!application || syntax.childCount(node) !== 2 || !this.annotations.permits(node)) {
+                reports.report(Finding.simple("SIG08", syntax.span(node)));
+                return null;
+            }
+            return this.annotations.get(syntax.child(node, 1));
+        }
         if (target.kind === "Scalar") {
             if (!application) return types.primitive(target.domain);
             reports.report(Finding.notConstructor(syntax.span(head), null));
@@ -143,6 +174,13 @@ export class SignatureFormation {
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         start: uint32, end: uint32, reports: mut<Reports>): boolean {
+        for (let index = start; index < end; index += 1) {
+            const input = new NodeId(index);
+            const form = syntax.kind(input);
+            if (form === "Parameter" || form === "ReceiverParameter" || form === "SignatureInput") {
+                this.annotations.authorize(syntax, bindings, input);
+            }
+        }
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             const kind = syntax.kind(node);
@@ -215,7 +253,7 @@ export class SignatureFormation {
             }
         }
         const result = alias ? this.annotations.get(syntax.aliasTarget(definition))
-            : callable(syntax, definition, types, this.annotations, this.items);
+            : callable(syntax, definition, types, this.annotations);
         if (result !== null) this.annotations.assign(definition, result);
         return result;
     }

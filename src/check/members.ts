@@ -64,14 +64,20 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     return new EvaluationAction("Receiver", type);
 }
 
-export function writable(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, site: NodeId,
-    initialization: Initialization | null): boolean {
+export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, caller: DeclarationId,
+    builder: BodyBuilder, site: NodeId): boolean {
     let node = syntax.ungroup(site);
     while (true) {
         const base = builder.action(node);
-        if (base?.kind === "Receiver") return initialization !== null;
-        if (base?.kind === "LocalRead") return syntax.kind(base.local) !== "Const";
-        if (base?.kind !== "FieldRead" || syntax.readonlyField(bindings.definition(base.field))) return false;
+        if (base?.kind === "Receiver") {
+            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(caller) === "Mut";
+        }
+        if (base?.kind === "ParameterRead" || base?.kind === "ParameterPlace") {
+            return headers.types().parameterAccess(headers.callableType(caller), base.parameter) === "MutArgument";
+        }
+        if (base?.kind === "LocalRead" || base?.kind === "LocalPlace") return syntax.kind(base.local) !== "Const";
+        if ((base?.kind !== "FieldRead" && base?.kind !== "FieldPlace")
+            || syntax.readonlyField(bindings.definition(base.field))) return false;
         node = syntax.ungroup(syntax.child(node, 0));
     }
 }
@@ -110,7 +116,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         const receiver = syntax.child(node, 0);
-        const access = shared ? "Static" : "Read";
+        const access = shared ? "Static" : headers.receiverAccess(member);
         builder.decide(name, new MethodSelection("MethodName", type, member, receiver, access));
         return new MethodSelection("MethodTarget", type, member, receiver, access);
     }
@@ -120,7 +126,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
-        if (!empty && (syntax.readonlyField(declaration) || !writable(syntax, bindings, builder, syntax.child(node, 0), initialization))) {
+        if (!empty && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }

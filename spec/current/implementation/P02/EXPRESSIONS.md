@@ -162,14 +162,14 @@ the body it selects. For example, two modules can import one another's
 functions and call in both directions. Publication closes the source
 endpoints against actual completed entries.
 
-For established types and fixed read parameters use the following slice
+For established types and fixed positional parameters use the following slice
 of [overload resolution](../../GENERICS.md#overloads):
 
 1. Debit one candidate unit per visible declaration before examining it.
    Filter by arity. Never skip an unimplemented generic candidate of matching
    arity and choose an ordinary overload in its place.
 2. Debit the input width before testing each matching signature, also for
-   callable values. Require identity or union inclusion for each read.
+   callable values. Test identity or union inclusion for value fit.
    Use the ordinary relation meter for further traversal. Do not issue
    speculative errors, transfers or return-context conversions.
 3. Prefer exact to inclusion at each position. A provisional winner can
@@ -186,6 +186,29 @@ of [overload resolution](../../GENERICS.md#overloads):
    `callableType()` supplies the signature, `type()` the result.
    A ValueCall cannot provide `entry()` or `declaration()`. A bare function
    passed as a value remains FunctionValue, not an invocation.
+
+5. Check access **only for the selection**. An exclusive slot reports
+   MutArgument; `parameterAccess` on the instantiated signature and
+   `argumentAccess` on the invocation must agree. A method exposes
+   `receiverAccess` (Read, Mut or Static) separately. Use actual lexical
+   binding identities and ordered field projections, not names or
+   expression equality. Require initialized writable storage through
+   the entire path and the exact selected referent. ACCESS01 identifies
+   a non-writable operand, ACCESS02 an inexact writable type; relate the
+   selected source formal when present. A direct parameter destination
+   uses ParameterPlace and its assignment uses ReplaceParameter, never
+   a new local. Both retain the actual parameter slot.
+6. For a statement containing an exclusive invocation or compound update,
+   check its selected operations in evaluation order on a bounded stack.
+   Hold the receiver and addressable arguments until their own call
+   returns. Reading an already-evaluated temporary is not a loan of the
+   operands that produced it. Keep a compound reservation across its RHS;
+   for a plain projected assignment protect the strict base prefixes
+   from invalidation but allow self-read. Report ACCESS03 on the later
+   overlap and relate the live grant. Charge access work before visiting
+   operands, scheduling child ranges and comparing grants and projection
+   paths. No body lookup, call retries or runtime overlap test. Derived
+   result loans need their own lifetime beyond the call.
 
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its
@@ -261,7 +284,7 @@ A class used to qualify a static method must be visible as a value. It
 selects a namespace, not a live instance. An instance call selects from
 the exact nominal receiver after substitution. Resolve visibility and
 receiver availability before positional argument fit. During construction,
-a read method can observe the receiver only after every field is ready;
+a method can observe the receiver only after every field is ready;
 a field read requires just that field. In a straight-line constructor a
 cursor over the initialized prefix need never revisit a completed field.
 

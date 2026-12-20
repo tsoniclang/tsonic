@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TypeList, Types, type PrimitiveKind } from "../../dist/types/formation.js";
+import { ParameterList, Types, type PrimitiveKind } from "../../dist/types/formation.js";
 
 test("type equality is structural and unaffected by interning order", () => {
     for (const first of ["Void", "Boolean"]) {
         const types = new Types();
-        const inputs = new TypeList();
+        const inputs = new ParameterList();
         const initial: PrimitiveKind = first === "Void" ? "Void" : "Boolean";
         const next: PrimitiveKind = initial === "Void" ? "Boolean" : "Void";
         const left = types.primitive(initial);
@@ -28,15 +28,15 @@ test("ordered domains separate overloads while callable identity also includes t
     const types = new Types();
     const flag = types.primitive("Boolean");
     const name = types.primitive("String");
-    const slots = new TypeList();
-    slots.append(name);
+    const slots = new ParameterList();
+    slots.append(name, "ReadArgument");
     const first = types.callable(slots, flag);
-    slots.append(flag);
+    slots.append(flag, "ReadArgument");
     const longer = types.callable(slots, flag);
     const altered = types.callable(slots, name);
     slots.clear();
-    slots.append(flag);
-    slots.append(name);
+    slots.append(flag, "ReadArgument");
+    slots.append(name, "ReadArgument");
     const reverse = types.callable(slots, flag);
     assert.notEqual(types.domain(first), types.domain(longer));
     assert.notEqual(types.domain(longer), types.domain(reverse));
@@ -48,4 +48,28 @@ test("ordered domains separate overloads while callable identity also includes t
     assert.equal(types.parameterType(reverse, 1).index(), name.index());
     assert.throws(() => types.parameterType(first, 1), RangeError);
     assert.equal(types.callable(slots, flag).index(), reverse.index());
+});
+
+test("the mode of every slot determines callable identity, never a distinct overload domain", () => {
+    const types = new Types();
+    const flag = types.primitive("Boolean");
+    const result = types.primitive("Void");
+    const identities = new Set<number>();
+    const domains = new Set<number>();
+    for (let mask = 0; mask < 64; mask += 1) {
+        const parameters = new ParameterList();
+        for (let slot = 0; slot < 6; slot += 1) {
+            parameters.append(flag, mask & (1 << slot) ? "MutArgument" : "ReadArgument");
+        }
+        const signature = types.callable(parameters, result);
+        assert.equal(types.hasMutableInput(signature), mask !== 0);
+        assert.equal(types.callable(parameters, result).index(), signature.index());
+        identities.add(signature.index());
+        domains.add(types.domain(signature));
+        for (let slot = 0; slot < 6; slot += 1) {
+            assert.equal(types.parameterAccess(signature, slot), mask & (1 << slot) ? "MutArgument" : "ReadArgument");
+        }
+    }
+    assert.equal(identities.size, 64);
+    assert.equal(domains.size, 1);
 });

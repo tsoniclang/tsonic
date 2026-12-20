@@ -48,12 +48,22 @@ export class ReferenceDecorator {
     constructor(position: uint32) { this.position = position; }
 }
 
+export class MutableAccess {
+    readonly kind: "MutableAccess" = "MutableAccess";
+    readonly name = "mut";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export type CoreType = Scalar | MutableAccess;
+export type CoreDeclaration = CoreValue | CoreType;
 export type CoreValue = Scalar | OverflowScope | ReferenceDecorator;
 
 export class CoreCatalog {
     readonly prelude: boolean;
     private names = new TextIndex(0xffff_ffff);
-    private declarations = new List<CoreValue>();
+    private declarations = new List<CoreDeclaration>();
 
     constructor(prelude: boolean) {
         this.prelude = prelude;
@@ -69,22 +79,23 @@ export class CoreCatalog {
         this.scalar("float64", "Float64");
         this.declare(new OverflowScope(this.declarations.count()));
         this.declare(new ReferenceDecorator(this.declarations.count()));
+        this.declare(new MutableAccess(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
         this.declare(new Scalar(this.declarations.count(), name, domain));
     }
 
-    private declare(this: mut<CoreCatalog>, value: CoreValue): void {
+    private declare(this: mut<CoreCatalog>, value: CoreDeclaration): void {
         const slot = this.names.intern(value.name);
         if (slot !== this.declarations.count() || slot !== value.position) throw new Error("Duplicate core declaration");
         this.declarations.append(value);
     }
 
     count(): uint32 { return this.declarations.count(); }
-    at(position: uint32): CoreValue { return this.declarations.at(position); }
+    at(position: uint32): CoreDeclaration { return this.declarations.at(position); }
 
-    lookup(name: string): CoreValue | null {
+    lookup(name: string): CoreDeclaration | null {
         const slot = this.names.lookup(name);
         return slot === null ? null : this.at(slot);
     }

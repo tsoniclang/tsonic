@@ -43,6 +43,13 @@ export class Headers {
         return this.declaredType(id);
     }
 
+    receiverAccess(id: DeclarationId): "Read" | "Mut" {
+        const definition = this.syntax.definition(id.index());
+        if (this.syntax.kind(definition) !== "Method") throw new Error("Not an instance method");
+        const receiver = this.syntax.receiver(definition);
+        return receiver !== null && this.annotations.access(this.syntax, receiver) === "MutArgument" ? "Mut" : "Read";
+    }
+
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
 
     annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }

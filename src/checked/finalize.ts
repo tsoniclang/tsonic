@@ -235,6 +235,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                         || member.declaration.index() !== operation.declaration.index()
                         || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
                         || member.access !== operation.access || (base.kind === "ClassQualifier") !== (operation.access === "Static")
+                        || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
                         || bindings.member(headers.types().nominalOwner(base.type), selector,
                             operation.access === "Static" ? "Static" : "Instance")?.index() !== operation.declaration.index()) {
                         throw new Error("Crossed method selection");
@@ -248,13 +249,16 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
             if (operation.kind === "Compound") {
                 const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-                if ((place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace")
+                if ((place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
                     || headers.types().kind(place.type) !== operation.domain
                     || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
             }
             if (form === "Assign") {
                 const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-                if (place?.kind === "LocalPlace") {
+                if (place?.kind === "ParameterPlace") {
+                    if (operation.kind !== "ReplaceParameter" || operation.parameter !== place.parameter
+                        || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid parameter write");
+                } else if (place?.kind === "LocalPlace") {
                     if ((operation.kind !== "InitializeLocal" && operation.kind !== "ReplaceLocal")
                         || place.local.index() !== operation.local.index() || headers.types().kind(operation.type) !== "Void") {
                         throw new Error("Invalid local write");
@@ -357,9 +361,19 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     throw new Error("Crossed function value");
                 }
             }
-            if (operation.kind === "ParameterRead" || operation.kind === "ParameterCopy") {
+            if (operation.kind === "ReplaceParameter") {
+                const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+                if (place?.kind !== "ParameterPlace" || place.parameter !== operation.parameter
+                    || headers.types().kind(operation.type) !== "Void") throw new Error("Crossed parameter replacement");
+            }
+            if (operation.kind === "ParameterRead" || operation.kind === "ParameterCopy" || operation.kind === "ParameterPlace") {
+                if (operation.kind === "ParameterPlace"
+                    && headers.types().parameterAccess(body.callableType(), operation.parameter) !== "MutArgument") {
+                    throw new Error("Read parameter used as writable storage");
+                }
                 const expected = headers.types().parameterType(body.callableType(), operation.parameter);
-                if (bindings.parameterPosition(scope, syntax.nameId(site)) !== operation.parameter
+                const target = bindings.value(syntax, scope, site);
+                if (target === null || target === "Absence" || target.kind !== "Parameter" || target.slot !== operation.parameter
                     || expected.index() !== operation.type.index()) throw new Error("Crossed parameter access");
             }
         }

@@ -4,7 +4,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { TypeList, type Types } from "./formation.js";
+import { ParameterList, TypeList, type Types } from "./formation.js";
 
 type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 
@@ -71,15 +71,21 @@ function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
 function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairIndex, items: mut<TypeList>,
     reports: mut<Reports>, site: Span): TypeId | null {
     items.clear();
-    const callable = types.kind(type) === "Callable";
     const width = children(types, type);
+    if (types.kind(type) === "Callable") {
+        const parameters = new ParameterList();
+        for (let slot: uint32 = 0; slot < width; slot += 1) {
+            const original = types.parameterType(type, slot);
+            parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
+        }
+        return types.callable(parameters, mapped(cache, scope, types.resultType(type)));
+    }
     for (let index: uint32 = 0; index < width; index += 1) {
         const child = childAt(types, type, index);
         items.append(mapped(cache, scope, child));
     }
     if (types.kind(type) === "Nominal") return types.nominal(types.nominalOwner(type), items);
-    if (!callable) return types.union(items, reports, site);
-    return types.callable(items, mapped(cache, scope, types.resultType(type)));
+    return types.union(items, reports, site);
 }
 
 export class Substitutions {

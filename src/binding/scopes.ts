@@ -1,4 +1,4 @@
-import type { CoreCatalog, Scalar } from "../model/core.js";
+import type { CoreCatalog, CoreType } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -135,7 +135,7 @@ export class Bindings {
         return new NodeId(this.rows.blocks.at(scope.index() - this.rows.syntax.fileCount()));
     }
 
-    typeBinding(site: NodeId): TypeBinding | Scalar | null {
+    typeBinding(site: NodeId): TypeBinding | CoreType | null {
         const form = this.rows.syntax.kind(site);
         if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
         const row = this.rows.resolutions.at(site.index());
@@ -173,7 +173,8 @@ export class Bindings {
         if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
         const text = syntax.spelling(node);
         if (text === "undefined") return "Absence";
-        return this.core().prelude ? this.core().lookup(text) : null;
+        const core = this.core().prelude ? this.core().lookup(text) : null;
+        return core?.kind === "MutableAccess" ? null : core;
     }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {
@@ -297,7 +298,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             let target = local ?? symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
                 const core = closure.core.lookup(syntax.spelling(node));
-                if (core?.kind === "Scalar") target = core.position + 1;
+                if (core?.kind === "Scalar" || core?.kind === "MutableAccess") target = core.position + 1;
             }
             rows.resolutions.append(target);
             if (target === 0 && !symbols.broken(name, false)

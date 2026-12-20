@@ -25,14 +25,16 @@ Neither adds a positional argument. Nested blocks, local `const` and
 `let` bindings, deferred initialization and straight-line reassignment
 are checked in source order. Compound assignments require an initialized
 writable path, including through nested fields. A use exposes the local it refers to,
-including when the same name is shadowed. Writable receivers and general
-control flow remain open. An open template has a checked body, not an
+including when the same name is shadowed. A parameter or receiver such as
+`this: mut<Pixel>` takes exclusive access. `edit(p.red, p.green)` can take
+two writable fields, but `edit(p.red, p.red)` cannot. Control flow beyond
+straight-line statements and conditional expressions remains open. An open template has a checked body, not an
 executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function
 declared to return a value cannot fall through.
-Calls with fixed read parameters can select a concrete overload or invoke
+Calls with fixed read or exclusive parameters can select a concrete overload or invoke
 a function value. The reader distinguishes the two; a callback parameter
 does not identify a particular caller's function. Calls needing generic
 substitution are not yet supported. Scalar annotations (`int8` through

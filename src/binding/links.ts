@@ -1,4 +1,4 @@
-import type { CoreCatalog, CoreValue, Scalar } from "../model/core.js";
+import type { CoreCatalog, CoreDeclaration, CoreType, CoreValue } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -82,7 +82,7 @@ function firstSource(value: ModuleValue | null): DeclarationId | null {
 export class Heads {
     readonly syntax: Syntax;
     readonly core: CoreCatalog;
-    private types = new List<TypeBinding | CoreValue>();
+    private types = new List<TypeBinding | CoreDeclaration>();
     typeNames: Uint32Vector;
     private values: Uint32Vector;
     private sourceValues = new List<SourceValue>();
@@ -105,9 +105,9 @@ export class Heads {
         return this.types.count();
     }
 
-    typeAt(code: uint32): TypeBinding | Scalar {
+    typeAt(code: uint32): TypeBinding | CoreType {
         const binding = this.types.at(code - 1);
-        if (binding.kind !== "Scalar" && binding.kind !== "Source") throw new Error("Value-only compiler operation");
+        if (binding.kind !== "Scalar" && binding.kind !== "MutableAccess" && binding.kind !== "Source") throw new Error("Value-only compiler operation");
         return binding;
     }
 
@@ -119,7 +119,9 @@ export class Heads {
 
     intrinsic(name: string): Targets | null {
         const binding = this.core.lookup(name);
-        return binding === null ? null : new Targets(binding.kind === "Scalar" ? binding.position + 1 : 0, binding);
+        if (binding === null) return null;
+        if (binding.kind === "MutableAccess") return new Targets(binding.position + 1, null);
+        return new Targets(binding.kind === "Scalar" ? binding.position + 1 : 0, binding);
     }
 
     declare(this: mut<Heads>, name: NameId, id: DeclarationId): DeclarationId | null {
@@ -173,10 +175,10 @@ class Targets {
 
 export class NamedLink {
     readonly module: uint32 | "Core";
-    readonly type: TypeBinding | Scalar | null;
+    readonly type: TypeBinding | CoreType | null;
     readonly value: ModuleValue | null;
 
-    constructor(module: uint32 | "Core", type: TypeBinding | Scalar | null, value: ModuleValue | null) {
+    constructor(module: uint32 | "Core", type: TypeBinding | CoreType | null, value: ModuleValue | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;

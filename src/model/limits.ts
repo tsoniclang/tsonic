@@ -29,6 +29,7 @@ export type SourceCode =
     | "SIG05"
     | "SIG06"
     | "SIG07"
+    | "SIG08"
     | "LOCAL01"
     | "LOCAL02"
     | "LOCAL03"
@@ -53,13 +54,16 @@ export type SourceCode =
     | "CALL03"
     | "CALL04"
     | "CALL05"
+    | "ACCESS01"
+    | "ACCESS02"
+    | "ACCESS03"
     | "NUM01"
     | "NUM02"
     | "NUM03"
     | "NUM04";
 
 export type SyntaxCharge = "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

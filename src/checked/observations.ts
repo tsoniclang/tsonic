@@ -1,10 +1,10 @@
 import type { NamedLink } from "../binding/links.js";
-import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
-import type { ConversionRule, CoreValue, NumericKind } from "../model/core.js";
+import { selectedSignature, type CheckedBody, type CheckedContext, type ExitKind, type UseKind } from "../check/operations.js";
+import type { ConversionRule, CoreDeclaration, NumericKind } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { isUint32, type uint32 } from "../platform/core.js";
-import type { TypeKind } from "../types/formation.js";
+import type { ArgumentAccess, TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -30,12 +30,12 @@ export class CheckedRoot {
 }
 
 export class CheckedCore {
-    readonly #definition: CoreValue;
+    readonly #definition: CoreDeclaration;
 
-    constructor(definition: CoreValue) { this.#definition = definition; }
+    constructor(definition: CoreDeclaration) { this.#definition = definition; }
 
     name(): string { return this.#definition.name; }
-    kind(): CoreValue["kind"] { return this.#definition.kind; }
+    kind(): CoreDeclaration["kind"] { return this.#definition.kind; }
     domain(): NumericKind {
         if (this.#definition.kind !== "Scalar") throw new Error("Not a scalar");
         return this.#definition.domain;
@@ -60,7 +60,7 @@ export class CheckedLink {
 
     typeCore(): CoreRef | null {
         const binding = this.#binding.type;
-        return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+        return binding !== null && binding.kind !== "Source" ? this.#data.refs.issue("core", binding.position) : null;
     }
 
     valueCore(): CoreRef | null {
@@ -163,6 +163,10 @@ export class CheckedType {
 
     parameterCount(): uint32 { return this.#data.headers.types().parameterCount(this.#id); }
 
+    parameterAccess(position: uint32): ArgumentAccess {
+        return this.#data.headers.types().parameterAccess(this.#id, position);
+    }
+
     parameterType(position: uint32): TypeRef {
         const parameter = this.#data.headers.types().parameterType(this.#id, position);
         return this.#data.refs.issue("type", parameter.index());
@@ -233,7 +237,7 @@ export class CheckedUse {
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const binding = this.#data.bindings.typeBinding(this.#node);
-            return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+            return binding !== null && binding.kind !== "Source" ? this.#data.refs.issue("core", binding.position) : null;
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
@@ -293,6 +297,17 @@ export class CheckedUse {
         return this.#data.refs.issue("node", action.local.index());
     }
 
+    receiverAccess(): "Read" | "Mut" | "Static" {
+        if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
+        if (this.#role === "Method" || this.#role === "MethodTemplate") {
+            return this.#data.headers.receiverAccess(this.#owner.declaration);
+        }
+        const action = this.#data.bodies.actionAt(this.#node);
+        const method = action?.kind === "MethodCall" ? action.target : action;
+        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a method");
+        return method.access;
+    }
+
     receiver(): NodeRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
         const method = action?.kind === "MethodCall" ? action.target : action;
@@ -346,12 +361,9 @@ export class CheckedUse {
             return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "MethodCall" || action?.kind === "SourceCall" || action?.kind === "Convert") return this.#data.refs.issue("type", action.target.type.index());
-        if (action?.kind === "Construct" && action.initializer !== null) {
-            return this.#data.refs.issue("type", action.initializer.signature.index());
-        }
-        if (action?.kind === "ValueCall") return this.#data.refs.issue("type", action.signature.index());
-        throw new Error("Not a function or call");
+        const signature = action === null ? null : selectedSignature(action);
+        if (signature === null) throw new Error("Not a function or call");
+        return this.#data.refs.issue("type", signature.index());
     }
 
     callee(): NodeRef {
@@ -371,9 +383,12 @@ export class CheckedUse {
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, slot + 1).index());
     }
 
-    argumentAccess(slot: uint32): "ReadArgument" {
+    argumentAccess(slot: uint32): ArgumentAccess {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
-        return "ReadArgument";
+        const action = this.#data.bodies.actionAt(this.#node);
+        const signature = action === null ? null : selectedSignature(action);
+        if (signature === null) throw new Error("Missing invocation signature");
+        return this.#data.headers.types().parameterAccess(signature, slot);
     }
 
     entry(): EntryRef {

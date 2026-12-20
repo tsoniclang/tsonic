@@ -8,6 +8,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
+import { checkAccess, needsAccessCheck } from "./access.js";
 import { arithmetic, checkCount, numericOperator, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
@@ -116,7 +117,16 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return new NamedFunction("FunctionValue", headers.callableType(first), first, 0);
     }
     const position = target.slot;
-    const type = types.parameterType(headers.callableType(owner), position);
+    const signature = headers.callableType(owner);
+    const type = types.parameterType(signature, position);
+    if (visit.destination() !== null) {
+        if (types.parameterAccess(signature, position) !== "MutArgument") {
+            const formal = syntax.parameter(bindings.definition(owner), position);
+            reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(formal)));
+            return null;
+        }
+        return new ParameterAccess("ParameterPlace", type, position);
+    }
     if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position);
     if (!implicitCopy(types, type, reports, syntax.span(node))) {
         if (!reports.stopped()) {
@@ -233,6 +243,18 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "UninitializedLet": return declareLocal(syntax, headers, builder, node, reports);
         case "Assign": {
             const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            if (place?.kind === "ParameterPlace") {
+                const right = syntax.child(node, 1);
+                const source = builder.action(right);
+                if (source === null) return null;
+                if (!accepts(types, place.type, source.type, reports, syntax.span(right))) {
+                    const formal = syntax.parameter(bindings.definition(owner), place.parameter);
+                    if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
+                        syntax.span(formal), types.kind(place.type), types.kind(source.type)));
+                    return null;
+                }
+                return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter);
+            }
             return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
                 : assignField(syntax, bindings, headers, node, builder, initialization, reports);
         }
@@ -263,6 +285,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
     initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
     const pending = new List<Visit>();
+    let checkPlaces = false;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = form === "Return" ? headers.resultType(owner) : annotation === null ? null : headers.typeAt(annotation);
@@ -314,11 +337,15 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
         if (reports.stopped()) return null;
-        if (action !== null) builder.decide(node, action);
+        if (action !== null) {
+            builder.decide(node, action);
+            if (!checkPlaces) checkPlaces = needsAccessCheck(headers, action);
+        }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const blocked = visit.blocked || (produces && action !== null && headers.types().kind(action.type) === "Never");
         if (pending.count() === 0) {
             if (action === null) return null;
+            if (checkPlaces && !checkAccess(syntax, bindings, headers, owner, builder, root, reports)) return null;
             if (blocked) return "NoReturn";
             return kind === "Return" ? "Return" : "Normal";
         }

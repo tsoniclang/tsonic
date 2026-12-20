@@ -19,7 +19,7 @@ type Evaluation = "ClassQualifier" | "Receiver" | "ConstructorTarget" | "Constru
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
 type LocalUse = "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
-type Access = "ParameterRead" | "ParameterCopy";
+type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
 export type UseKind = LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
@@ -42,10 +42,10 @@ export class MethodSelection {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly base: NodeId;
-    readonly access: "Static" | "Read";
+    readonly access: "Static" | "Read" | "Mut";
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | "Read") {
+        base: NodeId, access: "Static" | "Read" | "Mut") {
         this.kind = kind;
         this.type = type;
         this.declaration = declaration;
@@ -225,6 +225,17 @@ export class ValueCall {
     }
 }
 
+export function selectedSignature(action: Action): TypeId | null {
+    switch (action.kind) {
+        case "MethodCall":
+        case "SourceCall":
+        case "Convert": return action.target.type;
+        case "Construct": return action.initializer?.signature ?? null;
+        case "ValueCall": return action.signature;
+        default: return null;
+    }
+}
+
 class Sites {
     private headers = new List<HeaderUse | null>();
     private details: Uint32Vector;
@@ -254,7 +265,8 @@ class Sites {
     parameterAt(node: NodeId): uint32 | null {
         if (this.headers.at(node.index()) === null) {
             const action = this.action(node);
-            if (action === null || (action.kind !== "ParameterRead" && action.kind !== "ParameterCopy")) return null;
+            if (action === null || (action.kind !== "ParameterRead" && action.kind !== "ParameterCopy"
+                && action.kind !== "ParameterPlace" && action.kind !== "ReplaceParameter")) return null;
             return action.parameter;
         }
         const slot = this.details.at(node.index());

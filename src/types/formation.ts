@@ -35,6 +35,27 @@ export class TypeList {
     at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
 }
 
+export type ArgumentAccess = "ReadArgument" | "MutArgument";
+
+export class ParameterList {
+    readonly types = new TypeList();
+    private modes = new Uint32Vector(0xffff_ffff);
+
+    clear(this: mut<ParameterList>): void {
+        this.types.clear();
+        this.modes.clear();
+    }
+
+    append(this: mut<ParameterList>, type: TypeId, access: ArgumentAccess): void {
+        this.types.append(type);
+        this.modes.append(access === "ReadArgument" ? 0 : 1);
+    }
+
+    access(position: uint32): ArgumentAccess {
+        return this.modes.at(position) === 0 ? "ReadArgument" : "MutArgument";
+    }
+}
+
 class TypeRange {
     readonly domain: uint32;
     readonly start: uint32;
@@ -50,9 +71,13 @@ class TypeRange {
 class Signature {
     readonly kind: "Callable" = "Callable";
     readonly inputs: TypeRange;
+    readonly accessStart: uint32;
+    readonly hasMutable: boolean;
     readonly result: TypeId;
 
-    constructor(inputs: TypeRange, result: TypeId) {
+    constructor(inputs: TypeRange, accessStart: uint32, hasMutable: boolean, result: TypeId) {
+        this.hasMutable = hasMutable;
+        this.accessStart = accessStart;
         this.inputs = inputs;
         this.result = result;
     }
@@ -99,6 +124,9 @@ export class Types {
     private variables = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
+    private modePrefixes = new PairIndex();
+    private callInputs = new PairIndex();
+    private modes = new Uint32Vector(0xffff_ffff);
     private classes = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
@@ -115,6 +143,14 @@ export class Types {
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
+
+    hasMutableInput(id: TypeId): boolean { return this.signature(id).hasMutable; }
+
+    parameterAccess(id: TypeId, position: uint32): ArgumentAccess {
+        const signature = this.signature(id);
+        if (!isUint32(position) || position >= signature.inputs.count) throw new RangeError("Invalid parameter position");
+        return this.modes.at(signature.accessStart + position) === 0 ? "ReadArgument" : "MutArgument";
+    }
 
     parameterType(id: TypeId, position: uint32): TypeId {
         const signature = this.signature(id).inputs;
@@ -166,13 +202,25 @@ export class Types {
         return range;
     }
 
-    callable(this: mut<Types>, parameters: TypeList, result: TypeId): TypeId {
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId): TypeId {
         this.kind(result);
-        const domain = this.internSequence(parameters);
+        const domain = this.internSequence(parameters.types);
+        let prefix: uint32 = 0;
+        for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
+            if (parameters.access(slot) === "ReadArgument") continue;
+            const next = this.modePrefixes.count() + 1;
+            prefix = this.modePrefixes.insert(prefix, slot, next) ?? next;
+        }
+        const next = this.callInputs.count();
+        const inputs = this.callInputs.insert(domain, prefix, next) ?? next;
         const index = this.count();
-        const known = this.signatures.insert(domain, result.index(), index);
+        const known = this.signatures.insert(inputs, result.index(), index);
         if (known !== null) return new TypeId(known);
-        this.rows.append(new Signature(this.retain(domain, parameters), result));
+        const start = this.modes.count();
+        for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
+            this.modes.append(parameters.access(slot) === "ReadArgument" ? 0 : 1);
+        }
+        this.rows.append(new Signature(this.retain(domain, parameters.types), start, prefix !== 0, result));
         return new TypeId(index);
     }
 
