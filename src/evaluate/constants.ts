@@ -62,6 +62,14 @@ class Frame {
         this.next = action.kind === "Convert" || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
+    input(syntax: Syntax): NodeId | null {
+        if (this.action.kind === "LocalRead" || this.action.kind === "LocalCopy") {
+            const local = this.action.local;
+            return this.next === 0 ? syntax.child(local, syntax.childCount(local) - 1) : null;
+        }
+        return this.next < syntax.childCount(this.node) ? syntax.child(this.node, this.next) : null;
+    }
+
     take(this: mut<Frame>, value: Fact | null): void {
         if (this.next === 1) this.first = value;
         if (value !== null) this.last = value;
@@ -91,6 +99,8 @@ class Frame {
             case "False": return false;
             case "String": return new ConstantText(syntax.stringValue(this.node));
             case "Absence": return "Absence";
+            case "LocalRead":
+            case "LocalCopy":
             case "Group":
             case "LiteralSign":
             case "CheckOverflow":
@@ -121,8 +131,14 @@ class Frame {
     }
 }
 
-function eligible(action: Action): boolean {
+function eligible(syntax: Syntax, types: Types, action: Action): boolean {
     switch (action.kind) {
+        case "LocalRead":
+        case "LocalCopy": {
+            if (syntax.kind(action.local) !== "Const") return false;
+            const kind = types.kind(action.type);
+            return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
+        }
         case "Numeric":
         case "True":
         case "False":
@@ -148,36 +164,56 @@ export class ScalarFacts {
     private values = new List<Fact>();
     private codec = new FloatCodec();
 
+    private remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
+        if (fact === null) {
+            this.index.insert(node.index(), 1, 0);
+            return;
+        }
+        if (this.index.insert(node.index(), 0, this.values.count()) === null) this.values.append(fact);
+    }
+
+    private dynamic(this: mut<ScalarFacts>, stack: mut<List<Frame>>): Fact {
+        while (stack.count() > 1) {
+            const input = stack.pop();
+            const consumer = stack.at(stack.count() - 1).action;
+            if (consumer.kind === "LocalRead" || consumer.kind === "LocalCopy") this.remember(input.node, "Dynamic");
+        }
+        return "Dynamic";
+    }
+
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
         reports: mut<Reports>): Fact | null {
         const stack = new List<Frame>();
         if (!reports.admitWork("constant", 1, syntax.span(root))) return null;
         const initial = decision(builder, root);
-        if (!eligible(initial)) return "Dynamic";
+        if (!eligible(syntax, types, initial)) return "Dynamic";
         stack.append(new Frame(root, initial, true));
         while (stack.count() !== 0) {
             const frame = stack.at(stack.count() - 1);
-            if (frame.next < syntax.childCount(frame.node)) {
-                const child = syntax.child(frame.node, frame.next);
+            const child = frame.input(syntax);
+            if (child !== null) {
                 if (!reports.admitWork("constant", 1, syntax.span(child))) return null;
                 const enabled = frame.executeNext();
                 frame.next += 1;
                 const slot = this.index.lookup(child.index(), 0);
                 if (slot !== null) {
                     const fact = this.values.at(slot);
-                    if (fact === "Dynamic") return fact;
+                    if (fact === "Dynamic") return this.dynamic(stack);
                     frame.take(enabled ? fact : null);
                     continue;
                 }
+                if (!enabled && this.index.lookup(child.index(), 1) !== null) continue;
                 const action = decision(builder, child);
-                if (!eligible(action)) return "Dynamic";
+                if (!eligible(syntax, types, action)) return this.dynamic(stack);
                 stack.append(new Frame(child, action, enabled));
                 continue;
             }
             const value = frame.complete(syntax, builder, types, this.codec);
             stack.pop();
             if (stack.count() === 0) return value;
-            stack.at(stack.count() - 1).take(value);
+            const parent = stack.at(stack.count() - 1);
+            if (parent.action.kind === "LocalRead" || parent.action.kind === "LocalCopy") this.remember(frame.node, value);
+            parent.take(value);
         }
         throw new Error("Empty scalar request");
     }
@@ -191,8 +227,7 @@ export class ScalarFacts {
             if (!reports.stopped()) throw new Error("Unresolved constant");
             return null;
         }
-        this.index.insert(node.index(), 0, this.values.count());
-        this.values.append(value);
+        this.remember(node, value);
         return value;
     }
 }

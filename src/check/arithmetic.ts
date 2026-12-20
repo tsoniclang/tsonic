@@ -9,6 +9,22 @@ import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import { Arithmetic, type BodyBuilder } from "./operations.js";
 
+export function updateOperator(kind: NodeKind): NumericOperator | null {
+    switch (kind) {
+        case "PlusAssign": return "Add";
+        case "MinusAssign": return "Subtract";
+        case "StarAssign": return "Multiply";
+        case "SlashAssign": return "Divide";
+        case "PercentAssign": return "Remainder";
+        case "AmpAssign": return "BitAnd";
+        case "PipeAssign": return "BitOr";
+        case "XorAssign": return "BitXor";
+        case "ShiftLeftAssign": return "ShiftLeft";
+        case "ShiftRightAssign": return "ShiftRight";
+        default: return null;
+    }
+}
+
 export function numericOperator(kind: NodeKind): NumericOperator | null {
     switch (kind) {
         case "UnaryPlus": return "Positive";
@@ -33,10 +49,17 @@ export function numericOperator(kind: NodeKind): NumericOperator | null {
 }
 
 export function arithmetic(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, operator: NumericOperator,
-    expected: TypeId | null, checked: boolean, reports: mut<Reports>): Arithmetic | null {
+    expected: TypeId | null, checked: boolean, update: boolean, reports: mut<Reports>): Arithmetic | null {
     const first = syntax.child(node, 0);
     const left = builder.action(first);
     if (left === null) return null;
+    if (update) {
+        const place = builder.action(syntax.ungroup(first));
+        if (place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace") {
+            reports.report(Finding.member("FIELD06", syntax.span(first), null));
+            return null;
+        }
+    }
     const second = syntax.childCount(node) === 2 ? syntax.child(node, 1) : null;
     const right = second === null ? null : builder.action(second);
     if (second !== null && right === null) return null;
@@ -56,7 +79,8 @@ export function arithmetic(syntax: Syntax, builder: BodyBuilder, types: mut<Type
         reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first), required, secondKind));
         return null;
     }
-    return new Arithmetic(operator, domain, types.primitive(comparison(operator) ? "Boolean" : domain), checked);
+    const result = update ? "Void" : comparison(operator) ? "Boolean" : domain;
+    return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, types.primitive(result), checked);
 }
 export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
     action: Arithmetic, reports: mut<Reports>): boolean {

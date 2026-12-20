@@ -23,7 +23,8 @@ An instance method reads its receiver, implicitly or through the explicit
 first slot `this: Pixel`. A static method selects the class, not an instance.
 Neither adds a positional argument. Nested blocks, local `const` and
 `let` bindings, deferred initialization and straight-line reassignment
-are checked in source order. A use exposes the exact local it refers to,
+are checked in source order. Compound assignments require an initialized
+writable path, including through nested fields. A use exposes the local it refers to,
 including when the same name is shadowed. Writable receivers and general
 control flow remain open. An open template has a checked body, not an
 executable entry. Functions can return

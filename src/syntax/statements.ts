@@ -1,3 +1,4 @@
+import { assignment } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -39,10 +40,11 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint3
         if (!returned || (!scanner.lineBefore() && scanner.kind() !== "Semicolon"
             && scanner.kind() !== "RBrace" && scanner.kind() !== "End")) {
             if (!readExpression(scanner, events, depth, reports)) return false;
-            if (!returned && scanner.kind() === "Assign") {
+            const token = scanner.kind();
+            if (!returned && assignment(token)) {
                 if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
                 if (!readExpression(scanner, events, depth, reports)) return false;
-                events.close("Assign", scanner.range(site.start(), events.at(events.count() - 1).span.end()), first);
+                events.close(token, scanner.range(site.start(), events.at(events.count() - 1).span.end()), first);
             }
         }
         form = returned ? "Return" : "ExpressionStatement";

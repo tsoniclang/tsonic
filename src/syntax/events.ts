@@ -1,3 +1,4 @@
+import type { UpdateToken } from "../model/token.js";
 import type { BinaryOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
@@ -8,7 +9,7 @@ export type InfixForm = BinaryOperator | "LogicalAnd" | "LogicalOr" | "StrictEqu
 export type ExpressionForm = "Construct" | "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LeafForm = "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
 type NameForm = "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";

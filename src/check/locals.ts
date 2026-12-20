@@ -1,3 +1,4 @@
+import { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
@@ -36,16 +37,22 @@ export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<Body
 
 export class LocalFlow {
     private writes = new PairIndex();
+    private facts: ScalarFacts | null = null;
+
+    constants(this: mut<LocalFlow>): mut<ScalarFacts> {
+        if (this.facts === null) this.facts = new ScalarFacts();
+        return this.facts;
+    }
 
     access(syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
-        destination: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
+        destination: "Write" | "Update" | null, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
-        if (binding === null || (binding.kind === "DeclareLocal" && !destination && this.writes.lookup(local.index(), 0) === null)) {
+        if (binding === null || (binding.kind === "DeclareLocal" && destination !== "Write" && this.writes.lookup(local.index(), 0) === null)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (destination && syntax.kind(local) === "Const") {
+        if (destination !== null && syntax.kind(local) === "Const") {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -55,7 +62,7 @@ export class LocalFlow {
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;
         }
-        return new LocalAction(destination ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local);
+        return new LocalAction(destination !== null ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local);
     }
 
     assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId,

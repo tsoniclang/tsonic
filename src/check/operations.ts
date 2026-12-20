@@ -21,7 +21,7 @@ type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "Initia
 type LocalUse = "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
 export type Action = LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
@@ -100,13 +100,14 @@ export class Construction {
 }
 
 export class Arithmetic {
-    readonly kind: "Arithmetic" = "Arithmetic";
+    readonly kind: "Arithmetic" | "Compound";
     readonly operator: NumericOperator;
     readonly domain: NumericKind;
     readonly policy: ArithmeticPolicy;
     readonly type: TypeId;
 
-    constructor(operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean) {
+    constructor(kind: "Arithmetic" | "Compound", operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean) {
+        this.kind = kind;
         this.operator = operator;
         this.domain = domain;
         this.policy = policy(operator, domain, checked);

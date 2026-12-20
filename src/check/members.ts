@@ -64,8 +64,20 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     return new EvaluationAction("Receiver", type);
 }
 
+export function writable(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, site: NodeId,
+    initialization: Initialization | null): boolean {
+    let node = syntax.ungroup(site);
+    while (true) {
+        const base = builder.action(node);
+        if (base?.kind === "Receiver") return initialization !== null;
+        if (base?.kind === "LocalRead") return syntax.kind(base.local) !== "Const";
+        if (base?.kind !== "FieldRead" || syntax.readonlyField(bindings.definition(base.field))) return false;
+        node = syntax.ungroup(syntax.child(node, 0));
+    }
+}
+
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: Headers,
-    node: NodeId, builder: mut<BodyBuilder>, initialization: mut<Initialization> | null, destination: boolean,
+    node: NodeId, builder: mut<BodyBuilder>, initialization: mut<Initialization> | null, destination: "Write" | "Update" | null,
     invoked: boolean, owned: boolean, reports: mut<Reports>): FieldAction | MethodSelection | null {
     const base = builder.action(syntax.ungroup(syntax.child(node, 0)));
     if (base === null) return null;
@@ -102,8 +114,13 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         builder.decide(name, new MethodSelection("MethodName", type, member, receiver, access));
         return new MethodSelection("MethodTarget", type, member, receiver, access);
     }
-    if (destination) {
-        if (base.kind !== "Receiver" || initialization === null) {
+    if (destination !== null) {
+        const empty = base.kind === "Receiver" && initialization !== null && !initialization.ready(member);
+        if (empty && destination === "Update") {
+            reports.report(Finding.member("FIELD05", syntax.span(name), related));
+            return null;
+        }
+        if (!empty && (syntax.readonlyField(declaration) || !writable(syntax, bindings, builder, syntax.child(node, 0), initialization))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }
@@ -117,25 +134,23 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     builder.decide(name, new FieldAction("FieldName", type, member));
-    return new FieldAction(destination ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", type, member);
+    return new FieldAction(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", type, member);
 }
 
 export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: BodyBuilder,
     initialization: mut<Initialization> | null, reports: mut<Reports>): FieldAction | null {
     const left = syntax.child(node, 0);
-    const place = builder.action(syntax.ungroup(left));
+    const projection = syntax.ungroup(left);
+    const place = builder.action(projection);
     if (place === null) return null;
-    if (place.kind !== "FieldPlace" || initialization === null) {
+    if (place.kind !== "FieldPlace") {
         reports.report(Finding.member("FIELD06", syntax.span(left), null));
         return null;
     }
     const field = place.field;
-    const previous = initialization.ready(field);
+    const base = syntax.ungroup(syntax.child(projection, 0));
+    const constructing = builder.action(base)?.kind === "Receiver" ? initialization : null;
     const related = syntax.span(bindings.nameNode(field));
-    if (previous && syntax.readonlyField(bindings.definition(field))) {
-        reports.report(Finding.member("FIELD06", syntax.span(left), related));
-        return null;
-    }
     const right = syntax.child(node, 1);
     const value = builder.action(right);
     if (value === null) return null;
@@ -146,6 +161,7 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         return null;
     }
-    initialization.set(field, node);
-    return new FieldAction(previous ? "ReplaceField" : "InitializeField", types.primitive("Void"), field);
+    const empty = constructing !== null && !constructing.ready(field);
+    if (empty) constructing.set(field, node);
+    return new FieldAction(empty ? "InitializeField" : "ReplaceField", types.primitive("Void"), field);
 }

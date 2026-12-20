@@ -1,3 +1,6 @@
+export type UpdateToken = "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" | "PercentAssign"
+    | "XorAssign" | "AmpAssign" | "PipeAssign" | "ShiftLeftAssign" | "ShiftRightAssign";
+
 export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "LParen" | "RParen" | "Colon" | "LBrace" | "RBrace" | "Semicolon"
     | "LBracket" | "RBracket" | "At" | "Comma" | "Dot" | "Less" | "Greater" | "Tilde"
@@ -10,3 +13,20 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
 
 export type Expectation = TokenKind | "From" | "BindingName" | "Result" | "Type" | "Expression";
 export type Production = "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
+
+export function assignment(token: TokenKind): token is "Assign" | UpdateToken {
+    switch (token) {
+        case "Assign":
+        case "PlusAssign":
+        case "MinusAssign":
+        case "StarAssign":
+        case "SlashAssign":
+        case "PercentAssign":
+        case "XorAssign":
+        case "AmpAssign":
+        case "PipeAssign":
+        case "ShiftLeftAssign":
+        case "ShiftRightAssign": return true;
+        default: return false;
+    }
+}

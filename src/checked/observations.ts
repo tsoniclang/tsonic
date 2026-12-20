@@ -244,19 +244,19 @@ export class CheckedUse {
 
     operator(): NumericOperator {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Arithmetic") throw new Error("Not arithmetic");
+        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound") throw new Error("Not arithmetic");
         return action.operator;
     }
 
     operandDomain(): NumericKind {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Arithmetic") throw new Error("Not arithmetic");
+        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound") throw new Error("Not arithmetic");
         return action.domain;
     }
 
     arithmeticPolicy(): ArithmeticPolicy {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind !== "Arithmetic" && action?.kind !== "Convert") throw new Error("Not a numeric operation");
+        if (action?.kind !== "Arithmetic" && action?.kind !== "Compound" && action?.kind !== "Convert") throw new Error("Not a numeric operation");
         return action.policy;
     }
 

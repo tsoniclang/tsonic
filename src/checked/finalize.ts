@@ -246,6 +246,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     throw new Error("Crossed field selection");
                 }
             }
+            if (operation.kind === "Compound") {
+                const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
+                if ((place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace")
+                    || headers.types().kind(place.type) !== operation.domain
+                    || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
+            }
             if (form === "Assign") {
                 const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
                 if (place?.kind === "LocalPlace") {

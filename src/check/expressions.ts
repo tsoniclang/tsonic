@@ -1,4 +1,3 @@
-import { ScalarFacts } from "../evaluate/constants.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -9,17 +8,20 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
-import { arithmetic, checkCount, numericOperator } from "./arithmetic.js";
+import { arithmetic, checkCount, numericOperator, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, type Initialization, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import { type Action, type BodyBuilder, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
+type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
+
 class Visit {
     readonly node: NodeId;
     readonly construction: Construction | null;
-    readonly position: "Receiver" | "Destination" | "Callee" | "Value";
+    readonly position: Position;
+    readonly update: boolean;
     readonly resultPosition: boolean;
     readonly operator: NumericOperator | null;
     readonly expected: TypeId | null;
@@ -32,12 +34,14 @@ class Visit {
     private thenBlocked = false;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
-        expected: TypeId | null, checked: boolean, position: "Receiver" | "Destination" | "Callee" | "Value",
+        expected: TypeId | null, checked: boolean, position: Position,
         headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>) {
         this.position = position;
         this.construction = syntax.kind(node) === "Construct"
             ? constructionTarget(syntax, bindings, owner, node, headers, builder, reports) : null;
-        this.operator = numericOperator(syntax.kind(node));
+        const update = updateOperator(syntax.kind(node));
+        this.update = update !== null;
+        this.operator = update ?? numericOperator(syntax.kind(node));
         this.expected = expected;
         this.checked = checked;
         this.node = node;
@@ -49,11 +53,18 @@ class Visit {
             : form === "Construct" || this.callee !== null ? 1 : 0;
     }
 
+    destination(): "Write" | "Update" | null {
+        return this.position === "Write" || this.position === "Update" ? this.position : null;
+    }
+
     childType(syntax: Syntax, headers: Headers, builder: BodyBuilder): TypeId | null {
         const kind = syntax.kind(this.node);
         if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope") return this.expected;
-        if (kind === "Assign" && this.next === 1) return builder.action(syntax.child(this.node, 0))?.type ?? null;
+        if ((kind === "Assign" || this.update) && this.next === 1) {
+            if (this.operator !== null && shift(this.operator)) return headers.types().primitive("UInt32");
+            return builder.action(syntax.child(this.node, 0))?.type ?? null;
+        }
         const initializer = this.construction?.initializer;
         if (initializer) return headers.types().parameterType(initializer.signature, this.next - 1);
         if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.callee, this.next);
@@ -85,7 +96,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Local") {
         return locals.access(syntax, types, builder, node, target.declaration,
-            visit.position === "Destination", visit.resultPosition, reports);
+            visit.destination(), visit.resultPosition, reports);
     }
     if (target.kind === "Constructor" && visit.position === "Receiver") {
         return new EvaluationAction("ClassQualifier", headers.declaredType(target.owner));
@@ -205,7 +216,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
-        return arithmetic(syntax, builder, types, node, visit.operator, visit.expected, visit.checked, reports);
+        return arithmetic(syntax, builder, types, node, visit.operator, visit.expected, visit.checked, visit.update, reports);
     }
     switch (syntax.kind(node)) {
         case "TrueLiteral": return new EvaluationAction("True", types.primitive("Boolean"));
@@ -216,7 +227,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "This": return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
             visit.resultPosition, initialization, reports);
         case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, initialization,
-            visit.position === "Destination", visit.position === "Callee", visit.resultPosition, reports);
+            visit.destination(), visit.position === "Callee", visit.resultPosition, reports);
         case "Let":
         case "Const":
         case "UninitializedLet": return declareLocal(syntax, headers, builder, node, reports);
@@ -251,7 +262,6 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
     initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
-    let facts: ScalarFacts | null = null;
     const pending = new List<Visit>();
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
@@ -264,7 +274,8 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         if (visit.next < (kind === "Member" ? 1 : syntax.childCount(node))) {
             const child = syntax.child(node, visit.next);
             const position = kind === "Member" ? "Receiver"
-                : kind === "Assign" && visit.next === 0 ? "Destination"
+                : kind === "Assign" && visit.next === 0 ? "Write"
+                : visit.update && visit.next === 0 ? "Update"
                 : kind === "GroupedExpression" ? visit.position
                 : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
             const result = kind === "Return" || kind === "Let" || kind === "Const" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
@@ -299,13 +310,12 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             if (reports.stopped()) return null;
         }
         let action = decide(syntax, bindings, headers, owner, builder, visit, locals, initialization, reports);
-        if (action?.kind === "Arithmetic" && shift(action.operator)) {
-            if (facts === null) facts = new ScalarFacts();
-            if (!checkCount(syntax, builder, headers.types(), facts, node, action, reports)) action = null;
+        if ((action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
+            if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }
         if (reports.stopped()) return null;
         if (action !== null) builder.decide(node, action);
-        const produces = visit.position !== "Destination" && kind !== "UninitializedLet";
+        const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const blocked = visit.blocked || (produces && action !== null && headers.types().kind(action.type) === "Never");
         if (pending.count() === 0) {
             if (action === null) return null;

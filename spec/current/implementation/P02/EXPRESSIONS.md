@@ -299,3 +299,27 @@ and on every input of a flow join. LOCAL01 identifies unavailable
 storage, LOCAL02 a write to an immutable binding, LOCAL03 an attempt
 to infer storage from a void operation. Relate each use to its original
 binding. Apply normal BODY02 type and BODY04 implicit-copy rules.
+
+### Direct updates
+
+For a compound assignment keep exactly the written left and right child.
+The checked operation supplies the arithmetic operator, domain and policy
+and has Void result. A destination is not a copy. Plain installation can
+initialize an empty slot. Updating also needs the old value, so rejects
+an empty slot before publishing an operation. Check exclusive permission
+on the full path, including readonly projections and const roots. The
+initial write to a constructor's own readonly field does not authorize a
+later update, nor writing a field of some other object.
+
+Contextualize a right literal from the selected domain, except that shift
+counts use uint32. Reuse ordinary scalar rules for shift ranges and
+numeric faults. Keep the destination evaluated once; read before the
+right operand and install only after success. No synthesized read of a
+copy, duplicate receiver, or reconstructed expression in the target.
+
+Immutable scalar references in a constant demand follow the actual
+checked local initializer. Charge the crossed edge before opening it.
+Cache the result per body, with eligibility of an unexecuted initializer
+distinct from an evaluated value. A use reached later must still obtain
+the value. Do not expand a shared initializer tree per path or issue a
+fixed count for mutable storage, a runtime call or a fault.
