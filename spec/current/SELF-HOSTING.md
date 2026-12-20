@@ -1,0 +1,352 @@
+# Self-hosting is a constraint on the first file
+
+**Objective:** the compiler sources themselves must be economical inputs
+to both a CIL and a Mojo backend. This requirement applies to architecture,
+language usage, memory ownership and tests **now**. Building those backends
+remains separate work. Producing native user programs and running the
+compiler natively are two different milestones.
+
+## 1. One source, different execution environments
+
+```text
+         one portable compiler source + language library contracts
+                  |                  |                    |
+           Tsonic -> JS         Tsonic -> CIL        Tsonic -> Mojo
+                  |                  |                    |
+             Node process       managed process        native process
+                  |                  |                    |
+        Node platform I/O       .NET platform I/O     Mojo platform I/O
+                  +------------------+--------------------+
+                                     |
+                         same input and answers
+```
+
+The seed is the ordinary TypeScript toolchain used to build the handwritten
+implementation for the first Node run. It does not check user programs or
+supply their AST. Eventually the compiler accepts the very same portable
+source and emits a compiler. There is one scanner, parser, binder, solver,
+evaluator, flow analysis and JS emitter, not one implementation per host.
+
+During bootstrap use a deliberately small **implementation subset**:
+source accepted by the strict seed build and by Tsonic with identical
+intended operations.
+This is a discipline for the compiler authors, not a requirement for users
+to pass stock TypeScript checking. A Tsonic program can use extended type
+rules that the seed does not know. Its compiler implements those rules
+**as algorithms**, without having to use them to build itself.
+
+For instance the checker can implement higher-kinded application with
+a typed constructor ID and indexed argument list. Its own source does
+not have to apply a TypeScript type parameter as `F<T>`. The parser can
+recognize `@reference` without using any TS decorator in its implementation.
+The ownership engine can analyze `using` without relying on JS finalization.
+
+## 2. Portability boundary
+
+| Portable, built from the same source | Platform bindings, never consulted for meaning |
+| --- | --- |
+| Project validation, all specifier and alias resolution over supplied inputs, decoding rules, syntax and source locations | Directory enumeration, physical paths and bytes, config source and package acquisition |
+| Types, checked operations, work lists, scalar arithmetic, static evaluation, diagnostics and deterministic ordering | Typed primitives for buffers, exact magnitude storage, text access, allocation and synchronous IO |
+| JS representation decisions, dependency planning and source printing, including escaping rules | Writing artifacts, launching Node, reading results, process exit, clocks used only for measurement |
+| Stable source outcomes and structured error categories | Human renderer, terminal encoding, filesystem errors, external tooling and build/test harnesses |
+
+The same portable compiler running on .NET or Mojo must still be able
+to **emit JS**. The host platform is not a default target. No algorithm
+may branch on Node, CLR, Mojo, JIT behavior, path separators or process state.
+
+Use the library boundary for **operations**, not a generic platform object
+passed through every function. A vector provides reserve, append, length
+and indexed access. A typed associative collection provides actual key
+lookup and insertion. Neither needs filesystem access. A resolver receives
+explicit module and package data, not pre-resolved edges or a callback
+to an installed checker or platform loader.
+
+## 3. Source rules for the portable implementation
+
+| Use | Do not rely on |
+| --- | --- |
+| Named classes with typed fields and constructors, nominal keys, closed alternatives, direct helper functions | Anonymous structural records as the semantic identity of values; intersections of object types, mapped/conditional types, open dictionaries of metadata |
+| Fixed-width integers for counters and IDs, exact values for source numbers, explicit overflow handling | JS Number as a native integer domain, implicit truncation, machine word arithmetic in source semantics |
+| Direct fields, simple typed loops, explicit work stacks, qualified library methods | Prototype or descriptor operations, `any`, type assertions, inferred reflection, object enumeration order, `instanceof` hacks |
+| Explicit ownership, short reads, mutation of real stored fields or owned buffers, small copied values | Copies of large records in a loop, mutating a caller's scalar through a JS value parameter, references into reallocated storage |
+| Typed results for ordinary input errors, immutable input facts, bounded diagnostics | Exceptions for routine branch control, JS error object identity, nondeterministic catch-and-retry |
+| Ordered ranges and typed collections with known native counterparts | Direct Node collections as the portable API, array holes, iterator objects, promises or closures allocated per node |
+| Synchronous demand processing and explicit state | Per-request async scheduling, implicit task-local context, stack depth proportional to arbitrary input, global current checker |
+| Static TypeScript-compatible signatures, explicit value classes and simple ordinary type parameters | Runtime TS decorators, overload bodies with signatures rejected by the seed, erased runtime type tests on type parameters |
+
+Core and collection imports resolve to genuine implementations of the same
+specified operations on each host. The Node seed must execute real semantics
+within this subset. No identity stub for an unsupported operation, second
+checker, compiler-specific rewriting pass, preprocessing or handwritten
+alternate compiler. Exclude a construct from compiler implementation code
+if its actual execution would differ. In particular:
+
+- Use published scalar operations or prove the range of the actual update.
+  If an ordinal is below an admitted length, increment only when the next
+  value is representable. Do not assume that every JS `+` wraps. Numeric
+  *user* semantics are implemented using exact operations, not accidental
+  arithmetic of the host.
+- JS assigns an object reference where Tsonic might copy a value. Small
+  implicitly copied compiler keys must be immutable. Never rely on aliasing
+  between two value bindings. Transfer large owned state once or mutate its
+  actual storage under exclusive access. Keep mutation local enough to
+  audit in both executions.
+- Select decisions by their closed operation role and typed fields. No
+  runtime generic reflection. Public alternatives may use named result
+  classes and typed accessors. Do not assume the seed can observe an
+  erased type argument or recognize a Tsonic pattern expression.
+- Use no implementation annotation whose required behavior consists of
+  passing a JS primitive by reference. Mutate a cursor's own field or
+  return the new value. No universal box to pretend a local is a pointer.
+- Core definitions, element storage, exact arithmetic, tables, Unicode and
+  text output are part of the bootstrap dependency inventory, not free
+  services. Give each the same semantic tests on all hosts. A missing
+  binding is a concrete dependency, never permission to grow a JS emulation
+  library or import an old compiler.
+
+### A small operation both compilers must accept
+
+```ts
+import type { uint32 } from "tsonic/core";
+
+export function fits(start: uint32, width: uint32, length: uint32): boolean {
+    return start <= length && width <= length - start;
+}
+```
+
+For `start = 4294967294`, `width = 4` and `length = 4294967295` the
+answer must be false. Testing `start + width <= length` accepts the range
+under wrapping uint32 and rejects it under seed Number arithmetic. That
+is exactly the kind of plausible TypeScript that must **not** enter the
+compiler. The subtraction above runs only after the order check; it is
+in range and exact for these domains. An empty end range, an exact fit,
+a start past the end and the overflow case gave true, true, false, false
+in Node (transpiled snippet), Rust u32 and .NET UInt32. The addition
+version disagreed exactly as predicted on the last case. No Mojo run or
+Tsonic self-build is implied. Repeat at the actual range owner.
+
+### Minimum host library contract
+
+The seed toolchain type-checks genuine typed declarations of the following
+services and executes their Node implementations. The source checker binds
+the same operations by canonical declaration. An intrinsic understood by
+the source checker is usable by portable compiler code only if its specific
+use is also meaningful under the seed. Keep primitive behavior and bindings
+separate from the algorithms being compiled.
+
+| Need | Minimal operation | Invariant |
+| --- | --- | --- |
+| Source text | Read scalar and advance byte and diagnostic coordinates, compare slices, append to an output buffer | No assumption that UTF-8 bytes, Unicode scalars and UTF-16 units coincide; no repeated conversion of entire files |
+| Numbers | Fixed-width primitives, exact multiword magnitude operations for literal rounding and bounded byte storage | Common rounding policy in the portable scalar owner, not delegated to whichever parser the host ships |
+| Rows | Owned growable vector with count, reserve, append and scoped access | No borrowed element retained through resize; range arithmetic checked before allocation |
+| Interner | Lookup or insert by exact typed key with explicit equality | Equal keys reuse one ID; hash collisions and iteration order cannot change answers |
+| Outcomes | Typed success/error value with branch-specific payload access | A present zero and a failure differ; no implicit error throw, structural downcast, object inspection or general tagged JS value |
+| Work sets | Typed index ranges, stack and membership bits over admitted ordinals | Bound cardinality first; no closure/vector per entry |
+
+Keep ordinary implementations of text, arithmetic and storage operations
+in their portable library owners whenever expressible. A host binding
+supplies a native facility, not a second implementation of a language
+decision. At P00 classify actual operations and implement only the ones
+needed by the current slice. At G04 and G05 all required bindings must
+be inventoried, available and tested. A library dependency not checked
+as portable code must be an actual external boundary with a tested contract,
+not a way to hide the checker outside its own compilation.
+
+### P00 source inventory
+
+Use the single strict NodeNext build in `tsconfig.json`. Its emitted declarations
+are the input to the strict clients under `test/`. P00 has no published
+package entry. Neither the portable source nor its unit clients depend on
+a compiler SDK. Tests and the seed toolchain are build tooling, not portable
+compiler operations.
+
+| Source under `src/` | Responsibility | Native storage or operation |
+| --- | --- | --- |
+| `model/range.ts` | Portable bounds check over admitted unsigned operands | Compare, then subtract in the same width. |
+| `model/source.ts` | Portable forward cursor, bytes consumed, UTF-16 line starts and diagnostic lookup | One mutable cursor, one growable row vector. A lookup carries a branch and a single unsigned payload, never a pointer into the vector. |
+| `platform/core.ts` | Seed spelling for unsigned 32-bit scalars and exclusive receiver access; check external widths | UInt32 or equivalent and direct exclusive receiver access. Only actual object fields are mutated in the seed. |
+| `platform/text.ts` | Node adapter for strict UTF-8 admission, immutable source text, scalar access and exact range comparison | Share immutable text by value. Direct UTF-16 access on CIL; on a byte-oriented host use a contiguous decoded unit buffer or indexed view, never a prefix rescan per access. |
+| `platform/uint32-vector.ts` | Bounded packed storage, reservation, append and indexed scalar read | UInt32 array or contiguous typed list. Copy live rows on growth, not on read. |
+| `platform/text-index.ts` | Exact scalar-string interning and lookup; duplicate hits still succeed at capacity | Ordinal string dictionary or equivalent exact keyed storage with an unsigned ordinal. Never derive IDs from map iteration. |
+
+For a self-build resolve the relative core import and the selected core
+catalog to the **same declarations**. Seed type names do not grant intrinsic
+authority to a user's aliases. `SourceText` is an implicitly copyable immutable
+library value. It owns no borrowed input bytes. Vectors and indexes are owned,
+not implicitly copied. The host-specific byte decoder is outside the portable
+closure. Check the supplied byte budget before decoding; malformed UTF-8 is
+distinct from capacity refusal. Preserve even an initial U+FEFF in the text.
+
+The decoder admits at most UInt32 bytes and leaves room for the initial
+line in the unit count. Each scalar advances by its original UTF-8 width
+and one or two diagnostic units. Each line break consumes at least one
+unit. Thus `length + 1` bounds the number of rows including the first and
+any final empty line; appending beyond that bound is an invariant defect.
+CRLF has one start after LF; lone CR, LF, U+2028 and U+2029 each start a
+line. Diagnostic offsets can name any covered code unit, while scalar
+reads and slices may not split a surrogate pair. Binary search halves
+the nonnegative distance after subtracting its remainder, so seed division
+cannot introduce a fraction. Line zero is distinct from failure at a
+scanned limit of zero.
+
+Add exact literal magnitudes, work stacks and output storage at their first
+real consumers. They are not dependencies of the cursor or name index.
+
+**First result consumer.** Prove a concrete closed result with one active
+payload. The caller must distinguish success containing ordinal zero from
+failure and read the matching typed payload through the real library
+operation. Exercise construction, branch selection, use and release in the
+same portable code. At the public boundary repeat for each of the four
+[Outcome variants](LLD.md), including a rejected source with no program.
+Do not rely on `is<Accepted>(outcome)` versus `is<Rejected>(outcome)` in
+seed-built algorithms: both erase to `is(outcome)`. This is a restriction
+on the compiler's own bootstrap code, not on user type patterns.
+
+## 4. Real storage and access model
+
+The program owns compact storage by lifetime. A syntax node's stable
+identity is not a reference to a movable table element. A loan into an
+element never outlives the operation accessing it. Repeated lookups of one
+range should borrow its table once. Keep IDs type-distinct in source and
+direct in native code. Do not introduce a universal integer ID that can
+silently cross domains.
+
+```ts
+import type { ImplicitlyCopyable, uint32 } from "tsonic/core";
+
+class NodeId implements ImplicitlyCopyable {
+    private readonly ordinal: uint32;
+
+    constructor(ordinal: uint32) {
+        this.ordinal = ordinal;
+    }
+
+    index(): uint32 { return this.ordinal; }
+}
+
+class ChildRange implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(start: uint32, count: uint32) {
+        this.start = start;
+        this.count = count;
+    }
+}
+```
+
+These are internal value examples, not user-constructible authority to
+read an arbitrary program. Construct IDs inside the owning module. Validate
+bounds and origin at admission; program-scoped exterior references belong
+to the checked reader. Keep identity qualification at the owner, not a
+heap-allocated session pointer on every internal ID. Use an index width
+appropriate to the admitted table on that implementation; detect capacity
+before increment, multiplication or conversion. A local storage bound is
+a compiler resource limit, not a new language restriction on integer values.
+
+| Lifetime | Representation | Release and access |
+| --- | --- | --- |
+| Input/program | Owned source buffers, per-source line starts, interned names, ordered module and symbol rows | Retain once while checked source is live. No substring allocation per occurrence. |
+| Syntax | Compact node heads plus kind-specific payloads and child ranges | Source ordinals survive storage growth. Do not store a full union of every node's fields per row. |
+| Semantic session | Interned types, substitutions, signatures and actual use ranges | One immutable answer per key. Store additional contextual answers only where needed. |
+| Current body/group | Work stack, successor ranges, change queues, bit sets for dense facts and explicit sparse paths | Drop once dependent decisions are retained. No full set copy at every source token. |
+| Trial/evaluation | Local substitutions, frames, temporary value storage, diagnostics | Discard losing trials and temporary allocations. No alias into them from an accepted result. |
+| Published program | Own the already built source and selected tables, expose read operations | Transfer ownership without a whole-tree clone or second program inventory. |
+
+Use typed dense rows for ordered, frequently visited data. Use a map only
+for genuinely keyed lookup such as names or sparse specialization keys.
+An indexed row is not a map entry with a serialized string key. Keep
+variable-length operands in adjacent typed storage, not a separately
+allocated list per node. Choose between inline small payloads and a separate
+range by access pattern and measurement. No general arena framework,
+reference-counted link per edge, unsafe pointer cache or compulsory packed
+bit format. The model is independent of an allocator.
+
+**Concrete shape.** For a binary use, the compact hot payload can hold an
+operator code and two typed child IDs. Source span and context are indexed
+by the originating use. Decoding the children means two direct reads,
+not hash lookup, pointer chasing through two wrappers or deserializing an
+operation. If an operator has a selected method, the separate invocation
+row contains the formal mapping and effects. Do not duplicate that row
+for every built-in arithmetic node.
+
+## 5. Native cost questions and evidence
+
+| Item | CIL path | Mojo path | Disqualifying outcome |
+| --- | --- | --- | --- |
+| Node, type and use IDs | Small nonboxed value fields in typed arrays | Small register/value fields in contiguous storage | Object/handle allocation per ID, scalar via interface dispatch |
+| Indexed rows | Value array or equivalent typed contiguous range, short byref reads | Concrete movable element list, short scoped access | Whole vector copied on call, address retained across growth |
+| Borrowing a read phase | Pass owner or bounded view, no byref in a heap field | Borrow owner and carry actual origin for a local span | Heap lifting, escaping view or pinning the entire program |
+| Name and type indexes | Typed hash/equality with concrete key, equality checked on collision | Concrete dictionary and key operations | Stringifying compound keys, semantics tied to iteration order |
+| Traversal | Direct indexed loops and explicit value work stacks | Specialized direct loops and explicit stacks | Delegate, generator or task per node, unbounded native recursion |
+| Text | Decode consistently, track input coordinates independently of physical encoding | Same contract over encoded bytes or native slices | Repeated full conversion, slicing by the wrong coordinate system |
+| Diagnostics | Compact category, span and related identity until rendering | Same values; text output at adapter | Formatting every speculative error or growing strings in hot loops |
+
+**Measured layout control.** Linux x64, .NET SDK 11.0.100, runtime 11.0.0.
+An optimized C# producer created CIL for two layouts of one million
+three-UInt32 entries. Populate row i with (i mod 7, i, i+1), then sum all
+three fields in order. Warm each path with 64 rows. Measure current-thread
+allocated bytes around allocation, fill and scan, not printing. Keep the
+table live through the scan. Three repetitions:
+
+| Layout | Allocated bytes | Checksum each |
+| --- | --- | ---: |
+| Array of separately allocated sealed instances | 40,000,032; 40,000,024; 40,000,024 | 1,000,002,999,997 |
+| Array of readonly value rows, read by readonly reference | 12,000,024 each | 1,000,002,999,997 |
+
+Roughly 70% fewer allocated bytes **in this layout test**, not an estimate
+of compiler time, total memory or Mojo performance. It justifies rejecting
+an automatic object-per-row design. It does not prescribe three integers
+for every syntax node.
+
+Mojo revision `2b47eeef01`, `Mojo/stdlib/std/collections/list.mojo:160`,
+`:927`, `:1177` and `:1498` show typed elements, append, reserve and a slice
+tied to an interior origin. `span.mojo:330` and `dict.mojo:471` in that
+directory show borrowed element access and keyed storage. These are concrete
+representation candidates, not evidence of generated code quality. Require
+an executable comparison before approving a Mojo implementation.
+
+## 6. Self-build sequence and acceptance
+
+1. **From P00:** inventory all code and dependencies as portable source,
+   platform binding or build/test tooling. Compile portable source under
+   strict seed TS. Review each new type, operator and library use against
+   this subset. Resolve incompatible code at its owner immediately.
+2. **As each frontend capability lands:** feed the corresponding actual
+   compiler modules, not equivalent toys, back through the public checker.
+   Include both accepted use and a real changed input that must fail. Do not
+   create a second seed dialect or suppress errors in compiler-owned files.
+3. **P09:** the complete portable frontend and portable library declarations
+   must check as an ordinary Tsonic project. No special package privilege,
+   pretyped AST or compiler-only exemptions. Retain an exact inventory of
+   the external platform operations it requires.
+4. **P12:** include the portable JS emitter in the same check. Build the
+   compiler with the seed, use it to emit the portable compiler to JS, then
+   run the emitted compiler on the same source and adversarial examples.
+   Compare canonical typed results, diagnostics, emitted projects and execution
+   traces. A second self-build must stabilize. Compare semantic artifacts
+   rather than volatile temporary paths. Do not use the seed to fill gaps
+   in the emitted compiler. The Node IO adapter stays outside the portable
+   closure and uses the selected platform contracts.
+5. **Seed retirement:** only after G05, demonstrate a clean rebuild using
+   the identified self-built compiler as the bootstrap input without the
+   stock TS toolchain. Require identical semantic artifacts and successful
+   execution of the rebuilt compiler. Replace the seed build requirement
+   in one cutover; keep a reproducible starting compiler, not a second
+   implementation or fallback. Only then may the compiler use Tsonic features
+   outside the seed subset. TypeScript syntax, platform isolation, native
+   cost requirements and the same-source self-build tests remain mandatory.
+6. **Future CIL and Mojo admission, separately:** compile that same portable
+   closure, implement only each host's platform bindings, and run the same
+   self-build and source/JS output comparison. Require separately measured
+   performance against idiomatic native controls for scanning, interning,
+   indexed reads, overload trials, generic reuse, flow joins, cleanup
+   construction and output. Include deep, wide, error-heavy and typical
+   projects. Record allocation, throughput, peak memory, code size,
+   visited rows and checksum. Inspect generated code for accidental boxing,
+   large copies, per-row allocation and repeated text conversion.
+
+These are compiler acceptance gates. A native implementation is not
+certified by syntax compatibility, isolated microbenchmarks or a promise
+to optimize after a port. Native backend construction itself remains
+outside the current work.

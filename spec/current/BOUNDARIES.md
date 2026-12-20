@@ -1,0 +1,130 @@
+# External declarations and unsafe operations
+
+A binding is a typed agreement, not a proof that another program is
+correct. The frontend validates the calling program. The provider connects
+an exact approved declaration to an implementation. A backend must still
+meet its own calling convention, lifetime and cost requirements.
+
+## Input
+
+The project supplies explicit binding packages alongside source. Import
+one by its resolved identity. A bare declaration, ambient namespace, symbol
+name, matching package basename, comment or type assertion grants **no**
+foreign authority. Multiple exports may alias one binding. Two overloads of
+the same name require separate contracts.
+
+Each external operation needs:
+
+| Field | Requirement |
+| --- | --- |
+| Identity | Canonical package instance, module, declaration and exact overload, with a content revision tying the input to that declaration |
+| Signature | Type/static parameters and bounds, receiver, each parameter in order, ownership/access mode, result type and origin expressions |
+| Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
+| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits. Missing information is not permission. |
+| Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
+
+Compile the contract against its actual signature. For example, a mutable
+return sourced solely from a read parameter, retaining a scoped callback
+indefinitely, or ownership accepted only on a successful return contradicts
+the language. Reject such contracts. List independent facts per exit;
+a foreign failure must not leave an exposed `mut` place empty. A raw API that
+does so requires a binding implementation which supplies the stronger
+semantics, not a false annotation. Reject a provider with no such path.
+Do not generate ceremonial adapters around already compatible declarations.
+
+## Local acknowledgement
+
+```ts
+import { abs } from "./native.js";
+
+function magnitude(value: int32): int32 | null {
+    if (value === -2147483648) return null;
+    return unsafe(() => abs(value));
+}
+```
+
+The example contract is one external function of a signed 32-bit argument
+and result. Its C implementation cannot produce a positive 32-bit magnitude
+of the minimum. The guard actually checks this. The acknowledgement does
+not insert the guard. A different binding over a different width would
+require a different contract.
+
+`unsafe` takes exactly one literal synchronous parameterless expression
+arrow whose body is the selected unsafe operation. No callback variable,
+statement block, asynchronous arrow, generator, delayed action or file-wide
+mode. Bind the intrinsic by identity, select the operation normally, and
+give permission to **that operation alone**. Evaluate its receiver and
+arguments once in ordinary order. They do not inherit permission. No
+runtime closure, permission object, extra call, check or dynamic scope.
+
+- A plain call of an unsafe operation is rejected even when the particular
+  value looks harmless. A local function named `unsafe` is just a function.
+  An unsafe overload does not contaminate other overloads.
+- The intrinsic cannot weaken a type, loan, exclusivity, lifetime, access,
+  extent, transfer, effect or completion rule. Reject known contradictions
+  such as a statically invalid required range. It cannot authorize foreign
+  work in a compile-time evaluation.
+- Distinguish conditions expressible by the checker from residual external
+  assumptions. Enforce the former. For a residual condition the local
+  acknowledgement is an explicit **trust boundary**. The wrapper author
+  is responsible for its truth. A safe wrapper must establish it by typed
+  construction, validation on every relevant path, or an actual external
+  invariant. A false acknowledgement is an unsound implementation of that
+  wrapper; the compiler cannot verify arbitrary native claims.
+- An API requiring a precondition of its **caller** must expose it in its
+  contract. It cannot be stored in an unrestricted function type. Core
+  source code uses the permission locally inside an audited safe wrapper or
+  calls a contracted external operation directly with acknowledgement. No
+  user-defined blanket trust attribute. Unsafe calls, contracts and sites
+  are discoverable in checked source for review, not runtime metadata.
+
+### Why one address check is not enough
+
+Suppose `readWord` requires a readable, aligned, live four-byte region
+until return. Testing alignment alone still permits a dangling address.
+A safe call needs a live backing owner, sufficient initialized storage,
+the right access and a stable address for the call. If the callee keeps
+the address, a call-duration loan cannot suffice. Transfer ownership or
+use a typed owner of the outstanding operation whose lifetime and completion
+retain the permission. There is no rule that makes a bare number an address,
+a guard immortal or a callback safe to retain.
+
+### Provider-side obligations
+
+**Loading is not a call.** Importing a binding must not perform observable
+application work, including through its dependencies, native loader hooks
+or type initialization. Loading code and preparing private, unobservable
+implementation data are permitted. Opening a connection, registering an
+application callback, starting application threads, writing a file or
+printing a message is not. Expose meaningful initialization as an explicit
+operation with the ordinary effect and failure contract. Do not defer it to
+first use, insert a startup call or intercept the loader.
+
+The provider must guarantee this for the selected implementation, version,
+dependencies and execution profile. Require corresponding conformance
+evidence, including an import-only run in a fresh process. A silent run alone
+cannot establish absence of all external effects. A missing guarantee or
+observed violation prevents admission of that binding; it does not invalidate
+the source language program. Neither the checker nor the target analyzes or
+executes arbitrary provider code to infer trust during compilation.
+
+- Confirm platform widths, signedness, layout, alignment, calling convention,
+  symbol, parameter passing, result, error translation, exceptional unwinding
+  and pointer stability at the actual boundary. Never assume a platform
+  `int` is a Tsonic `int32`. An unavailable target provider gives a target
+  diagnostic with the exact use, not a synthetic result.
+- Source promises do not establish that native handles are cheap to copy,
+  that aliases cannot exist, or that a wrapper can be erased. Require
+  compiler-understood native guarantees for those decisions. No package
+  whitelist, trait-name optimization or compensating reflection.
+- Canonical library roles such as `Mutex`, `Shared`, `FixedArray` and
+  `Fin` have source contracts specified in these pages. Only the actual
+  selected library declarations receive those semantics. Their implementations
+  are not arbitrary providers that can claim those roles in a manifest.
+- A JS target requires a real supported module with exactly compatible
+  observations or a verified binding. A C symbol does not imply a Node
+  extension. No runtime discovery, native library downloader, marshalling
+  framework, generated unsafe pointer casts or automatic platform fallback.
+
+See [Study](STUDY.md) for the actual local boundary probes and
+[Testing](TESTING.md) for the required adverse cases.
