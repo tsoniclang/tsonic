@@ -1,4 +1,5 @@
 import { InputIssue, type Problems } from "../model/admission.js";
+import { coreModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { orderedPositions } from "../model/order.js";
 import type { UnitSource } from "../model/project.js";
@@ -134,7 +135,7 @@ export class ModulePaths {
             const mapping = input.mapping(position);
             const key = mapping.destination();
             const destination = lookupModule(input, key);
-            if (destination === null || !packageExists(input, mapping.packageInstance())
+            if (mapping.specifier() === coreModule || destination === null || !packageExists(input, mapping.packageInstance())
                 || !validPackagePath(mapping.specifier())) return issues.invalid(InputIssue.mapping(key));
             routes.append(new Address(mapping.packageInstance(), mapping.specifier(), destination));
         }
@@ -156,7 +157,8 @@ export class ModulePaths {
         return new ModulePaths(packages, new Directory(modules));
     }
 
-    resolve(unit: UnitSource, text: string): Destination {
+    resolve(unit: UnitSource, text: string): Destination | "Core" {
+        if (text === coreModule) return "Core";
         const owner = unit.key().packageInstance();
         if (relative(text)) {
             const path = sourcePath(unit.logicalPath(), text);

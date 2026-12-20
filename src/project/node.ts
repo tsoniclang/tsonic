@@ -65,7 +65,7 @@ export class FileFailure {
 export type FileRead = Choice<SourceProject, FileFailure>;
 
 export function readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[],
-    limits: ProjectLimits): FileRead {
+    limits: ProjectLimits, prelude: boolean = true): FileRead {
     const inputs: SourceInput[] = [];
     let index: uint32 = 0;
     for (const file of files) {
@@ -82,5 +82,5 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
         inputs.push(new SourceInput(file.key(), file.logicalPath(), file.diagnosticPath(), bytes));
         index += 1;
     }
-    return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits));
+    return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
 }

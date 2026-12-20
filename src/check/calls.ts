@@ -1,21 +1,24 @@
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
+import { conversionRule, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
+import { numeric, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
-import { type BodyBuilder, EvaluationAction, NamedFunction, SourceCall, ValueCall } from "./operations.js";
+import { type BodyBuilder, Conversion, ConversionTarget, EvaluationAction, NamedFunction, SourceCall, ValueCall } from "./operations.js";
 
-export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId): Family | null {
+export type NamedCallee = Family | Scalar;
+
+export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId): NamedCallee | null {
     let node = syntax.child(call, 0);
     while (syntax.kind(node) === "GroupedExpression") node = syntax.child(node, 0);
     if (syntax.kind(node) !== "ValueName") return null;
     const binding = bindings.value(syntax, bindings.blockScope(owner), node);
-    return binding === null || binding === "Absence" || binding.kind !== "Family" ? null : binding;
+    return binding === null || binding === "Absence" || binding.kind === "Parameter" ? null : binding;
 }
 
 function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
@@ -154,13 +157,36 @@ function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Hea
     return new NamedFunction("FunctionTarget", signature, declaration, winner);
 }
 
+function conversion(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: mut<Types>, scalar: Scalar,
+    reports: mut<Reports>): ConversionTarget | null {
+    const count = syntax.childCount(call) - 1;
+    if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
+    if (count !== 1) {
+        reports.report(Finding.callArity(syntax.span(call), syntax.span(syntax.child(call, 0)), 1, count));
+        return null;
+    }
+    const node = syntax.child(call, 1);
+    const argument = argumentType(builder, node);
+    const kind = types.kind(argument);
+    const source = numeric(kind);
+    if (source === null) {
+        reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
+        return null;
+    }
+    const parameters = new TypeList();
+    parameters.append(argument);
+    const signature = types.callable(parameters, types.primitive(scalar.domain));
+    return new ConversionTarget(signature, scalar, conversionRule(source, scalar.domain));
+}
+
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
-    family: Family | null, reports: mut<Reports>): SourceCall | ValueCall | null {
+    named: NamedCallee | null, reports: mut<Reports>): SourceCall | ValueCall | Conversion | null {
     for (let index: uint32 = 1; index < syntax.childCount(call); index += 1) {
         if (builder.action(syntax.child(call, index)) === null) return null;
     }
-    if (family === null) return checkValue(syntax, call, builder, headers.types(), reports);
-    const target = select(syntax, call, builder, headers, family, reports);
+    if (named === null) return checkValue(syntax, call, builder, headers.types(), reports);
+    const target = named.kind === "Scalar" ? conversion(syntax, call, builder, headers.types(), named, reports)
+        : select(syntax, call, builder, headers, named, reports);
     if (target === null) return null;
     let callee = syntax.child(call, 0);
     while (syntax.kind(callee) === "GroupedExpression") {
@@ -168,5 +194,6 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         callee = syntax.child(callee, 0);
     }
     builder.decide(callee, target);
-    return new SourceCall(headers.types().resultType(target.type), target);
+    const result = headers.types().resultType(target.type);
+    return target.kind === "ConversionTarget" ? new Conversion(result, target) : new SourceCall(result, target);
 }

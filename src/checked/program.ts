@@ -1,8 +1,8 @@
 import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
-import { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
+import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
     ExitRange } from "./observations.js";
-import { type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
+import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";
 import { SourceUnit } from "./source.js";
 
@@ -29,6 +29,13 @@ export class CheckedProgram {
         const binding = this.#data.bindings.link(node);
         if (binding === null) return Read.crossed();
         return Read.success(new CheckedLink(this.#data, binding));
+    }
+
+    core(reference: CoreRef): Read<CheckedCore> {
+        const catalog = this.#data.bindings.core();
+        const position = this.#data.refs.validate("core", reference, catalog.count());
+        if (!position.ok()) return Read.failure(position.issue());
+        return Read.success(new CheckedCore(catalog.at(position.value())));
     }
 
     declaration(reference: DeclarationRef): Read<CheckedDeclaration> {

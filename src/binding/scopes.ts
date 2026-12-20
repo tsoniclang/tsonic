@@ -1,3 +1,4 @@
+import type { CoreCatalog, Scalar } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -13,7 +14,7 @@ class Parameter {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export type ValueBinding = Parameter | Family | "Absence";
+export type ValueBinding = Parameter | Family | Scalar | "Absence";
 
 class BindingRows {
     readonly syntax: Syntax;
@@ -25,14 +26,14 @@ class BindingRows {
     typeBindings: Uint32Vector;
     parameters = new PairIndex();
 
-    constructor(syntax: Syntax) {
+    constructor(syntax: Syntax, core: CoreCatalog) {
         const count = syntax.definitionCount();
         this.syntax = syntax;
         this.names = new Uint32Vector(count);
         this.scopes = new Uint32Vector(count);
         this.blocks = new Uint32Vector(count);
         this.owners = new Uint32Vector(count);
-        this.heads = new Heads(syntax);
+        this.heads = new Heads(syntax, core);
         this.typeBindings = new Uint32Vector(syntax.count());
     }
 }
@@ -46,12 +47,21 @@ export class Bindings {
         this.symbols = symbols;
     }
 
+    core(): CoreCatalog { return this.rows.heads.core; }
+
     link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
     broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
     importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
 
-    family(name: NameId): Family | null { return this.symbols.value(name, false); }
-    exportedValue(name: NameId): Family | null { return this.symbols.value(name, true); }
+    family(name: NameId): Family | null {
+        const value = this.symbols.value(name, false);
+        return value?.kind === "Family" ? value : null;
+    }
+
+    exportedValue(name: NameId): Family | null {
+        const value = this.symbols.value(name, true);
+        return value?.kind === "Family" ? value : null;
+    }
 
     moduleScope(id: DeclarationId): ScopeId {
         return new ScopeId(this.rows.syntax.fileOf(this.definition(id)).position);
@@ -86,7 +96,7 @@ export class Bindings {
         return new NodeId(this.rows.blocks.at(scope.index() - this.rows.syntax.fileCount()));
     }
 
-    typeBinding(site: NodeId): TypeBinding | null {
+    typeBinding(site: NodeId): TypeBinding | Scalar | null {
         const row = this.rows.typeBindings.at(site.index());
         return row === 0 ? null : this.rows.heads.types.at(row - 1);
     }
@@ -105,10 +115,12 @@ export class Bindings {
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return new Parameter(position);
-        const family = this.family(name);
-        if (family !== null) return family;
+        const value = this.symbols.value(name, false);
+        if (value !== null) return value;
         if (this.broken(name, false) || this.importedType(name) !== null) return null;
-        return syntax.spelling(node) === "undefined" ? "Absence" : null;
+        const text = syntax.spelling(node);
+        if (text === "undefined") return "Absence";
+        return this.core().prelude ? this.core().lookup(text) : null;
     }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {
@@ -132,7 +144,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
                 rows.heads.types.append(new TypeBinding(new DeclarationId(position), definition, null));
                 aliases.replace(key, rows.heads.types.count());
             } else {
-                const first = syntax.child(rows.heads.types.at(previous - 1).site, 0);
+                const first = syntax.child(rows.heads.sourceType(previous).site, 0);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             }
         } else {
@@ -153,8 +165,8 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
         const name = syntax.child(site, 0);
         const key = syntax.nameId(name).index();
         const prior = variables.at(key);
-        if (prior !== 0 && rows.heads.types.at(prior - 1).owner.index() === declaration.index()) {
-            const first = syntax.child(rows.heads.types.at(prior - 1).site, 0);
+        if (prior !== 0 && rows.heads.sourceType(prior).owner.index() === declaration.index()) {
+            const first = syntax.child(rows.heads.sourceType(prior).site, 0);
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
@@ -168,7 +180,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     if (reports.stopped()) return null;
     const syntax = closure.syntax;
     if (!syntax.admitPass("binding", reports)) return null;
-    const rows = new BindingRows(syntax);
+    const rows = new BindingRows(syntax, closure.core);
     const variables = new Uint32Vector(syntax.nameCount());
     for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) {
         variables.append(0);
@@ -188,7 +200,11 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         if (kind === "TypeName" || kind === "TypeHead") {
             const name = syntax.nameId(node);
             const local = variables.at(name.index());
-            const target = local !== 0 && rows.heads.types.at(local - 1).owner.index() === next - 1 ? local : symbols.type(name);
+            let target = local !== 0 && rows.heads.sourceType(local).owner.index() === next - 1 ? local : symbols.type(name);
+            if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
+                const core = closure.core.lookup(syntax.spelling(node));
+                if (core !== null) target = core.position + 1;
+            }
             rows.typeBindings.append(target);
             if (target === 0 && !symbols.broken(name, false)
                 && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;

@@ -74,13 +74,16 @@ export class SourceProject {
     readonly #root: ProjectRoot;
     readonly #inputs: InputList<SourceInput>;
     readonly #mappings: InputList<ModuleMapping>;
+    readonly #prelude: boolean;
     readonly #limits: ProjectLimits;
 
-    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, mappings: InputList<ModuleMapping>, limits: ProjectLimits) {
+    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, mappings: InputList<ModuleMapping>, limits: ProjectLimits,
+        prelude: boolean = true) {
         this.#root = root;
         this.#inputs = inputs;
         this.#mappings = mappings;
         this.#limits = limits;
+        this.#prelude = prelude;
     }
 
     static present(value: SourceProject): boolean {
@@ -90,5 +93,6 @@ export class SourceProject {
     root(): ProjectRoot { return this.#root; }
     inputs(): InputList<SourceInput> { return this.#inputs; }
     mappings(): InputList<ModuleMapping> { return this.#mappings; }
+    prelude(): boolean { return this.#prelude; }
     limits(): ProjectLimits { return this.#limits; }
 }

@@ -1,10 +1,11 @@
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
+import type { ConversionRule, NumericKind, Scalar } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import { isUint32, type uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
-import type { ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
 export class CheckedRoot {
     readonly #data: ProgramData;
@@ -27,6 +28,15 @@ export class CheckedRoot {
     }
 }
 
+export class CheckedCore {
+    readonly #definition: Scalar;
+
+    constructor(definition: Scalar) { this.#definition = definition; }
+
+    name(): string { return this.#definition.name; }
+    domain(): NumericKind { return this.#definition.domain; }
+}
+
 export class CheckedLink {
     readonly #data: ProgramData;
     readonly #binding: NamedLink;
@@ -36,18 +46,36 @@ export class CheckedLink {
         this.#binding = binding;
     }
 
-    source(): ModuleRef { return this.#data.refs.issue("module", this.#binding.module); }
+    fromCore(): boolean { return this.#binding.module === "Core"; }
+
+    source(): ModuleRef {
+        if (this.#binding.module === "Core") throw new Error("Not a source module");
+        return this.#data.refs.issue("module", this.#binding.module);
+    }
+
+    typeCore(): CoreRef | null {
+        const binding = this.#binding.type;
+        return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+    }
+
+    valueCore(): CoreRef | null {
+        const binding = this.#binding.value;
+        return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+    }
 
     typeDeclaration(): DeclarationRef | null {
         const target = this.#binding.type;
-        return target === null ? null : this.#data.refs.issue("declaration", target.index());
+        return target?.kind !== "Source" ? null : this.#data.refs.issue("declaration", target.owner.index());
     }
 
-    valueCount(): uint32 { return this.#binding.value?.count() ?? 0; }
+    valueCount(): uint32 {
+        const binding = this.#binding.value;
+        return binding?.kind === "Family" ? binding.count() : 0;
+    }
 
     valueAt(position: uint32): DeclarationRef {
         const family = this.#binding.value;
-        if (family === null) throw new RangeError("Not a value binding");
+        if (family?.kind !== "Family") throw new RangeError("Not a source family");
         return this.#data.refs.issue("declaration", family.at(position).index());
     }
 }
@@ -165,6 +193,23 @@ export class CheckedUse {
     node(): NodeRef { return this.#data.refs.issue("node", this.#node.index()); }
     context(): ContextRef { return this.#context; }
 
+    core(): CoreRef | null {
+        if (this.#role === "TypeName" || this.#role === "TypeHead") {
+            const binding = this.#data.bindings.typeBinding(this.#node);
+            return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+        }
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
+        if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
+        return null;
+    }
+
+    conversionRule(): ConversionRule {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Convert") throw new Error("Not a conversion");
+        return action.target.rule;
+    }
+
     #functionTarget(): DeclarationId {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "SourceCall") return action.target.declaration;
@@ -178,7 +223,7 @@ export class CheckedUse {
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const type = this.#data.bindings.typeBinding(this.#node);
-            if (type === null) throw new Error("Missing bound type");
+            if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
         if (this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
@@ -193,18 +238,18 @@ export class CheckedUse {
             return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "SourceCall") return this.#data.refs.issue("type", action.target.type.index());
+        if (action?.kind === "SourceCall" || action?.kind === "Convert") return this.#data.refs.issue("type", action.target.type.index());
         if (action?.kind === "ValueCall") return this.#data.refs.issue("type", action.signature.index());
         throw new Error("Not a function or call");
     }
 
     callee(): NodeRef {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall") throw new Error("Not a call");
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert") throw new Error("Not a call");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall") throw new Error("Not a call");
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert") throw new Error("Not a call");
         return this.#data.syntax.childCount(this.#node) - 1;
     }
 

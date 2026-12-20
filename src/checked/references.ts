@@ -2,6 +2,7 @@ import { Choice } from "../platform/choice.js";
 import { isUint32, type uint32 } from "../platform/core.js";
 import { Authority, type Credential } from "../platform/identity.js";
 
+export type CoreRef = Credential<"core">;
 export type ModuleRef = Credential<"module">;
 export type NodeRef = Credential<"node">;
 export type DeclarationRef = Credential<"declaration">;
@@ -46,7 +47,7 @@ export class Read<Value> {
     issue(): ReferenceIssue { return this.#answer.right(); }
 }
 
-type Domain = "module" | "node" | "declaration" | "type" | "entry" | "scope" | "context";
+type Domain = "core" | "module" | "node" | "declaration" | "type" | "entry" | "scope" | "context";
 
 export class References {
     private readonly issuer = new Authority();

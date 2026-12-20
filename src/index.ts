@@ -5,9 +5,9 @@ export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./projec
 
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
-export type { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
+export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
     ExitRange } from "./checked/observations.js";
-export type { ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
+export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";
 export type { ExitKind, UseKind } from "./check/operations.js";
@@ -17,4 +17,5 @@ export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limi
 export type { Span } from "./model/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { NodeKind } from "./syntax/tree.js";
+export type { ConversionRule, NumericKind } from "./model/core.js";
 export type { TypeKind } from "./types/formation.js";

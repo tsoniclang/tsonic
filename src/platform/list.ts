@@ -12,6 +12,11 @@ export class List<Value> {
         this.#values.push(item);
     }
 
+    replace(this: mut<List<Value>>, position: uint32, item: Value): void {
+        if (!isUint32(position) || position >= this.count()) throw new RangeError("Invalid list position");
+        this.#values[position] = item;
+    }
+
     pop(this: mut<List<Value>>): Value {
         if (this.count() === 0) throw new RangeError("Empty list");
         const value = this.#values.pop();

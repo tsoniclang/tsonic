@@ -1,3 +1,4 @@
+import type { NumericKind } from "./core.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
@@ -7,9 +8,9 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable";
+type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | ValueResult | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | uint32;
+export type Expected = Expectation | ValueResult | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -75,7 +76,7 @@ export class Finding {
         return new Finding("SIG03", span, definition, expected, actual, null, null);
     }
 
-    static notConstructor(span: Span, definition: Span): Finding {
+    static notConstructor(span: Span, definition: Span | null): Finding {
         return new Finding("SIG04", span, definition, "TypeConstructor", "Type", null, null);
     }
 
@@ -87,7 +88,7 @@ export class Finding {
         return new Finding("ENTRY02", span, null, "Void", actual, null, null);
     }
 
-    static unselected(span: Span, declaration: Span): Finding {
+    static unselected(span: Span, declaration: Span | null): Finding {
         return new Finding("BODY05", span, declaration, "Callable", null, null, null);
     }
 

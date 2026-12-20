@@ -1,3 +1,4 @@
+import type { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -8,21 +9,24 @@ import { parseModule } from "../syntax/declarations.js";
 import { type ParsedFile, Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
+export type ModuleTarget = uint32 | "Core" | null;
+
 export class Closure {
+    readonly core: CoreCatalog;
     readonly syntax: Syntax;
     readonly roots: Uint32Vector;
-    private readonly edges: List<Uint32Vector>;
+    private readonly edges: List<List<ModuleTarget>>;
 
-    constructor(syntax: Syntax, roots: Uint32Vector, edges: List<Uint32Vector>) {
+    constructor(syntax: Syntax, roots: Uint32Vector, edges: List<List<ModuleTarget>>, core: CoreCatalog) {
+        this.core = core;
         if (edges.count() !== syntax.fileCount()) throw new Error("Incomplete dependency graph");
         this.syntax = syntax;
         this.roots = roots;
         this.edges = edges;
     }
 
-    target(file: uint32, edge: uint32): uint32 | null {
-        const code = this.edges.at(file).at(edge);
-        return code === 0 ? null : code - 1;
+    target(file: uint32, edge: uint32): ModuleTarget {
+        return this.edges.at(file).at(edge);
     }
 }
 
@@ -32,7 +36,7 @@ class Discovery {
     private queue: Uint32Vector;
     private order: Uint32Vector;
     private syntax = new List<ParsedFile>();
-    private edges = new List<Uint32Vector>();
+    private edges = new List<List<ModuleTarget>>();
 
     constructor(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths) {
         this.input = input;
@@ -53,7 +57,7 @@ class Discovery {
             const file = parseModule(source, reports);
             if (file === null) return false;
             this.syntax.append(file);
-            const edges = new Uint32Vector(file.pathCount());
+            const edges = new List<ModuleTarget>();
             this.edges.append(edges);
             for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
                 const site = file.pathSpan(slot);
@@ -62,11 +66,15 @@ class Discovery {
                 const destination = this.paths.resolve(source, text);
                 if (destination === "LINK01" || destination === "LINK02") {
                     if (!reports.report(Finding.link(destination, site, text, null))) return false;
-                    edges.append(0);
+                    edges.append(null);
+                    continue;
+                }
+                if (destination === "Core") {
+                    edges.append(destination);
                     continue;
                 }
                 const id = destination.index();
-                edges.append(id + 1);
+                edges.append(id);
                 if (this.order.at(id) !== 0) continue;
                 this.queue.append(id);
                 this.order.replace(id, this.queue.count());
@@ -77,7 +85,7 @@ class Discovery {
 
     close(this: mut<Discovery>, roots: Uint32Vector): Closure {
         const files = new List<ParsedFile>();
-        const edges = new List<Uint32Vector>();
+        const edges = new List<List<ModuleTarget>>();
         const positions = new Uint32Vector(this.input.rootCount());
         for (let index: uint32 = 0; index < this.input.rootCount(); index += 1) positions.append(0);
         for (let index: uint32 = 0; index < this.order.count(); index += 1) {
@@ -89,14 +97,14 @@ class Discovery {
             edges.append(this.edges.at(visit - 1));
             this.order.replace(index, files.count());
         }
-        for (let position: uint32 = 0; position < edges.count(); position += 1) {
+        for (let position: uint32 = 0; position < files.count(); position += 1) {
             const row = edges.at(position);
             for (let slot: uint32 = 0; slot < row.count(); slot += 1) {
-                const key = row.at(slot);
-                if (key !== 0) row.replace(slot, this.order.at(key - 1));
+                const target = row.at(slot);
+                if (target !== null && target !== "Core") row.replace(slot, this.order.at(target) - 1);
             }
         }
-        return new Closure(new Syntax(files), positions, edges);
+        return new Closure(new Syntax(files), positions, edges, this.input.core);
     }
 }
 

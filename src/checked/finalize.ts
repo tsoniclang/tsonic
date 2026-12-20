@@ -129,18 +129,24 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }
-            if (operation.kind === "SourceCall" || operation.kind === "ValueCall") {
+            if (operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "Convert") {
                 if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
                 let callee = syntax.child(site, 0);
-                const signature = operation.kind === "SourceCall" ? operation.target.type : operation.signature;
+                const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
                 if (bodies.actionAt(callee)?.type.index() !== signature.index()
                     || headers.types().parameterCount(signature) + 1 !== syntax.childCount(site)
                     || headers.types().resultType(signature).index() !== operation.type.index()) {
                     throw new Error("Crossed invocation signature");
                 }
-                if (operation.kind === "SourceCall") {
+                if (operation.kind !== "ValueCall") {
                     while (syntax.kind(callee) === "GroupedExpression") callee = syntax.child(callee, 0);
                     if (bodies.actionAt(callee) !== operation.target) throw new Error("Wrong source endpoint");
+                }
+            }
+            if (operation.kind === "ConversionTarget") {
+                const receiver = bindings.value(syntax, scope, site);
+                if (receiver !== operation.scalar || headers.types().kind(headers.types().resultType(operation.type)) !== receiver.domain) {
+                    throw new Error("Crossed scalar conversion");
                 }
             }
             if (operation.kind === "FunctionValue" || operation.kind === "FunctionTarget") {

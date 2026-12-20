@@ -18,7 +18,7 @@ the Node client, not the portable implementation language.
 | `ProjectRoot.application(key)` | `key: ModuleKey` | Select the module with the entry |
 | `ProjectRoot.library(keys)` | `keys: readonly ModuleKey[]` | Ordered, nonempty library roots; [source closure](../P02/MODULES.md) |
 | `ModuleMapping` | `packageInstance: string, specifier: string, destination: ModuleKey` | Importer's instance and one available destination |
-| `SourceProject` | `root: ProjectRoot, inputs: readonly SourceInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits` | Selected root and available inventory |
+| `SourceProject` | `root: ProjectRoot, inputs: readonly SourceInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits, prelude: boolean = true` | Selected root and available inventory |
 
 ```ts
 import {
@@ -48,7 +48,7 @@ interpreted as compiler decisions. Do not expose a second string entry.
 | `model/project` | `ModuleKey` equality and stable ordering, `ProjectLimits` domains and `UnitSource` | Portable data only; define each shared type once, re-export it rather than making a Node twin |
 | `project/input` | `admit(project: SourceProject, issues: mut<Problems>): AdmittedProject \| null` | Entire inventory validated, immutable text, no borrowed caller data in the result |
 | `binding/modules` | `selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector \| null` | Inventory positions to requested root ordinals plus one; zero for non-roots |
-| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits): FileRead` | Explicit file list converted to the public input or a separate IO error |
+| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits, prelude: boolean = true): FileRead` | Explicit file list converted to the public input or a separate IO error |
 
 Dependency direction: `project/input-data` reads model and platform
 contracts, never the reverse. In the seed declarations `InputList<T>`
@@ -71,7 +71,7 @@ language feature.
 ## Admission order
 
 1. A malformed project envelope, inaccessible nominal fields, missing root
-   key, malformed key or invalid limits give `Invalid`. Root keys and unit
+   key, malformed key, non-Boolean prelude choice or invalid limits give `Invalid`. Root keys and unit
    metadata consist of nonempty well-formed scalar strings. Use the P00
    unsigned check for each limit; no default, truncation or coercion. Zero
    permitted sources with one supplied source is `Limited`, not a bad limit.

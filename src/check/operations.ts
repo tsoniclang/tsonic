@@ -1,3 +1,4 @@
+import type { ConversionRule, Scalar } from "../model/core.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -12,9 +13,9 @@ type Evaluation = "True" | "False" | "String" | "Absence" | "Group" | "Not" | "A
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall";
+export type UseKind = HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall;
+export type Action = EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export class EvaluationAction {
     readonly kind: Evaluation;
@@ -49,6 +50,30 @@ export class NamedFunction {
         this.type = type;
         this.declaration = declaration;
         this.slot = slot;
+    }
+}
+
+export class ConversionTarget {
+    readonly kind: "ConversionTarget" = "ConversionTarget";
+    readonly type: TypeId;
+    readonly scalar: Scalar;
+    readonly rule: ConversionRule;
+
+    constructor(signature: TypeId, scalar: Scalar, rule: ConversionRule) {
+        this.rule = rule;
+        this.type = signature;
+        this.scalar = scalar;
+    }
+}
+
+export class Conversion {
+    readonly kind: "Convert" = "Convert";
+    readonly type: TypeId;
+    readonly target: ConversionTarget;
+
+    constructor(result: TypeId, target: ConversionTarget) {
+        this.type = result;
+        this.target = target;
     }
 }
 

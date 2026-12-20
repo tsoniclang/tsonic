@@ -2,7 +2,7 @@ import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { TypeList, type Types } from "./formation.js";
+import { numeric, TypeList, type Types } from "./formation.js";
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     if (expected.index() === actual.index() || types.kind(actual) === "Never") return true;
@@ -40,7 +40,7 @@ export function join(types: mut<Types>, left: TypeId, right: TypeId, expected: T
 
 function implicit(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
+    return numeric(kind) !== null || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
 }
 
 export function implicitCopy(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {

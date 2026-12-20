@@ -1,4 +1,3 @@
-import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -6,15 +5,15 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
+import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
-import { checkCall, namedCallee } from "./calls.js";
+import { checkCall, namedCallee, type NamedCallee } from "./calls.js";
 import { type Action, type BodyBuilder, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 class Visit {
     readonly node: NodeId;
     readonly resultPosition: boolean;
-    readonly family: Family | null;
+    readonly callee: NamedCallee | null;
     next: uint32;
     blocked = false;
     private thenBlocked = false;
@@ -22,8 +21,8 @@ class Visit {
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean) {
         this.node = node;
         this.resultPosition = resultPosition;
-        this.family = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node) : null;
-        this.next = this.family === null ? 0 : 1;
+        this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node) : null;
+        this.next = this.callee === null ? 0 : 1;
     }
 
     completeChild(this: mut<Visit>, syntax: Syntax, blocked: boolean): void {
@@ -50,6 +49,10 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return null;
     }
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
+    if (target.kind === "Scalar") {
+        reports.report(Finding.unselected(syntax.span(node), null));
+        return null;
+    }
     if (target.kind === "Family") {
         const first = target.at(0);
         if (target.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
@@ -105,7 +108,7 @@ function equality(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node:
         return null;
     }
     if (kind !== "Absence" && other !== "Absence" && kind !== "Never" && other !== "Never") {
-        if (kind !== "String" && kind !== "Boolean") {
+        if (kind !== "String" && kind !== "Boolean" && numeric(kind) === null) {
             reports.report(Finding.mismatch("BODY03", syntax.span(first), null, "Scalar", kind));
             return null;
         }
@@ -175,7 +178,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "StrictNotEqual": return equality(syntax, builder, types, node, reports);
         case "Conditional":
             return conditional(syntax, builder, types, node, visit.resultPosition ? headers.resultType(owner) : null, reports);
-        case "Call": return checkCall(syntax, headers, builder, node, visit.family, reports);
+        case "Call": return checkCall(syntax, headers, builder, node, visit.callee, reports);
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
         case "Return":

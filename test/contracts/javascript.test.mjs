@@ -78,3 +78,21 @@ test("mapping admission rejects the retired constructor, wrong rows and forged d
     assert.equal(outcome.limit().dimension(), "work");
     assert.equal(outcome.limit().site().operation(), "inventory");
 });
+
+test("prelude choice is Boolean and clients cannot forge or cross program-owned scalar declarations", () => {
+    const input = file(new TextEncoder().encode("function id(x:uint32):uint32 {return x;} export function main():void {}"));
+    const caps = new ProjectLimits(1, 200, 100, 2, 10, 1000);
+    for (const flag of [0, 1, "", "false", null, {}]) {
+        invalid(new SourceProject(ProjectRoot.application(root), [input], [], caps, flag), "IN01", "prelude");
+    }
+    const program = checkSource(new SourceProject(ProjectRoot.application(root), [input], [], caps)).program();
+    const entry = program.entry(program.entries().at(0)).value();
+    const unit = program.source(program.root().module()).value();
+    const result = unit.node(entry.functionNode()).value().children().at(2);
+    const scalar = program.use(result, entry.context()).value().core();
+    assert.equal(program.core(scalar).value().domain(), "UInt32");
+    for (const fake of [{ ...scalar }, Object.create(scalar), result, entry.resultType(), entry.declaration(), { domain: "UInt32" }]) {
+        assert.equal(program.core(fake).issue().code(), "REF01");
+    }
+    assert.equal(program.declaration(scalar).issue().code(), "REF01");
+});

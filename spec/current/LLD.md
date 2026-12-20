@@ -178,6 +178,7 @@ or callback visitors. Every use of a range is bounded by its owner.
 | `root()` | CheckedRoot |
 | `modules()` | ModuleRange |
 | `source(module: ModuleRef)` | SourceUnit |
+| `core(binding: CoreRef)` | CheckedCore: compiler-owned declaration, not a fabricated source unit or executable body |
 | `link(node: NodeRef)` | CheckedLink: immediate module and original type and/or value declaration family of a named edge |
 | `declaration(binding: DeclarationRef)` | CheckedDeclaration |
 | `type(identity: TypeRef)` | CheckedType |

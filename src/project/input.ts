@@ -1,4 +1,5 @@
 import { InputIssue, type Problems } from "../model/admission.js";
+import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { orderedPositions } from "../model/order.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
@@ -9,6 +10,7 @@ import { SourceText, validLabel } from "../platform/text.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 export class AdmittedProject {
+    readonly core: CoreCatalog;
     private readonly application: boolean;
     private readonly roots: List<ModuleKey>;
     private readonly routes: List<ModuleMapping>;
@@ -16,7 +18,8 @@ export class AdmittedProject {
     private readonly rows: List<UnitSource>;
 
     constructor(application: boolean, roots: List<ModuleKey>, limits: ProjectLimits, units: List<UnitSource>,
-        mappings: List<ModuleMapping>) {
+        mappings: List<ModuleMapping>, prelude: boolean) {
+        this.core = new CoreCatalog(prelude);
         this.application = application;
         this.roots = roots;
         this.bounds = limits;
@@ -91,6 +94,8 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
     const mappings = project.mappings();
     if (!validInputs(mappings)) return problems.invalid(InputIssue.mapping(null));
+    const prelude = project.prelude();
+    if (typeof prelude !== "boolean") return problems.invalid(InputIssue.envelope("prelude"));
     const limits = project.limits();
     if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
     if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit("modules"));
@@ -144,5 +149,5 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
         units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text));
     }
-    return new AdmittedProject(application, roots, limits, units, routes);
+    return new AdmittedProject(application, roots, limits, units, routes, prelude);
 }

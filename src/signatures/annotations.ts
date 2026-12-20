@@ -104,6 +104,11 @@ export class SignatureFormation {
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
+        if (target.kind === "Scalar") {
+            if (!application) return types.primitive(target.domain);
+            reports.report(Finding.notConstructor(syntax.span(head), null));
+            return null;
+        }
         const declared = syntax.span(syntax.child(target.site, 0));
         const supplied = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null ? syntax.typeParameterCount(target.site) : 0;

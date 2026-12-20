@@ -169,3 +169,24 @@ test("file locations cannot supply, prefer or override a logical dependency", ()
         rmdirSync(folder);
     }
 });
+
+test("the file adapter preserves explicit prelude choice and uses the same compiler declarations", () => {
+    mkdirSync(".temp", { recursive: true });
+    const directory = mkdtempSync(join(".temp", "prelude-"));
+    const path = join(directory, "app.src");
+    const root = new ModuleKey("app", "entry");
+    const limits = new ProjectLimits(1, 512, 256, 16, 128, 2000);
+    const file = new FileInput(root, "index.ts", "entry.ts", path);
+    const text = "function id(x:int32):int32 {return x;} export function main():void {}";
+    try {
+        writeFileSync(path, text);
+        const stored = (enabled: boolean) => readProject(ProjectRoot.application(root), [file], [], limits, enabled).left();
+        assert.equal(checkSource(stored(true)).kind(), Accepted);
+        assert.equal(checkSource(stored(false)).diagnostics().at(0).code(), "BIND02");
+        writeFileSync(path, 'import { int32 } from "tsonic/core";' + text);
+        assert.equal(checkSource(stored(false)).kind(), Accepted);
+    } finally {
+        if (existsSync(path)) unlinkSync(path);
+        rmdirSync(directory);
+    }
+});

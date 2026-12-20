@@ -1,3 +1,4 @@
+import type { NumericKind } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -7,8 +8,22 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
-export type PrimitiveKind = "Void" | "Boolean" | "String" | "Never" | "Absence";
+export type PrimitiveKind = NumericKind | "Void" | "Boolean" | "String" | "Never" | "Absence";
 export type TypeKind = PrimitiveKind | "Callable" | "Union" | "Variable";
+
+export function numeric(kind: TypeKind): NumericKind | null {
+    switch (kind) {
+        case "Void":
+        case "Boolean":
+        case "String":
+        case "Never":
+        case "Absence":
+        case "Variable":
+        case "Callable":
+        case "Union": return null;
+        default: return kind;
+    }
+}
 
 export class TypeList {
     private slots = new Uint32Vector(0xffff_ffff);

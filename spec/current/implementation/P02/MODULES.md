@@ -99,8 +99,8 @@ Never use the display path as identity, even when every file has the same path.
   Clashing contributions to the same namespace are BIND01, not overloads
   merged across modules. Discard pending edges at settlement.
 - `program.link(node)` is applicable only to `Link` and `TypeLink`. Its
-  `source()` denotes the immediate supplying module (the same module for a
-  local export); `typeDeclaration()` and `valueAt(i)` refer to the original
+  `source()` denotes the immediate supplying source module (the same module
+  for a local export) unless `fromCore()`; `typeDeclaration()` and `valueAt(i)` refer to the original
   definitions, with `valueCount()` bounding the family. No synthetic
   forwarding declaration or execution context. Reject other roles with
   REF04 and foreign programs with REF02.
@@ -119,3 +119,37 @@ and exercise deep forwarding, both successful and circular. Cross the
 package owner, reorder descriptors, and put a tempting physical neighbor
 next to the importer. Neither file reading nor publication may resolve
 names again.
+
+## Compiler declarations
+
+The application selects a standard compiler catalog and a Boolean
+`prelude` choice, enabled by default. Project admission constructs its
+closed set of declarations, not a public list of assignable roles.
+Source and package data cannot supply, replace or remove a compiler row.
+Reject attempts to remap the reserved core module at the input boundary
+(IN08). No global checker state. Resolve an explicit import from
+`"tsonic/core"` through that catalog, with the usual occurrence, work and
+alias handling but no fabricated source file, dependency component, body
+or startup entry. Unknown members are LINK03. Only an unbound name in an
+enabled namespace can consult the same declarations implicitly. A failed
+explicit binding or a type-only edge is not permission to try again.
+
+Scalar names have one canonical definition with a type and a conversion
+role. The type has no generic arguments. Calling a conversion requires
+one numeric input; naming it alone does not produce a function value.
+Expose the actual source and destination types on the selected signature.
+The [conversion decision](../../VALUES.md#explicit-numeric-conversions)
+selects preservation, integer reduction, direct rounding from integer,
+truncation with range fault, or floating rounding. No runtime numeric
+conversion or JS representation is chosen by the binder.
+
+Use `link.typeCore()` and `link.valueCore()` for original compiler
+declarations, including after a source re-export. The latter is absent
+for type-only imports. A bound use exposes `core()`, distinct from
+a source declaration reference. Resolve it with the same program's
+`core(reference)`; equal numeric positions in another program or domain
+do not authorize a read. Alias expansion can yield the same type without
+giving an ordinary alias the conversion role. Check all scalar pairs,
+both prelude settings, a local value shadowing just the conversion, a
+source package named like the core, a failed import, crossed references,
+and the actual resolution and selection limits.
