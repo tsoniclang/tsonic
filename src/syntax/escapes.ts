@@ -1,8 +1,9 @@
+import { digit } from "../model/digits.js";
 import type { SourceCursor } from "../model/source.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { TextPieces } from "../platform/unicode.js";
-import { decimal, digit, identifierPart, identifierStart } from "./characters.js";
+import { decimal, identifierPart, identifierStart } from "./characters.js";
 
 function fixedHex(source: SourceText, cursor: mut<SourceCursor>, count: uint32): uint32 | null {
     let value: uint32 = 0;

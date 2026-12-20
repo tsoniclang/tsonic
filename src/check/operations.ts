@@ -3,19 +3,31 @@ import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../m
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { NumericBits } from "../types/numbers.js";
 import type { Syntax } from "../syntax/tree.js";
 
 type HeaderUse = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "LiteralSign" | "Positive" | "Negate" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export class NumericAction {
+    readonly kind: "Numeric" = "Numeric";
+    readonly type: TypeId;
+    readonly bits: NumericBits;
+
+    constructor(type: TypeId, bits: NumericBits) {
+        this.type = type;
+        this.bits = bits;
+    }
+}
 
 export class EvaluationAction {
     readonly kind: Evaluation;

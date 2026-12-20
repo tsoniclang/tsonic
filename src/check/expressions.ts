@@ -8,6 +8,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
 import { checkCall, namedCallee, type NamedCallee } from "./calls.js";
+import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import { type Action, type BodyBuilder, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 class Visit {
@@ -15,6 +16,7 @@ class Visit {
     readonly resultPosition: boolean;
     readonly callee: NamedCallee | null;
     next: uint32;
+    literals: PendingOperands | null = null;
     blocked = false;
     private thenBlocked = false;
 
@@ -23,6 +25,11 @@ class Visit {
         this.resultPosition = resultPosition;
         this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node) : null;
         this.next = this.callee === null ? 0 : 1;
+    }
+
+    defer(this: mut<Visit>, literal: PendingLiteral): void {
+        if (this.literals === null) this.literals = new PendingOperands();
+        this.literals.add(this.next - 1, literal);
     }
 
     completeChild(this: mut<Visit>, syntax: Syntax, blocked: boolean): void {
@@ -171,6 +178,18 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             const child = builder.action(syntax.child(node, 0));
             return child === null ? null : new EvaluationAction("Group", child.type);
         }
+        case "UnaryMinus":
+        case "UnaryPlus": {
+            const input = syntax.child(node, 0);
+            const action = builder.action(input);
+            if (action === null) return null;
+            const kind = types.kind(action.type);
+            if (numeric(kind) === null && kind !== "Never") {
+                reports.report(Finding.mismatch("BODY03", syntax.span(input), null, "Numeric", kind));
+                return null;
+            }
+            return new EvaluationAction(syntax.kind(node) === "UnaryMinus" ? "Negate" : "Positive", action.type);
+        }
         case "LogicalNot":
         case "LogicalAnd":
         case "LogicalOr": return logical(syntax, builder, types, node, reports);
@@ -178,7 +197,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "StrictNotEqual": return equality(syntax, builder, types, node, reports);
         case "Conditional":
             return conditional(syntax, builder, types, node, visit.resultPosition ? headers.resultType(owner) : null, reports);
-        case "Call": return checkCall(syntax, headers, builder, node, visit.callee, reports);
+        case "Call": return checkCall(syntax, headers, builder, node, visit.callee, visit.literals, reports);
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
         case "Return":
@@ -204,6 +223,27 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             continue;
         }
         pending.pop();
+        if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
+            const literal = prepareLiteral(syntax, node, kind, reports);
+            if (reports.stopped()) return null;
+            if (literal !== null) pending.at(pending.count() - 1).defer(literal);
+            continue;
+        }
+        if (visit.literals !== null && kind !== "Call") {
+            const first = visit.literals.at(0);
+            if (first !== null && kind === "GroupedExpression") {
+                pending.at(pending.count() - 1).defer(first);
+                continue;
+            }
+            if (first !== null && first.sign === null && (kind === "UnaryMinus" || kind === "UnaryPlus")) {
+                const signed = new PendingLiteral(first.value, kind === "UnaryMinus" ? "Minus" : "Plus");
+                pending.at(pending.count() - 1).defer(signed);
+                continue;
+            }
+            const context = kind === "Return" || visit.resultPosition ? headers.resultType(owner) : null;
+            resolveOperands(syntax, builder, headers.types(), node, visit.literals, context, reports);
+            if (reports.stopped()) return null;
+        }
         const action = decide(syntax, bindings, headers, owner, builder, visit, reports);
         if (reports.stopped()) return null;
         if (action !== null) builder.decide(node, action);

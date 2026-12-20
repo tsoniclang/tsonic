@@ -126,6 +126,19 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const site = new NodeId(index);
             const operation = bodies.actionAt(site);
             if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
+            const form = syntax.kind(site);
+            if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
+                throw new Error("Numeric payload outside its source literal");
+            }
+            if (operation.kind === "LiteralSign") {
+                if (form !== "UnaryPlus" && form !== "UnaryMinus") throw new Error("Missing source sign");
+                let operand = syntax.child(site, 0);
+                while (syntax.kind(operand) === "GroupedExpression") operand = syntax.child(operand, 0);
+                const literal = bodies.actionAt(operand);
+                if (literal?.kind !== "Numeric" || operation.type.index() !== literal.type.index()) {
+                    throw new Error("Sign without its selected literal");
+                }
+            }
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }

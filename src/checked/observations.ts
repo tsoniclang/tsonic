@@ -204,6 +204,18 @@ export class CheckedUse {
         return null;
     }
 
+    literalHigh(): uint32 {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Numeric") throw new Error("Not a numeric literal");
+        return action.bits.high;
+    }
+
+    literalLow(): uint32 {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Numeric") throw new Error("Not a numeric literal");
+        return action.bits.low;
+    }
+
     conversionRule(): ConversionRule {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "Convert") throw new Error("Not a conversion");

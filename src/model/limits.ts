@@ -38,10 +38,12 @@ export type SourceCode =
     | "CALL01"
     | "CALL02"
     | "CALL03"
-    | "CALL04";
+    | "CALL04"
+    | "NUM01"
+    | "NUM02";
 
 export type SyntaxCharge = "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

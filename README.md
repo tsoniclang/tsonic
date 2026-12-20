@@ -24,7 +24,9 @@ a function value. The reader distinguishes the two; a callback parameter
 does not identify a particular caller's function. Calls needing generic
 substitution are not yet supported. Scalar annotations (`int8` through
 `uint64`, `float32`, `float64`) and explicit conversions of established
-numbers resolve to compiler declarations, not spelling matches.
+numbers resolve to compiler declarations, not spelling matches. Integer
+and decimal literals retain their spelling. The reader exposes selected
+bits, including signed zero, without asking a target to parse source text.
 Omit the last `prelude` argument for the default vocabulary or pass
 `false` to require explicit imports from `"tsonic/core"`.
 This is not the full language and the frontend does not emit JavaScript.

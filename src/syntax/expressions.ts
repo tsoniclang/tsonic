@@ -3,7 +3,7 @@ import type { TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Completions, ExpressionForm, InfixForm } from "./events.js";
-import { failure, reserved, word } from "./grammar.js";
+import { failure, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 function binary(kind: TokenKind): InfixForm | null {
@@ -28,6 +28,8 @@ function priority(form: Pending): uint32 {
         case "LogicalAnd": return 3;
         case "StrictEqual":
         case "StrictNotEqual": return 4;
+        case "UnaryPlus":
+        case "UnaryMinus":
         case "LogicalNot": return 5;
     }
 }
@@ -44,12 +46,34 @@ class Operator {
     }
 }
 
+function prefix(kind: TokenKind): ExpressionForm | null {
+    switch (kind) {
+        case "LParen": return "GroupedExpression";
+        case "Bang": return "LogicalNot";
+        case "Plus": return "UnaryPlus";
+        case "Minus": return "UnaryMinus";
+        default: return null;
+    }
+}
+
+function literal(kind: TokenKind): boolean {
+    return kind === "String" || kind === "Integer" || kind === "Float";
+}
+
+export function startsExpression(scanner: Scanner): boolean {
+    const kind = scanner.kind();
+    if (prefix(kind) !== null || literal(kind)) return true;
+    return word(kind) && (!reserved(scanner) || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
+}
+
 function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     const span = scanner.span();
     const kind = scanner.kind();
-    if (kind !== "String" && !word(kind)) return failure(scanner, reports, "Expression", "Expression", false);
+    if (!literal(kind) && !word(kind)) return failure(scanner, reports, "Expression", "Expression", false);
     if (!reports.admitNodes("expression", 1, span)) return false;
-    if (kind === "String") events.text("StringLiteral", span, scanner.stringValue());
+    if (kind === "Integer") events.leaf("IntegerLiteral", span);
+    else if (kind === "Float") events.leaf("FloatLiteral", span);
+    else if (kind === "String") events.text("StringLiteral", span, scanner.stringValue());
     else if (scanner.decodedName() === null && scanner.wordIs("true")) events.leaf("TrueLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("false")) events.leaf("FalseLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("null")) events.leaf("NullLiteral", span);
@@ -71,9 +95,9 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 needOperand = false;
                 continue;
             }
-            if (kind === "LParen" || kind === "Bang") {
+            const form = prefix(kind);
+            if (form !== null) {
                 if (!reports.enter("expression", pending.count(), scanner.span())) return false;
-                const form = kind === "Bang" ? "LogicalNot" : "GroupedExpression";
                 pending.append(new Operator(form, events.count(), scanner.start()));
                 if (!scanner.scan(reports)) return false;
                 continue;

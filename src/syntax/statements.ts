@@ -1,8 +1,8 @@
 import type { Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
-import { readExpression } from "./expressions.js";
-import { failure, keyword, reserved, word } from "./grammar.js";
+import { readExpression, startsExpression } from "./expressions.js";
+import { failure, keyword } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 function statement(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -30,10 +30,7 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     const start = scanner.start();
     if (!scanner.scan(reports)) return false;
     while (scanner.kind() !== "RBrace") {
-        const kind = scanner.kind();
-        const name = word(kind) && (!reserved(scanner) || keyword(scanner, "return") || keyword(scanner, "true")
-            || keyword(scanner, "false") || keyword(scanner, "null"));
-        if (!name && kind !== "String" && kind !== "Bang" && kind !== "LParen") {
+        if (!keyword(scanner, "return") && !startsExpression(scanner)) {
             return failure(scanner, reports, "RBrace", "Block", scanner.kind() !== "End");
         }
         if (!statement(scanner, events, reports)) return false;

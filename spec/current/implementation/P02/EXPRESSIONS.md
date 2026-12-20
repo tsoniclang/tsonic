@@ -27,6 +27,44 @@ For `!a === b || c && d ? e : f ? g : h`, the test is the disjunction of
 is a second conditional. Preserve string token ranges *and* the decoded
 text; no consumer parses escapes again.
 
+## Literal selection
+
+IntegerLiteral and FloatLiteral retain only their exact source range in
+syntax. Charge the token width once before preparing its magnitude. Keep
+pending literals in the checking traversal, not in the runtime type table.
+Grouping and a single direct prefix sign preserve a pending operand. Use a
+second prefix as an ordinary operation on its selected input.
+
+Use exact [scalar rules](../../VALUES.md#from-token-to-number). Nonzero
+integers at or above 2^1024 exceed every domain. For decimal floating
+spelling, keep 800 significant digits and whether any discarded digit
+was nonzero. This is sufficient: a binary64 rounding boundary below one
+is a dyadic rational with an odd numerator below 2^54 and a denominator
+at most 2^1075. Its terminating decimal therefore needs fewer than 800
+significant digits; larger boundaries and binary32 need no more. An
+omitted tail can change rounding only at an exact midpoint. Adjust scale
+by the discarded length **before** classifying overflow or underflow.
+Saturate the written exponent only beyond the maximum possible offset by
+the token. With 800 digits a net scale outside ±1200 is decisive. Divide
+exactly in units of the selected format's last place, clamped at the
+subnormal step. Compare twice the remainder with the divisor, and round
+an exact tie toward the even result. Reject a carry to infinity.
+
+Candidate checks make no body decisions. Prefer a fitting default domain
+to a fitting nondefault; prefer exact over injection within the same
+rank. Select the unique best arm inside a union before comparing
+parameters. Charge its width before each traversal. Commit the actual
+selected argument types once. Report NUM01 for an unrepresentable
+literal at its requested domain and NUM02 for ambiguous literal injection;
+failed overloads still report the call's own mismatch or ambiguity.
+
+The Numeric use has the exact selected type. Its literalHigh() and
+literalLow() are unsigned 32-bit words of the selected value. Integer
+bits use the selected width in two's complement; unused upper bits are
+zero. Floating bits use the selected IEEE format. LiteralSign means the
+sign is **already in** those bits. Positive and Negate act on established
+values. No consumer reapplies a literal sign or rounds a token again.
+
 ## Checked source
 
 Check each child under its actual position in source order using an

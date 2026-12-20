@@ -1,7 +1,8 @@
+import { base, digit } from "../model/digits.js";
 import type { SourceCursor } from "../model/source.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
-import { decimal, digit, identifierPart } from "./characters.js";
+import { decimal, identifierPart } from "./characters.js";
 
 function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, previous: boolean): boolean {
     let valid = true;
@@ -15,13 +16,6 @@ function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, pr
         } else return previous && valid;
         cursor.read();
     }
-}
-
-function base(prefix: uint32 | null): uint32 {
-    if (prefix === 0x78 || prefix === 0x58) return 16;
-    if (prefix === 0x6f || prefix === 0x4f) return 8;
-    if (prefix === 0x62 || prefix === 0x42) return 2;
-    return 10;
 }
 
 export function numberToken(source: SourceText, cursor: mut<SourceCursor>, first: uint32): "Integer" | "Float" | null {

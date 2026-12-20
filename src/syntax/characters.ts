@@ -5,14 +5,6 @@ export function decimal(scalar: uint32 | null): boolean {
     return scalar !== null && scalar >= 0x30 && scalar <= 0x39;
 }
 
-export function digit(scalar: uint32 | null): uint32 | null {
-    if (scalar === null) return null;
-    if (scalar >= 0x30 && scalar <= 0x39) return scalar - 0x30;
-    if (scalar >= 0x41 && scalar <= 0x46) return scalar - 0x41 + 10;
-    if (scalar >= 0x61 && scalar <= 0x66) return scalar - 0x61 + 10;
-    return null;
-}
-
 function asciiStart(scalar: uint32): boolean {
     return (scalar >= 0x41 && scalar <= 0x5a)
         || (scalar >= 0x61 && scalar <= 0x7a)

@@ -100,7 +100,7 @@ export class Finding {
         return new Finding("CALL04", span, declaration, null, null, null, null);
     }
 
-    static mismatch(code: "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
+    static mismatch(code: "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(code, span, origin, expected, actual, null, null);
     }
@@ -238,6 +238,8 @@ function rank(code: SourceCode): uint32 {
         case "CALL02": return 35;
         case "CALL03": return 36;
         case "CALL04": return 37;
+        case "NUM01": return 38;
+        case "NUM02": return 39;
     }
 }
 
