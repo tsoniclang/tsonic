@@ -52,7 +52,15 @@ export class Bindings {
 
     link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
     broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
-    importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
+    missingValue(node: NodeId, reports: mut<Reports>): null {
+        const syntax = this.rows.syntax;
+        const key = syntax.nameId(node);
+        if (this.broken(key, false)) return null;
+        const imported = this.symbols.importedType(key);
+        reports.report(imported === null ? Finding.missingValue(syntax.span(node), syntax.spelling(node))
+            : Finding.link("LINK06", syntax.span(node), syntax.spelling(node), syntax.span(imported)));
+        return null;
+    }
 
     family(name: NameId): Family | null {
         const value = this.symbols.value(name, false);
@@ -113,7 +121,7 @@ export class Bindings {
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
         const owner = this.ownerOf(scope);
-        if (syntax !== this.rows.syntax || owner === null || syntax.kind(node) !== "ValueName"
+        if (syntax !== this.rows.syntax || owner === null || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
             || node.index() <= this.definition(owner).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this module");
         }
@@ -128,7 +136,7 @@ export class Bindings {
         const name = syntax.nameId(node);
         const value = this.symbols.value(name, false);
         if (value !== null) return value;
-        if (this.broken(name, false) || this.importedType(name) !== null) return null;
+        if (this.broken(name, false) || this.symbols.importedType(name) !== null) return null;
         const text = syntax.spelling(node);
         if (text === "undefined") return "Absence";
         return this.core().prelude ? this.core().lookup(text) : null;

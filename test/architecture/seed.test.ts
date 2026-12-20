@@ -96,7 +96,7 @@ const modules: [string, readonly string[]][] = [
     ["syntax/statements.ts", ["../model/issues.js", "../platform/core.js", "./events.js",
         "./expressions.js", "./grammar.js", "./scan.js"]],
     ["syntax/expressions.ts", ["../model/issues.js", "../model/token.js", "../platform/core.js",
-        "../platform/list.js", "./events.js", "./grammar.js", "./scan.js"]],
+        "../platform/list.js", "./events.js", "./grammar.js", "./scan.js", "./types.js"]],
     ["syntax/grammar.ts", ["../model/issues.js", "../model/token.js", "../platform/core.js", "./events.js", "./scan.js"]],
     ["syntax/types.ts", ["../model/issues.js", "../platform/core.js", "../platform/list.js",
         "./events.js", "./grammar.js", "./scan.js"]],

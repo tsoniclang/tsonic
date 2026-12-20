@@ -16,7 +16,8 @@ overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
 Empty class headers introduce a distinct nominal type and a value binding.
 The core `@reference` decorator enables identity comparison, not copying.
-Field declarations, methods and construction are not yet supported. A
+Use `new Box<string>()` for an empty class with one type parameter.
+Fields, explicit constructors and methods are not yet supported. A
 template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker

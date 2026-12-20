@@ -105,7 +105,7 @@ export class SyntaxBuilder {
                 payload = rows.strings.count();
                 rows.strings.append(decoded);
             } else if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead"
-                || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
+                || event.form === "ConstructorName" || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
                 const span = event.span;
                 const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
                 text += 1;
@@ -287,6 +287,12 @@ export class Syntax {
         return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
+    subtreeEnd(node: NodeId): uint32 {
+        let last = node;
+        while (this.childCount(last) !== 0) last = this.child(last, this.childCount(last) - 1);
+        return last.index() + 1;
+    }
+
     decorator(definition: NodeId): NodeId | null {
         if (this.kind(definition) !== "Class") return null;
         const first = this.child(definition, 0);
@@ -363,7 +369,7 @@ export class Syntax {
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
         if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName"
-            && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
+            && kind !== "ConstructorName" && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
         const file = this.fileOf(node);
         return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }

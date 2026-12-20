@@ -10,7 +10,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
 import { arithmetic, checkCount, numericOperator } from "./arithmetic.js";
-import { checkCall, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
+import { checkCall, construct, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import { type Action, type BodyBuilder, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
@@ -35,7 +35,7 @@ class Visit {
         this.node = node;
         this.resultPosition = resultPosition;
         this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
-        this.next = this.callee === null ? 0 : 1;
+        this.next = syntax.kind(node) === "Construct" || this.callee !== null ? 1 : 0;
     }
 
     childType(syntax: Syntax, headers: Headers, builder: BodyBuilder): TypeId | null {
@@ -67,15 +67,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const types = headers.types();
     const node = visit.node;
     const target = bindings.value(syntax, bindings.blockScope(owner), node);
-    if (target === null) {
-        const name = syntax.nameId(node);
-        if (bindings.broken(name, false)) return null;
-        const origin = bindings.importedType(name);
-        const issue = origin === null ? Finding.missingValue(syntax.span(node), syntax.spelling(node))
-            : Finding.link("LINK06", syntax.span(node), syntax.spelling(node), syntax.span(origin));
-        reports.report(issue);
-        return null;
-    }
+    if (target === null) return bindings.missingValue(node, reports);
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind !== "Parameter" && target.kind !== "Family") {
         reports.report(Finding.unselected(syntax.span(node), target.kind === "Constructor"
@@ -199,6 +191,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
         case "StringLiteral": return new EvaluationAction("String", types.primitive("String"));
         case "NullLiteral": return new EvaluationAction("Absence", types.primitive("Absence"));
+        case "Construct": return construct(syntax, bindings, owner, node, headers, builder, reports);
         case "ValueName": return name(syntax, bindings, owner, headers, visit, reports);
         case "GroupedExpression": {
             const child = builder.action(syntax.child(node, 0));
@@ -249,7 +242,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             if (literal !== null) pending.at(pending.count() - 1).defer(literal);
             continue;
         }
-        if (visit.literals !== null && kind !== "Call") {
+        if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
             const first = visit.literals.at(0);
             if (first !== null && kind === "GroupedExpression") {
                 pending.at(pending.count() - 1).defer(first);

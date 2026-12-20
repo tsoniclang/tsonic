@@ -277,6 +277,12 @@ export class CheckedUse {
     }
 
     declaration(): DeclarationRef {
+        if (this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
+            const action = this.#data.bodies.actionAt(this.#node);
+            if (action === null) throw new Error("Missing construction");
+            const owner = this.#data.headers.types().nominalOwner(action.type);
+            return this.#data.refs.issue("declaration", owner.index());
+        }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
             return this.#data.refs.issue("declaration", this.#functionTarget().index());
         }
@@ -303,12 +309,14 @@ export class CheckedUse {
     }
 
     callee(): NodeRef {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert") throw new Error("Not a call");
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
+            && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert") throw new Error("Not a call");
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
+            && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.syntax.childCount(this.#node) - 1;
     }
 

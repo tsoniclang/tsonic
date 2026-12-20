@@ -11,7 +11,7 @@ type HeaderUse = "Class" | "Decorator" | "DecoratorName" | "Function" | "Functio
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "Construct" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
@@ -372,8 +372,19 @@ export class BodyBuilder {
         }
         this.annotation(syntax, annotation, block.index(), declaration, null);
         this.associate(block, "Block", declaration, null);
-        for (let position = block.index() + 1; position < extent; position += 1) {
-            this.associate(new NodeId(position), null, declaration, null);
+        let position = block.index() + 1;
+        while (position < extent) {
+            const node = new NodeId(position);
+            this.associate(node, null, declaration, null);
+            position += 1;
+            if (syntax.kind(node) === "ConstructorTarget") {
+                this.associate(syntax.child(node, 0), null, declaration, null);
+                position += 1;
+                if (syntax.childCount(node) > 1) {
+                    position = syntax.subtreeEnd(node);
+                    this.annotation(syntax, syntax.child(node, 1), position, declaration, null);
+                }
+            }
         }
     }
 

@@ -154,6 +154,28 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
                 throw new Error("Numeric payload outside its source literal");
             }
+            if (form === "Construct") {
+                const target = syntax.child(site, 0);
+                const name = syntax.child(target, 0);
+                const binding = bindings.value(syntax, scope, name);
+                const types = headers.types();
+                if (operation.kind !== "Construct" || syntax.childCount(site) !== 1
+                    || bodies.useAt(target, context) !== "ConstructorTarget" || bodies.useAt(name, context) !== "ConstructorName"
+                    || bodies.actionAt(target)?.type.index() !== operation.type.index()
+                    || bodies.actionAt(name)?.type.index() !== operation.type.index()
+                    || binding === "Absence" || binding?.kind !== "Constructor"
+                    || types.nominalOwner(operation.type).index() !== binding.owner.index()
+                    || types.argumentCount(operation.type) !== syntax.childCount(target) - 1) {
+                    throw new Error("Crossed class construction");
+                }
+                for (let slot: uint32 = 0; slot < types.argumentCount(operation.type); slot += 1) {
+                    const argument = syntax.child(target, slot + 1);
+                    checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(argument), context, null,
+                        types.argument(operation.type, slot));
+                }
+                index = syntax.subtreeEnd(target) - 1;
+                continue;
+            }
             if (operation.kind === "LiteralSign") {
                 if (form !== "UnaryPlus" && form !== "UnaryMinus") throw new Error("Missing source sign");
                 let operand = syntax.child(site, 0);

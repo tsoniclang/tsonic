@@ -45,7 +45,7 @@ class Parser {
             if (!reports.admitNodes("parameter", 3, name)) return false;
             if (!binding(this.scanner, events, reports)) return false;
             if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Parameters", false);
-            if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters")) return false;
+            if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters", 0)) return false;
             const end = events.at(events.count() - 1).span.end();
             events.close("Parameter", this.scanner.range(name.start(), end), first);
             if (this.scanner.kind() !== "Comma") break;
@@ -69,7 +69,7 @@ class Parser {
         const events = new Completions();
         if (!this.typeHead(events, reports)) return false;
         if (this.scanner.kind() !== "Assign") return failure(this.scanner, reports, "Assign", "TypeAlias", false);
-        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias")) return false;
+        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) return false;
         const terminated = this.scanner.kind() === "Semicolon";
         if (!terminated && this.scanner.kind() !== "End" && !this.scanner.lineBefore()) {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias", false);
@@ -147,7 +147,7 @@ class Parser {
         if (!this.scanner.scan(reports) || !this.parameters(events, reports)) return false;
         if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Result", false);
         if (!this.scanner.scan(reports)) return false;
-        if (!readType(this.scanner, events, reports, "Result")) return false;
+        if (!readType(this.scanner, events, reports, "Result", 0)) return false;
         if (this.scanner.kind() === "Semicolon" || this.scanner.kind() === "End") {
             reports.report(Finding.missingBody(this.scanner.span(), name));
             return false;

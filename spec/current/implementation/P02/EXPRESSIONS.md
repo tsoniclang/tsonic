@@ -202,3 +202,30 @@ branch can. A void procedure does complete normally but supplies no
 value for an absence test. Check later statements independently, even
 after abrupt control. General ownership, effect and cleanup alternatives
 follow the [checked invocation contract](../../LLD.md#example-a-selected-invocation).
+
+## Construction
+
+`new Box<Pair<boolean, string>>()` is a Construct with a ConstructorTarget
+and zero value arguments. The target children are a ConstructorName in
+the value namespace followed by the explicit type arguments in order.
+Count the construction as an active expression, the target and name as
+two nodes, then reserve the first type root when entering the angle
+brackets and each additional root after its comma. Nested type syntax
+includes the enclosing expression depth. Do not count these types as
+runtime operands or send them through constant evaluation.
+
+Resolve type arguments in the surrounding lexical environment using the
+ordinary annotation operation. Resolve the target through the same value
+scope as a call, without treating it as a function. Require an actual class
+constructor binding, including after a re-export. Missing values retain
+BIND04 and erased imports LINK06. A present but nonconstructible value is
+CALL05, with its source definition if available. Check type arity (SIG03)
+and value arity (CALL02) independently. A fieldless class without an
+explicit constructor accepts no value arguments. A bare call to a class
+value is not construction.
+
+Publish the selected class and exact nominal result on construction,
+target and name. The target expresses selection, not a first-class
+function. Reconcile the actual value binding, nominal owner and each
+type argument with the source before publication. No synthetic source
+function or executable entry stands for a default constructor.

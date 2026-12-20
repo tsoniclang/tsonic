@@ -14,6 +14,49 @@ import { type BodyBuilder, Conversion, ConversionTarget, EvaluationAction, Named
 
 export type NamedCallee = Family | Scalar | OverflowScope;
 
+export function construct(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
+    builder: mut<BodyBuilder>, reports: mut<Reports>): EvaluationAction | null {
+    const target = syntax.child(node, 0);
+    const name = syntax.child(target, 0);
+    const scope = bindings.blockScope(owner);
+    const value = bindings.value(syntax, scope, name);
+    if (value === null) return bindings.missingValue(name, reports);
+    if (value === "Absence" || value.kind !== "Constructor") {
+        const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
+            : value.kind === "Parameter" ? syntax.child(syntax.parameter(bindings.definition(owner), value.slot), 0) : null;
+        reports.report(Finding.notConstructible(syntax.span(name), original === null ? null : syntax.span(original),
+            syntax.spelling(name)));
+        return null;
+    }
+    const declaration = bindings.definition(value.owner);
+    const origin = syntax.span(bindings.nameNode(value.owner));
+    const required = syntax.typeParameterCount(declaration);
+    const supplied = syntax.childCount(target) - 1;
+    if (required !== supplied) {
+        reports.report(Finding.arity(syntax.span(target), origin, required, supplied));
+        return null;
+    }
+    const count = syntax.childCount(node) - 1;
+    if (count !== 0) {
+        reports.report(Finding.callArity(syntax.span(node), origin, 0, count));
+        return null;
+    }
+    let type = headers.declaredType(value.owner);
+    if (supplied !== 0) {
+        if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
+        const argumentsList = new TypeList();
+        for (let index: uint32 = 0; index < supplied; index += 1) {
+            const argument = headers.typeAt(syntax.child(target, index + 1));
+            if (argument === null) return null;
+            argumentsList.append(argument);
+        }
+        type = headers.types().nominal(value.owner, argumentsList);
+    }
+    builder.decide(name, new EvaluationAction("ConstructorName", type));
+    builder.decide(target, new EvaluationAction("ConstructorTarget", type));
+    return new EvaluationAction("Construct", type);
+}
+
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
     let node = syntax.child(call, 0);

@@ -10,7 +10,7 @@ import type { Expectation, Production, TokenKind } from "./token.js";
 
 type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | ValueResult | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Expected = Expectation | ValueResult | "Constructor" | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -98,6 +98,10 @@ export class Finding {
 
     static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null);
+    }
+
+    static notConstructible(span: Span, origin: Span | null, spelling: string): Finding {
+        return new Finding("CALL05", span, origin, "Constructor", null, null, spelling);
     }
 
     static ambiguousCall(span: Span, declaration: Span): Finding {
@@ -247,6 +251,7 @@ function rank(code: SourceCode): uint32 {
         case "NUM03": return 40;
         case "NUM04": return 41;
         case "BIND05": return 42;
+        case "CALL05": return 43;
     }
 }
 

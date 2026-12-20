@@ -143,3 +143,94 @@ test("a class and its decorator have no partial publication at any syntax cut", 
         if (limit < 9) assert.throws(() => result.program());
     }
 });
+
+test("new consumes a class value, not a type alias or an implicit function call", () => {
+    const text = "class Point {} @reference class Link<T> {} " +
+        "function point():Point {return new Point();}" +
+        "function link<T>():Link<T> {return new Link<T>();}" +
+        "function match():boolean {return new Link<Point>() !== new Link<Point>();}" + good;
+    const program = check(text).program();
+    const { use, children, item } = observe(program);
+    for (const index of [2, 3]) {
+        const declaration = use(item(index));
+        const origin = use(item(index - 2)).declaration();
+        const body = children(item(index)).at(children(item(index)).count() - 1);
+        const construction = use(children(children(body).at(0)).at(0));
+        assert.equal(construction.kind(), "Construct");
+        assert.equal(construction.declaration().same(origin), true);
+        assert.equal(construction.type().same(program.type(declaration.callableType()).value().resultType()), true);
+        assert.equal(construction.argumentCount(), 0);
+        assert.throws(() => construction.argumentAt(0), RangeError);
+        assert.throws(() => construction.callableType());
+        assert.throws(() => construction.entry());
+        const target = use(construction.callee());
+        assert.equal(target.kind(), "ConstructorTarget");
+        const name = use(children(target.node()).at(0));
+        assert.equal(name.kind(), "ConstructorName");
+        assert.equal(name.type().same(construction.type()), true);
+        assert.equal(name.declaration().same(origin), true);
+        if (index === 3) {
+            const actual = use(children(target.node()).at(1));
+            assert.equal(actual.kind(), "TypeName");
+            assert.equal(actual.declaration().same(declaration.declaration()), true);
+            assert.equal(actual.type().same(program.type(construction.type()).value().typeArgument(0)), true);
+        }
+    }
+    assert.equal(program.entries().count(), 3);
+});
+
+test("renaming preserves the original constructor; an erased link or local shadow cannot authorize new", () => {
+    const peer = new SourceInput(new ModuleKey("app", "module"), "module.ts", "module.ts",
+        new TextEncoder().encode("export class Pair<T,U> {}"));
+    const run = (edge: string, parameters: string) => checkSource(new SourceProject(ProjectRoot.application(root()),
+        [peer, source('import ' + edge + '{ Pair as P } from "./module.js";function create(' + parameters +
+            '): P<boolean,string> {return new P<boolean,string>();}' + good)], [], generous));
+    const program = run("", "").program();
+    const { children, use, item } = observe(program);
+    const link = program.link(children(item(0)).at(0)).value();
+    const entry = program.entry(program.entries().at(0)).value();
+    const operation = use(children(children(entry.body()).at(0)).at(0));
+    assert.equal(operation.declaration().same(link.valueAt(0)), true);
+    assert.equal(operation.type().same(entry.resultType()), true);
+    assert.equal(run("type ", "").diagnostics().at(0).code(), "LINK06");
+    const conflict = run("", "P:boolean").diagnostics().at(0);
+    assert.equal(conflict.code(), "CALL05");
+    assert.equal(conflict.related().count(), 1);
+});
+
+test("construction rejects missing identities, crossed types, malformed targets and wrong arities", () => {
+    const cases: [string, string][] = [
+        ["function f():void { new Unknown(); }", "BIND04"],
+        ["function f():void {new f();}", "CALL05"],
+        ["type Alias = Point; function f():void {new Alias();}", "BIND04"],
+        ["function f():void { new int32(); }", "CALL05"],
+        ["function f():void {new Pair<string,Missing>();}", "BIND02"],
+        ["function f():void {new Pair<string>();}", "SIG03"],
+        ["function f():void {new Point(42);}", "CALL02"],
+        ["function f():Pair<string,boolean> {return new Pair<boolean,string>();}", "BODY02"],
+        ["function f():void {new Point;}", "SYN03"],
+        ["function f():void {new Point<>();}", "SYN03"],
+        ["function f():void {new Pair<string,boolean();}", "SYN03"],
+    ];
+    for (const [body, expected] of cases) {
+        const outcome = check("class Point {} class Pair<T,U> {} " + body + good);
+        assert.equal(outcome.kind(), Rejected, body);
+        assert.equal(outcome.diagnostics().at(0).code(), expected, body);
+    }
+});
+
+test("constructor syntax, annotation and runtime operands have separate budget fronts", () => {
+    const text = "class Box<T> {} export function main():void {new Box<(value:boolean)=>string>();}";
+    const limited = (nodes: number, depth: number, work: number) =>
+        check(text, new ProjectLimits(1, text.length, nodes, 0, depth, work));
+    const program = check(text).program();
+    const count = program.source(program.root().module()).value().nodes().count();
+    assert.equal(count, 19);
+    for (let nodes = 0; nodes < count; nodes += 1) assert.equal(limited(nodes, 3, 1000).limit().dimension(), "nodes");
+    const issue = limited(count, 2, 1000).limit();
+    assert.equal(issue.dimension(), "depth");
+    assert.equal(issue.site().span()?.start(), text.indexOf("(value"));
+    const bound = count * 4 + 2;
+    assert.equal(limited(count, 3, bound).kind(), Accepted);
+    for (let work = 0; work < bound; work += 1) assert.equal(limited(count, 3, work).limit().dimension(), "work");
+});

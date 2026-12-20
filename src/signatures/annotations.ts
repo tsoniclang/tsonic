@@ -140,6 +140,21 @@ export class SignatureFormation {
         return this.substitutions.apply(types, target.owner, template, this.items, reports, syntax.span(node));
     }
 
+    private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
+        start: uint32, end: uint32, reports: mut<Reports>): boolean {
+        for (let after = end; after > start; after -= 1) {
+            const node = new NodeId(after - 1);
+            const kind = syntax.kind(node);
+            if (kind === "BindingName" || kind === "TypeHead") continue;
+            const type = kind === "TypeName" || kind === "TypeApplication"
+                ? this.named(syntax, bindings, node, types, reports)
+                : resolve(syntax, node, types, this.annotations, this.items, this.substitutions, reports);
+            if (reports.stopped()) return false;
+            if (type !== null) this.annotations.assign(node, type);
+        }
+        return true;
+    }
+
     header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const definition = bindings.definition(id);
@@ -148,15 +163,17 @@ export class SignatureFormation {
         const start = alias ? syntax.aliasTarget(definition).index()
             : syntax.parameterCount(definition) === 0 ? syntax.result(definition).index() : syntax.parameter(definition, 0).index();
         const end = alias ? bindings.extent(id) : syntax.body(definition).index();
-        for (let after = end; after > start; after -= 1) {
-            const node = new NodeId(after - 1);
-            const kind = syntax.kind(node);
-            if (kind === "BindingName" || kind === "TypeHead") continue;
-            const type = kind === "TypeName" || kind === "TypeApplication"
-                ? this.named(syntax, bindings, node, types, reports)
-                : resolve(syntax, node, types, this.annotations, this.items, this.substitutions, reports);
-            if (reports.stopped()) return null;
-            if (type !== null) this.annotations.assign(node, type);
+        if (!this.resolveRange(syntax, bindings, types, start, end, reports)) return null;
+        if (!alias) {
+            const limit = bindings.extent(id);
+            for (let position = end + 1; position < limit; position += 1) {
+                const target = new NodeId(position);
+                if (syntax.kind(target) !== "ConstructorTarget" || syntax.childCount(target) < 2) continue;
+                const first = syntax.child(target, 1);
+                const after = syntax.subtreeEnd(target);
+                if (!this.resolveRange(syntax, bindings, types, first.index(), after, reports)) return null;
+                position = after - 1;
+            }
         }
         const result = alias ? this.annotations.get(syntax.aliasTarget(definition))
             : callable(syntax, definition, types, this.annotations, this.items);

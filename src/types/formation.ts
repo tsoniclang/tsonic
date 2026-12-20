@@ -83,11 +83,11 @@ class Union {
 class Nominal {
     readonly kind: "Nominal" = "Nominal";
     readonly declaration: DeclarationId;
-    readonly arguments: TypeRange;
+    readonly actuals: TypeRange;
 
     constructor(declaration: DeclarationId, actuals: TypeRange) {
         this.declaration = declaration;
-        this.arguments = actuals;
+        this.actuals = actuals;
     }
 }
 
@@ -192,10 +192,10 @@ export class Types {
     }
 
     nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }
-    argumentCount(id: TypeId): uint32 { return this.instance(id).arguments.count; }
+    argumentCount(id: TypeId): uint32 { return this.instance(id).actuals.count; }
 
     argument(id: TypeId, position: uint32): TypeId {
-        const actuals = this.instance(id).arguments;
+        const actuals = this.instance(id).actuals;
         if (!isUint32(position) || position >= actuals.count) throw new RangeError("Invalid type argument");
         return this.slots.at(actuals.start + position);
     }

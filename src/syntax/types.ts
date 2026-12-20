@@ -80,14 +80,14 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
 }
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
-    production: "Parameters" | "Result" | "TypeAlias"): boolean {
+    production: "Parameters" | "Result" | "TypeAlias" | "Expression", depth: uint32): boolean {
     const parents = new List<TypeFrame>();
     let frame = new TypeFrame("Top", events.count(), scanner.start());
     let needAtom = true;
     while (true) {
         if (needAtom) {
             if (scanner.kind() === "LParen") {
-                if (!reports.enter("type", parents.count(), scanner.span())) return false;
+                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
                 parents.append(frame);
                 frame = new TypeFrame("Group", events.count(), scanner.start());
                 if (!scanner.scan(reports)) return false;
@@ -124,7 +124,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             }
             if (form !== null) events.leaf(form, span);
             else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
-                if (!reports.enter("type", parents.count(), scanner.span())) return false;
+                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
                 parents.append(frame);
                 frame = new TypeFrame("Argument", events.count(), span.start());
                 events.text("TypeHead", span, decoded);
