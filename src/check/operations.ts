@@ -12,15 +12,15 @@ export type HeaderUse = "OperatorKey" | "OperatorBase" | "ConstructorBound" | "A
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "ClassQualifier" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -195,6 +195,17 @@ export class NumericAction {
     constructor(type: TypeId, bits: NumericBits) {
         this.type = type;
         this.bits = bits;
+    }
+}
+
+export class ClassQualifier {
+    readonly kind: "ClassQualifier" = "ClassQualifier";
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+
+    constructor(type: TypeId, declaration: DeclarationId) {
+        this.type = type;
+        this.declaration = declaration;
     }
 }
 

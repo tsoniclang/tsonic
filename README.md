@@ -73,8 +73,11 @@ distinguishes parameter reads from copies into owned results. A function
 declared to return a value cannot fall through.
 Calls with fixed read or exclusive parameters can select a concrete overload or invoke
 a function value. The reader distinguishes the two; a callback parameter
-does not identify a particular caller's function. Calls needing generic
-substitution are not yet supported. The checker distinguishes explicit
+does not identify a particular caller's function. A call on `Box<int32>`
+requests an entry for the selected member at that containing type. The
+same syntax node can have a definition context and several concrete
+contexts; use the selected entry's context to read its concrete types.
+Calls with function-level type parameters remain open. The checker distinguishes explicit
 type arguments from comparisons. For example, `is<Box<int32>>(value)`
 has an exact nominal pattern and one read argument.
 `is<Pair<int32, _>>(value)` accepts any second argument of that

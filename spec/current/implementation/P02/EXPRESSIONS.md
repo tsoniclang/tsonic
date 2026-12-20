@@ -382,7 +382,10 @@ publishes an incomplete receiver.
 ### Member calls
 
 A class used to qualify a static method must be visible as a value. It
-selects a namespace, not a live instance. An instance call selects from
+selects a namespace, not a live instance. The qualifier retains its class
+declaration and supplies no value (Void). Do not apply the class's
+binders when reading a static member, even in a concrete generic body.
+An instance call selects from
 the exact nominal receiver after substitution. Resolve visibility and
 receiver availability before positional argument fit. During construction,
 a method can observe the receiver only after every field is ready;

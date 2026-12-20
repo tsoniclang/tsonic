@@ -86,8 +86,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
     }
-    const owner = types.kind(base.type) === "Nominal" ? types.nominalOwner(base.type) : null;
     const shared = base.kind === "ClassQualifier";
+    const owner = shared ? base.declaration : types.kind(base.type) === "Nominal" ? types.nominalOwner(base.type) : null;
     const member = owner === null ? null : bindings.member(owner, name, shared ? "Static" : "Instance");
     if (owner === null || member === null) {
         reports.report(Finding.member("FIELD04", syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));

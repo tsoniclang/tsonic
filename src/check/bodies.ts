@@ -1,3 +1,4 @@
+import { specialize } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
@@ -110,6 +111,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (valid && !syntax.isTemplate(position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return null;
         builder.complete(id, valid ? new CheckedBody(id, definition, scope,
             headers.callableType(id), result, ranges) : null);
+    }
+    if (!reports.hasErrors() && !specialize(syntax, bindings, headers, builder, reports)) {
+        if (reports.stopped()) return null;
+        if (!reports.hasErrors()) throw new Error("Unresolved body demand");
     }
     if (!headers.finishStorage(bindings, reports)) return null;
     builder.outsideDeclarations(syntax.count());

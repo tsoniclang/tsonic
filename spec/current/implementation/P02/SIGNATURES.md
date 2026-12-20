@@ -456,6 +456,40 @@ or an identical unclaimed method supplies no witness. The requirement
 contributes no execution entry; specialization selects an actual class
 member by declaration, not by looking up the spelling in a target.
 
+## Selected member instances
+
+Check one body against the declaration's parameters. Keep its syntax,
+bindings, selected operations and scope identities. An open body has no
+entry. A concrete constructor or method call needs the selected declaration
+at the **whole containing type**. Equal method signatures on `Cell<boolean>`
+and `Cell<int32>` do not make these the same key.
+
+1. Admit each non-template executable once in source order. Record its
+   selected requests without expanding the callee. Do not seed from an
+   unused template or from a type annotation. No request for an implicit
+   empty construction or a class used as a static qualifier.
+2. Process requests iteratively. Charge the selected edge and, only on
+   a missing key, one instance before registering it. Register before
+   visiting its dependencies. Re-entering the same key links directly;
+   changing the arguments can exhaust the instance limit. Charge each
+   requested argument vector, body range, substitution and ordering pass
+   on the request account. No target or reader can create a new key.
+3. Apply the recorded substitution to signature and occurrence types.
+   A concrete predicate partitions its actual subject; do not reuse a
+   template's conservative arms. Bind an interface selection through the
+   same exact claim used to discharge the bound. Keep the requirement
+   and its selected head on the use; its entry names the implementation.
+   Never rerun overload resolution. Retain occurrence links in the
+   calling context, not on a shared syntax node.
+4. Publish contiguous contexts per declaration, definition first, then
+   concrete keys in canonical order (containing type identity uses
+   the same order as union arms). Enumerate executable entries in
+   that order excluding the template. Validate the entry/context bijection
+   and closed signature. `containingType()` on an entry is the selected
+   receiver for an instance member, null for a free or static function.
+   Query its original syntax with that entry's context. Reject an unrelated
+   context, including a different declaration with an identical signature.
+
 ## Explicit class capabilities
 
 Place one Implements list after any class type parameters and before

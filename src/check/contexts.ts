@@ -1,3 +1,4 @@
+import { Instances, type Instance } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -119,6 +120,10 @@ export class CheckedBody {
     resultType(): TypeId { return new TypeId(this.result); }
     scopeCount(): uint32 { return this.ranges.count(); }
 
+    specialize(instance: Instance, result: TypeId): CheckedBody {
+        return new CheckedBody(this.declaration(), this.functionNode(), this.scope(), instance.signature, result, this.ranges);
+    }
+
     root(): ScopeExits {
         const root = this.ranges.at(0);
         if (root === null) throw new Error("Missing body exits");
@@ -132,12 +137,26 @@ export class CheckedBody {
     }
 }
 
+class Definition {
+    readonly declaration: DeclarationId;
+    readonly body: CheckedBody | null;
+    readonly executable: boolean;
+
+    constructor(declaration: DeclarationId, body: CheckedBody | null, executable: boolean) {
+        this.declaration = declaration;
+        this.body = body;
+        this.executable = executable;
+    }
+}
+
 export class CheckedContext {
     readonly declaration: DeclarationId;
     readonly entry: EntryId | null;
+    readonly instance: Instance | null;
     readonly body: CheckedBody | null;
 
-    constructor(declaration: DeclarationId, body: CheckedBody | null, entry: EntryId | null) {
+    constructor(declaration: DeclarationId, body: CheckedBody | null, entry: EntryId | null, instance: Instance | null) {
+        this.instance = instance;
         this.declaration = declaration;
         this.body = body;
         this.entry = entry;
@@ -149,9 +168,13 @@ export class Bodies {
     private readonly contexts: List<CheckedContext | null>;
     private readonly declarations: Uint32Vector;
     private readonly sites: Sites;
+    private readonly offsets: Uint32Vector;
+    private readonly instances: Instances;
 
     constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        sites: Sites) {
+        sites: Sites, offsets: Uint32Vector, instances: Instances) {
+        this.offsets = offsets;
+        this.instances = instances;
         this.entries = entries;
         this.contexts = contexts;
         this.declarations = declarations;
@@ -164,6 +187,8 @@ export class Bodies {
         if (body === null) throw new Error("Missing executable body");
         return body;
     }
+
+    instanceCount(): uint32 { return this.instances.count(); }
 
     contextCount(): uint32 { return this.contexts.count(); }
 
@@ -178,13 +203,26 @@ export class Bodies {
     }
 
     entryFor(declaration: DeclarationId): EntryId | null {
-        return this.contexts.at(declaration.index())?.entry ?? null;
+        return this.contexts.at(this.offsets.at(declaration.index()))?.entry ?? null;
+    }
+
+    selectedEntry(node: NodeId, owner: CheckedContext, declaration: DeclarationId): EntryId | null {
+        const selected = this.instances.target(owner.instance, node);
+        if (selected === null) return this.entryFor(declaration);
+        return selected.instance === null ? this.entryFor(selected.declaration) : selected.instance.entry();
     }
 
     contextFor(node: NodeId): ContextId | null {
         const occurrence = this.declarations.at(node.index());
-        if (occurrence === 0 || this.contexts.at(occurrence - 1) === null) return null;
-        return new ContextId(occurrence - 1);
+        if (occurrence === 0) return null;
+        const offset = this.offsets.at(occurrence - 1);
+        return this.contexts.at(offset) === null ? null : new ContextId(offset);
+    }
+
+    width(first: ContextId): uint32 {
+        const next = this.context(first).declaration.index() + 1;
+        const end = next === this.offsets.count() ? this.contexts.count() : this.offsets.at(next);
+        return end - first.index();
     }
 
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
@@ -192,9 +230,17 @@ export class Bodies {
     actionAt(node: NodeId): Action | null { return this.sites.action(node); }
 
     useAt(node: NodeId, context: ContextId): UseKind | null {
-        const owner = this.contextFor(node);
-        if (owner === null || owner.index() !== context.index()) return null;
-        return this.sites.role(node);
+        const owner = this.context(context);
+        if (this.declarations.at(node.index()) !== owner.declaration.index() + 1) return null;
+        const role = this.sites.role(node);
+        if (owner.instance === null) return role;
+        switch (role) {
+            case "ConstructorTemplate": return "Constructor";
+            case "MethodTemplate": return "Method";
+            case "StaticMethodTemplate": return "StaticMethod";
+            case "FunctionTemplate": return "Function";
+            default: return role;
+        }
     }
 
     exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {
@@ -204,19 +250,20 @@ export class Bodies {
 
 export class BodyBuilder {
     readonly substitutions = new Substitutions();
-    private entries: Uint32Vector | null;
-    private contexts = new List<CheckedContext | null>();
+    readonly instances = new Instances();
+    readonly roots = new List<NodeId>();
+    private definitions: List<Definition | null> | null = new List<Definition | null>();
+    private template = false;
     private declarations: Uint32Vector;
     private sites: Sites;
 
     constructor(nodes: uint32) {
-        this.entries = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
         this.sites = new Sites(nodes);
     }
 
     outsideDeclarations(this: mut<BodyBuilder>, limit: uint32): void {
-        if (this.entries === null) throw new Error("Closed bodies");
+        if (this.definitions === null) throw new Error("Closed bodies");
         while (this.declarations.count() < limit) {
             this.declarations.append(0);
             this.sites.add(null, null);
@@ -308,9 +355,9 @@ export class BodyBuilder {
 
     typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
-        if (this.entries === null) throw new Error("Closed bodies");
-        if (this.contexts.count() !== declaration.index()) throw new Error("Type outside declaration order");
-        this.contexts.append(valid ? new CheckedContext(declaration, null, null) : null);
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Type outside declaration order");
+        this.definitions.append(valid ? new Definition(declaration, null, false) : null);
         const kind = syntax.kind(definition);
         if (kind !== "Interface" && kind !== "Requirement" && kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, kind);
@@ -331,9 +378,10 @@ export class BodyBuilder {
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
-        if (this.entries === null) throw new Error("Closed bodies");
-        if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.isTemplate(declaration.index());
+        this.template = template;
         const form = syntax.kind(definition);
         const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
             : form === "Method" ? template ? "MethodTemplate" : "Method"
@@ -370,37 +418,60 @@ export class BodyBuilder {
         }
     }
 
+    demand(this: mut<BodyBuilder>, node: NodeId): void {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (!this.template) this.roots.append(node);
+    }
+
     decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
-        if (this.entries === null) throw new Error("Closed bodies");
+        if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.decide(node, action);
     }
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
 
     takePayload(this: mut<BodyBuilder>, argument: NodeId): void {
-        if (this.entries === null) throw new Error("Closed bodies");
+        if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.takePayload(argument);
     }
 
     complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody | null): void {
-        if (this.entries === null) throw new Error("Closed bodies");
-        if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
-        if (body === null) {
-            this.contexts.append(null);
-            return;
-        }
-        const role = this.sites.role(body.functionNode());
-        const template = role === "FunctionTemplate" || role === "ConstructorTemplate"
-            || role === "MethodTemplate" || role === "StaticMethodTemplate";
-        const entry = template ? null : new EntryId(this.entries.count());
-        this.contexts.append(new CheckedContext(declaration, body, entry));
-        if (entry !== null) this.entries.append(declaration.index());
+        if (this.definitions === null) throw new Error("Closed bodies");
+        if (this.definitions.count() !== declaration.index()) throw new Error("Body outside declaration order");
+        this.definitions.append(body === null ? null : new Definition(declaration, body, !this.template));
     }
 
     finish(this: mut<BodyBuilder>): Bodies {
-        const entries = this.entries;
-        if (entries === null) throw new Error("Closed bodies");
-        this.entries = null;
-        return new Bodies(entries, this.contexts, this.declarations, this.sites);
+        const definitions = this.definitions;
+        if (definitions === null) throw new Error("Closed bodies");
+        this.definitions = null;
+        const entries = new Uint32Vector(0xffff_ffff);
+        const offsets = new Uint32Vector(definitions.count());
+        const contexts = new List<CheckedContext | null>();
+        let next: uint32 = 0;
+        for (let position: uint32 = 0; position < definitions.count(); position += 1) {
+            const row = definitions.at(position);
+            offsets.append(contexts.count());
+            if (row === null) {
+                contexts.append(null);
+                continue;
+            }
+            const id = row.executable ? new EntryId(entries.count()) : null;
+            if (id !== null) entries.append(contexts.count());
+            contexts.append(new CheckedContext(row.declaration, row.body, id, null));
+            while (next < this.instances.count()) {
+                const instance = this.instances.ordered(next);
+                if (instance.declaration.index() !== position) break;
+                if (row.body === null || row.executable) throw new Error("Expected body template");
+                const entry = new EntryId(entries.count());
+                instance.publish(entry);
+                entries.append(contexts.count());
+                const body = row.body.specialize(instance, instance.result);
+                contexts.append(new CheckedContext(row.declaration, body, entry, instance));
+                next += 1;
+            }
+        }
+        if (next !== this.instances.count()) throw new Error("Unpublished instances");
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, this.instances);
     }
 }

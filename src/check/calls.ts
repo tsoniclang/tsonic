@@ -90,7 +90,9 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
         reports.report(wrongArgument(syntax, node, builder, types, signature, wrong, definition, literals));
         return null;
     }
-    return commitArguments(syntax, node, builder, types, signature, literals, reports) ? target : null;
+    if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
+    if (syntax.isTemplate(target.initializer.declaration.index())) builder.demand(node);
+    return target;
 }
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
@@ -270,6 +272,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
         if (named.kind === "Methods") {
             const target = named.method(winner);
+            if (syntax.isTemplate(declaration.index())) builder.demand(call);
             const name = syntax.child(syntax.ungroup(syntax.child(call, 0)), 1);
             builder.decide(name, new MethodSelection("MethodName", signature, declaration, target.base, target.access, target.bound));
             commitCallee(syntax, call, builder, target);

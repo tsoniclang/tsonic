@@ -3,7 +3,7 @@ import { updateOperator } from "../check/arithmetic.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, NodeId } from "../model/ids.js";
 import { Choice } from "../platform/choice.js";
 import { Control } from "../check/control.js";
 import type { uint32 } from "../platform/core.js";
@@ -75,7 +75,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     selected: Choice<DeclarationId, Uint32Vector>): CheckedProgram {
     const syntax = closure.syntax;
     if (syntax.definitionCount() !== bindings.count() || headers.count() !== bindings.count()
-        || bodies.contextCount() !== bindings.count()) throw new Error("Unclosed module");
+        || bodies.contextCount() !== bindings.count() + bodies.instanceCount()) throw new Error("Unclosed module");
     for (let index: uint32 = 0; index < syntax.fileCount(); index += 1) {
         const file = syntax.file(index);
         if (!file.parsed.complete() || bodies.contextFor(file.root()) !== null) throw new Error("Unclosed module");
@@ -244,7 +244,21 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 throw new Error("Missing entry or context");
             }
             entries += 1;
-        } else if (id !== null) throw new Error("Template is not a concrete entry");
+        } else {
+            if (id !== null) throw new Error("Template is not a concrete entry");
+            const width = bodies.width(context);
+            for (let slot: uint32 = 1; slot < width; slot += 1) {
+                const concrete = bodies.context(new ContextId(context.index() + slot));
+                if (concrete.instance === null || concrete.declaration.index() !== position
+                    || concrete.entry === null || concrete.entry.index() !== entries
+                    || bodies.contextOf(concrete.entry).index() !== context.index() + slot
+                    || concrete.body === null || concrete.instance.signature.index() !== concrete.body.callableType().index()
+                    || headers.types().open(concrete.instance.signature) || concrete.body.root() !== body.root()) {
+                    throw new Error("Unclosed template instance");
+                }
+                entries += 1;
+            }
+        }
         if (bindings.blockNode(scope).index() !== block.index()
             || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
             || body.declaration().index() !== declaration.index()
@@ -321,12 +335,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (operation.kind === "MethodTarget") {
                     const bound = operation.bound;
                     const contract = bound === null ? null : bindings.typeBinding(bound);
-                    const owner = contract?.kind === "Source" ? contract.owner
+                    const owner = base?.kind === "ClassQualifier" ? base.declaration : contract?.kind === "Source" ? contract.owner
                         : base !== null && headers.types().kind(base.type) === "Nominal" ? headers.types().nominalOwner(base.type) : null;
                     if (base === null || member?.kind !== "MethodName" || owner === null
                         || member.bound?.index() !== bound?.index()
                         || (bound !== null && (contract?.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
-                            || headers.conformance.contracts.subject(bound) !== base.type.index()
+                            || headers.conformance.contracts.atHead(bound).receiver.index() !== base.type.index()
                             || headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index()))
                         || operation.base.index() !== syntax.child(site, 0).index()
                         || member.declaration.index() !== operation.declaration.index()
@@ -385,7 +399,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "ClassQualifier") {
                 const value = bindings.value(syntax, scope, site);
                 if (value === "Absence" || value?.kind !== "Constructor"
-                    || headers.declaredType(value.owner).index() !== operation.type.index()) throw new Error("Crossed class qualifier");
+                    || value.owner.index() !== operation.declaration.index() || headers.types().kind(operation.type) !== "Void") {
+                    throw new Error("Crossed class qualifier");
+                }
             }
             if (form === "This" && ((operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
                 || (operation.kind === "ReceiverCopy" && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")

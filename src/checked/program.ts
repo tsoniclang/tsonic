@@ -77,7 +77,7 @@ export class CheckedProgram {
         if (!result.ok()) return Read.failure(result.issue());
         const context = this.#data.bodies.contextFor(new NodeId(result.value()));
         if (context === null) return Read.success(new ReferenceRange(this.#data.refs, "context", 0, 0));
-        return Read.success(new ReferenceRange(this.#data.refs, "context", context.index(), 1));
+        return Read.success(new ReferenceRange(this.#data.refs, "context", context.index(), this.#data.bodies.width(context)));
     }
 
     use(node: NodeRef, context: ContextRef): Read<CheckedUse> {

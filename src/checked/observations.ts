@@ -234,6 +234,15 @@ export class CheckedEntry {
     context(): ContextRef { return this.#data.refs.issue("context", this.#data.bodies.contextOf(this.#id).index()); }
     callableType(): TypeRef { return this.#data.refs.issue("type", this.#record.callableType().index()); }
     resultType(): TypeRef { return this.#data.refs.issue("type", this.#record.resultType().index()); }
+
+    containingType(): TypeRef | null {
+        const declaration = this.#record.declaration();
+        const parent = this.#data.bindings.parent(declaration);
+        if (parent === null || this.#data.syntax.kind(this.#record.functionNode()) === "StaticMethod") return null;
+        const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
+        const receiver = context.instance === null ? this.#data.headers.declaredType(parent) : context.instance.receiver;
+        return this.#data.refs.issue("type", receiver.index());
+    }
 }
 
 export class CheckedUse {
@@ -249,6 +258,12 @@ export class CheckedUse {
         this.#role = role;
         this.#node = node;
         this.#context = context;
+    }
+
+    #type(template: TypeId): TypeRef {
+        const instance = this.#owner.instance;
+        const actual = instance === null ? template : instance.type(this.#data.headers.types(), template);
+        return this.#data.refs.issue("type", actual.index());
     }
 
     kind(): UseKind { return this.#role; }
@@ -284,26 +299,28 @@ export class CheckedUse {
     presentType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "Coalesce") throw new Error("Not a coalescing expression");
-        return this.#data.refs.issue("type", action.present.index());
+        return this.#type(action.present);
     }
 
     matchedType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "TypeTest") throw new Error("Not a type test");
-        return this.#data.refs.issue("type", action.partition.matched.index());
+        const partition = this.#owner.instance?.partition(this.#node) ?? action.partition;
+        return this.#data.refs.issue("type", partition.matched.index());
     }
 
     remainingType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "TypeTest") throw new Error("Not a type test");
-        return this.#data.refs.issue("type", action.partition.remaining.index());
+        const partition = this.#owner.instance?.partition(this.#node) ?? action.partition;
+        return this.#data.refs.issue("type", partition.remaining.index());
     }
 
     patternType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         const target = action?.kind === "TypeTest" ? action.target : action;
         if (target?.kind !== "PatternTarget") throw new Error("Not a type test");
-        return this.#data.refs.issue("type", target.pattern.index());
+        return this.#type(target.pattern);
     }
 
     operator(): NumericOperator {
@@ -368,7 +385,7 @@ export class CheckedUse {
         if (action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
             && action?.kind !== "ParameterRead" && action?.kind !== "ParameterCopy"
             && action?.kind !== "ParameterPlace") throw new Error("Not a binding access");
-        return this.#data.refs.issue("type", action.storage.index());
+        return this.#type(action.storage);
     }
 
     branchOutcome(): BranchOutcome {
@@ -421,7 +438,8 @@ export class CheckedUse {
             const selected = decision.kind === "MethodCall" ? decision.target : decision;
             return this.#data.refs.issue("declaration", selected.declaration.index());
         }
-        if (this.#role === "ClassQualifier" || this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
+        if (decision?.kind === "ClassQualifier") return this.#data.refs.issue("declaration", decision.declaration.index());
+        if (this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
             if (decision === null) throw new Error("Missing construction");
             const owner = this.#data.headers.types().nominalOwner(decision.type);
             return this.#data.refs.issue("declaration", owner.index());
@@ -449,12 +467,12 @@ export class CheckedUse {
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
-            return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
+            return this.#type(this.#data.headers.callableType(this.#owner.declaration));
         }
         const action = this.#data.bodies.actionAt(this.#node);
         const signature = action === null ? null : selectedSignature(action);
         if (signature === null) throw new Error("Not a function or call");
-        return this.#data.refs.issue("type", signature.index());
+        return this.#type(signature);
     }
 
     callee(): NodeRef {
@@ -492,25 +510,25 @@ export class CheckedUse {
     entry(): EntryRef {
         const method = this.#data.bodies.actionAt(this.#node);
         if (method?.kind === "OperatorCall" || method?.kind === "OperatorUpdate") {
-            const entry = this.#data.bodies.entryFor(method.declaration);
+            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, method.declaration);
             if (entry === null) throw new Error("Missing operator entry");
             return this.#data.refs.issue("entry", entry.index());
         }
         if (method?.kind === "MethodCall" || method?.kind === "MethodTarget" || method?.kind === "MethodName") {
             const target = method.kind === "MethodCall" ? method.target : method;
-            const entry = this.#data.bodies.entryFor(target.declaration);
+            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, target.declaration);
             if (entry === null) throw new Error("No concrete method entry");
             return this.#data.refs.issue("entry", entry.index());
         }
         if (this.#role === "Construct") {
             const action = this.#data.bodies.actionAt(this.#node);
             if (action?.kind !== "Construct" || action.initializer === null) throw new Error("No source initializer");
-            const entry = this.#data.bodies.entryFor(action.initializer.declaration);
+            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, action.initializer.declaration);
             if (entry === null) throw new Error("No concrete initializer entry");
             return this.#data.refs.issue("entry", entry.index());
         }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
-            const entry = this.#data.bodies.entryFor(this.#functionTarget());
+            const entry = this.#data.bodies.selectedEntry(this.#node, this.#owner, this.#functionTarget());
             if (entry === null) throw new Error("Missing function entry");
             return this.#data.refs.issue("entry", entry.index());
         }
@@ -529,7 +547,7 @@ export class CheckedUse {
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
         const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
-        return this.#data.refs.issue("type", type.index());
+        return this.#type(type);
     }
 
     scope(): ScopeRef {

@@ -19,7 +19,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, Branch, Coalesce, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import { type Action, Branch, ClassQualifier, Coalesce, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -178,7 +178,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             visit.destination(), visit.resultPosition, reports);
     }
     if (target.kind === "Constructor" && visit.position === "Receiver") {
-        return new EvaluationAction("ClassQualifier", headers.declaredType(target.owner));
+        return new ClassQualifier(types.primitive("Void"), target.owner);
     }
     if (target.kind !== "Parameter" && target.kind !== "Family") {
         reports.report(Finding.unselected(syntax.span(node), target.kind === "Constructor"

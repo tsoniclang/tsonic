@@ -121,21 +121,27 @@ test("constructor completion, read authority, visibility and value requirements 
     }
 });
 
-test("an explicitly instantiated generic initializer consumes the selected signature without a fictitious entry", () => {
+test("an explicitly instantiated generic initializer supplies a real entry with the selected signature", () => {
     const text = "class Label<T>{value:int32; constructor(value:int32, tag:T){this.value=value;}}" +
         "function f(x:Label<string>):int32{return x.value;}export function main():void{f(new Label<string>(7,'x'));}";
     const program = check(text).program();
     const { child, use, item } = observe(program);
-    const template = use(child(item(0), 3));
+    const constructor = child(item(0), 3);
+    const contexts = program.contexts(constructor).value();
+    assert.equal(contexts.count(), 2);
+    const template = program.use(constructor, contexts.at(0)).value();
     assert.equal(template.kind(), "ConstructorTemplate");
     assert.throws(() => template.entry());
-    assert.equal(program.entries().count(), 2);
+    assert.equal(program.entries().count(), 3);
     const main = program.entry(program.root().entry()).value();
     const create = use(use(child(child(main.body(), 0), 0)).argumentAt(0));
     assert.equal(create.initializer()?.same(template.declaration()), true);
     const selected = program.type(create.callableType()).value();
     assert.equal(program.type(selected.parameterType(1)).value().kind(), "String");
-    assert.throws(() => create.entry());
+    const initializer = program.entry(create.entry()).value();
+    assert.equal(initializer.context().same(contexts.at(1)), true);
+    assert.equal(initializer.callableType().same(create.callableType()), true);
+    assert.equal(program.use(constructor, contexts.at(1)).value().entry().same(create.entry()), true);
     assert.equal(check(text.replace("7,'x'", "7,true")).diagnostics().at(0).code(), "CALL03");
 });
 

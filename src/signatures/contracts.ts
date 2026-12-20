@@ -28,11 +28,16 @@ export class Contract {
 
 export class Contracts {
     private instances = new PairIndex();
-    private subjects = new PairIndex();
+    private heads = new PairIndex();
+    private claims = new List<Contract>();
     private groups = new List<List<Contract>>();
     private byType = new PairIndex();
 
-    subject(head: NodeId): uint32 | null { return this.subjects.lookup(head.index(), 0); }
+    atHead(head: NodeId): Contract {
+        const index = this.heads.lookup(head.index(), 0);
+        if (index === null) throw new Error("Missing contract head");
+        return this.claims.at(index);
+    }
 
     groupCount(): uint32 { return this.groups.count(); }
 
@@ -66,11 +71,13 @@ export class Contracts {
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
         if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new NodeId(duplicate))));
-        this.subjects.insert(head.index(), 0, receiver.index());
+        const instance = new Contract(claim, head, receiver, environment);
+        this.heads.insert(head.index(), 0, this.claims.count());
+        this.claims.append(instance);
         const next = this.groups.count();
         const known = this.byType.insert(receiver.index(), 0, next);
         if (known === null) this.groups.append(new List<Contract>());
-        this.groups.at(known ?? next).append(new Contract(claim, head, receiver, environment));
+        this.groups.at(known ?? next).append(instance);
         return true;
     }
 
@@ -101,38 +108,35 @@ export class Contracts {
     }
 }
 
-function satisfies(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>, claims: Contracts,
-    actual: TypeId, required: Contract, context: Environment, reports: mut<Reports>, site: Span): boolean {
+export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
+    actual: TypeId, required: Contract, context: Environment, reports: mut<Reports>, site: Span): Contract | null {
     const nominal = types.kind(actual) === "Nominal";
-    const receiver = nominal ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
-    if (receiver === null) throw new Error("Missing receiver declaration");
     const offered = claims.forType(receiver);
-    if (offered === null) return false;
-    const substitutions = formation.substitutions;
+    if (offered === null) return null;
     const expected = required.environment;
     for (let index: uint32 = 0; index < offered.count(); index += 1) {
-        if (!reports.admitWork("conformance", 1, site)) return false;
+        if (!reports.admitWork("conformance", 1, site)) return null;
         const candidate = offered.at(index).environment;
         if (candidate.owner.index() !== expected.owner.index()) continue;
         let compatible = true;
         for (let slot: uint32 = 0; slot < expected.argumentsList.count(); slot += 1) {
             const wanted = substitutions.project(types, context, expected.argumentsList.at(slot), reports, site);
-            if (wanted === null) return false;
+            if (wanted === null) return null;
             const template = candidate.argumentsList.at(slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
-            if (provided === null) return false;
+            if (provided === null) return null;
             if (provided.index() === wanted.index()) continue;
             if (types.patterned(wanted) || types.patterned(provided)) {
                 const match = matchPattern(types, provided, wanted, reports, site);
-                if (match === null) return false;
+                if (match === null) return null;
                 if (match !== "No") continue;
             }
             compatible = false;
             break;
         }
-        if (compatible) return true;
+        if (compatible) return offered.at(index);
     }
-    return false;
+    return null;
 }
 
 export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
@@ -174,10 +178,13 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (reports.stopped()) return false;
                 if (context === null) break;
             }
+            const receiver = types.kind(actual) === "Nominal"
+                ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
+            if (receiver === null) throw new Error("Missing receiver declaration");
             for (let position: uint32 = 0; position < required.count(); position += 1) {
                 if (!reports.admitWork("conformance", 1, site)) return false;
                 const bound = required.at(position);
-                if (!satisfies(syntax, types, formation, claims, actual, bound, context, reports, site)) {
+                if (findClaim(types, formation.substitutions, claims, receiver, actual, bound, context, reports, site) === null) {
                     if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(bound.head)))) return false;
                 }
             }
