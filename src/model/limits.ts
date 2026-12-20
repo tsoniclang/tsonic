@@ -31,6 +31,7 @@ export type SourceCode =
     | "SIG07"
     | "SIG08"
     | "SIG09"
+    | "SIG10"
     | "KIND01"
     | "KIND02"
     | "OP01"

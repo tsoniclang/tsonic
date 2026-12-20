@@ -61,6 +61,7 @@ class BindingRows {
     operatorGroups = new List<OperatorGroup>();
     operatorMethods = new PairIndex();
     parameters = new PairIndex();
+    wildcards = new PairIndex();
 
     constructor(syntax: Syntax, core: CoreCatalog) {
         const count = syntax.definitionCount();
@@ -163,6 +164,11 @@ export class Bindings {
         return new NodeId(this.rows.blocks.at(scope.index() - this.rows.syntax.fileCount()));
     }
 
+    wildcardOwner(site: NodeId): NodeId | null {
+        const owner = this.rows.wildcards.lookup(site.index(), 0);
+        return owner === null ? null : new NodeId(owner);
+    }
+
     typeBinding(site: NodeId): TypeBinding | CoreType | null {
         const form = this.rows.syntax.kind(site);
         if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
@@ -191,6 +197,12 @@ export class Bindings {
 
     signaturePosition(id: DeclarationId, name: NameId): uint32 | null {
         return this.rows.parameters.lookup(this.definition(id).index(), name.index());
+    }
+
+    callTarget(owner: DeclarationId, call: NodeId): ValueBinding | null {
+        const syntax = this.rows.syntax;
+        const name = syntax.ungroup(syntax.child(call, 0));
+        return syntax.kind(name) === "ValueName" ? this.value(syntax, this.blockScope(owner), name) : null;
     }
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -324,6 +336,9 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
     const bindings = new Bindings(rows, symbols);
+    let pendingCall: NodeId | null = null;
+    let patternCall: NodeId | null = null;
+    let patternEnd: uint32 = 0;
     let next: uint32 = 0;
     for (let position: uint32 = 0; position < syntax.count(); position += 1) {
         const node = new NodeId(position);
@@ -353,6 +368,33 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                     : value?.kind === "Constructor" ? bindings.nameNode(value.owner) : symbols.importedType(name);
                 if (!reports.report(Finding.invalidDecorator(syntax.span(node), syntax.spelling(node),
                     origin === null ? null : syntax.span(origin)))) return null;
+            }
+        }
+        if (kind === "Call" && syntax.typeArguments(node) !== null) {
+            const head = syntax.ungroup(syntax.child(node, 0));
+            if (syntax.kind(head) === "ValueName") pendingCall = node;
+        }
+        if (kind === "TypeArguments" && pendingCall !== null) {
+            const value = bindings.callTarget(bindings.declarationAt(next - 1), pendingCall);
+            if (value !== "Absence" && value?.kind === "PatternOperation") {
+                patternCall = pendingCall;
+                patternEnd = syntax.subtreeEnd(node);
+            }
+            pendingCall = null;
+        }
+        if (position < patternEnd && patternCall !== null) {
+            if (kind === "TypeApplication") {
+                for (let slot: uint32 = 1; slot < syntax.childCount(node); slot += 1) {
+                    let argument = syntax.child(node, slot);
+                    while (syntax.kind(argument) === "GroupedType") argument = syntax.child(argument, 0);
+                    if (syntax.kind(argument) === "TypeName" && syntax.spelling(argument) === "_") {
+                        rows.wildcards.insert(argument.index(), 0, patternCall.index());
+                    }
+                }
+            } else if ((kind === "TypeName" || kind === "TypeHead") && syntax.spelling(node) === "_") {
+                if (bindings.wildcardOwner(node) === null && !reports.report(Finding.simple("SIG10", syntax.span(node)))) return null;
+                rows.resolutions.append(0);
+                continue;
             }
         }
         if (kind === "TypeName" || kind === "TypeHead") {

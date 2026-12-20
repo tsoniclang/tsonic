@@ -1,3 +1,4 @@
+import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -130,10 +131,10 @@ class Visit {
         let decision: Edges | null;
         if (kind === "Coalesce") {
             const subject = builder.action(test);
-            const partition = subject === null ? null : types.partition(subject.type, types.primitive("Absence"), reports, site);
+            const cases = subject === null ? null : partition(types, subject.type, types.primitive("Absence"), reports, site);
             if (reports.stopped()) return;
-            this.present = partition?.remaining ?? null;
-            decision = absentEdges(syntax, builder, owner, types, test, partition);
+            this.present = cases?.remaining ?? null;
+            decision = absentEdges(syntax, builder, owner, types, test, cases);
         } else {
             decision = testEdges(syntax, builder, owner, types, test, this.edges, locals, reports);
             if (reports.stopped()) return;

@@ -12,6 +12,16 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
         if (role === "TypeHead" || role === "TypeName") {
+            const owner = bindings.wildcardOwner(site);
+            if (owner !== null) {
+                const term = headers.typeAt(site);
+                if (role !== "TypeName" || slot !== null || bodies.parameterAt(site) !== null
+                    || term === null || headers.types().kind(term) !== "Wildcard"
+                    || bodies.useAt(owner, context) !== "TypeTest" || bindings.typeBinding(site) !== null) {
+                    throw new Error("Crossed wildcard");
+                }
+                continue;
+            }
             if (bindings.typeBinding(site) === null || bodies.parameterAt(site) !== slot) {
                 throw new Error("Unbound checked type");
             }

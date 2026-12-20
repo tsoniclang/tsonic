@@ -1,4 +1,4 @@
-import type { NumericKind, TransferCapability } from "../model/core.js";
+import type { AtomKind, NonVoidKind, NumericKind, TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -8,8 +8,8 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
-export type PrimitiveKind = NumericKind | "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "TypeConstructor" | "Application" | "Self" | "Nominal" | "Callable" | "Union" | "Variable";
+export type PrimitiveKind = AtomKind | "Void";
+export type TypeKind = NonVoidKind | "Void";
 
 export function numeric(kind: TypeKind): NumericKind | null {
     switch (kind) {
@@ -20,6 +20,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Absence":
         case "Nominal":
         case "Application":
+        case "Wildcard":
         case "TypeConstructor":
         case "Self":
         case "Variable":
@@ -75,8 +76,10 @@ class TypeRange {
     readonly count: uint32;
 
     readonly open: boolean;
+    readonly patterned: boolean;
 
-    constructor(domain: uint32, start: uint32, count: uint32, open: boolean) {
+    constructor(domain: uint32, start: uint32, count: uint32, open: boolean, patterned: boolean) {
+        this.patterned = patterned;
         this.open = open;
         this.domain = domain;
         this.start = start;
@@ -92,8 +95,11 @@ class Signature {
     readonly result: TypeId;
 
     readonly open: boolean;
+    readonly patterned: boolean;
 
-    constructor(inputs: TypeRange, accessStart: uint32, hasMutable: boolean, result: TypeId, openResult: boolean) {
+    constructor(inputs: TypeRange, accessStart: uint32, hasMutable: boolean, result: TypeId, openResult: boolean,
+        patternedResult: boolean) {
+        this.patterned = inputs.patterned || patternedResult;
         this.open = inputs.open || openResult;
         this.hasMutable = hasMutable;
         this.accessStart = accessStart;
@@ -169,10 +175,15 @@ class Self {
     constructor(contract: DeclarationId) { this.contract = contract; }
 }
 
-type TypeRow = Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
+class Wildcard {
+    readonly kind: "Wildcard" = "Wildcard";
+}
+
+type TypeRow = Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
+    private hole: TypeId | null = null;
     private primitives = new List<TypeId>();
     private variables = new PairIndex();
     private constructors = new PairIndex();
@@ -245,6 +256,27 @@ export class Types {
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
         return this.kinds.lookup(owner.index(), position) ?? 0;
+    }
+
+    wildcard(this: mut<Types>): TypeId {
+        if (this.hole === null) {
+            this.hole = new TypeId(this.count());
+            this.rows.append(new Wildcard());
+        }
+        return this.hole;
+    }
+
+    patterned(type: TypeId): boolean {
+        if (this.hole === null) return false;
+        const row = this.rows.at(type.index());
+        switch (row.kind) {
+            case "Wildcard": return true;
+            case "Application":
+            case "Nominal": return row.actuals.patterned;
+            case "Callable": return row.patterned;
+            case "Union": return row.alternatives.patterned;
+            default: return false;
+        }
     }
 
     open(type: TypeId): boolean {
@@ -328,12 +360,14 @@ export class Types {
     private retain(this: mut<Types>, domain: uint32, items: TypeList): TypeRange {
         const start = this.slots.count();
         let open = false;
+        let patterned = false;
         for (let position: uint32 = 0; position < items.count(); position += 1) {
             const item = items.at(position);
             this.slots.append(item);
             if (!open) open = this.open(item);
+            if (!patterned) patterned = this.patterned(item);
         }
-        return new TypeRange(domain, start, items.count(), open);
+        return new TypeRange(domain, start, items.count(), open, patterned);
     }
 
     callable(this: mut<Types>, parameters: ParameterList, result: TypeId): TypeId {
@@ -354,7 +388,7 @@ export class Types {
         for (let slot: uint32 = 0; slot < parameters.types.count(); slot += 1) {
             this.modes.append(parameters.access(slot) === "ReadArgument" ? 0 : 1);
         }
-        this.rows.append(new Signature(this.retain(domain, parameters.types), start, prefix !== 0, result, this.open(result)));
+        this.rows.append(new Signature(this.retain(domain, parameters.types), start, prefix !== 0, result, this.open(result), this.patterned(result)));
         return new TypeId(index);
     }
 
@@ -364,8 +398,9 @@ export class Types {
         const known = this.classes.insert(declaration.index(), domain, index);
         if (known !== null) return new TypeId(known);
         const type = new TypeId(index);
+        const range = this.retain(domain, actuals);
         let fixed = false;
-        if (this.constructors.count() !== 0) {
+        if (!range.patterned && this.constructors.count() !== 0) {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
                 if (this.kind(actuals.at(slot)) === "TypeConstructor") {
                     fixed = true;
@@ -374,7 +409,7 @@ export class Types {
                 }
             }
         }
-        this.rows.append(new Nominal(declaration, this.retain(domain, actuals), fixed));
+        this.rows.append(new Nominal(declaration, range, fixed));
         return type;
     }
 
@@ -471,21 +506,6 @@ export class Types {
         return this.sortedUnion(unique);
     }
 
-    private absence(this: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
-        const union = this.kind(source) === "Union";
-        const count = union ? this.alternativeCount(source) : 1;
-        if (union && !reports.admitWork("relation", count, site)) return null;
-        const kept = new TypeList();
-        let possible = false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const type = union ? this.alternative(source, slot) : source;
-            const kind = this.kind(type);
-            if (kind === "Absence" || kind === "Variable" || kind === "Application") possible = true;
-            if (kind !== "Absence") kept.append(type);
-        }
-        return new Partition(possible ? this.primitive("Absence") : empty, kept.count() === count ? source : this.sortedUnion(kept));
-    }
-
     joinCases(this: mut<Types>, storage: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
         if (first.index() === storage.index() || second.index() === storage.index()) return storage;
         if (first.index() === second.index()) return first;
@@ -495,39 +515,7 @@ export class Types {
         return this.union(inputs, reports, site);
     }
 
-    partition(this: mut<Types>, source: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Partition | null {
-        const empty = this.primitive("Never");
-        if (source.index() === pattern.index()) return new Partition(source, empty);
-        if (this.kind(source) === "Never" || this.kind(pattern) === "Never") return new Partition(empty, source);
-        if (this.kind(pattern) === "Absence") return this.absence(source, empty, reports, site);
-        const alternatives = this.kind(source) === "Union";
-        const patterns = this.kind(pattern) === "Union";
-        const width = alternatives ? this.alternativeCount(source) : 1;
-        const count = patterns ? this.alternativeCount(pattern) : 1;
-        if (!reports.admitWork("relation", width, site) || !reports.admitWork("relation", count, site)) return null;
-        const matched = new TypeList();
-        const remaining = new TypeList();
-        const openPattern = this.open(pattern);
-        let next: uint32 = 0;
-        let exact: uint32 = 0;
-        let openInput = false;
-        for (let slot: uint32 = 0; slot < width; slot += 1) {
-            const input = alternatives ? this.alternative(source, slot) : source;
-            while (next < count && (patterns ? this.alternative(pattern, next) : pattern).index() < input.index()) next += 1;
-            if (next < count && (patterns ? this.alternative(pattern, next) : pattern).index() === input.index()) {
-                matched.append(input);
-                exact += 1;
-                continue;
-            }
-            remaining.append(input);
-            if (this.open(input)) openInput = true;
-            if (openPattern || this.open(input)) matched.append(input);
-        }
-        const positive = exact === count || (openInput && !openPattern) ? pattern : this.sortedUnion(matched);
-        return new Partition(positive, this.sortedUnion(remaining));
-    }
-
-    private sortedUnion(this: mut<Types>, unique: TypeList): TypeId {
+    sortedUnion(this: mut<Types>, unique: TypeList): TypeId {
         if (unique.count() === 0) return this.primitive("Never");
         if (unique.count() === 1) return unique.at(0);
         const domain = this.internSequence(unique);

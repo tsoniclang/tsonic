@@ -1,3 +1,4 @@
+import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import { conversionRule, type CopyOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
@@ -94,9 +95,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
-    const node = syntax.ungroup(syntax.child(call, 0));
-    if (syntax.kind(node) !== "ValueName") return null;
-    const binding = bindings.value(syntax, bindings.blockScope(owner), node);
+    const binding = bindings.callTarget(owner, call);
     if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "Local"
         || binding.kind === "Constructor" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
@@ -219,11 +218,11 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
     const parameters = new ParameterList();
     parameters.append(subject, "ReadArgument");
     const result = types.primitive("Boolean");
-    const partition = types.partition(subject, pattern, reports, syntax.span(call));
-    if (partition === null) return null;
+    const cases = partition(types, subject, pattern, reports, syntax.span(annotation));
+    if (cases === null) return null;
     const target = new PatternTarget(types.callable(parameters, result), operation, pattern);
     commitCallee(syntax, call, builder, target);
-    return new TypeTest(result, target, partition);
+    return new TypeTest(result, target, cases);
 }
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,

@@ -1,3 +1,4 @@
+import { partition } from "../types/patterns.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -65,9 +66,9 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     if (subject === null) return null;
     const read = builder.action(subject);
     if (read === null) throw new Error("Missing tested operand");
-    const partition = types.partition(read.type, types.primitive("Absence"), reports, syntax.span(node));
-    if (partition === null) return null;
-    return edges(syntax, builder, owner, types, subject, partition, (action.kind === "Equal") === positive);
+    const cases = partition(types, read.type, types.primitive("Absence"), reports, syntax.span(node));
+    if (cases === null) return null;
+    return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive);
 }
 
 export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,

@@ -204,6 +204,7 @@ export class Substitutions {
         if (!reports.admitWork("substitution", actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const actual = actuals.at(slot);
+            if (types.kind(actual) === "Wildcard") continue;
             if (types.constructorArity(actual) !== types.binderArity(owner, slot)) return false;
             const reason = this.requirements.get(owner, slot);
             if (reason !== null) {
@@ -252,6 +253,10 @@ export class Substitutions {
             const application = types.application(head, argumentsList);
             this.cache.insert(context.scope, type.index(), application.index());
             return true;
+        }
+        if (types.kind(head) === "Wildcard") {
+            reports.report(Finding.simple("SIG10", site));
+            return false;
         }
         const target = types.constructorInfo(head);
         if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;

@@ -291,6 +291,26 @@ and remainingType() as disjoint normalized subsets for a closed test. [Values](.
 governs partitioning and wildcards. Type arity is SIG03, a void pattern
 is SIG01 and a void expression is not a supplied value (CALL03).
 
+The binder uses the same resolved callee as call selection, through grouping
+and renaming, before classifying any `_` inside its type arguments. A local,
+parameter or unrelated function called is grants no such syntax. Outside
+that pattern a TypeName uses ordinary lookup. Inside it `_` occupies one
+whole argument, never a head or an alternative by itself. Record its call
+owner and a Wildcard term, not a declaration or inferred type variable.
+No executable value or storage type can contain that term.
+
+Use the normal alias substitution and retain the normalized pattern.
+SIG10 rejects a misplaced wildcard at its own span or an invalid expansion
+at the enclosing pattern. A wildcard may stand for a constructor argument
+but cannot be applied as a constructor. Partial applications in a pattern
+must normalize to nominal heads. Permit alternatives at the root and
+require exact identity for a fixed argument, even when that argument
+is itself a union. Walk nested pairs iteratively and once per distinct
+pair within a match; charge before the comparison and each child range.
+Collect each input alternative once even if more than one pattern matches.
+Never construct the projection from a term containing a wildcard. An
+unknown match in an open template preserves the input on both edges.
+
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its
 formal. CALL04 reports incomparable or equally good candidates. An invalid

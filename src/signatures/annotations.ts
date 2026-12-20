@@ -171,6 +171,7 @@ export class SignatureFormation {
 
     private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        if (bindings.wildcardOwner(node) !== null) return types.wildcard();
         const expected = this.kinds.binder(node);
         if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
         const application = syntax.kind(node) === "TypeApplication";

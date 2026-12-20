@@ -1,4 +1,4 @@
-import type { NumericKind } from "./core.js";
+import type { NonVoidKind } from "./core.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
@@ -8,9 +8,8 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal" | "Self" | "TypeConstructor" | "Application";
-export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | "Value" | ValueResult | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Actual = TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
+export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -32,7 +31,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09", span: Span): Finding {
+    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -100,7 +99,7 @@ export class Finding {
         return new Finding("ENTRY04", span, first, null, null, null, null);
     }
 
-    static entryResult(span: Span, actual: ValueResult): Finding {
+    static entryResult(span: Span, actual: NonVoidKind): Finding {
         return new Finding("ENTRY02", span, null, "Void", actual, null, null);
     }
 
@@ -142,7 +141,7 @@ export class Finding {
         return new Finding(code, span, origin, expected, actual, null, null);
     }
 
-    static fallthrough(span: Span, result: Span, expected: ValueResult): Finding {
+    static fallthrough(span: Span, result: Span, expected: NonVoidKind): Finding {
         return new Finding("BODY01", span, result, expected, "Fallthrough", null, null);
     }
 }
@@ -309,6 +308,7 @@ function rank(code: SourceCode): uint32 {
         case "OP01": return 69;
         case "OP02": return 70;
         case "OP03": return 71;
+        case "SIG10": return 72;
     }
 }
 
