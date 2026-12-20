@@ -271,8 +271,8 @@ export class BodyBuilder {
                 const binder = syntax.child(list, position);
                 this.associate(binder, "TypeParameter", declaration, null);
                 this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
-                if (syntax.childCount(binder) > 1) {
-                    const bound = syntax.child(binder, 1);
+                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+                    const bound = syntax.child(binder, slot);
                     const end = syntax.subtreeEnd(bound);
                     for (let index = bound.index(); index < end; index += 1) {
                         const node = new NodeId(index);

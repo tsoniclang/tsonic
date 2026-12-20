@@ -174,6 +174,31 @@ distinct same-spelled binders, a shared graph with exponentially many
 paths, deep arrows, and all lower work limits including a second use
 of a previously computed image.
 
+## Transfer bounds
+
+An ordinary type parameter may carry requirements joined by `&` in its
+`extends` clause. Place the ordered constraints after the binding leaf
+under TypeParameter, never construct an intersection value type. Distinct
+resolved names for the same capability are a duplicate (BIND01). A
+constructor kind is exclusive of ordinary bounds (KIND01). Restricting
+the domain of a family also prevents its use as an unrestricted constructor.
+
+The strongest declared transfer permission belongs to the binder's actual
+declaration and slot. Expose it through variableCapability(); null means
+no explicit permission. Use the same implication order for class claims,
+generic method conformance and variable reads. Strengthening a caller
+obligation in a method implementation is IMPL02. Copyable alone does
+not admit an implicit copy. Check field rights on generic classes even
+with no instantiation.
+
+Remember the authored application site before alias reduction. Discharge
+its bounds against the resulting argument types after class capabilities
+are known. Include constructors, forwarded arguments and arguments omitted
+from the alias result. BOUND01 points to the offending argument, related
+to the bound parameter. A forwarded variable required to denote a value
+must carry the ordinary SIG01 obligation to its suppliers, including
+through an unused alias. A pattern wildcard is not an actual value.
+
 ## Constructor kinds
 
 A binder may carry one compiler-bound `typefn<N>` constraint. Preserve the

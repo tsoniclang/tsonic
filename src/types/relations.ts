@@ -1,3 +1,4 @@
+import { grantsTransfer } from "../model/core.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -42,9 +43,10 @@ type CopyRequirement = "ImplicitlyCopyable" | "Copyable";
 
 function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);
-    if (kind === "Nominal") {
-        const offered = types.nominalCapability(type);
-        return offered === "ImplicitlyCopyable" || (offered === "Copyable" && requirement === "Copyable");
+    if (kind === "Nominal" || kind === "Variable") {
+        const variable = kind === "Variable" ? types.variable(type) : null;
+        const offered = variable === null ? types.nominalCapability(type) : types.transferBound(variable.declaration, variable.position);
+        return grantsTransfer(offered, requirement);
     }
     return numeric(kind) !== null || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
 }

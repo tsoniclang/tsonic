@@ -1,3 +1,4 @@
+import { grantsTransfer } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -7,7 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import type { Annotations } from "./annotations.js";
+import type { Annotations, SignatureFormation } from "./annotations.js";
 
 class Claim {
     readonly owner: uint32;
@@ -56,10 +57,10 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
                 if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return false;
                 continue;
             }
-            if (claim === null || role.name === "ImplicitlyCopyable") claim = new Claim(index, name, role.name);
+            if (claim === null || !grantsTransfer(claim.requirement, role.name)) claim = new Claim(index, name, role.name);
         }
         if (claim !== null) {
-            types.declareCopy(owner, claim.requirement);
+            types.declareTransfer(owner, null, claim.requirement);
             claims.append(claim);
         }
     }
@@ -74,6 +75,32 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             if (!supportsCopy(types, type, claim.requirement, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.capability("CAP03", site, syntax.span(claim.name)))) return false;
             }
+        }
+    }
+    return true;
+}
+
+export function checkApplications(syntax: Syntax, types: Types, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
+    const kinds = formation.kinds;
+    for (let index: uint32 = 0; index < kinds.applications.count(); index += 1) {
+        const application = kinds.applications.at(index);
+        const target = application.target;
+        const parameters = syntax.typeParameters(syntax.definition(application.owner.index()));
+        if (parameters === null) throw new Error("Missing constrained binder");
+        if (!reports.admitWork("conformance", syntax.childCount(parameters), syntax.span(target))) return false;
+        for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
+            const required = types.transferBound(application.owner, slot);
+            if (required === null) continue;
+            const site = syntax.child(target, slot + 1);
+            const actual = formation.annotations.get(site);
+            if (actual === null || types.kind(actual) === "Wildcard") continue;
+            if (types.kind(actual) === "Variable") {
+                formation.substitutions.value(types, actual, "SIG01", reports, syntax.span(site));
+            }
+            if (types.kind(actual) !== "Void" && (required === "Movable"
+                || supportsCopy(types, actual, required, reports, syntax.span(site)))) continue;
+            const binder = syntax.child(parameters, slot);
+            if (reports.stopped() || !reports.report(Finding.member("BOUND01", syntax.span(site), syntax.span(binder)))) return false;
         }
     }
     return true;

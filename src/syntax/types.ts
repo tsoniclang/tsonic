@@ -72,11 +72,13 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!reports.admitNodes("type", 2, name) || !binding(scanner, events, reports)) return false;
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
-            if (!scanner.scan(reports) || scanner.kind() === "Error") return false;
-            if (scanner.kind() !== "Word" || reserved(scanner) || builtin(scanner) !== null) {
-                return failure(scanner, reports, "Type", "Constraint", false);
-            }
-            if (!reports.admitNodes("type", 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
+            do {
+                if (!scanner.scan(reports) || scanner.kind() === "Error") return false;
+                if (scanner.kind() !== "Word" || reserved(scanner) || builtin(scanner) !== null) {
+                    return failure(scanner, reports, "Type", "Constraint", false);
+                }
+                if (!reports.admitNodes("type", 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
+            } while (scanner.kind() === "Amp");
         }
         const end = events.at(events.count() - 1).span.end();
         events.close("TypeParameter", scanner.range(name.start(), end), parameter);

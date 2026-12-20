@@ -1,4 +1,6 @@
 import type { Bindings } from "../binding/scopes.js";
+import { grantsTransfer, type TransferCapability } from "../model/core.js";
+import { List } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -24,7 +26,20 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
     return 0;
 }
 
+export class Application {
+    readonly owner: DeclarationId;
+    readonly target: NodeId;
+
+    constructor(owner: DeclarationId, target: NodeId) {
+        this.owner = owner;
+        this.target = target;
+    }
+}
+
 export class Kinds {
+    readonly applications = new List<Application>();
+    private constrained = new PairIndex();
+    private first = new PairIndex();
     private shapes = new PairIndex();
     private declarations = new PairIndex();
     private restricted = new PairIndex();
@@ -40,9 +55,30 @@ export class Kinds {
             let arity: uint32 = 0;
             if (syntax.childCount(binder) > 1) {
                 this.restricted.insert(owner.index(), 0, 0);
-                arity = readArity(syntax, bindings, syntax.child(binder, 1), reports);
-                if (reports.stopped()) return false;
-                if (arity > 0) types.declareKind(owner, position, arity);
+                let transfer: TransferCapability | null = null;
+                for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
+                    const bound = syntax.child(binder, index);
+                    const head = syntax.constraintHead(bound);
+                    const role = bindings.typeBinding(head);
+                    if (role === null) continue;
+                    if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
+                        arity = readArity(syntax, bindings, bound, reports);
+                        if (reports.stopped()) return false;
+                        if (arity > 0) types.declareKind(owner, position, arity);
+                        continue;
+                    }
+                    if (role.kind !== "Capability" || head.index() !== bound.index()) {
+                        if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        continue;
+                    }
+                    const previous = this.first.insert(binder.index(), role.position, head.index());
+                    if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new NodeId(previous))))) return false;
+                    if (!grantsTransfer(transfer, role.name)) transfer = role.name;
+                }
+                if (transfer !== null) {
+                    this.constrained.insert(owner.index(), 0, 0);
+                    types.declareTransfer(owner, position, transfer);
+                }
             }
             const next = this.shapes.count() + 1;
             shape = this.shapes.insert(shape, arity, next) ?? next;
@@ -59,6 +95,7 @@ export class Kinds {
         const parameters = syntax.typeParameters(syntax.definition(owner.index()));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
+        if (this.constrained.lookup(owner.index(), 0) !== null) this.applications.append(new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             const arity = types.binderArity(owner, slot);
             if (arity === 0) continue;

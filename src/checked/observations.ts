@@ -145,6 +145,12 @@ export class CheckedType {
 
     nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
 
+    variableCapability(): TransferCapability | null {
+        const types = this.#data.headers.types();
+        const variable = types.variable(this.#id);
+        return types.transferBound(variable.declaration, variable.position);
+    }
+
     constructorArity(): uint32 { return this.#data.headers.types().constructorArity(this.#id); }
 
     constructorDeclaration(): DeclarationRef {

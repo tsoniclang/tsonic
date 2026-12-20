@@ -27,7 +27,10 @@ calls remain open.
 The core `@reference` decorator enables identity comparison, not copying.
 A value class can opt into `Copyable` for explicit `copy(value)` or
 `ImplicitlyCopyable` for ordinary value binding as well. Both require
-matching copy rights on every stored field.
+matching copy rights on every stored field. A function such as
+`function clone<T extends Copyable>(value:T):T{return copy(value);}`
+can use that permission even with no callers. A type alias or class with
+the same bound rejects a noncopyable argument.
 The checker resolves field selection, private access, and constructor
 initialization across branches. For example, `new Pixel(3)` selects the
 constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.

@@ -9,7 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { checkInterfaces } from "./interfaces.js";
-import { checkCapabilities } from "./capabilities.js";
+import { checkApplications, checkCapabilities } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
@@ -151,9 +151,10 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     }
     const implementations = checkInterfaces(syntax, bindings, types, formation, reports);
     if (implementations === null) return null;
-    if (!formation.substitutions.finishRequirements(types, reports)) return null;
     const storage = new Storage();
     if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
+    if (!checkApplications(syntax, types, formation, reports)) return null;
+    if (!formation.substitutions.finishRequirements(types, reports)) return null;
     return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, implementations, storage);
 }

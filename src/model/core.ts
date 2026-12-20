@@ -62,6 +62,10 @@ export class MutableAccess {
 
 export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
 
+export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
+    return offered !== null && (required === "Movable" || offered === required || offered === "ImplicitlyCopyable");
+}
+
 export class Capability {
     readonly kind: "Capability" = "Capability";
     readonly name: TransferCapability;

@@ -427,15 +427,23 @@ export class Types {
         return row;
     }
 
-    declareCopy(this: mut<Types>, owner: DeclarationId, capability: "Copyable" | "ImplicitlyCopyable"): void {
-        if (this.copyRights.insert(owner.index(), 0, capability === "Copyable" ? 1 : 2) !== null) {
-            throw new Error("Duplicate copy capability");
-        }
+    private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
+        const claim = this.copyRights.lookup(owner.index(), key);
+        if (claim === null) return null;
+        return claim === 2 ? "ImplicitlyCopyable" : claim === 1 ? "Copyable" : "Movable";
     }
 
     nominalCapability(id: TypeId): TransferCapability {
-        const claim = this.copyRights.lookup(this.nominalOwner(id).index(), 0);
-        return claim === null ? "Movable" : claim === 1 ? "Copyable" : "ImplicitlyCopyable";
+        return this.transfer(this.nominalOwner(id), 0) ?? "Movable";
+    }
+
+    declareTransfer(this: mut<Types>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
+        const level = capability === "ImplicitlyCopyable" ? 2 : capability === "Copyable" ? 1 : 0;
+        if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
+    }
+
+    transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
+        return this.transfer(owner, slot + 1);
     }
 
     nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }

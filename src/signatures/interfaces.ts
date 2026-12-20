@@ -1,3 +1,4 @@
+import { grantsTransfer } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -21,7 +22,12 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     const site = syntax.span(syntax.definitionName(method));
     if (!reports.admitWork("conformance", arity, site)) return false;
     const argumentsList = new TypeList();
-    for (let slot: uint32 = 0; slot < arity; slot += 1) argumentsList.append(types.parameter(candidate, slot));
+    for (let slot: uint32 = 0; slot < arity; slot += 1) {
+        const expected = types.transferBound(required, slot);
+        const added = types.transferBound(candidate, slot);
+        if (added !== null && !grantsTransfer(expected, added)) return false;
+        argumentsList.append(types.parameter(candidate, slot));
+    }
     const renamed = formation.substitutions.apply(types, required, signature, argumentsList, reports, site);
     return renamed !== null && renamed.index() === actual.index();
 }

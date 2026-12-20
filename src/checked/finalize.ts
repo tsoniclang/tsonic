@@ -117,14 +117,21 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
                     throw new Error("Crossed type variable");
                 }
-                if (syntax.childCount(binder) > 1) {
+                if (headers.types().constructorArity(type) !== 0) {
+                    if (syntax.childCount(binder) !== 2) throw new Error("Missing constructor bound");
                     const bound = syntax.child(binder, 1);
                     const head = syntax.constraintHead(bound);
                     const argument = syntax.child(bound, 1);
                     if (bodies.useAt(bound, context) !== "ConstructorBound" || bodies.useAt(head, context) !== "TypeHead"
                         || bindings.typeBinding(head)?.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
-                        || headers.types().constructorArity(type) === 0) throw new Error("Invalid constructor binder");
-                } else if (headers.types().constructorArity(type) !== 0) throw new Error("Missing constructor bound");
+                        || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
+                } else {
+                    for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
+                        const bound = syntax.child(binder, index);
+                        if (bodies.useAt(bound, context) !== "TypeHead" || bindings.typeBinding(bound)?.kind !== "Capability"
+                            || headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
+                    }
+                }
             }
         }
         if (syntax.kind(definition) === "Class") {
