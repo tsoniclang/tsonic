@@ -1,0 +1,78 @@
+import type { Bindings } from "../binding/scopes.js";
+import type { Bodies } from "../check/contexts.js";
+import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import type { uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Syntax } from "../syntax/tree.js";
+
+export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
+    slot: uint32 | null, type: TypeId): void {
+    if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
+    for (let position = root.index(); position < end; position += 1) {
+        const site = new NodeId(position);
+        const role = bodies.useAt(site, context);
+        if (role === "TypeHead" || role === "TypeName") {
+            if (bindings.typeBinding(site) === null || bodies.parameterAt(site) !== slot) {
+                throw new Error("Unbound checked type");
+            }
+            if (role === "TypeHead") continue;
+        }
+        if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
+            || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
+            throw new Error("Missing annotation use");
+        }
+    }
+}
+
+export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
+    declaration: DeclarationId, context: ContextId, annotation: NodeId | null, limit: uint32): void {
+    const definition = bindings.definition(declaration);
+    const signature = headers.callableType(declaration);
+    if (headers.types().parameterCount(signature) !== syntax.parameterCount(definition)) throw new Error("Wrong arity");
+    for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
+        const parameter = syntax.parameter(definition, slot);
+        const binding = syntax.child(parameter, 0);
+        const type = headers.types().parameterType(signature, slot);
+        if (headers.typeAt(binding)?.index() !== type.index() || headers.typeAt(parameter)?.index() !== type.index()
+            || bindings.signaturePosition(declaration, syntax.nameId(binding)) !== slot
+            || bodies.useAt(parameter, context) !== "Parameter" || bodies.parameterAt(parameter) !== slot
+            || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
+            throw new Error("Inconsistent parameter binding");
+        }
+        const end = slot + 1 === syntax.parameterCount(definition) ? annotation?.index() ?? limit : syntax.parameter(definition, slot + 1).index();
+        checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
+    }
+    if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(declaration));
+}
+
+export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
+    declaration: DeclarationId, context: ContextId, claims: NodeId): void {
+    if (bodies.useAt(claims, context) !== "Implements") throw new Error("Missing implementation list");
+    for (let slot: uint32 = 0; slot < syntax.childCount(claims); slot += 1) {
+        const claim = syntax.child(claims, slot);
+        const head = syntax.constraintHead(claim);
+        if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
+        const binding = bindings.typeBinding(head);
+        if (binding?.kind === "Capability" && head.index() === claim.index()) continue;
+        if (binding?.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
+        if (claim.index() !== head.index()) {
+            if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
+            for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
+                const argument = syntax.child(claim, index);
+                const actual = headers.typeAt(argument);
+                if (actual === null) throw new Error("Missing constraint argument");
+                checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(argument), context, null, actual);
+            }
+        }
+        const owner = binding.owner.index();
+        for (let index = owner + 1; index < bindings.count() && syntax.containingDeclaration(index) === owner; index += 1) {
+            const requirement = bindings.declarationAt(index);
+            const method = headers.implementation(head, requirement);
+            const name = bindings.nameNode(requirement);
+            if (method === null || bindings.member(declaration, name, "Instance")?.index() !== method
+                || syntax.kind(syntax.definition(method)) !== "Method" || syntax.restricted(syntax.definition(method))) {
+                throw new Error("Crossed implementation");
+            }
+        }
+    }
+}

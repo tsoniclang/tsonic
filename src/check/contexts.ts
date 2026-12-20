@@ -258,21 +258,43 @@ export class BodyBuilder {
         }
     }
 
+    private signature(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        annotation: NodeId | null, limit: uint32): void {
+        const receiver = syntax.receiver(definition);
+        if (receiver !== null) {
+            this.associate(receiver, "ReceiverParameter", declaration, null);
+            this.associate(syntax.child(receiver, 0), "ReceiverName", declaration, null);
+            this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
+        }
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
+            const parameter = syntax.parameter(definition, slot);
+            this.associate(parameter, "Parameter", declaration, slot);
+            this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation?.index() ?? limit : syntax.parameter(definition, slot + 1).index();
+            this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
+        }
+        if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
+    }
+
     typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
         if (this.entries === null) throw new Error("Closed bodies");
         if (this.contexts.count() !== declaration.index()) throw new Error("Type outside declaration order");
         this.contexts.append(valid ? new CheckedContext(declaration, null, null) : null);
         const kind = syntax.kind(definition);
-        if (kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
+        if (kind !== "Interface" && kind !== "Requirement" && kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, kind);
         const implementations = syntax.implementations(definition);
         if (implementations !== null) {
             this.associate(implementations, "Implements", declaration, null);
             for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
-                this.associate(syntax.child(implementations, index), "TypeHead", declaration, null);
+                const claim = syntax.child(implementations, index);
+                const head = syntax.constraintHead(claim);
+                if (head.index() !== claim.index()) this.associate(claim, "ConstraintApplication", declaration, null);
+                this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
+        if (kind === "Requirement") this.signature(syntax, declaration, definition, syntax.result(definition), end);
         if (kind === "Field") this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
         if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
@@ -288,20 +310,7 @@ export class BodyBuilder {
             : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
             : template ? "FunctionTemplate" : "Function";
         this.head(syntax, declaration, definition, kind);
-        const receiver = syntax.receiver(definition);
-        if (receiver !== null) {
-            this.associate(receiver, "ReceiverParameter", declaration, null);
-            this.associate(syntax.child(receiver, 0), "ReceiverName", declaration, null);
-            this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
-        }
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-            const parameter = syntax.parameter(definition, slot);
-            this.associate(parameter, "Parameter", declaration, slot);
-            this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation ?? block : syntax.parameter(definition, slot + 1);
-            this.annotation(syntax, syntax.child(parameter, 1), end.index(), declaration, slot);
-        }
-        if (annotation !== null) this.annotation(syntax, annotation, block.index(), declaration, null);
+        this.signature(syntax, declaration, definition, annotation, block.index());
         this.associate(block, "Block", declaration, null);
         let position = block.index() + 1;
         while (position < extent) {

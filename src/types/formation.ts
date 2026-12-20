@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
 export type PrimitiveKind = NumericKind | "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "Nominal" | "Callable" | "Union" | "Variable";
+export type TypeKind = PrimitiveKind | "Self" | "Nominal" | "Callable" | "Union" | "Variable";
 
 export function numeric(kind: TypeKind): NumericKind | null {
     switch (kind) {
@@ -19,6 +19,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Never":
         case "Absence":
         case "Nominal":
+        case "Self":
         case "Variable":
         case "Callable":
         case "Union": return null;
@@ -116,7 +117,14 @@ class Nominal {
     }
 }
 
-type TypeRow = Primitive | Signature | Variable | Union | Nominal;
+class Self {
+    readonly kind: "Self" = "Self";
+    readonly contract: DeclarationId;
+
+    constructor(contract: DeclarationId) { this.contract = contract; }
+}
+
+type TypeRow = Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
@@ -134,6 +142,18 @@ export class Types {
 
     count(): uint32 { return this.rows.count(); }
     kind(id: TypeId): TypeKind { return this.rows.at(id.index()).kind; }
+
+    declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
+        const type = new TypeId(this.rows.count());
+        this.rows.append(new Self(contract));
+        return type;
+    }
+
+    selfOwner(id: TypeId): DeclarationId {
+        const self = this.rows.at(id.index());
+        if (self.kind !== "Self") throw new Error("Expected interface self");
+        return self.contract;
+    }
 
     private signature(id: TypeId): Signature {
         const row = this.rows.at(id.index());
@@ -187,12 +207,15 @@ export class Types {
     internSequence(this: mut<Types>, items: TypeList): uint32 {
         let prefix: uint32 = 0;
         for (let position: uint32 = 0; position < items.count(); position += 1) {
-            const type = items.at(position);
-            this.kind(type);
-            const next = this.prefixes.count() + 1;
-            prefix = this.prefixes.insert(prefix, type.index(), next) ?? next;
+            prefix = this.extendSequence(prefix, items.at(position));
         }
         return prefix;
+    }
+
+    extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
+        this.kind(type);
+        const next = this.prefixes.count() + 1;
+        return this.prefixes.insert(prefix, type.index(), next) ?? next;
     }
 
     private retain(this: mut<Types>, domain: uint32, items: TypeList): TypeRange {

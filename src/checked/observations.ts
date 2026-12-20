@@ -145,6 +145,11 @@ export class CheckedType {
 
     nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
 
+    selfOwner(): DeclarationRef {
+        const owner = this.#data.headers.types().selfOwner(this.#id);
+        return this.#data.refs.issue("declaration", owner.index());
+    }
+
     nominalDeclaration(): DeclarationRef {
         const owner = this.#data.headers.types().nominalOwner(this.#id);
         return this.#data.refs.issue("declaration", owner.index());
@@ -325,7 +330,7 @@ export class CheckedUse {
 
     receiverAccess(): "Read" | "Mut" | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
-        if (this.#role === "Method" || this.#role === "MethodTemplate") {
+        if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
             return this.#data.headers.receiverAccess(this.#owner.declaration);
         }
         const action = this.#data.bodies.actionAt(this.#node);
@@ -370,7 +375,8 @@ export class CheckedUse {
             if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Method" && this.#role !== "StaticMethod" && this.#role !== "MethodTemplate"
+        if (this.#role !== "Requirement" && this.#role !== "Interface"
+            && this.#role !== "Method" && this.#role !== "StaticMethod" && this.#role !== "MethodTemplate"
             && this.#role !== "StaticMethodTemplate" && this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
             && this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
             && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
@@ -380,7 +386,7 @@ export class CheckedUse {
     }
 
     callableType(): TypeRef {
-        if (this.#role === "Function" || this.#role === "FunctionTemplate"
+        if (this.#role === "Requirement" || this.#role === "Function" || this.#role === "FunctionTemplate"
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
@@ -445,7 +451,8 @@ export class CheckedUse {
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Function" || this.#role === "FunctionTemplate"
+        if (this.#role === "Interface") throw new Error("An interface is not a value type");
+        if (this.#role === "Requirement" || this.#role === "Function" || this.#role === "FunctionTemplate"
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");

@@ -19,12 +19,13 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.index());
-        const constructor = syntax.kind(definition) === "Constructor";
-        if (syntax.kind(definition) === "Class" && bindings.initializer(id) === null) {
+        const kind = syntax.kind(definition);
+        const constructor = kind === "Constructor";
+        if (kind === "Class" && bindings.initializer(id) === null) {
             new Initialization(id, syntax).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
-        if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Field" || syntax.kind(definition) === "TypeAlias") {
+        if (kind === "Class" || kind === "Interface" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
         }
@@ -39,7 +40,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const parent = bindings.parent(id);
         const writes = new Initialization(constructor ? parent : null, syntax);
         const result = headers.resultType(id);
-        const kind = headers.types().kind(result);
+        const resultKind = headers.types().kind(result);
         const control = new Control(syntax, block);
         const locals = new LocalFlow(writes);
         const exits = new List<Completion>();
@@ -94,10 +95,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             if (!writes.complete(syntax, bindings, block, reports)) valid = false;
             if (reports.stopped()) return null;
         }
-        if (control.live() && kind !== "Void") {
+        if (control.live() && resultKind !== "Void") {
             const bodySpan = syntax.span(block);
             const end = bodySpan.end();
-            if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), kind))) return null;
+            if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), resultKind))) return null;
             valid = false;
         }
         builder.complete(id, valid ? new CheckedBody(id, definition, scope,

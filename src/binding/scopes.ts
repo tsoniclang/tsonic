@@ -149,7 +149,11 @@ export class Bindings {
 
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
         const id = this.ownerOf(scope);
-        return id === null ? null : this.rows.parameters.lookup(this.definition(id).index(), name.index());
+        return id === null ? null : this.signaturePosition(id, name);
+    }
+
+    signaturePosition(id: DeclarationId, name: NameId): uint32 | null {
+        return this.rows.parameters.lookup(this.definition(id).index(), name.index());
     }
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -204,7 +208,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
             }
             if (kind === "Field") continue;
         }
-        if (kind === "TypeAlias" || kind === "Class") {
+        if (kind === "TypeAlias" || kind === "Interface" || kind === "Class") {
             const key = syntax.nameId(name).index();
             const previous = typeNames.at(key);
             if (previous === 0) {
@@ -215,7 +219,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
                 continue;
             }
-            if (kind === "TypeAlias") continue;
+            if (kind !== "Class") continue;
         }
         if (parent !== null) continue;
         const conflict = rows.heads.declare(syntax.nameId(name), id);
@@ -307,7 +311,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         } else {
             rows.resolutions.append(0);
         }
-        if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType" && kind !== "Method" && kind !== "StaticMethod") continue;
+        if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Requirement") continue;
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
             const binding = syntax.child(syntax.parameter(node, slot), 0);
             const previous = rows.parameters.insert(position, syntax.nameId(binding).index(), slot);

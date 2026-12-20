@@ -45,6 +45,17 @@ export class CheckedProgram {
         return Read.success(new CheckedDeclaration(this.#data, id));
     }
 
+    implementation(head: NodeRef, requirement: DeclarationRef): Read<DeclarationRef> {
+        const site = this.#data.refs.validate("node", head, this.#data.syntax.count());
+        if (!site.ok()) return Read.failure(site.issue());
+        const bindings = this.#data.bindings;
+        const member = this.#data.refs.validate("declaration", requirement, bindings.count());
+        if (!member.ok()) return Read.failure(member.issue());
+        const method = this.#data.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));
+        if (method === null) return Read.crossed();
+        return Read.success(this.#data.refs.issue("declaration", method));
+    }
+
     type(reference: TypeRef): Read<CheckedType> {
         const result = this.#data.refs.validate("type", reference, this.#data.headers.types().count());
         if (!result.ok()) return Read.failure(result.issue());

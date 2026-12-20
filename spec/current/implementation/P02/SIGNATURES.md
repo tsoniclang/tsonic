@@ -298,6 +298,48 @@ including a resumed one, and reserve the actual expansion width before
 queuing children. This test decides only finite inline containment; it
 does not establish copy, transfer or cleanup capabilities.
 
+## Interface requirements and conformance
+
+Enter a named interface in the type namespace only. Its members are
+named instance requirements. Bind a requirement's type parameters and
+input names exactly as for a method, including shadowing the containing
+type variables by identity. It has a declaration context and callable
+signature, never a block scope, entry or runtime dictionary. A constraint
+name cannot stand for a value type (CAP01). The distinct Self type of
+each interface denotes its as-yet-unknown implementer, not the interface
+as a value. In class instance annotations `this` denotes the enclosing
+nominal application. SIG09 rejects a self type outside an instance header
+or its body. Explicit receivers must denote the same self (SIG07).
+
+Resolve each application from its actual TypeHead, including type-only
+imports and renamed exports. Check arity (SIG03/04) before substitution.
+Preserve the ordered source arguments. A repeated application of the same
+contract to canonical-equal arguments is BIND01 even across aliases.
+For each claim, bind the interface variables once and give the environment
+the actual receiver as well: two classes implementing `Sink<string>` must
+not share a substitution for `this`. Charge each requirement before
+projecting it; use the normal substitution budget for its signature.
+Match only a public instance method with the same decoded name. IMPL01
+reports a missing instance member on the claim, IMPL02 an incompatible
+member on its declaration name. Both relate the original requirement.
+
+Compare receiver access separately from positional inputs. Rename method
+type binders by position after substituting the enclosing parameters
+and self. Charge their arity before expansion. Compare canonical signatures
+including arity, modes and result, never input spellings. For example,
+`put<U>(item:U,owner:this):void` can be met by
+`put<V>(other:V,parent:Bucket):void` on Bucket, but not by using
+a variable from the enclosing class in place of V. Conformance also
+requires the [origin and exit contracts](../../GENERICS.md) when those
+are present. Do not use argument conversions or inspect the callee body.
+
+Retain the selected declaration under the actual claim head and exact
+requirement declaration. The reader `implementation(head, requirement)`
+validates both references against this program. An unrelated requirement
+or an identical unclaimed method supplies no witness. The requirement
+contributes no execution entry; specialization selects an actual class
+member by declaration, not by looking up the spelling in a target.
+
 ## Explicit class capabilities
 
 Place one Implements list after any class type parameters and before

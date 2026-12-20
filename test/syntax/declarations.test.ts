@@ -156,3 +156,41 @@ test("a missing conditional arm reports a missing statement and recovery reaches
     assert.equal(syntax.definitionCount(), 1);
     assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(0))), "next");
 });
+
+test("interface requirements stop at the result, not a fabricated method body", () => {
+    const text = "export interface Scale<T>{step(this:mut<this>,input:T):T;\nreset():void}";
+    const { syntax, reports } = parsed(text);
+    assert.equal(reports.errorCount(), 0);
+    assert.equal(syntax.definitionCount(), 3);
+    const contract = syntax.definition(0);
+    const step = syntax.definition(1);
+    const reset = syntax.definition(2);
+    assert.equal(syntax.kind(contract), "Interface");
+    assert.equal(syntax.isExported(contract), true);
+    assert.equal(syntax.kind(step), "Requirement");
+    assert.equal(syntax.definitionEnd(0), step.index());
+    assert.equal(syntax.containingDeclaration(2), 0);
+    assert.equal(syntax.definitionEnd(1), reset.index());
+    assert.equal(syntax.receiver(step)?.index(), syntax.child(step, 1).index());
+    assert.equal(syntax.parameterCount(step), 1);
+    assert.equal(syntax.receiver(reset), null);
+    assert.equal(syntax.parameterCount(reset), 0);
+    assert.equal(syntax.kind(syntax.result(reset)), "VoidType");
+    assert.throws(() => syntax.body(step));
+    sameSpan(syntax.span(step), text.indexOf("step"), text.indexOf(";") + 1);
+    sameSpan(syntax.span(reset), text.indexOf("reset"), text.lastIndexOf("}"));
+    const count = syntax.count();
+    assert.equal(parsed(text, count).syntax.count(), count);
+    for (let nodes = 0; nodes < count; nodes += 1) assert.equal(refused(text, nodes).stopped(), true);
+});
+
+test("a malformed requirement cannot swallow the next module declaration", () => {
+    for (const invalid of ["read():void {}", "size:int32;", "static read():void;", "read():void second():void;"]) {
+        const text = "interface Invalid{" + invalid + "}interface Valid{}";
+        const { syntax, reports } = parsed(text);
+        assert.equal(reports.errorCount(), 1, text);
+        assert.equal(syntax.file(0).parsed.complete(), false);
+        assert.equal(syntax.definitionCount(), 1);
+        assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(0))), "Valid");
+    }
+});

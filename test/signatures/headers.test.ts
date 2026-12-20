@@ -67,3 +67,25 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
     assert.equal(after.count(), 1);
     assert.equal(after.at(0).code(), "BIND01");
 });
+
+test("interface matching uses closed headers, never a callee body or a receiver-independent cache key", () => {
+    const text = "interface Compare<T>{compare(a:this, b:T):boolean;}" +
+        "class Left implements Compare<string>{compare(one:Left,two:string):boolean{return missing;}}" +
+        "class Right implements Compare<string>{compare(one:Right,two:string):boolean{}}";
+    const { syntax, reports, bindings } = bound(text);
+    const headers = resolveHeaders(syntax, bindings, reports);
+    assert.ok(headers);
+    assert.equal(reports.errorCount(), 0);
+    const required = bindings.declarationAt(1);
+    const self = headers.types().parameterType(headers.callableType(required), 0);
+    assert.equal(headers.types().selfOwner(self).index(), 0);
+    for (const owner of [2, 4]) {
+        const claims = syntax.implementations(syntax.definition(owner));
+        assert.ok(claims);
+        const head = syntax.constraintHead(syntax.child(claims, 0));
+        assert.equal(headers.implementation(head, required), owner + 1);
+        const actual = headers.callableType(bindings.declarationAt(owner + 1));
+        const receiver = headers.types().parameterType(actual, 0);
+        assert.equal(headers.types().nominalOwner(receiver).index(), owner);
+    }
+});

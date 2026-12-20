@@ -6,8 +6,8 @@ import type { NumericBits } from "../types/numbers.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
-export type DeclarationUse = "Field" | "Class" | "TypeAlias" | CallableUse;
-export type HeaderUse = "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+export type DeclarationUse = "Interface" | "Requirement" | "Field" | "Class" | "TypeAlias" | CallableUse;
+export type HeaderUse = "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 

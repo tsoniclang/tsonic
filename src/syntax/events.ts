@@ -4,12 +4,12 @@ import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 
-export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
+export type BuiltinForm = "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
 export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
 export type ExpressionForm = "Construct" | "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LeafForm = "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
 type NameForm = "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";

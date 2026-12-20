@@ -1,7 +1,7 @@
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
-import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Choice } from "../platform/choice.js";
 import { Control } from "../check/control.js";
 import type { uint32 } from "../platform/core.js";
@@ -9,26 +9,8 @@ import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
+import { checkAnnotation, checkClaims, checkSignature } from "./declarations.js";
 import { CheckedProgram } from "./program.js";
-
-function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
-    slot: uint32 | null, type: TypeId): void {
-    if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
-    for (let position = root.index(); position < end; position += 1) {
-        const site = new NodeId(position);
-        const role = bodies.useAt(site, context);
-        if (role === "TypeHead" || role === "TypeName") {
-            if (bindings.typeBinding(site) === null || bodies.parameterAt(site) !== slot) {
-                throw new Error("Unbound checked type");
-            }
-            if (role === "TypeHead") continue;
-        }
-        if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
-            || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
-            throw new Error("Missing annotation use");
-        }
-    }
-}
 
 function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody): void {
     const control = new Control(syntax, body.body());
@@ -149,15 +131,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 }
             }
             const claims = syntax.implementations(definition);
-            if (claims !== null) {
-                if (bodies.useAt(claims, context) !== "Implements") throw new Error("Missing implementation list");
-                for (let slot: uint32 = 0; slot < syntax.childCount(claims); slot += 1) {
-                    const head = syntax.child(claims, slot);
-                    if (bodies.useAt(head, context) !== "TypeHead" || bindings.typeBinding(head)?.kind !== "Capability") {
-                        throw new Error("Missing class capability");
-                    }
-                }
-            }
+            if (claims !== null) checkClaims(syntax, bindings, headers, bodies, declaration, context, claims);
             const annotation = syntax.decorator(definition);
             const role = bindings.referenceRole(declaration);
             if ((role === null) !== (annotation === null)) throw new Error("Crossed class decorator");
@@ -167,6 +141,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (bodies.useAt(annotation, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
                     || value === "Absence" || value?.kind !== "ReferenceDecorator" || value.position !== role) throw new Error("Invalid class decorator");
             }
+            continue;
+        }
+        if (syntax.kind(definition) === "Interface") {
+            const self = headers.typeAt(definition);
+            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Interface"
+                || self === null || headers.types().selfOwner(self).index() !== position) throw new Error("Invalid interface");
             continue;
         }
         if (syntax.kind(definition) === "TypeAlias") {
@@ -196,20 +176,26 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
             || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
-        if ((form === "Method" || form === "StaticMethod") && (parent === null
-            || bindings.member(parent, name, form === "Method" ? "Instance" : "Static")?.index() !== position)) {
+        if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
+            || bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance")?.index() !== position)) {
             throw new Error("Crossed method");
         }
         const receiver = syntax.receiver(definition);
         if (receiver !== null) {
             const binding = syntax.child(receiver, 0);
-            const type = parent === null ? null : headers.declaredType(parent);
+            const type = parent === null ? null : headers.typeAt(bindings.definition(parent));
             if (type === null || bodies.useAt(receiver, context) !== "ReceiverParameter"
                 || bodies.useAt(binding, context) !== "ReceiverName" || headers.typeAt(binding)?.index() !== type.index()
                 || headers.typeAt(receiver)?.index() !== type.index()) throw new Error("Wrong explicit receiver");
             checkAnnotation(bindings, headers, bodies, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), context, null, type);
         }
         const annotation = constructor ? null : syntax.result(definition);
+        if (form === "Requirement") {
+            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Requirement" || parent === null
+                || syntax.kind(bindings.definition(parent)) !== "Interface") throw new Error("Invalid requirement");
+            checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
+            continue;
+        }
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
         if (body === null) throw new Error("Missing checked body");
@@ -231,7 +217,6 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || body.functionNode().index() !== definition.index()
             || body.scope().index() !== scope.index() || body.body().index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
-            || headers.types().parameterCount(body.callableType()) !== syntax.parameterCount(definition)
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block"
@@ -470,20 +455,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || expected.index() !== operation.type.index()) throw new Error("Crossed parameter access");
             }
         }
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-            const parameter = syntax.parameter(definition, slot);
-            const binding = syntax.child(parameter, 0);
-            const type = headers.types().parameterType(body.callableType(), slot);
-            if (headers.typeAt(binding)?.index() !== type.index() || headers.typeAt(parameter)?.index() !== type.index()
-                || bindings.parameterPosition(scope, syntax.nameId(binding)) !== slot
-                || bodies.useAt(parameter, context) !== "Parameter" || bodies.parameterAt(parameter) !== slot
-                || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
-                throw new Error("Inconsistent parameter binding");
-            }
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation ?? block : syntax.parameter(definition, slot + 1);
-            checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end.index(), context, slot, type);
-        }
-        if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
+        checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, block.index());
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     if (!selected.isLeft()) {

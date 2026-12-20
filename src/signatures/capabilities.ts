@@ -32,12 +32,17 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
         if (list === null) continue;
         let claim: Claim | null = null;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-            const name = syntax.child(list, slot);
+            const claimSite = syntax.child(list, slot);
+            const name = syntax.constraintHead(claimSite);
             const role = bindings.typeBinding(name);
-            if (role === null) continue;
+            if (role === null || (role.kind === "Source" && syntax.kind(role.site) === "Interface")) continue;
             if (role.kind !== "Capability") {
                 const origin = role.kind === "Source" ? syntax.span(role.site) : null;
                 if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return false;
+                continue;
+            }
+            if (name.index() !== claimSite.index()) {
+                if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return false;
                 continue;
             }
             const previous = first.insert(index, role.position, slot);

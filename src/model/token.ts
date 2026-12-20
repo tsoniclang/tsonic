@@ -12,7 +12,7 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "End" | "Error" | "Other";
 
 export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression";
-export type Production = "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
+export type Production = "Constraint" | "Interface" | "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
 
 export function assignment(token: TokenKind): token is "Assign" | UpdateToken {
     switch (token) {

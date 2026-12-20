@@ -15,6 +15,11 @@ helpers are checked in every reached module. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
 A class introduces a distinct nominal type and a constructor binding.
+An interface declares requirements, not a type of object. For example,
+`class Pixel implements Drawable` must have a public instance method with
+the exact signature of each requirement. The reader exposes the selected
+method through `implementation(head, requirement)`; generic bounds on
+calls remain open.
 The core `@reference` decorator enables identity comparison, not copying.
 A value class can opt into `Copyable` for explicit `copy(value)` or
 `ImplicitlyCopyable` for ordinary value binding as well. Both require

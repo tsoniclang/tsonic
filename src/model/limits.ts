@@ -30,6 +30,9 @@ export type SourceCode =
     | "SIG06"
     | "SIG07"
     | "SIG08"
+    | "SIG09"
+    | "IMPL01"
+    | "IMPL02"
     | "CAP01"
     | "CAP02"
     | "CAP03"
@@ -66,8 +69,8 @@ export type SourceCode =
     | "NUM03"
     | "NUM04";
 
-export type SyntaxCharge = "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
+export type SemanticCharge = "conformance" | "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

@@ -25,6 +25,14 @@ additional type group pays for one node before expanding the interior.
 A failed declaration discards its local parse data, **not** its consumed
 resource account. Refusal of the last group must not scan a later token.
 
+An interface commits its declaration and name at the closing brace.
+Each requirement reserves three rows before its name: declaration, name
+and result root. Receiver, positional inputs, type parameters and nested
+types pay their usual costs. A requirement ends at the result (including
+a terminating semicolon if present), without an empty block or fictitious
+statement. An applied constraint retains a TypeApplication and its actual
+TypeHead and arguments; a bare one has only the TypeHead.
+
 Pack committed rows in one iterative traversal. Start at the last event.
 Stepping backwards over immediate children by each child's subtree width
 discovers siblings from right to left. Push those event positions on a

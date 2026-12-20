@@ -8,7 +8,7 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal";
+type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal" | "Self";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | "Value" | ValueResult | "Constructor" | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
@@ -32,7 +32,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08", span: Span): Finding {
+    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -112,7 +112,7 @@ export class Finding {
         return new Finding(code, site, origin, null, null, null, null);
     }
 
-    static member(code: "SIG07" | "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
+    static member(code: "IMPL01" | "IMPL02" | "SIG07" | "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
         site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
@@ -289,6 +289,9 @@ function rank(code: SourceCode): uint32 {
         case "CAP02": return 61;
         case "CAP03": return 62;
         case "CAP04": return 63;
+        case "SIG09": return 64;
+        case "IMPL01": return 65;
+        case "IMPL02": return 66;
     }
 }
 

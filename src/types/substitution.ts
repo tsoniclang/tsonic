@@ -88,6 +88,18 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     return types.union(items, reports, site);
 }
 
+class Implementation {
+    readonly scope: uint32;
+    readonly owner: DeclarationId;
+    readonly argumentsList: TypeList;
+
+    constructor(scope: uint32, owner: DeclarationId, argumentsList: TypeList) {
+        this.scope = scope;
+        this.owner = owner;
+        this.argumentsList = argumentsList;
+    }
+}
+
 export class Substitutions {
     private environments = new PairIndex();
     private cache = new PairIndex();
@@ -168,14 +180,14 @@ export class Substitutions {
         return types.internSequence(parameters);
     }
 
-    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
-        actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
-        if (!reports.admitWork("substitution", actuals.count(), site)) return null;
+    private validate(this: mut<Substitutions>, types: Types, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): boolean {
+        if (!reports.admitWork("substitution", actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const actual = actuals.at(slot);
             const reason = this.requirements.get(owner, slot);
             if (reason !== null) {
-                if (!this.value(types, actual, reason, reports, site)) return null;
+                if (!this.value(types, actual, reason, reports, site)) return false;
             } else if (types.kind(actual) === "Variable" || types.kind(actual) === "Void") {
                 const index = this.waiting.count();
                 const previous = this.dependencies.insert(owner.index(), slot, index);
@@ -183,6 +195,28 @@ export class Substitutions {
                 this.waiting.at(previous ?? index).append(new Obligation(actual, site));
             }
         }
+        return true;
+    }
+
+    implementation(this: mut<Substitutions>, types: mut<Types>, contract: TypeId, receiver: TypeId, argumentsList: TypeList,
+        reports: mut<Reports>, site: Span): Implementation | null {
+        const owner = types.selfOwner(contract);
+        if (!this.validate(types, owner, argumentsList, reports, site)) return null;
+        const domain = types.internSequence(argumentsList);
+        const key = types.extendSequence(domain, receiver);
+        const scope = this.environment(owner, key);
+        this.cache.insert(scope, contract.index(), receiver.index());
+        return new Implementation(scope, owner, argumentsList);
+    }
+
+    requirement(this: mut<Substitutions>, types: mut<Types>, environment: Implementation, signature: TypeId,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        return this.image(types, environment.owner, signature, environment.argumentsList, environment.scope, reports, site);
+    }
+
+    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
+        actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
+        if (!this.validate(types, owner, actuals, reports, site)) return null;
         const scope = this.environment(owner, types.internSequence(actuals));
         return this.image(types, owner, template, actuals, scope, reports, site);
     }

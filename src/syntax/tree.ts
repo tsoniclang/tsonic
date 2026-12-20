@@ -84,8 +84,8 @@ export class SyntaxBuilder {
         if (root.width !== events.count()) throw new Error("Incomplete declaration");
         if (root.form === "Function") {
             if (!reports.admitNodes("function", 4, root.span)) return false;
-        } else if (root.form === "Class") {
-            if (!reports.admitNodes("class", 2, root.span)) return false;
+        } else if (root.form === "Class" || root.form === "Interface") {
+            if (!reports.admitNodes(root.form === "Class" ? "class" : "interface", 2, root.span)) return false;
         } else if (root.form === "TypeAlias") {
             if (!reports.admitNodes("alias", 3, root.span)) return false;
         } else if (root.form !== "Import" && root.form !== "TypeImport" && root.form !== "ExportList"
@@ -217,17 +217,17 @@ export class Syntax {
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
                 const form = file.rows.kinds.at(local);
-                if (form !== "Class" && form !== "TypeAlias" && form !== "Function") continue;
+                if (form !== "Class" && form !== "Interface" && form !== "TypeAlias" && form !== "Function") continue;
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
                 this.parents.append(0);
                 const end = start + (index + 1 === rows.count() ? file.count() : rows.at(index + 1));
-                if (form === "Class") {
+                if (form === "Class" || form === "Interface") {
                     const root = new NodeId(start + local);
                     for (let slot: uint32 = 0; slot < this.childCount(root); slot += 1) {
                         const member = this.child(root, slot);
                         const kind = this.kind(member);
-                        if (kind !== "Field" && kind !== "Constructor" && kind !== "Method" && kind !== "StaticMethod") continue;
+                        if (kind !== "Requirement" && kind !== "Field" && kind !== "Constructor" && kind !== "Method" && kind !== "StaticMethod") continue;
                         this.ends.append(member.index());
                         this.definitions.append(member.index());
                         this.parents.append(owner + 1);
@@ -387,6 +387,12 @@ export class Syntax {
         return this.kind(item) === "Implements" ? item : null;
     }
 
+    constraintHead(constraint: NodeId): NodeId {
+        const head = this.kind(constraint) === "TypeApplication" ? this.child(constraint, 0) : constraint;
+        if (this.kind(head) !== "TypeHead") throw new Error("Expected a constraint");
+        return head;
+    }
+
     typeParameterCount(definition: NodeId): uint32 {
         const list = this.typeParameters(definition);
         return list === null ? 0 : this.childCount(list);
@@ -404,7 +410,7 @@ export class Syntax {
     }
 
     receiver(definition: NodeId): NodeId | null {
-        if (this.kind(definition) !== "Method") return null;
+        if (this.kind(definition) !== "Method" && this.kind(definition) !== "Requirement") return null;
         const index = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
         const node = this.child(definition, index);
         return this.kind(node) === "ReceiverParameter" ? node : null;
@@ -414,14 +420,14 @@ export class Syntax {
         const kind = this.kind(definition);
         if (kind === "FunctionType") return 0;
         if (kind === "Constructor") return this.namePosition(definition) + 1;
-        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
+        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Requirement") throw new Error("Expected callable");
         const first = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
         return this.receiver(definition) === null ? first : first + 1;
     }
 
     private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
-        if (kind === "FunctionType" || kind === "Constructor") return this.childCount(definition) - 1;
+        if (kind === "FunctionType" || kind === "Constructor" || kind === "Requirement") return this.childCount(definition) - 1;
         if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
         return this.childCount(definition) - 2;
     }
@@ -451,8 +457,8 @@ export class Syntax {
 
     isExported(node: NodeId): boolean {
         const form = this.kind(node);
-        if (form === "Field" || form === "Constructor" || form === "Method" || form === "StaticMethod") return false;
-        if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias" && this.kind(node) !== "Class") throw new Error("Expected declaration");
+        if (form === "Requirement" || form === "Field" || form === "Constructor" || form === "Method" || form === "StaticMethod") return false;
+        if (form !== "Function" && form !== "TypeAlias" && form !== "Class" && form !== "Interface") throw new Error("Expected declaration");
         const file = this.fileOf(node);
         return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
     }

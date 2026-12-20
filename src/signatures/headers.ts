@@ -8,6 +8,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
+import { checkInterfaces } from "./interfaces.js";
 import { checkCapabilities } from "./capabilities.js";
 import { checkStorage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
@@ -16,11 +17,13 @@ export class Headers {
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
+    private readonly implementations: PairIndex;
     private readonly domains: Uint32Vector;
     readonly requirements: ValueRequirements;
 
     constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
-        requirements: ValueRequirements) {
+        requirements: ValueRequirements, implementations: PairIndex) {
+        this.implementations = implementations;
         this.requirements = requirements;
         this.domains = domains;
         this.table = types;
@@ -32,23 +35,24 @@ export class Headers {
     types(): Types { return this.table; }
     resolved(id: DeclarationId): boolean { return this.annotations.get(this.syntax.definition(id.index())) !== null; }
 
+    implementation(head: NodeId, requirement: DeclarationId): uint32 | null {
+        return this.implementations.lookup(head.index(), requirement.index());
+    }
+
     declaredType(id: DeclarationId): TypeId {
         const type = this.annotations.get(this.syntax.definition(id.index()));
-        if (type === null) throw new Error("Invalid declaration type");
+        if (type === null || this.table.kind(type) === "Self") throw new Error("Invalid declaration type");
         return type;
     }
 
     callableType(id: DeclarationId): TypeId {
         const kind = this.syntax.kind(this.syntax.definition(id.index()));
-        if (kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
+        if (kind !== "Requirement" && kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
         return this.declaredType(id);
     }
 
     receiverAccess(id: DeclarationId): "Read" | "Mut" {
-        const definition = this.syntax.definition(id.index());
-        if (this.syntax.kind(definition) !== "Method") throw new Error("Not an instance method");
-        const receiver = this.syntax.receiver(definition);
-        return receiver !== null && this.annotations.access(this.syntax, receiver) === "MutArgument" ? "Mut" : "Read";
+        return this.annotations.receiverAccess(this.syntax, this.syntax.definition(id.index()));
     }
 
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
@@ -75,7 +79,9 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        if (syntax.kind(definition) === "Class") formation.declareClass(syntax, definition, id, types);
+        if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
+            formation.declareAggregate(syntax, definition, id, types);
+        }
     }
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
@@ -87,7 +93,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const definition = bindings.definition(id);
         domains.append(position);
         const kind = syntax.kind(definition);
-        if (kind === "Field" || kind === "Constructor" || kind === "Method" || kind === "StaticMethod") {
+        if (kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method" || kind === "StaticMethod") {
             formation.header(syntax, bindings, id, types, reports);
             if (reports.stopped()) return null;
             continue;
@@ -109,8 +115,10 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
         }
     }
+    const implementations = checkInterfaces(syntax, bindings, types, formation, reports);
+    if (implementations === null) return null;
     if (!formation.substitutions.finishRequirements(types, reports)) return null;
     if (!checkStorage(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
-    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements);
+    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, implementations);
 }
