@@ -1,4 +1,4 @@
-import type { CoreCatalog, CoreDeclaration, CoreType, CoreValue } from "../model/core.js";
+import { type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -107,8 +107,10 @@ export class Heads {
 
     typeAt(code: uint32): TypeBinding | CoreType {
         const binding = this.types.at(code - 1);
-        if (binding.kind !== "Scalar" && binding.kind !== "MutableAccess" && binding.kind !== "Source") throw new Error("Value-only compiler operation");
-        return binding;
+        if (binding.kind === "Source") return binding;
+        const role = typeRole(binding);
+        if (role === null) throw new Error("Value-only compiler operation");
+        return role;
     }
 
     sourceType(code: uint32): TypeBinding {
@@ -120,8 +122,7 @@ export class Heads {
     intrinsic(name: string): Targets | null {
         const binding = this.core.lookup(name);
         if (binding === null) return null;
-        if (binding.kind === "MutableAccess") return new Targets(binding.position + 1, null);
-        return new Targets(binding.kind === "Scalar" ? binding.position + 1 : 0, binding);
+        return new Targets(typeRole(binding) === null ? 0 : binding.position + 1, valueRole(binding));
     }
 
     declare(this: mut<Heads>, name: NameId, id: DeclarationId): DeclarationId | null {

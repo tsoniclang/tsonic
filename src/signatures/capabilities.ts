@@ -1,0 +1,75 @@
+import type { Bindings } from "../binding/scopes.js";
+import type { NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
+import { supportsCopy } from "../types/relations.js";
+import type { Annotations } from "./annotations.js";
+
+class Claim {
+    readonly owner: uint32;
+    readonly name: NodeId;
+    readonly requirement: "Copyable" | "ImplicitlyCopyable";
+
+    constructor(owner: uint32, name: NodeId, requirement: "Copyable" | "ImplicitlyCopyable") {
+        this.owner = owner;
+        this.name = name;
+        this.requirement = requirement;
+    }
+}
+
+export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+    reports: mut<Reports>): boolean {
+    const first = new PairIndex();
+    const claims = new List<Claim>();
+    for (let index: uint32 = 0; index < bindings.count(); index += 1) {
+        const owner = bindings.declarationAt(index);
+        const definition = bindings.definition(owner);
+        const list = syntax.implementations(definition);
+        if (list === null) continue;
+        let claim: Claim | null = null;
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const name = syntax.child(list, slot);
+            const role = bindings.typeBinding(name);
+            if (role === null) continue;
+            if (role.kind !== "Capability") {
+                const origin = role.kind === "Source" ? syntax.span(role.site) : null;
+                if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return false;
+                continue;
+            }
+            const previous = first.insert(index, role.position, slot);
+            if (previous !== null) {
+                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return false;
+                continue;
+            }
+            if (role.name === "Movable") continue;
+            const decorator = syntax.decorator(definition);
+            if (decorator !== null) {
+                if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return false;
+                continue;
+            }
+            if (claim === null || role.name === "ImplicitlyCopyable") claim = new Claim(index, name, role.name);
+        }
+        if (claim !== null) {
+            types.declareCopy(owner, claim.requirement);
+            claims.append(claim);
+        }
+    }
+    for (let index: uint32 = 0; index < claims.count(); index += 1) {
+        const claim = claims.at(index);
+        for (let member = claim.owner + 1; member < bindings.count() && syntax.containingDeclaration(member) === claim.owner; member += 1) {
+            const field = syntax.definition(member);
+            if (syntax.kind(field) !== "Field") continue;
+            const type = annotations.get(field);
+            if (type === null) continue;
+            const site = syntax.span(syntax.fieldType(field));
+            if (!supportsCopy(types, type, claim.requirement, reports, site)) {
+                if (reports.stopped() || !reports.report(Finding.capability("CAP03", site, syntax.span(claim.name)))) return false;
+            }
+        }
+    }
+    return true;
+}

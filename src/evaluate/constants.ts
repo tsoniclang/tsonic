@@ -59,7 +59,7 @@ class Frame {
         this.node = node;
         this.action = action;
         this.enabled = enabled;
-        this.next = action.kind === "Convert" || action.kind === "CheckOverflow" ? 1 : 0;
+        this.next = action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
     input(syntax: Syntax): NodeId | null {
@@ -103,6 +103,7 @@ class Frame {
             case "LocalCopy":
             case "Group":
             case "LiteralSign":
+            case "ExplicitCopy":
             case "CheckOverflow":
             case "Conditional":
             case "AndThen":
@@ -146,6 +147,7 @@ function eligible(syntax: Syntax, types: Types, action: Action): boolean {
         case "Absence":
         case "Group":
         case "LiteralSign":
+        case "ExplicitCopy":
         case "CheckOverflow":
         case "Conditional":
         case "AndThen":

@@ -100,6 +100,10 @@ export class Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null);
     }
 
+    static capability(code: "CAP01" | "CAP02" | "CAP03" | "CAP04", site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
+    }
+
     static access(code: "ACCESS01" | "ACCESS02" | "ACCESS03", site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
@@ -281,6 +285,10 @@ function rank(code: SourceCode): uint32 {
         case "ACCESS01": return 57;
         case "ACCESS02": return 58;
         case "ACCESS03": return 59;
+        case "CAP01": return 60;
+        case "CAP02": return 61;
+        case "CAP03": return 62;
+        case "CAP04": return 63;
     }
 }
 

@@ -1,4 +1,4 @@
-import type { ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, policy } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -11,19 +11,19 @@ import type { Syntax } from "../syntax/tree.js";
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
 type DeclarationUse = "Field" | "Class" | "TypeAlias" | CallableUse;
-type HeaderUse = DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+type HeaderUse = "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "ClassQualifier" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "ClassQualifier" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
 type LocalUse = "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export class LocalAction {
     readonly kind: LocalUse;
@@ -174,6 +174,28 @@ export class NamedFunction {
     }
 }
 
+export class CopyTarget {
+    readonly kind: "CopyTarget" = "CopyTarget";
+    readonly type: TypeId;
+    readonly operation: CopyOperation;
+
+    constructor(signature: TypeId, operation: CopyOperation) {
+        this.type = signature;
+        this.operation = operation;
+    }
+}
+
+export class ExplicitCopy {
+    readonly kind: "ExplicitCopy" = "ExplicitCopy";
+    readonly type: TypeId;
+    readonly target: CopyTarget;
+
+    constructor(type: TypeId, target: CopyTarget) {
+        this.type = type;
+        this.target = target;
+    }
+}
+
 export class ConversionTarget {
     readonly kind: "ConversionTarget" = "ConversionTarget";
     readonly type: TypeId;
@@ -229,6 +251,7 @@ export function selectedSignature(action: Action): TypeId | null {
     switch (action.kind) {
         case "MethodCall":
         case "SourceCall":
+        case "ExplicitCopy":
         case "Convert": return action.target.type;
         case "Construct": return action.initializer?.signature ?? null;
         case "ValueCall": return action.signature;
@@ -456,6 +479,13 @@ export class BodyBuilder {
         const kind = syntax.kind(definition);
         if (kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, kind);
+        const implementations = syntax.implementations(definition);
+        if (implementations !== null) {
+            this.associate(implementations, "Implements", declaration, null);
+            for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
+                this.associate(syntax.child(implementations, index), "TypeHead", declaration, null);
+            }
+        }
         if (kind === "Field") this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
         if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }

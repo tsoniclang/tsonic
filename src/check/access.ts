@@ -158,7 +158,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         const binding = action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
             ? action.local : action.kind === "ParameterRead" || action.kind === "ParameterPlace" || action.kind === "ParameterCopy"
             ? syntax.parameter(bindings.definition(owner), action.parameter)
-            : action.kind === "Receiver" ? bindings.definition(owner) : null;
+            : action.kind === "Receiver" || action.kind === "ReceiverCopy" ? bindings.definition(owner) : null;
         if (binding !== null) {
             if (!held.acquire(syntax, new Place(task, binding, path ?? empty), reports)) return false;
             continue;

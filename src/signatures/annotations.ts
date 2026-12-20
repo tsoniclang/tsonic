@@ -138,6 +138,10 @@ export class SignatureFormation {
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
+        if (target.kind === "Capability") {
+            reports.report(Finding.capability("CAP01", syntax.span(head), null));
+            return null;
+        }
         if (target.kind === "MutableAccess") {
             if (!application || syntax.childCount(node) !== 2 || !this.annotations.permits(node)) {
                 reports.report(Finding.simple("SIG08", syntax.span(node)));

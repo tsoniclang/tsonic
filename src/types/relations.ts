@@ -38,17 +38,23 @@ export function join(types: mut<Types>, left: TypeId, right: TypeId, expected: T
     return types.union(pair, reports, site);
 }
 
-function implicit(types: Types, type: TypeId): boolean {
+type CopyRequirement = "ImplicitlyCopyable" | "Copyable";
+
+function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);
+    if (kind === "Nominal") {
+        const offered = types.nominalCapability(type);
+        return offered === "ImplicitlyCopyable" || (offered === "Copyable" && requirement === "Copyable");
+    }
     return numeric(kind) !== null || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
 }
 
-export function implicitCopy(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
-    if (types.kind(type) !== "Union") return implicit(types, type);
+export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
+    if (types.kind(type) !== "Union") return copyArm(types, type, requirement);
     const count = types.alternativeCount(type);
     if (!reports.admitWork("relation", count, site)) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (!implicit(types, types.alternative(type, index))) return false;
+        if (!copyArm(types, types.alternative(type, index), requirement)) return false;
     }
     return true;
 }

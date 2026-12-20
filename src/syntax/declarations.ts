@@ -158,6 +158,23 @@ class Parser {
         return !terminated || this.scanner.scan(reports);
     }
 
+    private implementations(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        const first = events.count();
+        const start = this.scanner.start();
+        if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+        do {
+            if (!this.scanner.scan(reports)) return false;
+            if (this.scanner.kind() !== "Word" || reserved(this.scanner)) {
+                return failure(this.scanner, reports, "Type", "Class", false);
+            }
+            if (!reports.admitNodes("type", 1, this.scanner.span())) return false;
+            events.text("TypeHead", this.scanner.span(), this.scanner.decodedName());
+            if (!this.scanner.scan(reports)) return false;
+        } while (this.scanner.kind() === "Comma");
+        events.close("Implements", this.scanner.range(start, events.at(events.count() - 1).span.end()), first);
+        return true;
+    }
+
     private classItem(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
         const events = new Completions();
         if (this.scanner.kind() === "At") {
@@ -183,6 +200,7 @@ class Parser {
         }
         if (!this.scanner.scan(reports)) return false;
         if (!this.typeHead(events, reports)) return false;
+        if (keyword(this.scanner, "implements") && !this.implementations(events, reports)) return false;
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Class", false);
         this.depth = 1;
         if (!this.scanner.scan(reports)) return false;

@@ -5,7 +5,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { accepts, implicitCopy } from "../types/relations.js";
+import { accepts, supportsCopy } from "../types/relations.js";
 import { type BodyBuilder, EvaluationAction, FieldAction, MethodSelection } from "./operations.js";
 
 export class Initialization {
@@ -56,12 +56,12 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         return null;
     }
     const type = headers.declaredType(parent);
-    if (owned && !implicitCopy(headers.types(), type, reports, syntax.span(node))) {
+    if (owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
             syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", headers.types().kind(type)));
         return null;
     }
-    return new EvaluationAction("Receiver", type);
+    return new EvaluationAction(owned ? "ReceiverCopy" : "Receiver", type);
 }
 
 export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, caller: DeclarationId,
@@ -133,7 +133,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     } else if (base.kind === "Receiver" && initialization !== null && !initialization.ready(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
-    } else if (owned && !implicitCopy(types, type, reports, syntax.span(node))) {
+    } else if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", types.kind(type)));
         }

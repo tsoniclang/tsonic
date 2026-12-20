@@ -8,6 +8,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
+import { checkCapabilities } from "./capabilities.js";
 import { checkStorage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
@@ -110,5 +111,6 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     }
     if (!formation.substitutions.finishRequirements(types, reports)) return null;
     if (!checkStorage(syntax, bindings, types, formation.annotations, reports)) return null;
+    if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
     return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements);
 }

@@ -18,5 +18,5 @@ export type { Span } from "./model/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { NodeKind } from "./syntax/tree.js";
 export type { ArithmeticPolicy, NumericOperator } from "./model/operators.js";
-export type { ConversionRule, NumericKind } from "./model/core.js";
+export type { ConversionRule, NumericKind, TransferCapability } from "./model/core.js";
 export type { ArgumentAccess, TypeKind } from "./types/formation.js";

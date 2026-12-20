@@ -297,3 +297,31 @@ to be diagnosed. Charge a storage step on each examined projection,
 including a resumed one, and reserve the actual expansion width before
 queuing children. This test decides only finite inline containment; it
 does not establish copy, transfer or cleanup capabilities.
+
+## Explicit class capabilities
+
+Place one Implements list after any class type parameters and before
+members. Charge one class node at the keyword and a type node at each
+name. Bind each TypeHead in the declaration's own scope. Preserve the
+ordered heads, including the source alias, and resolve each to its actual
+contract. CAP01 rejects an ordinary value type in a constraint position
+or a capability used as a value type. Repeated requirements use BIND01
+against the first occurrence of the same declaration, even under an alias.
+
+Register the strongest explicit copy right of each class in the type
+table by declaration, not instantiation. Movable is the default and
+does not grant a copy. Copyable permits explicit copying only;
+ImplicitlyCopyable also permits implicit copying. CAP02 rejects a copy
+claim on an identity class and relates its decorator. Expose the checked
+right with `nominalCapability()`; do not infer it from field shape.
+
+Validate every opted-in declaration before publication. After resolving
+all headers and checking storage recursion, check every actual stored field
+at the required strength, irrespective of visibility, including every
+inhabited alternative of a closed union. Use the original declaration's
+bound for a variable; an unconstrained variable cannot promise a copy.
+An unused type argument does not contribute. CAP03 identifies the field
+annotation and relates the responsible opt-in. Each class discharges
+its own requirements once, so a diamond of shared component types never
+requires expanding all paths. No implicit constructor call, structural
+claim from a name, or copy of a uniquely owned reference.

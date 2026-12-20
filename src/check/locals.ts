@@ -6,7 +6,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { accepts, implicitCopy } from "../types/relations.js";
+import { accepts, supportsCopy } from "../types/relations.js";
 import { type BodyBuilder, LocalAction } from "./operations.js";
 
 export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
@@ -57,7 +57,7 @@ export class LocalFlow {
             return null;
         }
         const type = binding.type;
-        if (owned && !implicitCopy(types, type, reports, syntax.span(node))) {
+        if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;

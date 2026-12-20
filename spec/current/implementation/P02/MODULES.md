@@ -143,9 +143,10 @@ selects preservation, integer reduction, direct rounding from integer,
 truncation with range fault, or floating rounding. No runtime numeric
 conversion or JS representation is chosen by the binder.
 
-The value-only core operation `checked` has no entry in the type
-namespace. It can pass through an ordinary named link; requesting it in
+The value-only core operations `checked` and `copy` have no entry in the type
+namespace. Each can pass through an ordinary named link; requesting it in
 a type-only link reports LINK05 with no fictitious defining source.
+`mut`, `Movable`, `Copyable` and `ImplicitlyCopyable` have type roles only.
 Distinguish core roles by kind() before requesting a scalar domain.
 
 Use `link.typeCore()` and `link.valueCore()` for original compiler

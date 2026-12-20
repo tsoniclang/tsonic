@@ -369,6 +369,14 @@ export class Syntax {
         return this.kind(list) === "TypeParameters" ? list : null;
     }
 
+    implementations(definition: NodeId): NodeId | null {
+        if (this.kind(definition) !== "Class") return null;
+        const next = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        if (next >= this.childCount(definition)) return null;
+        const item = this.child(definition, next);
+        return this.kind(item) === "Implements" ? item : null;
+    }
+
     typeParameterCount(definition: NodeId): uint32 {
         const list = this.typeParameters(definition);
         return list === null ? 0 : this.childCount(list);

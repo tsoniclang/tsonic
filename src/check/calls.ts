@@ -1,6 +1,6 @@
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type OverflowScope, type Scalar } from "../model/core.js";
+import { conversionRule, type CopyOperation, type OverflowScope, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -8,11 +8,11 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
-import { accepts } from "../types/relations.js";
+import { accepts, supportsCopy } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
-import { type BodyBuilder, Construction, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
+import { type BodyBuilder, Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = Family | Scalar | OverflowScope;
+export type NamedCallee = Family | CopyOperation | Scalar | OverflowScope;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
@@ -271,8 +271,8 @@ function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Hea
     return new NamedFunction("FunctionTarget", signature, declaration, winner);
 }
 
-function conversion(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, scalar: Scalar,
-    literals: PendingOperands | null, reports: mut<Reports>): ConversionTarget | null {
+function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: Scalar | CopyOperation,
+    literals: PendingOperands | null, reports: mut<Reports>): ConversionTarget | CopyTarget | null {
     const count = syntax.childCount(call) - 1;
     if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
     if (count !== 1) {
@@ -282,20 +282,27 @@ function conversion(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, typ
     const node = syntax.child(call, 1);
     const literal = literals?.at(1) ?? null;
     if (literal !== null) {
-        const input = types.primitive(literal.conversionInput(scalar.domain));
+        const input = operation.kind === "Scalar" ? types.primitive(literal.conversionInput(operation.domain)) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
     const argument = argumentType(builder, node);
+    const parameters = new ParameterList();
+    parameters.append(argument, "ReadArgument");
+    if (operation.kind === "CopyOperation") {
+        if (!supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
+            if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
+            return null;
+        }
+        return new CopyTarget(types.callable(parameters, argument), operation);
+    }
     const kind = types.kind(argument);
     const source = numeric(kind);
     if (source === null) {
         reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
         return null;
     }
-    const parameters = new ParameterList();
-    parameters.append(argument, "ReadArgument");
-    const signature = types.callable(parameters, types.primitive(scalar.domain));
-    return new ConversionTarget(signature, scalar, conversionRule(source, scalar.domain));
+    const signature = types.callable(parameters, types.primitive(operation.domain));
+    return new ConversionTarget(signature, operation, conversionRule(source, operation.domain));
 }
 
 function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, signature: TypeId,
@@ -319,7 +326,7 @@ function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, lite
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, checked: boolean, protectedOperation: boolean,
-    reports: mut<Reports>): SourceCall | MethodCall | ValueCall | Conversion | OverflowAction | null {
+    reports: mut<Reports>): SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named === null) {
         const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
@@ -341,17 +348,18 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         commitCallee(syntax, call, builder, new OverflowAction("OverflowTarget", named, type));
         return new OverflowAction("CheckOverflow", named, type);
     }
-    const target = named.kind === "Scalar" ? conversion(syntax, call, builder, headers.types(), named, literals, reports)
+    const target = named.kind !== "Family" ? scalarOrCopy(syntax, call, builder, headers.types(), named, literals, reports)
         : select(syntax, call, builder, headers, named, literals, reports);
     if (target === null) return null;
-    if (named.kind !== "Scalar" && !commitArguments(syntax, call, builder, headers.types(), target.type, literals, reports)) return null;
+    if (named.kind === "Family" && !commitArguments(syntax, call, builder, headers.types(), target.type, literals, reports)) return null;
     commitCallee(syntax, call, builder, target);
     const result = headers.types().resultType(target.type);
+    if (target.kind === "CopyTarget") return new ExplicitCopy(result, target);
     return target.kind === "ConversionTarget" ? new Conversion(result, target, checked) : new SourceCall(result, target);
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,
-    target: ConversionTarget | NamedFunction | OverflowAction): void {
+    target: CopyTarget | ConversionTarget | NamedFunction | OverflowAction): void {
     let callee = syntax.child(call, 0);
     while (syntax.kind(callee) === "GroupedExpression") {
         builder.decide(callee, new EvaluationAction("Group", target.type));

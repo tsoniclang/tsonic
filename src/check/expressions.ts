@@ -7,7 +7,7 @@ import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
-import { accepts, implicitCopy, join } from "../types/relations.js";
+import { accepts, supportsCopy, join } from "../types/relations.js";
 import { checkAccess, needsAccessCheck } from "./access.js";
 import { arithmetic, checkCount, numericOperator, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
@@ -128,7 +128,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return new ParameterAccess("ParameterPlace", type, position);
     }
     if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position);
-    if (!implicitCopy(types, type, reports, syntax.span(node))) {
+    if (!supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
             reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(parameter),

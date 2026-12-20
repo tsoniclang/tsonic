@@ -1,4 +1,4 @@
-import type { NumericKind } from "../model/core.js";
+import type { NumericKind, TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
@@ -128,6 +128,7 @@ export class Types {
     private callInputs = new PairIndex();
     private modes = new Uint32Vector(0xffff_ffff);
     private classes = new PairIndex();
+    private copyRights = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
 
@@ -237,6 +238,17 @@ export class Types {
         const row = this.rows.at(id.index());
         if (row.kind !== "Nominal") throw new Error("Expected nominal type");
         return row;
+    }
+
+    declareCopy(this: mut<Types>, owner: DeclarationId, capability: "Copyable" | "ImplicitlyCopyable"): void {
+        if (this.copyRights.insert(owner.index(), 0, capability === "Copyable" ? 1 : 2) !== null) {
+            throw new Error("Duplicate copy capability");
+        }
+    }
+
+    nominalCapability(id: TypeId): TransferCapability {
+        const claim = this.copyRights.lookup(this.nominalOwner(id).index(), 0);
+        return claim === null ? "Movable" : claim === 1 ? "Copyable" : "ImplicitlyCopyable";
     }
 
     nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }

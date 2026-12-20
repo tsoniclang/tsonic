@@ -56,9 +56,39 @@ export class MutableAccess {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = Scalar | MutableAccess;
+export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
+
+export class Capability {
+    readonly kind: "Capability" = "Capability";
+    readonly name: TransferCapability;
+    readonly position: uint32;
+
+    constructor(position: uint32, name: TransferCapability) {
+        this.position = position;
+        this.name = name;
+    }
+}
+
+export class CopyOperation {
+    readonly kind: "CopyOperation" = "CopyOperation";
+    readonly name = "copy";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export type CoreType = Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
+
+export function typeRole(binding: CoreDeclaration | null): CoreType | null {
+    if (binding === null) return null;
+    return binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
+}
+
+export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
+    return binding?.kind === "MutableAccess" || binding?.kind === "Capability" ? null : binding;
+}
 
 export class CoreCatalog {
     readonly prelude: boolean;
@@ -80,6 +110,10 @@ export class CoreCatalog {
         this.declare(new OverflowScope(this.declarations.count()));
         this.declare(new ReferenceDecorator(this.declarations.count()));
         this.declare(new MutableAccess(this.declarations.count()));
+        this.declare(new Capability(this.declarations.count(), "Movable"));
+        this.declare(new Capability(this.declarations.count(), "Copyable"));
+        this.declare(new Capability(this.declarations.count(), "ImplicitlyCopyable"));
+        this.declare(new CopyOperation(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

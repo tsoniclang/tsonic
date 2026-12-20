@@ -16,6 +16,9 @@ overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
 A class introduces a distinct nominal type and a constructor binding.
 The core `@reference` decorator enables identity comparison, not copying.
+A value class can opt into `Copyable` for explicit `copy(value)` or
+`ImplicitlyCopyable` for ordinary value binding as well. Both require
+matching copy rights on every stored field.
 The checker resolves field selection, private access, and straight-line
 constructor initialization. For example, `new Pixel(3)` selects the
 constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.

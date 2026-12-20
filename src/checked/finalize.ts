@@ -89,6 +89,16 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     }
                 }
             }
+            const claims = syntax.implementations(definition);
+            if (claims !== null) {
+                if (bodies.useAt(claims, context) !== "Implements") throw new Error("Missing implementation list");
+                for (let slot: uint32 = 0; slot < syntax.childCount(claims); slot += 1) {
+                    const head = syntax.child(claims, slot);
+                    if (bodies.useAt(head, context) !== "TypeHead" || bindings.typeBinding(head)?.kind !== "Capability") {
+                        throw new Error("Missing class capability");
+                    }
+                }
+            }
             const annotation = syntax.decorator(definition);
             const role = bindings.referenceRole(declaration);
             if ((role === null) !== (annotation === null)) throw new Error("Crossed class decorator");
@@ -274,7 +284,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (value === "Absence" || value?.kind !== "Constructor"
                     || headers.declaredType(value.owner).index() !== operation.type.index()) throw new Error("Crossed class qualifier");
             }
-            if (form === "This" && (operation.kind !== "Receiver" || parent === null
+            if (form === "This" && ((operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
+                || (operation.kind === "ReceiverCopy" && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")
                 || operation.type.index() !== headers.declaredType(parent).index())) throw new Error("Invalid receiver");
             if (form === "Construct") {
                 const target = syntax.child(site, 0);
@@ -321,7 +332,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }
-            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "Convert") {
+            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "ExplicitCopy" || operation.kind === "Convert") {
                 if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
                 const callee = syntax.child(site, 0);
                 const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
@@ -343,6 +354,14 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (target?.kind !== "OverflowTarget" || target.scope !== operation.scope
                     || syntax.childCount(site) !== 2 || bodies.actionAt(syntax.child(site, 1))?.type.index() !== operation.type.index()) {
                     throw new Error("Wrong checked expression");
+                }
+            }
+            if (operation.kind === "CopyTarget") {
+                const types = headers.types();
+                if (bindings.value(syntax, scope, site) !== operation.operation || types.parameterCount(operation.type) !== 1
+                    || types.parameterAccess(operation.type, 0) !== "ReadArgument"
+                    || types.parameterType(operation.type, 0).index() !== types.resultType(operation.type).index()) {
+                    throw new Error("Crossed copy operation");
                 }
             }
             if (operation.kind === "ConversionTarget") {

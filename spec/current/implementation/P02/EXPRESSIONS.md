@@ -346,3 +346,19 @@ Cache the result per body, with eligibility of an unexecuted initializer
 distinct from an evaluated value. A use reached later must still obtain
 the value. Do not expand a shared initializer tree per path or issue a
 fixed count for mutable storage, a runtime call or a fault.
+
+## Copy requests
+
+An ordinary owned destination checks the capability of its actual source,
+not the destination. ParameterCopy, ReceiverCopy, LocalCopy and FieldCopy
+distinguish implicit copies from reads of the same storage. A fresh result
+does not request a second copy. Use the resolved [capability](SIGNATURES.md#explicit-class-capabilities).
+
+The value-only core `copy` selects one read operand. Its CopyTarget
+and ExplicitCopy use the same core identity; the selected signature maps
+the exact input type to itself. No widening before the copy, invocation
+of a user constructor, or manufactured executable entry. CAP04 rejects
+a source without explicit copy permission. Preserve known scalar values
+in constant demands, including exact invalid shift counts. The copy use
+remains in the checked source even when an implementation can elide the
+physical copy. The target must demonstrate independent mutation.
