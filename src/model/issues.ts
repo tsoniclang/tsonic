@@ -32,7 +32,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02", span: Span): Finding {
+    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -100,7 +100,7 @@ export class Finding {
         return new Finding("CALL04", span, declaration, null, null, null, null);
     }
 
-    static mismatch(code: "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
+    static mismatch(code: "NUM04" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(code, span, origin, expected, actual, null, null);
     }
@@ -240,6 +240,8 @@ function rank(code: SourceCode): uint32 {
         case "CALL04": return 37;
         case "NUM01": return 38;
         case "NUM02": return 39;
+        case "NUM03": return 40;
+        case "NUM04": return 41;
     }
 }
 

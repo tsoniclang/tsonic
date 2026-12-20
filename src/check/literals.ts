@@ -1,6 +1,7 @@
 import { floating, type NumericKind } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
+import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -116,15 +117,19 @@ export function prepareLiteral(syntax: Syntax, node: NodeId, form: "IntegerLiter
 }
 
 export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, site: NodeId,
-    pending: PendingOperands, expected: TypeId | null, reports: mut<Reports>): void {
+    pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
     const kind = syntax.kind(site);
     const count = syntax.childCount(site);
-    let context = expected;
-    if (kind === "StrictEqual" || kind === "StrictNotEqual") {
+    const equality = kind === "StrictEqual" || kind === "StrictNotEqual";
+    let context = kind === "Return" || kind === "Conditional" || operator !== null ? expected : null;
+    if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
+    const shifted = operator !== null && shift(operator);
+    if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
+    if (equality || (operator !== null && !shifted && count === 2)) {
         const left = pending.at(0);
         const right = pending.at(1);
         if (left !== null && right !== null) {
-            context = types.primitive(left.value.form === "Float" || right.value.form === "Float" ? "Float64" : "Int32");
+            if (context === null) context = types.primitive(left.value.form === "Float" || right.value.form === "Float" ? "Float64" : "Int32");
         } else {
             const other = builder.action(syntax.child(site, left === null ? 0 : 1));
             context = other !== null && numeric(types.kind(other.type)) !== null ? other.type : null;
@@ -133,7 +138,8 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const value = pending.at(slot);
         if (value === null) continue;
-        const target = kind === "Conditional" && slot === 0 ? null : context;
+        const target = shifted && slot === 1 ? types.primitive("UInt32")
+            : kind === "Conditional" && slot === 0 ? null : context;
         value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);
         if (reports.stopped()) return;
     }

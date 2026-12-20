@@ -8,6 +8,20 @@ import type { Scanner } from "./scan.js";
 
 function binary(kind: TokenKind): InfixForm | null {
     switch (kind) {
+        case "Plus": return "Add";
+        case "Minus": return "Subtract";
+        case "Star": return "Multiply";
+        case "Slash": return "Divide";
+        case "Percent": return "Remainder";
+        case "Pipe": return "BitOr";
+        case "Amp": return "BitAnd";
+        case "Xor": return "BitXor";
+        case "ShiftLeft":
+        case "ShiftRight":
+        case "Less":
+        case "LessEqual":
+        case "Greater":
+        case "GreaterEqual": return kind;
         case "Equal": return "StrictEqual";
         case "NotEqual": return "StrictNotEqual";
         case "And": return "LogicalAnd";
@@ -26,11 +40,26 @@ function priority(form: Pending): uint32 {
         case "Conditional": return 1;
         case "LogicalOr": return 2;
         case "LogicalAnd": return 3;
+        case "BitOr": return 4;
+        case "BitXor": return 5;
+        case "BitAnd": return 6;
         case "StrictEqual":
-        case "StrictNotEqual": return 4;
+        case "StrictNotEqual": return 7;
+        case "Less":
+        case "LessEqual":
+        case "Greater":
+        case "GreaterEqual": return 8;
+        case "ShiftLeft":
+        case "ShiftRight": return 9;
+        case "Add":
+        case "Subtract": return 10;
+        case "Multiply":
+        case "Divide":
+        case "Remainder": return 11;
+        case "Complement":
         case "UnaryPlus":
         case "UnaryMinus":
-        case "LogicalNot": return 5;
+        case "LogicalNot": return 12;
     }
 }
 
@@ -50,6 +79,7 @@ function prefix(kind: TokenKind): ExpressionForm | null {
     switch (kind) {
         case "LParen": return "GroupedExpression";
         case "Bang": return "LogicalNot";
+        case "Tilde": return "Complement";
         case "Plus": return "UnaryPlus";
         case "Minus": return "UnaryMinus";
         default: return null;
@@ -105,7 +135,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             if (!operand(scanner, events, reports)) return false;
             needOperand = false;
         }
-        const token = scanner.kind();
+        const token = scanner.infixKind();
         if (token === "LParen") {
             if (!reports.enter("expression", pending.count(), scanner.span())) return false;
             const callee = events.at(events.count() - 1);

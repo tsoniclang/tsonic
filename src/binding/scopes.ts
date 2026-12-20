@@ -1,4 +1,4 @@
-import type { CoreCatalog, Scalar } from "../model/core.js";
+import type { CoreCatalog, CoreValue, Scalar } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -14,7 +14,7 @@ class Parameter {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export type ValueBinding = Parameter | Family | Scalar | "Absence";
+export type ValueBinding = Parameter | Family | CoreValue | "Absence";
 
 class BindingRows {
     readonly syntax: Syntax;
@@ -98,7 +98,7 @@ export class Bindings {
 
     typeBinding(site: NodeId): TypeBinding | Scalar | null {
         const row = this.rows.typeBindings.at(site.index());
-        return row === 0 ? null : this.rows.heads.types.at(row - 1);
+        return row === 0 ? null : this.rows.heads.typeAt(row);
     }
 
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
@@ -141,8 +141,8 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
             const key = syntax.nameId(name).index();
             const previous = aliases.at(key);
             if (previous === 0) {
-                rows.heads.types.append(new TypeBinding(new DeclarationId(position), definition, null));
-                aliases.replace(key, rows.heads.types.count());
+                const code = rows.heads.declareType(new TypeBinding(new DeclarationId(position), definition, null));
+                aliases.replace(key, code);
             } else {
                 const first = syntax.child(rows.heads.sourceType(previous).site, 0);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
@@ -170,8 +170,8 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
-        rows.heads.types.append(new TypeBinding(declaration, site, slot));
-        variables.replace(key, rows.heads.types.count());
+        const code = rows.heads.declareType(new TypeBinding(declaration, site, slot));
+        variables.replace(key, code);
     }
     return true;
 }
@@ -203,7 +203,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             let target = local !== 0 && rows.heads.sourceType(local).owner.index() === next - 1 ? local : symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
                 const core = closure.core.lookup(syntax.spelling(node));
-                if (core !== null) target = core.position + 1;
+                if (core?.kind === "Scalar") target = core.position + 1;
             }
             rows.typeBindings.append(target);
             if (target === 0 && !symbols.broken(name, false)

@@ -1,5 +1,6 @@
-import type { ConversionRule, Scalar } from "../model/core.js";
+import type { ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { type ArithmeticPolicy, type NumericOperator, policy } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -10,13 +11,40 @@ type HeaderUse = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" 
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "LiteralSign" | "Positive" | "Negate" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export class Arithmetic {
+    readonly kind: "Arithmetic" = "Arithmetic";
+    readonly operator: NumericOperator;
+    readonly domain: NumericKind;
+    readonly policy: ArithmeticPolicy;
+    readonly type: TypeId;
+
+    constructor(operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean) {
+        this.operator = operator;
+        this.domain = domain;
+        this.policy = policy(operator, domain, checked);
+        this.type = type;
+    }
+}
+
+export class OverflowAction {
+    readonly kind: "OverflowTarget" | "CheckOverflow";
+    readonly scope: OverflowScope;
+    readonly type: TypeId;
+
+    constructor(kind: "OverflowTarget" | "CheckOverflow", scope: OverflowScope, type: TypeId) {
+        this.kind = kind;
+        this.scope = scope;
+        this.type = type;
+    }
+}
 
 export class NumericAction {
     readonly kind: "Numeric" = "Numeric";
@@ -83,9 +111,13 @@ export class Conversion {
     readonly type: TypeId;
     readonly target: ConversionTarget;
 
-    constructor(result: TypeId, target: ConversionTarget) {
+    readonly policy: ArithmeticPolicy;
+
+    constructor(result: TypeId, target: ConversionTarget, checked: boolean) {
         this.type = result;
         this.target = target;
+        this.policy = target.rule === "IntegerModulo" ? (checked ? "Checked" : "Wrapping")
+            : target.rule === "Preserve" ? "Exact" : "IEEE";
     }
 }
 

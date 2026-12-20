@@ -156,6 +156,18 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     if (bodies.actionAt(callee) !== operation.target) throw new Error("Wrong source endpoint");
                 }
             }
+            if (operation.kind === "OverflowTarget" && bindings.value(syntax, scope, site) !== operation.scope) {
+                throw new Error("Crossed overflow intrinsic");
+            }
+            if (operation.kind === "CheckOverflow") {
+                let callee = syntax.child(site, 0);
+                while (syntax.kind(callee) === "GroupedExpression") callee = syntax.child(callee, 0);
+                const target = bodies.actionAt(callee);
+                if (target?.kind !== "OverflowTarget" || target.scope !== operation.scope
+                    || syntax.childCount(site) !== 2 || bodies.actionAt(syntax.child(site, 1))?.type.index() !== operation.type.index()) {
+                    throw new Error("Wrong checked expression");
+                }
+            }
             if (operation.kind === "ConversionTarget") {
                 const receiver = bindings.value(syntax, scope, site);
                 if (receiver !== operation.scalar || headers.types().kind(headers.types().resultType(operation.type)) !== receiver.domain) {

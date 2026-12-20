@@ -32,10 +32,20 @@ export class Scalar {
     }
 }
 
+export class OverflowScope {
+    readonly kind: "OverflowScope" = "OverflowScope";
+    readonly name = "checked";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export type CoreValue = Scalar | OverflowScope;
+
 export class CoreCatalog {
     readonly prelude: boolean;
     private names = new TextIndex(0xffff_ffff);
-    private declarations = new List<Scalar>();
+    private declarations = new List<CoreValue>();
 
     constructor(prelude: boolean) {
         this.prelude = prelude;
@@ -49,18 +59,23 @@ export class CoreCatalog {
         this.scalar("uint64", "UInt64");
         this.scalar("float32", "Float32");
         this.scalar("float64", "Float64");
+        this.declare(new OverflowScope(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
-        const slot = this.names.intern(name);
-        if (slot !== this.declarations.count()) throw new Error("Duplicate core declaration");
-        this.declarations.append(new Scalar(slot, name, domain));
+        this.declare(new Scalar(this.declarations.count(), name, domain));
+    }
+
+    private declare(this: mut<CoreCatalog>, value: CoreValue): void {
+        const slot = this.names.intern(value.name);
+        if (slot !== this.declarations.count() || slot !== value.position) throw new Error("Duplicate core declaration");
+        this.declarations.append(value);
     }
 
     count(): uint32 { return this.declarations.count(); }
-    at(position: uint32): Scalar { return this.declarations.at(position); }
+    at(position: uint32): CoreValue { return this.declarations.at(position); }
 
-    lookup(name: string): Scalar | null {
+    lookup(name: string): CoreValue | null {
         const slot = this.names.lookup(name);
         return slot === null ? null : this.at(slot);
     }

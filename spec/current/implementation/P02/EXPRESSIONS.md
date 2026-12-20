@@ -65,6 +65,41 @@ zero. Floating bits use the selected IEEE format. LiteralSign means the
 sign is **already in** those bits. Positive and Negate act on established
 values. No consumer reapplies a literal sign or rounds a token again.
 
+## Built-in operations
+
+After a completed operand the scanner can compose adjacent angles into
+shifts and comparisons. It cannot do this at a type closer. In decreasing
+precedence: calls, prefix, multiplicative, additive, shifts, ordered
+comparisons, equality, bitwise AND, XOR, OR, logical AND, logical OR,
+conditional. No chained numeric comparison or integer truthiness.
+
+A single known numeric destination, including a fixed direct or callable
+formal, can contextualize literal-only arithmetic. An established operand
+determines the peer literal's type. A comparison's boolean result never
+types its inputs. Select the shift count independently in uint32. Return
+the Arithmetic use with operator(), operandDomain(), arithmeticPolicy()
+and its actual result type. Operand order remains the source child order.
+Wrapping and Checked apply to integer operations with an overflow mode,
+Exact to operations without one, IEEE to floating operations. Conversion
+also supplies its rule, including truncation with a mandatory range test.
+
+Only a bound core overflow operation opens a checked expression. It
+has a value role and no type role. OverflowTarget and CheckOverflow
+share its actual definition. The lexical body includes argument
+expressions, not called bodies. A nested checked expression owns its own
+arithmetic. Reject NUM03 when the scope has no applicable operation.
+
+For [statically known operands](../../GENERICS.md#constant-expressions)
+use the selected operations, never text analysis. Traverse on demand
+under the semantic work limit, charging before visiting each occurrence.
+Check structural eligibility in **both** arms but compute the selected
+arm only. An ordinary invocation anywhere disqualifies the expression;
+a reached arithmetic fault supplies no constant result, not a fabricated
+number. Memoize requested subexpressions in their checking context, not
+every source operation or a global table. A known count outside the
+left domain's width is NUM04 at the count with the left operand related.
+Retain the runtime operation even for a valid known count.
+
 ## Checked source
 
 Check each child under its actual position in source order using an

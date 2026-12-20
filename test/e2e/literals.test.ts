@@ -115,9 +115,9 @@ test("unconstrained defaults, explicit conversions and signs on established oper
     const { expression, use, domain } = context;
     assert.equal(domain(expression()), "Int32");
     assert.equal(domain(expression(1)), "Float64");
-    assert.equal(expression(2).kind(), "Negate");
+    assert.equal(expression(2).operator(), "Negate");
     assert.equal(domain(expression(2)), "Int8");
-    assert.equal(expression(3).kind(), "Positive");
+    assert.equal(expression(3).operator(), "Positive");
     assert.equal(expression(4).conversionRule(), "TruncateOrFault");
     assert.equal(domain(use(expression(4).argumentAt(0))), "Float64");
     assert.equal(expression(5).conversionRule(), "IntegerModulo");

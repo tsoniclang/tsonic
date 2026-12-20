@@ -1,5 +1,6 @@
 export type uint32 = number;
 export type int32 = number;
+export type float64 = number;
 export type mut<Value> = Value;
 export interface ImplicitlyCopyable {}
 

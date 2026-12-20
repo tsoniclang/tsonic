@@ -27,6 +27,10 @@ substitution are not yet supported. Scalar annotations (`int8` through
 numbers resolve to compiler declarations, not spelling matches. Integer
 and decimal literals retain their spelling. The reader exposes selected
 bits, including signed zero, without asking a target to parse source text.
+Scalar arithmetic, bit operations, shifts and comparisons carry the
+selected domain and overflow rule. For example, `checked(x + 1)` requests
+an overflow fault for integer addition; the same operation outside
+`checked` wraps. An invalid known shift count is a source error.
 Omit the last `prelude` argument for the default vocabulary or pass
 `false` to require explicit imports from `"tsonic/core"`.
 This is not the full language and the frontend does not emit JavaScript.

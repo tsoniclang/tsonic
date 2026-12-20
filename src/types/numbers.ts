@@ -1,15 +1,16 @@
 import type { NumericKind } from "../model/core.js";
 import type { int32, uint32 } from "../platform/core.js";
-import { Magnitude } from "../platform/magnitude.js";
+import { Wide } from "../platform/wide.js";
 import type { Literal } from "./literals.js";
 
-const one = Magnitude.of(1);
+const one = Wide.of(1);
 
 export class NumericBits {
+    readonly kind: "Number" = "Number";
     readonly high: uint32;
     readonly low: uint32;
 
-    constructor(magnitude: Magnitude) {
+    constructor(magnitude: Wide) {
         this.high = magnitude.high();
         this.low = magnitude.low();
     }
@@ -34,14 +35,14 @@ export function signedInteger(domain: NumericKind): boolean {
     return domain === "Int8" || domain === "Int16" || domain === "Int32" || domain === "Int64";
 }
 
-function binaryExponent(numerator: Magnitude, denominator: Magnitude): int32 {
+function binaryExponent(numerator: Wide, denominator: Wide): int32 {
     const difference: int32 = numerator.bits() - denominator.bits();
     const comparison = difference < 0 ? numerator.shift(-difference).compare(denominator)
         : numerator.compare(denominator.shift(difference));
     return comparison < 0 ? difference - 1 : difference;
 }
 
-function roundEven(value: Literal, shift: int32): Magnitude {
+function roundEven(value: Literal, shift: int32): Wide {
     const above = shift > 0 ? value.numerator.shift(shift) : value.numerator;
     const below = shift < 0 ? value.denominator.shift(-shift) : value.denominator;
     const base = above.quotient(below);
@@ -53,15 +54,15 @@ function roundEven(value: Literal, shift: int32): Magnitude {
 function floatBits(value: Literal, negative: boolean, width: uint32): NumericBits | null {
     const fraction: int32 = width === 32 ? 23 : 52;
     const bias: int32 = width === 32 ? 127 : 1023;
-    const sign = negative ? one.shift(width - 1) : Magnitude.of(0);
+    const sign = negative ? one.shift(width - 1) : Wide.of(0);
     if (value.numerator.bits() === 0) return new NumericBits(sign);
     const exponent = binaryExponent(value.numerator, value.denominator);
     if (exponent > bias) return null;
     const normal = exponent < 1 - bias ? 1 - bias : exponent;
     const significand = roundEven(value, fraction - normal);
-    const offset = Magnitude.of(normal + bias - 1).shift(fraction);
+    const offset = Wide.of(normal + bias - 1).shift(fraction);
     const bits = offset.add(significand);
-    if (bits.compare(Magnitude.of(2 * bias + 1).shift(fraction)) >= 0) return null;
+    if (bits.compare(Wide.of(2 * bias + 1).shift(fraction)) >= 0) return null;
     return new NumericBits(sign.add(bits));
 }
 

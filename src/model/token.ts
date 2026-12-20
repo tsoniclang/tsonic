@@ -1,6 +1,7 @@
 export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "LParen" | "RParen" | "Colon" | "LBrace" | "RBrace" | "Semicolon"
     | "LBracket" | "RBracket" | "At" | "Comma" | "Dot" | "Less" | "Greater" | "Tilde"
+    | "LessEqual" | "GreaterEqual" | "ShiftLeft" | "ShiftRight" | "ShiftLeftAssign" | "ShiftRightAssign"
     | "Plus" | "Minus" | "Star" | "Slash" | "Percent" | "Xor" | "Amp" | "Pipe"
     | "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" | "PercentAssign"
     | "XorAssign" | "AmpAssign" | "PipeAssign" | "And" | "Or" | "Coalesce" | "Question"

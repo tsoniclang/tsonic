@@ -1,7 +1,8 @@
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
-import type { ConversionRule, NumericKind, Scalar } from "../model/core.js";
+import type { ConversionRule, CoreValue, NumericKind } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
+import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { isUint32, type uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
@@ -29,12 +30,16 @@ export class CheckedRoot {
 }
 
 export class CheckedCore {
-    readonly #definition: Scalar;
+    readonly #definition: CoreValue;
 
-    constructor(definition: Scalar) { this.#definition = definition; }
+    constructor(definition: CoreValue) { this.#definition = definition; }
 
     name(): string { return this.#definition.name; }
-    domain(): NumericKind { return this.#definition.domain; }
+    kind(): CoreValue["kind"] { return this.#definition.kind; }
+    domain(): NumericKind {
+        if (this.#definition.kind !== "Scalar") throw new Error("Not a scalar");
+        return this.#definition.domain;
+    }
 }
 
 export class CheckedLink {
@@ -60,7 +65,7 @@ export class CheckedLink {
 
     valueCore(): CoreRef | null {
         const binding = this.#binding.value;
-        return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
+        return binding === null || binding.kind === "Family" ? null : this.#data.refs.issue("core", binding.position);
     }
 
     typeDeclaration(): DeclarationRef | null {
@@ -199,9 +204,28 @@ export class CheckedUse {
             return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
         }
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
         if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
         if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
         return null;
+    }
+
+    operator(): NumericOperator {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Arithmetic") throw new Error("Not arithmetic");
+        return action.operator;
+    }
+
+    operandDomain(): NumericKind {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Arithmetic") throw new Error("Not arithmetic");
+        return action.domain;
+    }
+
+    arithmeticPolicy(): ArithmeticPolicy {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Arithmetic" && action?.kind !== "Convert") throw new Error("Not a numeric operation");
+        return action.policy;
     }
 
     literalHigh(): uint32 {

@@ -68,6 +68,28 @@ export class Scanner {
         return this.decoded;
     }
 
+    infixKind(this: mut<Scanner>): TokenKind {
+        const initial = this.kind();
+        if (initial !== "Less" && initial !== "Greater") return initial;
+        const left = initial === "Less";
+        if (this.peek() === 0x3d) {
+            this.cursor.read();
+            this.current = left ? "LessEqual" : "GreaterEqual";
+        } else if (this.peek() === (left ? 0x3c : 0x3e)) {
+            this.cursor.read();
+            this.current = left ? "ShiftLeft" : "ShiftRight";
+            if (this.peek() === 0x3d) {
+                this.cursor.read();
+                this.current = left ? "ShiftLeftAssign" : "ShiftRightAssign";
+            } else if (!left && this.peek() === 0x3e) {
+                this.cursor.read();
+                if (this.peek() === 0x3d) this.cursor.read();
+                this.current = "Other";
+            }
+        }
+        return this.kind();
+    }
+
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
         if (reports.stopped()) return false;
         if (this.current === "End") return true;

@@ -1,21 +1,21 @@
 import { base, digit } from "../model/digits.js";
 import type { Span } from "../model/span.js";
 import type { uint32 } from "../platform/core.js";
-import { Magnitude } from "../platform/magnitude.js";
+import { Wide } from "../platform/wide.js";
 import type { SourceText } from "../platform/text.js";
 
-const zero = Magnitude.of(0);
-const one = Magnitude.of(1);
+const zero = Wide.of(0);
+const one = Wide.of(1);
 const decimalPrecision = 800;
-const scaleLimit = Magnitude.of(1200);
+const scaleLimit = Wide.of(1200);
 
 export class Literal {
     readonly form: "Integer" | "Float";
-    readonly numerator: Magnitude;
-    readonly denominator: Magnitude;
+    readonly numerator: Wide;
+    readonly denominator: Wide;
     readonly sticky: boolean;
 
-    constructor(form: "Integer" | "Float", numerator: Magnitude, denominator: Magnitude, sticky: boolean) {
+    constructor(form: "Integer" | "Float", numerator: Wide, denominator: Wide, sticky: boolean) {
         this.form = form;
         this.numerator = numerator;
         this.denominator = denominator;
@@ -45,9 +45,9 @@ function integer(source: SourceText, span: Span): Literal | null {
     return new Literal("Integer", magnitude, one, false);
 }
 
-function powerOfTen(power: uint32): Magnitude {
+function powerOfTen(power: uint32): Wide {
     let exponent = power;
-    let factor = Magnitude.of(10);
+    let factor = Wide.of(10);
     let result = one;
     while (exponent !== 0) {
         if ((exponent & 1) !== 0) result = result.multiply(factor);
@@ -86,8 +86,8 @@ function decimal(source: SourceText, span: Span): Literal | null {
         }
     }
     if (precision === 0) return new Literal("Float", zero, one, false);
-    let up = Magnitude.of(discarded);
-    let down = Magnitude.of(fraction);
+    let up = Wide.of(discarded);
+    let down = Wide.of(fraction);
     if (position < span.end()) {
         const sign = source.scalarAt(position);
         if (sign === 0x2b || sign === 0x2d) position += 1;

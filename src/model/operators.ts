@@ -1,0 +1,33 @@
+import { floating, type NumericKind } from "./core.js";
+
+export type OrderedOperator = "Less" | "LessEqual" | "Greater" | "GreaterEqual";
+export type BinaryOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder"
+    | "BitAnd" | "BitOr" | "BitXor" | "ShiftLeft" | "ShiftRight" | OrderedOperator;
+export type NumericOperator = BinaryOperator | "Positive" | "Negate" | "Complement";
+export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
+
+export function comparison(operator: NumericOperator): boolean {
+    return operator === "Less" || operator === "LessEqual" || operator === "Greater" || operator === "GreaterEqual";
+}
+
+export function shift(operator: NumericOperator): boolean {
+    return operator === "ShiftLeft" || operator === "ShiftRight";
+}
+
+export function integerOnly(operator: NumericOperator): boolean {
+    return shift(operator) || operator === "Complement" || operator === "BitAnd" || operator === "BitOr" || operator === "BitXor";
+}
+
+export function policy(operator: NumericOperator, domain: NumericKind, checked: boolean): ArithmeticPolicy {
+    if (floating(domain)) return "IEEE";
+    switch (operator) {
+        case "Negate":
+        case "Add":
+        case "Subtract":
+        case "Multiply":
+        case "Divide":
+        case "Remainder":
+        case "ShiftLeft": return checked ? "Checked" : "Wrapping";
+        default: return "Exact";
+    }
+}

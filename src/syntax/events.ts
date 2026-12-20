@@ -1,10 +1,11 @@
+import type { BinaryOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
-export type InfixForm = "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
-export type ExpressionForm = "Call" | "GroupedExpression" | "LogicalNot" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
+export type InfixForm = BinaryOperator | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
+export type ExpressionForm = "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LiteralForm = "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
 type EnclosingForm = ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
