@@ -32,6 +32,7 @@ are not fallback behavior.
 - [JavaScript project and execution contract](JAVASCRIPT.md)
 - [Acceptance tests and expected observations](TESTING.md)
 - [Ordered implementation plan](PLAN.md)
+- [P01 implementation contracts, work order and exact acceptance cases](implementation/P01/README.md)
 
 **Evidence and review**
 - [Design study, primary references and target counterexamples](STUDY.md)

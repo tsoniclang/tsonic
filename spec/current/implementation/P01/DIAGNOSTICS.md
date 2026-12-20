@@ -1,0 +1,159 @@
+# P01 | Failures, limits and ordering
+
+The [LLD](../../LLD.md#7-diagnostics-and-failure-isolation) owns the outcome
+law. This page fixes the P01 charging points and causes. There is no
+fallback checker and no render-and-parse error protocol.
+
+## One cause, one producer
+
+`model/issues` owns nominal `InputIssue`, `Diagnostic` and
+read-only ranges over completed issues. Each code below denotes a named
+constant, not a message to parse. Give clients a stable `code()` spelling
+as shown. Use typed constructors for the facts in each family, never
+arbitrary data indexed by the spelling. Keep messages out of core storage.
+These codes are separate from the acceptance IDs in Testing and the V
+numbers in the workbook. A diagnostic has one producer; another phase
+can refer to its site but cannot emit it again.
+
+| Input code | Producer and primary data |
+| --- | --- |
+| IN01 | Invalid envelope, root shape or root key: field |
+| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics order |
+| IN03 | Missing row, malformed key/path or invalid byte view: inventory field |
+| IN04 | Duplicate module: repeated key |
+| IN05 | Malformed UTF-8: module key and diagnostic path |
+| IN06 | Missing application root: requested key, from `binding/modules` |
+
+Record exactly one input issue for this slice. Use [admission order](PROJECT.md#admission-order)
+as follows: validate envelope and root, then limits, count, row shapes,
+duplicates, decoding, root selection. For a malformed set of rows prefer
+missing row, then key, logical path, diagnostic path, byte view. Report
+the offending field category, not an arbitrary input position as identity.
+For repeated keys choose the first in canonical order. Invalid inputs have
+no syntax spans. Do not invent offset zero in a file that does not exist.
+
+| Source code | Owner | Required location and facts |
+| --- | --- | --- |
+| SYN01 | scan | Unterminated block comment: opening slash through EOF |
+| SYN02 | scan | Illegal source scalar in token position (e.g. NUL): that scalar |
+| SYN03 | declarations | Expected token or production: actual token span, expectation and actual kind |
+| SYN04 | declarations | Missing body after a complete result: semicolon or EOF, name as related site |
+| SYN05 | declarations | Reserved binding name: name span and spelling |
+| SYN06 | declarations | Outside implemented syntax: first unsupported scalar or token span, production being entered |
+| BIND01 | scopes | Duplicate definition: later binding name; earliest definition's name as related site |
+| ENTRY01 | application | No exported entry: EOF if absent; the binding name if a unique private `main` exists |
+| ENTRY02 | application | Exported `main` has a non-void result: result span, actual and required result type |
+| BODY01 | bodies | End of value-returning body reached: closing brace span, result type and related result span |
+
+`model/token` owns the closed `TokenKind` domain from the [scanner
+table](SYNTAX.md#a-scanner-contract), not the logic that classifies
+text. `model/issues` uses it for actual tokens. An expectation is one
+literal token kind or the named production BindingName or Result. For
+SYN06 name the production entered: Declaration, BindingName, Parameters,
+Result or Block. Use named primitive result facts Void and Boolean for
+ENTRY02 and BODY01, not references to a TypeId in a discarded program.
+No model import from syntax, binding, types, session or publication.
+
+Each source diagnostic carries the actual module key and path, source
+span and category. Record related sites in the producing rule's order.
+Record spans at discovery. Resolve zero-based lines and UTF-16 columns
+on rejection from the completed cursor index before releasing it; no
+line table or program in a diagnostic. A file reader is not required to
+render an error. SYN06 means unsupported **in
+this implementation**, not necessarily illegal in Tsonic. Do not use it
+for a missing component of an otherwise implemented declaration.
+Use the exact precedence in [Syntax](SYNTAX.md) and [Checking](CHECKING.md).
+
+## Counter ownership
+
+`model/limits` defines `LimitIssue`, the charge site (including the
+source code being attempted) and the unsigned capacity operation.
+`model/issues` uses those types and owns both sinks. Do not import issue
+payloads into `model/limits`; the attempted code is sufficient at a stop.
+There is **one** definition of each fact.
+The session owns two successive narrow sinks, not two whole-session budgets:
+
+- `Problems`: shared by project admission and root selection. Has
+  `admitModules(count)`, `remainingBytes()`, `admitBytes(key, count)`,
+  `invalid(issue)` and a terminal input/limit read. Count admission is
+  one shot. Begin with an empty sink. After validating the envelope and
+  limits, install the checked limits once, then admit the count. A bad
+  envelope or ceiling can therefore be reported without trusting it.
+- `Reports`: starts after successful admission. It stores the one node
+  counter, the one diagnostic counter and the source-issue rows for the
+  whole check. `admitNodes(count, site)`, `report(issue)`, `stopped()`,
+  `hasErrors()` and a final consuming read. Never pass callbacks that can
+  resume the session. A scanner may report; only the syntax builder may
+  admit nodes. Construct with the selected key, diagnostic path and the
+  validated limits from admission. Neither sink can read syntax or choose
+  language meaning. The final consuming read takes the completed line
+  index only for source rejection.
+
+`Problems` and `Reports` both expose `stopped(): boolean` and
+`capacity(site, bound)` for a physical refusal. The owning operation
+returns null or false immediately after recording it. A bad input ends
+`Problems` with an input issue, not a limit. No sink is needed to render
+a completed issue. Never build a second account from raw project fields.
+
+Each debit returns a boolean. A refused debit records **once** the
+dimension, admitted count before the request, requested increment,
+ceiling and cause site. The cause is the actual input activity (inventory
+or module key) or current module, operation and span. That is the complete
+request chain here; do not allocate a synthetic call stack. Check supplied
+widths first. A view wider than UInt32 cannot be truncated to create a
+request: report byte capacity with the original external width, before
+converting it to a row length. Preserve it at the input binding.
+
+| Dimension | Before what | Cost and site |
+| --- | --- | --- |
+| modules | First descriptor lookup or proportional work buffer | Supplied count once, inventory |
+| bytes | Decoder or text allocation for each admitted descriptor | Exact byte count including BOM/trivia, canonical key order |
+| nodes | First scan for a reached unit | 1 module node at `[0,0)` |
+| nodes | Commit of each complete function, before any of its syntax rows or name insertion | 4 nodes at the full declaration span, atomically |
+| diagnostics | Retaining a source error or its related rows | 1 per primary, at the attempted issue's code and span |
+
+If a host cannot represent an otherwise admitted input or a primitive
+explicitly reports physical exhaustion, distinguish that capacity cause
+from a configured budget refusal. Record the operation, original bound,
+site and observed capacity failure, not a fictional one-below charge.
+Do not catch unrelated host exceptions or promise recovery from process
+termination. IO failures before project acquisition are not compiler limits.
+
+Use `fits(used, request, ceiling)`, then increment. Zero cost fits an exact
+end. Never admit a prefix of the four-node group. The single pending token,
+four local spans and an uncommitted declaration need no proportional row
+storage. Input indices are bounded by modules, line starts by admitted
+text, distinct names and semantic rows by admitted syntax. Code-specific
+related sites are fixed in number. Diagnostic ordering uses at most a
+bounded index per retained issue. No charges per lookahead, repeated reader
+calls or per platform reallocation. P01 has no recursive grammar or static
+execution; their separate limits belong to the first owner needing them.
+
+## Control flow
+
+1. The first input refusal ends admission. `Invalid` is not capped by the
+   **source** diagnostics limit. A missing root and a bad body are not
+   competing causes: no file is parsed without an admitted root.
+2. Source errors are recoverable as specified. `report` records them once
+   and returns true if retained. `hasErrors()` is not `stopped()`. Never
+   republish a borrowed error at a caller. Record errors in execution
+   order, sort only for the final rejection.
+3. After **any refused debit** return immediately. Reusing the sink returns
+   the same first limit and changes no count, diagnostic or source state.
+   In particular do not advance the cursor, intern a name, allocate a row,
+   sort issues, call another owner or finalize a program after refusal.
+   Releasing private state is still required. A stop after earlier errors
+   yields `Limited` only, never a truncated `Rejected`.
+4. With no stop, check intact siblings. Suppress derived findings whose
+   prerequisite failed. For `Rejected` order by canonical module, start,
+   end, family (SYN, BIND, ENTRY, BODY), numeric suffix, then related spans in
+   lexicographic order. Never sort by locale, rendered text or heap
+   identity. The [fixture table](VERIFICATION.md) checks both actual
+   report order at a limit and final sorted order.
+5. An internal impossibility (e.g. a missing row below an admitted count)
+   fails the run as an invariant defect. Do not manufacture a source issue
+   or expose an accepted program.
+
+`ReferenceIssue` belongs to [reader queries](PUBLICATION.md), not these
+sinks. A bad query after publication cannot change the outcome or spend
+compilation budget.

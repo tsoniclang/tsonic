@@ -40,6 +40,12 @@ with only the seed development dependencies.
 
 **P01 — Project and first valid program.** Owner: Tsonic.
 
+Use the [P01 implementation contract](implementation/P01/README.md)
+for the grammar slice, shared types, decision owners and precise errors.
+The [assignment order](implementation/P01/ASSIGNMENTS.md) separates
+independent starts from required producer handoffs. Review the actual
+integrated compiler against the [workbook](implementation/P01/VERIFICATION.md).
+
 1. Expose only `checkSource` and the typed project/result boundary at
    the package root. Check independent clients against the actual emitted
    declarations. Do not export implementation modules. No forwarding entry,
