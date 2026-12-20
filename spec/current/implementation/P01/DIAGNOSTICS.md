@@ -6,8 +6,9 @@ fallback checker and no render-and-parse error protocol.
 
 ## One cause, one producer
 
-`model/issues` owns nominal `InputIssue`, `Diagnostic` and
-read-only ranges over completed issues. Each code below denotes a named
+`model/admission` owns nominal `InputIssue` and the `Problems` sink.
+`model/issues` owns `Diagnostic`, its read-only ranges and the `Reports`
+sink. The input issue range belongs to the invalid outcome. Each code below denotes a named
 constant, not a message to parse. Give clients a stable `code()` spelling
 as shown. Use typed constructors for the facts in each family, never
 arbitrary data indexed by the spelling. Keep messages out of core storage.
@@ -68,16 +69,16 @@ Use the exact precedence in [Syntax](SYNTAX.md) and [Checking](CHECKING.md).
 
 `model/limits` defines `LimitIssue`, the charge site (including the
 source code being attempted) and the unsigned capacity operation.
-`model/issues` uses those types and owns both sinks. Do not import issue
+Both sinks use the same limit types. Do not import issue
 payloads into `model/limits`; the attempted code is sufficient at a stop.
 There is **one** definition of each fact.
 The session owns two successive narrow sinks, not two whole-session budgets:
 
 - `Problems`: shared by project admission and root selection. Has
-  `admitModules(count)`, `remainingBytes()`, `admitBytes(key, count)`,
+  `admitModules(limits, count)`, `remainingBytes()`, `admitBytes(key, count)`,
   `invalid(issue)` and a terminal input/limit read. Count admission is
   one shot. Begin with an empty sink. After validating the envelope and
-  limits, install the checked limits once, then admit the count. A bad
+  limits, admit the count and install the byte ceiling in that operation. A bad
   envelope or ceiling can therefore be reported without trusting it.
 - `Reports`: starts after successful admission. It stores the one node
   counter, the one diagnostic counter and the source-issue rows for the
@@ -89,8 +90,9 @@ The session owns two successive narrow sinks, not two whole-session budgets:
   language meaning. The final consuming read takes the completed line
   index only for source rejection.
 
-`Problems` and `Reports` both expose `stopped(): boolean` and
-`capacity(site, bound)` for a physical refusal. The owning operation
+`Problems` and `Reports` both expose `stopped(): boolean`. A physical
+refusal uses `Problems.capacity(key, byteCount)` during decoding or
+`Reports.capacity(nameSpan)` when interning the binding. The owning operation
 returns null or false immediately after recording it. A bad input ends
 `Problems` with an input issue, not a limit. No sink is needed to render
 a completed issue. Never build a second account from raw project fields.

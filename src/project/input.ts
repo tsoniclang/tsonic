@@ -3,9 +3,9 @@ import { ModuleId } from "../model/ids.js";
 import { orderedPositions } from "../model/order.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
-import { byteWidth, decode, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
+import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
 import { List } from "../platform/list.js";
-import { validLabel } from "../platform/text.js";
+import { SourceText, validLabel } from "../platform/text.js";
 import { SourceInput, SourceProject } from "./input-data.js";
 
 export class AdmittedProject {
@@ -93,7 +93,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const size = byteWidth(bytes);
         const remaining = problems.remainingBytes();
         if (!problems.admitBytes(key, size)) return null;
-        const text = decode(bytes, remaining);
+        const text = SourceText.decode(bytes, remaining);
         if (text === "text-limit") return problems.capacity(key, size);
         if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
         units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text));

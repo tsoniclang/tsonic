@@ -84,7 +84,7 @@ export class Bodies {
 }
 
 export class BodyBuilder {
-    private rows = new List<CheckedBody>();
+    private rows: List<CheckedBody> | null = new List<CheckedBody>();
     private entries = new List<uint32 | null>();
     private declarations: Uint32Vector;
     private roles: Uint32Vector;
@@ -102,6 +102,7 @@ export class BodyBuilder {
 
     append(this: mut<BodyBuilder>, declaration: DeclarationId, definition: NodeId, name: NodeId,
         annotation: NodeId, block: NodeId, body: CheckedBody | null): void {
+        if (this.rows === null) throw new Error("Closed bodies");
         if (this.entries.count() !== declaration.index()) throw new Error("Body outside declaration order");
         this.entries.append(body === null ? null : this.rows.count());
         if (body !== null) this.rows.append(body);
@@ -111,5 +112,10 @@ export class BodyBuilder {
         this.associate(block, blockRole, declaration);
     }
 
-    finish(): Bodies { return new Bodies(this.rows, this.entries, this.declarations, this.roles); }
+    finish(this: mut<BodyBuilder>): Bodies {
+        const rows = this.rows;
+        if (rows === null) throw new Error("Closed bodies");
+        this.rows = null;
+        return new Bodies(rows, this.entries, this.declarations, this.roles);
+    }
 }

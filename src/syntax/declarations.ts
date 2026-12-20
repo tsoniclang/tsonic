@@ -108,52 +108,51 @@ class Parser {
     }
 
     private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
-        const scanner = this.scanner;
-        const start = scanner.start();
-        const exported = scanner.kind() === "Export";
-        if (exported && !scanner.scan(reports)) return false;
-        if (scanner.kind() !== "Function") {
-            return this.failure(reports, "Function", "Declaration", scanner.kind() !== "End");
+        const start = this.scanner.start();
+        const exported = this.scanner.kind() === "Export";
+        if (exported && !this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "Function") {
+            return this.failure(reports, "Function", "Declaration", this.scanner.kind() !== "End");
         }
-        if (!scanner.scan(reports)) return false;
-        if (!word(scanner.kind())) return this.failure(reports, "BindingName", "BindingName", false);
+        if (!this.scanner.scan(reports)) return false;
+        if (!word(this.scanner.kind())) return this.failure(reports, "BindingName", "BindingName", false);
         const name = this.span();
         if (reserved(this.text, name.start(), name.end())) {
             const spelling = this.text.slice(name.start(), name.end());
             if (spelling === null) throw new Error("Invalid reserved name");
-            reports.report(Finding.reserved(name, spelling));
+            if (reports.report(Finding.reserved(name, spelling))) this.scanner.scan(reports);
             return false;
         }
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind() !== "LParen") {
-            const prefix = scanner.kind() === "Other" && scanner.start() === name.end()
-                && !this.text.matches(scanner.start(), scanner.end(), "<");
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "LParen") {
+            const prefix = this.scanner.kind() === "Other" && this.scanner.start() === name.end()
+                && !this.text.matches(this.scanner.start(), this.scanner.end(), "<");
             return this.failure(reports, "LParen", prefix ? "BindingName" : "Parameters", false);
         }
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind() !== "RParen") {
-            return this.failure(reports, "RParen", "Parameters", word(scanner.kind()) || scanner.kind() === "LBrace");
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "RParen") {
+            return this.failure(reports, "RParen", "Parameters", word(this.scanner.kind()) || this.scanner.kind() === "LBrace");
         }
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind() !== "Colon") return this.failure(reports, "Colon", "Result", false);
-        if (!scanner.scan(reports)) return false;
-        const resultKind = scanner.kind();
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "Colon") return this.failure(reports, "Colon", "Result", false);
+        if (!this.scanner.scan(reports)) return false;
+        const resultKind = this.scanner.kind();
         if (resultKind !== "Void" && resultKind !== "BooleanType") {
             return this.failure(reports, "Result", "Result", word(resultKind) || resultKind === "LParen");
         }
         const result = this.span();
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind() === "Semicolon" || scanner.kind() === "End") {
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() === "Semicolon" || this.scanner.kind() === "End") {
             reports.report(Finding.missingBody(this.span(), name));
             return false;
         }
-        if (scanner.kind() !== "LBrace") return this.failure(reports, "LBrace", "Block", false);
+        if (this.scanner.kind() !== "LBrace") return this.failure(reports, "LBrace", "Block", false);
         this.inside = true;
-        const blockStart = scanner.start();
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind() !== "RBrace") return this.failure(reports, "RBrace", "Block", scanner.kind() !== "End");
-        return this.builder.appendFunction(exported, new Span(start, scanner.end()), name, result,
-            resultKind === "Void" ? "VoidType" : "BooleanType", new Span(blockStart, scanner.end()), reports);
+        const blockStart = this.scanner.start();
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "RBrace") return this.failure(reports, "RBrace", "Block", this.scanner.kind() !== "End");
+        return this.builder.appendFunction(exported, new Span(start, this.scanner.end()), name, result,
+            resultKind === "Void" ? "VoidType" : "BooleanType", new Span(blockStart, this.scanner.end()), reports);
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {

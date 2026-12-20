@@ -156,7 +156,7 @@ through an unrelated independent part you can finish correctly.
 
 ### 6 · Diagnostics and resource admission
 
-- **Write:** `model/token`, `model/limits` and `model/issues` and their
+- **Write:** `model/token`, `model/limits`, `model/admission`, `model/issues` and their
   `test/model/` tests. Own the
   code and cause vocabulary in [Diagnostics](DIAGNOSTICS.md).
 - **Inputs:** K values and P00 primitives only. Implement admission/refusal before sorting.

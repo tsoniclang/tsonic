@@ -127,7 +127,9 @@ var void while with yield
 diagnostic. Otherwise recognize SYN04, SYN05 and an explicit SYN06 case before
 SYN03. Use SYN06 for Other and unimplemented top-level forms; use SYN03 for
 a wrong or absent required delimiter. Never emit another diagnostic for
-the same incomplete construct. Mark syntax incomplete. Keep the next
+the same incomplete construct. A rejected binding word belongs to that
+header, even when spelled `function` or `export`; consume it after the
+diagnostic is admitted. Mark syntax incomplete. Keep the next
 top-level Export or Function unconsumed if it is already a trustworthy
 restart after a malformed header. On a bodyless `;` consume it and
 resume. On EOF stop. Otherwise skip known tokens to a top-level semicolon

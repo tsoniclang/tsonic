@@ -123,6 +123,10 @@ table. Native hosts may use an owner-bound identity and compact ordinal.
 Do not use JS object addresses of table elements or a weak mapping per
 syntax row. No global registry retaining prior programs.
 
+Keep the domain type invariant in the seed's emitted declarations. A
+private field alone can disappear behind a single private brand at
+declaration emit, making two unrelated domains type-compatible. Verify
+the declaration client separately from the runtime brand checks.
 Use `same(other)` on two references **of the same domain** to compare
 their genuine owner and position, not wrapper identity. A foreign owner
 is unequal even at the same position. The method is not a substitute for

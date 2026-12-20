@@ -74,11 +74,15 @@ export class SyntaxBuilder {
         const nameIndex = rows.words.intern(word);
         if (nameIndex === null) return reports.capacity(name);
         const position = rows.functions.count();
-        rows.functions.append(rows.append(functionKind, declaration, position));
+        const definition = rows.append(functionKind, declaration, position);
+        const identifier = rows.append(nameKind, name, nameIndex);
+        const annotation = rows.append(resultKind === "VoidType" ? voidKind : booleanKind, result, 0);
+        const body = rows.append(blockKind, block, 0);
+        rows.functions.append(definition);
         rows.exports.append(exported ? 1 : 0);
-        rows.names.append(rows.append(nameKind, name, nameIndex));
-        rows.results.append(rows.append(resultKind === "VoidType" ? voidKind : booleanKind, result, 0));
-        rows.blocks.append(rows.append(blockKind, block, 0));
+        rows.names.append(identifier);
+        rows.results.append(annotation);
+        rows.blocks.append(body);
         return true;
     }
 

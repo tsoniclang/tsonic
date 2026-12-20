@@ -7,7 +7,7 @@ import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
 export type Actual = TokenKind | "Boolean" | "Fallthrough";
-export type Expected = Expectation | "Value";
+export type Expected = Expectation | "Boolean";
 
 export class Finding {
     readonly code: SourceCode;
@@ -58,7 +58,7 @@ export class Finding {
     }
 
     static fallthrough(span: Span, result: Span): Finding {
-        return new Finding("BODY01", span, result, "Value", "Fallthrough", null, null);
+        return new Finding("BODY01", span, result, "Boolean", "Fallthrough", null, null);
     }
 }
 

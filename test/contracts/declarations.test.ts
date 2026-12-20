@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { test } from "node:test";
+import ts from "typescript";
+
+test("installed-shape declarations distinguish the owners of every public reference", () => {
+    const prelude = [
+        'import type { CheckedProgram, NodeRef } from "@tsonic/host";',
+        "declare const program: CheckedProgram;",
+        "const entry = program.entry(program.root().entry()).value();",
+        "const source = program.source(program.root().module()).value();",
+    ];
+    const cases: [string, number | null][] = [
+        ["const node: NodeRef = entry.body(); program.use(node, entry.context());", null],
+        ["source.node(entry.resultType());", 2345],
+        ["program.type(entry.body());", 2345],
+        ["program.entry(entry.context());", 2345],
+        ["program.use(entry.body(), program.root().entry());", 2345],
+        ["program.exits(entry.declaration(), entry.context());", 2345],
+        ["program.contexts(program.entries().at(0));", 2345],
+        ["entry.body().same(entry.resultType());", 2345],
+        ["const nodes: typeof source.nodes = program.entries;", 2322],
+        ["source.node({ same() { return true; } });", 2345],
+        ["new NodeRef(0);", 2693],
+        ['import { References } from "@tsonic/host";', 2305],
+        ['import { References } from "@tsonic/host/dist/checked/references.js";', 2307],
+    ];
+    const options: ts.CompilerOptions = {
+        strict: true, noEmit: true, types: [], module: ts.ModuleKind.NodeNext,
+        target: ts.ScriptTarget.ES2024, lib: ["lib.es2024.d.ts"],
+    };
+    const host = ts.createCompilerHost(options);
+    const clients = new Map<string, string>();
+    const expected: [string, number, number][] = [];
+    for (const [index, [line, error]] of cases.entries()) {
+        const name = resolve("test/contracts/client-" + index + ".mts");
+        clients.set(name, [...prelude, line].join("\n"));
+        if (error !== null) expected.push([name, prelude.length, error]);
+    }
+    const read = host.readFile;
+    host.readFile = file => clients.get(file) ?? read(file);
+    const program = ts.createProgram([...clients.keys()], options, host);
+    assert.ok(program.getSourceFile(resolve("dist/index.d.ts")));
+    const actual = ts.getPreEmitDiagnostics(program).map(issue => {
+        if (!issue.file || issue.start === undefined) assert.fail(ts.flattenDiagnosticMessageText(issue.messageText, "\n"));
+        return [issue.file.fileName, issue.file.getLineAndCharacterOfPosition(issue.start).line, issue.code];
+    });
+    assert.deepEqual(actual, expected.sort(([left], [right]) => left.localeCompare(right)));
+});

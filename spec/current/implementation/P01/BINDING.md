@@ -36,7 +36,7 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `functionNode(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
-| `first(name)` | Earliest defining declaration or absence |
+| `first(name)` | Earliest defining declaration for a committed name. `syntax.findName(text)` reports absence before lookup |
 | `duplicated(name)` | Whether the family is already ill-formed in this slice |
 | `exported(syntax, id)` | `syntax.isExported(functionNode(id))`, with the same module's syntax, no retained loan or duplicate bit |
 

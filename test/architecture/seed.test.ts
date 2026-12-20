@@ -5,6 +5,10 @@ import { test } from "node:test";
 import ts from "typescript";
 
 const inputs = new Map<string, readonly string[]>([
+    ["index.ts", ["./check/session.js", "./check/operations.js", "./checked/outcome.js", "./checked/program.js",
+        "./checked/observations.js", "./checked/references.js", "./checked/source.js", "./model/admission.js",
+        "./model/issues.js", "./model/limits.js", "./model/project.js", "./model/span.js", "./model/token.js",
+        "./project/input-data.js", "./syntax/tree.js", "./types/formation.js"]],
     ["binding/modules.ts", ["../model/admission.js", "../model/ids.js", "../platform/core.js", "../project/input.js"]],
     ["binding/scopes.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
         "../platform/uint32-vector.js", "../syntax/tree.js"]],
@@ -13,6 +17,21 @@ const inputs = new Map<string, readonly string[]>([
     ["check/bodies.ts", ["../binding/scopes.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
         "../signatures/headers.js", "../syntax/tree.js", "./operations.js"]],
     ["check/operations.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../platform/uint32-vector.js"]],
+    ["check/session.ts", ["../binding/modules.js", "../binding/scopes.js", "../checked/finalize.js", "../checked/outcome.js",
+        "../model/admission.js", "../model/issues.js", "../project/input.js", "../project/input-data.js",
+        "../signatures/headers.js", "../syntax/declarations.js", "./application.js", "./bodies.js"]],
+    ["checked/data.ts", ["../binding/scopes.js", "../check/operations.js", "../model/ids.js", "../signatures/headers.js",
+        "../syntax/tree.js", "./references.js"]],
+    ["checked/finalize.ts", ["../binding/scopes.js", "../check/operations.js", "../model/ids.js", "../platform/core.js",
+        "../signatures/headers.js", "../syntax/tree.js", "./data.js", "./program.js"]],
+    ["checked/observations.ts", ["../check/operations.js", "../model/ids.js", "../platform/core.js",
+        "../types/formation.js", "./data.js", "./references.js"]],
+    ["checked/outcome.ts", ["../model/admission.js", "../model/issues.js", "../model/limits.js",
+        "../platform/choice.js", "../platform/core.js", "./program.js"]],
+    ["checked/program.ts", ["../model/ids.js", "./data.js", "./observations.js", "./references.js", "./source.js"]],
+    ["checked/references.ts", ["../platform/choice.js", "../platform/core.js", "../platform/identity.js"]],
+    ["checked/source.ts", ["../model/ids.js", "../model/project.js", "../model/span.js", "../platform/core.js",
+        "../syntax/tree.js", "./data.js", "./references.js"]],
     ["model/admission.ts", ["../platform/choice.js", "../platform/core.js", "../platform/input.js", "./limits.js", "./project.js"]],
     ["model/ids.ts", ["../platform/core.js"]],
     ["model/issues.ts", ["../platform/core.js", "../platform/list.js", "./limits.js", "./order.js", "./project.js", "./span.js", "./token.js"]],
@@ -26,7 +45,7 @@ const inputs = new Map<string, readonly string[]>([
     ["platform/choice.ts", []],
     ["platform/core.ts", []],
     ["platform/identity.ts", ["./choice.js", "./core.js"]],
-    ["platform/input.ts", ["./core.js", "./text.js"]],
+    ["platform/input.ts", ["./core.js"]],
     ["platform/list.ts", ["./core.js"]],
     ["platform/text.ts", ["./core.js"]],
     ["platform/text-index.ts", ["./core.js"]],
@@ -95,8 +114,14 @@ test("the inventory sees type edges and re-exports, and refuses dynamic loading"
     ]) assert.throws(() => dependencies("sample.ts", statement), /static ESM/);
 });
 
-test("the private seed exposes neither a checker nor an implementation subpath", () => {
-    for (const specifier of ["@tsonic/host", "@tsonic/host/dist/model/source.js"]) {
+test("only the checked source contract is exported", async () => {
+    const contract = await import("@tsonic/host");
+    assert.deepEqual(Object.keys(contract).sort(), [
+        "Accepted", "Invalid", "Limited", "ModuleKey", "ProjectLimits",
+        "Rejected", "SourceInput", "SourceProject", "checkSource",
+    ]);
+    for (const specifier of ["@tsonic/host/dist/model/source.js", "@tsonic/host/dist/project/node.js",
+        "@tsonic/host/dist/checked/program.js", "@tsonic/host/package.json"]) {
         assert.throws(() => import.meta.resolve(specifier), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
     }
 });

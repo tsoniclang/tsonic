@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkSource, Invalid, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+
+const root = new ModuleKey("package", "entry");
+const limits = new ProjectLimits(1, 31, 5, 0);
+const project = (inputs) => new SourceProject(root, inputs, limits);
+const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
+
+function invalid(input, code, field) {
+    const outcome = checkSource(input);
+    assert.equal(outcome.kind(), Invalid);
+    const issue = outcome.inputIssues().at(0);
+    assert.deepEqual([issue.code(), issue.field()], [code, field]);
+}
+
+test("untyped projects cannot pass a structural imitation or silently coerce limits or views", () => {
+    for (const value of [null, {}, undefined, { ...project([]) }]) invalid(value, "IN01", "project");
+    for (const key of [null, {}, new ModuleKey("", "entry"), new ModuleKey("pkg", "\ud800")]) {
+        invalid(new SourceProject(key, [], limits), "IN01", "root");
+    }
+    invalid(project(null), "IN01", "inputs");
+    invalid(new SourceProject(root, [], {}), "IN01", "limits");
+    for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
+        for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics"].entries()) {
+            const caps = [1, 31, 5, 0];
+            caps[index] = amount;
+            invalid(new SourceProject(root, [], new ProjectLimits(...caps)), "IN02", field);
+        }
+    }
+    invalid(project(new Array(1)), "IN03", "row");
+    invalid(project([{}]), "IN03", "row");
+    invalid(project([new SourceInput(null, "a", "b", new Uint8Array())]), "IN03", "key");
+    invalid(project([new SourceInput(root, "", "b", new Uint8Array())]), "IN03", "logicalPath");
+    invalid(project([new SourceInput(root, "a", 3, new Uint8Array())]), "IN03", "diagnosticPath");
+    const detached = new Uint8Array(4);
+    structuredClone(detached, { transfer: [detached.buffer] });
+    for (const bytes of [detached, new Uint8Array(new SharedArrayBuffer(4)), new Int8Array(4), [], null]) {
+        invalid(project([file(bytes)]), "IN03", "utf8");
+    }
+});
+
+test("copied and wrong-domain references cannot select even an in-range row", () => {
+    const input = project([file(new TextEncoder().encode("export function main(): void {}"))]);
+    const program = checkSource(input).program();
+    const entry = program.entry(program.root().entry()).value();
+    const peer = checkSource(input).program();
+    const foreign = peer.entry(peer.root().entry()).value();
+    const body = entry.body();
+    for (const ref of [null, {}, { ...body }, Object.create(body), 0, entry.resultType(),
+        { same() { throw new Error("must not call client code"); } }]) {
+        assert.equal(program.contexts(ref).issue().code(), "REF01");
+        assert.equal(program.use(ref, foreign.context()).issue().code(), "REF01");
+        assert.equal(program.use(foreign.body(), ref).issue().code(), "REF02");
+    }
+    assert.equal(program.use(body, entry.context()).value().kind(), "Block");
+});

@@ -106,7 +106,7 @@ test("two diagnostic capacity publishes sorted ENTRY02 and BODY01", () => {
     assert.equal(firstDiagnostic.actual(), "Boolean");
     assert.equal(secondDiagnostic.code(), "BODY01");
     assert.equal(secondDiagnostic.span().start(), 33);
-    assert.equal(secondDiagnostic.expected(), "Value");
+    assert.equal(secondDiagnostic.expected(), "Boolean");
     assert.equal(secondDiagnostic.actual(), "Fallthrough");
     assert.equal(secondDiagnostic.related().count(), 1);
     assert.equal(secondDiagnostic.related().at(0).span().start(), 24);

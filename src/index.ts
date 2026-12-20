@@ -1,0 +1,20 @@
+export { checkSource } from "./check/session.js";
+export { Accepted, Rejected, Invalid, Limited } from "./checked/outcome.js";
+export { ModuleKey, ProjectLimits } from "./model/project.js";
+export { SourceInput, SourceProject } from "./project/input-data.js";
+
+export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
+export type { CheckedProgram } from "./checked/program.js";
+export type { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedRoot, CheckedType, CheckedUse,
+    ExitRange } from "./checked/observations.js";
+export type { ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
+    NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
+export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";
+export type { UseKind } from "./check/operations.js";
+export type { InputCode, InputIssue } from "./model/admission.js";
+export type { Actual, Diagnostic, Diagnostics, Expected, Location, RelatedSites } from "./model/issues.js";
+export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";
+export type { Span } from "./model/span.js";
+export type { Expectation, Production, TokenKind } from "./model/token.js";
+export type { NodeKind } from "./syntax/tree.js";
+export type { TypeKind } from "./types/formation.js";

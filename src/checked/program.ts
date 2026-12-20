@@ -1,0 +1,76 @@
+import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import type { ProgramData } from "./data.js";
+import { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedRoot, CheckedType, CheckedUse,
+    ExitRange } from "./observations.js";
+import { type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
+    type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";
+import { SourceUnit } from "./source.js";
+
+export class CheckedProgram {
+    readonly #data: ProgramData;
+
+    constructor(data: ProgramData) {
+        this.#data = data;
+    }
+
+    root(): CheckedRoot { return new CheckedRoot(this.#data); }
+    modules(): ModuleRange { return new ReferenceRange(this.#data.refs, "module", 0, 1); }
+
+    source(module: ModuleRef): Read<SourceUnit> {
+        const result = this.#data.refs.validate("module", module, 1);
+        if (!result.ok()) return Read.failure(result.issue());
+        return Read.success(new SourceUnit(this.#data));
+    }
+
+    declaration(reference: DeclarationRef): Read<CheckedDeclaration> {
+        const result = this.#data.refs.validate("declaration", reference, this.#data.bindings.count());
+        if (!result.ok()) return Read.failure(result.issue());
+        const id = this.#data.bindings.declarationAt(result.value());
+        return Read.success(new CheckedDeclaration(this.#data, id));
+    }
+
+    type(reference: TypeRef): Read<CheckedType> {
+        const result = this.#data.refs.validate("type", reference, this.#data.headers.types().count());
+        if (!result.ok()) return Read.failure(result.issue());
+        return Read.success(new CheckedType(this.#data, new TypeId(result.value())));
+    }
+
+    entries(): EntryRange {
+        return new ReferenceRange(this.#data.refs, "entry", 0, this.#data.bodies.count());
+    }
+
+    entry(reference: EntryRef): Read<CheckedEntry> {
+        const result = this.#data.refs.validate("entry", reference, this.#data.bodies.count());
+        if (!result.ok()) return Read.failure(result.issue());
+        return Read.success(new CheckedEntry(this.#data, new EntryId(result.value())));
+    }
+
+    contexts(reference: NodeRef): Read<ContextRange> {
+        const result = this.#data.refs.validate("node", reference, this.#data.syntax.count());
+        if (!result.ok()) return Read.failure(result.issue());
+        const context = this.#data.bodies.contextFor(new NodeId(result.value()));
+        if (context === null) return Read.success(new ReferenceRange(this.#data.refs, "context", 0, 0));
+        return Read.success(new ReferenceRange(this.#data.refs, "context", context.index(), 1));
+    }
+
+    use(node: NodeRef, context: ContextRef): Read<CheckedUse> {
+        const position = this.#data.refs.validate("node", node, this.#data.syntax.count());
+        if (!position.ok()) return Read.failure(position.issue());
+        const owner = this.#data.refs.validate("context", context, this.#data.bodies.count());
+        if (!owner.ok()) return Read.failure(owner.issue());
+        const role = this.#data.bodies.useAt(new NodeId(position.value()), new ContextId(owner.value()));
+        if (role === null) return Read.crossed();
+        return Read.success(new CheckedUse(this.#data, new EntryId(owner.value()), role, node, context));
+    }
+
+    exits(scope: ScopeRef, context: ContextRef): Read<ExitRange> {
+        const position = this.#data.refs.validate("scope", scope, this.#data.bindings.count() + 1);
+        if (!position.ok()) return Read.failure(position.issue());
+        const owner = this.#data.refs.validate("context", context, this.#data.bodies.count());
+        if (!owner.ok()) return Read.failure(owner.issue());
+        const record = this.#data.bodies.exitOf(new ScopeId(position.value()), new ContextId(owner.value()));
+        if (record === null) return Read.crossed();
+        const block = this.#data.refs.issue("node", record.body().index());
+        return Read.success(new ExitRange(new CheckedExit(record.exit(), block, scope, context)));
+    }
+}

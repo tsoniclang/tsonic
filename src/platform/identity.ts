@@ -13,7 +13,7 @@ export class Authority {
     }
 }
 
-export class Credential<Domain extends string> {
+export class Credential<in out Domain extends string> {
     readonly #owner: Authority;
     readonly #domain: Domain;
     readonly #position: uint32;

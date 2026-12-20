@@ -2,8 +2,47 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ModuleKey, ProjectLimits } from "../../dist/model/project.js";
+import { checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
 import { FileFailure, FileInput, readProject } from "../../dist/project/node.js";
+
+test("file and memory clients see the same byte subview, coordinates and encoding refusal", () => {
+    mkdirSync(".temp", { recursive: true });
+    const directory = mkdtempSync(join(".temp", "file-client-"));
+    const path = join(directory, "entry.ts");
+    const root = new ModuleKey("app", "entry");
+    const limits = new ProjectLimits(1, 39, 5, 0);
+    const file = new FileInput(root, "source", "display", path);
+    const text = "//😃\r\nexport function main(): void {}";
+    const buffer = Uint8Array.of(0xff, ...new TextEncoder().encode(text), 0xff);
+    try {
+        for (const bytes of [buffer.subarray(1, 40), buffer.subarray(0, 1)]) {
+            writeFileSync(path, bytes);
+            const input = new SourceInput(root, "source", "display", bytes);
+            const memory = new SourceProject(root, [input], limits);
+            const disk = readProject(root, [file], limits).left();
+            for (const project of [memory, disk]) {
+                const outcome = checkSource(project);
+                if (bytes.length === 1) {
+                    assert.equal(outcome.inputIssues().at(0).code(), "IN05");
+                    continue;
+                }
+                const program = outcome.program();
+                const unit = program.source(program.root().module()).value();
+                assert.equal(unit.text(), text);
+                assert.equal(unit.logicalPath(), "source");
+                assert.equal(unit.diagnosticPath(), "display");
+                const name = unit.node(unit.nodes().at(2)).value().span();
+                assert.deepEqual([name.start(), name.end()], [22, 26]);
+                assert.deepEqual([unit.lineAt(22), unit.columnAt(22)], [1, 16]);
+                const block = unit.node(unit.nodes().at(4)).value().span();
+                assert.deepEqual([block.start(), block.end()], [35, 37]);
+            }
+        }
+    } finally {
+        if (existsSync(path)) unlinkSync(path);
+        rmdirSync(directory);
+    }
+});
 
 test("reads files in supplied order and preserves metadata and bytes", () => {
     mkdirSync(".temp", { recursive: true });

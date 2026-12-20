@@ -1,12 +1,36 @@
 # Tsonic
 
-Tsonic is a strict language with TypeScript syntax. Its frontend will produce
-checked source for independent targets. JavaScript is the first target and
-lives in its own repository.
+Tsonic is a strict language with TypeScript syntax. Its frontend checks
+source in memory and exposes one read-only program to independent targets.
+It has no runtime dependencies. TypeScript builds the compiler sources and
+checks the test clients; it does not check user programs.
 
-This package contains the portable foundations, **not a working checker**.
-It has no runtime dependencies or public entry point. TypeScript builds the
-compiler sources and checks the test clients; it does not check user programs.
+## First checked program
+
+The first frontend milestone accepts an explicitly selected module with
+empty, parameterless functions and one exported `main(): void`. It checks
+every definition, including private helpers. A function declared to return
+`boolean` cannot fall through an empty body. This is not the full language
+and the frontend does not emit JavaScript.
+
+```ts
+import { Accepted, checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+
+const key = new ModuleKey("app", "entry");
+const bytes = new TextEncoder().encode("export function main(): void {}");
+const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
+const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0));
+const result = checkSource(input);
+if (result.kind() === Accepted) {
+    const program = result.program();
+    const entry = program.entry(program.root().entry()).value();
+    console.log(entry.name(), program.type(entry.resultType()).value().kind());
+}
+```
+
+The four limits cover modules, source bytes, syntax nodes and diagnostics.
+Read the [outcome and reference contracts](spec/current/implementation/P01/PUBLICATION.md)
+for invalid projects, source errors, exhausted limits and cross-program reads.
 
 ## Build and test
 
@@ -22,7 +46,11 @@ declarations, then runs the unit and architecture tests.
 
 ## Layout
 
+- `src/project/` admits an inventory. Its file adapter is separate from the checker.
 - `src/model/` owns portable data and algorithms, including source positions.
+- `src/syntax/` scans and parses; `src/binding/` resolves modules and declarations.
+- `src/types/`, `src/signatures/` and `src/check/` decide source meaning.
+- `src/checked/` publishes the program and checks reference ownership.
 - `src/platform/` provides the seed's typed text, number and storage operations.
   It makes no language decisions.
 - `test/` mirrors the source owners. `test/architecture/` checks dependency and

@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkBodies } from "../../dist/check/bodies.js";
+import { BodyBuilder } from "../../dist/check/operations.js";
+import { finish } from "../../dist/checked/finalize.js";
+import { References } from "../../dist/checked/references.js";
+import { resolved } from "../fixtures/declarations.ts";
+
+test("a body builder transfers its stores only once and cannot append after closure", () => {
+    const { syntax, bindings, headers, reports } = resolved("export function main(): void {}");
+    const builder = new BodyBuilder(syntax.count());
+    const closed = builder.finish();
+    assert.throws(() => builder.finish(), /Closed bodies/);
+    const bodies = checkBodies(syntax, bindings, headers, reports);
+    if (bodies === null) assert.fail("Unexpected body limit");
+    const main = bindings.declarationAt(0);
+    const selected = bodies.entryFor(main);
+    if (selected === null) assert.fail("Expected entry");
+    const body = bodies.entry(selected);
+    assert.throws(() => builder.append(main, body.functionNode(), bindings.nameNode(main),
+        headers.annotation(main), body.body(), body), /Closed bodies/);
+    assert.equal(closed.count(), 0);
+});
+
+test("only positions belonging to the actual syntax table are admitted", () => {
+    const { syntax } = resolved("export function main(): void {}");
+    const refs = new References();
+    const count = syntax.count();
+    assert.equal(count, 5);
+    assert.equal(refs.validate("node", refs.issue("node", 4), count).value(), 4);
+    assert.equal(refs.validate("node", refs.issue("node", 5), count).issue().code(), "REF03");
+    assert.equal(refs.validate("node", new References().issue("node", 5), count).issue().code(), "REF02");
+});
+
+test("recovered headers and body errors cannot reach a completed checked program", () => {
+    for (const prefix of ["function broken(): void; ", "function broken(): boolean {} "]) {
+        const { syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
+        const bodies = checkBodies(syntax, bindings, headers, reports);
+        if (bodies === null) assert.fail("Unexpected body limit");
+        assert.equal(reports.errorCount(), 1);
+        const main = bindings.declarationAt(bindings.count() - 1);
+        assert.throws(() => finish(syntax, bindings, headers, bodies, main), /Unclosed module/);
+    }
+});

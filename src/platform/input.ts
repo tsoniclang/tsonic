@@ -1,5 +1,4 @@
 import type { uint32 } from "./core.js";
-import { SourceText } from "./text.js";
 
 export type InputList<Value> = readonly Value[];
 export type InputBytes = Uint8Array;
@@ -23,8 +22,4 @@ export function validBytes(bytes: InputBytes): boolean {
 
 export function byteWidth(bytes: InputBytes): ByteWidth {
     return bytes.byteLength;
-}
-
-export function decode(bytes: InputBytes, remaining: uint32): SourceText | "invalid-utf8" | "text-limit" {
-    return SourceText.decode(bytes, remaining);
 }
