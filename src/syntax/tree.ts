@@ -64,12 +64,12 @@ export class SyntaxBuilder {
         this.rows = new TreeRows(unit);
     }
 
-    appendFunction(this: mut<SyntaxBuilder>, exported: boolean, declaration: Span, name: Span,
+    appendFunction(this: mut<SyntaxBuilder>, exported: boolean, declaration: Span, name: Span, decoded: string | null,
         result: Span, resultKind: ResultKind, block: Span, reports: mut<Reports>): boolean {
         if (this.rows === null) throw new Error("Closed syntax");
         if (!reports.admitNodes(4, declaration)) return false;
         const rows = this.rows;
-        const word = rows.source.text().slice(name.start(), name.end());
+        const word = decoded ?? rows.source.text().slice(name.start(), name.end());
         if (word === null) throw new Error("Invalid name range");
         const nameIndex = rows.words.intern(word);
         if (nameIndex === null) return reports.capacity(name);
@@ -157,11 +157,7 @@ export class Syntax {
     }
 
     spelling(node: NodeId): string {
-        if (this.kind(node) !== "BindingName") throw new Error("Expected name");
-        const span = this.span(node);
-        const word = this.unit().text().slice(span.start(), span.end());
-        if (word === null) throw new Error("Broken name range");
-        return word;
+        return this.rows.words.key(this.nameId(node).index());
     }
 
     findName(text: string): NameId | null {

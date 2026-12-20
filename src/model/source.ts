@@ -1,4 +1,4 @@
-import type { mut, uint32 } from "../platform/core.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { fits } from "./range.js";
@@ -72,7 +72,7 @@ export class SourceCursor {
     }
 
     lineAt(offset: uint32): LineLookup {
-        if (!fits(offset, 0, this.offset)) return LineLookup.beyond(this.offset);
+        if (!isUint32(offset) || !fits(offset, 0, this.offset)) return LineLookup.beyond(this.offset);
         let first: uint32 = 0;
         let end = this.starts.count();
         while (end - first > 1) {

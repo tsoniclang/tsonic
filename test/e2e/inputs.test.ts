@@ -85,7 +85,10 @@ test("rechecking mutated buffers and inventory does not rewrite a previous sourc
     assert.equal(unit.lineAt(7), 1);
     assert.equal(unit.columnAt(7), 0);
     assert.equal(unit.columnAt(38), 31);
-    assert.equal(unit.lineAt(39), null);
+    for (const offset of [39, -1, 0.25, NaN, Infinity]) {
+        assert.equal(unit.lineAt(offset), null);
+        assert.equal(unit.columnAt(offset), null);
+    }
     assert.equal(unit.node(unit.nodes().at(2)).value().name(), "main");
 });
 

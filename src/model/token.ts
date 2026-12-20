@@ -1,5 +1,10 @@
 export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "LParen" | "RParen" | "Colon" | "LBrace" | "RBrace" | "Semicolon"
+    | "LBracket" | "RBracket" | "At" | "Comma" | "Dot" | "Less" | "Greater" | "Tilde"
+    | "Plus" | "Minus" | "Star" | "Slash" | "Percent" | "Xor" | "Amp" | "Pipe"
+    | "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" | "PercentAssign"
+    | "XorAssign" | "AmpAssign" | "PipeAssign" | "And" | "Or" | "Coalesce" | "Question"
+    | "Bang" | "Equal" | "NotEqual" | "Arrow" | "Assign" | "Integer" | "Float" | "String"
     | "End" | "Error" | "Other";
 
 export type Expectation = TokenKind | "BindingName" | "Result";

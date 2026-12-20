@@ -33,6 +33,7 @@ are not fallback behavior.
 - [Acceptance tests and expected observations](TESTING.md)
 - [Ordered implementation plan](PLAN.md)
 - [P01 implementation contracts, work order and exact acceptance cases](implementation/P01/README.md)
+- [P02 syntax, source closure and signature implementation order](implementation/P02/README.md)
 
 **Evidence and review**
 - [Design study, primary references and target counterexamples](STUDY.md)

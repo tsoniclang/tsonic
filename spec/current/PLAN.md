@@ -78,6 +78,8 @@ so far; keep their remaining fixtures required.
 
 **P02 — Syntax, binding and signatures.** Owner: syntax, binding, types.
 
+Follow the [implementation order](implementation/P02/README.md) across the actual source owners.
+
 - Complete the positive inventory including angle ambiguity, origin slots,
   arrow and receiver syntax, computed operator properties and decorator
   placement. Keep literal source. Recover with progress and exact locations.

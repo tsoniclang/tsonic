@@ -1,6 +1,6 @@
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { ChargeSite, Counter, type LimitIssue, type SourceCode } from "./limits.js";
+import { ChargeSite, Counter, type LexicalCode, type LimitIssue, type SourceCode } from "./limits.js";
 import { orderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
@@ -29,7 +29,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: "SYN01" | "SYN02" | "ENTRY01", span: Span): Finding {
+    static simple(code: LexicalCode | "ENTRY01", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -153,10 +153,14 @@ function rank(code: SourceCode): uint32 {
         case "SYN04": return 3;
         case "SYN05": return 4;
         case "SYN06": return 5;
-        case "BIND01": return 6;
-        case "ENTRY01": return 7;
-        case "ENTRY02": return 8;
-        case "BODY01": return 9;
+        case "SYN07": return 6;
+        case "SYN08": return 7;
+        case "SYN09": return 8;
+        case "SYN10": return 9;
+        case "BIND01": return 10;
+        case "ENTRY01": return 11;
+        case "ENTRY02": return 12;
+        case "BODY01": return 13;
     }
 }
 
@@ -203,7 +207,7 @@ export class Reports {
         return this.nodes.capacity(1, new ChargeSite(this.unit.key(), span, "function"));
     }
 
-    lexical(this: mut<Reports>, code: "SYN01" | "SYN02", span: Span): boolean {
+    lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
         if (this.stopped()) return false;
         return this.report(Finding.simple(code, span));
     }

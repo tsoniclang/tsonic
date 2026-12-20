@@ -7,56 +7,56 @@ import type { SourceText } from "../platform/text.js";
 import { Scanner } from "./scan.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
-function reserved(text: SourceText, start: uint32, end: uint32): boolean {
-    switch (end - start) {
-        case 2: return text.matches(start, end, "do")
-            || text.matches(start, end, "if")
-            || text.matches(start, end, "in");
-        case 3: return text.matches(start, end, "for")
-            || text.matches(start, end, "let")
-            || text.matches(start, end, "new")
-            || text.matches(start, end, "try")
-            || text.matches(start, end, "var");
-        case 4: return text.matches(start, end, "case")
-            || text.matches(start, end, "else")
-            || text.matches(start, end, "enum")
-            || text.matches(start, end, "eval")
-            || text.matches(start, end, "null")
-            || text.matches(start, end, "this")
-            || text.matches(start, end, "true")
-            || text.matches(start, end, "void")
-            || text.matches(start, end, "with");
-        case 5: return text.matches(start, end, "await")
-            || text.matches(start, end, "break")
-            || text.matches(start, end, "catch")
-            || text.matches(start, end, "class")
-            || text.matches(start, end, "const")
-            || text.matches(start, end, "false")
-            || text.matches(start, end, "super")
-            || text.matches(start, end, "throw")
-            || text.matches(start, end, "while")
-            || text.matches(start, end, "yield");
-        case 6: return text.matches(start, end, "delete")
-            || text.matches(start, end, "export")
-            || text.matches(start, end, "import")
-            || text.matches(start, end, "public")
-            || text.matches(start, end, "return")
-            || text.matches(start, end, "static")
-            || text.matches(start, end, "switch")
-            || text.matches(start, end, "typeof");
-        case 7: return text.matches(start, end, "default")
-            || text.matches(start, end, "extends")
-            || text.matches(start, end, "finally")
-            || text.matches(start, end, "package")
-            || text.matches(start, end, "private");
-        case 8: return text.matches(start, end, "continue")
-            || text.matches(start, end, "debugger")
-            || text.matches(start, end, "function");
-        case 9: return text.matches(start, end, "arguments")
-            || text.matches(start, end, "interface")
-            || text.matches(start, end, "protected");
-        case 10: return text.matches(start, end, "implements")
-            || text.matches(start, end, "instanceof");
+function reserved(scanner: Scanner): boolean {
+    switch (scanner.wordLength()) {
+        case 2: return scanner.wordIs("do")
+            || scanner.wordIs("if")
+            || scanner.wordIs("in");
+        case 3: return scanner.wordIs("for")
+            || scanner.wordIs("let")
+            || scanner.wordIs("new")
+            || scanner.wordIs("try")
+            || scanner.wordIs("var");
+        case 4: return scanner.wordIs("case")
+            || scanner.wordIs("else")
+            || scanner.wordIs("enum")
+            || scanner.wordIs("eval")
+            || scanner.wordIs("null")
+            || scanner.wordIs("this")
+            || scanner.wordIs("true")
+            || scanner.wordIs("void")
+            || scanner.wordIs("with");
+        case 5: return scanner.wordIs("await")
+            || scanner.wordIs("break")
+            || scanner.wordIs("catch")
+            || scanner.wordIs("class")
+            || scanner.wordIs("const")
+            || scanner.wordIs("false")
+            || scanner.wordIs("super")
+            || scanner.wordIs("throw")
+            || scanner.wordIs("while")
+            || scanner.wordIs("yield");
+        case 6: return scanner.wordIs("delete")
+            || scanner.wordIs("export")
+            || scanner.wordIs("import")
+            || scanner.wordIs("public")
+            || scanner.wordIs("return")
+            || scanner.wordIs("static")
+            || scanner.wordIs("switch")
+            || scanner.wordIs("typeof");
+        case 7: return scanner.wordIs("default")
+            || scanner.wordIs("extends")
+            || scanner.wordIs("finally")
+            || scanner.wordIs("package")
+            || scanner.wordIs("private");
+        case 8: return scanner.wordIs("continue")
+            || scanner.wordIs("debugger")
+            || scanner.wordIs("function");
+        case 9: return scanner.wordIs("arguments")
+            || scanner.wordIs("interface")
+            || scanner.wordIs("protected");
+        case 10: return scanner.wordIs("implements")
+            || scanner.wordIs("instanceof");
         default: return false;
     }
 }
@@ -117,17 +117,17 @@ class Parser {
         if (!this.scanner.scan(reports)) return false;
         if (!word(this.scanner.kind())) return this.failure(reports, "BindingName", "BindingName", false);
         const name = this.span();
-        if (reserved(this.text, name.start(), name.end())) {
-            const spelling = this.text.slice(name.start(), name.end());
+        const decoded = this.scanner.decodedName();
+        if (reserved(this.scanner)) {
+            const spelling = decoded ?? this.text.slice(name.start(), name.end());
             if (spelling === null) throw new Error("Invalid reserved name");
             if (reports.report(Finding.reserved(name, spelling))) this.scanner.scan(reports);
             return false;
         }
         if (!this.scanner.scan(reports)) return false;
         if (this.scanner.kind() !== "LParen") {
-            const prefix = this.scanner.kind() === "Other" && this.scanner.start() === name.end()
-                && !this.text.matches(this.scanner.start(), this.scanner.end(), "<");
-            return this.failure(reports, "LParen", prefix ? "BindingName" : "Parameters", false);
+            const prefix = this.scanner.kind() === "Other" && this.scanner.start() === name.end();
+            return this.failure(reports, "LParen", prefix ? "BindingName" : "Parameters", this.scanner.kind() === "Less");
         }
         if (!this.scanner.scan(reports)) return false;
         if (this.scanner.kind() !== "RParen") {
@@ -151,7 +151,7 @@ class Parser {
         const blockStart = this.scanner.start();
         if (!this.scanner.scan(reports)) return false;
         if (this.scanner.kind() !== "RBrace") return this.failure(reports, "RBrace", "Block", this.scanner.kind() !== "End");
-        return this.builder.appendFunction(exported, new Span(start, this.scanner.end()), name, result,
+        return this.builder.appendFunction(exported, new Span(start, this.scanner.end()), name, decoded, result,
             resultKind === "Void" ? "VoidType" : "BooleanType", new Span(blockStart, this.scanner.end()), reports);
     }
 

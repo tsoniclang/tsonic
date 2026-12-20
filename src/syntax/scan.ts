@@ -3,12 +3,18 @@ import type { SourceText } from "../platform/text.js";
 import { SourceCursor } from "../model/source.js";
 import type { TokenKind } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
+import type { LexicalCode } from "../model/limits.js";
 import { Span } from "../model/span.js";
+import { decimal, identifierPart, identifierStart } from "./characters.js";
+import { escapedName, QuotedText } from "./escapes.js";
+import { numberToken } from "./numbers.js";
+import { punctuation } from "./punctuation.js";
 
 export class Scanner {
     private readonly source: SourceText;
     private cursor: SourceCursor;
     private current: TokenKind | null = null;
+    private decoded: string | null = null;
     private tokenStart: uint32 = 0;
     private breakBefore = false;
 
@@ -27,9 +33,29 @@ export class Scanner {
     lineBefore(): boolean { return this.breakBefore; }
     position(): uint32 { return this.cursor.position(); }
 
+    decodedName(): string | null {
+        return this.kind() === "Word" ? this.decoded : null;
+    }
+
+    wordLength(): uint32 {
+        const decoded = this.decodedName();
+        return decoded === null ? this.end() - this.start() : decoded.length;
+    }
+
+    wordIs(word: string): boolean {
+        const decoded = this.decodedName();
+        return decoded === null ? this.source.matches(this.start(), this.end(), word) : decoded === word;
+    }
+
+    stringValue(): string {
+        if (this.kind() !== "String" || this.decoded === null) throw new Error("Expected string literal");
+        return this.decoded;
+    }
+
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
         if (reports.stopped()) return false;
         if (this.current === "End") return true;
+        this.decoded = null;
         this.breakBefore = false;
         while (true) {
             this.tokenStart = this.cursor.position();
@@ -57,13 +83,37 @@ export class Scanner {
                     if (this.blockComment()) continue;
                     return this.error(reports, "SYN01");
                 }
-                this.current = "Other";
+                this.current = punctuation(this.source, this.cursor, scalar);
             } else if (scalar === 0) {
                 return this.error(reports, "SYN02");
-            } else if (this.isWordStart(scalar)) {
-                this.current = this.word();
+            } else if (scalar === 0x27 || scalar === 0x22) {
+                const quoted = new QuotedText(this.source, scalar);
+                const issue = quoted.read(this.cursor);
+                if (issue !== null) return this.error(reports, issue);
+                this.decoded = quoted.value();
+                this.current = "String";
+            } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
+                const token = numberToken(this.source, this.cursor, scalar);
+                if (token === null) return this.error(reports, "SYN08");
+                this.current = token;
+            } else if (scalar === 0x5c || identifierStart(scalar)) {
+                if (scalar !== 0x5c) {
+                    let following = this.peek();
+                    while (following !== null && identifierPart(following)) {
+                        this.cursor.read();
+                        following = this.peek();
+                    }
+                    if (following !== 0x5c) {
+                        this.current = this.word();
+                        return true;
+                    }
+                    this.cursor.read();
+                }
+                this.decoded = escapedName(this.source, this.cursor, this.tokenStart);
+                if (this.decoded === null) return this.error(reports, "SYN07");
+                this.current = "Word";
             } else {
-                this.current = this.delimiterKind(scalar);
+                this.current = punctuation(this.source, this.cursor, scalar);
             }
             return true;
         }
@@ -85,18 +135,13 @@ export class Scanner {
         }
     }
 
-    private error(this: mut<Scanner>, reports: mut<Reports>, code: "SYN01" | "SYN02"): boolean {
+    private error(this: mut<Scanner>, reports: mut<Reports>, code: LexicalCode): boolean {
         if (!reports.lexical(code, new Span(this.tokenStart, this.end()))) return false;
         this.current = "Error";
         return true;
     }
 
-    private word(this: mut<Scanner>): TokenKind {
-        let following = this.peek();
-        while (following !== null && this.isWordPart(following)) {
-            this.cursor.read();
-            following = this.peek();
-        }
+    private word(): TokenKind {
         if (this.source.matches(this.tokenStart, this.end(), "export")) return "Export";
         if (this.source.matches(this.tokenStart, this.end(), "function")) return "Function";
         if (this.source.matches(this.tokenStart, this.end(), "void")) return "Void";
@@ -118,34 +163,5 @@ export class Scanner {
 
     private isLineBreak(scalar: uint32): boolean {
         return scalar === 0x0a || scalar === 0x0d || scalar === 0x2028 || scalar === 0x2029;
-    }
-
-    private isWordStart(scalar: uint32): boolean {
-        return (scalar >= 0x41 && scalar <= 0x5a)
-            || (scalar >= 0x61 && scalar <= 0x7a)
-            || scalar === 0x5f || scalar === 0x24;
-    }
-
-    private isWordPart(scalar: uint32): boolean {
-        return this.isWordStart(scalar) || (scalar >= 0x30 && scalar <= 0x39);
-    }
-
-    private delimiterKind(scalar: uint32): TokenKind {
-        switch (scalar) {
-            case 0x28:
-                return "LParen";
-            case 0x29:
-                return "RParen";
-            case 0x3a:
-                return "Colon";
-            case 0x7b:
-                return "LBrace";
-            case 0x7d:
-                return "RBrace";
-            case 0x3b:
-                return "Semicolon";
-            default:
-                return "Other";
-        }
     }
 }

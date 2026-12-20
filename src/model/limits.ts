@@ -6,9 +6,10 @@ import type { Span } from "./span.js";
 
 export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics";
 
+export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
+
 export type SourceCode =
-    | "SYN01"
-    | "SYN02"
+    | LexicalCode
     | "SYN03"
     | "SYN04"
     | "SYN05"

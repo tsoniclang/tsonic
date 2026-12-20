@@ -135,7 +135,7 @@ test("scanner reports an unterminated comment once and stabilizes at end", () =>
 
 test("scanner handles solitary slashes and comments ending at input end", () => {
     const slash = makeScanner("/");
-    expectToken(slash.scanner, slash.reports, { kind: "Other", start: 0, end: 1, lineBefore: false });
+    expectToken(slash.scanner, slash.reports, { kind: "Slash", start: 0, end: 1, lineBefore: false });
     expectToken(slash.scanner, slash.reports, { kind: "End", start: 1, end: 1, lineBefore: false });
     for (const text of ["//tail", "/*tail*/"]) {
         const { scanner, reports } = makeScanner(text);

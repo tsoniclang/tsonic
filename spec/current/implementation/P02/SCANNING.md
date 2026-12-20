@@ -1,0 +1,58 @@
+# P02 | Lexical decisions
+
+The [source syntax](../../LANGUAGE.md#syntax-boundary) and
+[value rules](../../VALUES.md) determine accepted spellings. Use the
+existing cursor, token range and diagnostic account. Retain each boundary
+in source coordinates; neither normalization nor host numeric conversion
+is a scanning operation.
+
+## Names
+
+Use the Unicode ID_Start and ID_Continue properties, plus dollar and
+underscore and continuation-only U+200C and U+200D. The seed library
+provides property membership for a non-ASCII scalar, not keyword or
+binding decisions. Match the ASCII path without allocating a string for
+each scalar. A backslash can introduce only a Unicode escape: four hex
+digits, or a nonempty braced hex scalar not exceeding U+10FFFF.
+Check its value at that exact start or continuation position, including
+rejection of surrogate code units. An escaped keyword does not serve as
+a keyword. Apply reserved binding restrictions to the **decoded** name.
+
+Never intern the raw prefix. A raw name keeps its range until storage
+admission. Decode escaped segments once. Intern one spelling per distinct
+name and carry the original range independently. A raw and escaped
+`main` name select the same entry and conflict as duplicate declarations.
+A binding containing U+00E9 and one containing U+0065 U+0301 are distinct.
+A malformed escape is SYN07, not a valid prefix plus a guessed delimiter.
+
+## Strings and numbers
+
+Quoted literals have an exact range including quotes and a decoded scalar
+value. Decode ordinary and hex escapes, Unicode escapes and escaped line
+continuations without changing the next token's line-before bit. CRLF is
+one continuation. Reject octal, incomplete escapes and unpaired surrogates;
+two escaped code units that form a scalar are acceptable in a string.
+An actual CR/LF or EOF before the closing quote is SYN09. Keep a malformed
+string opaque to recovery; SYN10 describes invalid escape or scalar data.
+Module specifiers use the same token decision, not a path-specific decoder.
+
+Consume numeric separators only between two digits of the same component
+and radix. A prefix requires digits. A decimal point or exponent changes
+the token to floating form. The exponent sign belongs to the token; a
+leading sign remains an operator. Preserve source digits without computing
+a value, even for enormous exponents. SYN08 covers malformed boundaries,
+including JS bigint suffixes, leading-zero integers and invalid digits.
+The scalar owner decides magnitude, defaulting, fit and rounding.
+
+## Interactions
+
+The scanner distinguishes delimiters and operators without deciding a
+type application. Keep right-angle tokens separable in a type position;
+compose an adjacent shift or comparison only in operator context. Retain
+line-before and offsets through comments and strings. A token must
+advance or be stable EOF. A denied report stops all subsequent consumption.
+Exercise the existing resource controls with zero and exact diagnostics
+and the first and last token boundaries in the presence of surrogate
+pairs. Confirm the raw source text, UTF-16 ranges and decoded names
+independently. Never treat escape spelling, casing, or a shared short
+name as evidence of a compiler role.
