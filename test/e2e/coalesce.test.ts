@@ -111,7 +111,7 @@ test("a multi-arm subtraction has an exact work frontier and cannot return a par
     const copy: number[] = [];
     const relation: number[] = [];
     for (let work = 0; work < 500; work++) {
-        const outcome = check(text, new ProjectLimits(1, 200, 100, 0, 100, work));
+        const outcome = check(text, new ProjectLimits(1, 200, 100, 0, 100, work, 0xffff_ffff));
         if (outcome.kind() === Accepted) {
             assert.deepEqual(copy, [4, 4, 4, 4]);
             assert.deepEqual(relation, [4, 4, 4, 4, 3, 3, 3, 1]);

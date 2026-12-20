@@ -158,7 +158,7 @@ test("schema recursion is distinct from deep finite decomposition and identity e
     }
     const text = bottom + box + value + def("Deep", "Box<".repeat(512) + "Point" + ">".repeat(512)) + good;
     assert.equal(check(text).kind(), Accepted);
-    assert.equal(check(text, new ProjectLimits(1, text.length, 10000, 1000, 1024, 10)).kind(), Limited);
+    assert.equal(check(text, new ProjectLimits(1, text.length, 10000, 1000, 1024, 10, 0xffff_ffff)).kind(), Limited);
 });
 
 test("void cannot reach a field through forward or erased aliases", () => {

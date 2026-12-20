@@ -139,7 +139,7 @@ test("each refusal before copying a closed union remains a resource outcome, not
     let passed = false;
     const sites = new Set<number>();
     for (let work = 0; work < 900; work += 1) {
-        const result = check(input, new ProjectLimits(1, input.length, 150, 5, 50, work));
+        const result = check(input, new ProjectLimits(1, input.length, 150, 5, 50, work, 0xffff_ffff));
         if (result.kind() === Accepted) {
             passed = true;
             break;
@@ -180,7 +180,7 @@ test("recursive stored claims cannot justify one another, and invalid declaratio
         text = "class Wrap" + index + " implements ImplicitlyCopyable{left:" + prev + "|null;right:" + prev +
             "|null;constructor(){this.left=null;this.right=null;}}" + text;
     }
-    const limits = new ProjectLimits(1, text.length + good.length, 30000, 10, 50, 100000);
+    const limits = new ProjectLimits(1, text.length + good.length, 30000, 10, 50, 100000, 0xffff_ffff);
     assert.equal(check(text + good, limits).kind(), Accepted);
     refusal(text.replace("Leaf implements ImplicitlyCopyable", "Leaf implements Copyable") + good, "CAP03");
 });

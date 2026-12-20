@@ -91,7 +91,7 @@ test("cycles, missing names and rejected bodies are independent and diagnostic l
     assert.equal(diagnostics.at(1).spelling(), "Missing");
     const stops = ["BIND02", "BIND03", "BODY01"];
     for (const [budget, cause] of stops.entries()) {
-        const result = check(text, new ProjectLimits(1, text.length, 100, budget, 0, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, text.length, 100, budget, 0, 0xffff_ffff, 0xffff_ffff));
         assert.equal(result.kind(), Limited);
         assert.equal(result.limit().site().operation(), cause);
         assert.equal(result.limit().used(), budget);
@@ -105,7 +105,7 @@ test("alias expansion finishes a long shared chain without recursive calls or re
     for (let index = 0; index < count; index++) aliases.push("type T" + index + " = T" + (index + 1) + ";");
     const text = aliases.join("") + "type T" + count + " = boolean; type Left = T0; type Right = T0;" + good;
     const nodes = 3 * (count + 3) + 5;
-    const exact = check(text, new ProjectLimits(1, text.length, nodes, 0, 0, 0xffff_ffff));
+    const exact = check(text, new ProjectLimits(1, text.length, nodes, 0, 0, 0xffff_ffff, 0xffff_ffff));
     const program = exact.program();
     assert.equal(program.entries().count(), 1);
     const source = program.source(program.root().module()).value();
@@ -113,6 +113,6 @@ test("alias expansion finishes a long shared chain without recursive calls or re
     const first = source.nodes().at(1);
     const resolved = program.use(first, program.contexts(first).value().at(0)).value();
     assert.equal(program.type(resolved.type()).value().kind(), "Boolean");
-    const cut = check("type A = string; /*", new ProjectLimits(1, 20, 3, 0, 0, 0xffff_ffff)).limit();
+    const cut = check("type A = string; /*", new ProjectLimits(1, 20, 3, 0, 0, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.deepEqual([cut.used(), cut.requested(), cut.site().operation()], [1, 3, "alias"]);
 });

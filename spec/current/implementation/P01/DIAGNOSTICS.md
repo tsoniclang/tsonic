@@ -19,7 +19,7 @@ can refer to its site but cannot emit it again.
 | Input code | Producer and primary data |
 | --- | --- |
 | IN01 | Invalid envelope, root shape or root key: field |
-| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics, depth, work order |
+| IN02 | Invalid limit: first field in modules, bytes, nodes, diagnostics, depth, work, instances order |
 | IN03 | Missing row, malformed key/path or invalid byte view: inventory field |
 | IN04 | Duplicate module: repeated key |
 | IN05 | Malformed UTF-8: module key and diagnostic path |
@@ -110,6 +110,7 @@ converting it to a row length. Preserve it at the input binding.
 
 | Dimension | Before what | Cost and site |
 | --- | --- | --- |
+| instances | Registering a concrete checked body | One per distinct key, not per call; open templates do not execute |
 | modules | First descriptor lookup or proportional work buffer | Supplied count once, inventory |
 | bytes | Decoder or text allocation for each admitted descriptor | Exact byte count including BOM/trivia, canonical key order |
 | nodes | First scan for a reached unit | 1 module node at `[0,0)` |

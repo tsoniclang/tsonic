@@ -158,7 +158,7 @@ test("every restricted step through a bound claim, method selection and grant wi
     const text = example + families + "type Yep=A<Good<string>>;" + good;
     const steps = new Set<string>();
     for (let work = 0; work <= 5000; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 600, 10, 150, work));
+        const result = check(text, new ProjectLimits(1, text.length, 600, 10, 150, work, 0xffff_ffff));
         if (result.kind() === Accepted) {
             for (const step of ["conformance", "substitution", "candidate", "access", "publication"]) {
                 assert.equal(steps.has(step), true, step);

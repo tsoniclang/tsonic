@@ -77,7 +77,7 @@ test("committed type lists obey the actual depth and node boundary with no specu
         let accepted = false;
         for (let limit = 0; limit < 100; limit++) {
             const result = check(example, new ProjectLimits(1, 1000, dimension === "nodes" ? limit : 100, 0,
-                dimension === "depth" ? limit : 100, 10000));
+                dimension === "depth" ? limit : 100, 10000, 0xffff_ffff));
             if (result.kind() === Accepted) {
                 accepted = true;
                 break;
@@ -97,7 +97,7 @@ test("lookahead does not publish a diagnostic or line from a discarded type pars
     assert.equal(result.diagnostics().count(), 1);
     const issue = result.diagnostics().at(0);
     assert.deepEqual([issue.code(), issue.line(), issue.column()], ["BIND04", 2, 0]);
-    const broken = check(head + "1_ ;}" + good, new ProjectLimits(1, 1000, 100, 1, 100, 10000));
+    const broken = check(head + "1_ ;}" + good, new ProjectLimits(1, 1000, 100, 1, 100, 10000, 0xffff_ffff));
     assert.equal(broken.kind(), Rejected);
     assert.equal(broken.diagnostics().count(), 1);
     assert.equal(broken.diagnostics().at(0).code(), "SYN08");

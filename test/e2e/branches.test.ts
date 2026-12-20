@@ -163,7 +163,7 @@ test("an exclusive test call and branches share the same order and exact access 
 test("a deep chain of selections uses source depth, not native recursion or quadratic snapshots", () => {
     const depth = 5000;
     const text = "function f(flag:boolean):int32{let x:int32;" + "if(flag)".repeat(depth) + "x=1;x=2;return x;}" + good;
-    const run = (nesting: number) => check(text, new ProjectLimits(1, text.length, depth * 4, 10, nesting, depth * 18));
+    const run = (nesting: number) => check(text, new ProjectLimits(1, text.length, depth * 4, 10, nesting, depth * 18, 0xffff_ffff));
     assert.equal(run(depth).kind(), Accepted);
     const refused = run(depth - 1);
     assert.equal(refused.kind(), Limited);
@@ -176,7 +176,7 @@ test("all lower work cuts and the final publication boundary preserve original o
     const sites = new Set<number>();
     let accepted = false;
     for (let work = 0; work < 1000; work += 1) {
-        const outcome = check(input, new ProjectLimits(1, input.length, 200, 10, 50, work));
+        const outcome = check(input, new ProjectLimits(1, input.length, 200, 10, 50, work, 0xffff_ffff));
         if (outcome.kind() === Accepted) {
             accepted = true;
             break;

@@ -22,30 +22,30 @@ function stopped(outcome: Outcome, dimension: Dimension, ceiling: number, used: 
 }
 
 test("exact module, source and node requirements; function storage is indivisible", () => {
-    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff)).kind(), Accepted);
-    stopped(check(good, new ProjectLimits(0, 0, 0, 0, 128, 0xffff_ffff)), "modules", 0, 0, 1, "inventory", null);
+    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff, 0xffff_ffff)).kind(), Accepted);
+    stopped(check(good, new ProjectLimits(0, 0, 0, 0, 128, 0xffff_ffff, 0xffff_ffff)), "modules", 0, 0, 1, "inventory", null);
     for (let bytes = 0; bytes < 31; bytes++) {
-        stopped(check(good, new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff)), "bytes", bytes, 0, 31, "decode", null);
+        stopped(check(good, new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff, 0xffff_ffff)), "bytes", bytes, 0, 31, "decode", null);
     }
-    stopped(check(good, new ProjectLimits(1, 31, 0, 0, 128, 0xffff_ffff)), "nodes", 0, 0, 1, "module", [0, 0]);
+    stopped(check(good, new ProjectLimits(1, 31, 0, 0, 128, 0xffff_ffff, 0xffff_ffff)), "nodes", 0, 0, 1, "module", [0, 0]);
     for (let nodes = 1; nodes <= 4; nodes++) {
-        stopped(check(good, new ProjectLimits(1, 31, nodes, 0, 128, 0xffff_ffff)), "nodes", nodes, 1, 4, "function", [0, 31]);
+        stopped(check(good, new ProjectLimits(1, 31, nodes, 0, 128, 0xffff_ffff, 0xffff_ffff)), "nodes", nodes, 1, 4, "function", [0, 31]);
     }
     for (let nodes = 5; nodes <= 8; nodes++) {
-        stopped(check(two, new ProjectLimits(1, 58, nodes, 0, 128, 0xffff_ffff)), "nodes", nodes, 5, 4, "function", [27, 58]);
+        stopped(check(two, new ProjectLimits(1, 58, nodes, 0, 128, 0xffff_ffff, 0xffff_ffff)), "nodes", nodes, 5, 4, "function", [27, 58]);
     }
-    assert.equal(check(two, new ProjectLimits(1, 58, 9, 0, 128, 0xffff_ffff)).kind(), Accepted);
+    assert.equal(check(two, new ProjectLimits(1, 58, 9, 0, 128, 0xffff_ffff, 0xffff_ffff)).kind(), Accepted);
 });
 
 test("the first unpaid operation wins, before scanning trailing input or sorting diagnostics", () => {
     const trailing = good + " /*";
-    stopped(check(trailing, new ProjectLimits(1, 34, 4, 0, 128, 0xffff_ffff)), "nodes", 4, 1, 4, "function", [0, 31]);
-    const issues = check(trailing, new ProjectLimits(1, 34, 5, 1, 128, 0xffff_ffff)).diagnostics();
+    stopped(check(trailing, new ProjectLimits(1, 34, 4, 0, 128, 0xffff_ffff, 0xffff_ffff)), "nodes", 4, 1, 4, "function", [0, 31]);
+    const issues = check(trailing, new ProjectLimits(1, 34, 5, 1, 128, 0xffff_ffff, 0xffff_ffff)).diagnostics();
     assert.equal(issues.count(), 1);
     assert.equal(issues.at(0).code(), "SYN01");
-    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 0, 128, 0xffff_ffff)), "diagnostics", 0, 0, 1, "BODY01", [33, 34]);
-    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 1, 128, 0xffff_ffff)), "diagnostics", 1, 1, 1, "ENTRY02", [24, 31]);
-    const rejected = check(wrongResult, new ProjectLimits(1, 34, 5, 2, 128, 0xffff_ffff));
+    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 0, 128, 0xffff_ffff, 0xffff_ffff)), "diagnostics", 0, 0, 1, "BODY01", [33, 34]);
+    stopped(check(wrongResult, new ProjectLimits(1, 34, 5, 1, 128, 0xffff_ffff, 0xffff_ffff)), "diagnostics", 1, 1, 1, "ENTRY02", [24, 31]);
+    const rejected = check(wrongResult, new ProjectLimits(1, 34, 5, 2, 128, 0xffff_ffff, 0xffff_ffff));
     assert.equal(rejected.kind(), Rejected);
     assert.deepEqual([rejected.diagnostics().at(0).code(), rejected.diagnostics().at(1).code()], ["ENTRY02", "BODY01"]);
 });
@@ -53,16 +53,26 @@ test("the first unpaid operation wins, before scanning trailing input or sorting
 test("decode charge is for the entire view before its contents, in sorted module order", () => {
     const row = new SourceInput(root(), "entry.ts", "src/entry.ts", Uint8Array.of(0xed, 0xa0, 0x80));
     for (const bytes of [0, 1, 2]) {
-        const project = new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff));
+        const project = new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff, 0xffff_ffff));
         stopped(checkSource(project), "bytes", bytes, 0, 3, "decode", null);
     }
-    const invalid = checkSource(new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, 3, 0, 0, 128, 0xffff_ffff)));
+    const invalid = checkSource(new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, 3, 0, 0, 128, 0xffff_ffff, 0xffff_ffff)));
     assert.equal(invalid.kind(), Invalid);
     assert.equal(invalid.inputIssues().at(0).code(), "IN05");
     const other = source("bad!", new ModuleKey("a", "entry"));
     for (const inputs of [[source(two), other], [other, source(two)]]) {
-        const checkWith = (bytes: number) => checkSource(new SourceProject(ProjectRoot.application(root()), inputs, [], new ProjectLimits(2, bytes, 9, 0, 128, 0xffff_ffff)));
+        const checkWith = (bytes: number) => checkSource(new SourceProject(ProjectRoot.application(root()), inputs, [], new ProjectLimits(2, bytes, 9, 0, 128, 0xffff_ffff, 0xffff_ffff)));
         for (let bytes = 4; bytes <= 61; bytes++) stopped(checkWith(bytes), "bytes", bytes, 4, 58, "decode", null);
         assert.equal(checkWith(62).kind(), Accepted);
     }
+});
+
+test("the executable instance ceiling counts definitions, not uses or generic templates", () => {
+    const text = "function unused<T>():void{}function act():void{act();}export function main():void{act();act();}";
+    const run = (instances: number) => check(text, new ProjectLimits(1, text.length, 100, 10, 50, 1000, instances));
+    for (const [index, name] of ["act", "main"].entries()) {
+        const start = text.indexOf(name);
+        stopped(run(index), "instances", index, index, 1, "specialization", [start, start + name.length]);
+    }
+    assert.equal(run(2).program().entries().count(), 2);
 });

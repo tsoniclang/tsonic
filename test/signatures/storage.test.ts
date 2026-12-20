@@ -50,7 +50,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const text = "class Inner<T>{value:T;} class Outer {x:Inner<boolean | string>;}";
     const size = resolved(text).syntax.count();
     const run = (work: number) => {
-        const limits = new ProjectLimits(1, text.length, size, 0, 20, work);
+        const limits = new ProjectLimits(1, text.length, size, 0, 20, work, 0xffff_ffff);
         const { closure, syntax, reports } = discovered(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits));
         const bindings = bindProject(closure, reports);
         assert.ok(bindings);

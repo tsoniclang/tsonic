@@ -335,6 +335,7 @@ export class Reports {
     private priorNodes: Counter | null = null;
     private diagnostics: Counter;
     private work: Counter;
+    private instances: Counter;
     private readonly depth: uint32;
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
@@ -343,11 +344,12 @@ export class Reports {
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
         this.work = work;
+        this.instances = new Counter("instances", limits.instances());
         this.depth = limits.depth();
     }
 
     stopped(): boolean {
-        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped();
+        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped() || this.instances.stopped();
     }
     hasErrors(): boolean { return this.findings.count() !== 0; }
     beginSyntaxTrial(this: mut<Reports>): void {
@@ -367,7 +369,13 @@ export class Reports {
     limit(): LimitIssue {
         if (this.nestingFailure !== null) return this.nestingFailure;
         if (this.work.stopped()) return this.work.issue();
+        if (this.instances.stopped()) return this.instances.issue();
         return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+    }
+
+    admitInstance(this: mut<Reports>, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.instances.admit(1, new ChargeSite(span.key(), span, "specialization"));
     }
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {

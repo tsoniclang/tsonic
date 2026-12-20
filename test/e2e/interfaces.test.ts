@@ -127,7 +127,7 @@ test("every interface fan-out and substitution cut stops before publishing an in
     const owners = new Set<string>();
     let accepted = false;
     for (let work = 0; work < 800; work += 1) {
-        const result = check(input, new ProjectLimits(1, input.length, 100, 5, 50, work));
+        const result = check(input, new ProjectLimits(1, input.length, 100, 5, 50, work, 0xffff_ffff));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

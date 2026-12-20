@@ -7,7 +7,7 @@ const helper = "function mark(main: (string), seen: boolean,) : void {}";
 const sample = helper + good;
 
 test("each parameter, definition and grouped annotation names its real callable slot", () => {
-    const outcome = check(sample, new ProjectLimits(1, sample.length, 16, 0, 1, 0xffff_ffff));
+    const outcome = check(sample, new ProjectLimits(1, sample.length, 16, 0, 1, 0xffff_ffff, 0xffff_ffff));
     assert.equal(outcome.kind(), Accepted);
     const program = outcome.program();
     const unit = program.source(program.root().module()).value();
@@ -90,15 +90,15 @@ test("illicit parameter and root forms cannot acquire an entry", () => {
 test("each real parameter reserves its three nodes before the annotation or any later token", () => {
     const damaged = "function f(label: /*";
     for (const limit of [1, 2, 3]) {
-        const outcome = check(damaged, new ProjectLimits(1, damaged.length, limit, 0, 0, 0xffff_ffff));
+        const outcome = check(damaged, new ProjectLimits(1, damaged.length, limit, 0, 0, 0xffff_ffff, 0xffff_ffff));
         assert.equal(outcome.kind(), Limited);
         const issue = outcome.limit();
         assert.equal(issue.site().operation(), "parameter");
         assert.equal(issue.site().span()?.start(), 11);
         assert.deepEqual([issue.dimension(), issue.used(), issue.requested()], ["nodes", 1, 3]);
     }
-    assert.equal(check(damaged, new ProjectLimits(1, damaged.length, 4, 1, 0, 0xffff_ffff)).diagnostics().at(0).code(), "SYN01");
+    assert.equal(check(damaged, new ProjectLimits(1, damaged.length, 4, 1, 0, 0xffff_ffff, 0xffff_ffff)).diagnostics().at(0).code(), "SYN01");
     for (let limit = 0; limit < 16; limit++) {
-        assert.equal(check(sample, new ProjectLimits(1, sample.length, limit, 0, 1, 0xffff_ffff)).kind(), Limited);
+        assert.equal(check(sample, new ProjectLimits(1, sample.length, limit, 0, 1, 0xffff_ffff, 0xffff_ffff)).kind(), Limited);
     }
 });

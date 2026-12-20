@@ -12,7 +12,7 @@ function parameter(program: CheckedProgram, position: number): TypeRef {
 
 test("function type inputs have their own identity, type and source rather than the outer slot type", () => {
     const text = source("(flag: boolean, value: string | null) => string | undefined");
-    const result = check(text, new ProjectLimits(1, text.length, 23, 0, 1, 0xffff_ffff));
+    const result = check(text, new ProjectLimits(1, text.length, 23, 0, 1, 0xffff_ffff, 0xffff_ffff));
     assert.equal(result.kind(), Accepted);
     const program = result.program();
     const entry = program.entry(program.entries().at(0)).value();
@@ -49,7 +49,7 @@ test("function type inputs have their own identity, type and source rather than 
         assert.equal(use.parameterPosition(), 0);
     }
     for (let count = 0; count < 23; count++) {
-        const lower = check(text, new ProjectLimits(1, text.length, count, 0, 1, 0xffff_ffff));
+        const lower = check(text, new ProjectLimits(1, text.length, count, 0, 1, 0xffff_ffff, 0xffff_ffff));
         assert.equal(lower.kind(), Limited);
         assert.equal(lower.limit().dimension(), "nodes");
     }
@@ -108,7 +108,7 @@ test("invalid signature prerequisites do not fabricate a body or mask independen
 test("right-nested signatures resolve on the bounded compiler stack, not the engine stack", () => {
     const depth = 16_384;
     const text = source("()=>".repeat(depth) + "boolean");
-    const exact = check(text, new ProjectLimits(1, text.length, depth + 12, 0, depth, 0xffff_ffff));
+    const exact = check(text, new ProjectLimits(1, text.length, depth + 12, 0, depth, 0xffff_ffff, 0xffff_ffff));
     assert.equal(exact.kind(), Accepted);
     const program = exact.program();
     let type = parameter(program, 0);
@@ -118,7 +118,7 @@ test("right-nested signatures resolve on the bounded compiler stack, not the eng
         type = signature.resultType();
     }
     assert.equal(program.type(type).value().kind(), "Boolean");
-    const cut = check(text, new ProjectLimits(1, text.length, depth + 12, 0, depth - 1, 0xffff_ffff)).limit();
+    const cut = check(text, new ProjectLimits(1, text.length, depth + 12, 0, depth - 1, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.equal(cut.dimension(), "depth");
     assert.equal(cut.used(), depth - 1);
     assert.equal(cut.site().span()?.start(), 18 + (depth - 1) * 4);

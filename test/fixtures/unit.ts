@@ -14,7 +14,7 @@ export function unitOf(text: string, position = 0): UnitSource {
 }
 
 export function reportsFor(unit: UnitSource, nodes = 0xffff_ffff, diagnostics = 0xffff_ffff): Reports {
-    return new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff),
+    return new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff, 0xffff_ffff),
         new Counter("work", 0xffff_ffff));
 }
 

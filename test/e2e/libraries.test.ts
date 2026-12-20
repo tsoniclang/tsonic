@@ -124,7 +124,7 @@ test("library identity validation precedes syntax, including empty and repeated 
 test("a library shares one node, diagnostic and work account in canonical module order", () => {
     const inputs = [source(good, second), source(good, first)];
     const run = (nodes: number, work: number) =>
-        library([second, first], inputs, new ProjectLimits(2, 62, nodes, 0, 128, work));
+        library([second, first], inputs, new ProjectLimits(2, 62, nodes, 0, 128, work, 0xffff_ffff));
     assert.equal(run(10, 40).kind(), Accepted);
     for (let nodes = 0; nodes < 10; nodes += 1) {
         const result = run(nodes, 40);
@@ -140,7 +140,7 @@ test("a library shares one node, diagnostic and work account in canonical module
     }
     const wrong = "function f(): boolean {}";
     const result = library([first, second], [source(wrong, second), source(wrong, first)],
-        new ProjectLimits(2, 100, 10, 1, 128, 40));
+        new ProjectLimits(2, 100, 10, 1, 128, 40, 0xffff_ffff));
     assert.equal(result.kind(), Limited);
     assert.equal(result.limit().site().key()?.compare(second), 0);
     assert.equal(result.limit().site().operation(), "BODY01");

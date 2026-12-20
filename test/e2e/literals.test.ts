@@ -170,7 +170,7 @@ test("the source width is charged at the literal once before overload trials, ev
     const sites = new Set<string>();
     let complete = false;
     for (let cap = 0; cap < 500; cap += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 100, 2, 10, cap));
+        const result = check(text, new ProjectLimits(1, text.length, 100, 2, 10, cap, 0xffff_ffff));
         if (result.kind() === Accepted) {
             complete = true;
             break;

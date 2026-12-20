@@ -164,7 +164,7 @@ test("all cuts through a real partition, access and join withhold the entire pro
     const steps = new Set<string>();
     let done = false;
     for (let work = 0; work <= 2000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work));
+        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff));
         if (outcome.kind() === Accepted) {
             done = true;
             break;

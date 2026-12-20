@@ -103,7 +103,7 @@ import { Accepted, checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInp
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(ProjectRoot.application(key), [file], [], new ProjectLimits(1, 31, 5, 0, 128, 21));
+const input = new SourceProject(ProjectRoot.application(key), [file], [], new ProjectLimits(1, 31, 5, 0, 128, 21, 1));
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();
@@ -112,8 +112,8 @@ if (result.kind() === Accepted) {
 }
 ```
 
-The six limits cover modules, source bytes, syntax nodes, diagnostics,
-maximum active nesting depth and cumulative semantic work.
+The seven limits cover modules, source bytes, syntax nodes, diagnostics,
+maximum active nesting depth, cumulative semantic work and distinct executable bodies.
 For example, `new ModuleMapping("app", "geometry", key)` routes imports
 of `"geometry"` in package instance `app` to the supplied module key. Pass
 the mappings as the third project argument. Each `program.link(node)`

@@ -105,7 +105,7 @@ test("no cut through constrained applications can publish a partially validated 
     const text = declarations + "type With<T extends Copyable>=Box<T>;type Valid=With<Pixel|Image>;" + good;
     let conformance = false;
     for (let work = 0; work <= 4000; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 400, 10, 150, work));
+        const result = check(text, new ProjectLimits(1, text.length, 400, 10, 150, work, 0xffff_ffff));
         if (result.kind() === Accepted) {
             assert.equal(conformance, true);
             return;

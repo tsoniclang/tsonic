@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { checkSource, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const root = new ModuleKey("package", "entry");
-const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff);
+const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff, 0xffff_ffff);
 const project = (inputs) => new SourceProject(ProjectRoot.application(root), inputs, [], limits);
 const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
 
@@ -26,14 +26,15 @@ test("untyped projects cannot pass a structural imitation or silently coerce lim
     invalid(project(null), "IN01", "inputs");
     invalid(new SourceProject(ProjectRoot.application(root), [], [], {}), "IN01", "limits");
     for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
-        for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth", "work"].entries()) {
-            const caps = [1, 31, 5, 0, 128, 21];
+        for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth", "work", "instances"].entries()) {
+            const caps = [1, 31, 5, 0, 128, 21, 1];
             caps[index] = amount;
             invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(...caps)), "IN02", field);
         }
     }
     invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
     invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
+    invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128, 21)), "IN02", "instances");
     invalid(project(new Array(1)), "IN03", "row");
     invalid(project([{}]), "IN03", "row");
     invalid(project([new SourceInput(null, "a", "b", new Uint8Array())]), "IN03", "key");
@@ -73,7 +74,7 @@ test("mapping admission rejects the retired constructor, wrong rows and forged d
     }
     const list = [mapping, mapping];
     Object.defineProperty(list, 0, { get() { assert.fail("read a refused mapping"); } });
-    const outcome = checkSource(new SourceProject(selection, [], list, new ProjectLimits(1, 0, 0, 0, 1, 1)));
+    const outcome = checkSource(new SourceProject(selection, [], list, new ProjectLimits(1, 0, 0, 0, 1, 1, 0xffff_ffff)));
     assert.equal(outcome.kind(), Limited);
     assert.equal(outcome.limit().dimension(), "work");
     assert.equal(outcome.limit().site().operation(), "inventory");
@@ -81,7 +82,7 @@ test("mapping admission rejects the retired constructor, wrong rows and forged d
 
 test("prelude choice is Boolean and clients cannot forge or cross program-owned scalar declarations", () => {
     const input = file(new TextEncoder().encode("function id(x:uint32):uint32 {return x;} export function main():void {}"));
-    const caps = new ProjectLimits(1, 200, 100, 2, 10, 1000);
+    const caps = new ProjectLimits(1, 200, 100, 2, 10, 1000, 0xffff_ffff);
     for (const flag of [0, 1, "", "false", null, {}]) {
         invalid(new SourceProject(ProjectRoot.application(root), [input], [], caps, flag), "IN01", "prelude");
     }

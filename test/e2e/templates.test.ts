@@ -109,7 +109,7 @@ test("comparison charges only input renaming, before traversing each nested inpu
     const source = checked.source(checked.root().module()).value();
     const nodes = source.nodes().count();
     const cost = 4 * nodes + 1 + 4;
-    const run = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 1, work));
+    const run = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 1, work, 0xffff_ffff));
     assert.equal(run(cost).kind(), Accepted);
     const site = text.indexOf("f<U>");
     for (let work = 0; work < cost; work++) {

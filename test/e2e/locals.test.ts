@@ -137,10 +137,10 @@ test("a declaration of storage with no inhabitants is not itself a nonreturning 
 test("deep block checking uses bounded source frames and every consumed local node is paid for", () => {
     const depth = 4096;
     const text = "export function main():void{let x:uint16;" + "{".repeat(depth) + "x=7;" + "}".repeat(depth) + "x;}";
-    const run = (frames: number, nodes: number) => check(text, new ProjectLimits(1, text.length, nodes, 100, frames, 1000000));
+    const run = (frames: number, nodes: number) => check(text, new ProjectLimits(1, text.length, nodes, 100, frames, 1000000, 0xffff_ffff));
     assert.equal(run(depth, 10000).kind(), Accepted);
     assert.equal(run(depth - 1, 10000).kind(), Limited);
     assert.equal(run(depth, depth + 1).kind(), Limited);
     const nested = text.replace("x=7;", "x=(7);");
-    assert.equal(check(nested, new ProjectLimits(1, nested.length, 10000, 100, depth, 1000000)).kind(), Limited);
+    assert.equal(check(nested, new ProjectLimits(1, nested.length, 10000, 100, depth, 1000000, 0xffff_ffff)).kind(), Limited);
 });

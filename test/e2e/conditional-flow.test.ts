@@ -101,7 +101,7 @@ test("every work cut through a nested short circuit, grant and alternative stops
     const text = sample("if(x!==null && (y===null || clear(y)))return flag?x:reset(y);return 0;");
     const steps = new Set<string>();
     for (let work = 0; work <= 4000; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work));
+        const outcome = check(text, new ProjectLimits(1, text.length, 300, 10, 100, work, 0xffff_ffff));
         if (outcome.kind() === Accepted) {
             for (const step of ["access", "flow", "relation", "publication"]) assert.equal(steps.has(step), true, step);
             return;

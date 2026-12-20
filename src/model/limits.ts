@@ -4,7 +4,7 @@ import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import type { Span } from "./span.js";
 
-export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work";
+export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances";
 
 export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
 
@@ -77,7 +77,7 @@ export type SourceCode =
     | "NUM04";
 
 export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "conformance" | "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "specialization" | "conformance" | "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

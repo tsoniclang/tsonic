@@ -4,7 +4,7 @@ import { Accepted, Limited, ProjectLimits } from "@tsonic/host";
 import { check, good } from "../fixtures/consumer.ts";
 
 function sweep(text: string, nodes: number, trace: [string, number, string][]) {
-    const input = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 0, work));
+    const input = (work: number) => check(text, new ProjectLimits(1, text.length, nodes, 0, 0, work, 0xffff_ffff));
     let used = 0;
     for (const [operation, request, site] of trace) {
         for (let cap = used; cap < used + request; cap++) {

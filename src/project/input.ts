@@ -104,6 +104,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit("diagnostics"));
     if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit("depth"));
     if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit("work"));
+    if (!isUint32(limits.instances())) return problems.invalid(InputIssue.limit("instances"));
     const count = inputCount(inputs);
     if (!problems.admitModules(limits, count)) return null;
     if (size > 1) {

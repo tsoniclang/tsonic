@@ -113,7 +113,7 @@ test("shared constant dependencies are linear across uses, with untaken eligibil
     const inspect = (leaf: string, work: number) => {
         const text = "export function main():void{let n:uint8=0;" + declarations.replace("uint32=0", "uint32=" + leaf)
             + "n<<=false?" + name + ":0;" + ("n<<=" + name + ";").repeat(50) + "}";
-        return check(text, new ProjectLimits(1, text.length, 10000, 2, 50, work));
+        return check(text, new ProjectLimits(1, text.length, 10000, 2, 50, work, 0xffff_ffff));
     };
     assert.equal(inspect("0", 60000).kind(), Accepted);
     assert.equal(inspect("1/0", 60000).kind(), Accepted);
@@ -127,7 +127,7 @@ test("work refusal names each crossed constant edge and a repeated count reuses 
     const positions: number[] = [];
     let accepted = false;
     for (let work = 0; work <= 500; work += 1) {
-        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work));
+        const result = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff));
         if (result.kind() === Accepted) {
             accepted = true;
             break;

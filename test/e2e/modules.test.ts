@@ -189,7 +189,7 @@ test("all work and node denial prefixes report the actual owner and never publis
     const rows = [unit(entry, 'import { Flag } from "types"; export function yes(): Flag { return true; } ' + good),
         unit(point, "export type Flag = boolean;")];
     const mappings = [new ModuleMapping("app", "types", point)];
-    const run = (nodes: number, work: number) => build(rows, mappings, new ProjectLimits(2, 1000, nodes, 1, 16, work));
+    const run = (nodes: number, work: number) => build(rows, mappings, new ProjectLimits(2, 1000, nodes, 1, 16, work, 0xffff_ffff));
     const program = run(100, 1000).program();
     const total = program.source(program.modules().at(0)).value().nodes().count()
         + program.source(program.modules().at(1)).value().nodes().count();

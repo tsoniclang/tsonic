@@ -37,7 +37,7 @@ export function discovered(project: SourceProject) {
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
-    const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff);
+    const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff);
     const project = new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits);
     const { closure, syntax, reports } = discovered(project);
     const bindings = bindProject(closure, reports);

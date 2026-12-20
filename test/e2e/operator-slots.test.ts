@@ -161,7 +161,7 @@ test("every work cut withholds the operator use, including each competing candid
     const sites: string[] = [];
     let accepted = false;
     for (let work = 0; work < 1500; work += 1) {
-        const outcome = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work));
+        const outcome = check(text, new ProjectLimits(1, text.length, 200, 5, 20, work, 0xffff_ffff));
         if (outcome.kind() === Accepted) {
             accepted = true;
             break;

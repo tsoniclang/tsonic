@@ -6,7 +6,7 @@ import { check, good } from "../fixtures/consumer.ts";
 const text = "export function main(): ((void)) {}";
 
 test("the source reader retains every type group and the correct direct children", () => {
-    const outcome = check(text, new ProjectLimits(1, 35, 7, 0, 2, 0xffff_ffff));
+    const outcome = check(text, new ProjectLimits(1, 35, 7, 0, 2, 0xffff_ffff, 0xffff_ffff));
     assert.equal(outcome.kind(), Accepted);
     const program = outcome.program();
     const unit = program.source(program.root().module()).value();
@@ -37,23 +37,23 @@ test("the source reader retains every type group and the correct direct children
 
 test("depth is active, nodes cumulative; neither limit can expose a partially checked group", () => {
     for (const depth of [0, 1]) {
-        const result = check(text, new ProjectLimits(1, 35, 7, 0, depth, 0xffff_ffff));
+        const result = check(text, new ProjectLimits(1, 35, 7, 0, depth, 0xffff_ffff, 0xffff_ffff));
         assert.equal(result.kind(), Limited);
         const issue = result.limit();
         assert.deepEqual([issue.dimension(), issue.used(), issue.requested(), issue.ceiling()], ["depth", depth, 1, depth]);
         assert.deepEqual([issue.site().operation(), issue.site().span()?.start(), issue.site().span()?.end()],
             ["type", 24 + depth, 25 + depth]);
     }
-    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0, 0, 0xffff_ffff)).kind(), Accepted);
+    assert.equal(check(good, new ProjectLimits(1, 31, 5, 0, 0, 0xffff_ffff, 0xffff_ffff)).kind(), Accepted);
     const two = "function helper(): ((void)) {}\n" + text;
-    assert.equal(check(two, new ProjectLimits(1, 66, 13, 0, 2, 0xffff_ffff)).program().entries().count(), 2);
-    const last = check(two, new ProjectLimits(1, 66, 12, 0, 2, 0xffff_ffff)).limit();
+    assert.equal(check(two, new ProjectLimits(1, 66, 13, 0, 2, 0xffff_ffff, 0xffff_ffff)).program().entries().count(), 2);
+    const last = check(two, new ProjectLimits(1, 66, 12, 0, 2, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.deepEqual([last.dimension(), last.used(), last.requested(), last.site().span()?.start()],
         ["nodes", 9, 4, 31]);
     const badInterior = "export function main(): (/*";
-    const stop = check(badInterior, new ProjectLimits(1, 27, 1, 0, 1, 0xffff_ffff)).limit();
+    const stop = check(badInterior, new ProjectLimits(1, 27, 1, 0, 1, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.deepEqual([stop.dimension(), stop.used(), stop.requested(), stop.site().operation()], ["nodes", 1, 1, "type"]);
-    const admitted = check(badInterior, new ProjectLimits(1, 27, 2, 0, 1, 0xffff_ffff)).limit();
+    const admitted = check(badInterior, new ProjectLimits(1, 27, 2, 0, 1, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.equal(admitted.site().operation(), "SYN01");
 });
 
@@ -77,7 +77,7 @@ test("missing closer and invalid return retain exact sites; a malformed header c
 test("large type nesting does not depend on the JavaScript call stack", () => {
     const depth = 32768;
     const source = "export function main(): " + "(".repeat(depth) + "void" + ")".repeat(depth) + " {}";
-    const result = check(source, new ProjectLimits(1, 65567, 32773, 0, depth, 0xffff_ffff));
+    const result = check(source, new ProjectLimits(1, 65567, 32773, 0, depth, 0xffff_ffff, 0xffff_ffff));
     assert.equal(result.kind(), Accepted);
     const program = result.program();
     const unit = program.source(program.root().module()).value();
@@ -91,7 +91,7 @@ test("large type nesting does not depend on the JavaScript call stack", () => {
     }
     assert.equal(unit.node(type).value().kind(), "VoidType");
     assert.equal(program.use(type, entry.context()).value().type().same(entry.resultType()), true);
-    const stop = check(source, new ProjectLimits(1, 65567, 32773, 0, depth - 1, 0xffff_ffff)).limit();
+    const stop = check(source, new ProjectLimits(1, 65567, 32773, 0, depth - 1, 0xffff_ffff, 0xffff_ffff)).limit();
     assert.equal(stop.dimension(), "depth");
     assert.equal(stop.site().span()?.start(), 32791);
 });

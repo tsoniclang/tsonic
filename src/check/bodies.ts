@@ -107,6 +107,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), resultKind))) return null;
             valid = false;
         }
+        if (valid && !syntax.isTemplate(position) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) return null;
         builder.complete(id, valid ? new CheckedBody(id, definition, scope,
             headers.callableType(id), result, ranges) : null);
     }
