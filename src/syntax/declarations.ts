@@ -91,9 +91,10 @@ class Parser {
         const events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
+        if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
         if (this.scanner.kind() !== "LParen") {
             const prefix = this.scanner.kind() === "Other" && this.scanner.start() === name.end();
-            return failure(this.scanner, reports, "LParen", prefix ? "BindingName" : "Parameters", this.scanner.kind() === "Less");
+            return failure(this.scanner, reports, "LParen", prefix ? "BindingName" : "Parameters", false);
         }
         if (!this.scanner.scan(reports) || !this.parameters(events, reports)) return false;
         if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Result", false);

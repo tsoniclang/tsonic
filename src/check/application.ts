@@ -14,12 +14,11 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
     const id = name === null ? null : bindings.first(name);
     if (id !== null && !headers.resolved(id)) return null;
     if (id !== null && bindings.next(id) !== null) {
-        const first = headers.types().domain(headers.callableType(id));
         let other = bindings.next(id);
         while (other !== null) {
             if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
             if (!headers.resolved(other)) return null;
-            if (headers.types().domain(headers.callableType(other)) !== first) {
+            if (!headers.sameDomain(id, other)) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
                 break;
             }
@@ -36,6 +35,11 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
         return null;
     }
     const definition = bindings.definition(id);
+    const list = syntax.typeParameters(definition);
+    if (list !== null) {
+        reports.report(Finding.simple("ENTRY05", syntax.span(list)));
+        return null;
+    }
     if (syntax.parameterCount(definition) !== 0) {
         reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
         return null;

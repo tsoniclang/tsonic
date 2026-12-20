@@ -132,7 +132,7 @@ export class CheckedUse {
             if (type === null) throw new Error("Missing bound type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Function" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
+        if (this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
             && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
         }
@@ -140,7 +140,7 @@ export class CheckedUse {
     }
 
     callableType(): TypeRef {
-        if (this.#role !== "Function") throw new Error("Not a function use");
+        if (this.#role !== "Function" && this.#role !== "FunctionTemplate") throw new Error("Not a function use");
         return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
     }
 
@@ -152,15 +152,15 @@ export class CheckedUse {
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Function") throw new Error("Use callableType for functions");
+        if (this.#role === "Function" || this.#role === "FunctionTemplate") throw new Error("Use callableType for functions");
         const type = this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#data.refs.issue("type", type.index());
     }
 
     scope(): ScopeRef {
-        if (this.#role !== "Block" || this.#owner.entry === null) throw new Error("Not a block use");
-        return this.#data.refs.issue("scope", this.#data.bodies.entry(this.#owner.entry).scope().index());
+        if (this.#role !== "Block" || this.#owner.body === null) throw new Error("Not a block use");
+        return this.#data.refs.issue("scope", this.#owner.body.scope().index());
     }
 }
 

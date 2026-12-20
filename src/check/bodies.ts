@@ -17,12 +17,11 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             builder.alias(syntax, id, definition, bindings.extent(id, syntax), headers.resolved(id));
             continue;
         }
-        const name = bindings.nameNode(id);
         const annotation = headers.annotation(id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
         if (!headers.resolved(id)) {
-            builder.append(syntax, id, definition, name, annotation, block, null);
+            builder.append(syntax, id, definition, annotation, block, null);
             continue;
         }
         if (syntax.kind(block) !== "Block" || syntax.childCount(block) !== 0) {
@@ -32,11 +31,11 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const kind = headers.types().kind(result);
         if (kind === "Void") {
             const checked = new CheckedBody(id, definition, block, scope, headers.callableType(id), result);
-            builder.append(syntax, id, definition, name, annotation, block, checked);
+            builder.append(syntax, id, definition, annotation, block, checked);
         } else {
             const end = syntax.span(block).end();
             if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation), kind))) return null;
-            builder.append(syntax, id, definition, name, annotation, block, null);
+            builder.append(syntax, id, definition, annotation, block, null);
         }
     }
     return builder.finish();

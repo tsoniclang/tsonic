@@ -60,6 +60,31 @@ export class Substitutions {
         return true;
     }
 
+    private environment(this: mut<Substitutions>, owner: DeclarationId, sequence: uint32): uint32 {
+        const next = this.environments.count();
+        return this.environments.insert(owner.index(), sequence, next) ?? next;
+    }
+
+    renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
+        representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
+        const count = types.parameterCount(signature);
+        if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
+        if (!reports.admitWork("substitution", arity, site)) return null;
+        const variables = new TypeList();
+        for (let position: uint32 = 0; position < arity; position += 1) {
+            variables.append(types.parameter(representative, position));
+        }
+        const scope = this.environment(owner, types.internSequence(variables));
+        const parameters = new TypeList();
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const template = types.parameterType(signature, slot);
+            const type = this.image(types, owner, template, variables, scope, reports, site);
+            if (type === null) return null;
+            parameters.append(type);
+        }
+        return types.internSequence(parameters);
+    }
+
     apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
         actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
         if (!reports.admitWork("substitution", actuals.count(), site)) return null;
@@ -67,9 +92,12 @@ export class Substitutions {
             const index = this.required.lookup(owner.index(), slot);
             if (index !== null && !this.value(types, actuals.at(slot), this.reasons.at(index), reports, site)) return null;
         }
-        const sequence = types.internSequence(actuals);
-        const next = this.environments.count();
-        const scope = this.environments.insert(owner.index(), sequence, next) ?? next;
+        const scope = this.environment(owner, types.internSequence(actuals));
+        return this.image(types, owner, template, actuals, scope, reports, site);
+    }
+
+    private image(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
+        actuals: TypeList, scope: uint32, reports: mut<Reports>, site: Span): TypeId | null {
         if (!reports.admitWork("substitution", 1, site)) return null;
         const previous = this.cache.lookup(scope, template.index());
         if (previous !== null) return new TypeId(previous);

@@ -169,21 +169,32 @@ export class Syntax {
         return this.child(definition, this.childCount(definition) - 1);
     }
 
-    parameterCount(definition: NodeId): uint32 {
+    private firstInput(definition: NodeId): uint32 {
+        const kind = this.kind(definition);
+        if (kind === "FunctionType") return 0;
+        if (kind !== "Function") throw new Error("Expected callable");
+        return this.typeParameters(definition) === null ? 1 : 2;
+    }
+
+    private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
         if (kind === "FunctionType") return this.childCount(definition) - 1;
         if (kind !== "Function") throw new Error("Expected callable");
-        return this.childCount(definition) - 3;
+        return this.childCount(definition) - 2;
+    }
+
+    parameterCount(definition: NodeId): uint32 {
+        return this.outputPosition(definition) - this.firstInput(definition);
     }
 
     parameter(definition: NodeId, position: uint32): NodeId {
-        if (!isUint32(position) || position >= this.parameterCount(definition)) throw new RangeError("Invalid parameter");
-        return this.child(definition, this.kind(definition) === "FunctionType" ? position : position + 1);
+        const first = this.firstInput(definition);
+        if (!isUint32(position) || position >= this.outputPosition(definition) - first) throw new RangeError("Invalid parameter");
+        return this.child(definition, first + position);
     }
 
     result(definition: NodeId): NodeId {
-        const count = this.parameterCount(definition);
-        return this.child(definition, this.kind(definition) === "FunctionType" ? count : count + 1);
+        return this.child(definition, this.outputPosition(definition));
     }
 
     body(definition: NodeId): NodeId {

@@ -9,8 +9,9 @@ checks the test clients; it does not check user programs.
 
 The frontend accepts an explicitly selected module with one exported
 `main(): void`. It checks private helpers too. Fixed positional signatures,
-overload declarations, transparent generic aliases, unions and function types
-can be inspected through the public reader. Bodies are still limited to
+overload declarations, open function templates, transparent generic aliases,
+unions and function types can be inspected through the public reader. A
+template has a checked body, not an executable entry. Bodies are still limited to
 empty blocks; a function declared to return a value cannot fall through.
 This is not the full language and the frontend does not emit JavaScript.
 

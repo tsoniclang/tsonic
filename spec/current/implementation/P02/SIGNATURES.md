@@ -160,3 +160,30 @@ Exercise nested and reordered applications, a non-injective alias,
 distinct same-spelled binders, a shared graph with exponentially many
 paths, deep arrows, and all lower work limits including a second use
 of a previously computed image.
+
+## Open function headers
+
+Parse the same binder group on a function, between its name and the first
+input. A group is not an input, including when the function has no inputs.
+Bind the type and value namespaces separately. Check the result and body
+once with symbolic parameters even when no invocation exists. An exported
+application main with a binder list fails ENTRY05 on that list. Repeated
+names still undergo duplicate or overload diagnosis before entry shape.
+
+For a family of one spelling and type arity, compare input types by slot.
+Use the first resolved declaration's variables as a common comparison
+domain. For another declaration, pay for a renaming vector and use the
+same iterative type image operation on the **inputs only**. Comparison
+does not impose one declaration's constraints on another. The real types
+and uses keep each declaration's own binder identities. Report against the
+first equal domain, not necessarily the first overload. Application entry
+selection consumes this decision instead of comparing raw variable IDs.
+
+FunctionTemplate is a declaration use. Its context owns the checked
+signature, parameter uses, block scope and exits. It cannot yield an
+executable entry. Store the concrete entry order as indices into checked
+contexts. Verify the association from declaration to scope and back, and
+each concrete entry to its owning context. Interleave non-executing and
+executing declarations in tests. Check generic main, a missing return with
+no callers, same-spelled aliases across scopes, permuted callback inputs
+and renaming under union normalization.

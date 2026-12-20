@@ -25,6 +25,7 @@ export type SourceCode =
     | "ENTRY02"
     | "ENTRY03"
     | "ENTRY04"
+    | "ENTRY05"
     | "BODY01";
 
 export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias";

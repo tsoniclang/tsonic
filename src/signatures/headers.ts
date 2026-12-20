@@ -14,8 +14,11 @@ export class Headers {
     private readonly definitions: Uint32Vector;
     private readonly results: Uint32Vector;
     private readonly annotations: Annotations;
+    private readonly domains: Uint32Vector;
 
-    constructor(types: Types, definitions: Uint32Vector, results: Uint32Vector, annotations: Annotations) {
+    constructor(types: Types, definitions: Uint32Vector, results: Uint32Vector, annotations: Annotations,
+        domains: Uint32Vector) {
+        this.domains = domains;
         this.table = types;
         this.definitions = definitions;
         this.results = results;
@@ -45,6 +48,10 @@ export class Headers {
         return new NodeId(result);
     }
 
+    sameDomain(left: DeclarationId, right: DeclarationId): boolean {
+        return this.domains.at(left.index()) === this.domains.at(right.index());
+    }
+
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
 }
 
@@ -58,6 +65,8 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const results = new Uint32Vector(bindings.count());
     const formation = new SignatureFormation(syntax.count());
     const families = new PairIndex();
+    const signatures = new PairIndex();
+    const domains = new Uint32Vector(bindings.count());
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
         formation.header(syntax, bindings, id, types, reports);
@@ -67,6 +76,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         definitions.append(definition.index());
+        domains.append(position);
         if (syntax.kind(definition) === "TypeAlias") {
             results.append(0);
             continue;
@@ -76,11 +86,17 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         if (reports.stopped()) return null;
         if (callable === null) continue;
         const name = bindings.nameNode(id);
-        const previous = families.insert(syntax.nameId(name).index(), types.domain(callable), position);
+        const arity = syntax.typeParameterCount(definition);
+        const group = families.insert(syntax.nameId(name).index(), arity, position) ?? position;
+        const domain = formation.substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
+            arity, reports, syntax.span(name));
+        if (domain === null) return null;
+        const previous = signatures.insert(group, domain, position);
         if (previous !== null) {
+            domains.replace(position, previous);
             const first = bindings.nameNode(bindings.declarationAt(previous));
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
         }
     }
-    return new Headers(types, definitions, results, formation.annotations);
+    return new Headers(types, definitions, results, formation.annotations, domains);
 }

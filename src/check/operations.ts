@@ -4,7 +4,7 @@ import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export type UseKind = "Function" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+export type UseKind = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
@@ -38,31 +38,37 @@ export class CheckedBody {
 export class CheckedContext {
     readonly declaration: DeclarationId;
     readonly entry: EntryId | null;
+    readonly body: CheckedBody | null;
 
-    constructor(declaration: DeclarationId, entry: EntryId | null) {
+    constructor(declaration: DeclarationId, body: CheckedBody | null, entry: EntryId | null) {
         this.declaration = declaration;
+        this.body = body;
         this.entry = entry;
     }
 }
 
 export class Bodies {
-    private readonly rows: List<CheckedBody>;
+    private readonly entries: Uint32Vector;
     private readonly contexts: List<CheckedContext | null>;
     private readonly declarations: Uint32Vector;
     private readonly roles: List<UseKind>;
     private readonly slots: Uint32Vector;
 
-    constructor(rows: List<CheckedBody>, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
+    constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
         roles: List<UseKind>, slots: Uint32Vector) {
-        this.rows = rows;
+        this.entries = entries;
         this.contexts = contexts;
         this.declarations = declarations;
         this.roles = roles;
         this.slots = slots;
     }
 
-    count(): uint32 { return this.rows.count(); }
-    entry(id: EntryId): CheckedBody { return this.rows.at(id.index()); }
+    count(): uint32 { return this.entries.count(); }
+    entry(id: EntryId): CheckedBody {
+        const body = this.context(this.contextOf(id)).body;
+        if (body === null) throw new Error("Missing executable body");
+        return body;
+    }
 
     contextCount(): uint32 { return this.contexts.count(); }
 
@@ -73,7 +79,7 @@ export class Bodies {
     }
 
     contextOf(entry: EntryId): ContextId {
-        return new ContextId(this.entry(entry).declaration().index());
+        return new ContextId(this.entries.at(entry.index()));
     }
 
     entryFor(declaration: DeclarationId): EntryId | null {
@@ -98,21 +104,20 @@ export class Bodies {
     }
 
     exitOf(scope: ScopeId, context: ContextId): CheckedBody | null {
-        const entry = this.context(context).entry;
-        if (entry === null) return null;
-        const body = this.entry(entry);
-        return body.scope().index() === scope.index() ? body : null;
+        const body = this.context(context).body;
+        return body !== null && body.scope().index() === scope.index() ? body : null;
     }
 }
 
 export class BodyBuilder {
-    private rows: List<CheckedBody> | null = new List<CheckedBody>();
+    private entries: Uint32Vector | null;
     private contexts = new List<CheckedContext | null>();
     private declarations: Uint32Vector;
     private roles: List<UseKind>;
     private slots: Uint32Vector;
 
     constructor(nodes: uint32) {
+        this.entries = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
         this.roles = new List<UseKind>();
         this.slots = new Uint32Vector(nodes);
@@ -138,12 +143,9 @@ export class BodyBuilder {
         }
     }
 
-    alias(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
-        valid: boolean): void {
-        if (this.rows === null) throw new Error("Closed bodies");
-        if (this.contexts.count() !== declaration.index()) throw new Error("Alias outside declaration order");
-        this.contexts.append(valid ? new CheckedContext(declaration, null) : null);
-        this.associate(definition, "TypeAlias", declaration, null);
+    private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        kind: "TypeAlias" | "Function" | "FunctionTemplate"): void {
+        this.associate(definition, kind, declaration, null);
         this.associate(syntax.child(definition, 0), "DefiningName", declaration, null);
         const list = syntax.typeParameters(definition);
         if (list !== null) {
@@ -154,17 +156,26 @@ export class BodyBuilder {
                 this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
             }
         }
+    }
+
+    alias(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
+        valid: boolean): void {
+        if (this.entries === null) throw new Error("Closed bodies");
+        if (this.contexts.count() !== declaration.index()) throw new Error("Alias outside declaration order");
+        this.contexts.append(valid ? new CheckedContext(declaration, null, null) : null);
+        this.head(syntax, declaration, definition, "TypeAlias");
         this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
-    append(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, name: NodeId,
+    append(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId, block: NodeId, body: CheckedBody | null): void {
-        if (this.rows === null) throw new Error("Closed bodies");
+        if (this.entries === null) throw new Error("Closed bodies");
         if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
-        this.contexts.append(body === null ? null : new CheckedContext(declaration, new EntryId(this.rows.count())));
-        if (body !== null) this.rows.append(body);
-        this.associate(definition, "Function", declaration, null);
-        this.associate(name, "DefiningName", declaration, null);
+        const template = syntax.typeParameterCount(definition) !== 0;
+        const entry = body === null || template ? null : new EntryId(this.entries.count());
+        this.contexts.append(body === null ? null : new CheckedContext(declaration, body, entry));
+        if (entry !== null) this.entries.append(declaration.index());
+        this.head(syntax, declaration, definition, template ? "FunctionTemplate" : "Function");
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, "Parameter", declaration, slot);
@@ -177,9 +188,9 @@ export class BodyBuilder {
     }
 
     finish(this: mut<BodyBuilder>): Bodies {
-        const rows = this.rows;
-        if (rows === null) throw new Error("Closed bodies");
-        this.rows = null;
-        return new Bodies(rows, this.contexts, this.declarations, this.roles, this.slots);
+        const entries = this.entries;
+        if (entries === null) throw new Error("Closed bodies");
+        this.entries = null;
+        return new Bodies(entries, this.contexts, this.declarations, this.roles, this.slots);
     }
 }

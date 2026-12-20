@@ -31,39 +31,45 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
     const module = syntax.root();
     if (!syntax.complete() || syntax.unit().id().index() !== bindings.module().index()
         || syntax.childCount(module) !== bindings.count() || headers.count() !== bindings.count()
-        || bodies.count() + 1 !== bindings.scopeCount() || bodies.contextCount() !== bindings.count()
+        || bodies.contextCount() !== bindings.count()
         || bodies.contextFor(module) !== null) {
         throw new Error("Unclosed module");
     }
+    let functions: uint32 = 0;
+    let entries: uint32 = 0;
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const declaration = bindings.declarationAt(position);
         const definition = syntax.child(module, position);
         const name = syntax.child(definition, 0);
         const id = bodies.entryFor(declaration);
         const context = bodies.contextFor(definition);
-        if (context === null || bodies.context(context).declaration.index() !== position
+        if (context === null) throw new Error("Unclosed module");
+        if (bodies.context(context).declaration.index() !== position
             || bindings.definition(declaration).index() !== definition.index()
             || bindings.nameNode(declaration).index() !== name.index()
             || bodies.useAt(name, context) !== "DefiningName") {
             throw new Error("Inconsistent checked declaration");
         }
-        if (syntax.kind(definition) === "TypeAlias") {
-            if (id !== null || bodies.useAt(definition, context) !== "TypeAlias") throw new Error("Invalid alias context");
-            const list = syntax.typeParameters(definition);
-            if (list !== null) {
-                if (bodies.useAt(list, context) !== "TypeParameters") throw new Error("Missing type parameter list");
-                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-                    const binder = syntax.child(list, slot);
-                    const binding = syntax.child(binder, 0);
-                    const type = headers.typeAt(binder);
-                    if (type === null || headers.typeAt(binding)?.index() !== type.index()
-                        || bodies.useAt(binder, context) !== "TypeParameter"
-                        || bodies.useAt(binding, context) !== "TypeParameterName") throw new Error("Invalid type parameter");
-                    const variable = headers.types().variable(type);
-                    if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
-                        throw new Error("Crossed type variable");
-                    }
+        const body = bodies.context(context).body;
+        const list = syntax.typeParameters(definition);
+        if (list !== null) {
+            if (bodies.useAt(list, context) !== "TypeParameters") throw new Error("Missing type parameter list");
+            for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                const binder = syntax.child(list, slot);
+                const binding = syntax.child(binder, 0);
+                const type = headers.typeAt(binder);
+                if (type === null || headers.typeAt(binding)?.index() !== type.index()
+                    || bodies.useAt(binder, context) !== "TypeParameter"
+                    || bodies.useAt(binding, context) !== "TypeParameterName") throw new Error("Invalid type parameter");
+                const variable = headers.types().variable(type);
+                if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
+                    throw new Error("Crossed type variable");
                 }
+            }
+        }
+        if (syntax.kind(definition) === "TypeAlias") {
+            if (id !== null || body !== null || bodies.useAt(definition, context) !== "TypeAlias") {
+                throw new Error("Invalid alias context");
             }
             checkAnnotation(bindings, headers, bodies, syntax.aliasTarget(definition), bindings.extent(declaration, syntax),
                 context, null, headers.declaredType(declaration));
@@ -72,8 +78,14 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
         const annotation = syntax.result(definition);
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        if (id === null || bodies.contextOf(id).index() !== context.index()) throw new Error("Missing entry or context");
-        const body = bodies.entry(id);
+        functions += 1;
+        if (body === null) throw new Error("Missing checked body");
+        if (list === null) {
+            if (id === null || id.index() !== entries || bodies.contextOf(id).index() !== context.index()) {
+                throw new Error("Missing entry or context");
+            }
+            entries += 1;
+        } else if (id !== null) throw new Error("Template is not a concrete entry");
         if (bindings.blockNode(scope).index() !== block.index()
             || headers.annotation(declaration).index() !== annotation.index()
             || body.declaration().index() !== declaration.index()
@@ -82,7 +94,7 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
             || body.callableType().index() !== headers.callableType(declaration).index()
             || headers.types().parameterCount(body.callableType()) !== syntax.parameterCount(definition)
             || body.resultType().index() !== headers.resultType(declaration).index()
-            || bodies.useAt(definition, context) !== "Function"
+            || bodies.useAt(definition, context) !== (list === null ? "Function" : "FunctionTemplate")
             || bodies.useAt(block, context) !== "Block"
             || bodies.exitOf(scope, context)?.exit() !== "Normal") {
             throw new Error("Inconsistent checked entry");
@@ -102,6 +114,7 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
         }
         checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
     }
+    if (functions + 1 !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
     return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, root));

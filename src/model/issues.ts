@@ -31,7 +31,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "SIG01" | "SIG02", span: Span): Finding {
+    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -190,7 +190,8 @@ function rank(code: SourceCode): uint32 {
         case "ENTRY02": return 18;
         case "ENTRY03": return 19;
         case "ENTRY04": return 20;
-        case "BODY01": return 21;
+        case "ENTRY05": return 21;
+        case "BODY01": return 22;
     }
 }
 
