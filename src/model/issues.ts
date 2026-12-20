@@ -6,7 +6,7 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable";
+type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union";
 export type Actual = TokenKind | ValueResult | "Fallthrough";
 export type Expected = Expectation | ValueResult;
 
@@ -30,7 +30,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "SIG01", span: Span): Finding {
+    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "SIG01" | "SIG02", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -164,11 +164,12 @@ function rank(code: SourceCode): uint32 {
         case "SYN10": return 9;
         case "BIND01": return 10;
         case "SIG01": return 11;
-        case "ENTRY01": return 12;
-        case "ENTRY02": return 13;
-        case "ENTRY03": return 14;
-        case "ENTRY04": return 15;
-        case "BODY01": return 16;
+        case "SIG02": return 12;
+        case "ENTRY01": return 13;
+        case "ENTRY02": return 14;
+        case "ENTRY03": return 15;
+        case "ENTRY04": return 16;
+        case "BODY01": return 17;
     }
 }
 

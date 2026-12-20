@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Parameters, Types, type PrimitiveKind } from "../../dist/types/formation.js";
+import { TypeList, Types, type PrimitiveKind } from "../../dist/types/formation.js";
 
 test("type equality is structural and unaffected by interning order", () => {
     for (const first of ["Void", "Boolean"]) {
         const types = new Types();
-        const inputs = new Parameters();
+        const inputs = new TypeList();
         const initial: PrimitiveKind = first === "Void" ? "Void" : "Boolean";
         const next: PrimitiveKind = initial === "Void" ? "Boolean" : "Void";
         const left = types.primitive(initial);
@@ -28,7 +28,7 @@ test("ordered domains separate overloads while callable identity also includes t
     const types = new Types();
     const flag = types.primitive("Boolean");
     const name = types.primitive("String");
-    const slots = new Parameters();
+    const slots = new TypeList();
     slots.append(name);
     const first = types.callable(slots, flag);
     slots.append(flag);

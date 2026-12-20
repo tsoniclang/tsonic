@@ -151,17 +151,26 @@ export class Syntax {
     }
 
     parameterCount(definition: NodeId): uint32 {
-        if (this.kind(definition) !== "Function") throw new Error("Expected function");
+        const kind = this.kind(definition);
+        if (kind === "FunctionType") return this.childCount(definition) - 1;
+        if (kind !== "Function") throw new Error("Expected callable");
         return this.childCount(definition) - 3;
     }
 
     parameter(definition: NodeId, position: uint32): NodeId {
         if (!isUint32(position) || position >= this.parameterCount(definition)) throw new RangeError("Invalid parameter");
-        return this.child(definition, position + 1);
+        return this.child(definition, this.kind(definition) === "FunctionType" ? position : position + 1);
     }
 
-    result(definition: NodeId): NodeId { return this.child(definition, this.parameterCount(definition) + 1); }
-    body(definition: NodeId): NodeId { return this.child(definition, this.parameterCount(definition) + 2); }
+    result(definition: NodeId): NodeId {
+        const count = this.parameterCount(definition);
+        return this.child(definition, this.kind(definition) === "FunctionType" ? count : count + 1);
+    }
+
+    body(definition: NodeId): NodeId {
+        if (this.kind(definition) !== "Function") throw new Error("Expected function");
+        return this.child(definition, this.childCount(definition) - 1);
+    }
 
     isExported(node: NodeId): boolean {
         if (this.kind(node) !== "Function") throw new Error("Expected function");

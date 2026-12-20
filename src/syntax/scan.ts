@@ -32,6 +32,13 @@ export class Scanner {
     end(): uint32 { return this.cursor.position(); }
     lineBefore(): boolean { return this.breakBefore; }
     position(): uint32 { return this.cursor.position(); }
+    span(): Span { return new Span(this.start(), this.end()); }
+
+    spelling(): string {
+        const text = this.decodedName() ?? this.source.slice(this.start(), this.end());
+        if (text === null) throw new Error("Invalid token range");
+        return text;
+    }
 
     decodedName(): string | null {
         return this.kind() === "Word" ? this.decoded : null;

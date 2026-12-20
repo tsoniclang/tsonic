@@ -61,8 +61,7 @@ export class CheckedProgram {
         const site = new NodeId(position.value());
         const role = this.#data.bodies.useAt(site, new ContextId(owner.value()));
         if (role === null) return Read.crossed();
-        const slot = this.#data.bodies.parameterAt(site);
-        return Read.success(new CheckedUse(this.#data, new EntryId(owner.value()), role, slot, node, context));
+        return Read.success(new CheckedUse(this.#data, new EntryId(owner.value()), role, site, context));
     }
 
     exits(scope: ScopeRef, context: ContextRef): Read<ExitRange> {

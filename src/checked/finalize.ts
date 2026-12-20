@@ -1,20 +1,22 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/operations.js";
-import type { ContextId, DeclarationId, NodeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ProgramData } from "./data.js";
 import { CheckedProgram } from "./program.js";
 
-function checkAnnotation(syntax: Syntax, bodies: Bodies, root: NodeId, context: ContextId, slot: uint32 | null): void {
-    let type = root;
-    while (true) {
-        if (bodies.useAt(type, context) !== "Annotation" || bodies.parameterAt(type) !== slot) {
+function checkAnnotation(headers: Headers, bodies: Bodies, root: NodeId, end: NodeId, context: ContextId,
+    slot: uint32 | null, type: TypeId): void {
+    if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
+    for (let position = root.index(); position < end.index(); position += 1) {
+        const site = new NodeId(position);
+        const role = bodies.useAt(site, context);
+        if ((role !== "Annotation" && role !== "SignatureName" && role !== "SignatureInput")
+            || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
             throw new Error("Missing annotation use");
         }
-        if (syntax.kind(type) !== "GroupedType") return;
-        type = syntax.child(type, 0);
     }
 }
 
@@ -58,14 +60,17 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
             const binding = syntax.child(parameter, 0);
-            if (bindings.parameterPosition(scope, syntax.nameId(binding)) !== slot
+            const type = headers.types().parameterType(body.callableType(), slot);
+            if (headers.typeAt(binding)?.index() !== type.index() || headers.typeAt(parameter)?.index() !== type.index()
+                || bindings.parameterPosition(scope, syntax.nameId(binding)) !== slot
                 || bodies.useAt(parameter, context) !== "Parameter" || bodies.parameterAt(parameter) !== slot
                 || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
                 throw new Error("Inconsistent parameter binding");
             }
-            checkAnnotation(syntax, bodies, syntax.child(parameter, 1), context, slot);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
+            checkAnnotation(headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
         }
-        checkAnnotation(syntax, bodies, annotation, context, null);
+        checkAnnotation(headers, bodies, annotation, block, context, null, body.resultType());
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");

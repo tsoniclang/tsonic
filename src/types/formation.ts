@@ -1,31 +1,40 @@
 import { TypeId } from "../model/ids.js";
+import { orderedPositions } from "../model/order.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
 export type PrimitiveKind = "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "Callable";
+export type TypeKind = PrimitiveKind | "Callable" | "Union";
 
-export class Parameters {
+export class TypeList {
     private slots = new Uint32Vector(0xffff_ffff);
 
-    clear(this: mut<Parameters>): void { this.slots.clear(); }
-    append(this: mut<Parameters>, type: TypeId): void { this.slots.append(type.index()); }
+    clear(this: mut<TypeList>): void { this.slots.clear(); }
+    append(this: mut<TypeList>, type: TypeId): void { this.slots.append(type.index()); }
     count(): uint32 { return this.slots.count(); }
     at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
 }
 
-class Signature {
+class TypeRange {
     readonly domain: uint32;
     readonly start: uint32;
     readonly count: uint32;
-    readonly result: TypeId;
 
-    constructor(domain: uint32, start: uint32, count: uint32, result: TypeId) {
+    constructor(domain: uint32, start: uint32, count: uint32) {
         this.domain = domain;
         this.start = start;
         this.count = count;
+    }
+}
+
+class Signature {
+    readonly inputs: TypeRange;
+    readonly result: TypeId;
+
+    constructor(inputs: TypeRange, result: TypeId) {
+        this.inputs = inputs;
         this.result = result;
     }
 }
@@ -33,11 +42,17 @@ class Signature {
 class TypeRow {
     readonly kind: TypeKind;
     readonly signature: Signature | null;
+    readonly alternatives: TypeRange | null;
 
-    constructor(kind: TypeKind, signature: Signature | null) {
+    private constructor(kind: TypeKind, signature: Signature | null, alternatives: TypeRange | null) {
         this.kind = kind;
         this.signature = signature;
+        this.alternatives = alternatives;
     }
+
+    static primitive(kind: PrimitiveKind): TypeRow { return new TypeRow(kind, null, null); }
+    static callable(signature: Signature): TypeRow { return new TypeRow("Callable", signature, null); }
+    static union(arms: TypeRange): TypeRow { return new TypeRow("Union", null, arms); }
 }
 
 export class Types {
@@ -45,7 +60,8 @@ export class Types {
     private primitives = new List<TypeId>();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
-    private slots = new Parameters();
+    private unions = new PairIndex();
+    private slots = new TypeList();
 
     count(): uint32 { return this.rows.count(); }
     kind(id: TypeId): TypeKind { return this.rows.at(id.index()).kind; }
@@ -57,11 +73,11 @@ export class Types {
     }
 
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
-    domain(id: TypeId): uint32 { return this.signature(id).domain; }
-    parameterCount(id: TypeId): uint32 { return this.signature(id).count; }
+    domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
+    parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
 
     parameterType(id: TypeId, position: uint32): TypeId {
-        const signature = this.signature(id);
+        const signature = this.signature(id).inputs;
         if (!isUint32(position) || position >= signature.count) throw new RangeError("Invalid parameter position");
         return this.slots.at(signature.start + position);
     }
@@ -72,28 +88,86 @@ export class Types {
             if (this.kind(primitive) === kind) return primitive;
         }
         const id = new TypeId(this.count());
-        this.rows.append(new TypeRow(kind, null));
+        this.rows.append(TypeRow.primitive(kind));
         this.primitives.append(id);
         return id;
     }
 
-    callable(this: mut<Types>, parameters: Parameters, result: TypeId): TypeId {
-        this.kind(result);
-        let domain: uint32 = 0;
-        for (let position: uint32 = 0; position < parameters.count(); position += 1) {
-            const type = parameters.at(position);
+    private internSequence(this: mut<Types>, items: TypeList): uint32 {
+        let prefix: uint32 = 0;
+        for (let position: uint32 = 0; position < items.count(); position += 1) {
+            const type = items.at(position);
             this.kind(type);
             const next = this.prefixes.count() + 1;
-            domain = this.prefixes.insert(domain, type.index(), next) ?? next;
+            prefix = this.prefixes.insert(prefix, type.index(), next) ?? next;
         }
+        return prefix;
+    }
+
+    private retain(this: mut<Types>, domain: uint32, items: TypeList): TypeRange {
+        const range = new TypeRange(domain, this.slots.count(), items.count());
+        for (let position: uint32 = 0; position < items.count(); position += 1) {
+            this.slots.append(items.at(position));
+        }
+        return range;
+    }
+
+    callable(this: mut<Types>, parameters: TypeList, result: TypeId): TypeId {
+        this.kind(result);
+        const domain = this.internSequence(parameters);
         const index = this.count();
         const known = this.signatures.insert(domain, result.index(), index);
         if (known !== null) return new TypeId(known);
-        const signature = new Signature(domain, this.slots.count(), parameters.count(), result);
-        for (let position: uint32 = 0; position < parameters.count(); position += 1) {
-            this.slots.append(parameters.at(position));
+        this.rows.append(TypeRow.callable(new Signature(this.retain(domain, parameters), result)));
+        return new TypeId(index);
+    }
+
+    private alternatives(id: TypeId): TypeRange {
+        const arms = this.rows.at(id.index()).alternatives;
+        if (arms === null) throw new Error("Expected union type");
+        return arms;
+    }
+
+    alternativeCount(id: TypeId): uint32 { return this.alternatives(id).count; }
+
+    alternative(id: TypeId, position: uint32): TypeId {
+        const arms = this.alternatives(id);
+        if (!isUint32(position) || position >= arms.count) throw new RangeError("Invalid alternative");
+        return this.slots.at(arms.start + position);
+    }
+
+    union(this: mut<Types>, members: TypeList): TypeId {
+        if (members.count() < 2) throw new Error("Expected at least two union members");
+        const flat = new TypeList();
+        for (let position: uint32 = 0; position < members.count(); position += 1) {
+            const type = members.at(position);
+            const kind = this.kind(type);
+            if (kind === "Void") throw new Error("Void is not a value type");
+            if (kind === "Union") {
+                const arms = this.alternatives(type);
+                for (let index: uint32 = 0; index < arms.count; index += 1) {
+                    flat.append(this.slots.at(arms.start + index));
+                }
+            } else if (kind !== "Never") flat.append(type);
         }
-        this.rows.append(new TypeRow("Callable", signature));
+        if (flat.count() === 0) return this.primitive("Never");
+        const order = orderedPositions(flat.count(), (left, right) => {
+            const first = flat.at(left).index();
+            const second = flat.at(right).index();
+            if (first === second) return 0;
+            return first < second ? -1 : 1;
+        });
+        const unique = new TypeList();
+        for (let index: uint32 = 0; index < order.count(); index += 1) {
+            const type = flat.at(order.at(index));
+            if (index === 0 || type.index() !== unique.at(unique.count() - 1).index()) unique.append(type);
+        }
+        if (unique.count() === 1) return unique.at(0);
+        const domain = this.internSequence(unique);
+        const index = this.count();
+        const known = this.unions.insert(domain, unique.count(), index);
+        if (known !== null) return new TypeId(known);
+        this.rows.append(TypeRow.union(this.retain(domain, unique)));
         return new TypeId(index);
     }
 }

@@ -16,14 +16,15 @@ export type SourceCode =
     | "SYN06"
     | "BIND01"
     | "SIG01"
+    | "SIG02"
     | "ENTRY01"
     | "ENTRY02"
     | "ENTRY03"
     | "ENTRY04"
     | "BODY01";
 
-export type SyntaxCharge = "module" | "function" | "parameter";
-type Operation = "inventory" | "decode" | SyntaxCharge | "type" | SourceCode;
+export type SyntaxCharge = "module" | "function" | "parameter" | "type";
+type Operation = "inventory" | "decode" | SyntaxCharge | SourceCode;
 
 export class ChargeSite {
     readonly #key: ModuleKey | null;

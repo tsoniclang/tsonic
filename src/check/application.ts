@@ -11,10 +11,12 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
     if (reports.stopped()) return null;
     const name = syntax.findName("main");
     const id = name === null ? null : bindings.first(name);
+    if (id !== null && !headers.resolved(id)) return null;
     if (id !== null && bindings.next(id) !== null) {
         const first = headers.types().domain(headers.callableType(id));
         let other = bindings.next(id);
         while (other !== null) {
+            if (!headers.resolved(other)) return null;
             if (headers.types().domain(headers.callableType(other)) !== first) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
                 break;

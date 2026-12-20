@@ -3,7 +3,8 @@ import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
-export type Form = "Function" | "Parameter" | "BindingName" | BuiltinForm | "GroupedType" | "Block";
+type EnclosingForm = "Function" | "Parameter" | "GroupedType" | "UnionType" | "FunctionType" | "SignatureInput";
+export type Form = EnclosingForm | "BindingName" | BuiltinForm | "Block";
 
 export class Completion implements ImplicitlyCopyable {
     readonly form: Form;
@@ -35,7 +36,7 @@ export class Completions {
         this.events.append(new Completion(form, span, 1));
     }
 
-    close(this: mut<Completions>, form: "GroupedType" | "Function" | "Parameter", span: Span, first: uint32): void {
+    close(this: mut<Completions>, form: EnclosingForm, span: Span, first: uint32): void {
         const end = this.count();
         if (first >= end) throw new Error("Missing child");
         this.events.append(new Completion(form, span, end - first + 1));

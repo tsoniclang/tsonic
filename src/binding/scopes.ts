@@ -65,7 +65,7 @@ export class Bindings {
 
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
         const id = this.ownerOf(scope);
-        return id === null ? null : this.parameters.lookup(id.index(), name.index());
+        return id === null ? null : this.parameters.lookup(this.functionNode(id).index(), name.index());
     }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {
@@ -88,18 +88,23 @@ export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | nu
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.child(root, position);
         const name = syntax.child(definition, 0);
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-            const binding = syntax.child(syntax.parameter(definition, slot), 0);
-            const previous = parameters.insert(position, syntax.nameId(binding).index(), slot);
-            if (previous !== null) {
-                const first = syntax.child(syntax.parameter(definition, previous), 0);
-                if (!reports.report(Finding.duplicate(syntax.span(binding), syntax.span(first)))) return null;
-            }
-        }
         functions.append(definition.index());
         names.append(name.index());
         blocks.append(syntax.body(definition).index());
         links.append(0);
+    }
+    for (let position: uint32 = 1; position < syntax.count(); position += 1) {
+        const signature = new NodeId(position);
+        const kind = syntax.kind(signature);
+        if (kind !== "Function" && kind !== "FunctionType") continue;
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(signature); slot += 1) {
+            const binding = syntax.child(syntax.parameter(signature, slot), 0);
+            const previous = parameters.insert(position, syntax.nameId(binding).index(), slot);
+            if (previous !== null) {
+                const first = syntax.child(syntax.parameter(signature, previous), 0);
+                if (!reports.report(Finding.duplicate(syntax.span(binding), syntax.span(first)))) return null;
+            }
+        }
     }
     for (let end = count; end > 0; end -= 1) {
         const key = syntax.nameId(new NodeId(names.at(end - 1))).index();

@@ -61,3 +61,33 @@ an escaped duplicate, reversed input order, equal canonical input with a
 different result, exact nesting and node cuts, and two genuine entries with
 crossed contexts. Use an independently installed declaration consumer; do
 not construct the answer from a guessed node offset in the backend.
+
+## Nested annotations
+
+Use an explicit stack for groups and right-associated arrow results.
+After an opening parenthesis consume a possible first name once. A colon
+introduces an input; an empty pair requires an arrow. A callable's result
+extends through a union. Group a callable used as an arm. Type arrows
+permit line breaks, unlike expression arrows.
+
+An opening parenthesis pays one level and one node (group or callable).
+Hold the level through the output. Each signature input has the same
+three-node cost as a function parameter. The first pipe pays for UnionType
+and one more leaf, subsequent pipes for one leaf each.
+
+Bind inputs within their own signature. Traverse each header's contiguous
+preorder range in reverse so every child precedes its immediate consumer.
+Record a type per occurrence, including SignatureInput and SignatureName.
+An invalid dependency leaves the enclosing signature unresolved, never
+an invented Void or empty list. Keep independent diagnostics.
+
+SIG02 points at a no-value union arm. Never contributes no inhabited
+alternative. If none remain the result is Never. Flatten nested unions,
+remove duplicates, collapse singletons and intern other sets by sorted
+local type identity. A callable returning a union remains one callable.
+Source order stays in syntax. alternativeCount() and alternative(position)
+expose distinct semantic arms, not copies of the source children.
+
+Test reordering, repeated and nested arms, one absence, different callback
+parameter names, duplicates in a nested scope, invalid arms with independent
+sibling failures, deep right-nesting and the first refused opening.

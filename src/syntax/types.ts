@@ -1,0 +1,147 @@
+import { Finding, type Reports } from "../model/issues.js";
+import { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { BuiltinForm, Completions } from "./events.js";
+import { binding, failure, reserved, word } from "./grammar.js";
+import type { Scanner } from "./scan.js";
+
+function builtin(scanner: Scanner): BuiltinForm | null {
+    if (scanner.kind() === "Void") return "VoidType";
+    if (scanner.kind() === "BooleanType") return "BooleanType";
+    if (scanner.kind() !== "Word" || scanner.decodedName() !== null) return null;
+    if (scanner.wordIs("string")) return "StringType";
+    if (scanner.wordIs("never")) return "NeverType";
+    if (scanner.wordIs("null")) return "NullType";
+    if (scanner.wordIs("undefined")) return "UndefinedType";
+    return null;
+}
+
+type Container = "Top" | "Group" | "Input" | "Output";
+
+class TypeFrame {
+    readonly first: uint32;
+    readonly start: uint32;
+    container: Container;
+    typeFirst: uint32;
+    typeStart: uint32;
+    union = false;
+
+    constructor(container: Container, first: uint32, start: uint32) {
+        this.container = container;
+        this.first = first;
+        this.start = start;
+        this.typeFirst = first;
+        this.typeStart = start;
+    }
+
+    begin(this: mut<TypeFrame>, container: Container, events: Completions, scanner: Scanner): void {
+        this.container = container;
+        this.typeFirst = events.count();
+        this.typeStart = scanner.start();
+        this.union = false;
+    }
+}
+
+function output(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions, reports: mut<Reports>): boolean {
+    if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", "Parameters", false);
+    if (!scanner.scan(reports)) return false;
+    if (scanner.kind() !== "Arrow") return failure(scanner, reports, "Arrow", "Result", false);
+    if (!scanner.scan(reports)) return false;
+    frame.begin("Output", events, scanner);
+    return true;
+}
+
+function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions, reports: mut<Reports>): boolean {
+    if (scanner.kind() !== "Colon") return failure(scanner, reports, "Colon", "Parameters", false);
+    if (!scanner.scan(reports)) return false;
+    frame.begin("Input", events, scanner);
+    return true;
+}
+
+export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
+    production: "Parameters" | "Result"): boolean {
+    const parents = new List<TypeFrame>();
+    let frame = new TypeFrame("Top", events.count(), scanner.start());
+    let needAtom = true;
+    while (true) {
+        if (needAtom) {
+            if (scanner.kind() === "LParen") {
+                if (!reports.enterType(parents.count(), scanner.span())) return false;
+                parents.append(frame);
+                frame = new TypeFrame("Group", events.count(), scanner.start());
+                if (!scanner.scan(reports)) return false;
+                frame.begin("Group", events, scanner);
+                if (scanner.kind() === "RParen" && !output(frame, scanner, events, reports)) return false;
+                continue;
+            }
+            const form = builtin(scanner);
+            const span = scanner.span();
+            if (frame.container === "Group" && frame.first === events.count() && word(scanner.kind())) {
+                const decoded = scanner.decodedName();
+                const illegal = reserved(scanner) ? scanner.spelling() : null;
+                const kind = scanner.kind();
+                if (!scanner.scan(reports)) return false;
+                if (scanner.kind() === "Colon") {
+                    if (!reports.admitNodes("parameter", 3, span)) return false;
+                    if (illegal !== null) {
+                        reports.report(Finding.reserved(span, illegal));
+                        return false;
+                    }
+                    events.name(span, decoded);
+                    if (!input(frame, scanner, events, reports)) return false;
+                    continue;
+                }
+                if (form === null) {
+                    reports.report(Finding.unsupported(span, production, kind));
+                    return false;
+                }
+            } else {
+                if (form === null) {
+                    return failure(scanner, reports, production === "Result" ? "Result" : "Type", production, word(scanner.kind()));
+                }
+                if (!scanner.scan(reports)) return false;
+            }
+            events.leaf(form, span);
+        }
+        if (scanner.kind() === "Pipe") {
+            if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;
+            frame.union = true;
+            if (!scanner.scan(reports)) return false;
+            needAtom = true;
+            continue;
+        }
+        const end = events.at(events.count() - 1).span.end();
+        if (frame.union) events.close("UnionType", new Span(frame.typeStart, end), frame.typeFirst);
+        if (frame.container === "Top") return true;
+        if (frame.container === "Input") {
+            const first = frame.typeFirst - 1;
+            events.close("SignatureInput", new Span(events.at(first).span.start(), end), first);
+            if (scanner.kind() === "Comma") {
+                if (!scanner.scan(reports)) return false;
+                if (scanner.kind() !== "RParen") {
+                    if (!reports.admitNodes("parameter", 3, scanner.span())) return false;
+                    if (!binding(scanner, events, reports) || !input(frame, scanner, events, reports)) return false;
+                    needAtom = true;
+                    continue;
+                }
+            }
+            if (!output(frame, scanner, events, reports)) return false;
+            needAtom = true;
+            continue;
+        }
+        if (frame.container === "Group") {
+            if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", production, false);
+            events.close("GroupedType", new Span(frame.start, scanner.end()), frame.first);
+            if (!scanner.scan(reports)) return false;
+        } else {
+            if (parents.at(parents.count() - 1).union) {
+                reports.report(Finding.token(new Span(frame.start, frame.start + 1), "Type", "LParen"));
+                return false;
+            }
+            events.close("FunctionType", new Span(frame.start, end), frame.first);
+        }
+        frame = parents.pop();
+        needAtom = false;
+    }
+}

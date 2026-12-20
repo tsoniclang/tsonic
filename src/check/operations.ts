@@ -4,7 +4,8 @@ import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export type UseKind = "Function" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block";
+export type UseKind = "Function" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+    | "SignatureInput" | "SignatureName";
 
 export class CheckedBody {
     private readonly definition: uint32;
@@ -39,6 +40,8 @@ const annotationRole = 2;
 const blockRole = 3;
 const parameterRole = 4;
 const parameterNameRole = 5;
+const signatureInputRole = 6;
+const signatureNameRole = 7;
 
 export class Bodies {
     private readonly rows: List<CheckedBody>;
@@ -85,6 +88,8 @@ export class Bodies {
             case parameterRole: return "Parameter";
             case parameterNameRole: return "ParameterName";
             case annotationRole: return "Annotation";
+            case signatureInputRole: return "SignatureInput";
+            case signatureNameRole: return "SignatureName";
             case blockRole: return "Block";
             default: throw new Error("Unexpected use role");
         }
@@ -117,13 +122,14 @@ export class BodyBuilder {
         this.slots.append(slot === null ? 0 : slot + 1);
     }
 
-    private annotation(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, declaration: DeclarationId,
-        slot: uint32 | null): void {
-        let type = node;
-        while (true) {
-            this.associate(type, annotationRole, declaration, slot);
-            if (syntax.kind(type) !== "GroupedType") return;
-            type = syntax.child(type, 0);
+    private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: NodeId,
+        declaration: DeclarationId, slot: uint32 | null): void {
+        for (let index = start.index(); index < end.index(); index += 1) {
+            const type = new NodeId(index);
+            const kind = syntax.kind(type);
+            if (kind === "SignatureInput") this.associate(type, signatureInputRole, declaration, slot);
+            else if (kind === "BindingName") this.associate(type, signatureNameRole, declaration, slot);
+            else this.associate(type, annotationRole, declaration, slot);
         }
     }
 
@@ -139,9 +145,10 @@ export class BodyBuilder {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, parameterRole, declaration, slot);
             this.associate(syntax.child(parameter, 0), parameterNameRole, declaration, slot);
-            this.annotation(syntax, syntax.child(parameter, 1), declaration, slot);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
+            this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
-        this.annotation(syntax, annotation, declaration, null);
+        this.annotation(syntax, annotation, block, declaration, null);
         this.associate(block, blockRole, declaration, null);
     }
 

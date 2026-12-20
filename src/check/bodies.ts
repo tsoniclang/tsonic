@@ -16,6 +16,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const annotation = headers.annotation(id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
+        if (!headers.resolved(id)) {
+            builder.append(syntax, id, definition, name, annotation, block, null);
+            continue;
+        }
         if (syntax.kind(block) !== "Block" || syntax.childCount(block) !== 0) {
             throw new Error("Expected an empty block");
         }

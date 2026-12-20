@@ -28,8 +28,9 @@ stop or source diagnostic is an invariant failure.
 
 For steps 4–6 the inputs are read-only `Syntax`, `Bindings` and `Headers`
 as applicable. The only writable argument is `reports: mut<Reports>`.
-Step 4 uses reports only for capacity; every admitted result kind has a
-header. Steps 4–6 return respectively `Headers | null`, `Bodies | null`
+Step 4 also diagnoses invalid input domains. A rejected header cannot
+supply a body or an entry; it does not remove independent siblings.
+Steps 4–6 return respectively `Headers | null`, `Bodies | null`
 and `DeclarationId | null`. If a table cannot be
 represented, follow the capacity rule in [Diagnostics](DIAGNOSTICS.md)
 at its allocation owner, before further work. Never convert a failed

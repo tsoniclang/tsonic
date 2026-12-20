@@ -1,5 +1,5 @@
 import type { CheckedBody, UseKind } from "../check/operations.js";
-import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
+import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
@@ -52,6 +52,13 @@ export class CheckedType {
         return this.#data.refs.issue("type", parameter.index());
     }
 
+    alternativeCount(): uint32 { return this.#data.headers.types().alternativeCount(this.#id); }
+
+    alternative(position: uint32): TypeRef {
+        const type = this.#data.headers.types().alternative(this.#id, position);
+        return this.#data.refs.issue("type", type.index());
+    }
+
     resultType(): TypeRef {
         const result = this.#data.headers.types().resultType(this.#id);
         return this.#data.refs.issue("type", result.index());
@@ -85,16 +92,13 @@ export class CheckedEntry {
 
 export class CheckedUse {
     readonly #role: UseKind;
-    readonly #node: NodeRef;
+    readonly #node: NodeId;
     readonly #context: ContextRef;
     readonly #data: ProgramData;
     readonly #entry: EntryId;
 
-    readonly #slot: uint32 | null;
-
-    constructor(data: ProgramData, entry: EntryId, role: UseKind, slot: uint32 | null, node: NodeRef, context: ContextRef) {
+    constructor(data: ProgramData, entry: EntryId, role: UseKind, node: NodeId, context: ContextRef) {
         this.#data = data;
-        this.#slot = slot;
         this.#entry = entry;
         this.#role = role;
         this.#node = node;
@@ -102,7 +106,7 @@ export class CheckedUse {
     }
 
     kind(): UseKind { return this.#role; }
-    node(): NodeRef { return this.#node; }
+    node(): NodeRef { return this.#data.refs.issue("node", this.#node.index()); }
     context(): ContextRef { return this.#context; }
 
     declaration(): DeclarationRef {
@@ -120,16 +124,12 @@ export class CheckedUse {
         return this.#data.refs.issue("entry", this.#entry.index());
     }
 
-    parameterPosition(): uint32 | null { return this.#slot; }
+    parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        const entry = this.#data.bodies.entry(this.#entry);
-        if (this.#slot !== null) {
-            const parameter = this.#data.headers.types().parameterType(entry.callableType(), this.#slot);
-            return this.#data.refs.issue("type", parameter.index());
-        }
-        if (this.#role !== "Annotation") throw new Error("Expected a typed use");
-        return this.#data.refs.issue("type", entry.resultType().index());
+        const type = this.#data.headers.typeAt(this.#node);
+        if (type === null) throw new Error("Expected a typed use");
+        return this.#data.refs.issue("type", type.index());
     }
 
     scope(): ScopeRef {
