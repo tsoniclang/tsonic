@@ -11,7 +11,7 @@ import { Initialization, type Split } from "./initialization.js";
 import { checkStatement } from "./expressions.js";
 import { type Bodies, BodyBuilder, CheckedBody, Completion, ScopeExits } from "./contexts.js";
 
-export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
+export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
     const builder = new BodyBuilder(syntax.count());
@@ -104,6 +104,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         builder.complete(id, valid ? new CheckedBody(id, definition, scope,
             headers.callableType(id), result, ranges) : null);
     }
+    if (!headers.finishStorage(bindings, reports)) return null;
     builder.outsideDeclarations(syntax.count());
     return builder.finish();
 }

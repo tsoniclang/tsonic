@@ -35,12 +35,29 @@ class Obligation {
 }
 
 class Step {
+    readonly kind: "Visit" | "Build";
+    readonly context: Environment;
     readonly type: TypeId;
-    readonly finish: boolean;
 
-    constructor(type: TypeId, finish: boolean) {
+    constructor(context: Environment, type: TypeId, kind: "Visit" | "Build") {
+        this.context = context;
         this.type = type;
-        this.finish = finish;
+        this.kind = kind;
+    }
+}
+
+class Resume {
+    readonly kind: "Resume" = "Resume";
+    readonly context: Environment;
+    readonly type: TypeId;
+    readonly scope: uint32;
+    readonly template: TypeId;
+
+    constructor(context: Environment, type: TypeId, scope: uint32, template: TypeId) {
+        this.context = context;
+        this.type = type;
+        this.scope = scope;
+        this.template = template;
     }
 }
 
@@ -54,6 +71,7 @@ function children(types: Types, type: TypeId): uint32 {
     switch (types.kind(type)) {
         case "Callable": return types.parameterCount(type);
         case "Union": return types.alternativeCount(type);
+        case "Application":
         case "Nominal": return types.argumentCount(type);
         default: throw new Error("Expected composite type");
     }
@@ -63,6 +81,7 @@ function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
     switch (types.kind(type)) {
         case "Callable": return types.parameterType(type, slot);
         case "Union": return types.alternative(type, slot);
+        case "Application":
         case "Nominal": return types.argument(type, slot);
         default: throw new Error("Expected composite type");
     }
@@ -88,7 +107,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     return types.union(items, reports, site);
 }
 
-class Implementation {
+class Environment {
     readonly scope: uint32;
     readonly owner: DeclarationId;
     readonly argumentsList: TypeList;
@@ -185,6 +204,7 @@ export class Substitutions {
         if (!reports.admitWork("substitution", actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const actual = actuals.at(slot);
+            if (types.constructorArity(actual) !== types.binderArity(owner, slot)) return false;
             const reason = this.requirements.get(owner, slot);
             if (reason !== null) {
                 if (!this.value(types, actual, reason, reports, site)) return false;
@@ -199,17 +219,17 @@ export class Substitutions {
     }
 
     implementation(this: mut<Substitutions>, types: mut<Types>, contract: TypeId, receiver: TypeId, argumentsList: TypeList,
-        reports: mut<Reports>, site: Span): Implementation | null {
+        reports: mut<Reports>, site: Span): Environment | null {
         const owner = types.selfOwner(contract);
         if (!this.validate(types, owner, argumentsList, reports, site)) return null;
         const domain = types.internSequence(argumentsList);
         const key = types.extendSequence(domain, receiver);
         const scope = this.environment(owner, key);
         this.cache.insert(scope, contract.index(), receiver.index());
-        return new Implementation(scope, owner, argumentsList);
+        return new Environment(scope, owner, argumentsList);
     }
 
-    requirement(this: mut<Substitutions>, types: mut<Types>, environment: Implementation, signature: TypeId,
+    requirement(this: mut<Substitutions>, types: mut<Types>, environment: Environment, signature: TypeId,
         reports: mut<Reports>, site: Span): TypeId | null {
         return this.image(types, environment.owner, signature, environment.argumentsList, environment.scope, reports, site);
     }
@@ -221,41 +241,78 @@ export class Substitutions {
         return this.image(types, owner, template, actuals, scope, reports, site);
     }
 
+    private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
+        pending: mut<List<Step | Resume>>, reports: mut<Reports>, site: Span): boolean {
+        const head = mapped(this.cache, context.scope, types.applicationHead(type));
+        const argumentsList = new TypeList();
+        for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
+            argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
+        }
+        if (types.kind(head) === "Variable") {
+            const application = types.application(head, argumentsList);
+            this.cache.insert(context.scope, type.index(), application.index());
+            return true;
+        }
+        const target = types.constructorInfo(head);
+        if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;
+        if (!reports.admitWork("substitution", 1, site)) return false;
+        const scope = this.environment(target.declaration, types.internSequence(argumentsList));
+        const prior = this.cache.lookup(scope, target.template.index());
+        if (prior !== null) {
+            this.cache.insert(context.scope, type.index(), prior);
+        } else {
+            pending.append(new Resume(context, type, scope, target.template));
+            pending.append(new Step(new Environment(scope, target.declaration, argumentsList), target.template, "Visit"));
+        }
+        return true;
+    }
+
     private image(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId,
-        actuals: TypeList, scope: uint32, reports: mut<Reports>, site: Span): TypeId | null {
+        actuals: TypeList, key: uint32, reports: mut<Reports>, site: Span): TypeId | null {
         if (!reports.admitWork("substitution", 1, site)) return null;
-        const previous = this.cache.lookup(scope, template.index());
+        const previous = this.cache.lookup(key, template.index());
         if (previous !== null) return new TypeId(previous);
-        const pending = new List<Step>();
-        pending.append(new Step(template, false));
+        const pending = new List<Step | Resume>();
+        pending.append(new Step(new Environment(key, owner, actuals), template, "Visit"));
         while (pending.count() !== 0) {
             const step = pending.pop();
             const type = step.type;
+            const context = step.context;
+            const scope = context.scope;
             if (this.cache.lookup(scope, type.index()) !== null) continue;
             const kind = types.kind(type);
-            if (step.finish) {
+            if (step.kind === "Resume") {
+                const result = mapped(this.cache, step.scope, step.template);
+                this.cache.insert(scope, type.index(), result.index());
+            } else if (step.kind === "Build") {
+                if (kind === "Application") {
+                    if (!this.expand(types, context, type, pending, reports, site)) return null;
+                    continue;
+                }
                 const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal") {
-                const callable = kind === "Callable";
+            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Application") {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
-                if (callable && !reports.admitWork("substitution", 1, site)) return null;
-                pending.append(new Step(type, true));
-                if (callable) pending.append(new Step(types.resultType(type), false));
+                pending.append(new Step(context, type, "Build"));
+                if (kind === "Callable" || kind === "Application") {
+                    if (!reports.admitWork("substitution", 1, site)) return null;
+                    const extra = kind === "Callable" ? types.resultType(type) : types.applicationHead(type);
+                    pending.append(new Step(context, extra, "Visit"));
+                }
                 for (let end = width; end > 0; end -= 1) {
                     const child = childAt(types, type, end - 1);
-                    pending.append(new Step(child, false));
+                    pending.append(new Step(context, child, "Visit"));
                 }
             } else if (kind === "Variable") {
                 const variable = types.variable(type);
-                const image = variable.declaration.index() === owner.index() ? actuals.at(variable.position) : type;
+                const image = variable.declaration.index() === context.owner.index() ? context.argumentsList.at(variable.position) : type;
                 this.cache.insert(scope, type.index(), image.index());
             } else {
                 this.cache.insert(scope, type.index(), type.index());
             }
         }
-        return mapped(this.cache, scope, template);
+        return mapped(this.cache, key, template);
     }
 }

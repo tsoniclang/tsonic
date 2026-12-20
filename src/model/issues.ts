@@ -8,9 +8,9 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal" | "Self";
+type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal" | "Self" | "TypeConstructor" | "Application";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | "Value" | ValueResult | "Constructor" | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Expected = Expectation | "Value" | ValueResult | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -78,6 +78,14 @@ export class Finding {
 
     static arity(span: Span, definition: Span, expected: uint32, actual: uint32): Finding {
         return new Finding("SIG03", span, definition, expected, actual, null, null);
+    }
+
+    static kindBound(span: Span): Finding {
+        return new Finding("KIND01", span, null, null, null, null, null);
+    }
+
+    static kindArgument(span: Span, binder: Span, expected: uint32, actual: uint32): Finding {
+        return new Finding("KIND02", span, binder, expected, actual, null, null);
     }
 
     static notConstructor(span: Span, definition: Span | null): Finding {
@@ -292,6 +300,8 @@ function rank(code: SourceCode): uint32 {
         case "SIG09": return 64;
         case "IMPL01": return 65;
         case "IMPL02": return 66;
+        case "KIND01": return 67;
+        case "KIND02": return 68;
     }
 }
 

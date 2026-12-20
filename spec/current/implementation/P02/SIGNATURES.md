@@ -174,6 +174,40 @@ distinct same-spelled binders, a shared graph with exponentially many
 paths, deep arrows, and all lower work limits including a second use
 of a previously computed image.
 
+## Constructor kinds
+
+A binder may carry one compiler-bound `typefn<N>` constraint. Preserve the
+bound, its TypeHead and its exact integer-token span under TypeParameter.
+Charge the literal width before decoding a positive unsigned arity. Do
+not allocate an array of that arity: compare it against the number of
+supplied arguments. KIND01 rejects a malformed kind or a look-alike
+declaration. Bind the actual core declaration even under a renamed import.
+Record each declaration's ordered kind signature before projecting
+members or aliases. Arity zero denotes an ordinary parameter.
+
+For `Twice<Box,int32>`, use Twice's first binder to check Box **as a
+constructor**, not as a value type with missing arguments. Inspect exactly
+that position (allow grouping). A constructor argument is the identity of
+an unrestricted family of the required arity or a matching constructor
+variable. No implicit partial application. KIND02 relates the expected
+binder to the offending argument. A family whose own domain requires
+constructor, constrained or static inputs cannot serve this purpose.
+A value-producing constructor takes proper type arguments, not bare
+constructors or Void. Do not permit a Void-only alias to create a value
+in a parameter, union or field. Ordinary result-only aliases still
+admit Void under the ordinary rules.
+
+Intern named constructors by original declaration. Expose their arity
+and declaration, not a runtime type token. An open application stores
+the constructor variable and ordered arguments. Apply substitutions to
+the head as well as the operands. For a new variable, retain an open
+application. For a concrete family, enter its own substitution with the
+already-substituted arguments, and resume the enclosing operation with
+the exact result. Keep the continuation and both environments on the
+iterative stack. Charge the head edge as well as the arguments, even
+for a family that later discards them. Share subtrees by the same
+substitution cache as ordinary applications.
+
 ## Open function headers
 
 Parse the same binder group on a function, between its name and the first
@@ -297,6 +331,20 @@ to be diagnosed. Charge a storage step on each examined projection,
 including a resumed one, and reserve the actual expansion width before
 queuing children. This test decides only finite inline containment; it
 does not establish copy, transfer or cleanup capabilities.
+
+Constructor arguments can change which fields contain storage. For
+`Hold<F,T>` storing `F<T>`, identity stores T, an ignoring alias may
+store no T, and a reference family stops inline traversal. Key a storage
+schema by its class and fixed constructor arguments, leaving ordinary
+variables as projections. Unknown heads impose a deferred obligation,
+not a storage guarantee. Queue each newly interned nominal that fixes
+constructors, including those selected in a body. Drain the same schema
+worklist after headers and before closing bodies, including transitive
+demands. Charge the instance width before normalizing, its declaration
+width before revisiting fields and normal substitution costs for every
+specialized field. No actual type can publish an unchecked recursive
+layout. For instance `K<F>` with an inline field of type `F<K<F>>` has
+infinite extent for identity but not for a reference constructor.
 
 ## Interface requirements and conformance
 

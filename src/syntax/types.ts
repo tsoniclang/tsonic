@@ -2,7 +2,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { BuiltinForm, Completions } from "./events.js";
-import { binding, failure, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): BuiltinForm | null {
@@ -70,7 +70,16 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
             return false;
         }
         if (!reports.admitNodes("type", 2, name) || !binding(scanner, events, reports)) return false;
-        events.close("TypeParameter", name, events.count() - 1);
+        const parameter = events.count() - 1;
+        if (keyword(scanner, "extends")) {
+            if (!scanner.scan(reports) || scanner.kind() === "Error") return false;
+            if (scanner.kind() !== "Word" || reserved(scanner) || builtin(scanner) !== null) {
+                return failure(scanner, reports, "Type", "Constraint", false);
+            }
+            if (!reports.admitNodes("type", 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
+        }
+        const end = events.at(events.count() - 1).span.end();
+        events.close("TypeParameter", scanner.range(name.start(), end), parameter);
         if (scanner.kind() !== "Comma") break;
         if (!scanner.scan(reports)) return false;
         if (scanner.kind() === "Greater") break;
@@ -81,7 +90,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
 }
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
-    production: "Constraint" | "Local" | "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression", depth: uint32): boolean {
+    production: "Bound" | "Constraint" | "Local" | "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression", depth: uint32): boolean {
     const parents = new List<TypeFrame>();
     let frame = new TypeFrame("Top", events.count(), scanner.start());
     let needAtom = true;
@@ -96,7 +105,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (scanner.kind() === "RParen" && !output(frame, scanner, events, reports)) return false;
                 continue;
             }
-            const form = builtin(scanner);
+            const form = production === "Bound" && scanner.kind() === "Integer" ? "ArityLiteral" : builtin(scanner);
             const span = scanner.span();
             const decoded = scanner.decodedName();
             if (frame.container === "Group" && frame.first === events.count() && word(scanner.kind())) {
@@ -132,9 +141,9 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (!scanner.scan(reports) || !reports.admitNodes("type", 1, scanner.span())) return false;
                 frame.begin("Argument", events, scanner);
                 continue;
-            } else events.text(production === "Constraint" && frame.container === "Top" ? "TypeHead" : "TypeName", span, decoded);
+            } else events.text((production === "Bound" || production === "Constraint") && frame.container === "Top" ? "TypeHead" : "TypeName", span, decoded);
         }
-        if (production === "Constraint" && frame.container === "Top") return true;
+        if ((production === "Bound" || production === "Constraint") && frame.container === "Top") return true;
         if (scanner.kind() === "Pipe") {
             if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;
             frame.union = true;

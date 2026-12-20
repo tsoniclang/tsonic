@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
 export type PrimitiveKind = NumericKind | "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "Self" | "Nominal" | "Callable" | "Union" | "Variable";
+export type TypeKind = PrimitiveKind | "TypeConstructor" | "Application" | "Self" | "Nominal" | "Callable" | "Union" | "Variable";
 
 export function numeric(kind: TypeKind): NumericKind | null {
     switch (kind) {
@@ -19,6 +19,8 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Never":
         case "Absence":
         case "Nominal":
+        case "Application":
+        case "TypeConstructor":
         case "Self":
         case "Variable":
         case "Callable":
@@ -111,8 +113,35 @@ class Nominal {
     readonly declaration: DeclarationId;
     readonly actuals: TypeRange;
 
-    constructor(declaration: DeclarationId, actuals: TypeRange) {
+    readonly fixed: boolean;
+
+    constructor(declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
+        this.fixed = fixed;
         this.declaration = declaration;
+        this.actuals = actuals;
+    }
+}
+
+class ConstructorType {
+    readonly kind: "TypeConstructor" = "TypeConstructor";
+    readonly declaration: DeclarationId;
+    readonly arity: uint32;
+    readonly template: TypeId;
+
+    constructor(declaration: DeclarationId, arity: uint32, template: TypeId) {
+        this.declaration = declaration;
+        this.arity = arity;
+        this.template = template;
+    }
+}
+
+class Application {
+    readonly kind: "Application" = "Application";
+    readonly head: TypeId;
+    readonly actuals: TypeRange;
+
+    constructor(head: TypeId, actuals: TypeRange) {
+        this.head = head;
         this.actuals = actuals;
     }
 }
@@ -124,18 +153,22 @@ class Self {
     constructor(contract: DeclarationId) { this.contract = contract; }
 }
 
-type TypeRow = Self | Primitive | Signature | Variable | Union | Nominal;
+type TypeRow = Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
     private primitives = new List<TypeId>();
     private variables = new PairIndex();
+    private constructors = new PairIndex();
+    private applications = new PairIndex();
+    private kinds = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
     private modePrefixes = new PairIndex();
     private callInputs = new PairIndex();
     private modes = new Uint32Vector(0xffff_ffff);
     private classes = new PairIndex();
+    private fixedConstructors = new TypeList();
     private copyRights = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
@@ -188,6 +221,51 @@ export class Types {
         this.rows.append(new Primitive(kind));
         this.primitives.append(id);
         return id;
+    }
+
+    declareKind(this: mut<Types>, owner: DeclarationId, position: uint32, arity: uint32): void {
+        if (arity === 0 || this.kinds.insert(owner.index(), position, arity) !== null) throw new Error("Invalid kind binder");
+    }
+
+    binderArity(owner: DeclarationId, position: uint32): uint32 {
+        return this.kinds.lookup(owner.index(), position) ?? 0;
+    }
+
+    constructorArity(type: TypeId): uint32 {
+        const row = this.rows.at(type.index());
+        if (row.kind === "Variable") return this.binderArity(row.declaration, row.position);
+        return row.kind === "TypeConstructor" ? row.arity : 0;
+    }
+
+    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+        const next = this.count();
+        const known = this.constructors.insert(owner.index(), 0, next);
+        if (known !== null) return new TypeId(known);
+        this.rows.append(new ConstructorType(owner, arity, template));
+        return new TypeId(next);
+    }
+
+    constructorInfo(type: TypeId): ConstructorType {
+        const row = this.rows.at(type.index());
+        if (row.kind !== "TypeConstructor") throw new Error("Expected a type constructor");
+        return row;
+    }
+
+    application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
+        if (this.kind(head) !== "Variable" || argumentsList.count() === 0
+            || this.constructorArity(head) !== argumentsList.count()) throw new Error("Invalid abstract application");
+        const domain = this.internSequence(argumentsList);
+        const next = this.count();
+        const known = this.applications.insert(head.index(), domain, next);
+        if (known !== null) return new TypeId(known);
+        this.rows.append(new Application(head, this.retain(domain, argumentsList)));
+        return new TypeId(next);
+    }
+
+    applicationHead(type: TypeId): TypeId {
+        const row = this.rows.at(type.index());
+        if (row.kind !== "Application") throw new Error("Expected an abstract application");
+        return row.head;
     }
 
     parameter(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
@@ -253,8 +331,27 @@ export class Types {
         const index = this.count();
         const known = this.classes.insert(declaration.index(), domain, index);
         if (known !== null) return new TypeId(known);
-        this.rows.append(new Nominal(declaration, this.retain(domain, actuals)));
-        return new TypeId(index);
+        const type = new TypeId(index);
+        let fixed = false;
+        if (this.constructors.count() !== 0) {
+            for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
+                if (this.kind(actuals.at(slot)) === "TypeConstructor") {
+                    fixed = true;
+                    this.fixedConstructors.append(type);
+                    break;
+                }
+            }
+        }
+        this.rows.append(new Nominal(declaration, this.retain(domain, actuals), fixed));
+        return type;
+    }
+
+    fixesConstructor(type: TypeId): boolean { return this.instance(type).fixed; }
+
+    takeFixedConstructors(this: mut<Types>): TypeList {
+        const pending = this.fixedConstructors;
+        this.fixedConstructors = new TypeList();
+        return pending;
     }
 
     private instance(id: TypeId): Nominal {
@@ -275,10 +372,17 @@ export class Types {
     }
 
     nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }
-    argumentCount(id: TypeId): uint32 { return this.instance(id).actuals.count; }
+
+    private actuals(id: TypeId): TypeRange {
+        const row = this.rows.at(id.index());
+        if (row.kind !== "Nominal" && row.kind !== "Application") throw new Error("Expected an application");
+        return row.actuals;
+    }
+
+    argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }
 
     argument(id: TypeId, position: uint32): TypeId {
-        const actuals = this.instance(id).actuals;
+        const actuals = this.actuals(id);
         if (!isUint32(position) || position >= actuals.count) throw new RangeError("Invalid type argument");
         return this.slots.at(actuals.start + position);
     }

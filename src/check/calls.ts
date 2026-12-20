@@ -58,6 +58,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
+            if (headers.types().constructorArity(argument) !== headers.types().binderArity(value.owner, index)) return null;
             const reason = headers.requirements.get(value.owner, index);
             if (reason !== null && headers.types().kind(argument) === "Void") {
                 reports.report(Finding.simple(reason, syntax.span(syntax.child(target, index + 1))));

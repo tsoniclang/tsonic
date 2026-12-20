@@ -181,6 +181,7 @@ or callback visitors. Every use of a range is bounded by its owner.
 | `core(binding: CoreRef)` | CheckedCore: compiler-owned declaration, not a fabricated source unit or executable body |
 | `link(node: NodeRef)` | CheckedLink: immediate module and original type and/or value declaration family of a named edge |
 | `declaration(binding: DeclarationRef)` | CheckedDeclaration |
+| `implementation(head: NodeRef, requirement: DeclarationRef)` | Actual class method selected for this constraint head and exact interface requirement |
 | `type(identity: TypeRef)` | CheckedType |
 | `entries()` | EntryRange |
 | `entry(identity: EntryRef)` | CheckedEntry |

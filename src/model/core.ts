@@ -69,6 +69,14 @@ export class Capability {
     }
 }
 
+export class ConstructorBound {
+    readonly kind: "ConstructorBound" = "ConstructorBound";
+    readonly name = "typefn";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class PatternOperation {
     readonly kind: "PatternOperation" = "PatternOperation";
     readonly name = "is";
@@ -85,17 +93,17 @@ export class CopyOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = Scalar | MutableAccess | Capability;
+export type CoreType = ConstructorBound | Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
 export type CoreValue = PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
-    return binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
+    return binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
-    return binding?.kind === "MutableAccess" || binding?.kind === "Capability" ? null : binding;
+    return binding?.kind === "ConstructorBound" || binding?.kind === "MutableAccess" || binding?.kind === "Capability" ? null : binding;
 }
 
 export class CoreCatalog {
@@ -123,6 +131,7 @@ export class CoreCatalog {
         this.declare(new Capability(this.declarations.count(), "ImplicitlyCopyable"));
         this.declare(new CopyOperation(this.declarations.count()));
         this.declare(new PatternOperation(this.declarations.count()));
+        this.declare(new ConstructorBound(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

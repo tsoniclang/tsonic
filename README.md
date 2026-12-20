@@ -15,6 +15,10 @@ helpers are checked in every reached module. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
 A class introduces a distinct nominal type and a constructor binding.
+A higher-kinded parameter accepts a type constructor. For example,
+`type Twice<F extends typefn<1>,T> = F<F<T>>` turns
+`Twice<Box,int32>` into `Box<Box<int32>>`. The reader retains the
+actual supplied constructor, even for a transparent alias.
 An interface declares requirements, not a type of object. For example,
 `class Pixel implements Drawable` must have a public instance method with
 the exact signature of each requirement. The reader exposes the selected

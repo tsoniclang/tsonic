@@ -6,6 +6,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type ArgumentAccess, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { Kinds } from "./kinds.js";
 import { Substitutions } from "../types/substitution.js";
 
 export class Annotations {
@@ -119,7 +120,9 @@ export class SignatureFormation {
 
     constructor(nodes: uint32) { this.annotations = new Annotations(nodes); }
 
-    private binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
+    readonly kinds = new Kinds();
+
+    binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {
         const list = syntax.typeParameters(definition);
         if (list === null) return;
@@ -133,7 +136,6 @@ export class SignatureFormation {
 
     declareAggregate(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {
-        this.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Interface") {
             this.annotations.assign(definition, types.declareSelf(id));
             return;
@@ -144,13 +146,38 @@ export class SignatureFormation {
         this.annotations.assign(definition, types.nominal(id, this.items));
     }
 
+    private constructorArgument(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId,
+        binder: NodeId, reports: mut<Reports>): TypeId | null {
+        const target = bindings.typeBinding(node);
+        const formal = this.annotations.get(binder);
+        if (formal === null || target === null) return null;
+        const expected = types.constructorArity(formal);
+        let arity: uint32 = 0;
+        if (target.kind === "Source") {
+            const template = this.annotations.get(target.site);
+            if (template === null) return null;
+            if (target.position !== null) {
+                arity = types.constructorArity(template);
+                if (arity === expected) return template;
+            } else if (syntax.kind(target.site) !== "Interface" && this.kinds.unrestricted(target.owner)
+                && types.kind(template) !== "Void") {
+                arity = syntax.typeParameterCount(target.site);
+                if (arity === expected) return types.constructorType(target.owner, arity, template);
+            }
+        }
+        reports.report(Finding.kindArgument(syntax.span(node), syntax.span(binder), expected, arity));
+        return null;
+    }
+
     private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const expected = this.kinds.binder(node);
+        if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
         const application = syntax.kind(node) === "TypeApplication";
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
-        if (target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
+        if (target.kind === "ConstructorBound" || target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
             reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
             return null;
         }
@@ -168,7 +195,8 @@ export class SignatureFormation {
         }
         const declared = syntax.span(syntax.definitionName(target.site));
         const supplied = application ? syntax.childCount(node) - 1 : 0;
-        const required = target.position === null ? syntax.typeParameterCount(target.site) : 0;
+        const required = target.position === null
+            ? syntax.typeParameterCount(target.site) : types.binderArity(target.owner, target.position);
         if (required === 0 && application) {
             reports.report(Finding.notConstructor(syntax.span(head), declared));
             return null;
@@ -185,6 +213,14 @@ export class SignatureFormation {
             if (actual === null) return null;
             this.items.append(actual);
         }
+        if (target.position !== null) {
+            if (!reports.admitWork("substitution", supplied, syntax.span(node))) return null;
+            for (let index: uint32 = 0; index < supplied; index += 1) {
+                const site = syntax.span(syntax.child(node, index + 1));
+                if (!this.substitutions.value(types, this.items.at(index), "SIG01", reports, site)) return null;
+            }
+            return types.application(template, this.items);
+        }
         return this.substitutions.apply(types, target.owner, template, this.items, reports, syntax.span(node));
     }
 
@@ -195,6 +231,10 @@ export class SignatureFormation {
             const form = syntax.kind(input);
             if (form === "Parameter" || form === "ReceiverParameter" || form === "SignatureInput") {
                 this.annotations.authorize(syntax, bindings, input);
+            } else if (form === "TypeApplication") {
+                const family = bindings.typeBinding(syntax.child(input, 0));
+                if (family?.kind === "Source" && family.position === null
+                    && !this.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
         for (let after = end; after > start; after -= 1) {
@@ -219,6 +259,9 @@ export class SignatureFormation {
         claim: NodeId, reports: mut<Reports>): TypeList | null {
         const argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
+        const contract = bindings.typeBinding(syntax.child(claim, 0));
+        if (contract?.kind !== "Source") throw new Error("Missing source constraint");
+        if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), null, reports)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
@@ -232,7 +275,6 @@ export class SignatureFormation {
     header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const definition = bindings.definition(id);
-        this.binders(syntax, definition, id, types);
         const kind = syntax.kind(definition);
         const parent = bindings.parent(id);
         const self = parent === null || kind === "StaticMethod" ? null : this.annotations.get(bindings.definition(parent));
@@ -273,6 +315,11 @@ export class SignatureFormation {
                     continue;
                 }
                 if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
+                if (form === "ConstructorTarget") {
+                    const value = bindings.value(syntax, bindings.blockScope(id), syntax.child(target, 0));
+                    if (value !== "Absence" && value?.kind === "Constructor"
+                        && !this.kinds.expect(syntax, types, target, value.owner, reports)) return null;
+                }
                 const first = syntax.child(target, form === "TypeArguments" ? 0 : 1);
                 const after = syntax.subtreeEnd(target);
                 if (!this.resolveRange(syntax, bindings, types, first.index(), after, self, reports)) return null;

@@ -145,6 +145,18 @@ export class CheckedType {
 
     nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
 
+    constructorArity(): uint32 { return this.#data.headers.types().constructorArity(this.#id); }
+
+    constructorDeclaration(): DeclarationRef {
+        const owner = this.#data.headers.types().constructorInfo(this.#id).declaration;
+        return this.#data.refs.issue("declaration", owner.index());
+    }
+
+    applicationHead(): TypeRef {
+        const head = this.#data.headers.types().applicationHead(this.#id);
+        return this.#data.refs.issue("type", head.index());
+    }
+
     selfOwner(): DeclarationRef {
         const owner = this.#data.headers.types().selfOwner(this.#id);
         return this.#data.refs.issue("declaration", owner.index());

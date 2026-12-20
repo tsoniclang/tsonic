@@ -13,7 +13,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (syntax.kind(method) !== "Method" || syntax.restricted(method)) return false;
     const requirement = syntax.definition(required.index());
     const arity = syntax.typeParameterCount(requirement);
-    if (syntax.typeParameterCount(method) !== arity) return false;
+    if (formation.kinds.shape(required) !== formation.kinds.shape(candidate)) return false;
     if (formation.annotations.receiverAccess(syntax, method) !== formation.annotations.receiverAccess(syntax, requirement)) return false;
     const actual = formation.annotations.get(method);
     if (actual === null) return false;

@@ -10,10 +10,11 @@ import { Types } from "../types/formation.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { checkInterfaces } from "./interfaces.js";
 import { checkCapabilities } from "./capabilities.js";
-import { checkStorage } from "./storage.js";
+import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
 export class Headers {
+    private pendingStorage: Storage | null;
     private readonly table: Types;
     private readonly syntax: Syntax;
     private readonly annotations: Annotations;
@@ -22,13 +23,21 @@ export class Headers {
     readonly requirements: ValueRequirements;
 
     constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
-        requirements: ValueRequirements, implementations: PairIndex) {
+        requirements: ValueRequirements, implementations: PairIndex, storage: Storage) {
+        this.pendingStorage = storage;
         this.implementations = implementations;
         this.requirements = requirements;
         this.domains = domains;
         this.table = types;
         this.syntax = syntax;
         this.annotations = annotations;
+    }
+
+    finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+        if (this.pendingStorage === null) throw new Error("Storage already closed");
+        const storage = this.pendingStorage;
+        this.pendingStorage = null;
+        return storage.close(this.syntax, bindings, this.table, this.annotations, reports);
     }
 
     count(): uint32 { return this.syntax.definitionCount(); }
@@ -79,6 +88,8 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
+        if (!formation.kinds.declare(syntax, bindings, types, id, reports)) return null;
+        formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
             formation.declareAggregate(syntax, definition, id, types);
         }
@@ -104,7 +115,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         if (callable === null) continue;
         const name = bindings.nameNode(id);
         const arity = syntax.typeParameterCount(definition);
-        const group = families.insert(syntax.nameId(name).index(), arity, position) ?? position;
+        const group = families.insert(syntax.nameId(name).index(), formation.kinds.shape(id), position) ?? position;
         const domain = formation.substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));
         if (domain === null) return null;
@@ -118,7 +129,8 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const implementations = checkInterfaces(syntax, bindings, types, formation, reports);
     if (implementations === null) return null;
     if (!formation.substitutions.finishRequirements(types, reports)) return null;
-    if (!checkStorage(syntax, bindings, types, formation.annotations, reports)) return null;
+    const storage = new Storage();
+    if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
-    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, implementations);
+    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, implementations, storage);
 }
