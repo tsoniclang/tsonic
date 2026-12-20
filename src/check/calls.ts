@@ -23,6 +23,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     if (value === null) return bindings.missingValue(name, reports);
     if (value === "Absence" || value.kind !== "Constructor") {
         const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
+            : value.kind === "Local" ? syntax.child(value.declaration, 0)
             : value.kind === "Parameter" ? syntax.child(syntax.parameter(bindings.definition(owner), value.slot), 0) : null;
         reports.report(Finding.notConstructible(syntax.span(name), original === null ? null : syntax.span(original),
             syntax.spelling(name)));
@@ -94,7 +95,7 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     const node = syntax.ungroup(syntax.child(call, 0));
     if (syntax.kind(node) !== "ValueName") return null;
     const binding = bindings.value(syntax, bindings.blockScope(owner), node);
-    if (binding === null || binding === "Absence" || binding.kind === "Parameter"
+    if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "Local"
         || binding.kind === "Constructor" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;

@@ -172,8 +172,14 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         const exit = body.exit();
         const source = body.exitSource().index();
         let found = exit === "Normal" && source === block.index();
-        for (let slot: uint32 = 0; slot < syntax.childCount(block); slot += 1) {
-            const statement = syntax.child(block, slot);
+        const end = bindings.extent(declaration);
+        for (let index = block.index() + 1; index < end;) {
+            const statement = new NodeId(index);
+            if (syntax.kind(statement) === "Block") {
+                index += 1;
+                continue;
+            }
+            index = syntax.subtreeEnd(statement);
             const returned = syntax.kind(statement) === "Return";
             if (statement.index() === source) {
                 found = exit === "NoReturn" || (exit === "Return" && returned);
@@ -182,14 +188,42 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (returned) throw new Error("Skipped return exit");
         }
         if (!found) throw new Error("Wrong body exit");
-        const end = bindings.extent(declaration);
         for (let index = block.index() + 1; index < end; index += 1) {
             const site = new NodeId(index);
+            if (syntax.kind(site) === "Block") {
+                if (bodies.useAt(site, context) !== "Block") throw new Error("Missing nested block");
+                continue;
+            }
             const operation = bodies.actionAt(site);
             if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
             const form = syntax.kind(site);
             if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
                 throw new Error("Numeric payload outside its source literal");
+            }
+            if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+                const name = syntax.child(site, 0);
+                const binding = bodies.actionAt(name);
+                if (operation.kind !== (form === "UninitializedLet" ? "DeclareLocal" : "BindLocal")
+                    || operation.local.index() !== index || binding?.kind !== "LocalName" || binding.local.index() !== index
+                    || binding.type.index() !== operation.type.index() || headers.types().kind(operation.type) === "Void") {
+                    throw new Error("Missing local declaration");
+                }
+                const annotation = syntax.localType(site);
+                if (annotation !== null) {
+                    const after = syntax.subtreeEnd(annotation);
+                    checkAnnotation(bindings, headers, bodies, annotation, after, context, null, operation.type);
+                    index = after - 1;
+                }
+                continue;
+            }
+            if (operation.kind === "LocalRead" || operation.kind === "LocalCopy" || operation.kind === "LocalPlace") {
+                const binding = bindings.value(syntax, scope, site);
+                if (form !== "ValueName" || binding === "Absence" || binding?.kind !== "Local"
+                    || binding.declaration.index() !== operation.local.index() || operation.local.index() >= index
+                    || bodies.actionAt(operation.local)?.type.index() !== operation.type.index()
+                    || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
+                    throw new Error("Crossed local use");
+                }
             }
             if (form === "Member") {
                 const base = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
@@ -214,7 +248,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
             if (form === "Assign") {
                 const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-                if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ReplaceField")
+                if (place?.kind === "LocalPlace") {
+                    if ((operation.kind !== "InitializeLocal" && operation.kind !== "ReplaceLocal")
+                        || place.local.index() !== operation.local.index() || headers.types().kind(operation.type) !== "Void") {
+                        throw new Error("Invalid local write");
+                    }
+                } else if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ReplaceField")
                     || place.field.index() !== operation.field.index() || headers.types().kind(operation.type) !== "Void"
                     || (operation.kind === "ReplaceField" && syntax.readonlyField(bindings.definition(place.field)))) {
                     throw new Error("Invalid field write");

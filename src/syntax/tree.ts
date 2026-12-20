@@ -113,6 +113,8 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
+            } else if (event.form === "Block") {
+                payload = event.width;
             } else if (position === last && exported) {
                 payload = 1;
             }
@@ -312,7 +314,17 @@ export class Syntax {
         return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
+    localType(node: NodeId): NodeId | null {
+        const kind = this.kind(node);
+        if (kind !== "UninitializedLet" && kind !== "Let" && kind !== "Const") throw new Error("Expected local binding");
+        return kind === "UninitializedLet" || this.childCount(node) === 3 ? this.child(node, 1) : null;
+    }
+
     subtreeEnd(node: NodeId): uint32 {
+        if (this.kind(node) === "Block") {
+            const file = this.fileOf(node);
+            return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
+        }
         let last = node;
         while (this.childCount(last) !== 0) last = this.child(last, this.childCount(last) - 1);
         return last.index() + 1;

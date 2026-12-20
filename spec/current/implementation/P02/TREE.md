@@ -75,3 +75,21 @@ the sort. Input duplicates do not make ordering free. Cached type identity
 never changes the amount of syntax actually traversed. A budget error
 identifies the refusing operation and its span; do not publish an earlier
 partial diagnostic set.
+
+## Lexical blocks and local declarations
+
+The body block belongs to the function admission. Each additional
+lexical block takes one node and one level before advancing past the
+opening brace. Keep block start and first completion on the parser stack.
+Include open block depth when entering a type or expression. On failure
+return the unmatched brace count to declaration recovery. Store a block's
+subtree width in its otherwise unused payload, so scope exit needs neither
+a parent search nor a last-child walk through nested blocks.
+
+A local declaration pays two nodes before its name: the declaration and
+binding. Preserve `Let` or `Const`, the optional annotation charged at the
+colon, and the initializer. Without an initializer, require an annotated
+`UninitializedLet`; there is no implicit absence expression. The normal
+termination rule applies to all three. Never interpret an assignment to
+a local as a declaration. Keep the defining node as the identity, not an
+extra module declaration or callable context.

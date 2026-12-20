@@ -86,6 +86,12 @@ class Parser {
         return !terminated || this.scanner.scan(reports);
     }
 
+    private body(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        const open = readBlock(this.scanner, events, reports);
+        this.depth += open;
+        return open === 0;
+    }
+
     private functionBody(this: mut<Parser>, form: "Function" | "Method" | "StaticMethod", start: uint32,
         first: uint32, name: Span, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
@@ -102,9 +108,7 @@ class Parser {
             return false;
         }
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Block", false);
-        this.depth += 1;
-        if (!readBlock(this.scanner, events, reports)) return false;
-        this.depth -= 1;
+        if (!this.body(events, reports)) return false;
         events.close(form, this.scanner.range(start, this.scanner.end()), first);
         return true;
     }
@@ -134,9 +138,7 @@ class Parser {
             if (this.scanner.kind() !== "LParen") return failure(this.scanner, reports, "LParen", "Class", false);
             if (!this.scanner.scan(reports) || !this.parameters(events, false, reports)) return false;
             if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Class", false);
-            this.depth = 2;
-            if (!readBlock(this.scanner, events, reports)) return false;
-            this.depth = 1;
+            if (!this.body(events, reports)) return false;
             events.close("Constructor", this.scanner.range(start, this.scanner.end()), first);
             return this.scanner.scan(reports);
         }

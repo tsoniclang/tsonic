@@ -182,7 +182,21 @@ export class SignatureFormation {
             const limit = bindings.extent(id);
             for (let position = end + 1; position < limit; position += 1) {
                 const target = new NodeId(position);
-                if (syntax.kind(target) !== "ConstructorTarget" || syntax.childCount(target) < 2) continue;
+                const form = syntax.kind(target);
+                if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+                    const annotation = syntax.localType(target);
+                    if (annotation === null) continue;
+                    const after = syntax.subtreeEnd(annotation);
+                    if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, reports)) return null;
+                    const type = this.annotations.get(annotation);
+                    if (type !== null) {
+                        this.substitutions.value(types, type, "SIG05", reports, syntax.span(annotation));
+                        if (reports.stopped()) return null;
+                    }
+                    position = after - 1;
+                    continue;
+                }
+                if (form !== "ConstructorTarget" || syntax.childCount(target) < 2) continue;
                 const first = syntax.child(target, 1);
                 const after = syntax.subtreeEnd(target);
                 if (!this.resolveRange(syntax, bindings, types, first.index(), after, reports)) return null;

@@ -1,9 +1,11 @@
 import type { Bindings } from "../binding/scopes.js";
+import { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import { LocalFlow } from "./locals.js";
 import { Initialization } from "./members.js";
 import { checkStatement } from "./expressions.js";
 import { type Bodies, BodyBuilder, CheckedBody, type ExitKind } from "./operations.js";
@@ -37,13 +39,19 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const initialization = constructor && parent !== null ? new Initialization(parent) : null;
         const result = headers.resultType(id);
         const kind = headers.types().kind(result);
-        const count = syntax.childCount(block);
+        const end = bindings.extent(id);
+        const locals = new LocalFlow();
         let valid = true;
         let exit: ExitKind = "Normal";
         let source = block;
-        for (let index: uint32 = 0; index < count; index += 1) {
-            const statement = syntax.child(block, index);
-            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, initialization, reports);
+        for (let index = block.index() + 1; index < end;) {
+            const statement = new NodeId(index);
+            if (syntax.kind(statement) === "Block") {
+                index += 1;
+                continue;
+            }
+            index = syntax.subtreeEnd(statement);
+            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, initialization, reports);
             if (reports.stopped()) return null;
             if (completion === null) valid = false;
             const terminator = completion ?? (syntax.kind(statement) === "Return" ? "Return" : "Normal");

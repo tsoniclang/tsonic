@@ -272,3 +272,30 @@ fit and report its actual formal as for a direct call. Parentheses do not
 turn the method into a free function or the class into a value. BODY05
 rejects detaching a method. A callable stored in a field remains a value
 call with no method receiver.
+
+## Local storage
+
+At each block entrance, install all direct bindings. Reject duplicates,
+including collisions with parameters at the body level. A nested local
+can shadow a parameter. Restore displaced names on leaving each block.
+Resolve references by site, including callee and constructor names;
+a future local cannot fall through to the prelude. Types have their own
+namespace. Resolve local annotations through the same type formation as
+the containing header, with the ordinary storage requirement.
+
+Check an initializer before establishing its binding. Use the annotation,
+when present, for contextual literals and check inclusion into that type.
+Otherwise infer from the checked value. Record the chosen type on both
+the declaration and its name. A local occurrence resolves to that exact
+declaration. Distinguish a read, implicit copy and writable destination.
+An uninitialized declaration reserves storage, not a result: even
+`let x: never;` alone has normal continuation. In contrast an initializer
+that never completes prevents the next statement from executing.
+
+A straight-line assignment to an empty slot initializes it; a write
+to live storage replaces it. Never mark a destination live before the
+right side has been checked. Require definite initialization at a read
+and on every input of a flow join. LOCAL01 identifies unavailable
+storage, LOCAL02 a write to an immutable binding, LOCAL03 an attempt
+to infer storage from a void operation. Relate each use to its original
+binding. Apply normal BODY02 type and BODY04 implicit-copy rules.

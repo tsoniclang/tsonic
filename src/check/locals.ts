@@ -1,0 +1,76 @@
+import type { NodeId } from "../model/ids.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut } from "../platform/core.js";
+import { PairIndex } from "../platform/pair-index.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
+import { accepts, implicitCopy } from "../types/relations.js";
+import { type BodyBuilder, LocalAction } from "./operations.js";
+
+export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
+    reports: mut<Reports>): LocalAction | null {
+    const name = syntax.child(node, 0);
+    const annotation = syntax.localType(node);
+    const declared = annotation === null ? null : headers.typeAt(annotation);
+    if (annotation !== null && declared === null) return null;
+    const empty = syntax.kind(node) === "UninitializedLet";
+    const source = empty ? null : syntax.child(node, syntax.childCount(node) - 1);
+    const value = source === null ? null : builder.action(source);
+    if (source !== null && value === null) return null;
+    const type = declared ?? value?.type ?? null;
+    if (type === null) throw new Error("Missing local type");
+    const types = headers.types();
+    if (types.kind(type) === "Void") {
+        if (source !== null && annotation === null) reports.report(Finding.local("LOCAL03", syntax.span(source), syntax.span(name)));
+        return null;
+    }
+    if (value !== null && source !== null && !accepts(types, type, value.type, reports, syntax.span(source))) {
+        if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
+            syntax.span(annotation ?? name), types.kind(type), types.kind(value.type)));
+        return null;
+    }
+    builder.decide(name, new LocalAction("LocalName", type, node));
+    return new LocalAction(empty ? "DeclareLocal" : "BindLocal", type, node);
+}
+
+export class LocalFlow {
+    private writes = new PairIndex();
+
+    access(syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
+        destination: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
+        const binding = builder.action(local);
+        const origin = syntax.child(local, 0);
+        if (binding === null || (binding.kind === "DeclareLocal" && !destination && this.writes.lookup(local.index(), 0) === null)) {
+            reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
+            return null;
+        }
+        if (destination && syntax.kind(local) === "Const") {
+            reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
+            return null;
+        }
+        const type = binding.type;
+        if (owned && !implicitCopy(types, type, reports, syntax.span(node))) {
+            if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
+                syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
+            return null;
+        }
+        return new LocalAction(destination ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local);
+    }
+
+    assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId,
+        place: LocalAction, reports: mut<Reports>): LocalAction | null {
+        const right = syntax.child(node, 1);
+        const value = builder.action(right);
+        if (value === null) return null;
+        const local = place.local;
+        if (!accepts(types, place.type, value.type, reports, syntax.span(right))) {
+            if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
+                syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
+            return null;
+        }
+        const initialize = builder.action(local)?.kind === "DeclareLocal"
+            && this.writes.insert(local.index(), 0, node.index()) === null;
+        return new LocalAction(initialize ? "InitializeLocal" : "ReplaceLocal", types.primitive("Void"), local);
+    }
+}

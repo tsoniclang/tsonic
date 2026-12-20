@@ -11,6 +11,7 @@ import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
 import { arithmetic, checkCount, numericOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
+import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, type Initialization, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import { type Action, type BodyBuilder, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
@@ -42,12 +43,15 @@ class Visit {
         this.node = node;
         this.resultPosition = resultPosition;
         this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
-        this.next = syntax.kind(node) === "Construct" || this.callee !== null ? 1 : 0;
+        const form = syntax.kind(node);
+        this.next = form === "UninitializedLet" ? syntax.childCount(node)
+            : form === "Let" || form === "Const" ? syntax.childCount(node) - 1
+            : form === "Construct" || this.callee !== null ? 1 : 0;
     }
 
     childType(syntax: Syntax, headers: Headers, builder: BodyBuilder): TypeId | null {
         const kind = syntax.kind(this.node);
-        if (kind === "Return" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
+        if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope") return this.expected;
         if (kind === "Assign" && this.next === 1) return builder.action(syntax.child(this.node, 0))?.type ?? null;
         const initializer = this.construction?.initializer;
@@ -73,12 +77,16 @@ class Visit {
 }
 
 function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers,
-    visit: Visit, reports: mut<Reports>): Action | null {
+    builder: BodyBuilder, visit: Visit, locals: LocalFlow, reports: mut<Reports>): Action | null {
     const types = headers.types();
     const node = visit.node;
     const target = bindings.value(syntax, bindings.blockScope(owner), node);
     if (target === null) return bindings.missingValue(node, reports);
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
+    if (target.kind === "Local") {
+        return locals.access(syntax, types, builder, node, target.declaration,
+            visit.position === "Destination", visit.resultPosition, reports);
+    }
     if (target.kind === "Constructor" && visit.position === "Receiver") {
         return new EvaluationAction("ClassQualifier", headers.declaredType(target.owner));
     }
@@ -193,7 +201,7 @@ function returned(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, annot
 }
 
 function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, initialization: mut<Initialization> | null, reports: mut<Reports>): Action | null {
+    visit: Visit, locals: mut<LocalFlow>, initialization: mut<Initialization> | null, reports: mut<Reports>): Action | null {
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
@@ -209,8 +217,15 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             visit.resultPosition, initialization, reports);
         case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, initialization,
             visit.position === "Destination", visit.position === "Callee", visit.resultPosition, reports);
-        case "Assign": return assignField(syntax, bindings, headers, node, builder, initialization, reports);
-        case "ValueName": return name(syntax, bindings, owner, headers, visit, reports);
+        case "Let":
+        case "Const":
+        case "UninitializedLet": return declareLocal(syntax, headers, builder, node, reports);
+        case "Assign": {
+            const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
+                : assignField(syntax, bindings, headers, node, builder, initialization, reports);
+        }
+        case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
         case "GroupedExpression": {
             const child = builder.action(syntax.child(node, 0));
             return child === null ? null : new EvaluationAction("Group", child.type);
@@ -234,10 +249,13 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
 }
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
-    builder: mut<BodyBuilder>, root: NodeId, initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
+    builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
+    initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
     let facts: ScalarFacts | null = null;
     const pending = new List<Visit>();
-    const destination = syntax.kind(root) === "Return" ? headers.resultType(owner) : null;
+    const form = syntax.kind(root);
+    const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
+    const destination = form === "Return" ? headers.resultType(owner) : annotation === null ? null : headers.typeAt(annotation);
     pending.append(new Visit(syntax, bindings, owner, root, false, destination, false, "Value", headers, builder, reports));
     while (pending.count() !== 0) {
         const visit = pending.at(pending.count() - 1);
@@ -249,7 +267,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
                 : kind === "Assign" && visit.next === 0 ? "Destination"
                 : kind === "GroupedExpression" ? visit.position
                 : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
-            const result = kind === "Return" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
+            const result = kind === "Return" || kind === "Let" || kind === "Const" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
                 && (kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             const expected = visit.childType(syntax, headers, builder);
             visit.next += 1;
@@ -280,14 +298,15 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
             if (reports.stopped()) return null;
         }
-        let action = decide(syntax, bindings, headers, owner, builder, visit, initialization, reports);
+        let action = decide(syntax, bindings, headers, owner, builder, visit, locals, initialization, reports);
         if (action?.kind === "Arithmetic" && shift(action.operator)) {
             if (facts === null) facts = new ScalarFacts();
             if (!checkCount(syntax, builder, headers.types(), facts, node, action, reports)) action = null;
         }
         if (reports.stopped()) return null;
         if (action !== null) builder.decide(node, action);
-        const blocked = visit.blocked || (action !== null && headers.types().kind(action.type) === "Never");
+        const produces = visit.position !== "Destination" && kind !== "UninitializedLet";
+        const blocked = visit.blocked || (produces && action !== null && headers.types().kind(action.type) === "Never");
         if (pending.count() === 0) {
             if (action === null) return null;
             if (blocked) return "NoReturn";

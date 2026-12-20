@@ -121,7 +121,7 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     const kind = syntax.kind(site);
     const count = syntax.childCount(site);
     const equality = kind === "StrictEqual" || kind === "StrictNotEqual";
-    let context = kind === "Assign" || kind === "Return" || kind === "Conditional" || operator !== null ? expected : null;
+    let context = kind === "Let" || kind === "Const" || kind === "Assign" || kind === "Return" || kind === "Conditional" || operator !== null ? expected : null;
     if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
     const shifted = operator !== null && shift(operator);
     if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;

@@ -7,6 +7,13 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 import { type Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
+import { LexicalNames } from "./locals.js";
+
+class Local {
+    readonly kind: "Local" = "Local";
+    readonly declaration: NodeId;
+    constructor(declaration: NodeId) { this.declaration = declaration; }
+}
 
 class Parameter {
     readonly kind: "Parameter" = "Parameter";
@@ -14,7 +21,7 @@ class Parameter {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export type ValueBinding = Parameter | ModuleValue | "Absence";
+export type ValueBinding = Local | Parameter | ModuleValue | "Absence";
 
 class BindingRows {
     readonly syntax: Syntax;
@@ -23,7 +30,7 @@ class BindingRows {
     blocks: Uint32Vector;
     owners: Uint32Vector;
     heads: Heads;
-    typeBindings: Uint32Vector;
+    resolutions: Uint32Vector;
     members = new PairIndex();
     staticMembers = new PairIndex();
     decorators = new PairIndex();
@@ -37,7 +44,7 @@ class BindingRows {
         this.blocks = new Uint32Vector(count);
         this.owners = new Uint32Vector(count);
         this.heads = new Heads(syntax, core);
-        this.typeBindings = new Uint32Vector(syntax.count());
+        this.resolutions = new Uint32Vector(syntax.count());
     }
 }
 
@@ -129,7 +136,9 @@ export class Bindings {
     }
 
     typeBinding(site: NodeId): TypeBinding | Scalar | null {
-        const row = this.rows.typeBindings.at(site.index());
+        const form = this.rows.syntax.kind(site);
+        if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
+        const row = this.rows.resolutions.at(site.index());
         return row === 0 ? null : this.rows.heads.typeAt(row);
     }
 
@@ -148,6 +157,8 @@ export class Bindings {
             || node.index() <= this.definition(owner).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this module");
         }
+        const row = this.rows.resolutions.at(node.index());
+        if (row !== 0) return new Local(new NodeId(row - 1));
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return new Parameter(position);
@@ -247,6 +258,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     if (!syntax.admitPass("binding", reports)) return null;
     const rows = new BindingRows(syntax, closure.core);
     const variables = new PairIndex();
+    const locals = new LexicalNames(syntax.nameCount());
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
@@ -260,6 +272,8 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             if (list !== null && !bindParameters(syntax, rows, new DeclarationId(next), list, variables, reports)) return null;
             next += 1;
         }
+        locals.leave(position);
+        if (kind === "Block" && !locals.enter(syntax, syntax.definition(next - 1), node, rows.parameters, reports)) return null;
         if (kind === "DecoratorName") {
             const value = bindings.moduleValue(node);
             const name = syntax.nameId(node);
@@ -285,11 +299,13 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 const core = closure.core.lookup(syntax.spelling(node));
                 if (core?.kind === "Scalar") target = core.position + 1;
             }
-            rows.typeBindings.append(target);
+            rows.resolutions.append(target);
             if (target === 0 && !symbols.broken(name, false)
                 && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
+        } else if (kind === "ValueName" || kind === "ConstructorName") {
+            rows.resolutions.append(locals.resolve(syntax.nameId(node).index()));
         } else {
-            rows.typeBindings.append(0);
+            rows.resolutions.append(0);
         }
         if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType" && kind !== "Method" && kind !== "StaticMethod") continue;
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {

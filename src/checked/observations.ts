@@ -285,6 +285,14 @@ export class CheckedUse {
         return action.declaration;
     }
 
+    local(): NodeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action === null || (action.kind !== "LocalName" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
+            && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
+            && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
+        return this.#data.refs.issue("node", action.local.index());
+    }
+
     receiver(): NodeRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
         const method = action?.kind === "MethodCall" ? action.target : action;

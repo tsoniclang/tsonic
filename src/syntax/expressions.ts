@@ -115,11 +115,11 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<R
     return scanner.scan(reports);
 }
 
-function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<List<Operator>>,
+function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<List<Operator>>, outer: uint32,
     reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
-    if (!reports.enter("expression", pending.count(), scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.enter("expression", outer + pending.count(), scanner.span()) || !scanner.scan(reports)) return false;
     if (!word(scanner.kind()) || reserved(scanner)) return failure(scanner, reports, "BindingName", "Expression", false);
     const name = scanner.span();
     if (!reports.admitNodes("expression", 2, name)) return false;
@@ -127,7 +127,7 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     if (!scanner.scan(reports)) return false;
     let end = name.end();
     if (scanner.kind() === "Less") {
-        const depth = pending.count() + 1;
+        const depth = outer + pending.count() + 1;
         if (!reports.enter("type", depth, scanner.span()) || !scanner.scan(reports)) return false;
         while (true) {
             if (!readType(scanner, events, reports, "Expression", depth + 1)) return false;
@@ -146,14 +146,14 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     return scanner.scan(reports);
 }
 
-export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, outer: uint32, reports: mut<Reports>): boolean {
     const pending = new List<Operator>();
     let needOperand = true;
     while (true) {
         if (needOperand) {
             const kind = scanner.kind();
             if (keyword(scanner, "new")) {
-                if (!construction(scanner, events, pending, reports)) return false;
+                if (!construction(scanner, events, pending, outer, reports)) return false;
                 continue;
             }
             const open = pending.count() === 0 ? null : pending.at(pending.count() - 1).form;
@@ -166,7 +166,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             }
             const form = prefix(kind);
             if (form !== null) {
-                if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+                if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
                 pending.append(new Operator(form, events.count(), scanner.start()));
                 if (!scanner.scan(reports)) return false;
                 continue;
@@ -186,7 +186,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             continue;
         }
         if (token === "LParen") {
-            if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+            if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
             const callee = events.at(events.count() - 1);
             pending.append(new Operator("Call", events.count() - callee.width, callee.span.start()));
             if (!scanner.scan(reports)) return false;
@@ -211,7 +211,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             }
         }
         if (infix !== null || token === "Question") {
-            if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+            if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
             const left = events.at(events.count() - 1);
             pending.append(new Operator(infix ?? "Consequent", events.count() - left.width, left.span.start()));
             if (!scanner.scan(reports)) return false;

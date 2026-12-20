@@ -18,11 +18,24 @@ type HeaderUse = DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static
 type Evaluation = "ClassQualifier" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
+type LocalUse = "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export class LocalAction {
+    readonly kind: LocalUse;
+    readonly type: TypeId;
+    readonly local: NodeId;
+
+    constructor(kind: LocalUse, type: TypeId, local: NodeId) {
+        this.kind = kind;
+        this.type = type;
+        this.local = local;
+    }
+}
 
 export class MethodSelection {
     readonly kind: "MethodTarget" | "MethodName";
@@ -463,9 +476,18 @@ export class BodyBuilder {
         let position = block.index() + 1;
         while (position < extent) {
             const node = new NodeId(position);
-            this.associate(node, null, declaration, null);
+            const form = syntax.kind(node);
+            this.associate(node, form === "Block" ? "Block" : null, declaration, null);
             position += 1;
-            if (syntax.kind(node) === "ConstructorTarget") {
+            if (form === "Let" || form === "Const" || form === "UninitializedLet") {
+                this.associate(syntax.child(node, 0), null, declaration, null);
+                position += 1;
+                const annotation = syntax.localType(node);
+                if (annotation !== null) {
+                    position = syntax.subtreeEnd(annotation);
+                    this.annotation(syntax, annotation, position, declaration, null);
+                }
+            } else if (form === "ConstructorTarget") {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
                 if (syntax.childCount(node) > 1) {
