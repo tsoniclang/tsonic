@@ -36,8 +36,8 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `functionNode(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
-| `first(name)` | Earliest defining declaration for a committed name. `syntax.findName(text)` reports absence before lookup |
-| `duplicated(name)` | Whether the family is already ill-formed in this slice |
+| `first(name)` | Earliest defining declaration or absence, even for an interned name |
+| `next(id)` | Next declaration in that family or absence |
 | `exported(syntax, id)` | `syntax.isExported(functionNode(id))`, with the same module's syntax, no retained loan or duplicate bit |
 
 Allocate the module scope once. Visit the module's explicit function
@@ -48,8 +48,8 @@ the child or create an implicit module execution. Keep each definition's
 module, header, name and body link. The export relation points to that
 same declaration, not a second declaration or chosen body by name.
 
-Use unit-local `NameId` for the dense family index. Grow it with first
-occurrence order; store the first `DeclarationId` and duplicate state.
+Use unit-local `NameId` for the dense family index. Store the first
+`DeclarationId` and link the remaining definitions in source order.
 No additional string-keyed table for exported names. The binder must
 not decode the name again. Read the parser's exact name ID from the
 binding child. Use `findName("main")` at application selection only;
@@ -61,9 +61,9 @@ of the same name conflicts **even if only one is exported or the return
 types differ**. BIND01 names the later binding with the first binding as
 related cause. Never select first/last as a successful overload. Keep the
 first for diagnostics; a third duplicate also points to the first.
-Distinct overloads later need signature comparison at the signature
-owner. Do not promote this fact about the current grammar into a language
-ban on overloads.
+The [signature owner](../P02/SIGNATURES.md) compares the actual input
+domains. Do not promote this fact about the zero-arity grammar into a
+language ban on overloads.
 
 ## 3. Downstream contract
 

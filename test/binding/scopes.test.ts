@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bindModule } from "../../dist/binding/scopes.js";
-import { bound, parsed } from "../fixtures/declarations.ts";
+import { resolveHeaders } from "../../dist/signatures/headers.js";
+import { bound, parsed, resolved } from "../fixtures/declarations.ts";
 
 const duplicateText = "export function main(): void {}\nfunction main(): void {}\nfunction main(): boolean {}";
 
@@ -29,23 +29,25 @@ test("binds declarations, scopes and export links in authored order", () => {
     const helperName = syntax.nameId(bindings.nameNode(helper));
     const mainName = syntax.nameId(bindings.nameNode(main));
     assert.equal(helperName.index(), 0);
-    assert.equal(bindings.first(helperName).index(), helper.index());
-    assert.equal(bindings.first(mainName).index(), main.index());
-    assert.equal(bindings.duplicated(helperName), false);
-    assert.equal(bindings.duplicated(mainName), false);
+    assert.equal(bindings.first(helperName)?.index(), helper.index());
+    assert.equal(bindings.first(mainName)?.index(), main.index());
+    assert.equal(bindings.next(helper) === null, true);
+    assert.equal(bindings.next(main) === null, true);
     assert.equal(bindings.exported(syntax, helper), false);
     assert.equal(bindings.exported(syntax, main), true);
 });
 
 test("duplicate mains report BIND01 against the first declaration", () => {
-    const { syntax, reports, bindings } = bound(duplicateText);
+    const { syntax, reports, bindings } = resolved(duplicateText);
     assert.equal(bindings.count(), 3);
     assert.equal(bindings.declarationAt(0).index(), 0);
     assert.equal(bindings.declarationAt(1).index(), 1);
     assert.equal(bindings.declarationAt(2).index(), 2);
     const mainName = syntax.nameId(bindings.nameNode(bindings.declarationAt(0)));
-    assert.equal(bindings.first(mainName).index(), 0);
-    assert.equal(bindings.duplicated(mainName), true);
+    assert.equal(bindings.first(mainName)?.index(), 0);
+    assert.equal(bindings.next(bindings.declarationAt(0))?.index(), 1);
+    assert.equal(bindings.next(bindings.declarationAt(1))?.index(), 2);
+    assert.equal(bindings.next(bindings.declarationAt(2)) === null, true);
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 2);
     const second = diagnostics.at(0);
@@ -65,7 +67,7 @@ test("duplicate mains report BIND01 against the first declaration", () => {
 });
 
 test("duplicate main reports BIND01 when exported follows private", () => {
-    const { syntax, reports } = bound("function main(): void {}\nexport function main(): void {}");
+    const { syntax, reports } = resolved("function main(): void {}\nexport function main(): void {}");
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 1);
     const diagnostic = diagnostics.at(0);
@@ -78,8 +80,8 @@ test("duplicate main reports BIND01 when exported follows private", () => {
 });
 
 test("zero diagnostic capacity stops with BIND01 and retains none", () => {
-    const { syntax, reports } = parsed(duplicateText, 0);
-    assert.equal(bindModule(syntax, reports) === null, true);
+    const { syntax, bindings, reports } = bound(duplicateText, 0);
+    assert.equal(resolveHeaders(syntax, bindings, reports) === null, true);
     assert.equal(reports.stopped(), true);
     assert.equal(reports.errorCount(), 0);
     assert.throws(() => reports.rejection(syntax), /truncated rejection/);
@@ -89,6 +91,27 @@ test("zero diagnostic capacity stops with BIND01 and retains none", () => {
     assert.equal(issue.used(), 0);
     assert.equal(issue.ceiling(), 0);
     assert.equal(issue.site().operation(), "BIND01");
+});
+
+test("parameter bindings shadow module names in one scope and keep the earliest duplicate", () => {
+    const text = "function f(h: string, x: string, \\u0068: boolean, h: string): void {}" +
+        "function h(x: string, h: boolean): void {}";
+    const { bindings, syntax, reports } = bound(text);
+    const name = syntax.nameId(bindings.nameNode(bindings.declarationAt(1)));
+    const first = bindings.blockScope(bindings.declarationAt(0));
+    const second = bindings.blockScope(bindings.declarationAt(1));
+    assert.equal(bindings.first(name)?.index(), 1);
+    assert.equal(bindings.parameterPosition(first, name), 0);
+    assert.equal(bindings.parameterPosition(second, name), 1);
+    assert.equal(bindings.parameterPosition(bindings.moduleScope(), name), null);
+    const rows = reports.rejection(syntax);
+    assert.equal(rows.count(), 2);
+    for (const position of [0, 1]) {
+        const report = rows.at(position);
+        assert.equal(report.code(), "BIND01");
+        assert.equal(report.related().at(0).span().start(), 11);
+        assert.equal(report.span().start(), position === 0 ? text.indexOf("\\u0068") : text.indexOf("h: string)"));
+    }
 });
 
 test("exported lookup rejects syntax from another module", () => {

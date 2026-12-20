@@ -21,15 +21,13 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         const result = headers.resultType(id);
         const kind = headers.types().kind(result);
-        if (kind === "Boolean") {
-            const end = syntax.span(block).end();
-            if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation)))) return null;
-            builder.append(syntax, id, definition, name, annotation, block, null);
-        } else if (kind === "Void") {
+        if (kind === "Void") {
             const checked = new CheckedBody(id, definition, block, scope, headers.callableType(id), result);
             builder.append(syntax, id, definition, name, annotation, block, checked);
         } else {
-            throw new Error("Unhandled function result");
+            const end = syntax.span(block).end();
+            if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation), kind))) return null;
+            builder.append(syntax, id, definition, name, annotation, block, null);
         }
     }
     return builder.finish();

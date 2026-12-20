@@ -82,7 +82,7 @@ The session owns two successive narrow sinks, not two whole-session budgets:
   envelope or ceiling can therefore be reported without trusting it.
 - `Reports`: starts after successful admission. It stores the one node
   counter, the one diagnostic counter and the source-issue rows for the
-  whole check. `admitNodes(count, site)`, `report(issue)`, `stopped()`,
+  whole check. `admitNodes(site, count, span)`, `report(issue)`, `stopped()`,
   `hasErrors()` and a final consuming read. Never pass callbacks that can
   resume the session. A scanner may report; only the syntax builder may
   admit nodes. Construct with the selected key, diagnostic path and the

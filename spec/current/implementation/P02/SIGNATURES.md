@@ -1,0 +1,63 @@
+# P02 | Declaration families and positional signatures
+
+The syntax owner records a function name, ordered parameter declarations,
+result and block. A parameter has a binding name and annotation. A trailing
+comma contributes no slot. The parameter node spans its name through the
+end of its annotation. Reserve three nodes at the first name token before
+reading a colon or later token: parameter, binding and type leaf. Charge
+nesting and subsequent type structure at their own sites. Optional, rest
+and default declarations are not fixed-arity parameters.
+
+## Binding and equality
+
+One decoded name can be bound in different scopes or appear only in a
+parameter. A name lookup is **not** a declaration lookup. Keep one exact
+binding per (function scope, parameter name); report BIND01 on a duplicate
+against the first local definition. Shadowing a module binding is legal.
+Seal the module families in authored order before resolving signatures.
+Use the declaration's own syntax and scope, not the family head's.
+
+Resolve all input annotations in order and the output independently. The
+built-in types are Boolean, String, Never, Void and Absence; null and
+undefined retain distinct source nodes but denote the same type. Void is
+no value, so SIG01 points at an input annotation that resolves to Void.
+A parameter type is never inferred from that function's body.
+
+Canonicalize an ordered input vector by extending the empty sequence
+with each exact type identity. Two extensions are equal only for the same
+prefix and same next type. Within a family, equal input vectors collide
+even with different results, visibility or parameter names. BIND01 points
+at the later definition and relates the first *matching* definition.
+This test belongs to signatures, not lexical binding. For generic
+declarations apply the static arities and normalization specified by
+[Overloads](../../GENERICS.md#overloads) before comparing domains.
+
+Callable equality **also** includes the result. Intern each distinct
+signature once with a contiguous range of parameter types. Do not retain
+a mutable scratch vector, a list per signature or a serialized type key.
+The seed pair index stores two unsigned keys, one unsigned payload and a
+bucket link. Hashes select buckets only. Native compilations can use an
+exact dictionary over two fixed-width fields. Iteration order, hash width
+and growth never choose the first declaration.
+
+## Entry and checked observations
+
+A repeated identical entry domain already has BIND01. ENTRY04 relates a
+distinct overloaded main to the first main. For one exported main, ENTRY03
+marks its first disallowed parameter; ENTRY02 marks a non-Void result.
+Missing and private entries still have ENTRY01. No entry is selected by
+ignoring a private competitor.
+
+Callable observations expose parameterCount(), parameterType(position)
+and resultType(). Each Parameter, ParameterName and parameter Annotation
+use reports its owning parameterPosition() and type(). A result Annotation
+reports no parameter position and its own type(). All intermediate grouped
+annotations retain the corresponding source role. Check owner, index and
+context before yielding any of these observations. A parameter name is
+not a second module declaration.
+
+Exercise at least one function before main with a parameter called main,
+an escaped duplicate, reversed input order, equal canonical input with a
+different result, exact nesting and node cuts, and two genuine entries with
+crossed contexts. Use an independently installed declaration consumer; do
+not construct the answer from a guessed node offset in the backend.

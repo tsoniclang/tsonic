@@ -10,8 +10,19 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
     reports: mut<Reports>): DeclarationId | null {
     if (reports.stopped()) return null;
     const name = syntax.findName("main");
-    if (name !== null && bindings.duplicated(name)) return null;
     const id = name === null ? null : bindings.first(name);
+    if (id !== null && bindings.next(id) !== null) {
+        const first = headers.types().domain(headers.callableType(id));
+        let other = bindings.next(id);
+        while (other !== null) {
+            if (headers.types().domain(headers.callableType(other)) !== first) {
+                reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
+                break;
+            }
+            other = bindings.next(other);
+        }
+        return null;
+    }
     if (id === null || !bindings.exported(syntax, id)) {
         if (syntax.complete()) {
             const end = syntax.unit().text().length;
@@ -20,8 +31,14 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
         }
         return null;
     }
-    if (headers.types().kind(headers.resultType(id)) !== "Void") {
-        reports.report(Finding.entryResult(syntax.span(headers.annotation(id))));
+    const definition = bindings.functionNode(id);
+    if (syntax.parameterCount(definition) !== 0) {
+        reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
+        return null;
+    }
+    const kind = headers.types().kind(headers.resultType(id));
+    if (kind !== "Void") {
+        reports.report(Finding.entryResult(syntax.span(headers.annotation(id)), kind));
         return null;
     }
     return id;

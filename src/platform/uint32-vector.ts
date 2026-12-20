@@ -46,6 +46,11 @@ export class Uint32Vector {
         this.used += 1;
     }
 
+    replace(this: mut<Uint32Vector>, index: uint32, value: uint32): void {
+        if (!isUint32(index) || index >= this.used || !isUint32(value)) throw new RangeError("Invalid row replacement");
+        this.storage[index] = value;
+    }
+
     at(index: uint32): uint32 {
         if (!isUint32(index) || index >= this.used) throw new RangeError("Invalid row ordinal");
         const value = this.storage[index];

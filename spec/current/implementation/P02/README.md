@@ -26,7 +26,7 @@ the corresponding earlier assumption; never keep two scanners or checkers.
    source imports once; admit all headers of each cyclic group before
    resolving aliases. Keep original declaration identity for named and
    forwarded imports. No files or environment reads in resolution.
-5. **Bindings and headers.** Qualify compiler vocabulary from actual
+5. **[Bindings and headers](SIGNATURES.md).** Qualify compiler vocabulary from actual
    declarations. Check visibility, lexical scope, decorator identity,
    type/value namespace, receiver and parameter roles, kind and arity,
    signatures and storage recursion. A header never requests a body.

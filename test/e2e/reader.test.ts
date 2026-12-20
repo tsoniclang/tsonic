@@ -51,7 +51,7 @@ function visit(program: CheckedProgram, reference: EntryRef, name: string, expor
     assert.equal(definition.declaration().same(entry.declaration()), true);
     assert.equal(definition.callableType().same(entry.callableType()), true);
     assert.equal(identifier.declaration().same(entry.declaration()), true);
-    assert.equal(result.resultType().same(entry.resultType()), true);
+    assert.equal(result.type().same(entry.resultType()), true);
     assert.equal(block.scope().same(entry.scope()), true);
     const exits = program.exits(block.scope(), block.context()).value();
     assert.equal(exits.count(), 1);

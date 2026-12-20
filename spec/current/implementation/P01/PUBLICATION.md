@@ -189,7 +189,7 @@ Use `kind()` and typed role-specific access for types, uses and exits:
 | Every checked use | `node()` and `context()`, exactly the requested references |
 | Function declaration use | `declaration()`, `callableType()`, `entry()` |
 | Defining name use | `declaration()` |
-| Type annotation use | `resultType()` |
+| Type annotation use | `type()`; see [positional signatures](../P02/SIGNATURES.md) |
 | Block use | `scope()`; pass this and `context()` to `exits` |
 | Normal exit | `block()`, `scope()`, `context()`, `cleanupCount()` (zero); no result operand |
 

@@ -31,8 +31,8 @@ const bodySpan = new Span(33, 34);
 test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 0);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan);
-    const entryFinding = Finding.entryResult(resultSpan);
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
+    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
 
     assert.equal(reports.report(bodyFinding), false);
     assert.equal(reports.stopped(), true);
@@ -48,7 +48,7 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     assert.equal(spanStart(firstStop.site().span()), 33);
 
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes(1, new Span(0, 0)), false);
+    assert.equal(reports.admitNodes("module", 1, new Span(0, 0)), false);
     assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 0);
     assert.equal(reports.nodeCount(), 0);
@@ -58,8 +58,8 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
 test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 1);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan);
-    const entryFinding = Finding.entryResult(resultSpan);
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
+    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
 
     assert.equal(reports.report(bodyFinding), true);
     assert.equal(reports.stopped(), false);
@@ -77,7 +77,7 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(spanStart(firstStop.site().span()), 24);
 
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes(1, new Span(0, 0)), false);
+    assert.equal(reports.admitNodes("module", 1, new Span(0, 0)), false);
     assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 1);
     assert.equal(reports.nodeCount(), 0);
@@ -87,8 +87,8 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
 test("two diagnostic capacity publishes sorted ENTRY02 and BODY01", () => {
     const unit = unitOf(sourceText);
     const reports = reportsFor(unit, 0xffffffff, 2);
-    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan);
-    const entryFinding = Finding.entryResult(resultSpan);
+    const bodyFinding = Finding.fallthrough(bodySpan, resultSpan, "Boolean");
+    const entryFinding = Finding.entryResult(resultSpan, "Boolean");
 
     assert.equal(reports.report(bodyFinding), true);
     assert.equal(reports.report(entryFinding), true);

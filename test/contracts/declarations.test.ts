@@ -12,6 +12,9 @@ test("installed-shape declarations distinguish the owners of every public refere
     ];
     const cases: [string, number | null][] = [
         ["const node: NodeRef = entry.body(); program.use(node, entry.context());", null],
+        ["program.type(program.type(entry.callableType()).value().parameterType(0));", null],
+        ["program.use(entry.body(), entry.context()).value().resultType();", 2339],
+        ["source.node(program.type(entry.callableType()).value().parameterType(0));", 2345],
         ["source.node(entry.resultType());", 2345],
         ["program.type(entry.body());", 2345],
         ["program.entry(entry.context());", 2345],

@@ -4,7 +4,7 @@ import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export type UseKind = "Function" | "DefiningName" | "Annotation" | "Block";
+export type UseKind = "Function" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block";
 
 export class CheckedBody {
     private readonly definition: uint32;
@@ -37,18 +37,23 @@ const declarationRole = 0;
 const nameRole = 1;
 const annotationRole = 2;
 const blockRole = 3;
+const parameterRole = 4;
+const parameterNameRole = 5;
 
 export class Bodies {
     private readonly rows: List<CheckedBody>;
     private readonly entries: List<uint32 | null>;
     private readonly declarations: Uint32Vector;
     private readonly roles: Uint32Vector;
+    private readonly slots: Uint32Vector;
 
-    constructor(rows: List<CheckedBody>, entries: List<uint32 | null>, declarations: Uint32Vector, roles: Uint32Vector) {
+    constructor(rows: List<CheckedBody>, entries: List<uint32 | null>, declarations: Uint32Vector,
+        roles: Uint32Vector, slots: Uint32Vector) {
         this.rows = rows;
         this.entries = entries;
         this.declarations = declarations;
         this.roles = roles;
+        this.slots = slots;
     }
 
     count(): uint32 { return this.rows.count(); }
@@ -66,12 +71,19 @@ export class Bodies {
         return position === null ? null : new ContextId(position);
     }
 
+    parameterAt(node: NodeId): uint32 | null {
+        const slot = this.slots.at(node.index() - 1);
+        return slot === 0 ? null : slot - 1;
+    }
+
     useAt(node: NodeId, context: ContextId): UseKind | null {
         const owner = this.contextFor(node);
         if (owner === null || owner.index() !== context.index()) return null;
         switch (this.roles.at(node.index() - 1)) {
             case declarationRole: return "Function";
             case nameRole: return "DefiningName";
+            case parameterRole: return "Parameter";
+            case parameterNameRole: return "ParameterName";
             case annotationRole: return "Annotation";
             case blockRole: return "Block";
             default: throw new Error("Unexpected use role");
@@ -89,16 +101,30 @@ export class BodyBuilder {
     private entries = new List<uint32 | null>();
     private declarations: Uint32Vector;
     private roles: Uint32Vector;
+    private slots: Uint32Vector;
 
     constructor(nodes: uint32) {
         this.declarations = new Uint32Vector(nodes);
         this.roles = new Uint32Vector(nodes);
+        this.slots = new Uint32Vector(nodes);
     }
 
-    private associate(this: mut<BodyBuilder>, node: NodeId, role: uint32, declaration: DeclarationId): void {
+    private associate(this: mut<BodyBuilder>, node: NodeId, role: uint32, declaration: DeclarationId,
+        slot: uint32 | null): void {
         if (node.index() - 1 !== this.declarations.count()) throw new Error("Use outside syntax order");
         this.declarations.append(declaration.index());
         this.roles.append(role);
+        this.slots.append(slot === null ? 0 : slot + 1);
+    }
+
+    private annotation(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, declaration: DeclarationId,
+        slot: uint32 | null): void {
+        let type = node;
+        while (true) {
+            this.associate(type, annotationRole, declaration, slot);
+            if (syntax.kind(type) !== "GroupedType") return;
+            type = syntax.child(type, 0);
+        }
     }
 
     append(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, name: NodeId,
@@ -107,21 +133,22 @@ export class BodyBuilder {
         if (this.entries.count() !== declaration.index()) throw new Error("Body outside declaration order");
         this.entries.append(body === null ? null : this.rows.count());
         if (body !== null) this.rows.append(body);
-        this.associate(definition, declarationRole, declaration);
-        this.associate(name, nameRole, declaration);
-        let type = annotation;
-        this.associate(type, annotationRole, declaration);
-        while (syntax.kind(type) === "GroupedType") {
-            type = syntax.child(type, 0);
-            this.associate(type, annotationRole, declaration);
+        this.associate(definition, declarationRole, declaration, null);
+        this.associate(name, nameRole, declaration, null);
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
+            const parameter = syntax.parameter(definition, slot);
+            this.associate(parameter, parameterRole, declaration, slot);
+            this.associate(syntax.child(parameter, 0), parameterNameRole, declaration, slot);
+            this.annotation(syntax, syntax.child(parameter, 1), declaration, slot);
         }
-        this.associate(block, blockRole, declaration);
+        this.annotation(syntax, annotation, declaration, null);
+        this.associate(block, blockRole, declaration, null);
     }
 
     finish(this: mut<BodyBuilder>): Bodies {
         const rows = this.rows;
         if (rows === null) throw new Error("Closed bodies");
         this.rows = null;
-        return new Bodies(rows, this.entries, this.declarations, this.roles);
+        return new Bodies(rows, this.entries, this.declarations, this.roles, this.slots);
     }
 }

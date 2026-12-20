@@ -1,33 +1,28 @@
 import { DeclarationId, type ModuleId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-
-class Family {
-    readonly first: uint32;
-    duplicated = false;
-
-    constructor(first: uint32) {
-        this.first = first;
-    }
-}
 
 export class Bindings {
     private readonly owner: ModuleId;
     private readonly functions: Uint32Vector;
     private readonly names: Uint32Vector;
     private readonly blocks: Uint32Vector;
-    private readonly families: List<Family>;
+    private readonly heads: Uint32Vector;
+    private readonly links: Uint32Vector;
+    private readonly parameters: PairIndex;
 
     constructor(module: ModuleId, functions: Uint32Vector, names: Uint32Vector, blocks: Uint32Vector,
-        families: List<Family>) {
+        heads: Uint32Vector, links: Uint32Vector, parameters: PairIndex) {
         this.owner = module;
         this.functions = functions;
         this.names = names;
         this.blocks = blocks;
-        this.families = families;
+        this.heads = heads;
+        this.links = links;
+        this.parameters = parameters;
     }
 
     module(): ModuleId { return this.owner; }
@@ -58,11 +53,20 @@ export class Bindings {
         return new NodeId(this.blocks.at(owner.index()));
     }
 
-    first(name: NameId): DeclarationId {
-        return this.declarationAt(this.families.at(name.index()).first);
+    first(name: NameId): DeclarationId | null {
+        const head = this.heads.at(name.index());
+        return head === 0 ? null : this.declarationAt(head - 1);
     }
 
-    duplicated(name: NameId): boolean { return this.families.at(name.index()).duplicated; }
+    next(id: DeclarationId): DeclarationId | null {
+        const link = this.links.at(id.index());
+        return link === 0 ? null : this.declarationAt(link - 1);
+    }
+
+    parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
+        const id = this.ownerOf(scope);
+        return id === null ? null : this.parameters.lookup(id.index(), name.index());
+    }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {
         if (syntax.unit().id().index() !== this.owner.index()) throw new Error("Wrong source module");
@@ -77,22 +81,30 @@ export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | nu
     const functions = new Uint32Vector(count);
     const names = new Uint32Vector(count);
     const blocks = new Uint32Vector(count);
-    const families = new List<Family>();
+    const parameters = new PairIndex();
+    const heads = new Uint32Vector(syntax.nameCount());
+    const links = new Uint32Vector(count);
+    for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) heads.append(0);
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.child(root, position);
         const name = syntax.child(definition, 0);
-        const familyIndex = syntax.nameId(name).index();
-        if (familyIndex === families.count()) {
-            families.append(new Family(position));
-        } else {
-            const family = families.at(familyIndex);
-            const first = new NodeId(names.at(family.first));
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
-            family.duplicated = true;
+        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
+            const binding = syntax.child(syntax.parameter(definition, slot), 0);
+            const previous = parameters.insert(position, syntax.nameId(binding).index(), slot);
+            if (previous !== null) {
+                const first = syntax.child(syntax.parameter(definition, previous), 0);
+                if (!reports.report(Finding.duplicate(syntax.span(binding), syntax.span(first)))) return null;
+            }
         }
         functions.append(definition.index());
         names.append(name.index());
-        blocks.append(syntax.child(definition, 2).index());
+        blocks.append(syntax.body(definition).index());
+        links.append(0);
     }
-    return new Bindings(syntax.unit().id(), functions, names, blocks, families);
+    for (let end = count; end > 0; end -= 1) {
+        const key = syntax.nameId(new NodeId(names.at(end - 1))).index();
+        links.replace(end - 1, heads.at(key));
+        heads.replace(key, end);
+    }
+    return new Bindings(syntax.unit().id(), functions, names, blocks, heads, links, parameters);
 }

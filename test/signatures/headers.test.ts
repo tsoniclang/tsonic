@@ -50,7 +50,7 @@ test("opposite result order keeps semantic kinds", () => {
 
 test("duplicate declarations resolve independent headers with only BIND01", () => {
     const { syntax, reports, bindings } = bound("function a(): boolean {} function a(): void {}");
-    assert.equal(reports.errorCount(), 1);
+    assert.equal(reports.errorCount(), 0);
     const headers = resolveHeaders(syntax, bindings, reports);
     if (headers === null) assert.fail("Unexpected stop during header resolution");
     assert.equal(headers.count(), 2);

@@ -45,9 +45,11 @@ export class CheckedType {
 
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
 
-    parameterCount(): uint32 {
-        if (this.kind() !== "Callable") throw new Error("Expected callable type");
-        return 0;
+    parameterCount(): uint32 { return this.#data.headers.types().parameterCount(this.#id); }
+
+    parameterType(position: uint32): TypeRef {
+        const parameter = this.#data.headers.types().parameterType(this.#id, position);
+        return this.#data.refs.issue("type", parameter.index());
     }
 
     resultType(): TypeRef {
@@ -88,8 +90,11 @@ export class CheckedUse {
     readonly #data: ProgramData;
     readonly #entry: EntryId;
 
-    constructor(data: ProgramData, entry: EntryId, role: UseKind, node: NodeRef, context: ContextRef) {
+    readonly #slot: uint32 | null;
+
+    constructor(data: ProgramData, entry: EntryId, role: UseKind, slot: uint32 | null, node: NodeRef, context: ContextRef) {
         this.#data = data;
+        this.#slot = slot;
         this.#entry = entry;
         this.#role = role;
         this.#node = node;
@@ -115,9 +120,16 @@ export class CheckedUse {
         return this.#data.refs.issue("entry", this.#entry.index());
     }
 
-    resultType(): TypeRef {
-        if (this.#role !== "Annotation") throw new Error("Not an annotation");
-        return this.#data.refs.issue("type", this.#data.bodies.entry(this.#entry).resultType().index());
+    parameterPosition(): uint32 | null { return this.#slot; }
+
+    type(): TypeRef {
+        const entry = this.#data.bodies.entry(this.#entry);
+        if (this.#slot !== null) {
+            const parameter = this.#data.headers.types().parameterType(entry.callableType(), this.#slot);
+            return this.#data.refs.issue("type", parameter.index());
+        }
+        if (this.#role !== "Annotation") throw new Error("Expected a typed use");
+        return this.#data.refs.issue("type", entry.resultType().index());
     }
 
     scope(): ScopeRef {

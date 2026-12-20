@@ -29,7 +29,7 @@ test("the source reader retains every type group and the correct direct children
         assert.throws(() => children.at(children.count()), RangeError);
         const use = program.use(reference, main.context()).value();
         assert.equal(use.kind(), "Annotation");
-        assert.equal(use.resultType().same(main.resultType()), true);
+        assert.equal(use.type().same(main.resultType()), true);
     }
     assert.deepEqual(syntax, [["GroupedType", 24, 32, 1], ["GroupedType", 25, 31, 1], ["VoidType", 26, 30, 0]]);
     assert.equal(program.exits(main.scope(), main.context()).value().at(0).block().same(main.body()), true);
@@ -90,7 +90,7 @@ test("large type nesting does not depend on the JavaScript call stack", () => {
         type = node.children().at(0);
     }
     assert.equal(unit.node(type).value().kind(), "VoidType");
-    assert.equal(program.use(type, entry.context()).value().resultType().same(entry.resultType()), true);
+    assert.equal(program.use(type, entry.context()).value().type().same(entry.resultType()), true);
     const stop = check(source, new ProjectLimits(1, 65567, 32773, 0, depth - 1)).limit();
     assert.equal(stop.dimension(), "depth");
     assert.equal(stop.site().span()?.start(), 32791);

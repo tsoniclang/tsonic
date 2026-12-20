@@ -5,7 +5,7 @@ import type { Expectation, Production, TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { Completions } from "./events.js";
+import { type BuiltinForm, Completions } from "./events.js";
 import { Scanner } from "./scan.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
@@ -67,6 +67,17 @@ function word(kind: TokenKind): boolean {
     return kind === "Word" || kind === "Function" || kind === "Export" || kind === "Void" || kind === "BooleanType";
 }
 
+function builtin(scanner: Scanner): BuiltinForm | null {
+    if (scanner.kind() === "Void") return "VoidType";
+    if (scanner.kind() === "BooleanType") return "BooleanType";
+    if (scanner.kind() !== "Word" || scanner.decodedName() !== null) return null;
+    if (scanner.wordIs("string")) return "StringType";
+    if (scanner.wordIs("never")) return "NeverType";
+    if (scanner.wordIs("null")) return "NullType";
+    if (scanner.wordIs("undefined")) return "UndefinedType";
+    return null;
+}
+
 class Parser {
     private readonly text: SourceText;
     private scanner: Scanner;
@@ -111,14 +122,7 @@ class Parser {
         return false;
     }
 
-    private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
-        const start = this.scanner.start();
-        const exported = this.scanner.kind() === "Export";
-        if (exported && !this.scanner.scan(reports)) return false;
-        if (this.scanner.kind() !== "Function") {
-            return this.failure(reports, "Function", "Declaration", this.scanner.kind() !== "End");
-        }
-        if (!this.scanner.scan(reports)) return false;
+    private binding(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (!word(this.scanner.kind())) return this.failure(reports, "BindingName", "BindingName", false);
         const name = this.span();
         const decoded = this.scanner.decodedName();
@@ -128,21 +132,49 @@ class Parser {
             if (reports.report(Finding.reserved(name, spelling))) this.scanner.scan(reports);
             return false;
         }
+        events.name(name, decoded);
+        return this.scanner.scan(reports);
+    }
+
+    private parameters(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        while (this.scanner.kind() !== "RParen") {
+            if (!word(this.scanner.kind())) {
+                return this.failure(reports, "RParen", "Parameters", this.scanner.kind() === "LBrace");
+            }
+            const first = events.count();
+            const name = this.span();
+            if (!reports.admitNodes("parameter", 3, name)) return false;
+            if (!this.binding(events, reports)) return false;
+            if (this.scanner.kind() !== "Colon") return this.failure(reports, "Colon", "Parameters", false);
+            if (!this.scanner.scan(reports) || !this.type(events, reports, "Parameters")) return false;
+            const end = events.at(events.count() - 1).span.end();
+            events.close("Parameter", new Span(name.start(), end), first);
+            if (this.scanner.kind() !== "Comma") break;
+            if (!this.scanner.scan(reports)) return false;
+        }
+        if (this.scanner.kind() !== "RParen") return this.failure(reports, "RParen", "Parameters", false);
+        return this.scanner.scan(reports);
+    }
+
+    private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
+        const start = this.scanner.start();
+        const exported = this.scanner.kind() === "Export";
+        if (exported && !this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "Function") {
+            return this.failure(reports, "Function", "Declaration", this.scanner.kind() !== "End");
+        }
         if (!this.scanner.scan(reports)) return false;
+        const events = new Completions();
+        const name = this.span();
+        if (!this.binding(events, reports)) return false;
         if (this.scanner.kind() !== "LParen") {
             const prefix = this.scanner.kind() === "Other" && this.scanner.start() === name.end();
             return this.failure(reports, "LParen", prefix ? "BindingName" : "Parameters", this.scanner.kind() === "Less");
         }
-        if (!this.scanner.scan(reports)) return false;
-        if (this.scanner.kind() !== "RParen") {
-            return this.failure(reports, "RParen", "Parameters", word(this.scanner.kind()) || this.scanner.kind() === "LBrace");
-        }
-        if (!this.scanner.scan(reports)) return false;
+        if (!this.scanner.scan(reports) || !this.parameters(events, reports)) return false;
         if (this.scanner.kind() !== "Colon") return this.failure(reports, "Colon", "Result", false);
         if (!this.scanner.scan(reports)) return false;
-        const events = new Completions();
-        events.name(name, decoded);
-        if (!this.result(events, reports)) return false;
+        if (!this.type(events, reports, "Result")) return false;
         if (this.scanner.kind() === "Semicolon" || this.scanner.kind() === "End") {
             reports.report(Finding.missingBody(this.span(), name));
             return false;
@@ -157,7 +189,8 @@ class Parser {
         return this.builder.appendFunction(exported, events, reports);
     }
 
-    private result(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    private type(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>,
+        production: "Parameters" | "Result"): boolean {
         const first = events.count();
         this.groups.clear();
         while (this.scanner.kind() === "LParen") {
@@ -165,14 +198,14 @@ class Parser {
             this.groups.append(this.scanner.start());
             if (!this.scanner.scan(reports)) return false;
         }
-        const kind = this.scanner.kind();
-        if (kind !== "Void" && kind !== "BooleanType") {
-            return this.failure(reports, "Result", "Result", word(kind));
+        const form = builtin(this.scanner);
+        if (form === null) {
+            return this.failure(reports, production === "Result" ? "Result" : "Type", production, word(this.scanner.kind()));
         }
-        events.leaf(kind === "Void" ? "VoidType" : "BooleanType", this.span());
+        events.leaf(form, this.span());
         if (!this.scanner.scan(reports)) return false;
         while (this.groups.count() !== 0) {
-            if (this.scanner.kind() !== "RParen") return this.failure(reports, "RParen", "Result", false);
+            if (this.scanner.kind() !== "RParen") return this.failure(reports, "RParen", production, false);
             events.close("GroupedType", new Span(this.groups.pop(), this.scanner.end()), first);
             if (!this.scanner.scan(reports)) return false;
         }
@@ -197,6 +230,6 @@ class Parser {
 }
 
 export function parseModule(unit: UnitSource, reports: mut<Reports>): Syntax | null {
-    if (!reports.admitNodes(1, new Span(0, 0))) return null;
+    if (!reports.admitNodes("module", 1, new Span(0, 0))) return null;
     return new Parser(unit).parse(reports);
 }

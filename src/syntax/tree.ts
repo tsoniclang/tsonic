@@ -79,7 +79,7 @@ export class SyntaxBuilder {
         const last = events.count() - 1;
         const root = events.at(last);
         if (root.form !== "Function" || root.width !== events.count()) throw new Error("Incomplete declaration");
-        if (!reports.admitNodes(4, root.span)) return false;
+        if (!reports.admitNodes("function", 4, root.span)) return false;
         rows.declarations.append(rows.kinds.count());
         this.pending.append(last);
         let name: uint32 = 0;
@@ -127,6 +127,7 @@ export class Syntax {
     complete(): boolean { return this.intact; }
     root(): NodeId { return new NodeId(0); }
     count(): uint32 { return this.rows.kinds.count(); }
+    nameCount(): uint32 { return this.rows.words.count(); }
     lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
     columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
     kind(node: NodeId): NodeKind { return this.rows.kinds.at(node.index()); }
@@ -148,6 +149,19 @@ export class Syntax {
         if (!isUint32(position) || position >= this.childCount(node)) throw new RangeError("Invalid child position");
         return new NodeId(this.rows.children.at(this.rows.childStarts.at(node.index()) + position));
     }
+
+    parameterCount(definition: NodeId): uint32 {
+        if (this.kind(definition) !== "Function") throw new Error("Expected function");
+        return this.childCount(definition) - 3;
+    }
+
+    parameter(definition: NodeId, position: uint32): NodeId {
+        if (!isUint32(position) || position >= this.parameterCount(definition)) throw new RangeError("Invalid parameter");
+        return this.child(definition, position + 1);
+    }
+
+    result(definition: NodeId): NodeId { return this.child(definition, this.parameterCount(definition) + 1); }
+    body(definition: NodeId): NodeId { return this.child(definition, this.parameterCount(definition) + 2); }
 
     isExported(node: NodeId): boolean {
         if (this.kind(node) !== "Function") throw new Error("Expected function");

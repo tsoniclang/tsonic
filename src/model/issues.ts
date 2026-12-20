@@ -1,13 +1,14 @@
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SourceCode } from "./limits.js";
+import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SourceCode, type SyntaxCharge } from "./limits.js";
 import { orderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-export type Actual = TokenKind | "Boolean" | "Fallthrough";
-export type Expected = Expectation | "Boolean";
+type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable";
+export type Actual = TokenKind | ValueResult | "Fallthrough";
+export type Expected = Expectation | ValueResult;
 
 export class Finding {
     readonly code: SourceCode;
@@ -29,7 +30,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: LexicalCode | "ENTRY01", span: Span): Finding {
+    static simple(code: LexicalCode | "ENTRY01" | "ENTRY03" | "SIG01", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -53,12 +54,16 @@ export class Finding {
         return new Finding("BIND01", span, first, null, null, null, null);
     }
 
-    static entryResult(span: Span): Finding {
-        return new Finding("ENTRY02", span, null, "Void", "Boolean", null, null);
+    static overloadedEntry(span: Span, first: Span): Finding {
+        return new Finding("ENTRY04", span, first, null, null, null, null);
     }
 
-    static fallthrough(span: Span, result: Span): Finding {
-        return new Finding("BODY01", span, result, "Boolean", "Fallthrough", null, null);
+    static entryResult(span: Span, actual: ValueResult): Finding {
+        return new Finding("ENTRY02", span, null, "Void", actual, null, null);
+    }
+
+    static fallthrough(span: Span, result: Span, expected: ValueResult): Finding {
+        return new Finding("BODY01", span, result, expected, "Fallthrough", null, null);
     }
 }
 
@@ -158,9 +163,12 @@ function rank(code: SourceCode): uint32 {
         case "SYN09": return 8;
         case "SYN10": return 9;
         case "BIND01": return 10;
-        case "ENTRY01": return 11;
-        case "ENTRY02": return 12;
-        case "BODY01": return 13;
+        case "SIG01": return 11;
+        case "ENTRY01": return 12;
+        case "ENTRY02": return 13;
+        case "ENTRY03": return 14;
+        case "ENTRY04": return 15;
+        case "BODY01": return 16;
     }
 }
 
@@ -213,9 +221,9 @@ export class Reports {
         return this.nodes.admit(1, site);
     }
 
-    admitNodes(this: mut<Reports>, count: uint32, span: Span): boolean {
+    admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.admit(count, new ChargeSite(this.unit.key(), span, count === 1 ? "module" : "function"));
+        return this.nodes.admit(count, new ChargeSite(this.unit.key(), span, site));
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {

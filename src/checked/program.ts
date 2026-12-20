@@ -58,9 +58,11 @@ export class CheckedProgram {
         if (!position.ok()) return Read.failure(position.issue());
         const owner = this.#data.refs.validate("context", context, this.#data.bodies.count());
         if (!owner.ok()) return Read.failure(owner.issue());
-        const role = this.#data.bodies.useAt(new NodeId(position.value()), new ContextId(owner.value()));
+        const site = new NodeId(position.value());
+        const role = this.#data.bodies.useAt(site, new ContextId(owner.value()));
         if (role === null) return Read.crossed();
-        return Read.success(new CheckedUse(this.#data, new EntryId(owner.value()), role, node, context));
+        const slot = this.#data.bodies.parameterAt(site);
+        return Read.success(new CheckedUse(this.#data, new EntryId(owner.value()), role, slot, node, context));
     }
 
     exits(scope: ScopeRef, context: ContextRef): Read<ExitRange> {

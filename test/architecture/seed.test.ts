@@ -10,7 +10,7 @@ const inputs = new Map<string, readonly string[]>([
         "./model/issues.js", "./model/limits.js", "./model/project.js", "./model/span.js", "./model/token.js",
         "./project/input-data.js", "./syntax/tree.js", "./types/formation.js"]],
     ["binding/modules.ts", ["../model/admission.js", "../model/ids.js", "../platform/core.js", "../project/input.js"]],
-    ["binding/scopes.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
+    ["binding/scopes.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/pair-index.js",
         "../platform/uint32-vector.js", "../syntax/tree.js"]],
     ["check/application.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
         "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js"]],
@@ -48,6 +48,7 @@ const inputs = new Map<string, readonly string[]>([
     ["platform/identity.ts", ["./choice.js", "./core.js"]],
     ["platform/input.ts", ["./core.js"]],
     ["platform/list.ts", ["./core.js"]],
+    ["platform/pair-index.ts", ["./core.js", "./uint32-vector.js"]],
     ["platform/text.ts", ["./core.js"]],
     ["platform/text-index.ts", ["./core.js"]],
     ["platform/unicode.ts", ["./core.js"]],
@@ -57,7 +58,7 @@ const inputs = new Map<string, readonly string[]>([
         "../platform/core.js", "../platform/input.js", "../platform/list.js", "../platform/text.js", "./input-data.js"]],
     ["project/node.ts", ["node:fs", "../model/project.js", "../platform/choice.js", "../platform/core.js", "./input-data.js"]],
     ["signatures/headers.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/uint32-vector.js", "../syntax/tree.js", "../types/formation.js"]],
+        "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js", "../types/formation.js"]],
     ["syntax/declarations.ts", ["../model/issues.js", "../model/project.js", "../model/span.js", "../model/token.js",
         "../platform/core.js", "../platform/text.js", "../platform/uint32-vector.js", "./events.js", "./scan.js", "./tree.js"]],
     ["syntax/events.ts", ["../model/span.js", "../platform/core.js", "../platform/list.js"]],
@@ -72,7 +73,8 @@ const inputs = new Map<string, readonly string[]>([
     ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",
         "../model/span.js", "../platform/core.js", "../platform/list.js", "../platform/text-index.js",
         "../platform/uint32-vector.js", "./events.js"]],
-    ["types/formation.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js"]],
+    ["types/formation.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js",
+        "../platform/pair-index.js", "../platform/uint32-vector.js"]],
 ]);
 
 function dependencies(file: string, source: string): string[] {
