@@ -6,12 +6,12 @@ import { List } from "../platform/list.js";
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
 export type InfixForm = BinaryOperator | "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
 export type ExpressionForm = "Construct" | "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
-type LiteralForm = "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
+type LeafForm = "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
-type NameForm = "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
-export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral" | "ModulePath";
+type NameForm = "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
+export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
 
 export class Completion implements ImplicitlyCopyable {
     readonly form: Form;
@@ -39,7 +39,7 @@ export class Completions {
 
     decodedText(position: uint32): string | null { return this.decoded.at(position); }
 
-    leaf(this: mut<Completions>, form: BuiltinForm | LiteralForm, span: Span): void {
+    leaf(this: mut<Completions>, form: BuiltinForm | LeafForm, span: Span): void {
         this.events.append(new Completion(form, span, 1));
     }
 

@@ -108,26 +108,47 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 context, null, headers.declaredType(declaration));
             continue;
         }
-        const annotation = syntax.result(definition);
+        const parent = bindings.parent(declaration);
+        if (parent !== null) {
+            for (let slot: uint32 = 0; slot < syntax.namePosition(definition); slot += 1) {
+                const modifier = syntax.child(definition, slot);
+                if (bodies.useAt(modifier, context) !== syntax.kind(modifier)) throw new Error("Crossed member modifier");
+            }
+        }
+        if (syntax.kind(definition) === "Field") {
+            if (parent === null || bindings.member(parent, name)?.index() !== position
+                || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
+                || headers.typeAt(name)?.index() !== headers.declaredType(declaration).index()) throw new Error("Invalid field");
+            checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
+                context, null, headers.declaredType(declaration));
+            continue;
+        }
+        const constructor = syntax.kind(definition) === "Constructor";
+        if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
+            || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
+        const annotation = constructor ? null : syntax.result(definition);
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
         functions += 1;
         if (body === null) throw new Error("Missing checked body");
-        if (list === null) {
+        const template = syntax.isTemplate(position);
+        const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
+            : template ? "FunctionTemplate" : "Function";
+        if (!template) {
             if (id === null || id.index() !== entries || bodies.contextOf(id).index() !== context.index()) {
                 throw new Error("Missing entry or context");
             }
             entries += 1;
         } else if (id !== null) throw new Error("Template is not a concrete entry");
         if (bindings.blockNode(scope).index() !== block.index()
-            || headers.annotation(declaration).index() !== annotation.index()
+            || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
             || body.declaration().index() !== declaration.index()
             || body.functionNode().index() !== definition.index()
             || body.scope().index() !== scope.index() || body.body().index() !== block.index()
             || body.callableType().index() !== headers.callableType(declaration).index()
             || headers.types().parameterCount(body.callableType()) !== syntax.parameterCount(definition)
             || body.resultType().index() !== headers.resultType(declaration).index()
-            || bodies.useAt(definition, context) !== (list === null ? "Function" : "FunctionTemplate")
+            || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block"
             || bodies.exitOf(scope, context) !== body) {
             throw new Error("Inconsistent checked entry");
@@ -154,12 +175,33 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
                 throw new Error("Numeric payload outside its source literal");
             }
+            if (form === "Member") {
+                const base = bodies.actionAt(syntax.child(site, 0));
+                const selector = syntax.child(site, 1);
+                const member = bodies.actionAt(selector);
+                if (base === null || member?.kind !== "FieldName" || (operation.kind !== "FieldRead"
+                    && operation.kind !== "FieldCopy" && operation.kind !== "FieldPlace")
+                    || member.field.index() !== operation.field.index() || member.type.index() !== operation.type.index()
+                    || bindings.member(headers.types().nominalOwner(base.type), selector)?.index() !== operation.field.index()) {
+                    throw new Error("Crossed field selection");
+                }
+            }
+            if (form === "Assign") {
+                const place = bodies.actionAt(syntax.child(site, 0));
+                if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ReplaceField")
+                    || place.field.index() !== operation.field.index() || headers.types().kind(operation.type) !== "Void"
+                    || (operation.kind === "ReplaceField" && syntax.readonlyField(bindings.definition(place.field)))) {
+                    throw new Error("Invalid field write");
+                }
+            }
+            if (form === "This" && (operation.kind !== "Receiver" || parent === null
+                || operation.type.index() !== headers.declaredType(parent).index())) throw new Error("Invalid receiver");
             if (form === "Construct") {
                 const target = syntax.child(site, 0);
                 const name = syntax.child(target, 0);
                 const binding = bindings.value(syntax, scope, name);
                 const types = headers.types();
-                if (operation.kind !== "Construct" || syntax.childCount(site) !== 1
+                if (operation.kind !== "Construct"
                     || bodies.useAt(target, context) !== "ConstructorTarget" || bodies.useAt(name, context) !== "ConstructorName"
                     || bodies.actionAt(target)?.type.index() !== operation.type.index()
                     || bodies.actionAt(name)?.type.index() !== operation.type.index()
@@ -167,6 +209,18 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || types.nominalOwner(operation.type).index() !== binding.owner.index()
                     || types.argumentCount(operation.type) !== syntax.childCount(target) - 1) {
                     throw new Error("Crossed class construction");
+                }
+                const initializer = bindings.initializer(binding.owner);
+                const actual = operation.initializer;
+                if (initializer === null) {
+                    if (actual !== null || syntax.childCount(site) !== 1) throw new Error("Invalid default construction");
+                } else if (actual === null || actual.declaration.index() !== initializer.index()
+                    || types.parameterCount(actual.signature) !== syntax.childCount(site) - 1
+                    || types.kind(types.resultType(actual.signature)) !== "Void"
+                    || (syntax.restricted(bindings.definition(initializer)) && parent?.index() !== binding.owner.index())
+                    || (types.argumentCount(operation.type) === 0
+                        && actual.signature.index() !== headers.callableType(initializer).index())) {
+                    throw new Error("Wrong class initializer");
                 }
                 for (let slot: uint32 = 0; slot < types.argumentCount(operation.type); slot += 1) {
                     const argument = syntax.child(target, slot + 1);
@@ -246,10 +300,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
                 throw new Error("Inconsistent parameter binding");
             }
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation ?? block : syntax.parameter(definition, slot + 1);
             checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end.index(), context, slot, type);
         }
-        checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
+        if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
     }
     if (functions + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     if (!selected.isLeft()) {

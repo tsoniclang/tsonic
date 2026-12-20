@@ -4,20 +4,56 @@ import { type ArithmeticPolicy, type NumericOperator, policy } from "../model/op
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Substitutions } from "../types/substitution.js";
 import type { NumericBits } from "../types/numbers.js";
 import type { Syntax } from "../syntax/tree.js";
 
-type HeaderUse = "Class" | "Decorator" | "DecoratorName" | "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
-    | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
+type DeclarationUse = "Field" | "Constructor" | "ConstructorTemplate" | "Class" | "TypeAlias" | "Function" | "FunctionTemplate";
+type HeaderUse = DeclarationUse | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+    | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "Construct" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
+type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export class FieldAction {
+    readonly kind: FieldUse;
+    readonly type: TypeId;
+    readonly field: DeclarationId;
+
+    constructor(kind: FieldUse, type: TypeId, field: DeclarationId) {
+        this.kind = kind;
+        this.type = type;
+        this.field = field;
+    }
+}
+
+export class Initializer {
+    readonly declaration: DeclarationId;
+    readonly signature: TypeId;
+
+    constructor(declaration: DeclarationId, signature: TypeId) {
+        this.declaration = declaration;
+        this.signature = signature;
+    }
+}
+
+export class Construction {
+    readonly kind: "Construct" = "Construct";
+    readonly type: TypeId;
+    readonly initializer: Initializer | null;
+
+    constructor(type: TypeId, initializer: Initializer | null) {
+        this.type = type;
+        this.initializer = initializer;
+    }
+}
 
 export class Arithmetic {
     readonly kind: "Arithmetic" = "Arithmetic";
@@ -288,6 +324,7 @@ export class Bodies {
 }
 
 export class BodyBuilder {
+    readonly substitutions = new Substitutions();
     private entries: Uint32Vector | null;
     private contexts = new List<CheckedContext | null>();
     private declarations: Uint32Vector;
@@ -327,12 +364,20 @@ export class BodyBuilder {
     }
 
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        kind: "Class" | "TypeAlias" | "Function" | "FunctionTemplate"): void {
+        kind: DeclarationUse): void {
         this.associate(definition, kind, declaration, null);
         const annotation = syntax.decorator(definition);
         if (annotation !== null) {
             this.associate(annotation, "Decorator", declaration, null);
             this.associate(syntax.child(annotation, 0), "DecoratorName", declaration, null);
+        } else {
+            const count = syntax.namePosition(definition);
+            for (let index: uint32 = 0; index < count; index += 1) {
+                const modifier = syntax.child(definition, index);
+                const form = syntax.kind(modifier);
+                if (form !== "Private" && form !== "Public" && form !== "Readonly") throw new Error("Unexpected modifier");
+                this.associate(modifier, form, declaration, null);
+            }
         }
         this.associate(syntax.definitionName(definition), "DefiningName", declaration, null);
         const list = syntax.typeParameters(definition);
@@ -352,25 +397,28 @@ export class BodyBuilder {
         if (this.contexts.count() !== declaration.index()) throw new Error("Type outside declaration order");
         this.contexts.append(valid ? new CheckedContext(declaration, null, null) : null);
         const kind = syntax.kind(definition);
-        if (kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
+        if (kind !== "Field" && kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, kind);
+        if (kind === "Field") this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
         if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        annotation: NodeId, block: NodeId, extent: uint32): void {
+        annotation: NodeId | null, block: NodeId, extent: uint32): void {
         if (this.entries === null) throw new Error("Closed bodies");
         if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
-        const template = syntax.typeParameterCount(definition) !== 0;
-        this.head(syntax, declaration, definition, template ? "FunctionTemplate" : "Function");
+        const template = syntax.isTemplate(declaration.index());
+        const kind = syntax.kind(definition) === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
+            : template ? "FunctionTemplate" : "Function";
+        this.head(syntax, declaration, definition, kind);
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, "Parameter", declaration, slot);
             this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
+            const end = slot + 1 === syntax.parameterCount(definition) ? annotation ?? block : syntax.parameter(definition, slot + 1);
             this.annotation(syntax, syntax.child(parameter, 1), end.index(), declaration, slot);
         }
-        this.annotation(syntax, annotation, block.index(), declaration, null);
+        if (annotation !== null) this.annotation(syntax, annotation, block.index(), declaration, null);
         this.associate(block, "Block", declaration, null);
         let position = block.index() + 1;
         while (position < extent) {
@@ -402,7 +450,8 @@ export class BodyBuilder {
             this.contexts.append(null);
             return;
         }
-        const template = this.sites.role(body.functionNode()) === "FunctionTemplate";
+        const role = this.sites.role(body.functionNode());
+        const template = role === "FunctionTemplate" || role === "ConstructorTemplate";
         const entry = template ? null : new EntryId(this.entries.count());
         this.contexts.append(new CheckedContext(declaration, body, entry));
         if (entry !== null) this.entries.append(declaration.index());

@@ -14,11 +14,13 @@ paths and explicit package mappings, never physical file locations. Private
 helpers are checked in every reached module. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader.
-Empty class headers introduce a distinct nominal type and a value binding.
+A class introduces a distinct nominal type and a constructor binding.
 The core `@reference` decorator enables identity comparison, not copying.
-Use `new Box<string>()` for an empty class with one type parameter.
-Fields, explicit constructors and methods are not yet supported. A
-template has a checked body, not an executable entry. Functions can return
+The checker resolves field selection, private access, and straight-line
+constructor initialization. For example, `new Pixel(3)` selects the
+constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.
+Methods and general control flow are not yet supported. An open template
+has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function

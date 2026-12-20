@@ -14,6 +14,11 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, reports: mut
     if (!returned || (!scanner.lineBefore() && scanner.kind() !== "Semicolon"
         && scanner.kind() !== "RBrace" && scanner.kind() !== "End")) {
         if (!readExpression(scanner, events, reports)) return false;
+        if (!returned && scanner.kind() === "Assign") {
+            if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
+            if (!readExpression(scanner, events, reports)) return false;
+            events.close("Assign", scanner.range(site.start(), events.at(events.count() - 1).span.end()), first);
+        }
     }
     const form = returned ? "Return" : "ExpressionStatement";
     const explicit = scanner.kind() === "Semicolon";

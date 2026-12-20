@@ -229,3 +229,28 @@ target and name. The target expresses selection, not a first-class
 function. Reconcile the actual value binding, nominal owner and each
 type argument with the source before publication. No synthetic source
 function or executable entry stands for a default constructor.
+
+## Field places
+
+Select a field from the actual receiver class. Preserve the selected
+declaration on the name and projection, and the instantiated field type.
+A read and an implicit copy into owned storage are distinct uses. Never
+interpret a read-only receiver as writable because the field is mutable.
+
+Construction starts with no initialized fields. For a straight-line
+assignment to a field of the new receiver, bind the place first, check
+the RHS with the selected field type, then record initialization or
+replacement on success. A write is an effect, not an expression producing
+a new owner. Reads observe the state before the write. Check the first
+normal return before visiting unreachable code, or normal fallthrough at
+the block. An exit with no normal continuation does not deliver an object.
+Branch joins and exceptional cleanup obey the flow and resource rules;
+do not infer them by walking one syntactic sequence.
+
+FIELD01 identifies a normal completion missing a field, including an
+absent constructor. FIELD02 is inaccessible member or initializer;
+FIELD03 is an unavailable or escaping construction receiver; FIELD04 is
+a missing field; FIELD05 is a read before initialization; FIELD06 is a
+forbidden write including a second write to a readonly field. Relate
+each to its declaration where present. A failed check or limit never
+publishes an incomplete receiver.

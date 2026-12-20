@@ -10,12 +10,12 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
-import { type BodyBuilder, Conversion, ConversionTarget, EvaluationAction, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
+import { type BodyBuilder, Construction, Conversion, ConversionTarget, EvaluationAction, Initializer, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
 
 export type NamedCallee = Family | Scalar | OverflowScope;
 
-export function construct(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
-    builder: mut<BodyBuilder>, reports: mut<Reports>): EvaluationAction | null {
+export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
+    builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const scope = bindings.blockScope(owner);
@@ -36,9 +36,17 @@ export function construct(syntax: Syntax, bindings: Bindings, owner: Declaration
         reports.report(Finding.arity(syntax.span(target), origin, required, supplied));
         return null;
     }
+    const initializer = bindings.initializer(value.owner);
+    if (initializer !== null && syntax.restricted(bindings.definition(initializer))
+        && bindings.parent(owner)?.index() !== value.owner.index()) {
+        reports.report(Finding.member("FIELD02", syntax.span(name), syntax.span(bindings.nameNode(initializer))));
+        return null;
+    }
     const count = syntax.childCount(node) - 1;
-    if (count !== 0) {
-        reports.report(Finding.callArity(syntax.span(node), origin, 0, count));
+    const arity = initializer === null ? 0 : syntax.parameterCount(bindings.definition(initializer));
+    if (count !== arity) {
+        const declared = initializer === null ? origin : syntax.span(bindings.nameNode(initializer));
+        reports.report(Finding.callArity(syntax.span(node), declared, arity, count));
         return null;
     }
     let type = headers.declaredType(value.owner);
@@ -48,13 +56,37 @@ export function construct(syntax: Syntax, bindings: Bindings, owner: Declaration
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
+            const reason = headers.requirements.get(value.owner, index);
+            if (reason !== null && headers.types().kind(argument) === "Void") {
+                reports.report(Finding.simple(reason, syntax.span(syntax.child(target, index + 1))));
+                return null;
+            }
             argumentsList.append(argument);
         }
         type = headers.types().nominal(value.owner, argumentsList);
     }
     builder.decide(name, new EvaluationAction("ConstructorName", type));
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));
-    return new EvaluationAction("Construct", type);
+    if (initializer === null) return new Construction(type, null);
+    if (!headers.resolved(initializer)) return null;
+    const signature = builder.substitutions.member(headers.types(), type, headers.callableType(initializer),
+        reports, syntax.span(target));
+    return signature === null ? null : new Construction(type, new Initializer(initializer, signature));
+}
+
+export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId, builder: mut<BodyBuilder>,
+    target: Construction | null, literals: PendingOperands | null, reports: mut<Reports>): Construction | null {
+    if (target === null || target.initializer === null) return target;
+    if (!argumentsReady(syntax, node, builder, literals)) return null;
+    const signature = target.initializer.signature;
+    const wrong = mismatch(syntax, node, builder, types, signature, literals, reports);
+    if (reports.stopped()) return null;
+    if (wrong !== null) {
+        const definition = bindings.definition(target.initializer.declaration);
+        reports.report(wrongArgument(syntax, node, builder, types, signature, wrong, definition, literals));
+        return null;
+    }
+    return commitArguments(syntax, node, builder, types, signature, literals, reports) ? target : null;
 }
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
@@ -274,12 +306,17 @@ function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
     return true;
 }
 
+function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, literals: PendingOperands | null): boolean {
+    for (let index: uint32 = 1; index < syntax.childCount(call); index += 1) {
+        if ((literals === null || literals.at(index) === null) && builder.action(syntax.child(call, index)) === null) return false;
+    }
+    return true;
+}
+
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, checked: boolean, protectedOperation: boolean,
     reports: mut<Reports>): SourceCall | ValueCall | Conversion | OverflowAction | null {
-    for (let index: uint32 = 1; index < syntax.childCount(call); index += 1) {
-        if ((literals === null || literals.at(index) === null) && builder.action(syntax.child(call, index)) === null) return null;
-    }
+    if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named === null) {
         const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
         if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.signature, literals, reports)) return null;

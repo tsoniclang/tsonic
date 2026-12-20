@@ -1,52 +1,51 @@
 import { aliasOrder } from "../binding/aliases.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
+import type { ValueRequirements } from "../types/substitution.js";
+import { checkStorage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
 export class Headers {
     private readonly table: Types;
-    private readonly definitions: Uint32Vector;
-    private readonly results: Uint32Vector;
+    private readonly syntax: Syntax;
     private readonly annotations: Annotations;
     private readonly domains: Uint32Vector;
+    readonly requirements: ValueRequirements;
 
-    constructor(types: Types, definitions: Uint32Vector, results: Uint32Vector, annotations: Annotations,
-        domains: Uint32Vector) {
+    constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
+        requirements: ValueRequirements) {
+        this.requirements = requirements;
         this.domains = domains;
         this.table = types;
-        this.definitions = definitions;
-        this.results = results;
+        this.syntax = syntax;
         this.annotations = annotations;
     }
 
-    count(): uint32 { return this.definitions.count(); }
+    count(): uint32 { return this.syntax.definitionCount(); }
     types(): Types { return this.table; }
-    resolved(id: DeclarationId): boolean { return this.annotations.get(new NodeId(this.definitions.at(id.index()))) !== null; }
+    resolved(id: DeclarationId): boolean { return this.annotations.get(this.syntax.definition(id.index())) !== null; }
 
     declaredType(id: DeclarationId): TypeId {
-        const type = this.annotations.get(new NodeId(this.definitions.at(id.index())));
+        const type = this.annotations.get(this.syntax.definition(id.index()));
         if (type === null) throw new Error("Invalid declaration type");
         return type;
     }
 
     callableType(id: DeclarationId): TypeId {
-        if (this.results.at(id.index()) === 0) throw new Error("Not a function");
+        const kind = this.syntax.kind(this.syntax.definition(id.index()));
+        if (kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
         return this.declaredType(id);
     }
 
     resultType(id: DeclarationId): TypeId { return this.table.resultType(this.callableType(id)); }
 
-    annotation(id: DeclarationId): NodeId {
-        const result = this.results.at(id.index());
-        if (result === 0) throw new Error("Not a function");
-        return new NodeId(result);
-    }
+    annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }
 
     sameDomain(left: DeclarationId, right: DeclarationId): boolean {
         return this.domains.at(left.index()) === this.domains.at(right.index());
@@ -61,8 +60,6 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const order = aliasOrder(syntax, bindings, reports);
     if (order === null) return null;
     const types = new Types();
-    const definitions = new Uint32Vector(bindings.count());
-    const results = new Uint32Vector(bindings.count());
     const formation = new SignatureFormation(syntax.count());
     const families = new PairIndex();
     const signatures = new PairIndex();
@@ -80,13 +77,14 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        definitions.append(definition.index());
         domains.append(position);
-        if (syntax.kind(definition) !== "Function") {
-            results.append(0);
+        const kind = syntax.kind(definition);
+        if (kind === "Field" || kind === "Constructor") {
+            formation.header(syntax, bindings, id, types, reports);
+            if (reports.stopped()) return null;
             continue;
         }
-        results.append(syntax.result(definition).index());
+        if (kind !== "Function") continue;
         const callable = formation.header(syntax, bindings, id, types, reports);
         if (reports.stopped()) return null;
         if (callable === null) continue;
@@ -103,5 +101,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
         }
     }
-    return new Headers(types, definitions, results, formation.annotations, domains);
+    if (!formation.substitutions.finishRequirements(types, reports)) return null;
+    if (!checkStorage(syntax, bindings, types, formation.annotations, reports)) return null;
+    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements);
 }

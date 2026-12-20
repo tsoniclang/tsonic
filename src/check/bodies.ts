@@ -4,6 +4,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import { Initialization } from "./fields.js";
 import { checkStatement } from "./expressions.js";
 import { type Bodies, BodyBuilder, CheckedBody, type ExitKind } from "./operations.js";
 
@@ -15,11 +16,16 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.index());
-        if (syntax.kind(definition) !== "Function") {
+        const constructor = syntax.kind(definition) === "Constructor";
+        if (syntax.kind(definition) === "Class" && bindings.initializer(id) === null) {
+            new Initialization(id).complete(syntax, bindings, bindings.nameNode(id), reports);
+            if (reports.stopped()) return null;
+        }
+        if (syntax.kind(definition) !== "Function" && !constructor) {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
         }
-        const annotation = headers.annotation(id);
+        const annotation = constructor ? null : headers.annotation(id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
@@ -27,6 +33,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             builder.complete(id, null);
             continue;
         }
+        const parent = bindings.parent(id);
+        const initialization = constructor && parent !== null ? new Initialization(parent) : null;
         const result = headers.resultType(id);
         const kind = headers.types().kind(result);
         const count = syntax.childCount(block);
@@ -35,19 +43,27 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         let source = block;
         for (let index: uint32 = 0; index < count; index += 1) {
             const statement = syntax.child(block, index);
-            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, reports);
+            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, initialization, reports);
             if (reports.stopped()) return null;
             if (completion === null) valid = false;
             const terminator = completion ?? (syntax.kind(statement) === "Return" ? "Return" : "Normal");
+            if (exit === "Normal" && terminator === "Return" && initialization !== null) {
+                if (!initialization.complete(syntax, bindings, statement, reports)) valid = false;
+                if (reports.stopped()) return null;
+            }
             if (exit === "Normal" && terminator !== "Normal") {
                 exit = terminator;
                 source = statement;
             }
         }
+        if (exit === "Normal" && initialization !== null) {
+            if (!initialization.complete(syntax, bindings, block, reports)) valid = false;
+            if (reports.stopped()) return null;
+        }
         if (exit === "Normal" && kind !== "Void") {
             const bodySpan = syntax.span(block);
             const end = bodySpan.end();
-            if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), kind))) return null;
+            if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), kind))) return null;
             valid = false;
         }
         builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,

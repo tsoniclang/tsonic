@@ -29,7 +29,7 @@ export class Annotations {
 
 function callable(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations,
     items: mut<TypeList>): TypeId | null {
-    const result = annotations.get(syntax.result(node));
+    const result = syntax.kind(node) === "Constructor" ? types.primitive("Void") : annotations.get(syntax.result(node));
     if (result === null) return null;
     items.clear();
     for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
@@ -159,9 +159,20 @@ export class SignatureFormation {
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const definition = bindings.definition(id);
         this.binders(syntax, definition, id, types);
-        const alias = syntax.kind(definition) === "TypeAlias";
+        const kind = syntax.kind(definition);
+        if (kind === "Field") {
+            const annotation = syntax.fieldType(definition);
+            if (!this.resolveRange(syntax, bindings, types, annotation.index(), bindings.extent(id), reports)) return null;
+            const type = this.annotations.get(annotation);
+            if (type === null || !this.substitutions.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
+            this.annotations.assign(definition, type);
+            this.annotations.assign(bindings.nameNode(id), type);
+            return type;
+        }
+        const alias = kind === "TypeAlias";
         const start = alias ? syntax.aliasTarget(definition).index()
-            : syntax.parameterCount(definition) === 0 ? syntax.result(definition).index() : syntax.parameter(definition, 0).index();
+            : syntax.parameterCount(definition) > 0 ? syntax.parameter(definition, 0).index()
+            : kind === "Constructor" ? syntax.body(definition).index() : syntax.result(definition).index();
         const end = alias ? bindings.extent(id) : syntax.body(definition).index();
         if (!this.resolveRange(syntax, bindings, types, start, end, reports)) return null;
         if (!alias) {

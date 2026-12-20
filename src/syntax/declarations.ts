@@ -14,7 +14,7 @@ class Parser {
     private scanner: Scanner;
     private builder: SyntaxBuilder;
     private complete = true;
-    private inside = false;
+    private depth: uint32 = 0;
 
     constructor(unit: UnitSource) {
         this.scanner = new Scanner(unit);
@@ -24,7 +24,7 @@ class Parser {
     parse(this: mut<Parser>, reports: mut<Reports>): ParsedFile | null {
         if (!this.scanner.scan(reports)) return null;
         while (this.scanner.kind() !== "End") {
-            this.inside = false;
+            this.depth = 0;
             if (!this.declaration(reports)) {
                 if (reports.stopped()) return null;
                 this.complete = false;
@@ -80,6 +80,46 @@ class Parser {
         return !terminated || this.scanner.scan(reports);
     }
 
+    private member(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        const first = events.count();
+        const start = this.scanner.start();
+        const restricted = keyword(this.scanner, "private");
+        if (restricted || keyword(this.scanner, "public")) {
+            if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+            events.leaf(restricted ? "Private" : "Public", this.scanner.span());
+            if (!this.scanner.scan(reports)) return false;
+        }
+        const frozen = keyword(this.scanner, "readonly");
+        if (frozen) {
+            if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+            events.leaf("Readonly", this.scanner.span());
+            if (!this.scanner.scan(reports)) return false;
+        }
+        const initializing = word(this.scanner.kind()) && this.scanner.wordIs("constructor");
+        if (initializing && frozen) return failure(this.scanner, reports, "BindingName", "Class", true);
+        if (!reports.admitNodes("class", 3, this.scanner.span())) return false;
+        if (!binding(this.scanner, events, reports)) return false;
+        if (initializing) {
+            if (this.scanner.kind() !== "LParen") return failure(this.scanner, reports, "LParen", "Class", false);
+            if (!this.scanner.scan(reports) || !this.parameters(events, reports)) return false;
+            if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Class", false);
+            this.depth = 2;
+            if (!readBlock(this.scanner, events, reports)) return false;
+            this.depth = 1;
+            events.close("Constructor", this.scanner.range(start, this.scanner.end()), first);
+            return this.scanner.scan(reports);
+        }
+        if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Class", false);
+        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Class", 0)) return false;
+        const terminated = this.scanner.kind() === "Semicolon";
+        if (!terminated && this.scanner.kind() !== "RBrace" && !this.scanner.lineBefore()) {
+            return failure(this.scanner, reports, "Semicolon", "Class", false);
+        }
+        const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
+        events.close("Field", this.scanner.range(start, end), first);
+        return !terminated || this.scanner.scan(reports);
+    }
+
     private classItem(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
         const events = new Completions();
         if (this.scanner.kind() === "At") {
@@ -106,9 +146,12 @@ class Parser {
         if (!this.scanner.scan(reports)) return false;
         if (!this.typeHead(events, reports)) return false;
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Class", false);
-        this.inside = true;
+        this.depth = 1;
         if (!this.scanner.scan(reports)) return false;
-        if (this.scanner.kind() !== "RBrace") return failure(this.scanner, reports, "RBrace", "Class", true);
+        while (this.scanner.kind() !== "RBrace") {
+            if (!word(this.scanner.kind())) return failure(this.scanner, reports, "RBrace", "Class", this.scanner.kind() !== "End");
+            if (!this.member(events, reports)) return false;
+        }
         events.close("Class", this.scanner.range(start, this.scanner.end()), 0);
         return this.builder.appendItem(exported, events, reports) && this.scanner.scan(reports);
     }
@@ -153,14 +196,14 @@ class Parser {
             return false;
         }
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Block", false);
-        this.inside = true;
+        this.depth = 1;
         if (!readBlock(this.scanner, events, reports)) return false;
         events.close("Function", this.scanner.range(start, this.scanner.end()), 0);
         return this.builder.appendItem(exported, events, reports) && this.scanner.scan(reports);
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
-        let depth: uint32 = this.inside ? 1 : 0;
+        let depth = this.depth;
         while (true) {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;

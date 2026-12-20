@@ -80,7 +80,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
 }
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
-    production: "Parameters" | "Result" | "TypeAlias" | "Expression", depth: uint32): boolean {
+    production: "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression", depth: uint32): boolean {
     const parents = new List<TypeFrame>();
     let frame = new TypeFrame("Top", events.count(), scanner.start());
     let needAtom = true;

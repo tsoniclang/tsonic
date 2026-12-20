@@ -111,6 +111,15 @@ export class CheckedDeclaration {
         return this.#data.refs.issue("node", this.#data.syntax.child(list, position).index());
     }
 
+    containingDeclaration(): DeclarationRef | null {
+        const parent = this.#data.bindings.parent(this.#id);
+        return parent === null ? null : this.#data.refs.issue("declaration", parent.index());
+    }
+
+    isPrivate(): boolean { return this.#data.syntax.restricted(this.#data.bindings.definition(this.#id)); }
+
+    isReadonlyField(): boolean { return this.#data.syntax.readonlyField(this.#data.bindings.definition(this.#id)); }
+
     referenceDecorator(): NodeRef | null {
         const site = this.#data.syntax.decorator(this.#data.bindings.definition(this.#id));
         return site === null ? null : this.#data.refs.issue("node", site.index());
@@ -276,11 +285,21 @@ export class CheckedUse {
         return action.declaration;
     }
 
+    initializer(): DeclarationRef | null {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Construct") throw new Error("Not a construction");
+        return action.initializer === null ? null : this.#data.refs.issue("declaration", action.initializer.declaration.index());
+    }
+
     declaration(): DeclarationRef {
+        const decision = this.#data.bodies.actionAt(this.#node);
+        if (decision?.kind === "FieldName" || decision?.kind === "FieldRead" || decision?.kind === "FieldCopy"
+            || decision?.kind === "FieldPlace" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
+            return this.#data.refs.issue("declaration", decision.field.index());
+        }
         if (this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
-            const action = this.#data.bodies.actionAt(this.#node);
-            if (action === null) throw new Error("Missing construction");
-            const owner = this.#data.headers.types().nominalOwner(action.type);
+            if (decision === null) throw new Error("Missing construction");
+            const owner = this.#data.headers.types().nominalOwner(decision.type);
             return this.#data.refs.issue("declaration", owner.index());
         }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
@@ -291,7 +310,8 @@ export class CheckedUse {
             if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
+        if (this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
+            && this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
             && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
         }
@@ -299,11 +319,15 @@ export class CheckedUse {
     }
 
     callableType(): TypeRef {
-        if (this.#role === "Function" || this.#role === "FunctionTemplate") {
+        if (this.#role === "Function" || this.#role === "FunctionTemplate"
+            || this.#role === "Constructor" || this.#role === "ConstructorTemplate") {
             return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "SourceCall" || action?.kind === "Convert") return this.#data.refs.issue("type", action.target.type.index());
+        if (action?.kind === "Construct" && action.initializer !== null) {
+            return this.#data.refs.issue("type", action.initializer.signature.index());
+        }
         if (action?.kind === "ValueCall") return this.#data.refs.issue("type", action.signature.index());
         throw new Error("Not a function or call");
     }
@@ -331,19 +355,27 @@ export class CheckedUse {
     }
 
     entry(): EntryRef {
+        if (this.#role === "Construct") {
+            const action = this.#data.bodies.actionAt(this.#node);
+            if (action?.kind !== "Construct" || action.initializer === null) throw new Error("No source initializer");
+            const entry = this.#data.bodies.entryFor(action.initializer.declaration);
+            if (entry === null) throw new Error("No concrete initializer entry");
+            return this.#data.refs.issue("entry", entry.index());
+        }
         if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
             const entry = this.#data.bodies.entryFor(this.#functionTarget());
             if (entry === null) throw new Error("Missing function entry");
             return this.#data.refs.issue("entry", entry.index());
         }
-        if (this.#role !== "Function" || this.#owner.entry === null) throw new Error("Not an executable function");
+        if ((this.#role !== "Function" && this.#role !== "Constructor") || this.#owner.entry === null) throw new Error("Not an executable function");
         return this.#data.refs.issue("entry", this.#owner.entry.index());
     }
 
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Function" || this.#role === "FunctionTemplate") throw new Error("Use callableType for functions");
+        if (this.#role === "Function" || this.#role === "FunctionTemplate"
+            || this.#role === "Constructor" || this.#role === "ConstructorTemplate") throw new Error("Use callableType for functions");
         const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#data.refs.issue("type", type.index());

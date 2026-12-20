@@ -214,3 +214,52 @@ for compatible identity-bearing types. This grants neither field equality
 nor an implicit copy. Publish the nominal declaration, ordered actuals,
 decorator site and resolved core role in their original domains. Check
 the template's own variables slot by slot before publishing.
+
+## Class members and storage closure
+
+Register members as declarations in source order within the containing
+class. Their names do not enter the module namespace. A field has a
+declaring class, a name, explicit type and visibility and mutability
+from its modifiers. The constructor has a dedicated slot, a real
+parameter scope and a body; there is no written result type. Resolve the
+whole header before checking a use, even if the constructor precedes a
+field. The containing class's binders are in scope for all members.
+Do not confuse a member and a parameter named alike. When the receiver
+comes from a different module look up the spelling in **its** name table,
+not by comparing module-local ordinals.
+
+Allocate one root, name and annotation root for a field or one root,
+name and block for a constructor. Charge each authored modifier separately.
+Class members retain their exact positions under the class, with separate
+checked declaration contexts. A member of an open class is a template,
+not a ready entry. The signature has a Void result; the enclosing `new`
+expression produces the actual nominal instance. Keep both decisions.
+Bind an explicit initializer to its own declaration and exact signature
+after substituting the receiver's arguments. Use ordinary argument fit,
+literal commitment and candidate costs. No function-family selection for
+construction. A private constructor requires access from its own class.
+
+### Stored projections
+
+SIG05 on an annotation rejects Void storage. Propagate a value requirement
+from a formal to its applications even if those applications precede the
+field or are erased by a transparent alias. While the requirement is
+unknown, keep only edges to a variable or Void. A new requirement wakes
+that slot's waiting edges once. Charge a substitution step before replay.
+Closed value arguments need no pending record.
+
+Compute a class schema's set of **stored** formal slots with an explicit
+depth-first stack, independent of the instantiated type table. A field of
+type T records its slot. A union contributes each arm. A reference handle
+or function does not inline its referent or signature. For a nested value
+instance, first finish the callee schema, then examine only its stored
+actuals in the caller. Memoize visited projections by schema and canonical
+type. Revisiting a still-active schema through such a field is SIG06 on
+the closing annotation, related to the repeated declaration. A completed
+schema applied to a smaller existing argument is not a cycle. Thus
+`Box<Box<Point>>` can peel finite layers and `Empty<Bad>` need not store
+Bad; a stored `Bad<Box<T>>` inside Bad never needs infinite instantiation
+to be diagnosed. Charge a storage step on each examined projection,
+including a resumed one, and reserve the actual expansion width before
+queuing children. This test decides only finite inline containment; it
+does not establish copy, transfer or cleanup capabilities.

@@ -32,7 +32,7 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02", span: Span): Finding {
+    static simple(code: "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05", span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null);
     }
 
@@ -98,6 +98,11 @@ export class Finding {
 
     static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null);
+    }
+
+    static member(code: "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
+        site: Span, related: Span | null): Finding {
+        return new Finding(code, site, related, null, null, null, null);
     }
 
     static notConstructible(span: Span, origin: Span | null, spelling: string): Finding {
@@ -252,6 +257,14 @@ function rank(code: SourceCode): uint32 {
         case "NUM04": return 41;
         case "BIND05": return 42;
         case "CALL05": return 43;
+        case "SIG05": return 44;
+        case "SIG06": return 45;
+        case "FIELD01": return 46;
+        case "FIELD02": return 47;
+        case "FIELD03": return 48;
+        case "FIELD04": return 49;
+        case "FIELD05": return 50;
+        case "FIELD06": return 51;
     }
 }
 

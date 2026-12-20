@@ -10,12 +10,15 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
 import { arithmetic, checkCount, numericOperator } from "./arithmetic.js";
-import { checkCall, construct, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
+import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
+import { assignField, field, type Initialization, receiver } from "./fields.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
-import { type Action, type BodyBuilder, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import { type Action, type BodyBuilder, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 class Visit {
     readonly node: NodeId;
+    readonly construction: Construction | null;
+    readonly position: "Receiver" | "Destination" | "Value";
     readonly resultPosition: boolean;
     readonly operator: NumericOperator | null;
     readonly expected: TypeId | null;
@@ -28,7 +31,11 @@ class Visit {
     private thenBlocked = false;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
-        expected: TypeId | null, checked: boolean, reports: mut<Reports>) {
+        expected: TypeId | null, checked: boolean, position: "Receiver" | "Destination" | "Value",
+        headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>) {
+        this.position = position;
+        this.construction = syntax.kind(node) === "Construct"
+            ? constructionTarget(syntax, bindings, owner, node, headers, builder, reports) : null;
         this.operator = numericOperator(syntax.kind(node));
         this.expected = expected;
         this.checked = checked;
@@ -42,6 +49,9 @@ class Visit {
         const kind = syntax.kind(this.node);
         if (kind === "Return" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope") return this.expected;
+        if (kind === "Assign" && this.next === 1) return builder.action(syntax.child(this.node, 0))?.type ?? null;
+        const initializer = this.construction?.initializer;
+        if (initializer) return headers.types().parameterType(initializer.signature, this.next - 1);
         if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.callee, this.next);
         if (this.operator === null || comparison(this.operator)) return null;
         if (shift(this.operator) && this.next === 1) return headers.types().primitive("UInt32");
@@ -180,7 +190,7 @@ function returned(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, annot
 }
 
 function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, reports: mut<Reports>): Action | null {
+    visit: Visit, initialization: mut<Initialization> | null, reports: mut<Reports>): Action | null {
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
@@ -191,7 +201,11 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
         case "StringLiteral": return new EvaluationAction("String", types.primitive("String"));
         case "NullLiteral": return new EvaluationAction("Absence", types.primitive("Absence"));
-        case "Construct": return construct(syntax, bindings, owner, node, headers, builder, reports);
+        case "Construct": return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
+        case "This": return receiver(syntax, headers, node, visit.position === "Receiver", initialization, reports);
+        case "Member": return field(syntax, bindings, headers, node, builder, initialization,
+            visit.position === "Destination", visit.resultPosition, reports);
+        case "Assign": return assignField(syntax, bindings, headers, node, builder, initialization, reports);
         case "ValueName": return name(syntax, bindings, owner, headers, visit, reports);
         case "GroupedExpression": {
             const child = builder.action(syntax.child(node, 0));
@@ -209,29 +223,31 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "ExpressionStatement":
             return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
         case "Return":
-            return returned(syntax, builder, types, headers.annotation(owner), node, headers.resultType(owner), reports);
+            return returned(syntax, builder, types, syntax.kind(bindings.definition(owner)) === "Constructor"
+                ? bindings.nameNode(owner) : headers.annotation(owner), node, headers.resultType(owner), reports);
         default: throw new Error("Unexpected body operation");
     }
 }
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
-    builder: mut<BodyBuilder>, root: NodeId, reports: mut<Reports>): ExitKind | null {
+    builder: mut<BodyBuilder>, root: NodeId, initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
     let facts: ScalarFacts | null = null;
     const pending = new List<Visit>();
     const destination = syntax.kind(root) === "Return" ? headers.resultType(owner) : null;
-    pending.append(new Visit(syntax, bindings, owner, root, false, destination, false, reports));
+    pending.append(new Visit(syntax, bindings, owner, root, false, destination, false, "Value", headers, builder, reports));
     while (pending.count() !== 0) {
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
         const kind = syntax.kind(node);
-        if (visit.next < syntax.childCount(node)) {
+        if (visit.next < (kind === "Member" ? 1 : syntax.childCount(node))) {
             const child = syntax.child(node, visit.next);
-            const result = kind === "Return" || (visit.resultPosition
+            const position = kind === "Member" ? "Receiver" : kind === "Assign" && visit.next === 0 ? "Destination" : "Value";
+            const result = kind === "Return" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
                 && (kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             const expected = visit.childType(syntax, headers, builder);
             visit.next += 1;
             pending.append(new Visit(syntax, bindings, owner, child, result, expected,
-                visit.checked || visit.callee?.kind === "OverflowScope", reports));
+                visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports));
             if (reports.stopped()) return null;
             continue;
         }
@@ -253,10 +269,11 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
                 pending.at(pending.count() - 1).defer(signed);
                 continue;
             }
-            resolveOperands(syntax, builder, headers.types(), node, visit.literals, visit.expected, visit.operator, reports);
+            const expected = kind === "Assign" ? builder.action(syntax.child(node, 0))?.type ?? null : visit.expected;
+            resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
             if (reports.stopped()) return null;
         }
-        let action = decide(syntax, bindings, headers, owner, builder, visit, reports);
+        let action = decide(syntax, bindings, headers, owner, builder, visit, initialization, reports);
         if (action?.kind === "Arithmetic" && shift(action.operator)) {
             if (facts === null) facts = new ScalarFacts();
             if (!checkCount(syntax, builder, headers.types(), facts, node, action, reports)) action = null;

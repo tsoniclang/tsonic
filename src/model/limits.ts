@@ -26,6 +26,14 @@ export type SourceCode =
     | "SIG02"
     | "SIG03"
     | "SIG04"
+    | "SIG05"
+    | "SIG06"
+    | "FIELD01"
+    | "FIELD02"
+    | "FIELD03"
+    | "FIELD04"
+    | "FIELD05"
+    | "FIELD06"
     | "ENTRY01"
     | "ENTRY02"
     | "ENTRY03"
@@ -47,7 +55,7 @@ export type SourceCode =
     | "NUM04";
 
 export type SyntaxCharge = "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

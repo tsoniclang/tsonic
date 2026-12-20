@@ -24,6 +24,7 @@ class BindingRows {
     owners: Uint32Vector;
     heads: Heads;
     typeBindings: Uint32Vector;
+    members = new PairIndex();
     decorators = new PairIndex();
     parameters = new PairIndex();
 
@@ -88,6 +89,26 @@ export class Bindings {
     nameNode(id: DeclarationId): NodeId { return new NodeId(this.rows.names.at(id.index())); }
 
     extent(id: DeclarationId): uint32 { return this.rows.syntax.definitionEnd(id.index()); }
+
+    parent(id: DeclarationId): DeclarationId | null {
+        const position = this.rows.syntax.containingDeclaration(id.index());
+        return position === null ? null : this.declarationAt(position);
+    }
+
+    initializer(owner: DeclarationId): DeclarationId | null {
+        const member = this.rows.members.lookup(owner.index(), 0);
+        return member === null ? null : this.declarationAt(member);
+    }
+
+    member(owner: DeclarationId, site: NodeId): DeclarationId | null {
+        const syntax = this.rows.syntax;
+        const source = syntax.fileOf(site);
+        const destination = syntax.fileOf(this.definition(owner));
+        const name = source === destination ? syntax.nameId(site) : destination.findName(syntax.spelling(site));
+        if (name === null) return null;
+        const member = this.rows.members.lookup(owner.index(), name.index() + 1);
+        return member === null ? null : this.declarationAt(member);
+    }
 
     blockScope(id: DeclarationId): ScopeId {
         const position = this.rows.scopes.at(id.index());
@@ -157,6 +178,19 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         rows.names.append(name.index());
         const kind = syntax.kind(definition);
         const id = new DeclarationId(position);
+        const parent = syntax.containingDeclaration(position);
+        if (parent !== null) {
+            const slot = kind === "Constructor" ? 0 : syntax.nameId(name).index() + 1;
+            const previous = rows.members.insert(parent, slot, position);
+            if (previous !== null) {
+                const first = syntax.definitionName(syntax.definition(previous));
+                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            }
+            if (kind === "Field") {
+                rows.scopes.append(0);
+                continue;
+            }
+        }
         if (kind === "TypeAlias" || kind === "Class") {
             rows.scopes.append(0);
             const key = syntax.nameId(name).index();
@@ -175,6 +209,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
             rows.scopes.append(syntax.fileCount() + rows.owners.count() - 1);
             rows.blocks.append(syntax.body(definition).index());
         }
+        if (parent !== null) continue;
         const conflict = rows.heads.declare(syntax.nameId(name), id);
         if (conflict !== null) {
             const first = syntax.definitionName(syntax.definition(conflict.index()));
@@ -240,7 +275,9 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         if (kind === "TypeName" || kind === "TypeHead") {
             const name = syntax.nameId(node);
             const local = variables.at(name.index());
-            let target = local !== 0 && rows.heads.sourceType(local).owner.index() === next - 1 ? local : symbols.type(name);
+            const binder = local === 0 ? null : rows.heads.sourceType(local).owner.index();
+            const localType = binder !== null && next > 0 && (binder === next - 1 || binder === syntax.containingDeclaration(next - 1));
+            let target = localType ? local : symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
                 const core = closure.core.lookup(syntax.spelling(node));
                 if (core?.kind === "Scalar") target = core.position + 1;
@@ -251,7 +288,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         } else {
             rows.typeBindings.append(0);
         }
-        if (kind !== "Function" && kind !== "FunctionType") continue;
+        if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType") continue;
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
             const binding = syntax.child(syntax.parameter(node, slot), 0);
             const previous = rows.parameters.insert(position, syntax.nameId(binding).index(), slot);

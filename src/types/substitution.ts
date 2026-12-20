@@ -6,7 +6,33 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { TypeList, type Types } from "./formation.js";
 
-type ValuePosition = "SIG01" | "SIG02";
+type ValuePosition = "SIG01" | "SIG02" | "SIG05";
+
+export class ValueRequirements {
+    private required = new PairIndex();
+    private reasons = new List<ValuePosition>();
+
+    get(owner: DeclarationId, slot: uint32): ValuePosition | null {
+        const row = this.required.lookup(owner.index(), slot);
+        return row === null ? null : this.reasons.at(row);
+    }
+
+    require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
+        if (this.required.insert(owner.index(), slot, this.reasons.count()) !== null) return false;
+        this.reasons.append(reason);
+        return true;
+    }
+}
+
+class Obligation {
+    readonly actual: TypeId;
+    readonly site: Span;
+
+    constructor(actual: TypeId, site: Span) {
+        this.actual = actual;
+        this.site = site;
+    }
+}
 
 class Step {
     readonly type: TypeId;
@@ -60,9 +86,10 @@ export class Substitutions {
     private environments = new PairIndex();
     private cache = new PairIndex();
     private items = new TypeList();
-
-    private required = new PairIndex();
-    private reasons = new List<ValuePosition>();
+    readonly requirements = new ValueRequirements();
+    private dependencies = new PairIndex();
+    private waiting = new List<List<Obligation>>();
+    private ready = new List<TypeId>();
 
     value(this: mut<Substitutions>, types: Types, type: TypeId, reason: ValuePosition,
         reports: mut<Reports>, site: Span): boolean {
@@ -73,10 +100,41 @@ export class Substitutions {
         }
         if (kind === "Variable") {
             const variable = types.variable(type);
-            const previous = this.required.insert(variable.declaration.index(), variable.position, this.reasons.count());
-            if (previous === null) this.reasons.append(reason);
+            if (this.requirements.require(variable.declaration, variable.position, reason)
+                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
         }
         return true;
+    }
+
+    finishRequirements(this: mut<Substitutions>, types: Types, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
+            const variable = types.variable(this.ready.at(index));
+            const owner = variable.declaration;
+            const slot = variable.position;
+            const row = this.dependencies.lookup(owner.index(), slot);
+            const reason = this.requirements.get(owner, slot);
+            if (row === null || reason === null) throw new Error("Missing type obligation");
+            const edges = this.waiting.at(row);
+            for (let position: uint32 = 0; position < edges.count(); position += 1) {
+                const edge = edges.at(position);
+                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                this.value(types, edge.actual, reason, reports, edge.site);
+                if (reports.stopped()) return false;
+            }
+        }
+        return true;
+    }
+
+    member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,
+        reports: mut<Reports>, site: Span): TypeId | null {
+        const count = types.argumentCount(receiver);
+        if (count === 0) return template;
+        if (!reports.admitWork("substitution", count, site)) return null;
+        const argumentsList = new TypeList();
+        for (let slot: uint32 = 0; slot < count; slot += 1) argumentsList.append(types.argument(receiver, slot));
+        const owner = types.nominalOwner(receiver);
+        const scope = this.environment(owner, types.internSequence(argumentsList));
+        return this.image(types, owner, template, argumentsList, scope, reports, site);
     }
 
     private environment(this: mut<Substitutions>, owner: DeclarationId, sequence: uint32): uint32 {
@@ -108,8 +166,16 @@ export class Substitutions {
         actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
         if (!reports.admitWork("substitution", actuals.count(), site)) return null;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-            const index = this.required.lookup(owner.index(), slot);
-            if (index !== null && !this.value(types, actuals.at(slot), this.reasons.at(index), reports, site)) return null;
+            const actual = actuals.at(slot);
+            const reason = this.requirements.get(owner, slot);
+            if (reason !== null) {
+                if (!this.value(types, actual, reason, reports, site)) return null;
+            } else if (types.kind(actual) === "Variable" || types.kind(actual) === "Void") {
+                const index = this.waiting.count();
+                const previous = this.dependencies.insert(owner.index(), slot, index);
+                if (previous === null) this.waiting.append(new List<Obligation>());
+                this.waiting.at(previous ?? index).append(new Obligation(actual, site));
+            }
         }
         const scope = this.environment(owner, types.internSequence(actuals));
         return this.image(types, owner, template, actuals, scope, reports, site);

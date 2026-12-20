@@ -95,7 +95,7 @@ function literal(kind: TokenKind): boolean {
 export function startsExpression(scanner: Scanner): boolean {
     const kind = scanner.kind();
     if (prefix(kind) !== null || literal(kind)) return true;
-    return word(kind) && (!reserved(scanner) || keyword(scanner, "new") || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
+    return word(kind) && (!reserved(scanner) || keyword(scanner, "this") || keyword(scanner, "new") || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
 }
 
 function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -109,6 +109,7 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<R
     else if (scanner.decodedName() === null && scanner.wordIs("true")) events.leaf("TrueLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("false")) events.leaf("FalseLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("null")) events.leaf("NullLiteral", span);
+    else if (keyword(scanner, "this")) events.leaf("This", span);
     else if (!reserved(scanner)) events.text("ValueName", span, scanner.decodedName());
     else return failure(scanner, reports, "Expression", "Expression", true);
     return scanner.scan(reports);
@@ -174,6 +175,16 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             needOperand = false;
         }
         const token = scanner.infixKind();
+        if (token === "Dot") {
+            const receiver = events.at(events.count() - 1);
+            const first = events.count() - receiver.width;
+            if (!reports.admitNodes("expression", 2, scanner.span()) || !scanner.scan(reports)) return false;
+            if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression", false);
+            events.text("MemberName", scanner.span(), scanner.decodedName());
+            events.close("Member", scanner.range(receiver.span.start(), scanner.end()), first);
+            if (!scanner.scan(reports)) return false;
+            continue;
+        }
         if (token === "LParen") {
             if (!reports.enter("expression", pending.count(), scanner.span())) return false;
             const callee = events.at(events.count() - 1);
