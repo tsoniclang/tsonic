@@ -66,7 +66,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 const split = branches.at(branches.count() - 1);
                 if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
                 const action = builder.action(control.selection());
-                if (action?.kind === "Branch") applyEdge(writes, headers.types(), action.refinement, false);
+                if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, false,
+                    syntax.span(control.selection()), reports)) return null;
                 control.alternate();
                 continue;
             }
@@ -91,7 +92,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 const action = builder.action(statement);
                 const outcome = action?.kind === "Branch" ? action.outcome : "Either";
                 branches.append(writes.split(statement));
-                if (action?.kind === "Branch") applyEdge(writes, headers.types(), action.refinement, true);
+                if (action?.kind === "Branch" && !applyEdge(writes, headers.types(), action.refinement, true,
+                    syntax.span(statement), reports)) return null;
                 control.advance(terminator !== "Normal", outcome);
             } else control.advance(terminator !== "Normal", null);
         }

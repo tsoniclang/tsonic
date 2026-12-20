@@ -471,24 +471,35 @@ export class Types {
         return this.sortedUnion(unique);
     }
 
-    present(this: mut<Types>, source: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
-        const kind = this.kind(source);
-        if (kind === "Absence") return this.primitive("Never");
-        if (kind !== "Union") return source;
-        const arms = this.alternatives(source);
-        if (!reports.admitWork("relation", arms.count, site)) return null;
+    private absence(this: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
+        const union = this.kind(source) === "Union";
+        const count = union ? this.alternativeCount(source) : 1;
+        if (union && !reports.admitWork("relation", count, site)) return null;
         const kept = new TypeList();
-        for (let slot: uint32 = 0; slot < arms.count; slot += 1) {
-            const type = this.slots.at(arms.start + slot);
-            if (this.kind(type) !== "Absence") kept.append(type);
+        let possible = false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const type = union ? this.alternative(source, slot) : source;
+            const kind = this.kind(type);
+            if (kind === "Absence" || kind === "Variable" || kind === "Application") possible = true;
+            if (kind !== "Absence") kept.append(type);
         }
-        return kept.count() === arms.count ? source : this.sortedUnion(kept);
+        return new Partition(possible ? this.primitive("Absence") : empty, kept.count() === count ? source : this.sortedUnion(kept));
+    }
+
+    joinCases(this: mut<Types>, storage: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
+        if (first.index() === storage.index() || second.index() === storage.index()) return storage;
+        if (first.index() === second.index()) return first;
+        const inputs = new TypeList();
+        inputs.append(first);
+        inputs.append(second);
+        return this.union(inputs, reports, site);
     }
 
     partition(this: mut<Types>, source: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Partition | null {
         const empty = this.primitive("Never");
         if (source.index() === pattern.index()) return new Partition(source, empty);
         if (this.kind(source) === "Never" || this.kind(pattern) === "Never") return new Partition(empty, source);
+        if (this.kind(pattern) === "Absence") return this.absence(source, empty, reports, site);
         const alternatives = this.kind(source) === "Union";
         const patterns = this.kind(pattern) === "Union";
         const width = alternatives ? this.alternativeCount(source) : 1;

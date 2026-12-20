@@ -28,7 +28,7 @@ const modules: [string, readonly string[]][] = [
     ["check/application.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
         "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js"]],
     ["check/control.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../syntax/tree.js", "./operations.js"]],
-    ["check/refinement.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../syntax/tree.js",
+    ["check/refinement.ts", ["./locals.js", "../model/span.js", "../platform/pair-index.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../syntax/tree.js",
         "../types/formation.js", "./contexts.js", "./initialization.js", "./operations.js"]],
     ["check/bodies.ts", ["./refinement.js", "./control.js", "./locals.js", "./initialization.js", "../platform/list.js", "../binding/scopes.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
         "../signatures/headers.js", "../syntax/tree.js", "./expressions.js", "./contexts.js"]],

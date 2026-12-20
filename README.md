@@ -51,6 +51,9 @@ than checking a target representation. After `if (x === null) return;`
 a parameter of type `int32 | null` is read as `int32` but still stored as
 the union. A `mut<int32>` argument addresses that payload; a
 `mut<int32 | null>` argument addresses the whole slot and can clear it.
+The same rule applies within expressions: `x !== null && x > 0 ? x : 0`
+uses the present case in both the comparison and the selected result.
+A whole-slot write between the test and the read needs a fresh test.
 
 An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
@@ -68,7 +71,7 @@ does not identify a particular caller's function. Calls needing generic
 substitution are not yet supported. The checker distinguishes explicit
 type arguments from comparisons. For example, `is<Box<int32>>(value)`
 has an exact nominal pattern and one read argument. Wildcard patterns
-and payload narrowing remain open. The coalescing operator checks both
+and narrowing of field paths remain open. The coalescing operator checks both
 operands but selects the fallback only for absence. For example, in
 `function count(input:uint32|null):uint32{return input ?? 4;}`, the
 returned value and the fallback literal both use `uint32`.

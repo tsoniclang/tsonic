@@ -40,8 +40,10 @@ export class Refinement {
     readonly storage: TypeId;
     readonly whenTrue: TypeId;
     readonly whenFalse: TypeId;
+    readonly next: Refinement | null;
 
-    constructor(binding: NodeId, storage: TypeId, whenTrue: TypeId, whenFalse: TypeId) {
+    constructor(binding: NodeId, storage: TypeId, whenTrue: TypeId, whenFalse: TypeId, next: Refinement | null) {
+        this.next = next;
         this.binding = binding;
         this.storage = storage;
         this.whenTrue = whenTrue;
@@ -53,7 +55,6 @@ export class Branch {
     readonly kind: "Branch" = "Branch";
     readonly type: TypeId;
     readonly outcome: BranchOutcome;
-
     readonly refinement: Refinement | null;
 
     constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinement | null) {
@@ -67,7 +68,6 @@ export class LocalAction {
     readonly kind: LocalUse;
     readonly type: TypeId;
     readonly local: NodeId;
-
     readonly storage: TypeId;
 
     constructor(kind: LocalUse, type: TypeId, local: NodeId, storage: TypeId) {
@@ -210,7 +210,6 @@ export class ParameterAccess {
     readonly kind: Access;
     readonly type: TypeId;
     readonly parameter: uint32;
-
     readonly storage: TypeId;
 
     constructor(kind: Access, type: TypeId, parameter: uint32, storage: TypeId) {
@@ -252,7 +251,6 @@ export class TypeTest {
     readonly kind: "TypeTest" = "TypeTest";
     readonly type: TypeId;
     readonly target: PatternTarget;
-
     readonly partition: Partition;
 
     constructor(type: TypeId, target: PatternTarget, partition: Partition) {
@@ -301,7 +299,6 @@ export class Conversion {
     readonly kind: "Convert" = "Convert";
     readonly type: TypeId;
     readonly target: ConversionTarget;
-
     readonly policy: ArithmeticPolicy;
 
     constructor(result: TypeId, target: ConversionTarget, checked: boolean) {

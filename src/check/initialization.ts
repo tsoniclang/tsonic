@@ -5,7 +5,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { TypeList, type Types } from "../types/formation.js";
+import type { Types } from "../types/formation.js";
 import type { Syntax } from "../syntax/tree.js";
 
 type State = "Empty" | "Partial" | "Ready";
@@ -18,11 +18,13 @@ function isState(fact: Fact): fact is State {
 
 class Cell {
     readonly local: uint32 | null;
+    readonly initial: Fact;
     state: Fact;
     first: Fact | null = null;
     second: Fact | null = null;
 
     constructor(local: uint32 | null, initial: Fact) {
+        this.initial = initial;
         this.local = local;
         this.state = initial;
     }
@@ -74,6 +76,8 @@ export class Initialization {
     }
 
     field(id: DeclarationId): State { return this.at(id.index(), true); }
+
+    live(): boolean { return this.reachable; }
 
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
 
@@ -180,15 +184,10 @@ export class Initialization {
             if (!left || !right || first === second) this.transition(slot, left ? first : second);
             else if (isState(first) && isState(second)) this.transition(slot, "Partial");
             else if (!isState(first) && !isState(second)) {
-                if (first.index() === second.index()) this.transition(slot, first);
-                else {
-                    const inputs = new TypeList();
-                    inputs.append(first);
-                    inputs.append(second);
-                    const result = types.union(inputs, reports, site);
-                    if (result === null) return false;
-                    this.transition(slot, result);
-                }
+                if (isState(cell.initial)) throw new Error("Missing storage type");
+                const result = types.joinCases(cell.initial, first, second, reports, site);
+                if (result === null) return false;
+                this.transition(slot, result);
             } else throw new Error("Crossed flow domains");
             cell.first = null;
             cell.second = null;

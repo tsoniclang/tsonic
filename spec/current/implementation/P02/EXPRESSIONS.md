@@ -504,6 +504,19 @@ several arms. Use the same branch undo log for flow types, joining by union
 over continuing predecessors only. Charge before examining alternatives,
 changing grant-dependent facts or replaying changes.
 
+Apply the same edge rules inside an expression. For `?:` restore the
+incoming facts between arms. Enter the right operand on true for `&&`,
+false for `||`, and absence for `??`. The other edge skips that operand.
+A nonreturning test supplies no incoming edge. Check an unchosen arm in
+its own environment and do not export writes from it. Keep the distinction
+between the two resulting boolean edges when passing a logical result
+through parentheses, negation or to a containing test. For example,
+after `if (x===null || y===null) return;` both bindings are present.
+The edge from a right operand must use the facts **after** its effects:
+`x!==null && clear(x)` cannot restore knowledge of x if clear took the
+whole slot. Join alternatives per binding; do not infer correlations
+between distinct places once paths merge.
+
 Each Block has a lexical scope, including an empty or unreachable block.
 Allocate block identities in declaration and source preorder after the
 module scopes. Record the binding in the block's resolution slot and the

@@ -9,7 +9,7 @@ import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, join } from "../types/relations.js";
-import { testEdges } from "./refinement.js";
+import { absentEdges, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { checkAccess, forgetReplacements, needsAccessCheck } from "./access.js";
 import { arithmetic, type Candidates, candidatesFor, checkCount, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
@@ -37,7 +37,8 @@ class Visit {
     next: uint32;
     literals: PendingOperands | null = null;
     blocked = false;
-    private thenBlocked = false;
+    private choice: ExpressionChoice | null = null;
+    edges: Edges | null = null;
     present: TypeId | null = null;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
@@ -116,18 +117,50 @@ class Visit {
         this.literals.add(this.slot(this.next - 1), literal);
     }
 
-    completeChild(this: mut<Visit>, syntax: Syntax, types: mut<Types>, child: Action | null,
-        blocked: boolean, reports: mut<Reports>): void {
-        if (syntax.kind(this.node) === "Coalesce") {
-            if (this.next === 1 && child !== null) this.present = types.present(child.type, reports, syntax.span(this.node));
-            if (blocked && (this.next === 1 || (this.present !== null && types.kind(this.present) === "Never"))) this.blocked = true;
+    beforeArm(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
+        locals: mut<LocalFlow>, reports: mut<Reports>): void {
+        if (this.next === 2 && this.choice?.kind === "Conditional") {
+            this.choice.alternate(locals.writes, types, reports);
             return;
         }
-        if (!blocked) return;
         const kind = syntax.kind(this.node);
-        if (kind === "Conditional" && this.next === 2) this.thenBlocked = true;
-        else if (kind === "Conditional" && this.next === 3) this.blocked = this.blocked || this.thenBlocked;
-        else if (this.next === 1 || (kind !== "LogicalAnd" && kind !== "LogicalOr")) this.blocked = true;
+        if (this.next !== 1 || (kind !== "Conditional" && kind !== "Coalesce" && kind !== "LogicalAnd" && kind !== "LogicalOr")) return;
+        const test = syntax.child(this.node, 0);
+        const site = syntax.span(this.node);
+        let decision: Edges | null;
+        if (kind === "Coalesce") {
+            const subject = builder.action(test);
+            const partition = subject === null ? null : types.partition(subject.type, types.primitive("Absence"), reports, site);
+            if (reports.stopped()) return;
+            this.present = partition?.remaining ?? null;
+            decision = absentEdges(syntax, builder, owner, types, test, partition);
+        } else {
+            decision = testEdges(syntax, builder, owner, types, test, this.edges, locals, reports);
+            if (reports.stopped()) return;
+        }
+        if (this.blocked) decision = new Edges("Neither", null);
+        this.edges = null;
+        this.choice = new ExpressionChoice(kind, this.node, site, decision, locals.writes, types, reports);
+    }
+
+    finishArms(this: mut<Visit>, syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>,
+        locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
+        if (this.choice === null) return true;
+        if (!this.choice.finish(syntax, builder, owner, locals, types, this.node, this.edges, reports)) return false;
+        this.blocked = this.blocked || !this.choice.continues();
+        this.edges = this.choice.result;
+        return true;
+    }
+
+    completeChild(this: mut<Visit>, syntax: Syntax, edges: Edges | null, blocked: boolean): void {
+        if (edges !== null) {
+            const kind = syntax.kind(this.node);
+            if (kind === "GroupedExpression" || kind === "LogicalNot" || kind === "If" || kind === "LogicalOr"
+                || kind === "LogicalAnd" || (kind === "Conditional" && this.next === 1)) this.edges = edges;
+        }
+        if (!blocked) return;
+        if (this.choice === null) this.blocked = true;
+        else this.choice.stop();
     }
 }
 
@@ -307,12 +340,9 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
             if (!condition(syntax, builder, types, test, reports)) return null;
             const result = types.primitive("Void");
             if (visit.blocked) return new Branch(result, "Neither", null);
-            const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, reports);
+            const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
             if (reports.stopped()) return null;
-            if (edges !== null) return new Branch(result, edges.outcome, edges.refinement);
-            const truth = locals.constants().query(syntax, builder, types, test, reports);
-            if (truth === null) return null;
-            return new Branch(result, truth === true ? "Then" : truth === false ? "Else" : "Either", null);
+            return new Branch(result, edges?.outcome ?? "Either", edges?.refinement ?? null);
         }
         case "TrueLiteral": return new EvaluationAction("True", types.primitive("Boolean"));
         case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
@@ -372,6 +402,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
     reports: mut<Reports>): ExitKind | null {
     const pending = new List<Visit>();
+    const definition = bindings.definition(owner);
     let checkPlaces = false;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
@@ -383,6 +414,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const kind = syntax.kind(node);
         if (kind === "Call" && visit.next === 1) visit.next = syntax.firstArgument(node);
         if (visit.next < (kind === "Member" || kind === "If" ? 1 : syntax.childCount(node))) {
+            if (visit.next === 1 || visit.next === 2) {
+                visit.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
+                if (reports.stopped()) return null;
+            }
             const child = syntax.child(node, visit.slot(visit.next));
             const position = kind === "Member" ? "Receiver"
                 : kind === "Assign" && visit.next === 0 ? "Write"
@@ -400,6 +435,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             continue;
         }
         pending.pop();
+        if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports)) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const literal = prepareLiteral(syntax, node, kind, reports);
             if (reports.stopped()) return null;
@@ -450,8 +486,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {
             parent.protectedOperation = true;
         }
-        parent.completeChild(syntax, headers.types(), action, blocked, reports);
-        if (reports.stopped()) return null;
+        parent.completeChild(syntax, visit.edges, blocked);
     }
     throw new Error("Missing statement");
 }
