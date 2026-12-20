@@ -48,10 +48,13 @@ class Change {
 export class Split {
     readonly mark: uint32;
     readonly outer: uint32;
+    readonly entry: InputId | null;
+    firstPath: InputId | null = null;
     readonly first = new List<Change>();
     readonly second = new List<Change>();
 
-    constructor(mark: uint32, outer: uint32) {
+    constructor(mark: uint32, outer: uint32, entry: InputId | null) {
+        this.entry = entry;
         this.mark = mark;
         this.outer = outer;
     }
@@ -85,12 +88,14 @@ class Arrival {
 }
 
 export class Incoming {
+    reach: InputId | null = null;
     readonly rows = new List<Arrival>();
     readonly positions = new PairIndex();
     paths: uint32 = 0;
 }
 
 export class Iteration {
+    readonly entry: InputId | null;
     readonly base: uint32;
     mark: uint32;
     readonly choices: uint32;
@@ -102,7 +107,8 @@ export class Iteration {
     readonly exits = new Incoming();
     readonly steps = new Incoming();
 
-    constructor(mark: uint32, boundary: uint32, parent: uint32, dependencies: Dependencies) {
+    constructor(mark: uint32, boundary: uint32, parent: uint32, dependencies: Dependencies, entry: InputId | null) {
+        this.entry = entry;
         this.base = mark;
         this.mark = mark;
         this.choices = dependencies.mark();
@@ -133,6 +139,7 @@ export class Initialization {
     private readonly refined = new List<uint32>();
     private dependencies: Dependencies | null = null;
     private reachable = true;
+    private reach: InputId | null = null;
     private readyFields: uint32 = 0;
     private fields: uint32 = 0;
     private end: uint32 = 0;
@@ -314,8 +321,31 @@ export class Initialization {
         cell.state = after;
     }
 
+    conditional(this: mut<Initialization>, decision: InputId): void {
+        if (this.dependencies === null) throw new Error("No pending continuation");
+        this.reach = this.dependencies.join(this.reach, decision);
+    }
+
+    private either(this: mut<Initialization>, first: InputId | null, second: InputId | null): InputId | null {
+        if (first === null || second === null) return null;
+        if (this.dependencies === null) throw new Error("Missing continuation inputs");
+        return this.dependencies.join(first, second);
+    }
+
+    private contribution(this: mut<Initialization>, cell: Cell, before: Fact, after: Fact, reach: InputId | null,
+        types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
+        if (reach === null || before === after || isState(before) || isState(after) || before.test === null
+            || before.type.index() === after.type.index()) return after;
+        const dependencies = this.dependencies;
+        if (dependencies === null) throw new Error("Unknown conditional exit");
+        const merged = mergeFact(dependencies, cell, before, after, types, site, reports);
+        if (merged === null || isState(merged)) return null;
+        if (merged.type.index() === before.type.index()) return after;
+        return new View(before.type, before.test, dependencies.join(before.inputs, reach));
+    }
+
     split(this: mut<Initialization>, statement: NodeId): Split {
-        const split = new Split(this.changes.count(), this.boundary);
+        const split = new Split(this.changes.count(), this.boundary, this.reach);
         this.boundary = statement.index();
         return split;
     }
@@ -338,6 +368,8 @@ export class Initialization {
     }
 
     alternate(this: mut<Initialization>, split: mut<Split>, normal: boolean, site: Span, reports: mut<Reports>): boolean {
+        split.firstPath = this.reach;
+        this.reach = split.entry;
         return this.restore(split.mark, split.first, normal, site, reports);
     }
 
@@ -350,14 +382,18 @@ export class Initialization {
         }
     }
 
-    private combine(this: mut<Initialization>, changes: List<Change>, left: boolean, right: boolean,
+    private combine(this: mut<Initialization>, changes: List<Change>, left: boolean, right: boolean, split: Split,
         types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < changes.count(); index += 1) {
             const slot = changes.at(index).slot;
             const cell = this.cells.at(slot);
             if (cell.first === null && cell.second === null) continue;
-            const first = cell.first ?? cell.state;
-            const second = cell.second ?? cell.state;
+            const first = left && right && cell.first !== null
+                ? this.contribution(cell, cell.state, cell.first, split.firstPath, types, site, reports) : cell.first ?? cell.state;
+            if (first === null) return false;
+            const second = left && right && cell.second !== null
+                ? this.contribution(cell, cell.state, cell.second, this.reach, types, site, reports) : cell.second ?? cell.state;
+            if (second === null) return false;
             const result = left && right ? mergeFact(this.dependencies, cell, first, second, types, site, reports) : left ? first : second;
             if (result === null) return false;
             this.transition(slot, result);
@@ -373,14 +409,16 @@ export class Initialization {
         this.boundary = split.outer;
         this.project(split.first, true);
         this.project(split.second, false);
-        return this.combine(split.first, left, right, types, site, reports)
-            && this.combine(split.second, left, right, types, site, reports);
+        if (!this.combine(split.first, left, right, split, types, site, reports)
+            || !this.combine(split.second, left, right, split, types, site, reports)) return false;
+        if (left) this.reach = right ? this.either(split.firstPath, this.reach) : split.firstPath;
+        return true;
     }
 
     beginIteration(this: mut<Initialization>, body: NodeId, site: Span, reports: mut<Reports>): Iteration | null {
         if (!reports.admitWork("flow", this.refined.count(), site)) return null;
         const dependencies = this.dependencies ??= new Dependencies();
-        const loop = new Iteration(this.changes.count(), body.index(), this.boundary, dependencies);
+        const loop = new Iteration(this.changes.count(), body.index(), this.boundary, dependencies, this.reach);
         this.iterations.append(loop);
         this.boundary = body.index();
         for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
@@ -394,21 +432,24 @@ export class Initialization {
         return loop;
     }
 
-    arrive(loop: Iteration, incoming: mut<Incoming>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+    arrive(this: mut<Initialization>, loop: Iteration, incoming: mut<Incoming>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", this.changes.count() - loop.mark, site)) return false;
+        incoming.reach = incoming.paths === 0 ? this.reach : this.either(incoming.reach, this.reach);
         incoming.paths += 1;
         for (let index = loop.mark; index < this.changes.count(); index += 1) {
             const change = this.changes.at(index);
             const cell = this.cells.at(change.slot);
             if (cell.local !== null && cell.local >= loop.boundary) continue;
             const prior = incoming.positions.insert(change.slot, 0, incoming.rows.count());
-            if (prior === null) {
-                incoming.rows.append(new Arrival(change.slot, change.before, incoming.paths, cell.state));
+            const row = prior === null ? null : incoming.rows.at(prior);
+            if (row?.latest === incoming.paths) continue;
+            const value = this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
+            if (value === null) return false;
+            if (row === null) {
+                incoming.rows.append(new Arrival(change.slot, change.before, incoming.paths, value));
                 continue;
             }
-            const row = incoming.rows.at(prior);
-            if (row.latest === incoming.paths) continue;
-            const merged = mergeFact(this.dependencies, cell, row.value, cell.state, types, site, reports);
+            const merged = mergeFact(this.dependencies, cell, row.value, value, types, site, reports);
             if (merged === null) return false;
             row.value = merged;
             row.latest = incoming.paths;
@@ -427,6 +468,7 @@ export class Initialization {
 
     resume(this: mut<Initialization>, incoming: Incoming, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", incoming.rows.count(), site)) return false;
+        this.reach = incoming.reach;
         for (let index: uint32 = 0; index < incoming.rows.count(); index += 1) {
             const row = incoming.rows.at(index);
             const cell = this.cells.at(row.slot);
@@ -458,6 +500,7 @@ export class Initialization {
         const result = widened.count() !== 0 ? "Repeat" : this.iterations.count() === 1 ? dependencies.solve(reports) : "Ready";
         if (result !== "Repeat") return result;
         if (!this.rewind(loop.base, site, reports)) return null;
+        this.reach = loop.entry;
         dependencies.rewind(loop.choices, loop.size);
         for (let index: uint32 = 0; index < widened.count(); index += 1) {
             const change = widened.at(index);
@@ -482,6 +525,7 @@ export class Initialization {
                 if (!isState(state) && state.inputs !== null) this.transition(slot, new View(state.type, state.test, null));
             }
             this.dependencies = null;
+            this.reach = null;
         }
         this.boundary = loop.parent;
         if (this.boundary === 0) {

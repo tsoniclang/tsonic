@@ -76,6 +76,16 @@ dependency. Overwriting the slot removes that evidence. Nested loops
 share the enclosing demand calculation: a break can reach the next
 outer operation, a return cannot reach either header.
 
+A call that could either return or terminate has a pending normal edge
+until its choice is independent. Only returning candidates contribute
+writes on that edge. Carry the condition through each arm and transfer:
+a mutation reaching the header exclusively over the pending edge cannot
+establish loss of a refinement yet. A bypass that reaches the same write
+independently needs no such condition. This includes a snapshot read
+before a write where the call follows the write. Do not suppress the
+back edge on a provisional never result or introduce an artificial
+runtime return. A call whose candidates all terminate has no normal edge.
+
 After known flow stabilizes, follow pending origins through the header
 links. A choice with no intervening pending operation is independent:
 release its effect, then propagate again. Never assign a broad winner

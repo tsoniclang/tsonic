@@ -252,3 +252,41 @@ test("budget cuts never publish a partial round or convert a dependency cycle to
     assert.equal(error.limit().site().operation(), "LOOP02");
     assert.throws(() => error.diagnostics());
 });
+
+test("a selection may not prove its own input by suppressing the back edge with never", () => {
+    const gate = (stops: boolean) => stops ? "never{for(;;){}}" : "boolean{return false;}";
+    for (const narrowStops of [true, false]) {
+        const prefix = "function gate(item:int32):" + gate(narrowStops) +
+            "function gate(item:int32|null):" + gate(!narrowStops) +
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){";
+        for (const body of ["gate(value);value=null;", "((gate(value)));value=null;",
+            "if(gate(value))value=null;", "if(flag){gate(value);value=null;}",
+            "gate(value);if(flag){value=null;continue;}", "const snapshot=value;value=null;gate(snapshot);"]) {
+            const text = prefix + body + "}}";
+            const errors = refuse(text, "LOOP02");
+            assert.equal(errors.count(), 1);
+            const issue = errors.at(0);
+            assert.equal(issue.span().start(), text.lastIndexOf("gate("));
+            assert.equal(issue.related().at(0).span().start(), issue.span().start());
+            assert.equal(issue.related().at(1).span().start(), text.indexOf("value==="));
+        }
+        for (const body of ["gate(value);break;", "gate(value);continue;", "gate(value);",
+            "if(flag)gate(value);value=null;", "if(value!==null)gate(value);value=null;",
+            "if(flag){gate(value);return;}value=null;"]) {
+            assert.equal(check(prefix + body + "}}" + good).kind(), Accepted, body);
+        }
+        const program = check(prefix + "if(flag)gate(value);value=null;}}" + good).program();
+        const { use, item, child } = observe(program);
+        const entry = program.entry(use(item(2)).entry()).value();
+        const loop = use(child(entry.body(), 1));
+        const conditional = child(loop.loopBody(), 0);
+        const call = use(child(child(conditional, 1), 0));
+        assert.equal(call.declaration().same(use(item(1)).declaration()), true);
+        const exits = program.exits(entry.scope(), entry.context()).value();
+        assert.equal(exits.count(), narrowStops ? 2 : 3);
+        if (!narrowStops) {
+            assert.equal(exits.at(1).source().same(child(conditional, 1)), true);
+            assert.equal(exits.at(1).kind(), "NoReturn");
+        }
+    }
+});

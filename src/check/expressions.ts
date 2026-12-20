@@ -26,6 +26,7 @@ type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
 class Visit {
     alternatives: Alternatives | null = null;
+    conditionalExit = false;
     readonly node: NodeId;
     readonly construction: Construction | null;
     readonly position: Position;
@@ -487,18 +488,19 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             if (reports.stopped()) return null;
             const alternatives = visit.alternatives?.viable ?? null;
             const method = visit.callee?.kind === "Methods" ? visit.callee : null;
-            const delayed = alternatives !== null && applyAlternatives(syntax, builder, definition, locals.writes,
+            const effect = alternatives === null ? "Known" : applyAlternatives(syntax, builder, definition, locals.writes,
                 node, action, method, alternatives, headers.types(), reports);
-            if (reports.stopped()) return null;
+            if (effect === null) return null;
+            if (effect === "PendingExit") visit.conditionalExit = true;
             if (needsAccessCheck(headers, action)) {
                 checkPlaces = true;
-                if (!delayed && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports)) return null;
+                if (effect === "Known" && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports)) return null;
             }
         }
         const produces = visit.position !== "Write" && kind !== "UninitializedLet";
         const producedType = action === null ? null : action.kind === "OperatorUpdate"
             ? headers.types().resultType(action.signature) : action.type;
-        const blocked = visit.blocked || (produces && producedType !== null && headers.types().kind(producedType) === "Never");
+        const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (pending.count() === 0) {
             if (action === null) return null;
             if (checkPlaces && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, reports)) return null;
@@ -511,6 +513,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {
             parent.protectedOperation = true;
         }
+        if (visit.conditionalExit && syntax.kind(parent.node) === "GroupedExpression") parent.conditionalExit = true;
         parent.completeChild(syntax, visit.edges, blocked);
     }
     throw new Error("Missing statement");
