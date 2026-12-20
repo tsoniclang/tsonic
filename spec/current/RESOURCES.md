@@ -1,0 +1,327 @@
+# Resource lifetime, failure and concurrency
+
+Three events are different: last use of a loan, observable release of a
+resource, and reclamation of physical storage. A target optimizer may
+combine them only when the program cannot observe the difference.
+
+## Ordinary release
+
+An initialized owner that still exists at scope exit is released exactly
+once there, including early return, break, continue and failure. Named
+owners are released in reverse binding order. Unnamed expression temporaries
+are released in reverse acquisition order at the end of the full expression
+unless ownership passed on. Release an overwritten old value before
+installing its replacement. Assignment does not reorder bindings. Moving
+a value changes who owes release; it never schedules two releases.
+
+A class can declare one `@drop` method. The method has signature
+`release(this: mut<Resource>): void` with any legal method name, no arguments
+besides the receiver, no generic parameters and no escaping result. Only
+the compiler invokes it. It may observe a fully initialized receiver.
+It must have no escaping language error, suspension or transfer of the
+receiver. Do not call a possibly failing external close here
+unless its failure is handled **and** there is a valid default outcome.
+
+The hook has exclusive access **inside** this receiver, not permission to
+destroy or replace the receiver again. This restriction follows reborrows,
+aliases, helpers and callbacks on every exit. Replacing the whole via
+`reset(this)` would start another release of the owner currently being
+released, even if the replacement would be fully initialized. Reject any
+call that could do so, including a foreign operation without a sufficient
+guarantee. Disjoint owners and ordinary legal field updates keep their
+normal rules. A field with its own cleanup is subject to the same restriction
+while *its* hook is active.
+
+Non-failure is not a proof of termination. Loops and recursive calls need
+the same effect and safety checks as other code, not a decreasing measure.
+If a hook diverges, execution does not reach the following cleanup. There
+is no timeout, retry, bypass or runtime reentry flag. This does not relax
+the finite limits on required compile-time execution.
+
+```ts
+class Lease {
+    slot: int32;
+    constructor(slot: int32) { this.slot = slot; }
+
+    @drop
+    release(this: mut<Lease>): void {
+        releaseSlot(this.slot);
+    }
+}
+```
+
+Here the bound `releaseSlot` must be non-failing. After the whole-value hook,
+release still-owned fields in reverse **declaration** order; fixed arrays in
+descending index order; a union releases its active arm. A captured environment
+releases owned captures in reverse acquisition order. No hook is required
+for structural cleanup. A hook cannot be called as an ordinary method,
+taken as a callback or replaced by a finalizer. It cannot leave fields missing.
+Any access by cleanup counts as a use for loan analysis. Merely discarding
+a trivial loan slot does not read its referent.
+
+## Failure and control flow
+
+Use ordinary `throw` with an owned library `Error`, `try`, optional `catch`
+and optional `finally` (at least one). The catch binding owns the error.
+Language faults such as bounds failure and lock reentry enter the same
+error path with a defined category and originating operation. No arbitrary
+foreign object or string throw. A provider must define its error translation.
+Process termination, host resource exhaustion and corrupted foreign state
+are not ordinary language exits. No guarantee of recovery from those events.
+
+1. On exit, evaluate the result/error first. It is pending, not yet received
+   by the caller. Preserve its obligations. Leave each exited scope inside
+   out. A loop transfer cleans only scopes it leaves.
+2. A handler catches only failures from its protected body. Before entering
+   it, unwind that body's local owners. Run the corresponding finally after
+   the body or handler leaves, irrespective of reason. A failure from a
+   handler cannot be caught by the same handler.
+3. A normally finishing finally resumes the original continuation. A new
+   abrupt exit supersedes it, releasing an abandoned pending owner. Reject
+   any path abandoning a must-complete value. A pending returned loan is
+   live through finally; no write, release or move may invalidate it.
+4. Observable cleanup is non-failing. Explicit finally code is ordinary
+   checked code, not a destructor exemption. Distinct pending continuations
+   cannot be joined just because they enter the same finally body.
+
+If a later argument fails, already acquired owners are held by the call
+preparation, not by a callee that never started. Clean them in reverse
+order; earlier source moves stay consumed. A pending explicit-completion
+argument cannot be silently dropped here. At the actual handoff the callee
+owns all `owned` arguments on **both** return and failure. Caller storage
+modified via `mut` stays modified, valid and initialized. No implicit rollback.
+
+## Construction and holes
+
+Track initialized fields, not an ordinal or a null sentinel. A field becomes
+initialized only after evaluation and installation succeed. Before the last
+required field is installed, allow only direct initialization and operations
+on already initialized parts. No use, capture, publication or cleanup hook
+of incomplete `this`. On failure, release **only** installed fields in
+reverse successful installation order. Construction with no fields starts
+complete. From the instant the last field is installed the normal whole-value
+release rule applies, even if a later validation fails. A successful exit
+requires a complete receiver. Code relying on additional invariants in a
+hook must establish them before that last installation or encode them as
+initialized state. Moving `this` out of a constructor is invalid.
+
+| Event in a constructor assigning `b` then `a` | Expected events |
+| --- | --- |
+| Failure evaluating `b` | No field release |
+| Failure evaluating `a` after installing `b` | Release `b` once |
+| Failure after both fields, declared `a` then `b` | Whole hook, then `b`, then `a` |
+| Success followed by ownership transfer | None at transfer; the recipient owes whole release |
+
+A partial move is different from construction. Permit moving a direct,
+non-readonly field of a **mutable owned** aggregate. Its independent
+siblings remain available. Restore every missing field before whole use,
+whole transfer or destruction on every path, including error paths. Do not
+extract through borrowed access, an arbitrary index, union arm alias or
+getter. When a replacement can fail, prepare it before opening the hole,
+or restore on every exceptional edge. No dummy values, synthetic absence
+tags, or reordering of authored effects.
+
+```ts
+function replace(packet: owned<Packet>): Packet {
+    const replacement = loadBody();
+    const previous = move(packet.body);
+    packet.body = move(replacement);
+    archive(move(previous));
+    return move(packet);
+}
+```
+
+If `loadBody` were after extraction, an error could reach cleanup of an
+incomplete `packet`. If `packet` were a mutable input instead of an owner,
+taking its contents would violate the caller's continuous ownership.
+
+## When no default outcome exists
+
+```ts
+class Transaction {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+
+    @finish
+    commit(this: owned<Transaction>): void { commitId(this.id); }
+
+    @finish
+    rollback(this: owned<Transaction>): void { rollbackId(this.id); }
+}
+
+function save(tx: owned<Transaction>, accept: boolean): void {
+    if (accept) move(tx).commit();
+    else move(tx).rollback();
+}
+```
+
+One or more `@finish` methods declare mandatory completion. No simultaneous
+`@drop` or derived copying. Each endpoint consumes the whole receiver,
+has no additional parameters, returns `void` and cannot suspend. The
+receiver is spent at entry, even if the endpoint later raises. The body
+owns the terminal disposition of its fields; it cannot revive, return or
+recursively complete that receiver. It must discharge every explicitly
+owned sub-obligation before any possible failure. Remaining automatic
+fields receive ordinary structural cleanup. No implicit retry.
+
+A normal owning method is **not** a completion endpoint. It must transfer
+responsibility or call a real endpoint. Required completion is checked on
+every reachable outgoing path, including skipped operations, abandonment
+of a prepared argument, overwrite, failed construction and suspension
+abandonment. A constructor of a mandatory type may fail before ownership
+forms only with every installed obligation accounted for; it cannot expose
+a failure edge after it has formed a whole mandatory owner without a valid
+terminal disposition.
+
+The obligation propagates through generic storage and closed alternatives.
+A containing owner must transfer it, or provide a complete terminal path.
+Well-formed type application and permission to construct a particular value
+are distinct. `Box<Transaction>` can be named; if its only ways out leave
+the transaction trapped, it cannot be constructed. A callable returning
+that box is not evidence of terminal disposal. For an alternative, narrow
+and discharge the active mandatory arm; a proven empty arm has no payload
+to complete. The checked owner path is consumed when the selected payload
+is transferred out, including when another arm has no payload.
+Inside a terminal method, consuming mandatory fields is terminal teardown,
+not an ordinary partial move followed by whole destruction. A spent field
+is unavailable and cannot be spent again. No automatic shared, heap,
+closure or task retention without an actual end-of-life policy. Disallow
+construction of a closed container that could never discharge a mandatory
+payload (e.g. an opaque array without a consuming traversal). A generic
+template may forward an unconstrained owned T; it cannot simply abandon
+it. Check actual storage requirements at substitution, never assume that
+an unknown T is automatically disposable. Formation of a container whose
+shape is parametrically valid may impose this finite storage obligation
+on its concrete construction; this is not permission to defer a missing
+generic operation or undeclared method requirement.
+
+## Shared ownership and mutation
+
+- `new Shared<T>(owner)` takes ownership. `copy(handle)` creates another
+  strong owner of **the same** payload. `move(handle)` transfers a handle.
+  Reading `handle.value` borrows; it cannot transfer or mutate the payload.
+  The payload must be independently storable and automatically releasable.
+  No implicit conversion from a borrowed object. Identity, not an allocation
+  address, is the observable relation.
+- `handle.weak()` creates a `Weak<T>`. `weak.upgrade()` returns an owned
+  `Shared<T> | null`. It atomically obtains a strong owner while at least
+  one exists or returns absence. The last strong release closes upgrades
+  before starting exactly one payload cleanup. A concurrent upgrade either
+  acquired first or failed; never resurrect a payload from zero. Weak
+  bookkeeping can outlive it. Strong cycles require design with weak links;
+  no implicit collector or finalization promise.
+- Mutation through read access is restricted to contracted primitives.
+  `Atomic` provides indivisible operations on supported scalar storage
+  with sequential consistency for the base API. No unsynchronized view
+  of its cell. `Mutex<T>` owns its payload; it does not bestow authority
+  over some independently accessible variable. Neither mechanism permits
+  assignment to unrelated fields of a `const` object.
+
+```ts
+function withdraw(account: mut<Account>, amount: int64): boolean {
+    if (amount <= 0 || account.balance < amount) return false;
+    account.balance -= amount;
+    return true;
+}
+
+function pay(account: Mutex<Account>, amount: int64): boolean {
+    using guard = account.lock();
+    return withdraw(guard.value, amount);
+}
+```
+
+`lock` requires the mutex to remain live. The result is a scoped, exclusive
+permission bound by `using`, not an ordinary copyable, storable or movable
+handle. The binding itself cannot be reassigned. `guard.value` grants
+exclusive access to the **protected payload** under this permission; it is
+not mutation of an immutable binding. Derived loans depend on both storage
+and guard. Release on every scope exit, including return and failure,
+even if the last field access occurred earlier. No unlock on failed entry,
+escaping loan, moved guard or second grant through an alias.
+
+Require acquire/release synchronization between holders. Statically reject
+a nested acquisition of a definitely held identity. If a different path,
+alias or callback attempts same-execution reentry, fail synchronously with
+a reentry error **before** waiting or granting. A different owner contends
+normally. The owner is the current synchronous execution on its thread,
+including nested callbacks; it cannot migrate with a live guard. No implicit
+poisoning or rollback after a thrown error. No guarantee against multi-lock
+deadlock. A target primitive that simply recurses or can deadlock on
+same-owner reentry is insufficient. Detection is a cost of this lock
+operation only, never of an ordinary borrow.
+
+## Transfer, sharing and suspension
+
+`Sendable` means exclusive ownership can safely change thread, including
+destruction on the recipient. `Shareable` means concurrent shared access is
+safe. Derive separately; a user `implements` clause cannot assert them.
+Check fields, capture modes, cleanup, accessed native state and component
+operations, not just scalar layout. Unknown native guarantees do not qualify.
+
+| Type | Transfer | Concurrent read access |
+| --- | --- | --- |
+| Pure immutable scalar | Yes | Yes |
+| Ordinary owner | All stored components transferable; no thread-affine operation or cleanup | Shared operations safe, read-accessible state shareable |
+| `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
+| `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
+| Scoped guard | No | No |
+| Borrow/view | No detached escape. For a scoped transfer of read access require shareable referent, for exclusive access transferable referent, and a join within the loan. | Shared use requires a valid, shareable referent and a live grant. No duplicate exclusive access. |
+
+A primitive whose placement cannot move (for example an initialized native
+lock) cannot be relocated just because T is transferable. Keep stable native
+storage or reject that representation. No implicit spawn syntax, scheduler,
+thread service or device memory model follows from these capabilities.
+
+`async function` returns library `Task<T>`. A `function*` produces
+`Sequence<T>`. Only ordinary owned results/items; no yielded loans.
+Await a task for its completion result or error; yield transfers an item
+and resumes at the following continuation. Starting an async body executes
+to its first suspension or terminal exit; a generator body begins at first
+advance. Check deferred bodies even if not advanced. Distinguish entry
+preparation failure from failure delivered through a task or a later advance.
+A deferred invocation cannot borrow a caller stack frame up to first entry:
+generator inputs must be owned and independently storable. A task may use
+synchronous borrowed inputs only in its nonsuspending prefix.
+
+```ts
+async function addReading(pixel: Pixel, reading: owned<Task<int32>>): Task<int32> {
+    const red = pixel.red;
+    const measured = await move(reading);
+    return red + measured;
+}
+
+function* only(value: owned<int32>): Sequence<int32> {
+    yield move(value);
+}
+```
+
+`Task` and `Sequence` here are canonical library types, not aliases for
+arbitrary promise-shaped objects. Await consumes the selected task owner
+once. The first function reads `pixel` synchronously and keeps only a
+scalar copy. Moving that field read after the await is invalid. A generator
+advance delivers either an owned item, completion or an error; completion
+is distinct from an item whose value is absence. There is no implicit
+input to a suspended yield. Only a live, exclusively held sequence can
+advance. Reentrant advance is forbidden. Terminal close releases outstanding
+state once, including an awaited operation's own close duty. A provider
+must specify how it synchronizes close with completion and which side
+owns any result that was prepared but not delivered.
+
+At every possible suspension, including an await that may complete immediately:
+
+1. Determine continuation and cleanup liveness. No live loan, loan-bearing
+   view, capture carrying a loan or synchronous guard may cross. A dead
+   trivial view need not be stored. A not-yet-released guard remains live.
+2. Owned state crossing a possible thread transfer must be transferable.
+   Completion and cancellation may also run on that thread. Never silently
+   copy a borrowed input to save it in a frame.
+3. Early termination/close unwinds the live owned state through the actual
+   finally and release paths once. No forgotten explicit obligation, including
+   before first advance. Closing is terminal, not a catchable resumption;
+   no yield or await from cleanup on close. Reject a suspended state with
+   no valid close path. Task/sequence protocols own completion delivery,
+   scheduling and platform integration, not the type checker.
+
+This defines safety at suspension, not a mandate for the frontend to
+synthesize machines. The corresponding provider must support start,
+completion and close before a target admits these constructs.

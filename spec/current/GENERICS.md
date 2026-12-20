@@ -1,0 +1,324 @@
+# Generic contracts, selection and compile-time work
+
+Keep four inputs distinct. A **type** describes a value. A **type constructor**
+such as `Box` needs arguments before it describes a value. A **static value**
+such as the width 4 can distinguish two types. An ordinary runtime argument
+is still a runtime value, even when its author supplied a literal.
+
+## Kinds and conformance
+
+```ts
+interface Drawable {
+    draw(): int32;
+}
+
+interface Resizable {
+    resize(this: mut<this>, size: uint32): void;
+}
+
+function resizeAndDraw<T extends Drawable & Resizable>(item: mut<T>): int32 {
+    item.resize(4);
+    return item.draw();
+}
+```
+
+A class must explicitly `implement` the required interface (TypeScript
+`implements` clause). For each requirement substitute the concrete self,
+generic arguments and original parameter identities, then check a public
+instance member with the same modes, types, arity, result, origin relations
+and compatible exit guarantees. Parameter *names* may differ if the origin
+relations still match. No structurally inferred conformance. An interface
+cannot claim a compiler-derived transfer or sharing capability.
+
+An interface is a dictionary of **requirements at check time**, not a
+runtime dictionary value. Require all intersection members. The template
+is valid only for operations justified by its declared bounds or universal
+rules, even if all known callers happen to offer more. Where two bounds
+refer to the same member, coalesce only the same compatible requirement;
+a conflicting call needs a uniquely selected declaration. Store the actual
+conforming member for each concrete use. Implementations cannot turn read
+access into exclusive access or introduce new caller obligations.
+
+```ts
+class Box<T> {
+    item: T;
+    constructor(item: owned<T>) {
+        this.item = move(item);
+    }
+}
+
+type Twice<F extends typefn<1>, T> = F<F<T>>;
+type PairWithText<T> = Pair<string, T>;
+type Answer = Twice<Box, int32>;
+type Named = Twice<PairWithText, int32>;
+```
+
+`Answer` is `Box<Box<int32>>`. `Named` is
+`Pair<string, Pair<string, int32>>`. `Pair` here takes two unconstrained
+type arguments. Supplying it directly instead of `PairWithText` is invalid.
+
+- `typefn<N>` is a bound with positive literal arity. Its domain is N
+  ordinary type arguments, its result a type. The actual declaration must
+  accept **every** type in that domain; a constructor restricted to numbers
+  cannot satisfy an unrestricted unary bound. No implicit currying, higher
+  kind arguments to a constructor parameter, value-level constructor token,
+  or inference by reversing an arbitrary alias. Apply all N arguments.
+- A named alias can explicitly bind some slots of a family. Keep the alias
+  identity when it is the supplied constructor; substitute capture-free
+  before expanding the fully applied result. Equality of results does not
+  imply equality or injectivity of the argument constructors. An alias
+  discarding an argument cannot be inverted to infer that argument.
+- An abstract `F<T>` is not assumed copyable, storable in the heap,
+  transferable or free of explicit completion obligations. A generic may
+  pass it on by ownership. Operations requiring stronger properties need
+  matching bounds or a sound structural derivation. Constructor use alone
+  never calls user code.
+- Guard transparent expansion against cycles. Indirect recursive structures
+  via an identity or explicit handle have finite value layout. Recursive
+  inline containment of positive extent has no finite layout. A zero-length
+  fixed array stores no element; its element type must still be well formed.
+
+## Overloads
+
+Overloads are named functions or static operator methods in a single
+declaration family. Bodies with distinct applicable signatures are separate
+functions, not erased declarations plus a catch-all body. Two definitions
+differing only by result, access mode, origin, effects or a type parameter's
+name are not overloads. Use canonical parameter types and static arities to
+distinguish signatures. Imports of the same declaration do not add candidates.
+
+1. Resolve the name/receiver or operator slots first. Collect only accessible
+   declarations in those families. Reject invalid family declarations even
+   without calls. Check source arity, then explicit arguments and kinds.
+2. Use the types proved at the actual use, including independent narrowing of
+   stable places. Infer remaining parameters by exact structural
+   matching of applications with known heads. A repeated binder must agree.
+   A known static component can bind a static parameter. Bare literals remain
+   pending until an input fixes their type; otherwise use their defaults for
+   a free ordinary parameter. No inference from the desired result alone,
+   inversion of arbitrary static computations or guessing a type constructor.
+3. Substitute, check constraints, then type pending expressions under each
+   remaining candidate, including typed arrow expectations. An established
+   value must match exactly or by union inclusion. No numeric conversions,
+   coercions or optional parameters invented during applicability.
+4. Per argument prefer exact to union inclusion. For a literal, prefer its
+   fitting default over other fitting nondefault types; those tie. Compare
+   elementwise, not by summing costs: a better candidate must be no worse
+   everywhere and better somewhere. Apply the same test to literal injection
+   within a union before considering inclusion. One surviving nondominated
+   candidate is required. A generic does not lose merely for being generic.
+5. Only then enforce the actual selection's move, access, loan, safety and
+   contextual result requirements. Union inclusion for values is not a
+   conversion of writable storage; check the [exact place](OWNERSHIP.md).
+   Never choose another candidate to hide an illegal borrow, missing
+   permission or invalid result. No trial moves a value, performs a call
+   or emits speculative diagnostics.
+
+```ts
+function tag(value: int16): int32 { return 1; }
+function tag(value: uint16): int32 { return 2; }
+
+function run(): int32 {
+    return tag(int16(10));
+}
+```
+
+`tag(10)` ties. Adding an exact `int32` overload selects it. Swapping source
+or import order cannot affect either result. An explicit conversion in the
+argument is the selection signal, not a cast on the result.
+
+### When a selection is final
+
+One call occurrence in one checked context has one selection, including
+on later loop iterations. It may not rely, even indirectly, on assuming
+its own selection to establish a refinement. Reject such a dependency at
+the call with the relevant operations and back edge. Do not guess a fixed
+point, choose a broader overload to break the tie or dispatch at runtime.
+An independent guard inside the loop can establish a new fact. Ordinary
+recursion, stable flow and calls whose choice is independent of the
+disputed fact are not selection cycles. See [Checker](CHECKER.md).
+
+In a generic definition, bind ordinary calls and operators once under the
+declared bounds. Specialization substitutes the selected declaration's
+arguments, not a fresh candidate set. Fill a selected requirement with its
+verified implementation and discharge explicit static and storage
+obligations. Do not reopen ordinary overloads, even if substitution reveals
+a more specific input, a newly matching overload or an unreachable branch.
+
+```ts
+function describe<T>(value: T): string { return "generic"; }
+function describe(value: int32): string { return "integer"; }
+function display<T>(value: T): string { return describe(value); }
+```
+
+`display<int32>(42)` returns `"generic"`. A direct `describe(int32(42))`
+ties under the ordinary ranking rules. In contrast, `item.draw()` under a
+`Drawable` bound keeps that requirement and uses its concrete implementation.
+
+## Operator declaration
+
+Only binary `+ - * / %` have slots. A declaration is a public static method
+keyed by the corresponding canonical `operators` member. It takes two
+ordinary read parameters in source order. At least one parameter's outer
+nominal declaration is its enclosing class. No orphan declarations, runtime
+property lookup, reversal, implicit in-place receiver or synthesized companion.
+Search both participating declarations, deduplicate by declaration identity
+and resolve one family by the same overload rules. Built-in scalar operations
+are closed. A compound update must be able to put the actual result back.
+
+```ts
+class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {
+    cells: FixedArray<FixedArray<float32, C>, R>;
+
+    constructor(cells: owned<FixedArray<FixedArray<float32, C>, R>>) {
+        this.cells = move(cells);
+    }
+
+    static [operators.multiply]<
+        M extends comptime<uint32>,
+        K extends comptime<uint32>,
+        N extends comptime<uint32>
+    >(left: Matrix<M, K>, right: Matrix<K, N>): Matrix<M, N> {
+        return product<M, K, N>(left, right);
+    }
+}
+```
+
+`product` is a normal declared function with that input/output relation;
+there is no matrix opcode. The static method binds its **own** parameters,
+not instance type variables. For `Matrix<2,3> * Matrix<3,4>`, left binds
+M=2 and K=3, right checks K=3 and binds N=4. The result is `Matrix<2,4>`.
+For right `Matrix<4,5>` there is a conflict on K, not a runtime bounds error.
+Two operand types independently defining equally good slots cause ambiguity.
+
+## Constant expressions
+
+Use **one** definition of statically known scalar value for shift counts,
+index validity, distinct fixed elements and static inputs. After type and
+operation selection the closed set is:
+
+- Scalar literals, static parameters, module constants and explicit
+  `comptime` results in the required domain.
+- An immutable local scalar owner initialized entirely by such expressions.
+  Follow its initializer transitively. A read-only loan is not such an owner.
+- Grouping and built-in scalar operations on constant operands, including
+  conversions, checked arithmetic and conditionals. Require constant
+  constituents throughout; evaluate only the taken path.
+
+Use the original types, overflow policy and order. A typed constant is
+not a fresh literal for ranking. A symbolic value depending on a static
+parameter is not a particular integer until established. Do not assume
+different parameters denote different indices. An ordinary argument,
+mutable local, field load, ordinary function call or overloaded operator
+does not qualify, even if pure or folded by an optimizer.
+
+This is a rule for **knowledge**, not a request to execute every expression.
+A definite bad index or shift count is a source error. If an ordinary
+expression would fault before producing a value, it supplies no constant
+result; preserve its runtime fault and control flow. Required evaluation
+instead reports a reached fault. Resource refusal is never permission to
+classify a required fact as dynamic.
+
+For length four, `values[2 + 2]` and `values[i]` after
+`const i: uint32 = 4;` are invalid. `values[readIndex()]` checks at runtime,
+even if the function always returns four. Only a required evaluation (a
+module initializer or explicit `comptime` request) can execute an eligible
+user function for this purpose.
+
+## Static values and shapes
+
+```ts
+function readSamples<N extends comptime<uint32>>(
+    microphone: mut<Microphone>
+): FixedArray<float32, N> {
+    let samples = new FixedArray<float32, N>();
+    for (let index: uint32 = 0; index < N; index += 1) {
+        samples[index] = microphone.read();
+    }
+    return move(samples);
+}
+```
+
+- A static value parameter occupies a generic slot. Its declared scalar
+  domain is a fixed-width integer or boolean. Accept a fitting literal,
+  another static parameter or a named constant of that domain at
+  that type-argument position. The name denotes its bound value there, not
+  a same-spelled type. An expression such as `N + 1` is an expression, not
+  TypeScript type syntax. Compute it as a named constant where closed; do
+  not invent angle-bracket arithmetic, type-level expression strings or a
+  second generic language. Static knowledge does not change the grammar.
+- Inside a body the static name denotes the immutable typed constant. A call
+  `readSamples<4>(mic)` fixes the layout; it does **not** perform four reads
+  while compiling. A second call performs four new reads. The compiler does
+  not specialize on an ordinary runtime argument merely because it sees 4.
+- Equality of dimensions is equality of the same bound parameter or exact
+  typed values after substitution. Distinct free variables are not equal
+  because a caller happens to pass the same number. Factor a common parameter
+  into the signature. No dependent pattern matching, proof terms, implicit
+  equation solver or arbitrary runtime integer in a type.
+- `FixedArray<T,N>` has exactly N directly stored elements. Empty is legal,
+  owns no T, has no valid index and requires no dummy T. The empty-argument
+  constructor is defined for zero extent and elements with a specified
+  implicit zero (numeric, boolean false or a type admitting absence).
+  Other elements require exactly N initialized elements supplied in order
+  to the library constructor. This is an extent-indexed constructor
+  signature, not a variadic call mechanism for user functions. Never invent
+  an empty handle. Finish or unwind each element like an owned field.
+  Distinguish valid dimensions from target storage and address-size limits.
+- An ordinary index has type `uint32`. A statically known out-of-range
+  index is invalid; a dynamic index checks against length before access and
+  faults if outside. For a formal N a constant-index validity requirement
+  depending on N is attached to that checked use and checked at specialization.
+  Direct indexing, bound validity and disjointness are three separate facts.
+- `Fin<N>` is a bounded unsigned index into [0,N). The trusted library
+  constructor `Fin.from<N>(i)` takes `uint32` and returns `Fin<N> | null`;
+  no unchecked constructor or unchecked conversion. `Fin<0>` has no values.
+  An index known to be `Fin<N>` needs no new check at a matching extent.
+  No implicit relation between different extents, no assertion of disjointness.
+
+```ts
+function read(values: FixedArray<float32, 4>, index: uint32): float32 | null {
+    const bounded = Fin.from<4>(index);
+    if (bounded === null) return null;
+    return values[bounded];
+}
+```
+
+## Mandatory evaluation
+
+```ts
+function square(value: uint32): uint32 { return value * value; }
+const extent: uint32 = comptime(square(8));
+type Tile = FixedArray<float32, extent>;
+```
+
+`comptime(expr)` requests a value now. A module constant already has the
+same requirement. An explicit request nested inside a function may use
+static inputs, including eligible scalar constants, not runtime parameters.
+An ordinary local computation outside the constant forms above is not a
+static input. Static requests on open
+parameters are recorded, then evaluated for each closed instance before
+publication to a concrete target. Faced with a static value and runtime
+data, an ordinary expression remains runtime; only the input is fixed.
+
+The evaluator runs selected, checked operations with the same types, order,
+short circuiting, arithmetic, failure, move and cleanup semantics as ordinary
+code. Permit local variables, mutation of evaluation-owned state, fresh local
+allocation, loops, recursion and eligible calls. No environmental reads,
+clock, randomness, network, file access, threads, synchronization, foreign
+or unsafe code, suspension, runtime identity import, observable cleanup or
+compiler reflection. A reachable prohibited effect fails; no executing
+arbitrary implementation-language functions. Ordinary nonexecuted branches
+must still type-check. No compile-time branch that removes ill-typed syntax.
+
+Only finite, fully initialized, immutable-by-value data may cross back:
+scalars, strings, absence, fixed arrays, closed alternatives and recursively
+materializable value classes without loans, observable cleanup or required
+completion. No pointer, identity, callback, lock or guard escapes. Module
+constants are read-only; taking ownership requires the ordinary copy rules.
+A checked constant may be shared physically only where unobservable.
+
+A cyclic value dependency, actual fault, unmaterializable result or exhausted
+budget is a diagnostic at the request with the dependency chain. Never
+silently emit runtime code. See [Checker](CHECKER.md) for graph closure and
+resource accounting.

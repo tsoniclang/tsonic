@@ -1,0 +1,214 @@
+# Source language
+
+Tsonic is a strict language with TypeScript spelling. A reader should be
+able to open a file as TypeScript and recognize its syntax. The meaning comes
+from Tsonic. No stock TypeScript checker, JavaScript runtime model or code
+rewriter stands between the author and these rules.
+
+## One program
+
+```ts
+import { Pixel } from "./pixel.js";
+
+function advance(value: mut<int32>): void {
+    value += 1;
+}
+
+export function main(): void {
+    let sample = new Pixel(41);
+    advance(sample.red);
+    print(sample.red);
+}
+```
+
+`Pixel` is a value class with a mutable `red: int32` field. Here and in
+fragments below, names such as `print` denote explicitly bound library
+operations supplied by the example environment. In this example the call
+changes the actual field to 42. No copy of the pixel, numeric type recovery
+in a backend, or runtime search for a method named `advance` is permitted.
+Changing `let` to `const` rejects the call.
+
+Language pages specify decisions. The algorithm pages explain how to produce
+them. Examples are independent fragments, not concatenated modules; a negative
+case is grammatical but must be refused. Unless noted, omitted imports mean a
+fixture with the named definitions in scope, not ambient globals.
+
+## Project and names
+
+1. An application names its entry module; that module exports exactly one
+   nongeneric `main(): void` with a body. A library lists exported root
+   modules, without an implicit call. A host selects the root, never scans for
+   a file which happens to define `main`. A library and a concrete application
+   use the same declaration and body rules.
+2. Project input supplies immutable sources, logical paths, selected package
+   instances, dependency and alias mappings, core declarations and external
+   binding contracts. The platform adapter reads files and configuration.
+   **Only the portable compiler resolves authored imports and re-exports.**
+   Resolve a relative `.js` specifier from the importing module's logical
+   directory, removing `.` and cancelling `..` within that package. Use the
+   declared source corresponding to that logical path. Resolve package names
+   and configured aliases in the importing instance's declared inventory.
+   Require one destination; no host-loader fallback or filesystem search.
+   Identity is (package instance, module), not basename or text hash.
+   Two paths to the same module share declarations; identical modules in
+   independent package instances do not.
+3. Named ESM imports, aliases, type-only imports, direct exports and named
+   re-exports are supported. A type-only edge cannot supply a runtime value
+   or a decorator/operation value. It can supply a type constructor.
+   Imports establish bindings, **never** application initialization. This
+   includes the observable behavior of [external bindings](BOUNDARIES.md).
+   An instance field initializer is construction code, not import code.
+   For the core use explicit field initialization in a constructor.
+4. Module scope permits imports/exports, type aliases, classes, interfaces,
+   functions, contracted external declarations and immutable constants whose
+   initializer must evaluate at compile time. No mutable globals, executable
+   statements, static blocks, dynamic imports or runtime module initialization.
+   Import cycles through declarations are legal; unresolved cyclic aliases,
+   infinite value layouts and circular constant demands are different errors.
+5. Bind headers for a mutually dependent set of modules before bodies. Bind
+   each lexical block's declarations; a local value cannot be read before
+   initialization. Resolve lexical scopes from inside out. Reject duplicate
+   bindings in the same namespace except a valid overload family. A class
+   introduces linked type and construction identities. A type alias has no
+   constructor of its own. No declaration merging, monkey patching, global
+   augmentations or implicit conversion between a type and a runtime object.
+6. Compile and diagnose every body in every input module of the selected
+   project closure, not just code the first backend will emit. Check generic
+   templates against their declared requirements even with zero calls.
+   Validate concrete obligations on instantiation. Emission reachability is
+   not a language validity rule. Missing modules and invalid ordinary code
+   cannot be hidden by an unused import.
+
+## Prelude and compiler vocabulary
+
+Project option `prelude: true` is the default. It supplies a lowest-priority
+scope of the canonical compiler declarations. `prelude: false` removes exactly
+that scope. Import individual declarations from the core module
+`"tsonic/core"` instead. Both paths end at the **same** declarations.
+Ordinary libraries are imported explicitly. A renamed import works; a local
+or explicit import shadows the prelude in its namespace. A local type called
+`uint32` does not gain arithmetic. A local function called `unsafe` does not
+grant permission. A noncanonical decorator is not executed.
+
+```ts
+import { int32 as Word, mut, owned, move } from "tsonic/core";
+
+function take(value: owned<Word>): Word {
+    return move(value);
+}
+
+function clear(value: mut<Word>): void {
+    value = 0;
+}
+```
+
+The core catalog is closed by the compilation input. Each compiler role is
+bound once by declaration identity, valid positions, kind/arity and signature.
+Re-export chains preserve identity. Duplicate, missing or contradictory core
+entries invalidate that input. A source package cannot nominate itself core.
+
+| Kind | Canonical spelling and meaning |
+| --- | --- |
+| Built-in source types | `boolean`, `string`, `void`, `never`, single absence using `null` or `undefined` |
+| Core scalar types and their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
+| Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy` |
+| Selection and evaluation | `typefn`, `comptime`, `checked`, `is`, `_` in a type pattern, `unsafe`, `operators.add`, `operators.subtract`, `operators.multiply`, `operators.divide`, `operators.remainder` |
+| Compiler decorators | `@reference` on a class; `@drop` or `@finish` on a method as specified in Resources |
+| Fundamental capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+
+`_` is syntax **only** in a type pattern at the selected intrinsic; it is
+not a universal local discard convention. Compiler-defined convention names
+are lowercase with no separators. Ordinary class, trait and library type
+names use PascalCase. Preserve user names and actual native import names;
+do not normalize them to detect compiler meanings. Examples of ordinary
+library types: `FixedArray`, `Fin`, `Shared`, `Weak`, `Mutex`, `Atomic`,
+`Error`, `Task`, `Sequence`. Their operations require the corresponding
+library definitions and contracts, not spelling recognition.
+
+Use modern TypeScript decorator positions only, one bare canonical value per
+annotation. Aliasing the binding does not create a second decorator. No
+order-dependent behavior, argument builders, arbitrary evaluation, class
+replacement, runtime hooks, parameter decorators or emitted metadata. Reject
+duplicates and incompatible placements. These annotations belong to the
+**input language**, not to the TypeScript implementation of the compiler.
+
+## Syntax boundary
+
+The following is the positive syntax inventory. Standard TypeScript token
+boundaries, grouping, precedence, associativity, generic angle brackets,
+comments and line-terminator restrictions apply. No TSX, new tokens or
+source prepass. Use ordinary explicit statement terminators; accept ordinary
+TypeScript automatic termination at a valid boundary. Preserve restricted
+productions, e.g. `return` followed by a line break returns no expression.
+A token that cannot continue an expression does not turn adjacent expressions
+into a new operator.
+
+| Position | Forms and restrictions |
+| --- | --- |
+| Files | The module forms above. Named exports only. External declarations require a resolved contract, never an ambient assumption. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals. No regex, tagged templates or raw JS values. |
+| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
+| Interface | Named instance method requirements including parameter and receiver modes and result contracts. An interface is a constraint, not a dynamic value container. |
+| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
+| Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
+| Expression | Literals, names, `this`, grouping, member/index selection, `new`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
+| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
+| Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
+
+Use a constructor with an explicit body for field initialization. A class with
+no fields and no constructor has an empty constructor. `new Point(...)` is
+the one construction spelling for both value and identity-bearing classes.
+No initializer lists, object spread, implicit record literals or constructor
+destructuring. A declaration-only example of an operation presupposes a typed
+contract or is a signature excerpt, not an additional ambient feature.
+
+This is **not** a promise of every TypeScript form. Reject other forms at
+their narrowest source position; do not forward them to a target as untyped
+code. Richer libraries and syntax can be considered only with their own
+semantics and study. No grammar-compliance service in the compiler.
+
+## Execution
+
+- Evaluate in source order, once, including receiver, each argument and each
+  index. For an assignment resolve the destination and validate the index
+  before the right side. For compound update read the old value once before
+  the right side, apply the selected operator and store only on success.
+  Reserve exclusive access from the old-value read through installation
+  for a compound update. Read of a separate place is legal; an overlapping
+  access through another path during that operation is not. A plain
+  assignment evaluates the RHS before
+  replacing initialized storage. Self-read for `n = n + 1` is legal; a held
+  conflicting result loan at the write is not. A computed destination
+  retains the necessary base storage until installation. Do not allow its
+  owner to be moved or its location invalidated by evaluating an index or RHS.
+- Assignment is a statement effect, not a new chained source of owners.
+  Conditions require `boolean`. `&&`, `||`, `??` and `?:` evaluate only the
+  selected continuation. Type check all arms, including statically unchosen
+  ordinary branches. Join only by the common type, a declared closed union,
+  or addition of absence. An abrupt arm of type `never` adds no result.
+- `const` needs initialization. `let` can start uninitialized with a type.
+  Every read requires initialization on **all** incoming paths. An owned
+  value not moved remains subject to cleanup. `var` is illegal. No implicit
+  mutable variable for a borrowed argument.
+- Classic loops have initializer, boolean test (omitted means true), body,
+  and step. Continue goes to step, break leaves the loop. Block locals are
+  fresh per entry. A return first prepares the result, then leaves scopes;
+  a function returning a value cannot fall off the end. `void` is no value,
+  not absence. Discarding a completed ordinary owned expression runs cleanup;
+  discarding an outstanding explicit obligation is not allowed.
+- Errors, exceptional exits, cancellation and constructor failure are
+  defined in [Resources](RESOURCES.md). An unrelated exception is never
+  translated to a successful absent value. No implicit module execution
+  even if the target environment normally executes imports.
+
+## Outside this language
+
+No JS object model, prototype mutation, dynamically discovered member,
+`any`, reflective generic fallback, speculative backend typing, per-function
+GC flag, GPU kernel keyword or machine-level ABI in the source language.
+A library binding may expose a device operation under the same typed boundary
+as any other external operation. It cannot change checking rules.
+
+Continue with [Values](VALUES.md), [Generics](GENERICS.md),
+[Ownership](OWNERSHIP.md), [Resources](RESOURCES.md) and
+[Boundaries](BOUNDARIES.md).

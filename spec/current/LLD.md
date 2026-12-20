@@ -1,0 +1,324 @@
+# Frontend implementation contract
+
+This is the low-level design. The names below define the responsibilities
+and required data, not a request to create empty files. [Checker](CHECKER.md)
+specifies the analysis algorithms. [Language](LANGUAGE.md) specifies meaning.
+The [owner map](MODULES.md) separates the decision modules. All algorithms
+must satisfy [Self-hosting](SELF-HOSTING.md) from their first implementation.
+
+## 1. Package shape and dependencies
+
+```text
+project/node -> project/input -> check/session -> checked/public
+                                      |
+                         syntax -> binding -> signatures
+                                      |
+                              body contracts
+                              /      |       \
+                         expressions flow   evaluate
+                              \      |       /
+                           selected operations
+                                      |
+                              checked/finalize
+```
+
+The diagram shows data and scheduling, not permission for cyclic imports.
+Keep the following dependency direction. Each owner has an explicit entry,
+its immutable model inputs and positive/negative tests that can be run
+without invoking a downstream product. Parallel folders for interfaces and
+implementations are unnecessary.
+
+| Module under `src/` | Operations to own | Allowed lower-level inputs |
+| --- | --- | --- |
+| `platform` | Fixed-width seed types, immutable text operations, owned vectors and keyed storage | Host primitives only; no project, IO, SDK or compiler decisions |
+| `model` | Source units, ranges, diagnostic and result types, typed identities | Typed primitive operations only; no services |
+| `project/input` | Validate supplied inventory, root, binding identities, core catalog and limits | Model |
+| `syntax` | Scan, parse, enumerate direct children, recover at a boundary | Model and immutable source |
+| `binding` | Resolve specifiers, build source closure, index scopes, link imports, select canonical symbols, resolve names | Model, inputs, syntax |
+| `types` | Intern types, substitute, compare closed alternatives, describe layouts symbolically, check kinds and scalar semantics | Model and resolved declarations |
+| `signatures` | Resolve contracts and bodies' header dependencies, bind symbolic input and result paths | Binding and types |
+| `check/operations` | Typed use records, calls, effects, places and local demands | Model, types and signatures |
+| `check/expressions` | Check an expression/statement using expected position; select operations and edges | Operations, bindings and signatures |
+| `flow` | Access, capabilities, obligations, cleanup, effect summaries and convergence | Operation and contract models |
+| `evaluate` | Execute eligible selected uses at compile time and materialize constants | Operation model, scalar semantics, typed evaluation inputs |
+| `check/session` | Drive interdependent work and budgets, hold private state and diagnostics | All producers; does not choose operators or invent results |
+| `checked` | Define read interface over source models; finalize completed results | Model and exact completed records, not resolver implementations |
+| `index.ts` | Export `checkSource` and the public types | Project input, session, checked |
+| `project/node` | Read files, configuration and package inventory, render errors, invoke entry | Node services and public source contracts; never imported by the pure entry |
+
+Modules that need further work return a typed demand and retain local
+continuation state. The session schedules the owner and resumes that exact
+request. A normal direct call suffices when there is no cycle. Do not build
+a general query runtime, string event bus, one interface per function, or
+a global mutable context with every service. Separate code by model and
+operation when it grows, not by arbitrary line ranges.
+
+## 2. Input and outcomes
+
+Entry: `checkSource(project: SourceProject): Outcome`. The root is either
+an application with a single module identity or a library with an ordered
+range of exported modules. Use concrete nominal result and payload types:
+
+| Outcome | Only payload | Producer |
+| --- | --- | --- |
+| Accepted | Owned CheckedProgram | Finalization after closure |
+| Rejected | Nonempty ordered diagnostics | Source checker |
+| Invalid | Nonempty input issues | Project admission |
+| Limited | First limit issue | Session account |
+
+The representation must express exactly one variant, never a mutable
+record with several nullable slots. Expected failures are results.
+Assertions are reserved for internal invariant defects and may not produce
+accepted output. Use the implementation subset in [Self-hosting](SELF-HOSTING.md),
+not object-literal types masquerading as nominal records.
+
+`SourceProject` contains root, available modules (package instance, module
+identity, logical path, diagnostic path, text), package-scoped dependency
+and alias mappings, core role identities, source-side foreign contracts,
+prelude choice and explicit finite limits. No pre-resolved authored edges.
+A mismatched input key, duplicate ID, malformed external
+contract encoding or missing root is an input failure. An unbound name,
+unresolved authored import or contract contradicting a real signature is
+a source failure. Do not silently discard duplicate rows or rescan the disk.
+
+The adapter enumerates the explicit project and selected package inventory
+without parsing language syntax. Starting at the roots, `binding/modules`
+resolves each parsed specifier against that immutable input by the
+[language rules](LANGUAGE.md). Key resolution by importing module and
+decoded specifier, retain every occurrence for diagnostics and edge role,
+and follow one canonical destination. Missing and ambiguous destinations
+are source errors at the authored edge. Never key by absolute host path.
+Only reached source belongs to the project closure. Each unit is parsed
+once. A caller cannot supply a replacement AST. In-memory and file clients
+provide the same data, not separate checking implementations. No emitter,
+recursive disk discovery or generated metadata is needed for checking.
+
+On entry validate external data before trusting shape, counts or references.
+Use owned typed storage for retained input rows, immutable strings and
+read-only borrowed views for already owned data. Never publish caller-owned
+mutable arrays or unchecked objects. An accepted program keeps no dependency
+on a future read from the input provider. No serialization format is required
+for this in-process boundary.
+
+## 3. Syntax and binding
+
+- Decode valid UTF-8 once in the adapter. Source spans are half-open UTF-16
+  offsets into the exact supplied text, including CRLF and non-BMP positions.
+  Retain a line-start index for reporting. String **values** obey the language
+  scalar rule independently of diagnostic offsets.
+- A scanner returns kind, start/end, preceding line-break state and raw literal
+  location. Skip trivia without losing its span. Diagnose malformed escapes,
+  invalid numeric separators and unterminated constructs at the token.
+  No IEEE conversion in scanning.
+- Recursive descent for declarations/types and precedence parsing for
+  expressions. Split a closing generic `>` from adjacent closers in type
+  context. A speculative type-argument parse commits only at a legal
+  continuation, otherwise restore token and diagnostic position. Distinguish
+  `x < y`, `a >> b` and `f<Box<T>>(x)`. Bound depth before descent. Recovery
+  consumes at least one token or unwinds to a synchronizing delimiter;
+  recovered nodes cannot receive complete answers.
+- Nodes have one owner file, exact span, kind, ordinal and kind-specific
+  children in source order. Integer identities cannot be confused across
+  file, declaration, type, node, instance, loan and context domains. Decoded
+  names are distinct from raw text; do not duplicate source strings for
+  every token. No binding, parent mutations or backend fields on syntax.
+- Build the module dependency graph and identify strongly connected
+  components (mutually reachable groups). Allocate all headers of a component
+  before looking through aliases. Resolve forwarding chains to their original
+  declarations and keep each local alias edge for diagnostics. A cycle with
+  no defining export is not a value. Missing, duplicated or inaccessible
+  members never fall through to a same-named global.
+- Index module, type, value, generic/static, member, receiver, parameter,
+  field-origin, block and capture scopes. Parameter origins resolve only
+  within the enclosing signature. A class field's origin words see its
+  constructor parameters, not arbitrary locals. Verify a canonical core
+  symbol at use time, including an alias target and legal syntactic role.
+  Shadowing an operation cannot activate the corresponding intrinsic.
+
+## 4. Identity and checked data
+
+Use session-owned ordinals internally with distinct static types. A public
+reference also proves membership in that exact completed program. A node
+is not a type, and an equal ordinal from another build cannot name either.
+Public access is read-only by construction: private storage and readers,
+not runtime freezing, structural casts or repeated deep copies. A handle
+from an unrelated session, wrong file or wrong specialization is invalid,
+not equivalent to an absent property.
+
+| Identity or record | Required content and invariants |
+| --- | --- |
+| Declaration | Module, defining syntax, symbol and kind. Distinguish overloads by actual declaration; imported aliases point to it. |
+| Type | Exact built-in domain, or declaration and ordered type/static arguments, or normalized closed alternatives, or a callable signature, or a symbolic parameter/application. No erased `number`. |
+| Value argument | Selected type and exact value, not token spelling or lossy numeric hash. Static `uint32(4)` and `int32(4)` are not the same input. |
+| Specialization | Defining declaration, containing instance, ordered kind-tagged type, constructor and static substitutions. Include lexical enclosing substitutions for nested bodies. Never key on runtime argument values. |
+| Use | Original occurrence plus its checking context (declaration/template, concrete instance or required evaluation). One selected meaning per use. Temporary trial states do not enter publication. |
+| Call | Checked endpoint, receiver or callable access, substitution, ordered actual-to-formal access and transfer, result type/origin substitution, invocation and later completion effects. Retain the exact dependency specified by that endpoint. |
+| Place | Root owner or grant, ordered projections, exact storage type, access mode and requirements. Keep index-use identity and bound evidence separately from a computed constant. A payload projection names its containing place and proved active arm. |
+| Loan | Granting access, place possibilities, parent grant, supporting owners and scopes, observable end uses. Analysis-local identity; publish only consequences needed at source boundaries. |
+| Cleanup | Exit reason and originating source, pending destination/result, ordered operations on still-owned paths, guard releases, continuations through handlers/finally. Preserve distinct failure sites. |
+| Evaluation | Typed immutable value, original request, exact instance and referenced declarations. No interpreter heap pointer or host closure. |
+| External use | Exact contract and role, selected instance, operation-level acknowledgement where required, source obligations. No target ABI or runtime handle. |
+
+Canonical equality is typed structural equality on these bounded keys, not
+a concatenated spelling, hash collision assumption or identity of an
+unrelated clone. Keep transient work private. An owned index may accelerate
+one lookup where measurements justify it; never reconstruct a decision by
+comparing printed text.
+
+## 5. Read surface
+
+`CheckedProgram` is a concrete owner, not an open implementation interface.
+Named operations expose read access to exact variants or typed ranges.
+Use a count and indexed reads for sequential traversal; the names below
+denote typed ranges owned by that program, not allocated arrays, iterators
+or callback visitors. Every use of a range is bounded by its owner.
+
+| Operation | Success result |
+| --- | --- |
+| `root()` | CheckedRoot |
+| `modules()` | ModuleRange |
+| `source(module: ModuleRef)` | SourceUnit |
+| `declaration(binding: DeclarationRef)` | CheckedDeclaration |
+| `type(identity: TypeRef)` | CheckedType |
+| `entries()` | EntryRange |
+| `entry(identity: EntryRef)` | CheckedEntry |
+| `contexts(node: NodeRef)` | ContextRange |
+| `use(node: NodeRef, context: ContextRef)` | CheckedUse |
+| `exits(scope: ScopeRef, context: ContextRef)` | ExitRange |
+
+Handle-taking operations return a typed result with either the indicated
+payload or a ReferenceIssue. Reads yield immutable values or borrowed
+views supported by this program, not independent clones. Validate program
+membership and the **relationship** between handles before reading a row.
+An actual context for one body is not proof of a use in another. Reject
+crossed pairs even when both handles are individually valid. Do not return
+undefined, choose the first context or silently re-check. An entry owns its root
+syntax, complete substitution and execution contract. A source unit exposes
+ordered nodes, spans, child relationships and text. A checked declaration
+exposes its binding and signature. A use references its actual syntax and
+context; the same node can have a template use and several concrete uses.
+Each executable child is reached through its actual enclosing entry. Returning
+the same decision must never trigger further checking, IO or emission.
+
+`CheckedUse` is a closed discriminated family, not a record of nullable
+possibilities. Common source identity plus:
+
+| Kind | Variant payload a consumer must get |
+| --- | --- |
+| Declaration, type or annotation | Binding, kind, type/static meaning or selected compiler role. No runtime expression. |
+| Literal or constant | Original syntax, exact selected domain and bits/value. A required evaluated call also keeps the originating checked operation. |
+| Read, write, transfer, copy or capture | Source/destination paths, authority, type, selected copy/transfer operation and effects. No unrestricted raw pointers. |
+| Borrow or projection | Actual place, read/exclusive grant, supporting origin map, static/dynamic extent rule. |
+| Unary, binary, compound | Built-in operator/domain and overflow policy **or** exact selected callable; ordered uses and update destination where present. |
+| Construction or invocation | Constructor/receiver, argument roles and endpoint as above, result use, normal and error dispositions. |
+| Branch, short circuit or type test | Evaluated discriminator, concrete partitions, conditional continuations; preserve evaluation even for a known result. |
+| Block, loop or abrupt exit | Scope identities, source action, destination and ordered exit obligations. No target blocks. |
+| Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. |
+
+Every executable construct and relevant declaration, including a compiler-only
+position, has one classified use per applicable context. Punctuation and
+trivia are syntax, not fake operations. Unselected overload attempts have no
+entry. The target emits concrete runtime entries only; the same program can
+be inspected at template and compile-time uses. Expose independent module and
+entry order, not traversal side effects.
+
+### Example: a selected invocation
+
+The following is the required distinction between values, locations and
+transfers. The referenced models have the contents in sections 4–5. Fixed
+records and distinct opaque references keep the implementation honest;
+do not encode this as optional metadata on a syntax node.
+
+| Nominal decision | Payload required only on this variant |
+| --- | --- |
+| ReadArgument | UseRef and ReadAccess |
+| MutableArgument | UseRef and ExclusivePlace |
+| OwnedArgument | UseRef and Acquisition |
+| TemporaryAcquisition | OwnerRef |
+| MoveAcquisition | OwnedPlace |
+| CopyAcquisition | ReadAccess and CopyRef |
+| SourceEndpoint | DeclarationRef and exact source EntryRef |
+| RequirementEndpoint | DeclarationRef and RequirementRef (open template only) |
+| ExternalEndpoint | DeclarationRef and ContractRef |
+| CallableValueEndpoint | Callee UseRef, environment access (read or exclusive) and capture dependencies |
+
+An Invocation row contains SignatureRef, exactly one endpoint,
+its receiver argument or absence, an ordered argument range, ResultBinding
+and ExitContract. Acquisition and Endpoint are closed alternatives of the
+corresponding named rows. No per-argument heap object is part of the
+contract. Keep related variable-length facts in typed indexed storage.
+
+UseRef resolves the original occurrence and context. The tuple of actuals
+has exactly the selected explicit formals' length; receiver is separate.
+ReadAccess is a readable place or a lifetime-bounded temporary. ExclusivePlace
+requires a validated grant and real addressable source. OwnedPlace requires
+available owned storage. A copy records explicit versus implicit selection
+in its operation. ResultBinding distinguishes no result, owned result with
+carried origins, shared loan, exclusive loan and no normal exit. ExitContract
+states immediate effects separately from any task/sequence completion.
+Requirements cannot occur in a closed runtime invocation. An operator
+resolved to a function uses the same invocation record, not a second
+operator ABI. An intrinsic with no callee body has its own checked kind.
+
+For `function run(f: () => int32): int32 { return f(); }`, two callers
+can supply different arrows to the same entry. The endpoint of `f()`
+references the use of f in this body, not either arrow declaration, a
+fictional external symbol or an unresolved requirement. The callable's
+signature and environment govern access and captured effects; the same
+ExitContract covers the actual invocation. Check the relationship to this
+context, just as for other argument uses. Keep actual function creation
+dependencies on the supplying uses. Never key an instance by callback value.
+
+For `advance(pixel.red)`, the invocation refers to the actual `advance`
+entry, a null receiver, one exclusive place rooted at parameter `pixel`
+with its declared field `red`, no result, and a write on the normal path.
+The caller's later read is a separate use. A record with the right int32
+but pointing to a literal or sibling field cannot be constructed from the
+selected input. Verify this through the public reader, not by inventing
+an independently serialized operation with the expected shape.
+
+## 6. Scheduling and closure
+
+1. Validate the inventory. Parse and resolve from the roots, then bind all
+   headers of the resulting closure. Check declaration well-formedness,
+   visibility, conformance, modes and origin references.
+2. Check template bodies against symbolic parameters; create typed demands
+   for dependent types, constants and operations. Run required constant
+   work when its selected inputs are ready. Evaluate no ordinary runtime call
+   during checking. Signatures are available before recursive bodies finish.
+3. Seed concrete non-generic declarations and precisely requested instances.
+   Instantiate bound operations and resolve requirements, never rerank a
+   template's chosen declaration or demand an entry per callback value.
+   Check each exact key once, add dependency edges even when it is in progress,
+   and process to closure. A recursive signature can be used; uncomputed
+   effects cannot be treated as final. Reject effect or value cycles that
+   cannot reach sound finite answers as specified in [Checker](CHECKER.md).
+4. Finalize with all input bodies covered, all demanded closed entries typed,
+   every concrete static obligation discharged, flow and error exits complete
+   and selected targets linked. No dangling reference, demand in progress or
+   unresolved concrete type. Library templates retain only named parameter
+   obligations. A library client supplies the defining source closure; no
+   independently invented binary interface or template serialization.
+5. Return the result. Stable enumeration: canonical module order, source
+   order inside each module, then canonical instance argument order. A driver
+   chooses a target only after acceptance. Target failure leaves the checked
+   program valid for another consumer.
+
+## 7. Diagnostics and failure isolation
+
+Each diagnostic has a stable category and code, primary file/span or input
+key, actual operation, useful expected/actual facts and ordered related
+locations (such as the earlier loan, selected declaration, pending cleanup
+or specialization request). Render text outside the checker. Distinguish
+invalid syntax, unknown binding, kind mismatch, unsatisfied capability,
+ambiguous selection, selection dependent on its own effects, invalid
+constant, overlap, escape, missing completion,
+invalid suspension and unsupported target. Suppress cascades requiring a
+missing fact, never an independent sibling error. Do not republish a helper's
+diagnostic for each dependent caller. Sort by canonical file, primary range,
+category and defining cause. Make scheduling and read order unobservable.
+
+A resource limit reports the charged work and request chain; there is no
+partial program. A target cannot convert a diagnostic into a warning or
+recover by invoking the previous checker. Preserve renderer independence:
+a bare library consumer can inspect the same structured outcome as a CLI.

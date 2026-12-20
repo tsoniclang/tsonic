@@ -6,18 +6,10 @@
   "engines": {
     "node": ">=22.18"
   },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
+  "exports": {},
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && tsc -p test && node --test \"test/**/*.test.ts\""
-  },
-  "dependencies": {
-    "@tsoniclang/tsts": "file:../tsts"
   },
   "devDependencies": {
     "@types/node": "25.9.1",
