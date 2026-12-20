@@ -1,3 +1,4 @@
+import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
 import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -14,13 +15,14 @@ export type HeaderUse = "OperatorKey" | "OperatorBase" | "ConstructorBound" | "A
 
 type Evaluation = "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
-type FieldUse = "ConditionalFieldWrite" | "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
+type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
+type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | Projection | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -36,16 +38,14 @@ export class Coalesce {
 }
 
 export class Refinement {
-    readonly binding: NodeId;
-    readonly storage: TypeId;
+    readonly place: Place;
     readonly whenTrue: TypeId;
     readonly whenFalse: TypeId;
     readonly next: Refinement | null;
 
-    constructor(binding: NodeId, storage: TypeId, whenTrue: TypeId, whenFalse: TypeId, next: Refinement | null) {
+    constructor(place: Place, whenTrue: TypeId, whenFalse: TypeId, next: Refinement | null) {
         this.next = next;
-        this.binding = binding;
-        this.storage = storage;
+        this.place = place;
         this.whenTrue = whenTrue;
         this.whenFalse = whenFalse;
     }
@@ -108,6 +108,22 @@ export class MethodCall {
         if (target.kind !== "MethodTarget") throw new Error("Missing method target");
         this.type = type;
         this.target = target;
+    }
+}
+
+export class FieldSelection {
+    readonly kind: Projection;
+    readonly type: TypeId;
+    readonly field: DeclarationId;
+    readonly storage: TypeId;
+    readonly place: Place | null;
+
+    constructor(kind: Projection, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null) {
+        this.kind = kind;
+        this.type = type;
+        this.field = field;
+        this.storage = storage;
+        this.place = place;
     }
 }
 

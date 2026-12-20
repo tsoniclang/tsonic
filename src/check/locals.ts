@@ -59,7 +59,7 @@ export class LocalFlow {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        const type = destination === "Write" ? binding.type : this.writes.view(local, binding.type);
+        const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
         if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
@@ -81,7 +81,7 @@ export class LocalFlow {
         }
         const state = builder.action(local)?.kind === "DeclareLocal" ? this.writes.installLocal(local) : "Ready";
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
-        this.writes.invalidate(local, place.storage);
+        if (!this.writes.invalidateBinding(local, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage);
     }
 }

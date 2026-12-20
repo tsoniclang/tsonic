@@ -121,6 +121,7 @@ function expand(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         switch (action.kind) {
             case "LocalRead": case "LocalCopy": case "LocalPlace":
+            case "FieldRead": case "FieldCopy": case "FieldPlace":
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
                 if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
                 break;

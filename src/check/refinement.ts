@@ -22,20 +22,16 @@ export class Edges {
 }
 
 function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    subject: NodeId, partition: Partition, positive: boolean): Edges {
+    subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Edges {
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
-    const place = builder.action(syntax.ungroup(subject));
-    if (place?.kind === "LocalRead" || place?.kind === "LocalCopy") return new Edges(outcome, new Refinement(place.local, place.storage, whenTrue, whenFalse, null));
-    if (place?.kind === "ParameterRead" || place?.kind === "ParameterCopy") {
-        return new Edges(outcome, new Refinement(syntax.parameter(owner, place.parameter), place.storage, whenTrue, whenFalse, null));
-    }
-    return new Edges(outcome, null);
+    const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
+    return new Edges(outcome, place === null ? null : new Refinement(place, whenTrue, whenFalse, null));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
-    composed: Edges | null, reports: mut<Reports>): Edges | null {
+    composed: Edges | null, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
     let node = syntax.ungroup(test);
     let positive = true;
     while (syntax.kind(node) === "LogicalNot") {
@@ -48,7 +44,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         let reversed: Refinement | null = null;
         for (let fact = composed.refinement; fact !== null; fact = fact.next) {
             if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
-            reversed = new Refinement(fact.binding, fact.storage, fact.whenFalse, fact.whenTrue, reversed);
+            reversed = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, reversed);
         }
         const truth = composed.outcome;
         return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
@@ -57,7 +53,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         return new Edges((action.kind === "True") === positive ? "Then" : "Else", null);
     }
     if (action?.kind === "TypeTest") {
-        return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive);
+        return edges(syntax, builder, owner, types, syntax.argument(node, 0), action.partition, positive, writes);
     }
     if (action?.kind !== "Equal" && action?.kind !== "NotEqual") return null;
     const first = syntax.ungroup(syntax.child(node, 0));
@@ -68,14 +64,14 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     if (read === null) throw new Error("Missing tested operand");
     const cases = partition(types, read.type, types.primitive("Absence"), reports, syntax.span(node));
     if (cases === null) return null;
-    return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive);
+    return edges(syntax, builder, owner, types, subject, cases, (action.kind === "Equal") === positive, writes);
 }
 
 export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
     composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
     const action = builder.action(test);
     if (action === null || types.kind(action.type) !== "Boolean") return null;
-    const result = partitionEdges(syntax, builder, owner, types, test, composed, reports);
+    const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
     if (result !== null || reports.stopped()) return result;
     const truth = locals.constants().query(syntax, builder, types, test, reports);
     if (truth === null) return null;
@@ -87,7 +83,7 @@ export function applyEdge(writes: mut<Initialization>, types: Types, refinement:
     for (let fact = refinement; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
-        if (types.kind(type) !== "Never") writes.refine(fact.binding, fact.storage, type);
+        if (types.kind(type) !== "Never") writes.refine(fact.place, type);
     }
     return true;
 }
@@ -104,14 +100,14 @@ function evaluated(left: Refinement | null, right: Refinement | null, writes: In
     const known = new PairIndex();
     for (let fact = right; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return null;
-        known.insert(fact.binding.index(), 0, 0);
+        known.insert(fact.place.ordinal, 0, 0);
     }
     let result = right;
     for (let fact: Refinement | null = left; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return null;
-        if (known.lookup(fact.binding.index(), 0) !== null) continue;
-        const current = writes.view(fact.binding, fact.storage);
-        result = new Refinement(fact.binding, fact.storage, current, current, result);
+        if (known.lookup(fact.place.ordinal, 0) !== null) continue;
+        const current = writes.view(fact.place);
+        result = new Refinement(fact.place, current, current, result);
     }
     return result;
 }
@@ -125,13 +121,13 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
         if (!reports.admitWork("flow", 1, site)) return null;
         const conditional = and ? fact.whenTrue : fact.whenFalse;
         const negative = and ? fact.whenFalse : fact.whenTrue;
-        const skipped = writes.view(fact.binding, fact.storage);
-        const other = skips && indirect ? types.joinCases(fact.storage, negative, skipped, reports, site)
+        const skipped = writes.view(fact.place);
+        const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
             : indirect ? negative : skipped;
         if (other === null) return null;
         const yes = direct ? conditional : types.primitive("Never");
         const no = skips || indirect ? other : types.primitive("Never");
-        combined = new Refinement(fact.binding, fact.storage, and ? yes : no, and ? no : yes, combined);
+        combined = new Refinement(fact.place, and ? yes : no, and ? no : yes, combined);
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
@@ -196,6 +192,6 @@ export class ExpressionChoice {
 }
 
 export function absentEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    test: NodeId, partition: Partition | null): Edges {
-    return partition === null ? new Edges("Else", null) : edges(syntax, builder, owner, types, test, partition, true);
+    test: NodeId, partition: Partition | null, writes: mut<Initialization>): Edges {
+    return partition === null ? new Edges("Else", null) : edges(syntax, builder, owner, types, test, partition, true, writes);
 }

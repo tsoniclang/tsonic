@@ -135,7 +135,7 @@ class Visit {
             const cases = subject === null ? null : partition(types, subject.type, types.primitive("Absence"), reports, site);
             if (reports.stopped()) return;
             this.present = cases?.remaining ?? null;
-            decision = absentEdges(syntax, builder, owner, types, test, cases);
+            decision = absentEdges(syntax, builder, owner, types, test, cases, locals.writes);
         } else {
             decision = testEdges(syntax, builder, owner, types, test, this.edges, locals, reports);
             if (reports.stopped()) return;
@@ -198,7 +198,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const signature = headers.callableType(owner);
     const storage = types.parameterType(signature, position);
     const binding = syntax.parameter(bindings.definition(owner), position);
-    const type = visit.destination() === "Write" ? storage : locals.writes.view(binding, storage);
+    const type = visit.destination() === "Write" ? storage : locals.writes.rootView(binding, storage);
     if (visit.destination() !== null) {
         if (types.parameterAccess(signature, position) !== "MutArgument") {
             const formal = syntax.parameter(bindings.definition(owner), position);
@@ -353,7 +353,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "Construct": return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
         case "This": return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
             visit.resultPosition, initialization, reports);
-        case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, initialization,
+        case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
             visit.destination(), visit.position === "Callee", visit.resultPosition, reports);
         case "Let":
         case "Const":
@@ -370,11 +370,12 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
                         syntax.span(formal), types.kind(place.type), types.kind(source.type)));
                     return null;
                 }
-                locals.writes.invalidate(syntax.parameter(bindings.definition(owner), place.parameter), place.storage);
+                const binding = syntax.parameter(bindings.definition(owner), place.parameter);
+                if (!locals.writes.invalidateBinding(binding, syntax.span(node), reports)) return null;
                 return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter, place.storage);
             }
             return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
-                : assignField(syntax, bindings, headers, node, builder, initialization, reports);
+                : assignField(syntax, bindings, headers, node, builder, locals.writes, reports);
         }
         case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
         case "GroupedExpression": {
@@ -481,7 +482,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const blocked = visit.blocked || (produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (pending.count() === 0) {
             if (action === null) return null;
-            if (checkPlaces && !checkAccess(syntax, bindings, headers, owner, builder, root, reports)) return null;
+            if (checkPlaces && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, reports)) return null;
             if (blocked) return "NoReturn";
             return kind === "Return" ? "Return" : "Normal";
         }

@@ -530,12 +530,27 @@ possibly nothing. Equality to the canonical absence value and negation
 use the same two edges. A tested call result can make an edge impossible
 without turning a later call into a narrowed access.
 
+A stable place begins at an actual binding, parameter or receiver.
+Intern projections under their parent using the selected field declaration
+and the instantiated storage type. Use this same identity in conditional
+facts, writable argument checks and prefix overlap; never compare path
+spellings. A temporary has no reusable place. The same field declaration
+on different roots, siblings or different cases of a generic class is not
+one fact. On a whole write, reset that place and every tracked descendant;
+a payload or mutable receiver preserves the enclosing case but can
+invalidate descendants. This includes operator writeback. Maintain the
+sparse descendant index as refinements are first installed, not by scanning
+every local after each call. Debit each traversed child range.
+
 An access exposes both the type on the current edge and the binding's
 original storageType(). The latter governs a whole-slot write and scalar
 constant ownership. A conditional read of the int32 case of a union does
 not make the union initializer an int32 constant. For an exclusive argument
 record argumentPlace(slot) at the actual selected grant, including across
-grouping. An exact whole-slot grant invalidates the case before the next
+grouping. On a selected mutable method call or compound assignment,
+`receiverPlace()` or `updatePlace()` gives the corresponding grant. The
+field selector name retains the instantiated field type, not the flow
+type of the projection. An exact whole-slot grant invalidates the case before the next
 operand. An exact singleton non-absence payload grant protects the whole
 case but may change only that payload. No grant for a subset containing
 several arms. Use the same branch undo log for flow types, joining by union

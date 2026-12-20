@@ -9,7 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { accepts, supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
-import { EvaluationAction, FieldAction, MethodSelection } from "./operations.js";
+import { EvaluationAction, FieldAction, FieldSelection, MethodSelection } from "./operations.js";
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
     selected: boolean, owned: boolean, initialization: Initialization | null, reports: mut<Reports>): EvaluationAction | null {
@@ -71,8 +71,9 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
 }
 
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: Headers,
-    node: NodeId, builder: mut<BodyBuilder>, initialization: mut<Initialization> | null, destination: "Write" | "Update" | null,
-    invoked: boolean, owned: boolean, reports: mut<Reports>): FieldAction | Methods | null {
+    node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, destination: "Write" | "Update" | null,
+    invoked: boolean, owned: boolean, reports: mut<Reports>): FieldSelection | Methods | null {
+    const initialization = writes.owner === null ? null : writes;
     const base = builder.action(syntax.ungroup(syntax.child(node, 0)));
     if (base === null) return null;
     const name = syntax.child(node, 1);
@@ -116,6 +117,9 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const access = shared ? "Static" : headers.receiverAccess(member);
         return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
+    const root = writes.locate(syntax, bindings.definition(caller), base);
+    const place = root === null ? null : writes.places().project(root, member, type);
+    const view = place === null || destination === "Write" ? type : writes.view(place);
     if (destination !== null) {
         const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";
         if (base.kind === "Receiver" && initialization !== null && destination === "Update" && !initialization.readableField(member)) {
@@ -129,18 +133,18 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     } else if (base.kind === "Receiver" && initialization !== null && !initialization.readableField(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
-    } else if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    } else if (owned && !supportsCopy(types, view, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", types.kind(type)));
+            reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", types.kind(view)));
         }
         return null;
     }
     builder.decide(name, new FieldAction("FieldName", type, member));
-    return new FieldAction(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", type, member);
+    return new FieldSelection(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", view, member, type, place);
 }
 
 export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: BodyBuilder,
-    initialization: mut<Initialization> | null, reports: mut<Reports>): FieldAction | null {
+    writes: mut<Initialization>, reports: mut<Reports>): FieldAction | null {
     const left = syntax.child(node, 0);
     const projection = syntax.ungroup(left);
     const place = builder.action(projection);
@@ -151,7 +155,7 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
     }
     const field = place.field;
     const base = syntax.ungroup(syntax.child(projection, 0));
-    const constructing = builder.action(base)?.kind === "Receiver" ? initialization : null;
+    const constructing = writes.owner !== null && builder.action(base)?.kind === "Receiver" ? writes : null;
     const related = syntax.span(bindings.nameNode(field));
     const right = syntax.child(node, 1);
     const value = builder.action(right);
@@ -163,6 +167,7 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         return null;
     }
+    if (!writes.invalidate(place.place, true, syntax.span(node), reports)) return null;
     const state = constructing === null ? "Ready" : constructing.installField(field);
     const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";
     return new FieldAction(action, types.primitive("Void"), field);

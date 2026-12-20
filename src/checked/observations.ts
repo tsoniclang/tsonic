@@ -397,7 +397,8 @@ export class CheckedUse {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
             && action?.kind !== "ParameterRead" && action?.kind !== "ParameterCopy"
-            && action?.kind !== "ParameterPlace") throw new Error("Not a binding access");
+            && action?.kind !== "ParameterPlace" && action?.kind !== "FieldRead"
+            && action?.kind !== "FieldCopy" && action?.kind !== "FieldPlace") throw new Error("Not a storage access");
         return this.#type(action.storage);
     }
 
@@ -522,6 +523,18 @@ export class CheckedUse {
     argumentAt(slot: uint32): NodeRef {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
         return this.#data.refs.issue("node", this.#data.syntax.argument(this.#node, slot).index());
+    }
+
+    receiverPlace(): "Whole" | "Payload" {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "MethodCall" || action.target.access !== "Mut") throw new Error("Not an exclusive receiver");
+        return this.#data.bodies.takesPayload(action.target.base) ? "Payload" : "Whole";
+    }
+
+    updatePlace(): "Whole" | "Payload" {
+        if (this.#role !== "Compound" && this.#role !== "OperatorUpdate") throw new Error("Not an update");
+        const actual = this.#data.syntax.child(this.#node, 0);
+        return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
     argumentPlace(slot: uint32): "Whole" | "Payload" {

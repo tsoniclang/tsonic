@@ -355,7 +355,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     }
                 } else if (base === null || member?.kind !== "FieldName" || (operation.kind !== "FieldRead"
                     && operation.kind !== "FieldCopy" && operation.kind !== "FieldPlace")
-                    || member.field.index() !== operation.field.index() || member.type.index() !== operation.type.index()
+                    || member.field.index() !== operation.field.index() || member.type.index() !== operation.storage.index()
+                    || (operation.place !== null && operation.place.storage.index() !== member.type.index())
                     || bindings.member(headers.types().nominalOwner(base.type), selector, "Instance")?.index() !== operation.field.index()) {
                     throw new Error("Crossed field selection");
                 }

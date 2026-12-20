@@ -1,3 +1,5 @@
+import type { Action } from "./operations.js";
+import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -57,6 +59,7 @@ export class Split {
 export class Initialization {
     readonly owner: DeclarationId | null;
     private indices = new PairIndex();
+    private paths: Places | null = null;
     private cells = new List<Cell>();
     private changes = new List<Change>();
     private boundary: uint32 = 0;
@@ -92,28 +95,77 @@ export class Initialization {
         return state;
     }
 
-    view(binding: NodeId, storage: TypeId): TypeId {
-        const slot = this.indices.lookup(binding.index(), 2);
-        if (slot === null) return storage;
+    places(this: mut<Initialization>): mut<Places> {
+        if (this.paths === null) this.paths = new Places();
+        return this.paths;
+    }
+
+    locate(this: mut<Initialization>, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
+        switch (action?.kind) {
+            case "LocalRead": case "LocalCopy": case "LocalPlace":
+                return this.places().root(action.local, action.storage);
+            case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
+                return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
+            case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type);
+            case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
+            default: return null;
+        }
+    }
+
+    rootView(binding: NodeId, storage: TypeId): TypeId {
+        const place = this.paths?.lookup(binding) ?? null;
+        return place === null ? storage : this.view(place);
+    }
+
+    view(place: Place): TypeId {
+        const slot = this.indices.lookup(place.ordinal, 2);
+        if (slot === null) return place.storage;
         const fact = this.cells.at(slot).state;
         if (isState(fact)) throw new Error("Expected a type refinement");
         return fact;
     }
 
-    refine(this: mut<Initialization>, binding: NodeId, storage: TypeId, current: TypeId): void {
-        if (storage.index() === current.index()) {
-            this.invalidate(binding, storage);
+    refine(this: mut<Initialization>, place: Place, current: TypeId): void {
+        if (place.storage.index() === current.index()) {
+            this.restoreType(place);
             return;
         }
         const next = this.cells.count();
-        const previous = this.indices.insert(binding.index(), 2, next);
-        if (previous === null) this.cells.append(new Cell(binding.index(), storage));
+        const previous = this.indices.insert(place.ordinal, 2, next);
+        if (previous === null) {
+            this.cells.append(new Cell(place.root.index(), place.storage));
+            this.places().track(place);
+        }
         this.transition(previous ?? next, current);
     }
 
-    invalidate(this: mut<Initialization>, binding: NodeId, storage: TypeId): void {
-        const slot = this.indices.lookup(binding.index(), 2);
-        if (slot !== null) this.transition(slot, storage);
+    private restoreType(this: mut<Initialization>, place: Place): void {
+        const slot = this.indices.lookup(place.ordinal, 2);
+        if (slot !== null) this.transition(slot, place.storage);
+    }
+
+    invalidateBinding(this: mut<Initialization>, binding: NodeId, site: Span, reports: mut<Reports>): boolean {
+        return this.invalidate(this.paths?.lookup(binding) ?? null, true, site, reports);
+    }
+
+    invalidate(this: mut<Initialization>, place: Place | null, whole: boolean, site: Span, reports: mut<Reports>): boolean {
+        if (place === null) return true;
+        if (whole) this.restoreType(place);
+        const paths = this.paths;
+        if (paths === null || paths.trackedChildren(place) === null) return true;
+        const pending = new List<Place>();
+        pending.append(place);
+        while (pending.count() !== 0) {
+            const children = paths.trackedChildren(pending.pop());
+            if (children === null) continue;
+            if (!reports.admitWork("flow", children.count(), site)) return false;
+            for (let index: uint32 = 0; index < children.count(); index += 1) {
+                const child = children.at(index);
+                this.restoreType(child);
+                pending.append(child);
+            }
+        }
+        return true;
     }
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
