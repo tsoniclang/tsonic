@@ -39,6 +39,8 @@ const duplicates = good + "\nfunction main(): void {}\nfunction main(): boolean 
 | V08 | Real files and identical memory bytes, including a subview inside unrelated bytes | Same semantic observations. Missing physical file is a file-client error; an existing malformed file is IN05 |
 | V09 | Retain first result, mutate original arrays and bytes, then recheck | Prior program and positions unchanged. Fresh check observes the new project, not a cached outcome |
 
+V04 rejects an absent, malformed or duplicated mapping with IN08, even
+when unused. A work refusal for the range must not read its first row.
 V04 also runs with `function main(): void {}` selected and `good`
 unselected. Expect ENTRY01, not a search for another exported entry.
 

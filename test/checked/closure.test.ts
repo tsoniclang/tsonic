@@ -35,11 +35,11 @@ test("only positions belonging to the actual syntax table are admitted", () => {
 
 test("recovered headers and body errors cannot reach a completed checked program", () => {
     for (const prefix of ["function broken(): void; ", "function broken(): boolean {} "]) {
-        const { syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
+        const { closure, syntax, bindings, headers, reports } = resolved(prefix + "export function main(): void {}");
         const bodies = checkBodies(syntax, bindings, headers, reports);
         if (bodies === null) assert.fail("Unexpected body limit");
         assert.equal(reports.errorCount(), 1);
         const main = bindings.declarationAt(bindings.count() - 1);
-        assert.throws(() => finish(syntax, bindings, headers, bodies, Choice.left(main)), /Unclosed module/);
+        assert.throws(() => finish(closure, bindings, headers, bodies, Choice.left(main)), /Unclosed module/);
     }
 });

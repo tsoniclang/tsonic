@@ -50,14 +50,36 @@ export class ProjectRoot {
     keys(): InputList<ModuleKey> { return this.#keys; }
 }
 
+export class ModuleMapping {
+    readonly #owner: string;
+    readonly #specifier: string;
+    readonly #destination: ModuleKey;
+
+    constructor(packageInstance: string, specifier: string, destination: ModuleKey) {
+        this.#owner = packageInstance;
+        this.#specifier = specifier;
+        this.#destination = destination;
+    }
+
+    static present(value: ModuleMapping): boolean {
+        return typeof value === "object" && value !== null && #owner in value;
+    }
+
+    packageInstance(): string { return this.#owner; }
+    specifier(): string { return this.#specifier; }
+    destination(): ModuleKey { return this.#destination; }
+}
+
 export class SourceProject {
     readonly #root: ProjectRoot;
     readonly #inputs: InputList<SourceInput>;
+    readonly #mappings: InputList<ModuleMapping>;
     readonly #limits: ProjectLimits;
 
-    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, limits: ProjectLimits) {
+    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, mappings: InputList<ModuleMapping>, limits: ProjectLimits) {
         this.#root = root;
         this.#inputs = inputs;
+        this.#mappings = mappings;
         this.#limits = limits;
     }
 
@@ -67,5 +89,6 @@ export class SourceProject {
 
     root(): ProjectRoot { return this.#root; }
     inputs(): InputList<SourceInput> { return this.#inputs; }
+    mappings(): InputList<ModuleMapping> { return this.#mappings; }
     limits(): ProjectLimits { return this.#limits; }
 }

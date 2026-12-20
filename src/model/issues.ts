@@ -1,6 +1,6 @@
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SemanticCharge, type SourceCode,
+import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
 import { orderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
@@ -53,6 +53,10 @@ export class Finding {
 
     static duplicate(span: Span, first: Span): Finding {
         return new Finding("BIND01", span, first, null, null, null, null);
+    }
+
+    static link(code: LinkCode, span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding(code, span, related, null, null, null, spelling);
     }
 
     static missingValue(span: Span, spelling: string): Finding {
@@ -215,6 +219,12 @@ function rank(code: SourceCode): uint32 {
         case "BODY03": return 25;
         case "BODY04": return 26;
         case "BODY05": return 27;
+        case "LINK01": return 28;
+        case "LINK02": return 29;
+        case "LINK03": return 30;
+        case "LINK04": return 31;
+        case "LINK05": return 32;
+        case "LINK06": return 33;
     }
 }
 
@@ -243,10 +253,10 @@ export class Reports {
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
 
-    constructor(limits: ProjectLimits) {
+    constructor(limits: ProjectLimits, work: Counter) {
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
-        this.work = new Counter("work", limits.work());
+        this.work = work;
         this.depth = limits.depth();
     }
 

@@ -17,7 +17,8 @@ the Node client, not the portable implementation language.
 | `ProjectLimits` | `modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32` | Explicit independent ceilings, zero is meaningful. [Active nesting](../P02/TREE.md) is a separate dimension |
 | `ProjectRoot.application(key)` | `key: ModuleKey` | Select the module with the entry |
 | `ProjectRoot.library(keys)` | `keys: readonly ModuleKey[]` | Ordered, nonempty library roots; [source closure](../P02/MODULES.md) |
-| `SourceProject` | `root: ProjectRoot, inputs: readonly SourceInput[], limits: ProjectLimits` | Selected root and available inventory |
+| `ModuleMapping` | `packageInstance: string, specifier: string, destination: ModuleKey` | Importer's instance and one available destination |
+| `SourceProject` | `root: ProjectRoot, inputs: readonly SourceInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits` | Selected root and available inventory |
 
 ```ts
 import {
@@ -27,7 +28,7 @@ import {
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const unit = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const project = new SourceProject(ProjectRoot.application(key), [unit], new ProjectLimits(1, 31, 5, 0, 128, 21));
+const project = new SourceProject(ProjectRoot.application(key), [unit], [], new ProjectLimits(1, 31, 5, 0, 128, 21));
 const outcome = checkSource(project);
 ```
 
@@ -43,11 +44,11 @@ interpreted as compiler decisions. Do not expose a second string entry.
 | Owner | Operation | Postcondition |
 | --- | --- | --- |
 | `platform/input` | `InputList<T>`, `InputBytes`, shape and byte-view access | Validated primitives and short indexed borrows, no module selection |
-| `project/input-data` | `ProjectRoot`, `SourceInput` and `SourceProject` constructors | Typed input data using the two platform input types |
+| `project/input-data` | `ProjectRoot`, `SourceInput`, `ModuleMapping` and `SourceProject` constructors | Typed input data using the two platform input types |
 | `model/project` | `ModuleKey` equality and stable ordering, `ProjectLimits` domains and `UnitSource` | Portable data only; define each shared type once, re-export it rather than making a Node twin |
 | `project/input` | `admit(project: SourceProject, issues: mut<Problems>): AdmittedProject \| null` | Entire inventory validated, immutable text, no borrowed caller data in the result |
 | `binding/modules` | `selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector \| null` | Inventory positions to requested root ordinals plus one; zero for non-roots |
-| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], limits: ProjectLimits): FileRead` | Explicit file list converted to the public input or a separate IO error |
+| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[], limits: ProjectLimits): FileRead` | Explicit file list converted to the public input or a separate IO error |
 
 Dependency direction: `project/input-data` reads model and platform
 contracts, never the reverse. In the seed declarations `InputList<T>`
@@ -75,7 +76,9 @@ language feature.
    unsigned check for each limit; no default, truncation or coercion. Zero
    permitted sources with one supplied source is `Limited`, not a bad limit.
 2. Check inventory count against the module limit **before** acquiring
-   any row. Validate dense shape and required metadata on the supplied rows.
+   any row. Admit all mapping positions against work before the first mapping
+   read, then copy their validated keys and labels. See [binding rules](../P02/MODULES.md).
+   Validate dense shape and required metadata on the supplied source rows.
    No reading bytes at this step. Invalid shape must not accidentally
    succeed because the missing row was not reached by the parser.
 3. Order admitted descriptors by the exact pair (package instance, module)
@@ -105,7 +108,7 @@ language feature.
    `id()`, `key()`, `logicalPath()`, `diagnosticPath()` and `text()`
    (immutable `SourceText`). Only admission sets the ID from the final
    order. The project supplies `isApplication()`, `rootCount()`, `rootAt(position)`, `limits()`, `count()`,
-   `keyAt(position)` and `unit(id)`. Lookup uses the same pair comparison, not
+   `keyAt(position)`, `unit(id)`, `mappingCount()` and `mapping(position)`. Lookup uses the same pair comparison, not
    the caller's object identity. `selectRoots` finds each requested key or
    returns `Invalid`, never a scan for a function. A fresh equal key
    selects the same unit. A duplicate is rejected at step 3, not hidden

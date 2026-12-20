@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, ModuleKey, ModuleMapping, ProjectLimits, Rejected, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 import { FileFailure, FileInput, readProject } from "../../dist/project/node.js";
 
 test("file and memory clients see the same byte subview, coordinates and encoding refusal", () => {
@@ -18,8 +18,8 @@ test("file and memory clients see the same byte subview, coordinates and encodin
         for (const bytes of [buffer.subarray(1, 40), buffer.subarray(0, 1)]) {
             writeFileSync(path, bytes);
             const input = new SourceInput(root, "source", "display", bytes);
-            const memory = new SourceProject(ProjectRoot.application(root), [input], limits);
-            const disk = readProject(ProjectRoot.application(root), [file], limits).left();
+            const memory = new SourceProject(ProjectRoot.application(root), [input], [], limits);
+            const disk = readProject(ProjectRoot.application(root), [file], [], limits).left();
             for (const project of [memory, disk]) {
                 const outcome = checkSource(project);
                 if (bytes.length === 1) {
@@ -62,7 +62,7 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
             new FileInput(bomKey, "bom.ts", "src/bom.ts", bomPath)
         ];
 
-        const outcome = readProject(ProjectRoot.application(root), files, limits);
+        const outcome = readProject(ProjectRoot.application(root), files, [], limits);
         assert.equal(outcome.isLeft(), true);
         const project = outcome.left();
         assert.equal(project.root().isApplication(), true);
@@ -106,7 +106,7 @@ test("returns the first missing file as a read failure", () => {
             new FileInput(new ModuleKey("pkg", "after"), "after.ts", "src/after.ts", join(directory, "after.txt"))
         ];
 
-        const outcome = readProject(ProjectRoot.application(root), files, limits);
+        const outcome = readProject(ProjectRoot.application(root), files, [], limits);
         assert.equal(outcome.isLeft(), false);
         const failure = outcome.right();
         assert.ok(failure instanceof FileFailure);
@@ -117,5 +117,55 @@ test("returns the first missing file as a read failure", () => {
     } finally {
         if (existsSync(presentPath)) unlinkSync(presentPath);
         rmdirSync(directory);
+    }
+});
+
+test("file locations cannot supply, prefer or override a logical dependency", () => {
+    mkdirSync(".temp", { recursive: true });
+    const folder = mkdtempSync(join(".temp", "file-modules-"));
+    const application = new ModuleKey("app", "start");
+    const dependency = new ModuleKey("app", "forward");
+    const selected = new ModuleKey("lib", "actual");
+    const peer = new ModuleKey("app", "ambiguous");
+    const items: [ModuleKey, string, string, string][] = [
+        [application, "src/main.ts", "start.ts", 'export { main } from "./next.js";'],
+        [dependency, "src/next.ts", "different.bin", 'export { run as main } from "runtime";'],
+        [selected, "lib.ts", "other.bin", "export function run(): void {}"],
+        [peer, "src/next.ts", "next.ts", "export function main(): boolean { return true; }"],
+    ];
+    const files: FileInput[] = [];
+    const entries: SourceInput[] = [];
+    const root = ProjectRoot.application(application);
+    const mappings = [new ModuleMapping("app", "runtime", selected)];
+    const caps = new ProjectLimits(4, 2048, 2048, 20, 128, 2048);
+    try {
+        for (const [key, logical, physical, text] of items) {
+            const path = join(folder, physical);
+            writeFileSync(path, text);
+            files.push(new FileInput(key, logical, physical, path));
+            entries.push(new SourceInput(key, logical, physical, new TextEncoder().encode(text)));
+        }
+        for (const count of [1, 3, 4]) {
+            const routes = count === 1 ? [] : mappings;
+            const disk = readProject(root, files.slice(0, count), routes, caps).left();
+            const memory = new SourceProject(root, entries.slice(0, count), routes, caps);
+            for (const project of [disk, memory]) {
+                const result = checkSource(project);
+                if (count !== 3) {
+                    assert.equal(result.kind(), Rejected);
+                    assert.equal(result.diagnostics().at(0).code(), count === 1 ? "LINK01" : "LINK02");
+                    assert.equal(result.diagnostics().at(0).diagnosticPath(), "start.ts");
+                    continue;
+                }
+                assert.equal(result.kind(), Accepted);
+                const program = result.program();
+                const entry = program.entry(program.root().entry()).value();
+                const definition = program.declaration(entry.declaration()).value();
+                assert.equal(program.source(definition.module()).value().key().compare(selected), 0);
+            }
+        }
+    } finally {
+        for (const file of files) unlinkSync(file.physicalPath());
+        rmdirSync(folder);
     }
 });

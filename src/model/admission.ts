@@ -4,9 +4,9 @@ import type { ByteWidth } from "../platform/input.js";
 import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
-type InvalidField = "project" | "root" | "inputs" | "limits" | Dimension
+type InvalidField = "mappings" | "project" | "root" | "inputs" | "limits" | Dimension
     | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
-export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07";
+export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08";
 
 export class InputIssue {
     readonly #code: InputCode;
@@ -45,6 +45,10 @@ export class InputIssue {
         return new InputIssue("IN06", "root", key, null);
     }
 
+    static mapping(key: ModuleKey | null): InputIssue {
+        return new InputIssue("IN08", "mappings", key, null);
+    }
+
     static repeatedRoot(key: ModuleKey): InputIssue {
         return new InputIssue("IN07", "root", key, null);
     }
@@ -56,6 +60,7 @@ export class InputIssue {
 }
 
 export class Problems {
+    private work: Counter | null = null;
     private bytes: Counter | null = null;
     private failure: Choice<InputIssue, LimitIssue> | null = null;
 
@@ -74,8 +79,24 @@ export class Problems {
             this.failure = Choice.right(modules.issue());
             return false;
         }
+        this.work = new Counter("work", limits.work());
         this.bytes = new Counter("bytes", limits.bytes());
         return true;
+    }
+
+    admitMappings(this: mut<Problems>, count: uint32): boolean {
+        if (this.stopped()) return false;
+        if (this.work === null) throw new Error("No inventory");
+        if (this.work.admit(count, new ChargeSite(null, null, "inventory"))) return true;
+        this.failure = Choice.right(this.work.issue());
+        return false;
+    }
+
+    takeWork(this: mut<Problems>): Counter {
+        if (this.stopped() || this.work === null) throw new Error("No admitted work");
+        const work = this.work;
+        this.work = null;
+        return work;
     }
 
     remainingBytes(): uint32 {

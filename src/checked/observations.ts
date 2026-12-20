@@ -1,3 +1,4 @@
+import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
@@ -15,15 +16,39 @@ export class CheckedRoot {
     kind(): "Application" | "Library" { return this.#data.selected.isLeft() ? "Application" : "Library"; }
 
     module(): ModuleRef {
-        const body = this.#data.bodies.entry(this.#data.selected.left());
-        return this.#data.refs.issue("module", this.#data.syntax.fileOf(body.functionNode()).position);
+        return this.#data.refs.issue("module", this.#data.selected.left().module);
     }
 
-    entry(): EntryRef { return this.#data.refs.issue("entry", this.#data.selected.left().index()); }
+    entry(): EntryRef { return this.#data.refs.issue("entry", this.#data.selected.left().entry.index()); }
     libraryCount(): uint32 { return this.#data.selected.right().count(); }
 
     libraryModule(position: uint32): ModuleRef {
         return this.#data.refs.issue("module", this.#data.selected.right().at(position));
+    }
+}
+
+export class CheckedLink {
+    readonly #data: ProgramData;
+    readonly #binding: NamedLink;
+
+    constructor(data: ProgramData, binding: NamedLink) {
+        this.#data = data;
+        this.#binding = binding;
+    }
+
+    source(): ModuleRef { return this.#data.refs.issue("module", this.#binding.module); }
+
+    typeDeclaration(): DeclarationRef | null {
+        const target = this.#binding.type;
+        return target === null ? null : this.#data.refs.issue("declaration", target.index());
+    }
+
+    valueCount(): uint32 { return this.#binding.value?.count() ?? 0; }
+
+    valueAt(position: uint32): DeclarationRef {
+        const family = this.#binding.value;
+        if (family === null) throw new RangeError("Not a value binding");
+        return this.#data.refs.issue("declaration", family.at(position).index());
     }
 }
 
@@ -140,14 +165,14 @@ export class CheckedUse {
     node(): NodeRef { return this.#data.refs.issue("node", this.#node.index()); }
     context(): ContextRef { return this.#context; }
 
-    private functionTarget(): DeclarationId {
+    #functionTarget(): DeclarationId {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "FunctionValue") throw new Error("Missing function value");
         return action.declaration;
     }
 
     declaration(): DeclarationRef {
-        if (this.#role === "FunctionValue") return this.#data.refs.issue("declaration", this.functionTarget().index());
+        if (this.#role === "FunctionValue") return this.#data.refs.issue("declaration", this.#functionTarget().index());
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const type = this.#data.bindings.typeBinding(this.#node);
             if (type === null) throw new Error("Missing bound type");
@@ -167,7 +192,7 @@ export class CheckedUse {
 
     entry(): EntryRef {
         if (this.#role === "FunctionValue") {
-            const entry = this.#data.bodies.entryFor(this.functionTarget());
+            const entry = this.#data.bodies.entryFor(this.#functionTarget());
             if (entry === null) throw new Error("Missing function entry");
             return this.#data.refs.issue("entry", entry.index());
         }

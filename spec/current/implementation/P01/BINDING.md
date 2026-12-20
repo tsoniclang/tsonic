@@ -23,8 +23,8 @@ belongs to P02, not a precomputed list of reached bindings in the input.
 
 ## 2. One definition table
 
-`binding/scopes.bindProject(syntax: Syntax, reports: mut<Reports>): Bindings | null`.
-Get each module from `syntax.fileOf(definition).parsed.unit().id()`; do not accept a separately
+`binding/scopes.bindProject(closure: Closure, reports: mut<Reports>): Bindings | null`.
+Take syntax from the closed project. Get each module from `syntax.fileOf(definition).parsed.unit().id()`; do not accept a separately
 supplied ID that could name a different tree. A stop returns null.
 Otherwise keep bindings for every intact definition,
 even on a rejecting path. The `Bindings` owner supplies:
@@ -36,8 +36,9 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `definition(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
-| `first(name)` | Earliest defining declaration or absence, even for an interned name |
-| `next(id)` | Next declaration in that family or absence |
+| `family(name)` | Local value family with ordered `count()` and `at(position)`, or absence |
+| `exportedValue(name)` | Externally visible family for this spelling, or absence |
+| `link(site)` | Source and original declaration targets for a named edge, or absence |
 | `exported(syntax, id)` | `syntax.isExported(definition(id))`, with the same module's syntax, no retained loan or duplicate bit |
 
 Allocate the module scope once. Visit the module's explicit function
@@ -49,14 +50,14 @@ module, header, name and body link. The export relation points to that
 same declaration, not a second declaration or chosen body by name.
 
 Use unit-qualified `NameId` for the dense family index. Store the first
-`DeclarationId` and link the remaining definitions in source order.
+`DeclarationId` and store the remaining IDs in order only for overloads.
 No additional string-keyed table for exported names. The binder must
 not decode the name again. Read the parser's exact name ID from the
 binding child. Use `findName("main")` at application selection only;
 an absent query does not intern a name. A real ID zero is never absence.
 
-Every supported definition has zero type, static and value parameters.
-The normalized parameter shape is therefore identical. A later definition
+In the P01 example each definition has zero type, static and value
+parameters. The normalized parameter shape is therefore identical. A later definition
 of the same name conflicts **even if only one is exported or the return
 types differ**. BIND01 names the later binding with the first binding as
 related cause. Never select first/last as a successful overload. Keep the

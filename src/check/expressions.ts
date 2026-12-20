@@ -27,20 +27,25 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const node = visit.node;
     const target = bindings.value(syntax, bindings.blockScope(owner), node);
     if (target === null) {
-        reports.report(Finding.missingValue(syntax.span(node), syntax.spelling(node)));
+        const name = syntax.nameId(node);
+        if (bindings.broken(name, false)) return null;
+        const origin = bindings.importedType(name);
+        const issue = origin === null ? Finding.missingValue(syntax.span(node), syntax.spelling(node))
+            : Finding.link("LINK06", syntax.span(node), syntax.spelling(node), syntax.span(origin));
+        reports.report(issue);
         return null;
     }
-    if (target.kind === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
+    if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Family") {
-        const first = target.first();
-        if (bindings.next(first) !== null || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
+        const first = target.at(0);
+        if (target.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
             reports.report(Finding.unselected(syntax.span(node), syntax.span(bindings.nameNode(first))));
             return null;
         }
         if (!headers.resolved(first)) return null;
         return new FunctionValue(headers.callableType(first), first);
     }
-    const position = target.parameterPosition();
+    const position = target.slot;
     const type = types.parameterType(headers.callableType(owner), position);
     if (!visit.resultPosition) return new ParameterAccess("ParameterRead", type, position);
     if (!implicitCopy(types, type, reports, syntax.span(node))) {

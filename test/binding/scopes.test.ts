@@ -29,10 +29,10 @@ test("binds declarations, scopes and export links in authored order", () => {
     const helperName = syntax.nameId(bindings.nameNode(helper));
     const mainName = syntax.nameId(bindings.nameNode(main));
     assert.equal(helperName.index(), 0);
-    assert.equal(bindings.first(helperName)?.index(), helper.index());
-    assert.equal(bindings.first(mainName)?.index(), main.index());
-    assert.equal(bindings.next(helper) === null, true);
-    assert.equal(bindings.next(main) === null, true);
+    assert.equal(bindings.family(helperName)?.at(0).index(), helper.index());
+    assert.equal(bindings.family(mainName)?.at(0).index(), main.index());
+    assert.equal(bindings.family(helperName)?.count(), 1);
+    assert.equal(bindings.family(mainName)?.count(), 1);
     assert.equal(bindings.exported(syntax, helper), false);
     assert.equal(bindings.exported(syntax, main), true);
 });
@@ -44,10 +44,10 @@ test("duplicate mains report BIND01 against the first declaration", () => {
     assert.equal(bindings.declarationAt(1).index(), 1);
     assert.equal(bindings.declarationAt(2).index(), 2);
     const mainName = syntax.nameId(bindings.nameNode(bindings.declarationAt(0)));
-    assert.equal(bindings.first(mainName)?.index(), 0);
-    assert.equal(bindings.next(bindings.declarationAt(0))?.index(), 1);
-    assert.equal(bindings.next(bindings.declarationAt(1))?.index(), 2);
-    assert.equal(bindings.next(bindings.declarationAt(2)) === null, true);
+    assert.equal(bindings.family(mainName)?.at(0).index(), 0);
+    assert.equal(bindings.family(mainName)?.at(1).index(), 1);
+    assert.equal(bindings.family(mainName)?.at(2).index(), 2);
+    assert.equal(bindings.family(mainName)?.count(), 3);
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 2);
     const second = diagnostics.at(0);
@@ -100,7 +100,7 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
     const name = syntax.nameId(bindings.nameNode(bindings.declarationAt(1)));
     const first = bindings.blockScope(bindings.declarationAt(0));
     const second = bindings.blockScope(bindings.declarationAt(1));
-    assert.equal(bindings.first(name)?.index(), 1);
+    assert.equal(bindings.family(name)?.at(0).index(), 1);
     assert.equal(bindings.parameterPosition(first, name), 0);
     assert.equal(bindings.parameterPosition(second, name), 1);
     assert.equal(bindings.parameterPosition(bindings.moduleScope(bindings.declarationAt(0)), name), null);

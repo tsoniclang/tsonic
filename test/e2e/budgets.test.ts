@@ -53,15 +53,15 @@ test("the first unpaid operation wins, before scanning trailing input or sorting
 test("decode charge is for the entire view before its contents, in sorted module order", () => {
     const row = new SourceInput(root(), "entry.ts", "src/entry.ts", Uint8Array.of(0xed, 0xa0, 0x80));
     for (const bytes of [0, 1, 2]) {
-        const project = new SourceProject(ProjectRoot.application(root()), [row], new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff));
+        const project = new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, bytes, 0, 0, 128, 0xffff_ffff));
         stopped(checkSource(project), "bytes", bytes, 0, 3, "decode", null);
     }
-    const invalid = checkSource(new SourceProject(ProjectRoot.application(root()), [row], new ProjectLimits(1, 3, 0, 0, 128, 0xffff_ffff)));
+    const invalid = checkSource(new SourceProject(ProjectRoot.application(root()), [row], [], new ProjectLimits(1, 3, 0, 0, 128, 0xffff_ffff)));
     assert.equal(invalid.kind(), Invalid);
     assert.equal(invalid.inputIssues().at(0).code(), "IN05");
     const other = source("bad!", new ModuleKey("a", "entry"));
     for (const inputs of [[source(two), other], [other, source(two)]]) {
-        const checkWith = (bytes: number) => checkSource(new SourceProject(ProjectRoot.application(root()), inputs, new ProjectLimits(2, bytes, 9, 0, 128, 0xffff_ffff)));
+        const checkWith = (bytes: number) => checkSource(new SourceProject(ProjectRoot.application(root()), inputs, [], new ProjectLimits(2, bytes, 9, 0, 128, 0xffff_ffff)));
         for (let bytes = 4; bytes <= 61; bytes++) stopped(checkWith(bytes), "bytes", bytes, 4, 58, "decode", null);
         assert.equal(checkWith(62).kind(), Accepted);
     }

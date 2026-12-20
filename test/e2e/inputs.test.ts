@@ -26,14 +26,14 @@ test("canonical composite keys identify the only root, independently of path and
         const second = source(good, selected);
         for (const rows of [[first, second], [second, first]]) {
             const copy = new ModuleKey(selected.packageInstance(), selected.module());
-            const program = checkSource(new SourceProject(ProjectRoot.application(copy), rows, generous)).program();
+            const program = checkSource(new SourceProject(ProjectRoot.application(copy), rows, [], generous)).program();
             assert.equal(program.modules().count(), 1);
             const unit = program.source(program.root().module()).value();
             assert.equal(unit.key().compare(copy), 0);
             assert.equal(unit.text(), good);
             assert.equal(unit.logicalPath(), "entry.ts");
             assert.equal(unit.diagnosticPath(), "src/entry.ts");
-            const rejection = checkSource(new SourceProject(ProjectRoot.application(foreign), rows, generous));
+            const rejection = checkSource(new SourceProject(ProjectRoot.application(foreign), rows, [], generous));
             assert.equal(rejection.kind(), Rejected);
             const issues = rejection.diagnostics();
             assert.equal(issues.count(), 1);
@@ -42,8 +42,8 @@ test("canonical composite keys identify the only root, independently of path and
         }
         const syntaxError = source("/*", foreign);
         const rows = [second, syntaxError];
-        assert.equal(checkSource(new SourceProject(ProjectRoot.application(selected), rows, generous)).kind(), Accepted);
-        const rejected = checkSource(new SourceProject(ProjectRoot.application(foreign), rows, generous));
+        assert.equal(checkSource(new SourceProject(ProjectRoot.application(selected), rows, [], generous)).kind(), Accepted);
+        const rejected = checkSource(new SourceProject(ProjectRoot.application(foreign), rows, [], generous));
         assert.equal(rejected.diagnostics().at(0).code(), "SYN01");
     }
 });
@@ -51,16 +51,16 @@ test("canonical composite keys identify the only root, independently of path and
 test("inventory denial precedes decoding, which precedes root lookup and syntax", () => {
     const malformed = new SourceInput(root(), "bad", "bad.ts", Uint8Array.of(0xed, 0xa0, 0x80));
     for (const second of [source(good), source("different"), malformed]) {
-        const project = new SourceProject(ProjectRoot.application(root()), [source(good), second], generous);
+        const project = new SourceProject(ProjectRoot.application(root()), [source(good), second], [], generous);
         assert.equal(problem(checkSource(project), "IN04", "key").key()?.compare(root()), 0);
     }
     const other = new ModuleKey("pkg", "entry");
     for (const rows of [[], [source("/*", other)]]) {
-        const issue = problem(checkSource(new SourceProject(ProjectRoot.application(root()), rows, generous)), "IN06", "root");
+        const issue = problem(checkSource(new SourceProject(ProjectRoot.application(root()), rows, [], generous)), "IN06", "root");
         assert.equal(issue.key()?.compare(root()), 0);
     }
     for (const selected of [root(), other]) {
-        const project = new SourceProject(ProjectRoot.application(selected), [source(good, other), malformed], generous);
+        const project = new SourceProject(ProjectRoot.application(selected), [source(good, other), malformed], [], generous);
         const issue = problem(checkSource(project), "IN05", "utf8");
         assert.equal(issue.diagnosticPath(), "bad.ts");
         assert.equal(issue.key()?.compare(root()), 0);
@@ -74,7 +74,7 @@ test("rechecking mutated buffers and inventory does not rewrite a previous sourc
     const text = "// 🪶\r\n" + good;
     const contents = new TextEncoder().encode(text);
     const rows = [new SourceInput(root(), "a", "a.ts", contents)];
-    const project = new SourceProject(ProjectRoot.application(root()), rows, generous);
+    const project = new SourceProject(ProjectRoot.application(root()), rows, [], generous);
     const program = checkSource(project).program();
     const unit = program.source(program.root().module()).value();
     contents.fill(0xff);
@@ -93,7 +93,7 @@ test("rechecking mutated buffers and inventory does not rewrite a previous sourc
 });
 
 test("outcomes do not expose partial programs or other failure channels", () => {
-    const outcomes = [check(good), check(""), checkSource(new SourceProject(ProjectRoot.application(root()), [], generous)),
+    const outcomes = [check(good), check(""), checkSource(new SourceProject(ProjectRoot.application(root()), [], [], generous)),
         check(good, new ProjectLimits(0, 0, 0, 0, 128, 0xffff_ffff))];
     assert.deepEqual(outcomes.map(result => result.kind()), [Accepted, Rejected, Invalid, Limited]);
     for (const result of outcomes) {

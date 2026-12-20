@@ -14,5 +14,5 @@ export function source(text: string, key = root()): SourceInput {
 }
 
 export function check(text: string, limits = generous) {
-    return checkSource(new SourceProject(ProjectRoot.application(root()), [source(text)], limits));
+    return checkSource(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits));
 }

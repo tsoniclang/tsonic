@@ -82,7 +82,7 @@ unresolved authored import or contract contradicting a real signature is
 a source failure. Do not silently discard duplicate rows or rescan the disk.
 
 The adapter enumerates the explicit project and selected package inventory
-without parsing language syntax. Starting at the roots, `binding/modules`
+without parsing language syntax. Starting at the roots, the binding layer
 resolves each parsed specifier against that immutable input by the
 [language rules](LANGUAGE.md). Key resolution by importing module and
 decoded specifier, retain every occurrence for diagnostics and edge role,
@@ -178,6 +178,7 @@ or callback visitors. Every use of a range is bounded by its owner.
 | `root()` | CheckedRoot |
 | `modules()` | ModuleRange |
 | `source(module: ModuleRef)` | SourceUnit |
+| `link(node: NodeRef)` | CheckedLink: immediate module and original type and/or value declaration family of a named edge |
 | `declaration(binding: DeclarationRef)` | CheckedDeclaration |
 | `type(identity: TypeRef)` | CheckedType |
 | `entries()` | EntryRange |

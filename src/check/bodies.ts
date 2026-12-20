@@ -11,14 +11,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
     const builder = new BodyBuilder(syntax.count());
-    let file: uint32 = 0;
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        while (file <= syntax.fileOf(definition).position) {
-            builder.module(syntax.file(file).root());
-            file += 1;
-        }
+        builder.outsideDeclarations(definition.index());
         if (syntax.kind(definition) === "TypeAlias") {
             builder.alias(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
@@ -50,9 +46,6 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,
             headers.callableType(id), result, returned) : null);
     }
-    while (file < syntax.fileCount()) {
-        builder.module(syntax.file(file).root());
-        file += 1;
-    }
+    builder.outsideDeclarations(syntax.count());
     return builder.finish();
 }

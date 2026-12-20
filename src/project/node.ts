@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { uint32 } from "../platform/core.js";
 import { Choice } from "../platform/choice.js";
 import type { ModuleKey, ProjectLimits } from "../model/project.js";
-import { type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
+import { type ModuleMapping, type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 export class FileInput {
     readonly #key: ModuleKey;
@@ -64,7 +64,8 @@ export class FileFailure {
 
 export type FileRead = Choice<SourceProject, FileFailure>;
 
-export function readProject(root: ProjectRoot, files: readonly FileInput[], limits: ProjectLimits): FileRead {
+export function readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[],
+    limits: ProjectLimits): FileRead {
     const inputs: SourceInput[] = [];
     let index: uint32 = 0;
     for (const file of files) {
@@ -81,5 +82,5 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], limi
         inputs.push(new SourceInput(file.key(), file.logicalPath(), file.diagnosticPath(), bytes));
         index += 1;
     }
-    return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, limits));
+    return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits));
 }

@@ -25,6 +25,7 @@ can refer to its site but cannot emit it again.
 | IN05 | Malformed UTF-8: module key and diagnostic path |
 | IN06 | Missing requested root: requested key, from `binding/modules` |
 | IN07 | Repeated library root: repeated key, from `binding/modules` |
+| IN08 | Invalid mapping shape, owner, specifier, destination or duplicate mapping; destination key when validated |
 
 Record exactly one input issue for this slice. Use [admission order](PROJECT.md#admission-order)
 as follows: validate envelope and root, then limits, count, row shapes,

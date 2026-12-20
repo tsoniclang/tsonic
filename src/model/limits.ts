@@ -8,6 +8,8 @@ export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" 
 
 export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
 
+export type LinkCode = "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06";
+
 export type SourceCode =
     | LexicalCode
     | "SYN03"
@@ -18,6 +20,7 @@ export type SourceCode =
     | "BIND02"
     | "BIND03"
     | "BIND04"
+    | LinkCode
     | "SIG01"
     | "SIG02"
     | "SIG03"
@@ -33,8 +36,8 @@ export type SourceCode =
     | "BODY04"
     | "BODY05";
 
-export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SyntaxCharge = "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
+export type SemanticCharge = "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

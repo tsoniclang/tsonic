@@ -1,0 +1,105 @@
+import type { Span } from "../model/span.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { Completions, type ModuleForm } from "./events.js";
+import { failure, keyword, reserved, word } from "./grammar.js";
+import type { Scanner } from "./scan.js";
+import type { SyntaxBuilder } from "./tree.js";
+
+function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolean, allTypes: boolean,
+    reports: mut<Reports>): boolean {
+    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "ModuleList", false);
+    const first = events.count();
+    const start = scanner.start();
+    if (!reports.admitNodes("link", 2, scanner.span())) return false;
+    let name = scanner.span();
+    let text = scanner.decodedName();
+    let forbidden = reserved(scanner);
+    if (scanner.wordIs("default")) return failure(scanner, reports, "BindingName", "ModuleList", true);
+    const maybeType = keyword(scanner, "type");
+    if (!scanner.scan(reports)) return false;
+    let typeOnly = false;
+    let alias = false;
+    let earlierAlias: Span | null = null;
+    if (maybeType && word(scanner.kind())) {
+        const marker = keyword(scanner, "as");
+        const second = scanner.span();
+        const decoded = scanner.decodedName();
+        const invalid = reserved(scanner);
+        if (scanner.wordIs("default")) return failure(scanner, reports, "BindingName", "ModuleList", true);
+        if (!scanner.scan(reports)) return false;
+        if (marker && word(scanner.kind())) {
+            alias = true;
+            if (keyword(scanner, "as")) {
+                const third = scanner.span();
+                if (!scanner.scan(reports)) return false;
+                if (word(scanner.kind())) typeOnly = true;
+                else earlierAlias = third;
+            }
+        } else typeOnly = true;
+        if (typeOnly) {
+            if (allTypes) return failure(scanner, reports, "Comma", "ModuleList", false);
+            name = second;
+            text = decoded;
+            forbidden = invalid;
+        }
+    }
+    events.text("LinkName", name, text);
+    let end = name.end();
+    if (earlierAlias !== null) {
+        if (!reports.admitNodes("link", 1, earlierAlias)) return false;
+        events.text("LinkName", earlierAlias, null);
+        end = earlierAlias.end();
+    } else if (alias || keyword(scanner, "as")) {
+        if (!alias && !scanner.scan(reports)) return false;
+        if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "ModuleList", false);
+        if (scanner.wordIs("default")) return failure(scanner, reports, "BindingName", "ModuleList", true);
+        if (importing && reserved(scanner)) {
+            reports.report(Finding.reserved(scanner.span(), scanner.spelling()));
+            return false;
+        }
+        if (!reports.admitNodes("link", 1, scanner.span())) return false;
+        events.text("LinkName", scanner.span(), scanner.decodedName());
+        end = scanner.end();
+        if (!scanner.scan(reports)) return false;
+    } else if (importing && forbidden) {
+        reports.report(Finding.reserved(name, text ?? scanner.raw(name)));
+        return false;
+    }
+    events.close(typeOnly ? "TypeLink" : "Link", scanner.range(start, end), first);
+    return true;
+}
+
+export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
+    form: ModuleForm, reports: mut<Reports>): boolean {
+    const importing = form === "Import" || form === "TypeImport";
+    const allTypes = form === "TypeImport" || form === "TypeExport";
+    if (scanner.kind() !== "LBrace") return failure(scanner, reports, "LBrace", "ModuleList", true);
+    if (!reports.admitNodes("link", 1, scanner.range(start, scanner.end()))) return false;
+    if (!scanner.scan(reports)) return false;
+    const events = new Completions();
+    while (true) {
+        if (!item(scanner, events, importing, allTypes, reports)) return false;
+        if (scanner.kind() !== "Comma") break;
+        if (!scanner.scan(reports)) return false;
+        if (scanner.kind() === "RBrace") break;
+    }
+    if (scanner.kind() !== "RBrace") return failure(scanner, reports, "RBrace", "ModuleList", false);
+    let end = scanner.end();
+    if (!scanner.scan(reports)) return false;
+    if (keyword(scanner, "from")) {
+        if (!scanner.scan(reports)) return false;
+        if (scanner.kind() !== "String") return failure(scanner, reports, "String", "ModuleList", false);
+        if (!reports.admitNodes("link", 1, scanner.span())) return false;
+        events.text("ModulePath", scanner.span(), scanner.stringValue());
+        end = scanner.end();
+        if (!scanner.scan(reports)) return false;
+    } else if (importing) return failure(scanner, reports, "From", "ModuleList", false);
+    const semicolon = scanner.kind() === "Semicolon";
+    if (!semicolon && scanner.kind() !== "End" && !scanner.lineBefore()) {
+        return failure(scanner, reports, "Semicolon", "ModuleList", false);
+    }
+    events.close(form, scanner.range(start, semicolon ? scanner.end() : end), 0);
+    if (!builder.appendItem(false, events, reports)) return false;
+    return !semicolon || scanner.scan(reports);
+}

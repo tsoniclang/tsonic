@@ -1,6 +1,6 @@
 import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
-import { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedRoot, CheckedType, CheckedUse,
+import { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
     ExitRange } from "./observations.js";
 import { type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";
@@ -20,6 +20,15 @@ export class CheckedProgram {
         const result = this.#data.refs.validate("module", module, this.#data.syntax.fileCount());
         if (!result.ok()) return Read.failure(result.issue());
         return Read.success(new SourceUnit(this.#data, this.#data.syntax.file(result.value())));
+    }
+
+    link(reference: NodeRef): Read<CheckedLink> {
+        const position = this.#data.refs.validate("node", reference, this.#data.syntax.count());
+        if (!position.ok()) return Read.failure(position.issue());
+        const node = new NodeId(position.value());
+        const binding = this.#data.bindings.link(node);
+        if (binding === null) return Read.crossed();
+        return Read.success(new CheckedLink(this.#data, binding));
     }
 
     declaration(reference: DeclarationRef): Read<CheckedDeclaration> {

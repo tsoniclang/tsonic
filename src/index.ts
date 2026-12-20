@@ -1,11 +1,11 @@
 export { checkSource } from "./check/session.js";
 export { Accepted, Rejected, Invalid, Limited } from "./checked/outcome.js";
 export { ModuleKey, ProjectLimits } from "./model/project.js";
-export { ProjectRoot, SourceInput, SourceProject } from "./project/input-data.js";
+export { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./project/input-data.js";
 
 export type { InputIssues, Outcome, OutcomeKind } from "./checked/outcome.js";
 export type { CheckedProgram } from "./checked/program.js";
-export type { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedRoot, CheckedType, CheckedUse,
+export type { CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
     ExitRange } from "./checked/observations.js";
 export type { ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";

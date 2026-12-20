@@ -201,11 +201,12 @@ export class BodyBuilder {
         this.sites = new Sites(nodes);
     }
 
-    module(this: mut<BodyBuilder>, root: NodeId): void {
+    outsideDeclarations(this: mut<BodyBuilder>, limit: uint32): void {
         if (this.entries === null) throw new Error("Closed bodies");
-        if (root.index() !== this.declarations.count()) throw new Error("Module outside syntax order");
-        this.declarations.append(0);
-        this.sites.add(null, null);
+        while (this.declarations.count() < limit) {
+            this.declarations.append(0);
+            this.sites.add(null, null);
+        }
     }
 
     private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,

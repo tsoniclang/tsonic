@@ -39,7 +39,12 @@ export class Scanner {
     span(): Span { return this.range(this.start(), this.end()); }
 
     spelling(): string {
-        const text = this.decodedName() ?? this.source.slice(this.start(), this.end());
+        return this.decodedName() ?? this.raw(this.span());
+    }
+
+    raw(span: Span): string {
+        if (this.key.compare(span.key()) !== 0) throw new Error("Foreign spelling");
+        const text = this.source.slice(span.start(), span.end());
         if (text === null) throw new Error("Invalid token range");
         return text;
     }

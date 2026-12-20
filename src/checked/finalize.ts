@@ -1,3 +1,4 @@
+import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/operations.js";
 import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
@@ -5,8 +6,7 @@ import { Choice } from "../platform/choice.js";
 import type { uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Syntax } from "../syntax/tree.js";
-import { ProgramData } from "./data.js";
+import { ApplicationEntry, ProgramData } from "./data.js";
 import { CheckedProgram } from "./program.js";
 
 function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
@@ -28,13 +28,21 @@ function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, r
     }
 }
 
-export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
+export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
     selected: Choice<DeclarationId, Uint32Vector>): CheckedProgram {
+    const syntax = closure.syntax;
     if (syntax.definitionCount() !== bindings.count() || headers.count() !== bindings.count()
         || bodies.contextCount() !== bindings.count()) throw new Error("Unclosed module");
     for (let index: uint32 = 0; index < syntax.fileCount(); index += 1) {
         const file = syntax.file(index);
         if (!file.parsed.complete() || bodies.contextFor(file.root()) !== null) throw new Error("Unclosed module");
+        for (let position = file.start; position < file.end(); position += 1) {
+            const site = new NodeId(position);
+            const kind = syntax.kind(site);
+            if ((kind === "Link" || kind === "TypeLink") && bindings.link(site) === null) {
+                throw new Error("Unresolved module binding");
+            }
+        }
     }
     let functions: uint32 = 0;
     let entries: uint32 = 0;
@@ -113,7 +121,8 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
             }
             if (operation.kind === "FunctionValue") {
                 const target = bindings.value(syntax, scope, site);
-                if (target === null || target.kind !== "Family" || target.first().index() !== operation.declaration.index()
+                if (target === null || target === "Absence" || target.kind !== "Family" || target.count() !== 1
+                    || target.at(0).index() !== operation.declaration.index()
                     || bodies.entryFor(operation.declaration) === null
                     || operation.type.index() !== headers.callableType(operation.declaration).index()) {
                     throw new Error("Crossed function value");
@@ -143,11 +152,17 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
     if (functions + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     if (!selected.isLeft()) {
         const roots = selected.right();
-        if (roots.count() === 0) throw new Error("No library root");
+        if (roots !== closure.roots || roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
         return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.right(roots)));
     }
     const root = bodies.entryFor(selected.left());
     if (root === null) throw new Error("No published application entry");
-    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.left(root)));
+    const file = syntax.file(closure.roots.at(0));
+    const name = file.findName("main");
+    if (closure.roots.count() !== 1 || name === null || bindings.exportedValue(name)?.at(0).index() !== selected.left().index()) {
+        throw new Error("Crossed application root");
+    }
+    const published = new ApplicationEntry(file.position, root);
+    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, Choice.left(published)));
 }

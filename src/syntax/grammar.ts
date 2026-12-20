@@ -4,6 +4,10 @@ import type { mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
+export function keyword(scanner: Scanner, name: string): boolean {
+    return scanner.kind() === "Word" && scanner.decodedName() === null && scanner.wordIs(name);
+}
+
 export function reserved(scanner: Scanner): boolean {
     switch (scanner.wordLength()) {
         case 2: return scanner.wordIs("do")

@@ -9,7 +9,9 @@ checks the test clients; it does not check user programs.
 
 The frontend accepts an explicitly selected module with one exported
 `main(): void`, or `ProjectRoot.library([firstKey, secondKey])` for a library
-with no implicit call. It checks private helpers in the selected modules too. Fixed positional signatures,
+with no implicit call. Named imports and re-exports follow relative `.js`
+paths and explicit package mappings, never physical file locations. Private
+helpers are checked in every reached module. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader. A
 template has a checked body, not an executable entry. Functions can return
@@ -25,7 +27,7 @@ import { Accepted, checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInp
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(ProjectRoot.application(key), [file], new ProjectLimits(1, 31, 5, 0, 128, 21));
+const input = new SourceProject(ProjectRoot.application(key), [file], [], new ProjectLimits(1, 31, 5, 0, 128, 21));
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();
@@ -36,6 +38,10 @@ if (result.kind() === Accepted) {
 
 The six limits cover modules, source bytes, syntax nodes, diagnostics,
 maximum active nesting depth and cumulative semantic work.
+For example, `new ModuleMapping("app", "geometry", key)` routes imports
+of `"geometry"` in package instance `app` to the supplied module key. Pass
+the mappings as the third project argument. Each `program.link(node)`
+exposes both the [immediate source and the original declarations](spec/current/implementation/P02/MODULES.md).
 Read the [outcome and reference contracts](spec/current/implementation/P01/PUBLICATION.md)
 for invalid projects, source errors, exhausted limits and cross-program reads.
 

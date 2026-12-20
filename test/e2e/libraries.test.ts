@@ -10,7 +10,7 @@ const empty = new ModuleKey("alpha", "empty");
 const outside = new ModuleKey("alpha", "between");
 
 function library(keys: ModuleKey[], rows: SourceInput[], limits = generous) {
-    return checkSource(new SourceProject(ProjectRoot.library(keys), rows, limits));
+    return checkSource(new SourceProject(ProjectRoot.library(keys), rows, [], limits));
 }
 
 test("the root order is not declaration order, an entry call or the available inventory", () => {
@@ -116,7 +116,7 @@ test("library identity validation precedes syntax, including empty and repeated 
     const program = library([empty], inputs).program();
     assert.equal(program.entries().count(), 0);
     assert.equal(program.modules().count(), 1);
-    const application = checkSource(new SourceProject(ProjectRoot.application(first), [source(good, first)], generous));
+    const application = checkSource(new SourceProject(ProjectRoot.application(first), [source(good, first)], [], generous));
     assert.equal(application.program().root().kind(), "Application");
     assert.throws(() => application.program().root().libraryCount());
 });

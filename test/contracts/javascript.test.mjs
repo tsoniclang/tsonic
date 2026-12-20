@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSource, Invalid, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const root = new ModuleKey("package", "entry");
 const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff);
-const project = (inputs) => new SourceProject(ProjectRoot.application(root), inputs, limits);
+const project = (inputs) => new SourceProject(ProjectRoot.application(root), inputs, [], limits);
 const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
 
 function invalid(input, code, field) {
@@ -17,23 +17,23 @@ function invalid(input, code, field) {
 test("untyped projects cannot pass a structural imitation or silently coerce limits or views", () => {
     for (const value of [null, {}, undefined, { ...project([]) }]) invalid(value, "IN01", "project");
     for (const key of [null, {}, new ModuleKey("", "entry"), new ModuleKey("pkg", "\ud800")]) {
-        invalid(new SourceProject(ProjectRoot.application(key), [], limits), "IN01", "root");
+        invalid(new SourceProject(ProjectRoot.application(key), [], [], limits), "IN01", "root");
     }
-    invalid(new SourceProject(root, [file(new Uint8Array())], limits), "IN01", "root");
+    invalid(new SourceProject(root, [file(new Uint8Array())], [], limits), "IN01", "root");
     for (const keys of [null, {}, [], [null], [new ModuleKey("", "a")], [root, root]]) {
-        invalid(new SourceProject(ProjectRoot.library(keys), [file(new Uint8Array())], limits), "IN01", "root");
+        invalid(new SourceProject(ProjectRoot.library(keys), [file(new Uint8Array())], [], limits), "IN01", "root");
     }
     invalid(project(null), "IN01", "inputs");
-    invalid(new SourceProject(ProjectRoot.application(root), [], {}), "IN01", "limits");
+    invalid(new SourceProject(ProjectRoot.application(root), [], [], {}), "IN01", "limits");
     for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
         for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth", "work"].entries()) {
             const caps = [1, 31, 5, 0, 128, 21];
             caps[index] = amount;
-            invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(...caps)), "IN02", field);
+            invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(...caps)), "IN02", field);
         }
     }
-    invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
-    invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
+    invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
+    invalid(new SourceProject(ProjectRoot.application(root), [], [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
     invalid(project(new Array(1)), "IN03", "row");
     invalid(project([{}]), "IN03", "row");
     invalid(project([new SourceInput(null, "a", "b", new Uint8Array())]), "IN03", "key");
@@ -60,4 +60,21 @@ test("copied and wrong-domain references cannot select even an in-range row", ()
         assert.equal(program.use(foreign.body(), ref).issue().code(), "REF02");
     }
     assert.equal(program.use(body, entry.context()).value().kind(), "Block");
+});
+
+test("mapping admission rejects the retired constructor, wrong rows and forged destinations before lookup", () => {
+    const selection = ProjectRoot.application(root);
+    invalid(new SourceProject(selection, [], limits), "IN08", "mappings");
+    const mapping = new ModuleMapping("package", "name", root);
+    for (const mappings of [null, {}, [null], [{}], [undefined], new Array(1), [{ ...mapping }],
+        [new ModuleMapping("", "name", root)], [new ModuleMapping("package", "", root)],
+        [new ModuleMapping("package", "name", null)], [new ModuleMapping("package", "name", { ...root })]]) {
+        invalid(new SourceProject(selection, [], mappings, limits), "IN08", "mappings");
+    }
+    const list = [mapping, mapping];
+    Object.defineProperty(list, 0, { get() { assert.fail("read a refused mapping"); } });
+    const outcome = checkSource(new SourceProject(selection, [], list, new ProjectLimits(1, 0, 0, 0, 1, 1)));
+    assert.equal(outcome.kind(), Limited);
+    assert.equal(outcome.limit().dimension(), "work");
+    assert.equal(outcome.limit().site().operation(), "inventory");
 });

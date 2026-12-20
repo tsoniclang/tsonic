@@ -6,10 +6,11 @@ export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType
 export type InfixForm = "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
 export type ExpressionForm = "GroupedExpression" | "LogicalNot" | "Conditional" | InfixForm;
 type LiteralForm = "TrueLiteral" | "FalseLiteral" | "NullLiteral";
-type EnclosingForm = ExpressionForm | "Return" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
+type EnclosingForm = ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
-type NameForm = "BindingName" | "TypeName" | "TypeHead" | "ValueName";
-export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral";
+type NameForm = "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
+export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral" | "ModulePath";
 
 export class Completion implements ImplicitlyCopyable {
     readonly form: Form;
@@ -30,7 +31,7 @@ export class Completions {
     count(): uint32 { return this.events.count(); }
     at(position: uint32): Completion { return this.events.at(position); }
 
-    text(this: mut<Completions>, form: NameForm | "StringLiteral", span: Span, decoded: string | null): void {
+    text(this: mut<Completions>, form: NameForm | "StringLiteral" | "ModulePath", span: Span, decoded: string | null): void {
         this.decoded.append(decoded);
         this.events.append(new Completion(form, span, 1));
     }
