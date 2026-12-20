@@ -1,14 +1,15 @@
 import type { Bindings } from "../binding/scopes.js";
-import { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import { Control } from "./control.js";
 import { LocalFlow } from "./locals.js";
-import { Initialization } from "./members.js";
+import { Initialization, type Split } from "./initialization.js";
 import { checkStatement } from "./expressions.js";
-import { type Bodies, BodyBuilder, CheckedBody, type ExitKind } from "./operations.js";
+import { type Bodies, BodyBuilder, CheckedBody, Completion } from "./operations.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
@@ -20,7 +21,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         builder.outsideDeclarations(definition.index());
         const constructor = syntax.kind(definition) === "Constructor";
         if (syntax.kind(definition) === "Class" && bindings.initializer(id) === null) {
-            new Initialization(id).complete(syntax, bindings, bindings.nameNode(id), reports);
+            new Initialization(id, syntax).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Field" || syntax.kind(definition) === "TypeAlias") {
@@ -36,46 +37,60 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             continue;
         }
         const parent = bindings.parent(id);
-        const initialization = constructor && parent !== null ? new Initialization(parent) : null;
+        const writes = new Initialization(constructor ? parent : null, syntax);
         const result = headers.resultType(id);
         const kind = headers.types().kind(result);
-        const end = bindings.extent(id);
-        const locals = new LocalFlow();
+        const control = new Control(syntax, block);
+        const locals = new LocalFlow(writes);
+        const exits = new List<Completion>();
+        const branches = new List<Split>();
         let valid = true;
-        let exit: ExitKind = "Normal";
-        let source = block;
-        for (let index = block.index() + 1; index < end;) {
-            const statement = new NodeId(index);
-            if (syntax.kind(statement) === "Block") {
-                index += 1;
+        while (true) {
+            const point = control.point();
+            if (point === "End") break;
+            if (point === "Alternate") {
+                const split = branches.at(branches.count() - 1);
+                if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
+                control.alternate();
                 continue;
             }
-            index = syntax.subtreeEnd(statement);
-            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, initialization, reports);
+            if (point === "Join") {
+                if (!writes.join(branches.pop(), control.thenContinues(), control.live(), syntax.span(control.selection()), reports)) return null;
+                control.join();
+                continue;
+            }
+            const statement = control.statement();
+            const form = syntax.kind(statement);
+            writes.enter(control.live());
+            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, reports);
             if (reports.stopped()) return null;
             if (completion === null) valid = false;
-            const terminator = completion ?? (syntax.kind(statement) === "Return" ? "Return" : "Normal");
-            if (exit === "Normal" && terminator === "Return" && initialization !== null) {
-                if (!initialization.complete(syntax, bindings, statement, reports)) valid = false;
+            const terminator = completion ?? (form === "Return" ? "Return" : "Normal");
+            if (control.live() && terminator !== "Normal") {
+                if (terminator === "Return" && !writes.complete(syntax, bindings, statement, reports)) valid = false;
                 if (reports.stopped()) return null;
+                exits.append(new Completion(terminator, statement));
             }
-            if (exit === "Normal" && terminator !== "Normal") {
-                exit = terminator;
-                source = statement;
-            }
+            if (form === "If") {
+                const action = builder.action(statement);
+                const outcome = action?.kind === "Branch" ? action.outcome : "Either";
+                branches.append(writes.split(statement));
+                control.advance(terminator !== "Normal", outcome);
+            } else control.advance(terminator !== "Normal", null);
         }
-        if (exit === "Normal" && initialization !== null) {
-            if (!initialization.complete(syntax, bindings, block, reports)) valid = false;
+        if (control.live()) {
+            exits.append(new Completion("Normal", block));
+            if (!writes.complete(syntax, bindings, block, reports)) valid = false;
             if (reports.stopped()) return null;
         }
-        if (exit === "Normal" && kind !== "Void") {
+        if (control.live() && kind !== "Void") {
             const bodySpan = syntax.span(block);
             const end = bodySpan.end();
             if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), kind))) return null;
             valid = false;
         }
         builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,
-            headers.callableType(id), result, exit, source) : null);
+            headers.callableType(id), result, exits) : null);
     }
     builder.outsideDeclarations(syntax.count());
     return builder.finish();

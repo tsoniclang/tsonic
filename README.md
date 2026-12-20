@@ -19,8 +19,8 @@ The core `@reference` decorator enables identity comparison, not copying.
 A value class can opt into `Copyable` for explicit `copy(value)` or
 `ImplicitlyCopyable` for ordinary value binding as well. Both require
 matching copy rights on every stored field.
-The checker resolves field selection, private access, and straight-line
-constructor initialization. For example, `new Pixel(3)` selects the
+The checker resolves field selection, private access, and constructor
+initialization across branches. For example, `new Pixel(3)` selects the
 constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.
 An instance method reads its receiver, implicitly or through the explicit
 first slot `this: Pixel`. A static method selects the class, not an instance.
@@ -30,8 +30,10 @@ are checked in source order. Compound assignments require an initialized
 writable path, including through nested fields. A use exposes the local it refers to,
 including when the same name is shadowed. A parameter or receiver such as
 `this: mut<Pixel>` takes exclusive access. `edit(p.red, p.green)` can take
-two writable fields, but `edit(p.red, p.red)` cannot. Control flow beyond
-straight-line statements and conditional expressions remains open. An open template has a checked body, not an
+two writable fields, but `edit(p.red, p.red)` cannot. An `if`/`else` checks both arms but only combines facts from the ones
+that can continue. For example, after `if (flag) return 0; else x = 1;`,
+a later read of `x` is initialized. Each reachable return and any normal
+fallthrough has an exit in the checked body. Loops remain open. An open template has a checked body, not an
 executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker

@@ -93,3 +93,22 @@ colon, and the initializer. Without an initializer, require an annotated
 termination rule applies to all three. Never interpret an assignment to
 a local as a declaration. Keep the defining node as the identity, not an
 extra module declaration or callable context.
+
+## Statement selections
+
+An If node owns the condition and one or two statements, in order.
+Charge its node and enter depth at `if`, before reading the mandatory
+opening parenthesis. Those parentheses delimit the condition; extra
+expression parentheses remain GroupedExpression nodes. Reuse the general
+expression parser and close the test at its own right parenthesis. Check
+both braced and unbraced statements. Require a block around lexical
+declarations in either arm. A missing arm before a brace, `else` or EOF
+reports SYN03 expecting Statement at the actual token.
+
+Maintain a single iterative stack of pending statement constructs. Completing
+a statement gives the nearest still-unmatched If first claim on `else`.
+An else-if is an If in the second arm. Close through the last actual arm;
+never manufacture an empty block for an omitted alternative. Cache each
+selection's subtree width like a block. Track open braces independently
+of selection depth for top-level recovery. Rejected and deeply nested forms
+must make progress without depending on the engine stack.

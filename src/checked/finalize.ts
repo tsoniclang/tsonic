@@ -1,10 +1,12 @@
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Bodies } from "../check/operations.js";
+import type { Bodies, CheckedBody } from "../check/operations.js";
 import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Choice } from "../platform/choice.js";
+import { Control } from "../check/control.js";
 import type { uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
 import { CheckedProgram } from "./program.js";
@@ -26,6 +28,43 @@ function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, r
             throw new Error("Missing annotation use");
         }
     }
+}
+
+function checkExits(syntax: Syntax, bodies: Bodies, body: CheckedBody): void {
+    const control = new Control(syntax, body.body());
+    let next: uint32 = 0;
+    while (true) {
+        const point = control.point();
+        if (point === "End") break;
+        if (point === "Alternate") {
+            control.alternate();
+            continue;
+        }
+        if (point === "Join") {
+            control.join();
+            continue;
+        }
+        const statement = control.statement();
+        const kind = syntax.kind(statement);
+        const exit = next < body.exitCount() ? body.exit(next) : null;
+        const terminal = exit !== null && exit.source.index() === statement.index();
+        if (terminal) {
+            if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")) {
+                throw new Error("Invalid terminal statement");
+            }
+            next += 1;
+        } else if (control.live() && kind === "Return") throw new Error("Skipped return exit");
+        const action = bodies.actionAt(statement);
+        if (kind === "If" && (action?.kind !== "Branch"
+            || (control.live() && (action.outcome === "Neither") !== terminal))) throw new Error("Unclosed branch");
+        control.advance(terminal, action?.kind === "Branch" ? action.outcome : null);
+    }
+    if (control.live()) {
+        const exit = body.exit(next);
+        if (exit.kind !== "Normal" || exit.source.index() !== body.body().index()) throw new Error("Missing fallthrough");
+        next += 1;
+    }
+    if (next !== body.exitCount()) throw new Error("Unconsumed body exit");
 }
 
 export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
@@ -179,25 +218,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || bodies.exitOf(scope, context) !== body) {
             throw new Error("Inconsistent checked entry");
         }
-        const exit = body.exit();
-        const source = body.exitSource().index();
-        let found = exit === "Normal" && source === block.index();
         const end = bindings.extent(declaration);
-        for (let index = block.index() + 1; index < end;) {
-            const statement = new NodeId(index);
-            if (syntax.kind(statement) === "Block") {
-                index += 1;
-                continue;
-            }
-            index = syntax.subtreeEnd(statement);
-            const returned = syntax.kind(statement) === "Return";
-            if (statement.index() === source) {
-                found = exit === "NoReturn" || (exit === "Return" && returned);
-                break;
-            }
-            if (returned) throw new Error("Skipped return exit");
-        }
-        if (!found) throw new Error("Wrong body exit");
+        checkExits(syntax, bodies, body);
         for (let index = block.index() + 1; index < end; index += 1) {
             const site = new NodeId(index);
             if (syntax.kind(site) === "Block") {
@@ -209,6 +231,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const form = syntax.kind(site);
             if ((form === "IntegerLiteral" || form === "FloatLiteral") !== (operation.kind === "Numeric")) {
                 throw new Error("Numeric payload outside its source literal");
+            }
+            if (form === "If") {
+                const test = bodies.actionAt(syntax.child(site, 0));
+                const type = test === null ? null : headers.types().kind(test.type);
+                if (operation.kind !== "Branch" || (type !== "Boolean" && type !== "Never")
+                    || (type === "Never" && operation.outcome !== "Neither")) throw new Error("Invalid discriminator");
             }
             if (form === "Let" || form === "Const" || form === "UninitializedLet") {
                 const name = syntax.child(site, 0);
@@ -269,13 +297,13 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     if (operation.kind !== "ReplaceParameter" || operation.parameter !== place.parameter
                         || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid parameter write");
                 } else if (place?.kind === "LocalPlace") {
-                    if ((operation.kind !== "InitializeLocal" && operation.kind !== "ReplaceLocal")
+                    if ((operation.kind !== "InitializeLocal" && operation.kind !== "ConditionalLocalWrite" && operation.kind !== "ReplaceLocal")
                         || place.local.index() !== operation.local.index() || headers.types().kind(operation.type) !== "Void") {
                         throw new Error("Invalid local write");
                     }
-                } else if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ReplaceField")
+                } else if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ConditionalFieldWrite" && operation.kind !== "ReplaceField")
                     || place.field.index() !== operation.field.index() || headers.types().kind(operation.type) !== "Void"
-                    || (operation.kind === "ReplaceField" && syntax.readonlyField(bindings.definition(place.field)))) {
+                    || (operation.kind !== "InitializeField" && syntax.readonlyField(bindings.definition(place.field)))) {
                     throw new Error("Invalid field write");
                 }
             }

@@ -37,7 +37,7 @@ test("void functions expose distinct checked entries and uses", () => {
         assert.equal(current.body.callableType().index(), headers.callableType(current.declaration).index());
         assert.equal(current.body.resultType().index(), headers.resultType(current.declaration).index());
         const scope = bindings.blockScope(current.declaration);
-        assert.equal(bodies.exitOf(scope, current.context)?.exit(), "Normal");
+        assert.equal(bodies.exitOf(scope, current.context)?.exit(0).kind, "Normal");
     }
     assert.equal(bodies.useAt(bindings.definition(helper), mainContext), null);
     assert.equal(bodies.useAt(bindings.definition(main), helperContext), null);

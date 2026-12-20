@@ -164,19 +164,19 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             continue;
         }
 
-        const count = syntax.childCount(node);
+        const count = action.kind === "Branch" ? 1 : syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = selectedSignature(action);
         if (signature !== null) {
             pending.append(held.untilReturn());
             scheduleCall(syntax, bindings, headers, pending, node, action, signature);
-        } else if (action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField") {
+        } else if (action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
             pending.append(held.untilReturn());
             pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
             pending.append(new Operand(syntax.child(node, 0), action.kind === "Compound" ? "Mut" : "Address", null, null));
         } else if (action.kind !== "DeclareLocal" && action.kind !== "Construct") {
             const start = action.kind === "BindLocal" ? count - 1
-                : action.kind === "ReplaceLocal" || action.kind === "ReplaceParameter" || action.kind === "InitializeLocal"
+                : action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceLocal" || action.kind === "ReplaceParameter" || action.kind === "InitializeLocal"
                     || action.kind === "CheckOverflow" ? 1 : 0;
             for (let index = count; index > start; index -= 1) {
                 pending.append(new Operand(syntax.child(node, index - 1), "Evaluate", null, null));

@@ -2,11 +2,11 @@ import { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { accepts, supportsCopy } from "../types/relations.js";
+import type { Initialization } from "./initialization.js";
 import { type BodyBuilder, LocalAction } from "./operations.js";
 
 export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId,
@@ -36,8 +36,10 @@ export function declareLocal(syntax: Syntax, headers: Headers, builder: mut<Body
 }
 
 export class LocalFlow {
-    private writes = new PairIndex();
+    readonly writes: Initialization;
     private facts: ScalarFacts | null = null;
+
+    constructor(writes: Initialization) { this.writes = writes; }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
         if (this.facts === null) this.facts = new ScalarFacts();
@@ -48,7 +50,7 @@ export class LocalFlow {
         destination: "Write" | "Update" | null, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
-        if (binding === null || (binding.kind === "DeclareLocal" && destination !== "Write" && this.writes.lookup(local.index(), 0) === null)) {
+        if (binding === null || (binding.kind === "DeclareLocal" && destination !== "Write" && !this.writes.readableLocal(local))) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -76,8 +78,8 @@ export class LocalFlow {
                 syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
             return null;
         }
-        const initialize = builder.action(local)?.kind === "DeclareLocal"
-            && this.writes.insert(local.index(), 0, node.index()) === null;
-        return new LocalAction(initialize ? "InitializeLocal" : "ReplaceLocal", types.primitive("Void"), local);
+        const state = builder.action(local)?.kind === "DeclareLocal" ? this.writes.installLocal(local) : "Ready";
+        const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
+        return new LocalAction(action, types.primitive("Void"), local);
     }
 }

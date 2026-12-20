@@ -113,7 +113,7 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form === "Block") {
+            } else if (event.form === "Block" || event.form === "If") {
                 payload = event.width;
             } else if (position === last && exported) {
                 payload = 1;
@@ -321,7 +321,7 @@ export class Syntax {
     }
 
     subtreeEnd(node: NodeId): uint32 {
-        if (this.kind(node) === "Block") {
+        if (this.kind(node) === "Block" || this.kind(node) === "If") {
             const file = this.fileOf(node);
             return node.index() + file.parsed.rows.payloads.at(node.index() - file.start);
         }

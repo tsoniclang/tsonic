@@ -10,7 +10,7 @@ export type { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedExit, Checke
 export type { CoreRef, ContextRange, ContextRef, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeRange, SourceUnit } from "./checked/source.js";
-export type { ExitKind, UseKind } from "./check/operations.js";
+export type { BranchOutcome, ExitKind, UseKind } from "./check/operations.js";
 export type { InputCode, InputIssue } from "./model/admission.js";
 export type { Actual, Diagnostic, Diagnostics, Expected, Location, RelatedSites } from "./model/issues.js";
 export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";

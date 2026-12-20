@@ -123,3 +123,36 @@ test("cuts the second sibling when the node budget is one short", () => {
     sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 0)), 0, 26);
     sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 1)), 27, 58);
 });
+
+test("a statement selection preserves the real condition, consequent extent and else-if boundary", () => {
+    const text = "function run():void{if (true) { return; } else if (false) return; return;}";
+    const { syntax, reports } = parsed(text);
+    assert.equal(reports.errorCount(), 0);
+    const body = syntax.body(syntax.definition(0));
+    assert.equal(syntax.childCount(body), 2);
+    const branch = syntax.child(body, 0);
+    const then = syntax.child(branch, 1);
+    const alternative = syntax.child(branch, 2);
+    assert.equal(syntax.kind(branch), "If");
+    assert.equal(syntax.kind(syntax.child(branch, 0)), "TrueLiteral");
+    assert.equal(syntax.kind(then), "Block");
+    assert.equal(syntax.kind(alternative), "If");
+    assert.equal(syntax.childCount(alternative), 2);
+    assert.equal(syntax.subtreeEnd(then), alternative.index());
+    assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).index());
+    sameSpan(syntax.span(branch), text.indexOf("if ("), text.lastIndexOf(" return;"));
+    sameSpan(syntax.span(alternative), text.lastIndexOf("if ("), text.lastIndexOf(" return;"));
+    assert.equal(refused(text, syntax.count() - 1).limit().dimension(), "nodes");
+    assert.equal(parsed(text, syntax.count()).syntax.count(), syntax.count());
+});
+
+test("a missing conditional arm reports a missing statement and recovery reaches the next declaration", () => {
+    const prefix = "function f():void{if(true)return;else";
+    const text = prefix + "} function next():void{}";
+    const { syntax, diagnostic } = single(text, "SYN03", prefix.length, prefix.length + 1);
+    assert.equal(diagnostic.expected(), "Statement");
+    assert.equal(diagnostic.actual(), "RBrace");
+    assert.equal(diagnostic.production(), null);
+    assert.equal(syntax.definitionCount(), 1);
+    assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(0))), "next");
+});

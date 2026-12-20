@@ -12,9 +12,9 @@ import { checkAccess, needsAccessCheck } from "./access.js";
 import { arithmetic, checkCount, numericOperator, updateOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
-import { assignField, type Initialization, receiver, selectMember } from "./members.js";
+import { assignField, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
-import { type Action, type BodyBuilder, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import { type Action, type BodyBuilder, Branch, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -222,13 +222,23 @@ function returned(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, annot
 }
 
 function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: Visit, locals: mut<LocalFlow>, initialization: mut<Initialization> | null, reports: mut<Reports>): Action | null {
+    visit: Visit, locals: mut<LocalFlow>, reports: mut<Reports>): Action | null {
+    const initialization = locals.writes.owner === null ? null : locals.writes;
     const node = visit.node;
     const types = headers.types();
     if (visit.operator !== null) {
         return arithmetic(syntax, builder, types, node, visit.operator, visit.expected, visit.checked, visit.update, reports);
     }
     switch (syntax.kind(node)) {
+        case "If": {
+            const test = syntax.child(node, 0);
+            if (!condition(syntax, builder, types, test, reports)) return null;
+            const result = types.primitive("Void");
+            if (visit.blocked) return new Branch(result, "Neither");
+            const truth = locals.constants().query(syntax, builder, types, test, reports);
+            if (truth === null) return null;
+            return new Branch(result, truth === true ? "Then" : truth === false ? "Else" : "Either");
+        }
         case "TrueLiteral": return new EvaluationAction("True", types.primitive("Boolean"));
         case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
         case "StringLiteral": return new EvaluationAction("String", types.primitive("String"));
@@ -283,7 +293,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>,
-    initialization: mut<Initialization> | null, reports: mut<Reports>): ExitKind | null {
+    reports: mut<Reports>): ExitKind | null {
     const pending = new List<Visit>();
     let checkPlaces = false;
     const form = syntax.kind(root);
@@ -294,7 +304,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
         const kind = syntax.kind(node);
-        if (visit.next < (kind === "Member" ? 1 : syntax.childCount(node))) {
+        if (visit.next < (kind === "Member" || kind === "If" ? 1 : syntax.childCount(node))) {
             const child = syntax.child(node, visit.next);
             const position = kind === "Member" ? "Receiver"
                 : kind === "Assign" && visit.next === 0 ? "Write"
@@ -332,7 +342,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
             if (reports.stopped()) return null;
         }
-        let action = decide(syntax, bindings, headers, owner, builder, visit, locals, initialization, reports);
+        let action = decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
         if ((action?.kind === "Arithmetic" || action?.kind === "Compound") && shift(action.operator)) {
             if (!checkCount(syntax, builder, headers.types(), locals.constants(), node, action, reports)) action = null;
         }

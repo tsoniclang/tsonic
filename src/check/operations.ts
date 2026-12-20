@@ -17,13 +17,26 @@ type HeaderUse = "Implements" | DeclarationUse | "ReceiverParameter" | "Receiver
 
 type Evaluation = "ClassQualifier" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
-type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
-type LocalUse = "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
+type FieldUse = "ConditionalFieldWrite" | "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
+type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
+
+export class Branch {
+    readonly kind: "Branch" = "Branch";
+    readonly type: TypeId;
+    readonly outcome: BranchOutcome;
+
+    constructor(type: TypeId, outcome: BranchOutcome) {
+        this.type = type;
+        this.outcome = outcome;
+    }
+}
 
 export class LocalAction {
     readonly kind: LocalUse;
@@ -301,6 +314,16 @@ class Sites {
     }
 }
 
+export class Completion {
+    readonly kind: ExitKind;
+    readonly source: NodeId;
+
+    constructor(kind: ExitKind, source: NodeId) {
+        this.kind = kind;
+        this.source = source;
+    }
+}
+
 export class CheckedBody {
     private readonly definition: uint32;
     private readonly site: uint32;
@@ -308,13 +331,11 @@ export class CheckedBody {
     private readonly local: uint32;
     private readonly signature: uint32;
     private readonly result: uint32;
-    private readonly completion: ExitKind;
-    private readonly exitSite: NodeId;
+    private readonly exits: List<Completion>;
 
     constructor(declaration: DeclarationId, site: NodeId, block: NodeId, scope: ScopeId,
-        callable: TypeId, result: TypeId, completion: ExitKind, source: NodeId) {
-        this.completion = completion;
-        this.exitSite = source;
+        callable: TypeId, result: TypeId, exits: List<Completion>) {
+        this.exits = exits;
         this.definition = declaration.index();
         this.site = site.index();
         this.block = block.index();
@@ -329,8 +350,8 @@ export class CheckedBody {
     scope(): ScopeId { return new ScopeId(this.local); }
     callableType(): TypeId { return new TypeId(this.signature); }
     resultType(): TypeId { return new TypeId(this.result); }
-    exit(): ExitKind { return this.completion; }
-    exitSource(): NodeId { return this.exitSite; }
+    exitCount(): uint32 { return this.exits.count(); }
+    exit(position: uint32): Completion { return this.exits.at(position); }
 }
 
 export class CheckedContext {

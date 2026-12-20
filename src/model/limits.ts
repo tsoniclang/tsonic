@@ -67,7 +67,7 @@ export type SourceCode =
     | "NUM04";
 
 export type SyntaxCharge = "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

@@ -362,3 +362,46 @@ a source without explicit copy permission. Preserve known scalar values
 in constant demands, including exact invalid shift counts. The copy use
 remains in the checked source even when an implementation can elide the
 physical copy. The target must demonstrate independent mutation.
+
+## Selections and normal joins
+
+Use one source cursor for body checking and exit validation. A Branch
+decision checks its discriminator once; its children after the test are
+statement edges, never extra arguments to that test. On an established
+boolean scalar fact expose Then or Else, on an unknown result Either,
+on a test with no normal completion Neither. Do not fold runtime calls,
+or replace the original expression and its evaluation. Check syntax,
+bindings and types even on unchosen arms. Reachability is distinct from
+the state of a binding. An unreachable read has no predecessor requiring
+an initialization proof; it must still have a real binding, a valid type
+and the required permission.
+
+Keep sparse state by actual local binding and constructor field. Empty,
+Partial and Ready distinguish no, possible and definite installation.
+Save only the slots changed under a selection, not the whole environment.
+A binding introduced inside an arm does not contribute an outer slot.
+On finishing the first arm, retain its changes only if it continues;
+restore the original state before entering the alternative. An omitted
+alternative has the incoming facts. At the join, discard terminating
+predecessors, use the sole normal result when only one arm continues,
+and otherwise intersect definite and union possible installations.
+Reapply to the enclosing selection once per changed slot. Charge flow
+work before traversing each affected log range. A stopped pass cannot
+publish the completed prefix.
+
+A read, update or grant on a live edge requires Ready. After an earlier
+conditional installation a plain write produces ConditionalLocalWrite
+or ConditionalFieldWrite; it is neither unconditional initialization
+nor unconditional replacement. Readonly storage cannot be initialized
+when even one continuing predecessor already installed it. Check the
+whole receiver on each reachable constructor return and fallthrough.
+Count ready fields on the current path, undoing counts with the same
+changes; charge before enumerating missing fields for diagnostics.
+Keep the original control structure for the ordered cleanup obligations
+in [Resources](../../RESOURCES.md).
+
+Publish source-ordered reachable Return and NoReturn sites, followed
+by exactly one Normal at the body block if reachable. Validate the
+sources against the same control edges in the original checked context.
+A later unreachable return cannot stand in for any actual site. Read
+the range lazily; a different context cannot borrow these exits.

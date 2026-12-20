@@ -58,30 +58,72 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, depth: uint3
     return !explicit || scanner.scan(reports);
 }
 
-class Block {
+class Enclosing {
+    readonly kind: "Block" | "If";
     readonly first: uint32;
     readonly start: uint32;
+    alternative = false;
 
-    constructor(first: uint32, start: uint32) {
+    constructor(kind: "Block" | "If", first: uint32, start: uint32) {
+        this.kind = kind;
         this.first = first;
         this.start = start;
     }
 }
 
+function condition(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
+    if (!scanner.scan(reports)) return false;
+    if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", "If", false);
+    if (!scanner.scan(reports) || !readExpression(scanner, events, depth, reports)) return false;
+    if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", "If", false);
+    return scanner.scan(reports);
+}
+
 export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 {
-    const blocks = new List<Block>();
-    blocks.append(new Block(events.count(), scanner.start()));
-    if (!scanner.scan(reports)) return blocks.count();
+    const pending = new List<Enclosing>();
+    pending.append(new Enclosing("Block", events.count(), scanner.start()));
+    let braces: uint32 = 1;
+    if (!scanner.scan(reports)) return braces;
     while (true) {
-        if (scanner.kind() === "RBrace") {
-            const block = blocks.pop();
-            events.close("Block", scanner.range(block.start, scanner.end()), block.first);
-            if (blocks.count() === 0) return 0;
-            if (!scanner.scan(reports)) return blocks.count();
+        const depth = pending.count() - 1;
+        const inside = pending.at(depth);
+        if (inside.kind === "Block" && scanner.kind() === "RBrace") {
+            pending.pop();
+            events.close("Block", scanner.range(inside.start, scanner.end()), inside.first);
+            braces -= 1;
+            if (braces === 0) return 0;
+            if (!scanner.scan(reports)) return braces;
         } else if (scanner.kind() === "LBrace") {
-            if (!reports.enter("statement", blocks.count() - 1, scanner.span())) return blocks.count();
-            blocks.append(new Block(events.count(), scanner.start()));
-            if (!scanner.scan(reports)) return blocks.count();
-        } else if (!statement(scanner, events, blocks.count() - 1, reports)) return blocks.count();
+            if (!reports.enter("statement", depth, scanner.span())) return braces;
+            pending.append(new Enclosing("Block", events.count(), scanner.start()));
+            braces += 1;
+            if (!scanner.scan(reports)) return braces;
+            continue;
+        } else if (keyword(scanner, "if")) {
+            if (!reports.enter("statement", depth, scanner.span())) return braces;
+            pending.append(new Enclosing("If", events.count(), scanner.start()));
+            if (!condition(scanner, events, depth + 1, reports)) return braces;
+            continue;
+        } else {
+            if (inside.kind === "If" && (scanner.kind() === "RBrace" || scanner.kind() === "End" || keyword(scanner, "else"))) {
+                failure(scanner, reports, "Statement", "If", false);
+                return braces;
+            }
+            if (inside.kind === "If" && (keyword(scanner, "let") || keyword(scanner, "const"))) {
+                failure(scanner, reports, "LBrace", "If", false);
+                return braces;
+            }
+            if (!statement(scanner, events, depth, reports)) return braces;
+        }
+        while (pending.at(pending.count() - 1).kind === "If") {
+            const branch = pending.at(pending.count() - 1);
+            if (!branch.alternative && keyword(scanner, "else")) {
+                branch.alternative = true;
+                if (!scanner.scan(reports)) return braces;
+                break;
+            }
+            pending.pop();
+            events.close("If", scanner.range(branch.start, events.at(events.count() - 1).span.end()), branch.first);
+        }
     }
 }

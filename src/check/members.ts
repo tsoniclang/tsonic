@@ -1,51 +1,12 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { accepts, supportsCopy } from "../types/relations.js";
+import type { Initialization } from "./initialization.js";
 import { type BodyBuilder, EvaluationAction, FieldAction, MethodSelection } from "./operations.js";
-
-export class Initialization {
-    readonly owner: DeclarationId;
-    private assigned = new PairIndex();
-
-    private next: uint32;
-
-    constructor(owner: DeclarationId) {
-        this.owner = owner;
-        this.next = owner.index() + 1;
-    }
-
-    ready(field: DeclarationId): boolean { return this.assigned.lookup(field.index(), 0) !== null; }
-
-    set(this: mut<Initialization>, field: DeclarationId, node: NodeId): void {
-        this.assigned.insert(field.index(), 0, node.index());
-    }
-
-    allReady(this: mut<Initialization>, syntax: Syntax, bindings: Bindings): boolean {
-        while (this.next < bindings.count() && syntax.containingDeclaration(this.next) === this.owner.index()) {
-            const member = bindings.declarationAt(this.next);
-            if (syntax.kind(bindings.definition(member)) === "Field" && !this.ready(member)) return false;
-            this.next += 1;
-        }
-        return true;
-    }
-
-    complete(syntax: Syntax, bindings: Bindings, exit: NodeId, reports: mut<Reports>): boolean {
-        let valid = true;
-        for (let index: uint32 = this.next; index < bindings.count(); index += 1) {
-            if (syntax.containingDeclaration(index) !== this.owner.index()) break;
-            const field = bindings.declarationAt(index);
-            if (syntax.kind(bindings.definition(field)) !== "Field" || this.ready(field)) continue;
-            valid = false;
-            if (!reports.report(Finding.member("FIELD01", syntax.span(exit), syntax.span(bindings.nameNode(field))))) return false;
-        }
-        return valid;
-    }
-}
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
     selected: boolean, owned: boolean, initialization: Initialization | null, reports: mut<Reports>): EvaluationAction | null {
@@ -111,7 +72,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.unselected(syntax.span(name), related));
             return null;
         }
-        if (base.kind === "Receiver" && initialization !== null && !initialization.allReady(syntax, bindings)) {
+        if (base.kind === "Receiver" && initialization !== null && !initialization.readableReceiver()) {
             reports.report(Finding.member("FIELD03", syntax.span(node), related));
             return null;
         }
@@ -121,16 +82,16 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return new MethodSelection("MethodTarget", type, member, receiver, access);
     }
     if (destination !== null) {
-        const empty = base.kind === "Receiver" && initialization !== null && !initialization.ready(member);
-        if (empty && destination === "Update") {
+        const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";
+        if (base.kind === "Receiver" && initialization !== null && destination === "Update" && !initialization.readableField(member)) {
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
-        if (!empty && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
+        if ((state !== "Empty" || destination === "Update") && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }
-    } else if (base.kind === "Receiver" && initialization !== null && !initialization.ready(member)) {
+    } else if (base.kind === "Receiver" && initialization !== null && !initialization.readableField(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
     } else if (owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
@@ -167,7 +128,7 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         return null;
     }
-    const empty = constructing !== null && !constructing.ready(field);
-    if (empty) constructing.set(field, node);
-    return new FieldAction(empty ? "InitializeField" : "ReplaceField", types.primitive("Void"), field);
+    const state = constructing === null ? "Ready" : constructing.installField(field);
+    const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";
+    return new FieldAction(action, types.primitive("Void"), field);
 }

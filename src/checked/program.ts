@@ -1,6 +1,6 @@
 import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
-import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedExit, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
+import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, CheckedUse,
     ExitRange } from "./observations.js";
 import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";
@@ -88,8 +88,6 @@ export class CheckedProgram {
         if (!owner.ok()) return Read.failure(owner.issue());
         const record = this.#data.bodies.exitOf(new ScopeId(position.value()), new ContextId(owner.value()));
         if (record === null) return Read.crossed();
-        const block = this.#data.refs.issue("node", record.body().index());
-        const source = this.#data.refs.issue("node", record.exitSource().index());
-        return Read.success(new ExitRange(new CheckedExit(record.exit(), source, block, scope, context)));
+        return Read.success(new ExitRange(this.#data, record, scope, context));
     }
 }

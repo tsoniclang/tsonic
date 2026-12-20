@@ -1,5 +1,5 @@
 import type { NamedLink } from "../binding/links.js";
-import { selectedSignature, type CheckedBody, type CheckedContext, type ExitKind, type UseKind } from "../check/operations.js";
+import { selectedSignature, type BranchOutcome, type CheckedBody, type CheckedContext, type ExitKind, type UseKind } from "../check/operations.js";
 import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -297,8 +297,14 @@ export class CheckedUse {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (action.kind !== "LocalName" && action.kind !== "DeclareLocal" && action.kind !== "BindLocal"
             && action.kind !== "LocalRead" && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
-            && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
+            && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal" && action.kind !== "ReplaceLocal")) throw new Error("Not a local binding");
         return this.#data.refs.issue("node", action.local.index());
+    }
+
+    branchOutcome(): BranchOutcome {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "Branch") throw new Error("Not a branch");
+        return action.outcome;
     }
 
     receiverAccess(): "Read" | "Mut" | "Static" {
@@ -328,7 +334,7 @@ export class CheckedUse {
     declaration(): DeclarationRef {
         const decision = this.#data.bodies.actionAt(this.#node);
         if (decision?.kind === "FieldName" || decision?.kind === "FieldRead" || decision?.kind === "FieldCopy"
-            || decision?.kind === "FieldPlace" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
+            || decision?.kind === "FieldPlace" || decision?.kind === "ConditionalFieldWrite" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
             return this.#data.refs.issue("declaration", decision.field.index());
         }
         if (decision?.kind === "MethodCall" || decision?.kind === "MethodTarget" || decision?.kind === "MethodName") {
@@ -462,16 +468,24 @@ export class CheckedExit {
 }
 
 export class ExitRange {
-    readonly #exit: CheckedExit;
+    readonly #data: ProgramData;
+    readonly #body: CheckedBody;
+    readonly #scope: ScopeRef;
+    readonly #context: ContextRef;
 
-    constructor(exit: CheckedExit) {
-        this.#exit = exit;
+    constructor(data: ProgramData, body: CheckedBody, scope: ScopeRef, context: ContextRef) {
+        this.#data = data;
+        this.#body = body;
+        this.#scope = scope;
+        this.#context = context;
     }
 
-    count(): uint32 { return 1; }
+    count(): uint32 { return this.#body.exitCount(); }
 
     at(position: uint32): CheckedExit {
-        if (position !== 0) throw new RangeError("Invalid exit position");
-        return this.#exit;
+        const exit = this.#body.exit(position);
+        const source = this.#data.refs.issue("node", exit.source.index());
+        const block = this.#data.refs.issue("node", this.#body.body().index());
+        return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }
