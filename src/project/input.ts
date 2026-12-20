@@ -1,0 +1,102 @@
+import { InputIssue, type Problems } from "../model/admission.js";
+import { ModuleId } from "../model/ids.js";
+import { orderedPositions } from "../model/order.js";
+import { ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { byteWidth, decode, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
+import { List } from "../platform/list.js";
+import { validLabel } from "../platform/text.js";
+import { SourceInput, SourceProject } from "./input-data.js";
+
+export class AdmittedProject {
+    private readonly target: ModuleKey;
+    private readonly bounds: ProjectLimits;
+    private readonly rows: List<UnitSource>;
+
+    constructor(root: ModuleKey, limits: ProjectLimits, units: List<UnitSource>) {
+        this.target = root;
+        this.bounds = limits;
+        this.rows = units;
+    }
+
+    root(): ModuleKey { return this.target; }
+    limits(): ProjectLimits { return this.bounds; }
+    count(): uint32 { return this.rows.count(); }
+    keyAt(position: uint32): ModuleKey { return this.rows.at(position).key(); }
+    unit(id: ModuleId): UnitSource { return this.rows.at(id.index()); }
+}
+
+function descriptors(inputs: InputList<SourceInput>, count: uint32, problems: mut<Problems>): List<SourceInput> | null {
+    const rows = new List<SourceInput>();
+    let invalid: "key" | "logicalPath" | "diagnosticPath" | "utf8" | null = null;
+    for (let index: uint32 = 0; index < count; index++) {
+        const input = inputAt(inputs, index);
+        if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
+        if (invalid === "key") continue;
+        const key = input.key();
+        if (!ModuleKey.valid(key)) {
+            invalid = "key";
+            continue;
+        }
+        if (invalid === "logicalPath") continue;
+        const path = input.logicalPath();
+        if (!validLabel(path)) {
+            invalid = "logicalPath";
+            continue;
+        }
+        if (invalid === "diagnosticPath") continue;
+        const display = input.diagnosticPath();
+        if (!validLabel(display)) {
+            invalid = "diagnosticPath";
+            continue;
+        }
+        if (invalid === "utf8") continue;
+        const view = input.utf8();
+        if (!validBytes(view)) {
+            invalid = "utf8";
+            continue;
+        }
+        rows.append(new SourceInput(key, path, display, view));
+    }
+    if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
+    return rows;
+}
+
+export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
+    if (problems.stopped()) return null;
+    if (!SourceProject.present(project)) return problems.invalid(InputIssue.envelope("project"));
+    const root = project.root();
+    if (!ModuleKey.valid(root)) return problems.invalid(InputIssue.envelope("root"));
+    const inputs = project.inputs();
+    if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
+    const limits = project.limits();
+    if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
+    if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit("modules"));
+    if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit("bytes"));
+    if (!isUint32(limits.nodes())) return problems.invalid(InputIssue.limit("nodes"));
+    if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit("diagnostics"));
+    const count = inputCount(inputs);
+    if (!problems.admitModules(limits, count)) return null;
+    const rows = descriptors(inputs, count, problems);
+    if (rows === null) return null;
+    const order = orderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
+    for (let index: uint32 = 1; index < count; index++) {
+        const previous = rows.at(order.at(index - 1)).key();
+        const key = rows.at(order.at(index)).key();
+        if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
+    }
+    const units = new List<UnitSource>();
+    for (let index: uint32 = 0; index < count; index++) {
+        const input = rows.at(order.at(index));
+        const key = input.key();
+        const bytes = input.utf8();
+        const size = byteWidth(bytes);
+        const remaining = problems.remainingBytes();
+        if (!problems.admitBytes(key, size)) return null;
+        const text = decode(bytes, remaining);
+        if (text === "text-limit") return problems.capacity(key, size);
+        if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
+        units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text));
+    }
+    return new AdmittedProject(root, limits, units);
+}

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import ts from "typescript";
 
 const inputs = new Map<string, readonly string[]>([
+    ["binding/modules.ts", ["../model/admission.js", "../model/ids.js", "../platform/core.js", "../project/input.js"]],
     ["model/admission.ts", ["../platform/choice.js", "../platform/core.js", "../platform/input.js", "./limits.js", "./project.js"]],
     ["model/ids.ts", ["../platform/core.js"]],
     ["model/issues.ts", ["../platform/core.js", "../platform/list.js", "./limits.js", "./order.js", "./project.js", "./span.js", "./token.js"]],
@@ -24,8 +25,14 @@ const inputs = new Map<string, readonly string[]>([
     ["platform/text-index.ts", ["./core.js"]],
     ["platform/uint32-vector.ts", ["./core.js"]],
     ["project/input-data.ts", ["../model/project.js", "../platform/input.js"]],
+    ["project/input.ts", ["../model/admission.js", "../model/ids.js", "../model/order.js", "../model/project.js",
+        "../platform/core.js", "../platform/input.js", "../platform/list.js", "../platform/text.js", "./input-data.js"]],
     ["project/node.ts", ["node:fs", "../model/project.js", "../platform/choice.js", "../platform/core.js", "./input-data.js"]],
+    ["syntax/declarations.ts", ["../model/issues.js", "../model/project.js", "../model/span.js", "../model/token.js",
+        "../platform/core.js", "../platform/text.js", "./scan.js", "./tree.js"]],
     ["syntax/scan.ts", ["../model/issues.js", "../model/source.js", "../model/span.js", "../model/token.js", "../platform/core.js", "../platform/text.js"]],
+    ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",
+        "../model/span.js", "../platform/core.js", "../platform/text-index.js", "../platform/uint32-vector.js"]],
 ]);
 
 function dependencies(file: string, source: string): string[] {

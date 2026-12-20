@@ -74,6 +74,10 @@ green build as a completed implementation.
 
 ## Dispatch card format
 
+Use the [single-owner brief](BRIEF.md) to prepare the actual input,
+expected results, stopping rules and review. A card is not sufficient
+by itself.
+
 Give each implementer the approved base, this index, its card, linked
 rules, exact inputs/outputs, exclusive write paths and test commands.
 Use a dedicated worktree per active implementer. No cross-worktree edits.
