@@ -1,0 +1,36 @@
+import type { Bindings } from "../binding/scopes.js";
+import { Finding, type Reports } from "../model/issues.js";
+import { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/headers.js";
+import type { Syntax } from "../syntax/tree.js";
+import { type Bodies, BodyBuilder, CheckedBody } from "./operations.js";
+
+export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
+    if (reports.stopped()) return null;
+    const builder = new BodyBuilder(syntax.count());
+    for (let position: uint32 = 0; position < bindings.count(); position++) {
+        const id = bindings.declarationAt(position);
+        const definition = bindings.functionNode(id);
+        const name = bindings.nameNode(id);
+        const annotation = headers.annotation(id);
+        const scope = bindings.blockScope(id);
+        const block = bindings.blockNode(scope);
+        if (syntax.kind(block) !== "Block" || syntax.childCount(block) !== 0) {
+            throw new Error("Expected an empty block");
+        }
+        const result = headers.resultType(id);
+        const kind = headers.types().kind(result);
+        if (kind === "Boolean") {
+            const end = syntax.span(block).end();
+            if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation)))) return null;
+            builder.append(id, definition, name, annotation, block, null);
+        } else if (kind === "Void") {
+            const checked = new CheckedBody(id, definition, block, scope, headers.callableType(id), result);
+            builder.append(id, definition, name, annotation, block, checked);
+        } else {
+            throw new Error("Unhandled function result");
+        }
+    }
+    return builder.finish();
+}

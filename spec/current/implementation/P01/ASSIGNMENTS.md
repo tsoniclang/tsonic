@@ -262,4 +262,5 @@ Test at the exact integrated revision, not a collection of lane revisions.
   rewrites. Narrow or stop the experiment rather than concealing its cost.
 - Require clean current tests, reviewed package boundaries and approval
   of the actual integrated milestone. No worker can declare acceptance or
-  publish a PR. No next milestone until this one is merged.
+  publish a PR. Continue from the reviewed, pushed checkpoint in the
+  [delivery plan](../../PLAN.md).

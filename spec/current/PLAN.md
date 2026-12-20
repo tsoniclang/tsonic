@@ -11,8 +11,10 @@ number order. Each consumes the established contracts of earlier packages.
 Acceptance of a cross-cutting case belongs to the final required producer,
 not the earliest partial experiment. A package can have smaller reviewable
 changes, but it does not close until actual evidence meets its exit criteria.
-Acceptance cases refer to [Testing](TESTING.md). Each milestone has its own
-review and merge. Base the next change on the merged tree.
+Acceptance cases refer to [Testing](TESTING.md). Review, commit and push
+each verified milestone to the active feature branch. Continue at its
+exact revision without waiting for a PR or a merge. Prepare one coordinated
+review per changed repository only after P12 integrated acceptance.
 
 ## 0. Design review
 
