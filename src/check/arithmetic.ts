@@ -1,14 +1,20 @@
+import type { Family } from "../binding/links.js";
+import type { Bindings } from "../binding/scopes.js";
+import type { Headers } from "../signatures/headers.js";
+import { accepts } from "../types/relations.js";
+import { type PendingOperands, resolveOperands } from "./literals.js";
+import { argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { comparison, integerOnly, type NumericOperator, shift } from "../model/operators.js";
+import { comparison, integerOnly, type NumericOperator, overloadable, shift, type SlotOperator } from "../model/operators.js";
 import type { mut } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import { Arithmetic } from "./operations.js";
+import { Arithmetic, SlotCall } from "./operations.js";
 
 export function updateOperator(kind: NodeKind): NumericOperator | null {
     switch (kind) {
@@ -26,41 +32,68 @@ export function updateOperator(kind: NodeKind): NumericOperator | null {
     }
 }
 
-export function numericOperator(kind: NodeKind): NumericOperator | null {
-    switch (kind) {
-        case "UnaryPlus": return "Positive";
-        case "UnaryMinus": return "Negate";
-        case "Complement":
-        case "Add":
-        case "Subtract":
-        case "Multiply":
-        case "Divide":
-        case "Remainder":
-        case "BitOr":
-        case "BitXor":
-        case "BitAnd":
-        case "ShiftLeft":
-        case "ShiftRight":
-        case "Less":
-        case "LessEqual":
-        case "Greater":
-        case "GreaterEqual": return kind;
-        default: return null;
-    }
+export type Candidates = Family | JointFamily;
+
+function slotFamily(bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId, operator: SlotOperator): Family | null {
+    const operand = builder.action(node);
+    if (operand === null || types.kind(operand.type) !== "Nominal") return null;
+    return bindings.operatorFamily(types.nominalOwner(operand.type), operator);
 }
 
-export function arithmetic(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, operator: NumericOperator,
-    expected: TypeId | null, checked: boolean, update: boolean, reports: mut<Reports>): Arithmetic | null {
+export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId,
+    operator: SlotOperator, reports: mut<Reports>): Candidates | null {
+    const left = slotFamily(bindings, types, builder, syntax.child(node, 0), operator);
+    const right = slotFamily(bindings, types, builder, syntax.child(node, 1), operator);
+    const family = left === null ? right : right === null || left === right ? left : new JointFamily(left, right);
+    if (family !== null && !reports.admitWork("candidate", family.count(), syntax.span(node))) return null;
+    return family;
+}
+
+function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,
+    candidates: Candidates, literals: PendingOperands | null, update: boolean, reports: mut<Reports>): SlotCall | null {
+    if (!argumentsReady(syntax, node, builder, literals)) return null;
+    const winner = select(syntax, node, builder, headers, candidates, literals, reports);
+    if (winner === null) return null;
+    const declaration = candidates.at(winner);
+    const signature = headers.callableType(declaration);
+    const types = headers.types();
+    if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
+    const result = types.resultType(signature);
+    if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature);
     const first = syntax.child(node, 0);
-    const left = builder.action(first);
-    if (left === null) return null;
+    const place = builder.action(first);
+    if (place === null) throw new Error("Missing update destination");
+    if (!accepts(types, place.type, result, reports, syntax.span(node))) {
+        if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
+            types.kind(place.type), types.kind(result)));
+        return null;
+    }
+    return new SlotCall("OperatorUpdate", types.primitive("Void"), operator, declaration, signature);
+}
+
+export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers,
+    node: NodeId, operator: NumericOperator, literals: PendingOperands | null, expected: TypeId | null,
+    checked: boolean, update: boolean, family: Candidates | null, reports: mut<Reports>): Arithmetic | SlotCall | null {
+    const types = headers.types();
+    const first = syntax.child(node, 0);
     if (update) {
         const place = builder.action(syntax.ungroup(first));
+        if (place === null && (literals === null || literals.at(0) === null)) return null;
         if (place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace" && place?.kind !== "ParameterPlace") {
             reports.report(Finding.member("FIELD06", syntax.span(first), null));
             return null;
         }
     }
+    if (family !== null) {
+        if (!overloadable(operator)) throw new Error("Unexpected operator family");
+        return callSlot(syntax, headers, builder, node, operator, family, literals, update, reports);
+    }
+    if (literals !== null) {
+        resolveOperands(syntax, builder, types, node, literals, expected, operator, reports);
+        if (reports.stopped()) return null;
+    }
+    const left = builder.action(first);
+    if (left === null) return null;
     const second = syntax.childCount(node) === 2 ? syntax.child(node, 1) : null;
     const right = second === null ? null : builder.action(second);
     if (second !== null && right === null) return null;
@@ -83,6 +116,7 @@ export function arithmetic(syntax: Syntax, builder: BodyBuilder, types: mut<Type
     const result = update ? "Void" : comparison(operator) ? "Boolean" : domain;
     return new Arithmetic(update ? "Compound" : "Arithmetic", operator, domain, types.primitive(result), checked);
 }
+
 export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
     action: Arithmetic, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);

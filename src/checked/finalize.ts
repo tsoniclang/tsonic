@@ -1,3 +1,5 @@
+import { numericOperator } from "../syntax/events.js";
+import { updateOperator } from "../check/arithmetic.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
@@ -184,7 +186,14 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
             || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
-        if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
+        const key = syntax.operatorKey(definition);
+        if (key !== null) {
+            const base = syntax.child(key, 0);
+            const slot = bindings.operatorMethod(declaration);
+            if (parent === null || slot === null || bindings.operatorFamily(parent, slot.operator) !== slot.family
+                || bindings.moduleValue(base) !== slot.table || bodies.useAt(key, context) !== "OperatorKey"
+                || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
+        } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
             || bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance")?.index() !== position)) {
             throw new Error("Crossed method");
         }
@@ -310,10 +319,26 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     throw new Error("Crossed field selection");
                 }
             }
-            if (operation.kind === "Compound") {
+            if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
+                const slot = bindings.operatorMethod(operation.declaration);
+                const update = operation.kind === "OperatorUpdate";
+                const types = headers.types();
+                const left = bodies.actionAt(syntax.child(site, 0));
+                const right = bodies.actionAt(syntax.child(site, 1));
+                if (slot === null || operation.operator !== slot.operator
+                    || operation.operator !== (update ? updateOperator(form) : numericOperator(form))
+                    || headers.callableType(operation.declaration).index() !== operation.signature.index()
+                    || types.parameterCount(operation.signature) !== 2 || left === null || right === null
+                    || !((types.kind(left.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(left.type), slot.operator) === slot.family)
+                        || (types.kind(right.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(right.type), slot.operator) === slot.family))
+                    || (!update && types.resultType(operation.signature).index() !== operation.type.index())) {
+                    throw new Error("Crossed operator selection");
+                }
+            }
+            if (operation.kind === "Compound" || operation.kind === "OperatorUpdate") {
                 const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
                 if ((place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
-                    || headers.types().kind(place.type) !== operation.domain
+                    || (operation.kind === "Compound" && headers.types().kind(place.type) !== operation.domain)
                     || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
             }
             if (form === "Assign") {

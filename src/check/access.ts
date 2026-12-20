@@ -113,7 +113,7 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
 }
 
 export function needsAccessCheck(headers: Headers, action: Action): boolean {
-    if (action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
+    if (action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
     const signature = selectedSignature(action);
     return signature !== null && headers.types().hasMutableInput(signature);
 }
@@ -167,14 +167,14 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
 
         const count = action.kind === "Branch" ? 1 : syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
-        const signature = selectedSignature(action);
+        const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
         if (signature !== null) {
             pending.append(held.untilReturn());
             scheduleCall(syntax, bindings, headers, pending, node, action, signature);
-        } else if (action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
+        } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
             pending.append(held.untilReturn());
             pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
-            pending.append(new Operand(syntax.child(node, 0), action.kind === "Compound" ? "Mut" : "Address", null, null));
+            pending.append(new Operand(syntax.child(node, 0), action.kind === "Compound" || action.kind === "OperatorUpdate" ? "Mut" : "Address", null, null));
         } else if (action.kind !== "DeclareLocal" && action.kind !== "Construct") {
             const start = action.kind === "BindLocal" ? count - 1
                 : action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceLocal" || action.kind === "ReplaceParameter" || action.kind === "InitializeLocal"

@@ -138,6 +138,24 @@ class Parser {
             events.leaf(frozen ? "Readonly" : "Static", this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
+        if (shared && this.scanner.kind() === "LBracket") {
+            const open = this.scanner.start();
+            const key = events.count();
+            if (!reports.admitNodes("class", 6, this.scanner.span()) || !this.scanner.scan(reports)) return false;
+            if (!word(this.scanner.kind()) || reserved(this.scanner)) {
+                return failure(this.scanner, reports, "BindingName", "Class", false);
+            }
+            events.text("OperatorBase", this.scanner.span(), this.scanner.decodedName());
+            if (!this.scanner.scan(reports)) return false;
+            if (this.scanner.kind() !== "Dot") return failure(this.scanner, reports, "Dot", "Class", false);
+            if (!this.scanner.scan(reports)) return false;
+            const selector = this.scanner.span();
+            if (!binding(this.scanner, events, reports)) return false;
+            if (this.scanner.kind() !== "RBracket") return failure(this.scanner, reports, "RBracket", "Class", false);
+            events.close("OperatorKey", this.scanner.range(open, this.scanner.end()), key);
+            if (!this.scanner.scan(reports) || !this.callable("StaticMethod", start, first, selector, events, reports)) return false;
+            return this.scanner.scan(reports);
+        }
         const initializing = !shared && word(this.scanner.kind()) && this.scanner.wordIs("constructor");
         if (initializing && frozen) return failure(this.scanner, reports, "BindingName", "Class", true);
         const name = this.scanner.span();

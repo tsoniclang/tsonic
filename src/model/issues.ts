@@ -80,6 +80,10 @@ export class Finding {
         return new Finding("SIG03", span, definition, expected, actual, null, null);
     }
 
+    static operator(code: "OP01" | "OP02" | "OP03", span: Span, origin: Span | null): Finding {
+        return new Finding(code, span, origin, null, null, null, null);
+    }
+
     static kindBound(span: Span): Finding {
         return new Finding("KIND01", span, null, null, null, null, null);
     }
@@ -302,6 +306,9 @@ function rank(code: SourceCode): uint32 {
         case "IMPL02": return 66;
         case "KIND01": return 67;
         case "KIND02": return 68;
+        case "OP01": return 69;
+        case "OP02": return 70;
+        case "OP03": return 71;
     }
 }
 

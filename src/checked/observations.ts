@@ -250,6 +250,11 @@ export class CheckedUse {
     context(): ContextRef { return this.#context; }
 
     core(): CoreRef | null {
+        if (this.#role === "OperatorKey" || this.#role === "OperatorBase") {
+            const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
+            if (group === null) throw new Error("Missing operator key");
+            return this.#data.refs.issue("core", group.table.position);
+        }
         if (this.#role === "Decorator" || this.#role === "DecoratorName") {
             const role = this.#data.bindings.referenceRole(this.#owner.declaration);
             if (role === null) throw new Error("Missing decorator");
@@ -284,7 +289,13 @@ export class CheckedUse {
     }
 
     operator(): NumericOperator {
+        if (this.#role === "OperatorKey") {
+            const group = this.#data.bindings.operatorMethod(this.#owner.declaration);
+            if (group === null) throw new Error("Missing operator key");
+            return group.operator;
+        }
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate") return action.operator;
         if (action?.kind !== "Arithmetic" && action?.kind !== "Compound") throw new Error("Not arithmetic");
         return action.operator;
     }
@@ -366,6 +377,9 @@ export class CheckedUse {
 
     declaration(): DeclarationRef {
         const decision = this.#data.bodies.actionAt(this.#node);
+        if (decision?.kind === "OperatorCall" || decision?.kind === "OperatorUpdate") {
+            return this.#data.refs.issue("declaration", decision.declaration.index());
+        }
         if (decision?.kind === "FieldName" || decision?.kind === "FieldRead" || decision?.kind === "FieldCopy"
             || decision?.kind === "FieldPlace" || decision?.kind === "ConditionalFieldWrite" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
             return this.#data.refs.issue("declaration", decision.field.index());
@@ -417,7 +431,8 @@ export class CheckedUse {
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
+        if (this.#role !== "OperatorCall" && this.#role !== "OperatorUpdate"
+            && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.syntax.argumentCount(this.#node);
     }
@@ -437,6 +452,11 @@ export class CheckedUse {
 
     entry(): EntryRef {
         const method = this.#data.bodies.actionAt(this.#node);
+        if (method?.kind === "OperatorCall" || method?.kind === "OperatorUpdate") {
+            const entry = this.#data.bodies.entryFor(method.declaration);
+            if (entry === null) throw new Error("Missing operator entry");
+            return this.#data.refs.issue("entry", entry.index());
+        }
         if (method?.kind === "MethodCall" || method?.kind === "MethodTarget" || method?.kind === "MethodName") {
             const target = method.kind === "MethodCall" ? method.target : method;
             const entry = this.#data.bodies.entryFor(target.declaration);

@@ -307,6 +307,25 @@ class or a narrower implementation from a receiver annotation. An
 omitted slot denotes the same read convention and has no synthetic node.
 A static method is open only over its own binders.
 
+### Operator slots
+
+After `static`, a computed name has exactly the form `[base.selector]`.
+Reserve the four ordinary method nodes plus OperatorKey and OperatorBase
+before consuming the bracket. The key owns the base followed by the defining
+name and occupies the name position. Preserve the spans of all three.
+Resolve the base in the value namespace through the same prelude and imports
+as an ordinary value. Retain the canonical table identity on both key and
+base. A missing binding is a normal name error; OP01 points at a counterfeit
+table or unsupported selector, not at the whole method.
+
+Index separately by actual class declaration and canonical slot. There is
+no named static property synthesized from the key. Apply ordinary duplicate
+input-domain checking per family. OP02 rejects private slots, non-read
+inputs or any arity other than two. OP03 requires the outer nominal owner
+of at least one formal (after alias expansion) to be this exact class.
+Both errors point at the selector and relate the enclosing class. A static
+slot does not capture instance binders.
+
 ### Stored projections
 
 SIG05 on an annotation rejects Void storage. Propagate a value requirement

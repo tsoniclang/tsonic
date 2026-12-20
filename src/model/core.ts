@@ -69,6 +69,14 @@ export class Capability {
     }
 }
 
+export class OperatorTable {
+    readonly kind: "OperatorTable" = "OperatorTable";
+    readonly name = "operators";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class ConstructorBound {
     readonly kind: "ConstructorBound" = "ConstructorBound";
     readonly name = "typefn";
@@ -95,7 +103,7 @@ export class CopyOperation {
 
 export type CoreType = ConstructorBound | Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = OperatorTable | PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
@@ -132,6 +140,7 @@ export class CoreCatalog {
         this.declare(new CopyOperation(this.declarations.count()));
         this.declare(new PatternOperation(this.declarations.count()));
         this.declare(new ConstructorBound(this.declarations.count()));
+        this.declare(new OperatorTable(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

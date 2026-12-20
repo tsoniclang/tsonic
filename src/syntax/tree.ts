@@ -7,7 +7,7 @@ import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import type { Completions, Form } from "./events.js";
+import { type Completions, type Form, numericSyntax } from "./events.js";
 
 export type NodeKind = "Module" | Form;
 
@@ -105,7 +105,7 @@ export class SyntaxBuilder {
                 payload = rows.strings.count();
                 rows.strings.append(decoded);
             } else if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead"
-                || event.form === "ReceiverName" || event.form === "MemberName" || event.form === "ConstructorName" || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
+                || event.form === "ReceiverName" || event.form === "MemberName" || event.form === "OperatorBase" || event.form === "ConstructorName" || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
                 const span = event.span;
                 const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
                 text += 1;
@@ -115,7 +115,7 @@ export class SyntaxBuilder {
                 payload = index;
             } else if (event.form === "Block" || event.form === "If") {
                 payload = event.width;
-            } else if (position === last && exported) {
+            } else if (event.literalOnly || (position === last && exported)) {
                 payload = 1;
             }
             rows.append(event.form, event.span, payload);
@@ -288,13 +288,23 @@ export class Syntax {
         return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
 
+    literalOnly(node: NodeId): boolean {
+        if (!numericSyntax(this.kind(node))) return false;
+        const file = this.fileOf(node);
+        return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
+    }
+
     typeArguments(call: NodeId): NodeId | null {
         if (this.kind(call) !== "Call" || this.childCount(call) < 2) return null;
         const second = this.child(call, 1);
         return this.kind(second) === "TypeArguments" ? second : null;
     }
 
-    firstArgument(call: NodeId): uint32 { return this.typeArguments(call) === null ? 1 : 2; }
+    firstArgument(call: NodeId): uint32 {
+        if (this.kind(call) === "Construct") return 1;
+        if (this.kind(call) === "Call") return this.typeArguments(call) === null ? 1 : 2;
+        return 0;
+    }
     argumentCount(call: NodeId): uint32 { return this.childCount(call) - this.firstArgument(call); }
     argument(call: NodeId, slot: uint32): NodeId { return this.child(call, this.firstArgument(call) + slot); }
 
@@ -355,8 +365,15 @@ export class Syntax {
         return first === "Static" || first === "Decorator" || first === "Readonly" ? 1 : 0;
     }
 
+    operatorKey(definition: NodeId): NodeId | null {
+        if (this.kind(definition) !== "StaticMethod") return null;
+        const key = this.child(definition, this.namePosition(definition));
+        return this.kind(key) === "OperatorKey" ? key : null;
+    }
+
     definitionName(definition: NodeId): NodeId {
-        return this.child(definition, this.namePosition(definition));
+        const site = this.child(definition, this.namePosition(definition));
+        return this.kind(site) === "OperatorKey" ? this.child(site, 1) : site;
     }
 
     restricted(definition: NodeId): boolean { return this.kind(this.child(definition, 0)) === "Private"; }
@@ -473,7 +490,7 @@ export class Syntax {
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
         if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName"
-            && kind !== "ReceiverName" && kind !== "MemberName" && kind !== "ConstructorName" && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
+            && kind !== "ReceiverName" && kind !== "MemberName" && kind !== "OperatorBase" && kind !== "ConstructorName" && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
         const file = this.fileOf(node);
         return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }

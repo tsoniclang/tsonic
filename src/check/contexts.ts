@@ -246,6 +246,11 @@ export class BodyBuilder {
                 this.associate(modifier, form, declaration, null);
             }
         }
+        const key = syntax.operatorKey(definition);
+        if (key !== null) {
+            this.associate(key, "OperatorKey", declaration, null);
+            this.associate(syntax.child(key, 0), "OperatorBase", declaration, null);
+        }
         this.associate(syntax.definitionName(definition), "DefiningName", declaration, null);
         const list = syntax.typeParameters(definition);
         if (list !== null) {

@@ -33,7 +33,12 @@ initialization across branches. For example, `new Pixel(3)` selects the
 constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.
 An instance method reads its receiver, implicitly or through the explicit
 first slot `this: Pixel`. A static method selects the class, not an instance.
-Neither adds a positional argument. Nested blocks, local `const` and
+Neither adds a positional argument. A declaration such as
+`static [operators.multiply](left:Row,right:Column):int32` on either
+operand's class participates in `row * column`. A selected operator use
+points to that declaration and both operands in their written order.
+It has no runtime property lookup or implicit receiver.
+Nested blocks, local `const` and
 `let` bindings, deferred initialization and straight-line reassignment
 are checked in source order. Compound assignments require an initialized
 writable path, including through nested fields. A use exposes the local it refers to,

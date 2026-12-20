@@ -1,10 +1,27 @@
 import { floating, type NumericKind } from "./core.js";
 
 export type OrderedOperator = "Less" | "LessEqual" | "Greater" | "GreaterEqual";
-export type BinaryOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder"
+export type SlotOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder";
+export type BinaryOperator = SlotOperator
     | "BitAnd" | "BitOr" | "BitXor" | "ShiftLeft" | "ShiftRight" | OrderedOperator;
 export type NumericOperator = BinaryOperator | "Positive" | "Negate" | "Complement";
 export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
+
+export function overloadable(operator: NumericOperator): operator is SlotOperator {
+    return operator === "Add" || operator === "Subtract" || operator === "Multiply"
+        || operator === "Divide" || operator === "Remainder";
+}
+
+export function operatorKey(name: string): SlotOperator | null {
+    switch (name) {
+        case "add": return "Add";
+        case "subtract": return "Subtract";
+        case "multiply": return "Multiply";
+        case "divide": return "Divide";
+        case "remainder": return "Remainder";
+        default: return null;
+    }
+}
 
 export function comparison(operator: NumericOperator): boolean {
     return operator === "Less" || operator === "LessEqual" || operator === "Greater" || operator === "GreaterEqual";

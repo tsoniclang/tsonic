@@ -1,13 +1,13 @@
 import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { type ArithmeticPolicy, type NumericOperator, policy } from "../model/operators.js";
+import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
 import type { uint32 } from "../platform/core.js";
 import type { NumericBits } from "../types/numbers.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
 export type DeclarationUse = "Interface" | "Requirement" | "Field" | "Class" | "TypeAlias" | CallableUse;
-export type HeaderUse = "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+export type HeaderUse = "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
@@ -17,9 +17,9 @@ type FieldUse = "ConditionalFieldWrite" | "FieldName" | "FieldRead" | "FieldCopy
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "OperatorCall" | "OperatorUpdate" | "Coalesce" | "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = SlotCall | Coalesce | TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -116,6 +116,23 @@ export class Construction {
     constructor(type: TypeId, initializer: Initializer | null) {
         this.type = type;
         this.initializer = initializer;
+    }
+}
+
+export class SlotCall {
+    readonly kind: "OperatorCall" | "OperatorUpdate";
+    readonly type: TypeId;
+    readonly operator: SlotOperator;
+    readonly declaration: DeclarationId;
+    readonly signature: TypeId;
+
+    constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, operator: SlotOperator,
+        declaration: DeclarationId, signature: TypeId) {
+        this.kind = kind;
+        this.type = type;
+        this.operator = operator;
+        this.declaration = declaration;
+        this.signature = signature;
     }
 }
 
@@ -299,6 +316,8 @@ export function selectedSignature(action: Action): TypeId | null {
         case "ExplicitCopy":
         case "Convert": return action.target.type;
         case "Construct": return action.initializer?.signature ?? null;
+        case "OperatorCall":
+        case "OperatorUpdate":
         case "ValueCall": return action.signature;
         default: return null;
     }

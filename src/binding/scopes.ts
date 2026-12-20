@@ -1,12 +1,14 @@
-import { type CoreCatalog, type CoreType, typeRole, valueRole } from "../model/core.js";
+import { type CoreCatalog, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
+import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
-import { type Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
+import { Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
 import { LexicalNames } from "./locals.js";
 
 class Local {
@@ -23,6 +25,28 @@ class Parameter {
 
 export type ValueBinding = Local | Parameter | ModuleValue | "Absence";
 
+function operatorPosition(slot: SlotOperator): uint32 {
+    switch (slot) {
+        case "Add": return 0;
+        case "Subtract": return 1;
+        case "Multiply": return 2;
+        case "Divide": return 3;
+        case "Remainder": return 4;
+    }
+}
+
+class OperatorGroup {
+    readonly table: OperatorTable;
+    readonly operator: SlotOperator;
+    readonly family: Family;
+
+    constructor(table: OperatorTable, operator: SlotOperator, first: DeclarationId) {
+        this.table = table;
+        this.operator = operator;
+        this.family = new Family(first);
+    }
+}
+
 class BindingRows {
     readonly syntax: Syntax;
     names: Uint32Vector;
@@ -33,6 +57,9 @@ class BindingRows {
     members = new PairIndex();
     staticMembers = new PairIndex();
     decorators = new PairIndex();
+    operators = new PairIndex();
+    operatorGroups = new List<OperatorGroup>();
+    operatorMethods = new PairIndex();
     parameters = new PairIndex();
 
     constructor(syntax: Syntax, core: CoreCatalog) {
@@ -143,6 +170,16 @@ export class Bindings {
         return row === 0 ? null : this.rows.heads.typeAt(row);
     }
 
+    operatorMethod(id: DeclarationId): OperatorGroup | null {
+        const group = this.rows.operatorMethods.lookup(id.index(), 0);
+        return group === null ? null : this.rows.operatorGroups.at(group);
+    }
+
+    operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
+        const group = this.rows.operators.lookup(owner.index(), operatorPosition(operator));
+        return group === null ? null : this.rows.operatorGroups.at(group).family;
+    }
+
     referenceRole(id: DeclarationId): uint32 | null {
         return this.rows.decorators.lookup(id.index(), 0);
     }
@@ -199,6 +236,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         const id = new DeclarationId(position);
         const parent = syntax.containingDeclaration(position);
         if (parent !== null) {
+            if (syntax.operatorKey(definition) !== null) continue;
             const slot = kind === "Constructor" ? 0 : syntax.nameId(name).index() + 1;
             const members = kind === "StaticMethod" ? rows.staticMembers : rows.members;
             const previous = members.insert(parent, slot, position);
@@ -250,6 +288,31 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
     return true;
 }
 
+function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, method: DeclarationId,
+    base: NodeId, reports: mut<Reports>): boolean {
+    const table = bindings.moduleValue(base);
+    const name = bindings.nameNode(method);
+    const owner = bindings.parent(method);
+    if (owner === null) throw new Error("Operator outside a class");
+    if (table === null) {
+        bindings.missingValue(base, reports);
+        return !reports.stopped();
+    }
+    if (table === "Absence" || table.kind !== "OperatorTable") {
+        const original = table === "Absence" ? null : table.kind === "Constructor" ? bindings.nameNode(table.owner)
+            : table.kind === "Family" ? bindings.nameNode(table.at(0)) : null;
+        return reports.report(Finding.operator("OP01", syntax.span(base), original === null ? null : syntax.span(original)));
+    }
+    const slot = operatorKey(syntax.spelling(name));
+    if (slot === null) return reports.report(Finding.operator("OP01", syntax.span(name), syntax.span(base)));
+    const next = rows.operatorGroups.count();
+    const known = rows.operators.insert(owner.index(), operatorPosition(slot), next);
+    if (known === null) rows.operatorGroups.append(new OperatorGroup(table, slot, method));
+    else rows.operatorGroups.at(known).family.append(method, bindings.count());
+    rows.operatorMethods.insert(method.index(), 0, known ?? next);
+    return true;
+}
+
 export function bindProject(closure: Closure, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
     const syntax = closure.syntax;
@@ -278,6 +341,8 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             rows.blocks.append(position);
             continue;
         }
+        if (kind === "OperatorBase" && !bindOperator(syntax, bindings, rows,
+            bindings.declarationAt(next - 1), node, reports)) return null;
         if (kind === "DecoratorName") {
             const value = bindings.moduleValue(node);
             const name = syntax.nameId(node);

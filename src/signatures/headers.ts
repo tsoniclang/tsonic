@@ -75,6 +75,23 @@ export class Headers {
     typeAt(node: NodeId): TypeId | null { return this.annotations.get(node); }
 }
 
+function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: DeclarationId,
+    signature: TypeId, reports: mut<Reports>): boolean {
+    const definition = bindings.definition(method);
+    const owner = bindings.parent(method);
+    if (owner === null) throw new Error("Operator outside a class");
+    const name = syntax.span(bindings.nameNode(method));
+    const containing = syntax.span(bindings.nameNode(owner));
+    if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasMutableInput(signature)) {
+        return reports.report(Finding.operator("OP02", name, containing));
+    }
+    for (let slot: uint32 = 0; slot < 2; slot += 1) {
+        const type = types.parameterType(signature, slot);
+        if (types.kind(type) === "Nominal" && types.nominalOwner(type).index() === owner.index()) return true;
+    }
+    return reports.report(Finding.operator("OP03", name, containing));
+}
+
 export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Headers | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("headers", reports)) return null;
@@ -84,6 +101,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const formation = new SignatureFormation(syntax.count());
     const families = new PairIndex();
     const signatures = new PairIndex();
+    const operators = new PairIndex();
     const domains = new Uint32Vector(bindings.count());
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
@@ -104,18 +122,23 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const definition = bindings.definition(id);
         domains.append(position);
         const kind = syntax.kind(definition);
-        if (kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method" || kind === "StaticMethod") {
+        const operator = kind === "StaticMethod" ? bindings.operatorMethod(id) : null;
+        if (kind === "Requirement" || kind === "Field" || kind === "Constructor" || kind === "Method"
+            || (kind === "StaticMethod" && operator === null)) {
             formation.header(syntax, bindings, id, types, reports);
             if (reports.stopped()) return null;
             continue;
         }
-        if (kind !== "Function") continue;
+        if (kind !== "Function" && operator === null) continue;
         const callable = formation.header(syntax, bindings, id, types, reports);
         if (reports.stopped()) return null;
         if (callable === null) continue;
         const name = bindings.nameNode(id);
         const arity = syntax.typeParameterCount(definition);
-        const group = families.insert(syntax.nameId(name).index(), formation.kinds.shape(id), position) ?? position;
+        if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return null;
+        const groups = operator === null ? families : operators;
+        const key = operator === null ? syntax.nameId(name).index() : operator.family.at(0).index();
+        const group = groups.insert(key, formation.kinds.shape(id), position) ?? position;
         const domain = formation.substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));
         if (domain === null) return null;

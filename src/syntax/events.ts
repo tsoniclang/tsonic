@@ -1,5 +1,5 @@
 import type { UpdateToken } from "../model/token.js";
-import type { BinaryOperator } from "../model/operators.js";
+import { type BinaryOperator, comparison, type NumericOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -9,17 +9,48 @@ export type InfixForm = BinaryOperator | "Coalesce" | "LogicalAnd" | "LogicalOr"
 export type ExpressionForm = "Construct" | "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LeafForm = "ArityLiteral" | "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = "OperatorKey" | "Interface" | "Requirement" | "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
-type NameForm = "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
+type NameForm = "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
+
+export function numericOperator(kind: Form | "Module"): NumericOperator | null {
+    switch (kind) {
+        case "UnaryPlus": return "Positive";
+        case "UnaryMinus": return "Negate";
+        case "Complement":
+        case "Add":
+        case "Subtract":
+        case "Multiply":
+        case "Divide":
+        case "Remainder":
+        case "BitOr":
+        case "BitXor":
+        case "BitAnd":
+        case "ShiftLeft":
+        case "ShiftRight":
+        case "Less":
+        case "LessEqual":
+        case "Greater":
+        case "GreaterEqual": return kind;
+        default: return null;
+    }
+}
+
+export function numericSyntax(kind: Form | "Module"): boolean {
+    if (kind === "IntegerLiteral" || kind === "FloatLiteral" || kind === "GroupedExpression") return true;
+    const operation = numericOperator(kind);
+    return operation !== null && !comparison(operation);
+}
 
 export class Completion implements ImplicitlyCopyable {
     readonly form: Form;
     readonly span: Span;
     readonly width: uint32;
+    readonly literalOnly: boolean;
 
-    constructor(form: Form, span: Span, width: uint32) {
+    constructor(form: Form, span: Span, width: uint32, literalOnly: boolean) {
+        this.literalOnly = literalOnly;
         this.form = form;
         this.span = span;
         this.width = width;
@@ -35,7 +66,7 @@ export class Completions {
 
     text(this: mut<Completions>, form: NameForm | "StringLiteral" | "ModulePath", span: Span, decoded: string | null): void {
         this.decoded.append(decoded);
-        this.events.append(new Completion(form, span, 1));
+        this.events.append(new Completion(form, span, 1, false));
     }
 
     decodedText(position: uint32): string | null { return this.decoded.at(position); }
@@ -48,12 +79,19 @@ export class Completions {
     }
 
     leaf(this: mut<Completions>, form: BuiltinForm | LeafForm, span: Span): void {
-        this.events.append(new Completion(form, span, 1));
+        this.events.append(new Completion(form, span, 1, numericSyntax(form)));
     }
 
     close(this: mut<Completions>, form: EnclosingForm, span: Span, first: uint32): void {
         const end = this.count();
         if (first > end || (first === end && form !== "Return" && form !== "Block")) throw new Error("Missing child");
-        this.events.append(new Completion(form, span, end - first + 1));
+        let literalOnly = numericSyntax(form);
+        let cursor = end;
+        while (literalOnly && cursor > first) {
+            const child = this.events.at(cursor - 1);
+            literalOnly = child.literalOnly;
+            cursor -= child.width;
+        }
+        this.events.append(new Completion(form, span, end - first + 1, literalOnly));
     }
 }

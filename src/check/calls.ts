@@ -4,11 +4,11 @@ import { conversionRule, type CopyOperation, type OverflowScope, type PatternOpe
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
-import { accepts, supportsCopy } from "../types/relations.js";
+import { supportsCopy } from "../types/relations.js";
+import { argumentType, argumentsReady, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
@@ -98,7 +98,7 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     if (syntax.kind(node) !== "ValueName") return null;
     const binding = bindings.value(syntax, bindings.blockScope(owner), node);
     if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "Local"
-        || binding.kind === "Constructor" || binding.kind === "ReferenceDecorator") return null;
+        || binding.kind === "Constructor" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
 }
@@ -120,41 +120,6 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: BodyBuilde
     }
     if (types.parameterCount(signature) !== syntax.argumentCount(call)) return null;
     return types.parameterType(signature, child - syntax.firstArgument(call));
-}
-
-function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
-    const action = builder.action(node);
-    if (action === null) throw new Error("Missing checked argument");
-    return action.type;
-}
-
-function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, literals: PendingOperands | null,
-    signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
-    const node = syntax.argument(call, slot);
-    const formal = types.parameterType(signature, slot);
-    const literal = literals?.at(syntax.firstArgument(call) + slot) ?? null;
-    if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
-    const type = argumentType(builder, node);
-    if (formal.index() === type.index()) return 0;
-    return accepts(types, formal, type, reports, syntax.span(node)) ? 1 : null;
-}
-
-function mismatch(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
-    literals: PendingOperands | null, reports: mut<Reports>): uint32 | null {
-    const count = types.parameterCount(signature);
-    if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (rank(syntax, call, builder, types, literals, signature, slot, reports) === null) return slot;
-    }
-    return null;
-}
-
-function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
-    slot: uint32, definition: NodeId | null, literals: PendingOperands | null): Finding {
-    const node = syntax.argument(call, slot);
-    const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
-    return Finding.mismatch("CALL03", syntax.span(node), related, types.kind(types.parameterType(signature, slot)),
-        literals?.at(syntax.firstArgument(call) + slot)?.value.form ?? types.kind(argumentType(builder, node)));
 }
 
 function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types,
@@ -184,93 +149,6 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
     }
     const result = types.resultType(value.type);
     return method === null ? new ValueCall(result, value.type) : new MethodCall(result, method);
-}
-
-function dominates(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, left: TypeId, right: TypeId,
-    literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    const count = types.parameterCount(left);
-    if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
-    let strict = false;
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const first = rank(syntax, call, builder, types, literals, left, slot, reports);
-        if (reports.stopped()) return false;
-        const second = rank(syntax, call, builder, types, literals, right, slot, reports);
-        if (reports.stopped()) return false;
-        if (first === null || second === null) throw new Error("Inapplicable candidate in ranking");
-        if (first > second) return false;
-        if (first < second) strict = true;
-    }
-    return strict;
-}
-
-function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, family: Family,
-    literals: PendingOperands | null, reports: mut<Reports>): NamedFunction | null {
-    const types = headers.types();
-    const count = syntax.argumentCount(call);
-    const site = syntax.span(call);
-    let winner: uint32 | null = null;
-    let applicable: Uint32Vector | null = null;
-    let rejected: uint32 | null = null;
-    let rejectedArgument: uint32 = 0;
-    for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
-        const declaration = family.at(slot);
-        const definition = syntax.definition(declaration.index());
-        if (syntax.parameterCount(definition) !== count) continue;
-        if (!headers.resolved(declaration)) return null;
-        if (syntax.typeParameterCount(definition) !== 0) {
-            reports.report(Finding.unselected(syntax.span(syntax.child(call, 0)), syntax.span(syntax.child(definition, 0))));
-            return null;
-        }
-        const signature = headers.callableType(declaration);
-        const wrong = mismatch(syntax, call, builder, types, signature, literals, reports);
-        if (reports.stopped()) return null;
-        if (wrong !== null) {
-            if (rejected === null) {
-                rejected = slot;
-                rejectedArgument = wrong;
-            }
-            continue;
-        }
-        if (winner === null) {
-            winner = slot;
-            continue;
-        }
-        if (applicable === null) {
-            applicable = new Uint32Vector(family.count());
-            applicable.append(winner);
-        }
-        applicable.append(slot);
-        const current = headers.callableType(family.at(winner));
-        if (dominates(syntax, call, builder, types, signature, current, literals, reports)) winner = slot;
-        if (reports.stopped()) return null;
-    }
-    if (winner === null) {
-        if (rejected === null) {
-            const first = syntax.definition(family.at(0).index());
-            reports.report(Finding.callArity(site, syntax.span(syntax.child(first, 0)), syntax.parameterCount(first), count));
-        } else {
-            const failed = family.at(rejected);
-            reports.report(wrongArgument(syntax, call, builder, types, headers.callableType(failed), rejectedArgument,
-                syntax.definition(failed.index()), literals));
-        }
-        return null;
-    }
-    const declaration = family.at(winner);
-    const signature = headers.callableType(declaration);
-    if (applicable !== null) {
-        for (let index: uint32 = 0; index < applicable.count(); index += 1) {
-            const slot = applicable.at(index);
-            if (slot === winner) continue;
-            const other = family.at(slot);
-            if (dominates(syntax, call, builder, types, signature, headers.callableType(other), literals, reports)) continue;
-            if (!reports.stopped()) {
-                const name = syntax.child(syntax.definition(other.index()), 0);
-                reports.report(Finding.ambiguousCall(site, syntax.span(name)));
-            }
-            return null;
-        }
-    }
-    return new NamedFunction("FunctionTarget", signature, declaration, winner);
 }
 
 function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: Scalar | CopyOperation,
@@ -305,26 +183,6 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     }
     const signature = types.callable(parameters, types.primitive(operation.domain));
     return new ConversionTarget(signature, operation, conversionRule(source, operation.domain));
-}
-
-function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, signature: TypeId,
-    literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    if (literals === null) return true;
-    const first = syntax.firstArgument(call);
-    for (let slot = first; slot < syntax.childCount(call); slot += 1) {
-        const literal = literals.at(slot);
-        if (literal === null) continue;
-        const destination = types.parameterType(signature, slot - first);
-        if (!literal.commit(syntax, builder, types, syntax.child(call, slot), destination, reports)) return false;
-    }
-    return true;
-}
-
-function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, literals: PendingOperands | null): boolean {
-    for (let index = syntax.firstArgument(call); index < syntax.childCount(call); index += 1) {
-        if ((literals === null || literals.at(index) === null) && builder.action(syntax.child(call, index)) === null) return false;
-    }
-    return true;
 }
 
 function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
@@ -406,14 +264,22 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         commitCallee(syntax, call, builder, new OverflowAction("OverflowTarget", named, type));
         return new OverflowAction("CheckOverflow", named, type);
     }
-    const target = named.kind !== "Family" ? scalarOrCopy(syntax, call, builder, headers.types(), named, literals, reports)
-        : select(syntax, call, builder, headers, named, literals, reports);
+    if (named.kind === "Family") {
+        const winner = select(syntax, call, builder, headers, named, literals, reports);
+        if (winner === null) return null;
+        const declaration = named.at(winner);
+        const signature = headers.callableType(declaration);
+        if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
+        const target = new NamedFunction("FunctionTarget", signature, declaration, winner);
+        commitCallee(syntax, call, builder, target);
+        return new SourceCall(headers.types().resultType(signature), target);
+    }
+    const target = scalarOrCopy(syntax, call, builder, headers.types(), named, literals, reports);
     if (target === null) return null;
-    if (named.kind === "Family" && !commitArguments(syntax, call, builder, headers.types(), target.type, literals, reports)) return null;
     commitCallee(syntax, call, builder, target);
     const result = headers.types().resultType(target.type);
     if (target.kind === "CopyTarget") return new ExplicitCopy(result, target);
-    return target.kind === "ConversionTarget" ? new Conversion(result, target, checked) : new SourceCall(result, target);
+    return new Conversion(result, target, checked);
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,

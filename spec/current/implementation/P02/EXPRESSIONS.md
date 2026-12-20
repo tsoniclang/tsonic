@@ -262,6 +262,25 @@ of [overload resolution](../../GENERICS.md#overloads):
    paths. No body lookup, call retries or runtime overlap test. Derived
    result loans need their own lifetime beyond the call.
 
+For the [five binary slots](../../GENERICS.md#operator-declaration)
+look up both independently typed nominal operands, left first. Use one
+family if they coincide, otherwise view the two disjoint declaration
+ranges in sequence without copying. Literal-only arithmetic depends on
+its peer: identify it bottom-up in the syntax pass, without looking up
+any names. Check the independent operand first, even for a literal-only
+left child. This changes no runtime order. Only a single known input can
+supply context to that computation; with competing slots, use its own
+default, not the destination of the enclosing expression. Thus a return
+type cannot select a different overload for `value + (1 + 2)`. Rank with the same candidate, literal
+and tie rules as a call. Never reverse the argument order for a right-owned
+slot. An OperatorCall records the actual declaration, signature, entry
+and two operands; it has no callee node, receiver or arithmetic policy.
+An OperatorUpdate reserves the destination exactly as for a built-in
+compound update. Check that the selected result fits the original storage
+(BODY02 otherwise), without retry. The statement is void; a never-returning
+selection has no normal edge. A surrounding `checked` scope can protect
+nested scalar operations, not the selected method itself.
+
 The core `is` requires exactly one pattern and one read operand. Keep
 the actual PatternTarget, annotation and subject use in the TypeTest.
 The pattern does not contextually convert the subject: `is<int64>(3)`
