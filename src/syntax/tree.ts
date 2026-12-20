@@ -288,6 +288,16 @@ export class Syntax {
         return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
 
+    typeArguments(call: NodeId): NodeId | null {
+        if (this.kind(call) !== "Call" || this.childCount(call) < 2) return null;
+        const second = this.child(call, 1);
+        return this.kind(second) === "TypeArguments" ? second : null;
+    }
+
+    firstArgument(call: NodeId): uint32 { return this.typeArguments(call) === null ? 1 : 2; }
+    argumentCount(call: NodeId): uint32 { return this.childCount(call) - this.firstArgument(call); }
+    argument(call: NodeId, slot: uint32): NodeId { return this.child(call, this.firstArgument(call) + slot); }
+
     ungroup(site: NodeId): NodeId {
         let node = site;
         while (this.kind(node) === "GroupedExpression") node = this.child(node, 0);

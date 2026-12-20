@@ -154,6 +154,35 @@ lists are distinct from missing arguments. A statement may discard a
 completed ordinary expression. Preserve the statement and its expression;
 a newline before a continuing call does not end that expression.
 
+### Explicit arguments
+
+A postfix call with explicit arguments has child zero for the callee,
+then one TypeArguments list, then the runtime operands. The list owns
+its angle brackets and direct type roots in order. It has a checked use
+but no value type. The invocation reader indexes **only** runtime operands.
+Use the same first-operand rule for checking, ranking, access and publication.
+
+After an operand, a single opening angle may start a list or be less-than.
+Find a possible matched closer followed by an opening parenthesis using
+tokens (including separate right angles), not a search through raw text.
+An earlier unmatched opener cannot form a type around an inner call.
+Skip impossible openers as a range so a flat row of comparisons cannot
+start a nested type parse at every sign. Lookahead has no declaring or
+reporting authority. Restore the exact line, byte and unit positions.
+Use the ordinary type parser for the possible list. Commit only for a
+complete list followed by the actual opening parenthesis. Otherwise restore
+the angle, completion events, decoded text and node account, leaving no
+trial diagnostic. A real resource refusal stays terminal. The list node
+and each type root have their own admission; opening the call reuses the
+depth released on closing the list.
+
+For example, `left < select<Box<T>>(arg)` has an outer comparison,
+a call and one type argument. In `left < next() > (arg)`, the type
+parse cannot consume `next()`. Retain two relational operators regardless
+of whether their value types will subsequently be legal.
+
+### Selection
+
 Resolve a grouped or bare lexical function family once, leaving its name
 pending until the inputs are known. A parameter, conditional or returned
 callable is instead an actual evaluated operand. Check every independent
@@ -209,6 +238,16 @@ of [overload resolution](../../GENERICS.md#overloads):
    operands, scheduling child ranges and comparing grants and projection
    paths. No body lookup, call retries or runtime overlap test. Derived
    result loans need their own lifetime beyond the call.
+
+The core `is` requires exactly one pattern and one read operand. Keep
+the actual PatternTarget, annotation and subject use in the TypeTest.
+The pattern does not contextually convert the subject: `is<int64>(3)`
+tests an int32. The callable type consumes the actual subject type and
+returns boolean. An exact pattern is the normalized type (patternType()),
+never its spelling or a target's storage test. This does not itself
+authorize narrowing. [Values](../../VALUES.md#closed-alternatives-and-absence)
+governs partitioning and wildcards. Type arity is SIG03, a void pattern
+is SIG01 and a void expression is not a supplied value (CALL03).
 
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its

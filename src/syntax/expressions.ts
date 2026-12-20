@@ -115,6 +115,39 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<R
     return scanner.scan(reports);
 }
 
+function typeArguments(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
+    reports: mut<Reports>): uint32 | null {
+    if (!reports.enter("type", depth, scanner.span()) || !scanner.scan(reports)) return null;
+    while (true) {
+        if (!readType(scanner, events, reports, "Expression", depth + 1)) return null;
+        if (scanner.kind() !== "Comma") break;
+        if (!scanner.scan(reports)) return null;
+        if (scanner.kind() === "Greater") break;
+        if (!reports.admitNodes("type", 1, scanner.span())) return null;
+    }
+    if (scanner.kind() !== "Greater") {
+        failure(scanner, reports, "Greater", "Expression", false);
+        return null;
+    }
+    const end = scanner.end();
+    return scanner.scan(reports) ? end : null;
+}
+
+function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
+    if (!scanner.beginCallAngles()) return false;
+    const start = scanner.start();
+    const first = events.count();
+    const text = events.textCount();
+    reports.beginSyntaxTrial();
+    const closer = reports.admitNodes("type", 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
+    const commit = closer !== null && scanner.kind() === "LParen";
+    reports.settleSyntaxTrial(commit);
+    scanner.settleAngle(commit);
+    if (commit) events.close("TypeArguments", scanner.range(start, closer), first);
+    else events.discard(first, text);
+    return commit;
+}
+
 function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<List<Operator>>, outer: uint32,
     reports: mut<Reports>): boolean {
     const start = scanner.start();
@@ -127,18 +160,9 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     if (!scanner.scan(reports)) return false;
     let end = name.end();
     if (scanner.kind() === "Less") {
-        const depth = outer + pending.count() + 1;
-        if (!reports.enter("type", depth, scanner.span()) || !scanner.scan(reports)) return false;
-        while (true) {
-            if (!readType(scanner, events, reports, "Expression", depth + 1)) return false;
-            if (scanner.kind() !== "Comma") break;
-            if (!scanner.scan(reports)) return false;
-            if (scanner.kind() === "Greater") break;
-            if (!reports.admitNodes("type", 1, scanner.span())) return false;
-        }
-        if (scanner.kind() !== "Greater") return failure(scanner, reports, "Greater", "Expression", false);
-        end = scanner.end();
-        if (!scanner.scan(reports)) return false;
+        const closer = typeArguments(scanner, events, outer + pending.count() + 1, reports);
+        if (closer === null) return false;
+        end = closer;
     }
     events.close("ConstructorTarget", scanner.range(name.start(), end), first);
     if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", "Expression", false);
@@ -185,10 +209,13 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             if (!scanner.scan(reports)) return false;
             continue;
         }
-        if (token === "LParen") {
+        const end = events.count();
+        const applied = token === "Less" && callAngles(scanner, events, outer + pending.count(), reports);
+        if (reports.stopped()) return false;
+        if (token === "LParen" || applied) {
             if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
-            const callee = events.at(events.count() - 1);
-            pending.append(new Operator("Call", events.count() - callee.width, callee.span.start()));
+            const callee = events.at(end - 1);
+            pending.append(new Operator("Call", end - callee.width, callee.span.start()));
             if (!scanner.scan(reports)) return false;
             needOperand = true;
             continue;

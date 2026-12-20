@@ -10,7 +10,7 @@ export type ExpressionForm = "Construct" | "Call" | "GroupedExpression" | "Logic
 type LeafForm = "Static" | "Private" | "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
 type EnclosingForm = "If" | "Implements" | UpdateToken | "Let" | "Const" | "UninitializedLet" | "Method" | "StaticMethod" | "ReceiverParameter" | "Assign" | "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
-    | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
+    | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
 type NameForm = "ReceiverName" | "MemberName" | "ConstructorName" | "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
 
@@ -39,6 +39,13 @@ export class Completions {
     }
 
     decodedText(position: uint32): string | null { return this.decoded.at(position); }
+
+    textCount(): uint32 { return this.decoded.count(); }
+
+    discard(this: mut<Completions>, first: uint32, text: uint32): void {
+        while (this.events.count() > first) this.events.pop();
+        while (this.decoded.count() > text) this.decoded.pop();
+    }
 
     leaf(this: mut<Completions>, form: BuiltinForm | LeafForm, span: Span): void {
         this.events.append(new Completion(form, span, 1));

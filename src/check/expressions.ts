@@ -304,6 +304,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
         const kind = syntax.kind(node);
+        if (kind === "Call" && visit.next === 1) visit.next = syntax.firstArgument(node);
         if (visit.next < (kind === "Member" || kind === "If" ? 1 : syntax.childCount(node))) {
             const child = syntax.child(node, visit.next);
             const position = kind === "Member" ? "Receiver"

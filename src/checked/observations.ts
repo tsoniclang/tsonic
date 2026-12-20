@@ -243,11 +243,20 @@ export class CheckedUse {
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind === "CheckOverflow" || action?.kind === "OverflowTarget") return this.#data.refs.issue("core", action.scope.position);
+        if (action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
+        if (action?.kind === "PatternTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "ExplicitCopy") return this.#data.refs.issue("core", action.target.operation.position);
         if (action?.kind === "CopyTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
         if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
         return null;
+    }
+
+    patternType(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        const target = action?.kind === "TypeTest" ? action.target : action;
+        if (target?.kind !== "PatternTarget") throw new Error("Not a type test");
+        return this.#data.refs.issue("type", target.pattern.index());
     }
 
     operator(): NumericOperator {
@@ -377,20 +386,20 @@ export class CheckedUse {
     }
 
     callee(): NodeRef {
-        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
+        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
+        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
-        return this.#data.syntax.childCount(this.#node) - 1;
+        return this.#data.syntax.argumentCount(this.#node);
     }
 
     argumentAt(slot: uint32): NodeRef {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
-        return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, slot + 1).index());
+        return this.#data.refs.issue("node", this.#data.syntax.argument(this.#node, slot).index());
     }
 
     argumentAccess(slot: uint32): ArgumentAccess {

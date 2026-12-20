@@ -1,4 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import { SourceCursor } from "../model/source.js";
@@ -19,6 +20,9 @@ export class Scanner {
     private decoded: string | null = null;
     private tokenStart: uint32 = 0;
     private breakBefore = false;
+    private angleFloor: uint32 = 0;
+    private angleStart: uint32 = 0;
+    private angleBreak = false;
 
     constructor(unit: UnitSource) {
         this.key = unit.key();
@@ -90,8 +94,61 @@ export class Scanner {
         return this.kind();
     }
 
+    private markAngle(this: mut<Scanner>): void {
+        this.angleStart = this.start();
+        this.angleBreak = this.lineBefore();
+        this.cursor.mark();
+    }
+
+    settleAngle(this: mut<Scanner>, commit: boolean): void {
+        this.cursor.settle(commit);
+        if (!commit) {
+            this.current = "Less";
+            this.tokenStart = this.angleStart;
+            this.breakBefore = this.angleBreak;
+            this.decoded = null;
+        }
+    }
+
+    beginCallAngles(this: mut<Scanner>): boolean {
+        if (this.kind() !== "Less" || this.start() < this.angleFloor) return false;
+        this.markAngle();
+        const opens = new List<uint32>();
+        while (true) {
+            const kind = this.kind();
+            if (kind === "Less") opens.append(this.start());
+            if (kind === "End" || kind === "Semicolon" || kind === "LBrace" || kind === "RBrace") {
+                this.angleFloor = this.start();
+                break;
+            }
+            if (!this.readToken(null)) {
+                this.angleFloor = this.end();
+                break;
+            }
+            if (kind === "Greater") {
+                const open = opens.pop();
+                if (this.kind() === "LParen") {
+                    this.angleFloor = open;
+                    break;
+                }
+                if (opens.count() === 0) {
+                    this.angleFloor = this.start();
+                    break;
+                }
+            }
+        }
+        this.settleAngle(false);
+        if (this.start() !== this.angleFloor) return false;
+        this.angleFloor = this.end();
+        this.markAngle();
+        return true;
+    }
+
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
-        if (reports.stopped()) return false;
+        return !reports.stopped() && this.readToken(reports);
+    }
+
+    private readToken(this: mut<Scanner>, reports: mut<Reports> | null): boolean {
         if (this.current === "End") return true;
         this.decoded = null;
         this.breakBefore = false;
@@ -173,8 +230,8 @@ export class Scanner {
         }
     }
 
-    private error(this: mut<Scanner>, reports: mut<Reports>, code: LexicalCode): boolean {
-        if (!reports.lexical(code, this.range(this.tokenStart, this.end()))) return false;
+    private error(this: mut<Scanner>, reports: mut<Reports> | null, code: LexicalCode): boolean {
+        if (reports === null || !reports.lexical(code, this.range(this.tokenStart, this.end()))) return false;
         this.current = "Error";
         return true;
     }

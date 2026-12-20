@@ -69,6 +69,14 @@ export class Capability {
     }
 }
 
+export class PatternOperation {
+    readonly kind: "PatternOperation" = "PatternOperation";
+    readonly name = "is";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class CopyOperation {
     readonly kind: "CopyOperation" = "CopyOperation";
     readonly name = "copy";
@@ -79,7 +87,7 @@ export class CopyOperation {
 
 export type CoreType = Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
+export type CoreValue = PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
@@ -114,6 +122,7 @@ export class CoreCatalog {
         this.declare(new Capability(this.declarations.count(), "Copyable"));
         this.declare(new Capability(this.declarations.count(), "ImplicitlyCopyable"));
         this.declare(new CopyOperation(this.declarations.count()));
+        this.declare(new PatternOperation(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

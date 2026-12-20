@@ -30,11 +30,13 @@ are checked in source order. Compound assignments require an initialized
 writable path, including through nested fields. A use exposes the local it refers to,
 including when the same name is shadowed. A parameter or receiver such as
 `this: mut<Pixel>` takes exclusive access. `edit(p.red, p.green)` can take
-two writable fields, but `edit(p.red, p.red)` cannot. An `if`/`else` checks both arms but only combines facts from the ones
+two writable fields, but `edit(p.red, p.red)` cannot.
+
+An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
 a later read of `x` is initialized. Each reachable return and any normal
-fallthrough has an exit in the checked body. Loops remain open. An open template has a checked body, not an
-executable entry. Functions can return
+fallthrough has an exit in the checked body. Loops remain open. An open
+template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function
@@ -42,7 +44,12 @@ declared to return a value cannot fall through.
 Calls with fixed read or exclusive parameters can select a concrete overload or invoke
 a function value. The reader distinguishes the two; a callback parameter
 does not identify a particular caller's function. Calls needing generic
-substitution are not yet supported. Scalar annotations (`int8` through
+substitution are not yet supported. The checker distinguishes explicit
+type arguments from comparisons. For example, `is<Box<int32>>(value)`
+has an exact nominal pattern and one read argument. Wildcard patterns
+and payload narrowing remain open.
+
+Scalar annotations (`int8` through
 `uint64`, `float32`, `float64`) and explicit conversions of established
 numbers resolve to compiler declarations, not spelling matches. Integer
 and decimal literals retain their spelling. The reader exposes selected

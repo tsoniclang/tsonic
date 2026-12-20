@@ -99,7 +99,7 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
     for (let count = types.parameterCount(signature); count !== 0; count -= 1) {
         const slot = count - 1;
         const exclusive = types.parameterAccess(signature, slot) === "MutArgument";
-        pending.append(new Operand(syntax.child(node, count), exclusive ? "Mut" : "Read",
+        pending.append(new Operand(syntax.argument(node, slot), exclusive ? "Mut" : "Read",
             exclusive ? types.parameterType(signature, slot) : null,
             exclusive && definition !== null ? syntax.parameter(definition, slot) : null));
     }

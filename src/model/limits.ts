@@ -177,6 +177,13 @@ export class Counter {
         return this.#ceiling - this.#used;
     }
 
+    fork(): Counter {
+        if (this.stopped()) throw new Error("Cannot fork a refused counter");
+        const trial = new Counter(this.#dimension, this.#ceiling);
+        trial.#used = this.#used;
+        return trial;
+    }
+
     stopped(): boolean {
         return this.#issue !== null;
     }

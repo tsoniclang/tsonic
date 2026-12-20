@@ -1,6 +1,6 @@
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type CopyOperation, type OverflowScope, type Scalar } from "../model/core.js";
+import { conversionRule, type CopyOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -10,9 +10,9 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts, supportsCopy } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
-import { type BodyBuilder, Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
+import { type BodyBuilder, Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = Family | CopyOperation | Scalar | OverflowScope;
+export type NamedCallee = PatternOperation | Family | CopyOperation | Scalar | OverflowScope;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
@@ -116,8 +116,8 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: BodyBuilde
         if (!headers.resolved(only) || syntax.typeParameterCount(syntax.definition(only.index())) !== 0) return null;
         signature = headers.callableType(only);
     }
-    if (types.parameterCount(signature) !== syntax.childCount(call) - 1) return null;
-    return types.parameterType(signature, child - 1);
+    if (types.parameterCount(signature) !== syntax.argumentCount(call)) return null;
+    return types.parameterType(signature, child - syntax.firstArgument(call));
 }
 
 function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
@@ -128,9 +128,9 @@ function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
 
 function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, literals: PendingOperands | null,
     signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
-    const node = syntax.child(call, slot + 1);
+    const node = syntax.argument(call, slot);
     const formal = types.parameterType(signature, slot);
-    const literal = literals?.at(slot + 1) ?? null;
+    const literal = literals?.at(syntax.firstArgument(call) + slot) ?? null;
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
     const type = argumentType(builder, node);
     if (formal.index() === type.index()) return 0;
@@ -149,10 +149,10 @@ function mismatch(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Typ
 
 function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
     slot: uint32, definition: NodeId | null, literals: PendingOperands | null): Finding {
-    const node = syntax.child(call, slot + 1);
+    const node = syntax.argument(call, slot);
     const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
     return Finding.mismatch("CALL03", syntax.span(node), related, types.kind(types.parameterType(signature, slot)),
-        literals?.at(slot + 1)?.value.form ?? types.kind(argumentType(builder, node)));
+        literals?.at(syntax.firstArgument(call) + slot)?.value.form ?? types.kind(argumentType(builder, node)));
 }
 
 function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types,
@@ -169,7 +169,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
     const method = action?.kind === "MethodTarget" ? action : null;
     const definition = method === null ? null : syntax.definition(method.declaration.index());
     const count = types.parameterCount(value.type);
-    const supplied = syntax.childCount(call) - 1;
+    const supplied = syntax.argumentCount(call);
     if (count !== supplied) {
         reports.report(Finding.callArity(syntax.span(call), definition === null ? syntax.span(callee) : syntax.span(syntax.definitionName(definition)), count, supplied));
         return null;
@@ -204,7 +204,7 @@ function dominates(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Ty
 function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, family: Family,
     literals: PendingOperands | null, reports: mut<Reports>): NamedFunction | null {
     const types = headers.types();
-    const count = syntax.childCount(call) - 1;
+    const count = syntax.argumentCount(call);
     const site = syntax.span(call);
     let winner: uint32 | null = null;
     let applicable: Uint32Vector | null = null;
@@ -273,7 +273,7 @@ function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Hea
 
 function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: Scalar | CopyOperation,
     literals: PendingOperands | null, reports: mut<Reports>): ConversionTarget | CopyTarget | null {
-    const count = syntax.childCount(call) - 1;
+    const count = syntax.argumentCount(call);
     if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
     if (count !== 1) {
         reports.report(Finding.callArity(syntax.span(call), syntax.span(syntax.child(call, 0)), 1, count));
@@ -308,33 +308,89 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
 function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, signature: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
     if (literals === null) return true;
-    for (let slot: uint32 = 1; slot < syntax.childCount(call); slot += 1) {
+    const first = syntax.firstArgument(call);
+    for (let slot = first; slot < syntax.childCount(call); slot += 1) {
         const literal = literals.at(slot);
         if (literal === null) continue;
-        const destination = types.parameterType(signature, slot - 1);
+        const destination = types.parameterType(signature, slot - first);
         if (!literal.commit(syntax, builder, types, syntax.child(call, slot), destination, reports)) return false;
     }
     return true;
 }
 
 function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, literals: PendingOperands | null): boolean {
-    for (let index: uint32 = 1; index < syntax.childCount(call); index += 1) {
+    for (let index = syntax.firstArgument(call); index < syntax.childCount(call); index += 1) {
         if ((literals === null || literals.at(index) === null) && builder.action(syntax.child(call, index)) === null) return false;
     }
     return true;
 }
 
+function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
+    operation: PatternOperation, literals: PendingOperands | null, reports: mut<Reports>): TypeTest | null {
+    if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
+    const count = syntax.argumentCount(call);
+    const callee = syntax.span(syntax.child(call, 0));
+    if (count !== 1) {
+        reports.report(Finding.callArity(syntax.span(call), callee, 1, count));
+        return null;
+    }
+    const list = syntax.typeArguments(call);
+    if (list === null || syntax.childCount(list) !== 1) {
+        reports.report(Finding.arity(list === null ? callee : syntax.span(list), callee, 1,
+            list === null ? 0 : syntax.childCount(list)));
+        return null;
+    }
+    const types = headers.types();
+    const annotation = syntax.child(list, 0);
+    const pattern = headers.typeAt(annotation);
+    if (pattern === null) return null;
+    if (types.kind(pattern) === "Void") {
+        reports.report(Finding.simple("SIG01", syntax.span(annotation)));
+        return null;
+    }
+    const node = syntax.argument(call, 0);
+    const literal = literals?.at(syntax.firstArgument(call)) ?? null;
+    if (literal !== null && !literal.commit(syntax, builder, types, node, null, reports)) return null;
+    const subject = argumentType(builder, node);
+    if (types.kind(subject) === "Void") {
+        reports.report(Finding.mismatch("CALL03", syntax.span(node), callee, "Value", "Void"));
+        return null;
+    }
+    const parameters = new ParameterList();
+    parameters.append(subject, "ReadArgument");
+    const result = types.primitive("Boolean");
+    const target = new PatternTarget(types.callable(parameters, result), operation, pattern);
+    commitCallee(syntax, call, builder, target);
+    return new TypeTest(result, target);
+}
+
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, checked: boolean, protectedOperation: boolean,
-    reports: mut<Reports>): SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
+    reports: mut<Reports>): TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
+    if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
+    const explicit = syntax.typeArguments(call);
+    if (explicit !== null) {
+        const callee = syntax.span(syntax.child(call, 0));
+        if (named?.kind === "Family") {
+            for (let slot: uint32 = 0; slot < named.count(); slot += 1) {
+                const definition = syntax.definition(named.at(slot).index());
+                if (syntax.typeParameterCount(definition) !== 0) {
+                    reports.report(Finding.unselected(callee, syntax.span(syntax.definitionName(definition))));
+                    return null;
+                }
+            }
+        }
+        reports.report(Finding.arity(syntax.span(explicit), callee, 0, syntax.childCount(explicit)));
+        return null;
+    }
     if (named === null) {
         const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
         if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.kind === "MethodCall" ? value.target.type : value.signature, literals, reports)) return null;
         return value;
     }
     if (named.kind === "OverflowScope") {
-        const count = syntax.childCount(call) - 1;
+        const count = syntax.argumentCount(call);
         if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
         if (count !== 1) {
             reports.report(Finding.callArity(syntax.span(call), syntax.span(syntax.child(call, 0)), 1, count));
@@ -359,7 +415,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,
-    target: CopyTarget | ConversionTarget | NamedFunction | OverflowAction): void {
+    target: PatternTarget | CopyTarget | ConversionTarget | NamedFunction | OverflowAction): void {
     let callee = syntax.child(call, 0);
     while (syntax.kind(callee) === "GroupedExpression") {
         builder.decide(callee, new EvaluationAction("Group", target.type));

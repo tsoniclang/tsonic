@@ -238,8 +238,8 @@ export class SignatureFormation {
                     position = after - 1;
                     continue;
                 }
-                if (form !== "ConstructorTarget" || syntax.childCount(target) < 2) continue;
-                const first = syntax.child(target, 1);
+                if (form !== "TypeArguments" && (form !== "ConstructorTarget" || syntax.childCount(target) < 2)) continue;
+                const first = syntax.child(target, form === "TypeArguments" ? 0 : 1);
                 const after = syntax.subtreeEnd(target);
                 if (!this.resolveRange(syntax, bindings, types, first.index(), after, reports)) return null;
                 position = after - 1;

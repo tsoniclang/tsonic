@@ -1,4 +1,4 @@
-import type { CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, policy } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -11,7 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
 type DeclarationUse = "Field" | "Class" | "TypeAlias" | CallableUse;
-type HeaderUse = "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+type HeaderUse = "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
@@ -21,9 +21,9 @@ type FieldUse = "ConditionalFieldWrite" | "FieldName" | "FieldRead" | "FieldCopy
 type LocalUse = "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
 type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplaceParameter";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "TypeTest" | "PatternTarget" | "Branch" | "ExplicitCopy" | "CopyTarget" | LocalUse | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Compound" | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = TypeTest | PatternTarget | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
@@ -187,6 +187,30 @@ export class NamedFunction {
     }
 }
 
+export class PatternTarget {
+    readonly kind: "PatternTarget" = "PatternTarget";
+    readonly type: TypeId;
+    readonly operation: PatternOperation;
+    readonly pattern: TypeId;
+
+    constructor(signature: TypeId, operation: PatternOperation, pattern: TypeId) {
+        this.type = signature;
+        this.operation = operation;
+        this.pattern = pattern;
+    }
+}
+
+export class TypeTest {
+    readonly kind: "TypeTest" = "TypeTest";
+    readonly type: TypeId;
+    readonly target: PatternTarget;
+
+    constructor(type: TypeId, target: PatternTarget) {
+        this.type = type;
+        this.target = target;
+    }
+}
+
 export class CopyTarget {
     readonly kind: "CopyTarget" = "CopyTarget";
     readonly type: TypeId;
@@ -264,6 +288,7 @@ export function selectedSignature(action: Action): TypeId | null {
     switch (action.kind) {
         case "MethodCall":
         case "SourceCall":
+        case "TypeTest":
         case "ExplicitCopy":
         case "Convert": return action.target.type;
         case "Construct": return action.initializer?.signature ?? null;
@@ -541,7 +566,7 @@ export class BodyBuilder {
         while (position < extent) {
             const node = new NodeId(position);
             const form = syntax.kind(node);
-            this.associate(node, form === "Block" ? "Block" : null, declaration, null);
+            this.associate(node, form === "Block" || form === "TypeArguments" ? form : null, declaration, null);
             position += 1;
             if (form === "Let" || form === "Const" || form === "UninitializedLet") {
                 this.associate(syntax.child(node, 0), null, declaration, null);
@@ -551,6 +576,9 @@ export class BodyBuilder {
                     position = syntax.subtreeEnd(annotation);
                     this.annotation(syntax, annotation, position, declaration, null);
                 }
+            } else if (form === "TypeArguments") {
+                position = syntax.subtreeEnd(node);
+                this.annotation(syntax, syntax.child(node, 0), position, declaration, null);
             } else if (form === "ConstructorTarget") {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;

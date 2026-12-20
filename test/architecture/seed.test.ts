@@ -123,7 +123,7 @@ const modules: [string, readonly string[]][] = [
         "../platform/unicode.js", "./characters.js"]],
     ["syntax/numbers.ts", ["../model/digits.js", "../model/source.js", "../platform/core.js", "../platform/text.js", "./characters.js"]],
     ["syntax/punctuation.ts", ["../model/source.js", "../model/token.js", "../platform/core.js", "../platform/text.js"]],
-    ["syntax/scan.ts", ["../model/issues.js", "../model/limits.js", "../model/project.js", "../model/source.js", "../model/span.js",
+    ["syntax/scan.ts", ["../platform/list.js", "../model/issues.js", "../model/limits.js", "../model/project.js", "../model/source.js", "../model/span.js",
         "../model/token.js", "../platform/core.js", "../platform/text.js", "./characters.js", "./escapes.js",
         "./numbers.js", "./punctuation.js"]],
     ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",

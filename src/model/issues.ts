@@ -10,7 +10,7 @@ import type { Expectation, Production, TokenKind } from "./token.js";
 
 type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | ValueResult | "Constructor" | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Expected = Expectation | "Value" | ValueResult | "Constructor" | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -311,6 +311,7 @@ function compareFindings(first: Finding, second: Finding): int32 {
 
 export class Reports {
     private nodes: Counter;
+    private priorNodes: Counter | null = null;
     private diagnostics: Counter;
     private work: Counter;
     private readonly depth: uint32;
@@ -328,6 +329,18 @@ export class Reports {
         return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped();
     }
     hasErrors(): boolean { return this.findings.count() !== 0; }
+    beginSyntaxTrial(this: mut<Reports>): void {
+        if (this.stopped() || this.priorNodes !== null) throw new Error("Invalid syntax trial");
+        this.priorNodes = this.nodes;
+        this.nodes = this.nodes.fork();
+    }
+
+    settleSyntaxTrial(this: mut<Reports>, commit: boolean): void {
+        if (this.priorNodes === null) throw new Error("Missing syntax trial");
+        if (!commit && !this.stopped()) this.nodes = this.priorNodes;
+        this.priorNodes = null;
+    }
+
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
     limit(): LimitIssue {
@@ -367,7 +380,7 @@ export class Reports {
     }
 
     report(this: mut<Reports>, finding: Finding): boolean {
-        if (this.stopped()) return false;
+        if (this.stopped() || this.priorNodes !== null) return false;
         if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
         this.findings.append(finding);
         return true;

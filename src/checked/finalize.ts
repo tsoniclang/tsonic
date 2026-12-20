@@ -226,6 +226,18 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (bodies.useAt(site, context) !== "Block") throw new Error("Missing nested block");
                 continue;
             }
+            if (syntax.kind(site) === "TypeArguments") {
+                if (bodies.useAt(site, context) !== "TypeArguments") throw new Error("Missing call type arguments");
+                const last = syntax.subtreeEnd(site);
+                for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
+                    const root = syntax.child(site, slot);
+                    const type = headers.typeAt(root);
+                    if (type === null) throw new Error("Missing call annotation");
+                    checkAnnotation(bindings, headers, bodies, root, syntax.subtreeEnd(root), context, null, type);
+                }
+                index = last - 1;
+                continue;
+            }
             const operation = bodies.actionAt(site);
             if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
             const form = syntax.kind(site);
@@ -360,12 +372,12 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }
-            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "ExplicitCopy" || operation.kind === "Convert") {
+            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "TypeTest" || operation.kind === "ExplicitCopy" || operation.kind === "Convert") {
                 if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
                 const callee = syntax.child(site, 0);
                 const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
                 if (bodies.actionAt(callee)?.type.index() !== signature.index()
-                    || headers.types().parameterCount(signature) + 1 !== syntax.childCount(site)
+                    || headers.types().parameterCount(signature) !== syntax.argumentCount(site)
                     || headers.types().resultType(signature).index() !== operation.type.index()) {
                     throw new Error("Crossed invocation signature");
                 }
@@ -383,6 +395,20 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     || syntax.childCount(site) !== 2 || bodies.actionAt(syntax.child(site, 1))?.type.index() !== operation.type.index()) {
                     throw new Error("Wrong checked expression");
                 }
+            }
+            if (operation.kind === "TypeTest") {
+                const list = syntax.typeArguments(site);
+                const signature = operation.target.type;
+                if (list === null || syntax.childCount(list) !== 1
+                    || headers.typeAt(syntax.child(list, 0))?.index() !== operation.target.pattern.index()
+                    || headers.types().kind(operation.type) !== "Boolean"
+                    || syntax.argumentCount(site) !== 1 || headers.types().parameterAccess(signature, 0) !== "ReadArgument"
+                    || bodies.actionAt(syntax.argument(site, 0))?.type.index() !== headers.types().parameterType(signature, 0).index()) {
+                    throw new Error("Crossed type test");
+                }
+            }
+            if (operation.kind === "PatternTarget" && bindings.value(syntax, scope, site) !== operation.operation) {
+                throw new Error("Crossed pattern intrinsic");
             }
             if (operation.kind === "CopyTarget") {
                 const types = headers.types();
