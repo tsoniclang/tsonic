@@ -14,6 +14,10 @@ export class Uint32Vector {
         return this.used;
     }
 
+    clear(this: mut<Uint32Vector>): void {
+        this.used = 0;
+    }
+
     reserve(this: mut<Uint32Vector>, count: uint32): boolean {
         if (!isUint32(count) || count > this.limit) return false;
         if (count > this.storage.length) {

@@ -1,0 +1,109 @@
+import { Choice } from "../platform/choice.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import type { ByteWidth } from "../platform/input.js";
+import { ChargeSite, Counter, LimitIssue } from "./limits.js";
+import type { ModuleKey, ProjectLimits } from "./project.js";
+
+type InvalidField = "project" | "root" | "inputs" | "limits" | "modules" | "bytes" | "nodes" | "diagnostics"
+    | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
+export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06";
+
+export class InputIssue {
+    readonly #code: InputCode;
+    readonly #field: InvalidField;
+    readonly #key: ModuleKey | null;
+    readonly #path: string | null;
+
+    private constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
+        this.#code = code;
+        this.#field = field;
+        this.#key = key;
+        this.#path = path;
+    }
+
+    static envelope(field: "project" | "root" | "inputs" | "limits"): InputIssue {
+        return new InputIssue("IN01", field, null, null);
+    }
+
+    static limit(field: "modules" | "bytes" | "nodes" | "diagnostics"): InputIssue {
+        return new InputIssue("IN02", field, null, null);
+    }
+
+    static row(field: "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8"): InputIssue {
+        return new InputIssue("IN03", field, null, null);
+    }
+
+    static duplicate(key: ModuleKey): InputIssue {
+        return new InputIssue("IN04", "key", key, null);
+    }
+
+    static encoding(key: ModuleKey, path: string): InputIssue {
+        return new InputIssue("IN05", "utf8", key, path);
+    }
+
+    static missing(key: ModuleKey): InputIssue {
+        return new InputIssue("IN06", "root", key, null);
+    }
+
+    code(): InputCode { return this.#code; }
+    field(): InvalidField { return this.#field; }
+    key(): ModuleKey | null { return this.#key; }
+    diagnosticPath(): string | null { return this.#path; }
+}
+
+export class Problems {
+    private bytes: Counter | null = null;
+    private failure: Choice<InputIssue, LimitIssue> | null = null;
+
+    stopped(): boolean { return this.failure !== null; }
+
+    invalid(this: mut<Problems>, issue: InputIssue): null {
+        if (!this.stopped()) this.failure = Choice.left(issue);
+        return null;
+    }
+
+    admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
+        if (this.stopped()) return false;
+        if (this.bytes !== null) throw new Error("Inventory already admitted");
+        const modules = new Counter("modules", limits.modules());
+        if (!modules.admit(count, new ChargeSite(null, null, "inventory"))) {
+            this.failure = Choice.right(modules.issue());
+            return false;
+        }
+        this.bytes = new Counter("bytes", limits.bytes());
+        return true;
+    }
+
+    remainingBytes(): uint32 {
+        if (this.bytes === null) throw new Error("No inventory");
+        return this.bytes.remaining();
+    }
+
+    admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): boolean {
+        if (this.stopped()) return false;
+        if (this.bytes === null) throw new Error("No inventory");
+        const site = new ChargeSite(key, null, "decode");
+        if (!isUint32(count)) {
+            this.failure = Choice.right(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
+                this.bytes.used() + this.bytes.remaining(), site));
+            return false;
+        }
+        if (this.bytes.admit(count, site)) return true;
+        this.failure = Choice.right(this.bytes.issue());
+        return false;
+    }
+
+    capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
+        if (!this.stopped()) {
+            if (this.bytes === null) throw new Error("No inventory");
+            this.bytes.capacity(count, new ChargeSite(key, null, "decode"));
+            this.failure = Choice.right(this.bytes.issue());
+        }
+        return null;
+    }
+
+    issue(): Choice<InputIssue, LimitIssue> {
+        if (this.failure === null) throw new Error("No project refusal");
+        return this.failure;
+    }
+}

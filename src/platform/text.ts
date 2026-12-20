@@ -43,6 +43,17 @@ export class SourceText {
         return scalar;
     }
 
+    slice(start: uint32, end: uint32): string | null {
+        if (!isUint32(start) || !isUint32(end) || start > end || end > this.length
+            || (start < this.length && this.scalarAt(start) === null)
+            || (end < this.length && this.scalarAt(end) === null)) return null;
+        return this.text.slice(start, end);
+    }
+
+    content(): string {
+        return this.text;
+    }
+
     matches(start: uint32, end: uint32, expected: string): boolean {
         return isUint32(start) && isUint32(end) && end <= this.length && end - start === expected.length
             && (start === this.length || this.scalarAt(start) !== null)

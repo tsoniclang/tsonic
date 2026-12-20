@@ -1,0 +1,154 @@
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import type { ByteWidth } from "../platform/input.js";
+import type { ModuleKey } from "./project.js";
+import { fits } from "./range.js";
+import type { Span } from "./span.js";
+
+export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics";
+
+export type SourceCode =
+    | "SYN01"
+    | "SYN02"
+    | "SYN03"
+    | "SYN04"
+    | "SYN05"
+    | "SYN06"
+    | "BIND01"
+    | "ENTRY01"
+    | "ENTRY02"
+    | "BODY01";
+
+export class ChargeSite {
+    readonly #key: ModuleKey | null;
+    readonly #span: Span | null;
+    readonly #operation: "inventory" | "decode" | "module" | "function" | SourceCode;
+
+    constructor(
+        key: ModuleKey | null,
+        span: Span | null,
+        operation: "inventory" | "decode" | "module" | "function" | SourceCode,
+    ) {
+        if (operation === "inventory") {
+            if (key !== null || span !== null) throw new RangeError("Inventory charge site requires no key or span");
+        } else if (operation === "decode") {
+            if (key === null || span !== null) throw new RangeError("Decode charge site requires a key and no span");
+        } else if (key === null || span === null) {
+            throw new RangeError("Charge site requires a key and span");
+        }
+        this.#key = key;
+        this.#span = span;
+        this.#operation = operation;
+    }
+
+    key(): ModuleKey | null {
+        return this.#key;
+    }
+
+    span(): Span | null {
+        return this.#span;
+    }
+
+    operation(): "inventory" | "decode" | "module" | "function" | SourceCode {
+        return this.#operation;
+    }
+}
+
+export class LimitIssue {
+    readonly #kind: "budget" | "capacity";
+    readonly #dimension: Dimension;
+    readonly #used: uint32;
+    readonly #requested: ByteWidth;
+    readonly #ceiling: uint32;
+    readonly #site: ChargeSite;
+
+    constructor(
+        kind: "budget" | "capacity",
+        dimension: Dimension,
+        used: uint32,
+        requested: ByteWidth,
+        ceiling: uint32,
+        site: ChargeSite,
+    ) {
+        this.#kind = kind;
+        this.#dimension = dimension;
+        this.#used = used;
+        this.#requested = requested;
+        this.#ceiling = ceiling;
+        this.#site = site;
+    }
+
+    kind(): "budget" | "capacity" {
+        return this.#kind;
+    }
+
+    dimension(): Dimension {
+        return this.#dimension;
+    }
+
+    used(): uint32 {
+        return this.#used;
+    }
+
+    requested(): ByteWidth {
+        return this.#requested;
+    }
+
+    ceiling(): uint32 {
+        return this.#ceiling;
+    }
+
+    site(): ChargeSite {
+        return this.#site;
+    }
+}
+
+export class Counter {
+    readonly #dimension: Dimension;
+    readonly #ceiling: uint32;
+    #used: uint32;
+    #issue: LimitIssue | null;
+
+    constructor(dimension: Dimension, ceiling: uint32) {
+        if (!isUint32(ceiling)) throw new RangeError("Invalid counter ceiling");
+        this.#dimension = dimension;
+        this.#ceiling = ceiling;
+        this.#used = 0;
+        this.#issue = null;
+    }
+
+    used(): uint32 {
+        return this.#used;
+    }
+
+    remaining(): uint32 {
+        return this.#ceiling - this.#used;
+    }
+
+    stopped(): boolean {
+        return this.#issue !== null;
+    }
+
+    issue(): LimitIssue {
+        const issue = this.#issue;
+        if (issue === null) throw new RangeError("No limit issue recorded");
+        return issue;
+    }
+
+    admit(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+        if (this.#issue !== null) return false;
+        if (!isUint32(request)) throw new RangeError("Invalid counter request");
+        if (!fits(this.#used, request, this.#ceiling)) {
+            this.#issue = new LimitIssue("budget", this.#dimension, this.#used, request, this.#ceiling, site);
+            return false;
+        }
+        this.#used = this.#used + request;
+        return true;
+    }
+
+    capacity(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+        if (this.#issue !== null) return false;
+        if (!isUint32(request)) throw new RangeError("Invalid counter request");
+        this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, request, this.#ceiling, site);
+        return false;
+    }
+}

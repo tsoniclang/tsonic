@@ -5,17 +5,27 @@ import { test } from "node:test";
 import ts from "typescript";
 
 const inputs = new Map<string, readonly string[]>([
+    ["model/admission.ts", ["../platform/choice.js", "../platform/core.js", "../platform/input.js", "./limits.js", "./project.js"]],
     ["model/ids.ts", ["../platform/core.js"]],
+    ["model/issues.ts", ["../platform/core.js", "../platform/list.js", "./limits.js", "./order.js", "./project.js", "./span.js", "./token.js"]],
+    ["model/limits.ts", ["../platform/core.js", "../platform/input.js", "./project.js", "./range.js", "./span.js"]],
+    ["model/order.ts", ["../platform/core.js", "../platform/uint32-vector.js"]],
     ["model/project.ts", ["../platform/core.js", "../platform/text.js", "./ids.js"]],
     ["model/range.ts", ["../platform/core.js"]],
     ["model/span.ts", ["../platform/core.js", "./range.js"]],
+    ["model/token.ts", []],
     ["model/source.ts", ["../platform/core.js", "../platform/text.js", "../platform/uint32-vector.js", "./range.js"]],
     ["platform/choice.ts", []],
     ["platform/core.ts", []],
     ["platform/identity.ts", ["./choice.js", "./core.js"]],
+    ["platform/input.ts", ["./core.js", "./text.js"]],
+    ["platform/list.ts", ["./core.js"]],
     ["platform/text.ts", ["./core.js"]],
     ["platform/text-index.ts", ["./core.js"]],
     ["platform/uint32-vector.ts", ["./core.js"]],
+    ["project/input-data.ts", ["../model/project.js", "../platform/input.js"]],
+    ["project/node.ts", ["node:fs", "../model/project.js", "../platform/choice.js", "../platform/core.js", "./input-data.js"]],
+    ["syntax/scan.ts", ["../model/issues.js", "../model/source.js", "../model/span.js", "../model/token.js", "../platform/core.js", "../platform/text.js"]],
 ]);
 
 function dependencies(file: string, source: string): string[] {
@@ -39,14 +49,21 @@ function dependencies(file: string, source: string): string[] {
     return [...imports].sort();
 }
 
-test("the seed has one source inventory and no compiler or IO dependency", () => {
+test("every input is accounted for and only the disk adapter can use file services", () => {
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
     assert.deepEqual(files.sort(), [...inputs.keys()].sort());
     for (const [file, expected] of inputs) {
         const source = readFileSync("src/" + file, "utf8");
-        assert.deepEqual(dependencies(file, source), [...expected].sort(), file);
+        const actual = dependencies(file, source);
+        assert.deepEqual(actual, [...expected].sort(), file);
+        for (const edge of actual) {
+            if (file === "project/node.ts" && edge === "node:fs") continue;
+            assert.ok(/^\.\.?\//.test(edge) && edge.endsWith(".js"), file + ": " + edge);
+            const target = join(file, "..", edge.slice(0, -3) + ".ts").replaceAll(sep, "/");
+            assert.equal(inputs.has(target) && target !== "project/node.ts", true, file + ": " + target);
+        }
     }
 });
 
