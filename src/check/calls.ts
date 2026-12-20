@@ -1,6 +1,6 @@
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type CoreValue, type Scalar } from "../model/core.js";
+import { conversionRule, type OverflowScope, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -12,7 +12,7 @@ import { accepts } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
 import { type BodyBuilder, Conversion, ConversionTarget, EvaluationAction, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = Family | CoreValue;
+export type NamedCallee = Family | Scalar | OverflowScope;
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
@@ -20,7 +20,8 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     while (syntax.kind(node) === "GroupedExpression") node = syntax.child(node, 0);
     if (syntax.kind(node) !== "ValueName") return null;
     const binding = bindings.value(syntax, bindings.blockScope(owner), node);
-    if (binding === null || binding === "Absence" || binding.kind === "Parameter") return null;
+    if (binding === null || binding === "Absence" || binding.kind === "Parameter"
+        || binding.kind === "Constructor" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
 }

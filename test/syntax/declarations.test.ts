@@ -80,7 +80,7 @@ test("recovers missing bodies and keeps the last function", () => {
 });
 
 test("rejects unsupported suffixes and parameter forms", () => {
-    single("export function main(): void {}@", "SYN06", 31, 32);
+    single("export function main(): void {}@", "SYN03", 32, 32);
     single("export function ma\\u0069n<T(): void {}", "SYN03", 27, 28);
     single("export function main(x?: boolean): void {}", "SYN03", 22, 23);
     single("export function main(): void {}return;", "SYN06", 31, 37);

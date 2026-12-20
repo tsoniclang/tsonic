@@ -40,7 +40,15 @@ export class OverflowScope {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreValue = Scalar | OverflowScope;
+export class ReferenceDecorator {
+    readonly kind: "ReferenceDecorator" = "ReferenceDecorator";
+    readonly name = "reference";
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export type CoreValue = Scalar | OverflowScope | ReferenceDecorator;
 
 export class CoreCatalog {
     readonly prelude: boolean;
@@ -60,6 +68,7 @@ export class CoreCatalog {
         this.scalar("float32", "Float32");
         this.scalar("float64", "Float64");
         this.declare(new OverflowScope(this.declarations.count()));
+        this.declare(new ReferenceDecorator(this.declarations.count()));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {

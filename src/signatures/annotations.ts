@@ -98,6 +98,15 @@ export class SignatureFormation {
         }
     }
 
+    declareClass(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
+        types: mut<Types>): void {
+        this.binders(syntax, definition, id, types);
+        this.items.clear();
+        const arity = syntax.typeParameterCount(definition);
+        for (let slot: uint32 = 0; slot < arity; slot += 1) this.items.append(types.parameter(id, slot));
+        this.annotations.assign(definition, types.nominal(id, this.items));
+    }
+
     private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const application = syntax.kind(node) === "TypeApplication";
@@ -109,7 +118,7 @@ export class SignatureFormation {
             reports.report(Finding.notConstructor(syntax.span(head), null));
             return null;
         }
-        const declared = syntax.span(syntax.child(target.site, 0));
+        const declared = syntax.span(syntax.definitionName(target.site));
         const supplied = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null ? syntax.typeParameterCount(target.site) : 0;
         if (required === 0 && application) {

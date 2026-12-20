@@ -187,3 +187,30 @@ each concrete entry to its owning context. Interleave non-executing and
 executing declarations in tests. Check generic main, a missing return with
 no callers, same-spelled aliases across scopes, permuted callback inputs
 and renaming under union normalization.
+
+## Nominal declarations and identity
+
+A class enters both namespaces at the defining name. Its value is a
+constructor binding, not a function overload. Preserve that distinction
+through exports and named imports. A type-only link does not import the
+value. Record one declaration and one context, not two declarations or
+an artificial executable entry. A class accounts for its root and name.
+Its optional decorator accounts for two separate nodes before the name:
+the annotation including the at sign, and the decoded value use.
+
+Resolve a bare class decorator through module value lookup after linking.
+Only the actual core `reference` role grants identity. BIND05 reports a
+missing or wrong role on the identifier with the conflicting source site
+when present. Diagnose duplicate annotations and invalid placements.
+A dangling at sign requires a binding name at the next token. Never run a
+decorator or use the prelude to repair a failed or type-only link.
+
+Declare nominal templates before expanding aliases. Key a nominal type by
+declaration and the complete ordered vector of canonical arguments. Its
+children participate in the same iterative, charged substitution as
+function inputs and alternatives. Expanding a transparent alias can end at
+a nominal identity without traversing the fields. Compare identity only
+for compatible identity-bearing types. This grants neither field equality
+nor an implicit copy. Publish the nominal declaration, ordered actuals,
+decorator site and resolved core role in their original domains. Check
+the template's own variables slot by slot before publishing.

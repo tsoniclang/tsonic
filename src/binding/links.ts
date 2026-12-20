@@ -60,23 +60,42 @@ export class Family {
     }
 }
 
+export class Constructor {
+    readonly kind: "Constructor" = "Constructor";
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
+
+    visible(syntax: Syntax): Constructor | null {
+        return syntax.isExported(syntax.definition(this.owner.index())) ? this : null;
+    }
+}
+
+type SourceValue = Family | Constructor;
+export type ModuleValue = SourceValue | CoreValue;
+
+function firstSource(value: ModuleValue | null): DeclarationId | null {
+    if (value?.kind === "Constructor") return value.owner;
+    return value?.kind === "Family" ? value.at(0) : null;
+}
+
 export class Heads {
     readonly syntax: Syntax;
     readonly core: CoreCatalog;
     private types = new List<TypeBinding | CoreValue>();
-    aliases: Uint32Vector;
+    typeNames: Uint32Vector;
     private values: Uint32Vector;
-    private families = new List<Family>();
-    private published = new List<Family | null>();
+    private sourceValues = new List<SourceValue>();
+    private published = new List<SourceValue | null>();
 
     constructor(syntax: Syntax, core: CoreCatalog) {
         this.syntax = syntax;
         this.core = core;
         for (let index: uint32 = 0; index < core.count(); index += 1) this.types.append(core.at(index));
-        this.aliases = new Uint32Vector(syntax.nameCount());
+        this.typeNames = new Uint32Vector(syntax.nameCount());
         this.values = new Uint32Vector(syntax.nameCount());
         for (let position: uint32 = 0; position < syntax.nameCount(); position += 1) {
-            this.aliases.append(0);
+            this.typeNames.append(0);
             this.values.append(0);
         }
     }
@@ -88,7 +107,7 @@ export class Heads {
 
     typeAt(code: uint32): TypeBinding | Scalar {
         const binding = this.types.at(code - 1);
-        if (binding.kind === "OverflowScope") throw new Error("Value-only compiler operation");
+        if (binding.kind !== "Scalar" && binding.kind !== "Source") throw new Error("Value-only compiler operation");
         return binding;
     }
 
@@ -103,44 +122,50 @@ export class Heads {
         return binding === null ? null : new Targets(binding.kind === "Scalar" ? binding.position + 1 : 0, binding);
     }
 
-    declare(this: mut<Heads>, name: NameId, id: DeclarationId): void {
+    declare(this: mut<Heads>, name: NameId, id: DeclarationId): DeclarationId | null {
         const row = this.values.at(name.index());
+        const construct = this.syntax.kind(this.syntax.definition(id.index())) === "Class";
         if (row === 0) {
-            this.families.append(new Family(id));
-            this.values.replace(name.index(), this.families.count());
-        } else this.families.at(row - 1).append(id, this.syntax.definitionCount());
+            this.sourceValues.append(construct ? new Constructor(id) : new Family(id));
+            this.values.replace(name.index(), this.sourceValues.count());
+        } else {
+            const prior = this.sourceValues.at(row - 1);
+            if (construct || prior.kind === "Constructor") return firstSource(prior);
+            prior.append(id, this.syntax.definitionCount());
+        }
+        return null;
     }
 
     close(this: mut<Heads>): void {
-        for (let row: uint32 = 0; row < this.families.count(); row += 1) {
-            this.published.append(this.families.at(row).visible(this.syntax));
+        for (let row: uint32 = 0; row < this.sourceValues.count(); row += 1) {
+            this.published.append(this.sourceValues.at(row).visible(this.syntax));
         }
     }
 
-    family(name: NameId, external: boolean): Family | null {
+    value(name: NameId, external: boolean): SourceValue | null {
         const row = this.values.at(name.index());
         if (row === 0) return null;
-        return external ? this.published.at(row - 1) : this.families.at(row - 1);
+        return external ? this.published.at(row - 1) : this.sourceValues.at(row - 1);
     }
 
     direct(name: NameId, external: boolean): Targets {
-        let type = this.aliases.at(name.index());
+        let type = this.typeNames.at(name.index());
         if (external && type !== 0 && !this.syntax.isExported(this.sourceType(type).site)) type = 0;
-        return new Targets(type, this.family(name, external));
+        return new Targets(type, this.value(name, external));
     }
 
     definition(targets: Targets): NodeId | null {
         if (targets.type !== 0) return this.sourceType(targets.type).site;
-        if (targets.value?.kind === "Family") return this.syntax.definition(targets.value.at(0).index());
-        return null;
+        const first = firstSource(targets.value);
+        return first === null ? null : this.syntax.definition(first.index());
     }
 }
 
 class Targets {
     readonly type: uint32;
-    readonly value: Family | CoreValue | null;
+    readonly value: ModuleValue | null;
 
-    constructor(type: uint32, value: Family | CoreValue | null) {
+    constructor(type: uint32, value: ModuleValue | null) {
         this.type = type;
         this.value = value;
     }
@@ -149,9 +174,9 @@ class Targets {
 export class NamedLink {
     readonly module: uint32 | "Core";
     readonly type: TypeBinding | Scalar | null;
-    readonly value: Family | CoreValue | null;
+    readonly value: ModuleValue | null;
 
-    constructor(module: uint32 | "Core", type: TypeBinding | Scalar | null, value: Family | CoreValue | null) {
+    constructor(module: uint32 | "Core", type: TypeBinding | Scalar | null, value: ModuleValue | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;
@@ -200,8 +225,9 @@ class Group {
 
     constructor(heads: Heads, answer: Targets) {
         this.answer = answer;
-        this.typeSite = answer.type === 0 ? null : heads.syntax.child(heads.sourceType(answer.type).site, 0);
-        this.valueSite = answer.value?.kind === "Family" ? heads.syntax.child(heads.syntax.definition(answer.value.at(0).index()), 0) : null;
+        this.typeSite = answer.type === 0 ? null : heads.syntax.definitionName(heads.sourceType(answer.type).site);
+        const first = firstSource(answer.value);
+        this.valueSite = first === null ? null : heads.syntax.definitionName(heads.syntax.definition(first.index()));
     }
 }
 
@@ -310,14 +336,14 @@ export class Links {
             group.failed = true;
             if (source !== "Core" && !syntax.file(source).parsed.complete()) return true;
             const hidden = edge.key === null ? null : this.heads.definition(this.heads.direct(edge.key, false));
-            const related = hidden === null ? null : syntax.span(syntax.child(hidden, 0));
+            const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
             return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));
         }
         if (edge.typeOnly && available.type === 0) {
             group.failed = true;
             const original = available.value?.kind === "Family" ? syntax.definition(available.value.at(0).index()) : null;
             return reports.report(Finding.link("LINK05", syntax.span(edge.requested), syntax.spelling(edge.requested),
-                original === null ? null : syntax.span(syntax.child(original, 0))));
+                original === null ? null : syntax.span(syntax.definitionName(original))));
         }
         const type = available.type;
         const value = edge.typeOnly ? null : available.value;
@@ -345,12 +371,12 @@ export class Links {
     }
 
     type(name: NameId): uint32 {
-        return this.group(name, false)?.answer.type ?? this.heads.aliases.at(name.index());
+        return this.group(name, false)?.answer.type ?? this.heads.typeNames.at(name.index());
     }
 
-    value(name: NameId, external: boolean): Family | CoreValue | null {
+    value(name: NameId, external: boolean): ModuleValue | null {
         const group = this.group(name, external);
-        return group === null ? this.heads.family(name, external) : group.answer.value;
+        return group === null ? this.heads.value(name, external) : group.answer.value;
     }
 
     importedType(name: NameId): NodeId | null {

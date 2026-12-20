@@ -24,15 +24,34 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     return new TypeId(row);
 }
 
+function children(types: Types, type: TypeId): uint32 {
+    switch (types.kind(type)) {
+        case "Callable": return types.parameterCount(type);
+        case "Union": return types.alternativeCount(type);
+        case "Nominal": return types.argumentCount(type);
+        default: throw new Error("Expected composite type");
+    }
+}
+
+function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
+    switch (types.kind(type)) {
+        case "Callable": return types.parameterType(type, slot);
+        case "Union": return types.alternative(type, slot);
+        case "Nominal": return types.argument(type, slot);
+        default: throw new Error("Expected composite type");
+    }
+}
+
 function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairIndex, items: mut<TypeList>,
     reports: mut<Reports>, site: Span): TypeId | null {
     items.clear();
     const callable = types.kind(type) === "Callable";
-    const width = callable ? types.parameterCount(type) : types.alternativeCount(type);
+    const width = children(types, type);
     for (let index: uint32 = 0; index < width; index += 1) {
-        const child = callable ? types.parameterType(type, index) : types.alternative(type, index);
+        const child = childAt(types, type, index);
         items.append(mapped(cache, scope, child));
     }
+    if (types.kind(type) === "Nominal") return types.nominal(types.nominalOwner(type), items);
     if (!callable) return types.union(items, reports, site);
     return types.callable(items, mapped(cache, scope, types.resultType(type)));
 }
@@ -112,15 +131,15 @@ export class Substitutions {
                 const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (kind === "Callable" || kind === "Union") {
+            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal") {
                 const callable = kind === "Callable";
-                const width = callable ? types.parameterCount(type) : types.alternativeCount(type);
+                const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
                 if (callable && !reports.admitWork("substitution", 1, site)) return null;
                 pending.append(new Step(type, true));
                 if (callable) pending.append(new Step(types.resultType(type), false));
                 for (let end = width; end > 0; end -= 1) {
-                    const child = callable ? types.parameterType(type, end - 1) : types.alternative(type, end - 1);
+                    const child = childAt(types, type, end - 1);
                     pending.append(new Step(child, false));
                 }
             } else if (kind === "Variable") {

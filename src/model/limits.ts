@@ -20,6 +20,7 @@ export type SourceCode =
     | "BIND02"
     | "BIND03"
     | "BIND04"
+    | "BIND05"
     | LinkCode
     | "SIG01"
     | "SIG02"
@@ -44,7 +45,7 @@ export type SourceCode =
     | "NUM03"
     | "NUM04";
 
-export type SyntaxCharge = "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
+export type SyntaxCharge = "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
 export type SemanticCharge = "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;

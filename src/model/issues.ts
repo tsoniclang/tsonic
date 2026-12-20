@@ -8,7 +8,7 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable";
+type ValueResult = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable" | "Nominal";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | ValueResult | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
@@ -58,6 +58,10 @@ export class Finding {
 
     static link(code: LinkCode, span: Span, spelling: string, related: Span | null): Finding {
         return new Finding(code, span, related, null, null, null, spelling);
+    }
+
+    static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding("BIND05", span, related, null, null, "Decorator", spelling);
     }
 
     static missingValue(span: Span, spelling: string): Finding {
@@ -242,6 +246,7 @@ function rank(code: SourceCode): uint32 {
         case "NUM02": return 39;
         case "NUM03": return 40;
         case "NUM04": return 41;
+        case "BIND05": return 42;
     }
 }
 

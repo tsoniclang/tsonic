@@ -15,8 +15,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         builder.outsideDeclarations(definition.index());
-        if (syntax.kind(definition) === "TypeAlias") {
-            builder.alias(syntax, id, definition, bindings.extent(id), headers.resolved(id));
+        if (syntax.kind(definition) !== "Function") {
+            builder.typeDeclaration(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
         }
         const annotation = headers.annotation(id);

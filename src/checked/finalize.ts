@@ -49,7 +49,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const declaration = bindings.declarationAt(position);
         const definition = syntax.definition(position);
-        const name = syntax.child(definition, 0);
+        const name = syntax.definitionName(definition);
         const id = bodies.entryFor(declaration);
         const context = bodies.contextFor(definition);
         if (context === null) throw new Error("Unclosed module");
@@ -75,6 +75,30 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     throw new Error("Crossed type variable");
                 }
             }
+        }
+        if (syntax.kind(definition) === "Class") {
+            const template = headers.declaredType(declaration);
+            const types = headers.types();
+            if (id !== null || body !== null || bodies.useAt(definition, context) !== "Class"
+                || types.nominalOwner(template).index() !== position
+                || types.argumentCount(template) !== syntax.typeParameterCount(definition)) throw new Error("Invalid class header");
+            if (list !== null) {
+                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                    if (types.argument(template, slot).index() !== headers.typeAt(syntax.child(list, slot))?.index()) {
+                        throw new Error("Crossed class argument");
+                    }
+                }
+            }
+            const annotation = syntax.decorator(definition);
+            const role = bindings.referenceRole(declaration);
+            if ((role === null) !== (annotation === null)) throw new Error("Crossed class decorator");
+            if (annotation !== null) {
+                const site = syntax.child(annotation, 0);
+                const value = bindings.moduleValue(site);
+                if (bodies.useAt(annotation, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
+                    || value === "Absence" || value?.kind !== "ReferenceDecorator" || value.position !== role) throw new Error("Invalid class decorator");
+            }
+            continue;
         }
         if (syntax.kind(definition) === "TypeAlias") {
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "TypeAlias") {

@@ -49,7 +49,8 @@ test("a valid prefix or damaged body never supplies an empty executable entry", 
     assert.equal(rejection("export function main(): void { switch; }", ["SYN06", 31, 37]).at(0).production(), "Block");
     rejection("export function ma\\u{30}: void {}", ["SYN03", 24, 25]);
     rejection("export function main(x: boolean): void {}", ["ENTRY03", 21, 31]);
-    rejection(good + "@", ["SYN06", 31, 32]);
+    const incomplete = rejection(good + "@", ["SYN03", 32, 32]).at(0);
+    assert.deepEqual([incomplete.expected(), incomplete.actual()], ["BindingName", "End"]);
     rejection(good + "return;", ["SYN06", 31, 37]);
 });
 

@@ -1,4 +1,4 @@
-import type { CoreCatalog, CoreValue, Scalar } from "../model/core.js";
+import type { CoreCatalog, Scalar } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -6,7 +6,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
-import { type Family, Heads, Links, type NamedLink, TypeBinding } from "./links.js";
+import { type Family, Heads, Links, type ModuleValue, type NamedLink, TypeBinding } from "./links.js";
 
 class Parameter {
     readonly kind: "Parameter" = "Parameter";
@@ -14,7 +14,7 @@ class Parameter {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export type ValueBinding = Parameter | Family | CoreValue | "Absence";
+export type ValueBinding = Parameter | ModuleValue | "Absence";
 
 class BindingRows {
     readonly syntax: Syntax;
@@ -24,6 +24,7 @@ class BindingRows {
     owners: Uint32Vector;
     heads: Heads;
     typeBindings: Uint32Vector;
+    decorators = new PairIndex();
     parameters = new PairIndex();
 
     constructor(syntax: Syntax, core: CoreCatalog) {
@@ -101,6 +102,10 @@ export class Bindings {
         return row === 0 ? null : this.rows.heads.typeAt(row);
     }
 
+    referenceRole(id: DeclarationId): uint32 | null {
+        return this.rows.decorators.lookup(id.index(), 0);
+    }
+
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
         const id = this.ownerOf(scope);
         return id === null ? null : this.rows.parameters.lookup(this.definition(id).index(), name.index());
@@ -115,6 +120,12 @@ export class Bindings {
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return new Parameter(position);
+        return this.moduleValue(node);
+    }
+
+    moduleValue(node: NodeId): ModuleValue | "Absence" | null {
+        const syntax = this.rows.syntax;
+        const name = syntax.nameId(node);
         const value = this.symbols.value(name, false);
         if (value !== null) return value;
         if (this.broken(name, false) || this.importedType(name) !== null) return null;
@@ -130,28 +141,36 @@ export class Bindings {
 }
 
 function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): boolean {
-    const aliases = rows.heads.aliases;
+    const typeNames = rows.heads.typeNames;
     const count = syntax.definitionCount();
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.definition(position);
-        const name = syntax.child(definition, 0);
+        const name = syntax.definitionName(definition);
         rows.names.append(name.index());
-        if (syntax.kind(definition) === "TypeAlias") {
+        const kind = syntax.kind(definition);
+        const id = new DeclarationId(position);
+        if (kind === "TypeAlias" || kind === "Class") {
             rows.scopes.append(0);
             const key = syntax.nameId(name).index();
-            const previous = aliases.at(key);
+            const previous = typeNames.at(key);
             if (previous === 0) {
-                const code = rows.heads.declareType(new TypeBinding(new DeclarationId(position), definition, null));
-                aliases.replace(key, code);
+                const code = rows.heads.declareType(new TypeBinding(id, definition, null));
+                typeNames.replace(key, code);
             } else {
-                const first = syntax.child(rows.heads.sourceType(previous).site, 0);
+                const first = syntax.definitionName(rows.heads.sourceType(previous).site);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+                continue;
             }
+            if (kind === "TypeAlias") continue;
         } else {
-            rows.heads.declare(syntax.nameId(name), new DeclarationId(position));
             rows.owners.append(position);
             rows.scopes.append(syntax.fileCount() + rows.owners.count() - 1);
             rows.blocks.append(syntax.body(definition).index());
+        }
+        const conflict = rows.heads.declare(syntax.nameId(name), id);
+        if (conflict !== null) {
+            const first = syntax.definitionName(syntax.definition(conflict.index()));
+            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
         }
     }
     rows.heads.close();
@@ -188,6 +207,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
+    const bindings = new Bindings(rows, symbols);
     let next: uint32 = 0;
     for (let position: uint32 = 0; position < syntax.count(); position += 1) {
         const node = new NodeId(position);
@@ -196,6 +216,18 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             const list = syntax.typeParameters(node);
             if (list !== null && !bindParameters(syntax, rows, new DeclarationId(next), list, variables, reports)) return null;
             next += 1;
+        }
+        if (kind === "DecoratorName") {
+            const value = bindings.moduleValue(node);
+            const name = syntax.nameId(node);
+            if (value !== "Absence" && value?.kind === "ReferenceDecorator") {
+                rows.decorators.insert(next - 1, 0, value.position);
+            } else if (!bindings.broken(name, false)) {
+                const origin = value === "Absence" ? null : value?.kind === "Family" ? bindings.nameNode(value.at(0))
+                    : value?.kind === "Constructor" ? bindings.nameNode(value.owner) : symbols.importedType(name);
+                if (!reports.report(Finding.invalidDecorator(syntax.span(node), syntax.spelling(node),
+                    origin === null ? null : syntax.span(origin)))) return null;
+            }
         }
         if (kind === "TypeName" || kind === "TypeHead") {
             const name = syntax.nameId(node);
@@ -221,5 +253,5 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             }
         }
     }
-    return new Bindings(rows, symbols);
+    return bindings;
 }

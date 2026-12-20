@@ -7,7 +7,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { NumericBits } from "../types/numbers.js";
 import type { Syntax } from "../syntax/tree.js";
 
-type HeaderUse = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+type HeaderUse = "Class" | "Decorator" | "DecoratorName" | "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
@@ -327,9 +327,14 @@ export class BodyBuilder {
     }
 
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        kind: "TypeAlias" | "Function" | "FunctionTemplate"): void {
+        kind: "Class" | "TypeAlias" | "Function" | "FunctionTemplate"): void {
         this.associate(definition, kind, declaration, null);
-        this.associate(syntax.child(definition, 0), "DefiningName", declaration, null);
+        const annotation = syntax.decorator(definition);
+        if (annotation !== null) {
+            this.associate(annotation, "Decorator", declaration, null);
+            this.associate(syntax.child(annotation, 0), "DecoratorName", declaration, null);
+        }
+        this.associate(syntax.definitionName(definition), "DefiningName", declaration, null);
         const list = syntax.typeParameters(definition);
         if (list !== null) {
             this.associate(list, "TypeParameters", declaration, null);
@@ -341,13 +346,15 @@ export class BodyBuilder {
         }
     }
 
-    alias(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
+    typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
         if (this.entries === null) throw new Error("Closed bodies");
-        if (this.contexts.count() !== declaration.index()) throw new Error("Alias outside declaration order");
+        if (this.contexts.count() !== declaration.index()) throw new Error("Type outside declaration order");
         this.contexts.append(valid ? new CheckedContext(declaration, null, null) : null);
-        this.head(syntax, declaration, definition, "TypeAlias");
-        this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
+        const kind = syntax.kind(definition);
+        if (kind !== "TypeAlias" && kind !== "Class") throw new Error("Expected type declaration");
+        this.head(syntax, declaration, definition, kind);
+        if (kind === "TypeAlias") this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,

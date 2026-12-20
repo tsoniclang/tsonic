@@ -8,9 +8,9 @@ export type InfixForm = BinaryOperator | "LogicalAnd" | "LogicalOr" | "StrictEqu
 export type ExpressionForm = "Call" | "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | InfixForm;
 type LiteralForm = "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = "Decorator" | "Class" | ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
-type NameForm = "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
+type NameForm = "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral" | "ModulePath";
 
 export class Completion implements ImplicitlyCopyable {

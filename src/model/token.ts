@@ -9,4 +9,4 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "End" | "Error" | "Other";
 
 export type Expectation = TokenKind | "From" | "BindingName" | "Result" | "Type" | "Expression";
-export type Production = "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
+export type Production = "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";

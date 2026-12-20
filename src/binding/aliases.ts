@@ -56,6 +56,7 @@ export function aliasOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repo
             const binding = bindings.typeBinding(site);
             if (binding === null || binding.kind !== "Source" || binding.position !== null) continue;
             const target = binding.owner;
+            if (syntax.kind(bindings.definition(target)) !== "TypeAlias") continue;
             const status = state.at(target.index());
             if (status === active) {
                 const first = syntax.span(bindings.nameNode(target));

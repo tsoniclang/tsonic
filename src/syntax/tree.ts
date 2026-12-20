@@ -84,6 +84,8 @@ export class SyntaxBuilder {
         if (root.width !== events.count()) throw new Error("Incomplete declaration");
         if (root.form === "Function") {
             if (!reports.admitNodes("function", 4, root.span)) return false;
+        } else if (root.form === "Class") {
+            if (!reports.admitNodes("class", 2, root.span)) return false;
         } else if (root.form === "TypeAlias") {
             if (!reports.admitNodes("alias", 3, root.span)) return false;
         } else if (root.form !== "Import" && root.form !== "TypeImport" && root.form !== "ExportList"
@@ -103,7 +105,7 @@ export class SyntaxBuilder {
                 payload = rows.strings.count();
                 rows.strings.append(decoded);
             } else if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead"
-                || event.form === "ValueName" || event.form === "LinkName") {
+                || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
                 const span = event.span;
                 const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
                 text += 1;
@@ -213,7 +215,7 @@ export class Syntax {
             for (let index: uint32 = 0; index < rows.count(); index += 1) {
                 const local = rows.at(index);
                 const form = file.rows.kinds.at(local);
-                if (form !== "TypeAlias" && form !== "Function") continue;
+                if (form !== "Class" && form !== "TypeAlias" && form !== "Function") continue;
                 this.definitions.append(start + local);
                 this.ends.append(start + (index + 1 === rows.count() ? file.count() : rows.at(index + 1)));
             }
@@ -285,8 +287,20 @@ export class Syntax {
         return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
+    decorator(definition: NodeId): NodeId | null {
+        if (this.kind(definition) !== "Class") return null;
+        const first = this.child(definition, 0);
+        return this.kind(first) === "Decorator" ? first : null;
+    }
+
+    definitionName(definition: NodeId): NodeId {
+        return this.child(definition, this.decorator(definition) === null ? 0 : 1);
+    }
+
     typeParameters(definition: NodeId): NodeId | null {
-        const list = this.child(definition, 1);
+        const index = this.decorator(definition) === null ? 1 : 2;
+        if (index >= this.childCount(definition)) return null;
+        const list = this.child(definition, index);
         return this.kind(list) === "TypeParameters" ? list : null;
     }
 
@@ -334,7 +348,7 @@ export class Syntax {
     }
 
     isExported(node: NodeId): boolean {
-        if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias") throw new Error("Expected declaration");
+        if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias" && this.kind(node) !== "Class") throw new Error("Expected declaration");
         const file = this.fileOf(node);
         return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
     }
@@ -349,7 +363,7 @@ export class Syntax {
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
         if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName"
-            && kind !== "LinkName") throw new Error("Expected name");
+            && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
         const file = this.fileOf(node);
         return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }

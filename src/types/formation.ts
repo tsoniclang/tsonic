@@ -9,7 +9,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
 export type PrimitiveKind = NumericKind | "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "Callable" | "Union" | "Variable";
+export type TypeKind = PrimitiveKind | "Nominal" | "Callable" | "Union" | "Variable";
 
 export function numeric(kind: TypeKind): NumericKind | null {
     switch (kind) {
@@ -18,6 +18,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "String":
         case "Never":
         case "Absence":
+        case "Nominal":
         case "Variable":
         case "Callable":
         case "Union": return null;
@@ -47,6 +48,7 @@ class TypeRange {
 }
 
 class Signature {
+    readonly kind: "Callable" = "Callable";
     readonly inputs: TypeRange;
     readonly result: TypeId;
 
@@ -57,6 +59,7 @@ class Signature {
 }
 
 export class Variable {
+    readonly kind: "Variable" = "Variable";
     readonly declaration: DeclarationId;
     readonly position: uint32;
 
@@ -66,25 +69,29 @@ export class Variable {
     }
 }
 
-class TypeRow {
-    readonly kind: TypeKind;
-    readonly signature: Signature | null;
-    readonly alternatives: TypeRange | null;
-    readonly variable: Variable | null;
-
-    private constructor(kind: TypeKind, signature: Signature | null, alternatives: TypeRange | null,
-        variable: Variable | null) {
-        this.kind = kind;
-        this.signature = signature;
-        this.alternatives = alternatives;
-        this.variable = variable;
-    }
-
-    static primitive(kind: PrimitiveKind): TypeRow { return new TypeRow(kind, null, null, null); }
-    static callable(signature: Signature): TypeRow { return new TypeRow("Callable", signature, null, null); }
-    static union(arms: TypeRange): TypeRow { return new TypeRow("Union", null, arms, null); }
-    static parameter(variable: Variable): TypeRow { return new TypeRow("Variable", null, null, variable); }
+class Primitive {
+    readonly kind: PrimitiveKind;
+    constructor(kind: PrimitiveKind) { this.kind = kind; }
 }
+
+class Union {
+    readonly kind: "Union" = "Union";
+    readonly alternatives: TypeRange;
+    constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
+}
+
+class Nominal {
+    readonly kind: "Nominal" = "Nominal";
+    readonly declaration: DeclarationId;
+    readonly arguments: TypeRange;
+
+    constructor(declaration: DeclarationId, actuals: TypeRange) {
+        this.declaration = declaration;
+        this.arguments = actuals;
+    }
+}
+
+type TypeRow = Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
@@ -92,6 +99,7 @@ export class Types {
     private variables = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
+    private classes = new PairIndex();
     private unions = new PairIndex();
     private slots = new TypeList();
 
@@ -99,8 +107,8 @@ export class Types {
     kind(id: TypeId): TypeKind { return this.rows.at(id.index()).kind; }
 
     private signature(id: TypeId): Signature {
-        const row = this.rows.at(id.index()).signature;
-        if (row === null) throw new Error("Expected callable type");
+        const row = this.rows.at(id.index());
+        if (row.kind !== "Callable") throw new Error("Expected callable type");
         return row;
     }
 
@@ -120,7 +128,7 @@ export class Types {
             if (this.kind(primitive) === kind) return primitive;
         }
         const id = new TypeId(this.count());
-        this.rows.append(TypeRow.primitive(kind));
+        this.rows.append(new Primitive(kind));
         this.primitives.append(id);
         return id;
     }
@@ -129,13 +137,13 @@ export class Types {
         const index = this.count();
         const known = this.variables.insert(declaration.index(), position, index);
         if (known !== null) return new TypeId(known);
-        this.rows.append(TypeRow.parameter(new Variable(declaration, position)));
+        this.rows.append(new Variable(declaration, position));
         return new TypeId(index);
     }
 
     variable(id: TypeId): Variable {
-        const variable = this.rows.at(id.index()).variable;
-        if (variable === null) throw new Error("Expected a type variable");
+        const variable = this.rows.at(id.index());
+        if (variable.kind !== "Variable") throw new Error("Expected a type variable");
         return variable;
     }
 
@@ -164,14 +172,38 @@ export class Types {
         const index = this.count();
         const known = this.signatures.insert(domain, result.index(), index);
         if (known !== null) return new TypeId(known);
-        this.rows.append(TypeRow.callable(new Signature(this.retain(domain, parameters), result)));
+        this.rows.append(new Signature(this.retain(domain, parameters), result));
         return new TypeId(index);
     }
 
+    nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList): TypeId {
+        const domain = this.internSequence(actuals);
+        const index = this.count();
+        const known = this.classes.insert(declaration.index(), domain, index);
+        if (known !== null) return new TypeId(known);
+        this.rows.append(new Nominal(declaration, this.retain(domain, actuals)));
+        return new TypeId(index);
+    }
+
+    private instance(id: TypeId): Nominal {
+        const row = this.rows.at(id.index());
+        if (row.kind !== "Nominal") throw new Error("Expected nominal type");
+        return row;
+    }
+
+    nominalOwner(id: TypeId): DeclarationId { return this.instance(id).declaration; }
+    argumentCount(id: TypeId): uint32 { return this.instance(id).arguments.count; }
+
+    argument(id: TypeId, position: uint32): TypeId {
+        const actuals = this.instance(id).arguments;
+        if (!isUint32(position) || position >= actuals.count) throw new RangeError("Invalid type argument");
+        return this.slots.at(actuals.start + position);
+    }
+
     private alternatives(id: TypeId): TypeRange {
-        const arms = this.rows.at(id.index()).alternatives;
-        if (arms === null) throw new Error("Expected union type");
-        return arms;
+        const row = this.rows.at(id.index());
+        if (row.kind !== "Union") throw new Error("Expected union type");
+        return row.alternatives;
     }
 
     alternativeCount(id: TypeId): uint32 { return this.alternatives(id).count; }
@@ -222,7 +254,7 @@ export class Types {
         const index = this.count();
         const known = this.unions.insert(domain, unique.count(), index);
         if (known !== null) return new TypeId(known);
-        this.rows.append(TypeRow.union(this.retain(domain, unique)));
+        this.rows.append(new Union(this.retain(domain, unique)));
         return new TypeId(index);
     }
 }

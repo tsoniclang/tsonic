@@ -65,7 +65,7 @@ export class CheckedLink {
 
     valueCore(): CoreRef | null {
         const binding = this.#binding.value;
-        return binding === null || binding.kind === "Family" ? null : this.#data.refs.issue("core", binding.position);
+        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" ? null : this.#data.refs.issue("core", binding.position);
     }
 
     typeDeclaration(): DeclarationRef | null {
@@ -75,11 +75,12 @@ export class CheckedLink {
 
     valueCount(): uint32 {
         const binding = this.#binding.value;
-        return binding?.kind === "Family" ? binding.count() : 0;
+        return binding?.kind === "Constructor" ? 1 : binding?.kind === "Family" ? binding.count() : 0;
     }
 
     valueAt(position: uint32): DeclarationRef {
         const family = this.#binding.value;
+        if (family?.kind === "Constructor" && position === 0) return this.#data.refs.issue("declaration", family.owner.index());
         if (family?.kind !== "Family") throw new RangeError("Not a source family");
         return this.#data.refs.issue("declaration", family.at(position).index());
     }
@@ -110,6 +111,11 @@ export class CheckedDeclaration {
         return this.#data.refs.issue("node", this.#data.syntax.child(list, position).index());
     }
 
+    referenceDecorator(): NodeRef | null {
+        const site = this.#data.syntax.decorator(this.#data.bindings.definition(this.#id));
+        return site === null ? null : this.#data.refs.issue("node", site.index());
+    }
+
     nameNode(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#data.syntax, this.#id); }
@@ -126,6 +132,18 @@ export class CheckedType {
     }
 
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
+
+    nominalDeclaration(): DeclarationRef {
+        const owner = this.#data.headers.types().nominalOwner(this.#id);
+        return this.#data.refs.issue("declaration", owner.index());
+    }
+
+    typeArgumentCount(): uint32 { return this.#data.headers.types().argumentCount(this.#id); }
+
+    typeArgument(position: uint32): TypeRef {
+        const type = this.#data.headers.types().argument(this.#id, position);
+        return this.#data.refs.issue("type", type.index());
+    }
 
     variableOwner(): DeclarationRef {
         const variable = this.#data.headers.types().variable(this.#id);
@@ -199,6 +217,11 @@ export class CheckedUse {
     context(): ContextRef { return this.#context; }
 
     core(): CoreRef | null {
+        if (this.#role === "Decorator" || this.#role === "DecoratorName") {
+            const role = this.#data.bindings.referenceRole(this.#owner.declaration);
+            if (role === null) throw new Error("Missing decorator");
+            return this.#data.refs.issue("core", role);
+        }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const binding = this.#data.bindings.typeBinding(this.#node);
             return binding?.kind === "Scalar" ? this.#data.refs.issue("core", binding.position) : null;
@@ -262,7 +285,7 @@ export class CheckedUse {
             if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
+        if (this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
             && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
         }

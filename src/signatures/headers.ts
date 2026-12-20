@@ -67,6 +67,11 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const families = new PairIndex();
     const signatures = new PairIndex();
     const domains = new Uint32Vector(bindings.count());
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+        const id = bindings.declarationAt(position);
+        const definition = bindings.definition(id);
+        if (syntax.kind(definition) === "Class") formation.declareClass(syntax, definition, id, types);
+    }
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
         formation.header(syntax, bindings, id, types, reports);
@@ -77,7 +82,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const definition = bindings.definition(id);
         definitions.append(definition.index());
         domains.append(position);
-        if (syntax.kind(definition) === "TypeAlias") {
+        if (syntax.kind(definition) !== "Function") {
             results.append(0);
             continue;
         }

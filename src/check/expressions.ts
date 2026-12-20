@@ -77,8 +77,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return null;
     }
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
-    if (target.kind === "Scalar" || target.kind === "OverflowScope") {
-        reports.report(Finding.unselected(syntax.span(node), null));
+    if (target.kind !== "Parameter" && target.kind !== "Family") {
+        reports.report(Finding.unselected(syntax.span(node), target.kind === "Constructor"
+            ? syntax.span(bindings.nameNode(target.owner)) : null));
         return null;
     }
     if (target.kind === "Family") {
@@ -123,7 +124,7 @@ function logical(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: 
     return new EvaluationAction(kind === "LogicalAnd" ? "AndThen" : "OrElse", types.primitive("Boolean"));
 }
 
-function equality(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
+function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, types: mut<Types>, node: NodeId, reports: mut<Reports>): Action | null {
     const first = syntax.child(node, 0);
     const second = syntax.child(node, 1);
     const left = builder.action(first);
@@ -136,7 +137,8 @@ function equality(syntax: Syntax, builder: BodyBuilder, types: mut<Types>, node:
         return null;
     }
     if (kind !== "Absence" && other !== "Absence" && kind !== "Never" && other !== "Never") {
-        if (kind !== "String" && kind !== "Boolean" && numeric(kind) === null) {
+        const identity = kind === "Nominal" && bindings.referenceRole(types.nominalOwner(left.type)) !== null;
+        if (!identity && kind !== "String" && kind !== "Boolean" && numeric(kind) === null) {
             reports.report(Finding.mismatch("BODY03", syntax.span(first), null, "Scalar", kind));
             return null;
         }
@@ -206,7 +208,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "LogicalAnd":
         case "LogicalOr": return logical(syntax, builder, types, node, reports);
         case "StrictEqual":
-        case "StrictNotEqual": return equality(syntax, builder, types, node, reports);
+        case "StrictNotEqual": return equality(syntax, bindings, builder, types, node, reports);
         case "Conditional":
             return conditional(syntax, builder, types, node, visit.expected, reports);
         case "Call": return checkCall(syntax, headers, builder, node, visit.callee, visit.literals,

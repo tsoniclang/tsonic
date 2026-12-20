@@ -3,7 +3,7 @@ import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
-import { binding, failure, keyword, word } from "./grammar.js";
+import { binding, failure, keyword, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
@@ -55,15 +55,19 @@ class Parser {
         return this.scanner.scan(reports);
     }
 
-    private alias(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+    private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (builtin(this.scanner) !== null) {
             const issue = Finding.reserved(this.scanner.span(), this.scanner.spelling());
             if (reports.report(issue)) this.scanner.scan(reports);
             return false;
         }
-        const events = new Completions();
         if (!binding(this.scanner, events, reports)) return false;
-        if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
+        return this.scanner.kind() !== "Less" || typeParameters(this.scanner, events, reports);
+    }
+
+    private alias(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+        const events = new Completions();
+        if (!this.typeHead(events, reports)) return false;
         if (this.scanner.kind() !== "Assign") return failure(this.scanner, reports, "Assign", "TypeAlias", false);
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias")) return false;
         const terminated = this.scanner.kind() === "Semicolon";
@@ -76,6 +80,39 @@ class Parser {
         return !terminated || this.scanner.scan(reports);
     }
 
+    private classItem(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+        const events = new Completions();
+        if (this.scanner.kind() === "At") {
+            const annotation = this.scanner.start();
+            if (!this.scanner.scan(reports)) return false;
+            if (!word(this.scanner.kind()) || reserved(this.scanner)) {
+                return failure(this.scanner, reports, "BindingName", "Decorator", false);
+            }
+            const site = this.scanner.span();
+            if (!reports.admitNodes("decorator", 2, site)) return false;
+            events.text("DecoratorName", site, this.scanner.decodedName());
+            events.close("Decorator", this.scanner.range(annotation, site.end()), 0);
+            if (!this.scanner.scan(reports)) return false;
+            if (!exported && this.scanner.kind() === "Export") {
+                exported = true;
+                if (!this.scanner.scan(reports)) return false;
+            }
+            if (this.scanner.kind() === "At") {
+                reports.report(Finding.duplicate(this.scanner.span(), site));
+                return false;
+            }
+            if (!keyword(this.scanner, "class")) return failure(this.scanner, reports, "Word", "Decorator", true);
+        }
+        if (!this.scanner.scan(reports)) return false;
+        if (!this.typeHead(events, reports)) return false;
+        if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Class", false);
+        this.inside = true;
+        if (!this.scanner.scan(reports)) return false;
+        if (this.scanner.kind() !== "RBrace") return failure(this.scanner, reports, "RBrace", "Class", true);
+        events.close("Class", this.scanner.range(start, this.scanner.end()), 0);
+        return this.builder.appendItem(exported, events, reports) && this.scanner.scan(reports);
+    }
+
     private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         if (keyword(this.scanner, "import")) {
@@ -86,6 +123,9 @@ class Parser {
         }
         const exported = this.scanner.kind() === "Export";
         if (exported && !this.scanner.scan(reports)) return false;
+        if (keyword(this.scanner, "class") || this.scanner.kind() === "At") {
+            return this.classItem(start, exported, reports);
+        }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
         if (exported && this.scanner.kind() === "LBrace") {
@@ -125,7 +165,7 @@ class Parser {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;
             if (depth === 0 && (kind === "Export" || kind === "Function" || keyword(this.scanner, "type")
-                || keyword(this.scanner, "import"))) return true;
+                || keyword(this.scanner, "import") || keyword(this.scanner, "class"))) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
             if (kind === "LBrace") depth += 1;
             if (kind === "RBrace") {
