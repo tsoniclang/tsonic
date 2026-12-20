@@ -19,7 +19,7 @@ test("void functions expose distinct checked entries and uses", () => {
     const mainContext = bodies.contextFor(mainBody.body());
     if (helperContext === null || mainContext === null) assert.fail();
     assert.notEqual(helperContext.index(), mainContext.index());
-    assert.equal(bodies.contextFor(syntax.root()), null);
+    assert.equal(bodies.contextFor(syntax.file(0).root()), null);
     const checked = [
         { declaration: helper, body: helperBody, context: helperContext },
         { declaration: main, body: mainBody, context: mainContext },

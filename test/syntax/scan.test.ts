@@ -23,8 +23,8 @@ function makeUnit(text: string): UnitSource {
 function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner: Scanner; reports: Reports } {
     const unit = makeUnit(text);
     return {
-        scanner: new Scanner(unit.text()),
-        reports: new Reports(unit, new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff)),
+        scanner: new Scanner(unit),
+        reports: new Reports(new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff)),
     };
 }
 

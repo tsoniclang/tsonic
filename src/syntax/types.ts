@@ -1,5 +1,4 @@
 import { Finding, type Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { BuiltinForm, Completions } from "./events.js";
@@ -76,7 +75,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         if (scanner.kind() === "Greater") break;
     }
     if (scanner.kind() !== "Greater") return failure(scanner, reports, "Greater", "Parameters", false);
-    events.close("TypeParameters", new Span(start, scanner.end()), first);
+    events.close("TypeParameters", scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);
 }
 
@@ -142,11 +141,11 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             continue;
         }
         const end = events.at(events.count() - 1).span.end();
-        if (frame.union) events.close("UnionType", new Span(frame.typeStart, end), frame.typeFirst);
+        if (frame.union) events.close("UnionType", scanner.range(frame.typeStart, end), frame.typeFirst);
         if (frame.container === "Top") return true;
         if (frame.container === "Input") {
             const first = frame.typeFirst - 1;
-            events.close("SignatureInput", new Span(events.at(first).span.start(), end), first);
+            events.close("SignatureInput", scanner.range(events.at(first).span.start(), end), first);
             if (scanner.kind() === "Comma") {
                 if (!scanner.scan(reports)) return false;
                 if (scanner.kind() !== "RParen") {
@@ -171,18 +170,18 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 }
             }
             if (scanner.kind() !== "Greater") return failure(scanner, reports, "Greater", production, false);
-            events.close("TypeApplication", new Span(frame.start, scanner.end()), frame.first);
+            events.close("TypeApplication", scanner.range(frame.start, scanner.end()), frame.first);
             if (!scanner.scan(reports)) return false;
         } else if (frame.container === "Group") {
             if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", production, false);
-            events.close("GroupedType", new Span(frame.start, scanner.end()), frame.first);
+            events.close("GroupedType", scanner.range(frame.start, scanner.end()), frame.first);
             if (!scanner.scan(reports)) return false;
         } else {
             if (parents.at(parents.count() - 1).union) {
-                reports.report(Finding.token(new Span(frame.start, frame.start + 1), "Type", "LParen"));
+                reports.report(Finding.token(scanner.range(frame.start, frame.start + 1), "Type", "LParen"));
                 return false;
             }
-            events.close("FunctionType", new Span(frame.start, end), frame.first);
+            events.close("FunctionType", scanner.range(frame.start, end), frame.first);
         }
         frame = parents.pop();
         needAtom = false;

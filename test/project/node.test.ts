@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 import { FileFailure, FileInput, readProject } from "../../dist/project/node.js";
 
 test("file and memory clients see the same byte subview, coordinates and encoding refusal", () => {
@@ -18,8 +18,8 @@ test("file and memory clients see the same byte subview, coordinates and encodin
         for (const bytes of [buffer.subarray(1, 40), buffer.subarray(0, 1)]) {
             writeFileSync(path, bytes);
             const input = new SourceInput(root, "source", "display", bytes);
-            const memory = new SourceProject(root, [input], limits);
-            const disk = readProject(root, [file], limits).left();
+            const memory = new SourceProject(ProjectRoot.application(root), [input], limits);
+            const disk = readProject(ProjectRoot.application(root), [file], limits).left();
             for (const project of [memory, disk]) {
                 const outcome = checkSource(project);
                 if (bytes.length === 1) {
@@ -62,10 +62,11 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
             new FileInput(bomKey, "bom.ts", "src/bom.ts", bomPath)
         ];
 
-        const outcome = readProject(root, files, limits);
+        const outcome = readProject(ProjectRoot.application(root), files, limits);
         assert.equal(outcome.isLeft(), true);
         const project = outcome.left();
-        assert.equal(project.root(), root);
+        assert.equal(project.root().isApplication(), true);
+        assert.equal(project.root().keys()[0], root);
         assert.equal(project.limits(), limits);
         const inputs = project.inputs();
         assert.equal(inputs.length, 2);
@@ -105,7 +106,7 @@ test("returns the first missing file as a read failure", () => {
             new FileInput(new ModuleKey("pkg", "after"), "after.ts", "src/after.ts", join(directory, "after.txt"))
         ];
 
-        const outcome = readProject(root, files, limits);
+        const outcome = readProject(ProjectRoot.application(root), files, limits);
         assert.equal(outcome.isLeft(), false);
         const failure = outcome.right();
         assert.ok(failure instanceof FileFailure);

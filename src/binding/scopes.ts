@@ -1,4 +1,4 @@
-import { DeclarationId, type ModuleId, type NameId, NodeId, ScopeId } from "../model/ids.js";
+import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -43,8 +43,7 @@ export class ValueBinding {
 }
 
 class BindingRows {
-    readonly owner: ModuleId;
-    definitions: Uint32Vector;
+    readonly syntax: Syntax;
     names: Uint32Vector;
     scopes: Uint32Vector;
     blocks: Uint32Vector;
@@ -56,9 +55,8 @@ class BindingRows {
     parameters = new PairIndex();
 
     constructor(syntax: Syntax) {
-        const count = syntax.childCount(syntax.root());
-        this.owner = syntax.unit().id();
-        this.definitions = new Uint32Vector(count);
+        const count = syntax.definitionCount();
+        this.syntax = syntax;
         this.names = new Uint32Vector(count);
         this.scopes = new Uint32Vector(count);
         this.blocks = new Uint32Vector(count);
@@ -77,23 +75,28 @@ export class Bindings {
 
     constructor(rows: BindingRows) { this.rows = rows; }
 
-    module(): ModuleId { return this.rows.owner; }
-    moduleScope(): ScopeId { return new ScopeId(0); }
-    scopeCount(): uint32 { return this.rows.owners.count() + 1; }
-    count(): uint32 { return this.rows.definitions.count(); }
+    moduleScope(id: DeclarationId): ScopeId {
+        return new ScopeId(this.rows.syntax.fileOf(this.definition(id)).position);
+    }
+
+    scopeCount(): uint32 { return this.rows.owners.count() + this.rows.syntax.fileCount(); }
+    count(): uint32 { return this.rows.syntax.definitionCount(); }
 
     declarationAt(position: uint32): DeclarationId {
         if (!isUint32(position) || position >= this.count()) throw new RangeError("Invalid declaration");
         return new DeclarationId(position);
     }
 
-    definition(id: DeclarationId): NodeId { return new NodeId(this.rows.definitions.at(id.index())); }
+    definition(id: DeclarationId): NodeId { return this.rows.syntax.definition(id.index()); }
     nameNode(id: DeclarationId): NodeId { return new NodeId(this.rows.names.at(id.index())); }
 
-    extent(id: DeclarationId, syntax: Syntax): uint32 {
-        if (syntax.unit().id().index() !== this.module().index()) throw new Error("Wrong source module");
+    extent(id: DeclarationId): uint32 {
+        const syntax = this.rows.syntax;
+        const end = syntax.fileOf(this.definition(id)).end();
         const next = id.index() + 1;
-        return next === this.count() ? syntax.count() : this.rows.definitions.at(next);
+        if (next === this.count()) return end;
+        const start = syntax.definition(next).index();
+        return start < end ? start : end;
     }
 
     blockScope(id: DeclarationId): ScopeId {
@@ -103,13 +106,13 @@ export class Bindings {
     }
 
     ownerOf(scope: ScopeId): DeclarationId | null {
-        if (scope.index() === 0) return null;
-        return this.declarationAt(this.rows.owners.at(scope.index() - 1));
+        if (scope.index() < this.rows.syntax.fileCount()) return null;
+        return this.declarationAt(this.rows.owners.at(scope.index() - this.rows.syntax.fileCount()));
     }
 
     blockNode(scope: ScopeId): NodeId {
-        if (scope.index() === 0) throw new Error("Module scope has no block");
-        return new NodeId(this.rows.blocks.at(scope.index() - 1));
+        if (scope.index() < this.rows.syntax.fileCount()) throw new Error("Module scope has no block");
+        return new NodeId(this.rows.blocks.at(scope.index() - this.rows.syntax.fileCount()));
     }
 
     first(name: NameId): DeclarationId | null {
@@ -133,7 +136,9 @@ export class Bindings {
     }
 
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
-        if (syntax.unit().id().index() !== this.module().index() || syntax.kind(node) !== "ValueName") {
+        const owner = this.ownerOf(scope);
+        if (syntax !== this.rows.syntax || owner === null || syntax.kind(node) !== "ValueName"
+            || node.index() <= this.definition(owner).index() || node.index() >= this.extent(owner)) {
             throw new Error("Expected value in this module");
         }
         const name = syntax.nameId(node);
@@ -145,18 +150,16 @@ export class Bindings {
     }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {
-        if (syntax.unit().id().index() !== this.module().index()) throw new Error("Wrong source module");
+        if (syntax !== this.rows.syntax) throw new Error("Wrong source module");
         return syntax.isExported(this.definition(id));
     }
 }
 
 function heads(syntax: Syntax, rows: mut<BindingRows>, aliases: mut<Uint32Vector>, reports: mut<Reports>): boolean {
-    const root = syntax.root();
-    const count = syntax.childCount(root);
+    const count = syntax.definitionCount();
     for (let position: uint32 = 0; position < count; position += 1) {
-        const definition = syntax.child(root, position);
+        const definition = syntax.definition(position);
         const name = syntax.child(definition, 0);
-        rows.definitions.append(definition.index());
         rows.names.append(name.index());
         rows.links.append(0);
         if (syntax.kind(definition) === "TypeAlias") {
@@ -172,7 +175,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, aliases: mut<Uint32Vector
             }
         } else {
             rows.owners.append(position);
-            rows.scopes.append(rows.owners.count());
+            rows.scopes.append(syntax.fileCount() + rows.owners.count() - 1);
             rows.blocks.append(syntax.body(definition).index());
         }
     }
@@ -203,9 +206,9 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
     return true;
 }
 
-export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: Syntax, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
-    if (!reports.admitWork("binding", syntax.count(), syntax.span(syntax.root()))) return null;
+    if (!syntax.admitPass("binding", reports)) return null;
     const rows = new BindingRows(syntax);
     const aliases = new Uint32Vector(syntax.nameCount());
     const variables = new Uint32Vector(syntax.nameCount());
@@ -214,12 +217,11 @@ export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | nu
         variables.append(0);
     }
     if (!heads(syntax, rows, aliases, reports)) return null;
-    rows.typeBindings.append(0);
     let next: uint32 = 0;
-    for (let position: uint32 = 1; position < syntax.count(); position += 1) {
+    for (let position: uint32 = 0; position < syntax.count(); position += 1) {
         const node = new NodeId(position);
         const kind = syntax.kind(node);
-        if (next < rows.definitions.count() && rows.definitions.at(next) === position) {
+        if (next < syntax.definitionCount() && syntax.definition(next).index() === position) {
             const list = syntax.typeParameters(node);
             if (list !== null && !bindParameters(syntax, rows, new DeclarationId(next), list, variables, reports)) return null;
             next += 1;

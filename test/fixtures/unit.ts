@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { ModuleId } from "../../dist/model/ids.js";
 import { Reports } from "../../dist/model/issues.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
+import { List } from "../../dist/platform/list.js";
+import { type ParsedFile, Syntax } from "../../dist/syntax/tree.js";
 import { SourceText } from "../../dist/platform/text.js";
 
 export function unitOf(text: string, position = 0): UnitSource {
@@ -11,5 +13,11 @@ export function unitOf(text: string, position = 0): UnitSource {
 }
 
 export function reportsFor(unit: UnitSource, nodes = 0xffff_ffff, diagnostics = 0xffff_ffff): Reports {
-    return new Reports(unit, new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff));
+    return new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, diagnostics, 128, 0xffff_ffff));
+}
+
+export function syntaxFor(...files: ParsedFile[]): Syntax {
+    const sources = new List<ParsedFile>();
+    for (const file of files) sources.append(file);
+    return new Syntax(sources);
 }

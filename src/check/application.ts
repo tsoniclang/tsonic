@@ -4,13 +4,13 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Syntax } from "../syntax/tree.js";
+import type { Syntax, SyntaxFile } from "../syntax/tree.js";
 
-export function selectApplication(syntax: Syntax, bindings: Bindings, headers: Headers,
+export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers,
     reports: mut<Reports>): DeclarationId | null {
     if (reports.stopped()) return null;
-    if (!reports.admitWork("selection", 1, syntax.span(syntax.root()))) return null;
-    const name = syntax.findName("main");
+    if (!reports.admitWork("selection", 1, syntax.span(file.root()))) return null;
+    const name = file.findName("main");
     const id = name === null ? null : bindings.first(name);
     if (id !== null && !headers.resolved(id)) return null;
     if (id !== null && bindings.next(id) !== null) {
@@ -27,9 +27,9 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
         return null;
     }
     if (id === null || !bindings.exported(syntax, id)) {
-        if (syntax.complete()) {
-            const end = syntax.unit().text().length;
-            const span = id === null ? new Span(end, end) : syntax.span(bindings.nameNode(id));
+        if (file.parsed.complete()) {
+            const end = file.parsed.unit().text().length;
+            const span = id === null ? new Span(file.parsed.unit().key(), end, end) : syntax.span(bindings.nameNode(id));
             reports.report(Finding.simple("ENTRY01", span));
         }
         return null;

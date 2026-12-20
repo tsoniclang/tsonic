@@ -15,17 +15,19 @@ the Node client, not the portable implementation language.
 | `ModuleKey` | `packageInstance: string, module: string` | Logical identity, not physical filename |
 | `SourceInput` | `key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: Uint8Array` | Supplied text encoded as bytes; exact view, not its entire backing buffer |
 | `ProjectLimits` | `modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32` | Explicit independent ceilings, zero is meaningful. [Active nesting](../P02/TREE.md) is a separate dimension |
-| `SourceProject` | `root: ModuleKey, inputs: readonly SourceInput[], limits: ProjectLimits` | Application root plus available inventory |
+| `ProjectRoot.application(key)` | `key: ModuleKey` | Select the module with the entry |
+| `ProjectRoot.library(keys)` | `keys: readonly ModuleKey[]` | Ordered, nonempty library roots; [source closure](../P02/MODULES.md) |
+| `SourceProject` | `root: ProjectRoot, inputs: readonly SourceInput[], limits: ProjectLimits` | Selected root and available inventory |
 
 ```ts
 import {
-    checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject
+    checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject
 } from "@tsonic/host";
 
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const unit = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const project = new SourceProject(key, [unit], new ProjectLimits(1, 31, 5, 0, 128, 21));
+const project = new SourceProject(ProjectRoot.application(key), [unit], new ProjectLimits(1, 31, 5, 0, 128, 21));
 const outcome = checkSource(project);
 ```
 
@@ -41,16 +43,16 @@ interpreted as compiler decisions. Do not expose a second string entry.
 | Owner | Operation | Postcondition |
 | --- | --- | --- |
 | `platform/input` | `InputList<T>`, `InputBytes`, shape and byte-view access | Validated primitives and short indexed borrows, no module selection |
-| `project/input-data` | `SourceInput` and `SourceProject` constructors | Typed input data using the two platform input types |
+| `project/input-data` | `ProjectRoot`, `SourceInput` and `SourceProject` constructors | Typed input data using the two platform input types |
 | `model/project` | `ModuleKey` equality and stable ordering, `ProjectLimits` domains and `UnitSource` | Portable data only; define each shared type once, re-export it rather than making a Node twin |
 | `project/input` | `admit(project: SourceProject, issues: mut<Problems>): AdmittedProject \| null` | Entire inventory validated, immutable text, no borrowed caller data in the result |
-| `binding/modules` | `selectRoot(input: AdmittedProject, issues: mut<Problems>): ModuleId \| null` | Exactly the requested application module or a missing-root input issue |
-| `project/node` | `readProject(root: ModuleKey, files: readonly FileInput[], limits: ProjectLimits): FileRead` | Explicit file list converted to the public input or a separate IO error |
+| `binding/modules` | `selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector \| null` | Inventory positions to requested root ordinals plus one; zero for non-roots |
+| `project/node` | `readProject(root: ProjectRoot, files: readonly FileInput[], limits: ProjectLimits): FileRead` | Explicit file list converted to the public input or a separate IO error |
 
 Dependency direction: `project/input-data` reads model and platform
 contracts, never the reverse. In the seed declarations `InputList<T>`
 denotes `readonly T[]` and `InputBytes` denotes a byte view. Only the binding
-accesses those representations. Export the original four constructors
+accesses those representations. Export the input types
 from the root, not structural copies. Their job is to carry input, not
 throw on bad data; admission owns validation.
 
@@ -102,9 +104,9 @@ language feature.
    canonical internal `ModuleId`. Each private `UnitSource` has read-only
    `id()`, `key()`, `logicalPath()`, `diagnosticPath()` and `text()`
    (immutable `SourceText`). Only admission sets the ID from the final
-   order. The project supplies `root()`, `limits()`, `count()`,
+   order. The project supplies `isApplication()`, `rootCount()`, `rootAt(position)`, `limits()`, `count()`,
    `keyAt(position)` and `unit(id)`. Lookup uses the same pair comparison, not
-   the caller's object identity. `selectRoot` finds the requested key or
+   the caller's object identity. `selectRoots` finds each requested key or
    returns `Invalid`, never a scan for a function. A fresh equal key
    selects the same unit. A duplicate is rejected at step 3, not hidden
    by a first-match search.

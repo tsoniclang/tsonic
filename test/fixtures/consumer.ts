@@ -1,4 +1,4 @@
-import { checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 export const good = "export function main(): void {}";
 export const two = "function helper(): void {}\n" + good;
@@ -14,5 +14,5 @@ export function source(text: string, key = root()): SourceInput {
 }
 
 export function check(text: string, limits = generous) {
-    return checkSource(new SourceProject(root(), [source(text)], limits));
+    return checkSource(new SourceProject(ProjectRoot.application(root()), [source(text)], limits));
 }

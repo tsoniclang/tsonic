@@ -61,31 +61,31 @@ class Sites {
     }
 
     decide(this: mut<Sites>, node: NodeId, action: Action): void {
-        const index = node.index() - 1;
+        const index = node.index();
         if (this.headers.at(index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
         this.actions.append(action);
         this.details.replace(index, this.actions.count());
     }
 
     action(node: NodeId): Action | null {
-        const index = node.index() - 1;
+        const index = node.index();
         if (this.headers.at(index) !== null) return null;
         const slot = this.details.at(index);
         return slot === 0 ? null : this.actions.at(slot - 1);
     }
 
     parameterAt(node: NodeId): uint32 | null {
-        if (this.headers.at(node.index() - 1) === null) {
+        if (this.headers.at(node.index()) === null) {
             const action = this.action(node);
             if (action === null || (action.kind !== "ParameterRead" && action.kind !== "ParameterCopy")) return null;
             return action.parameter;
         }
-        const slot = this.details.at(node.index() - 1);
+        const slot = this.details.at(node.index());
         return slot === 0 ? null : slot - 1;
     }
 
     role(node: NodeId): UseKind | null {
-        return this.headers.at(node.index() - 1) ?? this.action(node)?.kind ?? null;
+        return this.headers.at(node.index()) ?? this.action(node)?.kind ?? null;
     }
 }
 
@@ -169,9 +169,9 @@ export class Bodies {
     }
 
     contextFor(node: NodeId): ContextId | null {
-        if (node.index() === 0) return null;
-        const definition = this.declarations.at(node.index() - 1);
-        return this.contexts.at(definition) === null ? null : new ContextId(definition);
+        const occurrence = this.declarations.at(node.index());
+        if (occurrence === 0 || this.contexts.at(occurrence - 1) === null) return null;
+        return new ContextId(occurrence - 1);
     }
 
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
@@ -201,10 +201,17 @@ export class BodyBuilder {
         this.sites = new Sites(nodes);
     }
 
+    module(this: mut<BodyBuilder>, root: NodeId): void {
+        if (this.entries === null) throw new Error("Closed bodies");
+        if (root.index() !== this.declarations.count()) throw new Error("Module outside syntax order");
+        this.declarations.append(0);
+        this.sites.add(null, null);
+    }
+
     private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
         slot: uint32 | null): void {
-        if (node.index() - 1 !== this.declarations.count()) throw new Error("Use outside syntax order");
-        this.declarations.append(declaration.index());
+        if (node.index() !== this.declarations.count()) throw new Error("Use outside syntax order");
+        this.declarations.append(declaration.index() + 1);
         this.sites.add(role, slot);
     }
 

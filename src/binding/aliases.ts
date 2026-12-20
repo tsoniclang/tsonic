@@ -14,7 +14,7 @@ class Expansion {
     constructor(id: DeclarationId, bindings: Bindings, syntax: Syntax) {
         this.id = id;
         this.position = syntax.aliasTarget(bindings.definition(id)).index();
-        this.end = bindings.extent(id, syntax);
+        this.end = bindings.extent(id);
     }
 
     next(this: mut<Expansion>, syntax: Syntax): NodeId | null {

@@ -7,7 +7,7 @@ test("operators compose in source order even when their completion order is reve
     const text = "function test(): void {return " + expression + "}";
     const { syntax, reports } = parsed(text);
     assert.equal(reports.errorCount(), 0);
-    const block = syntax.body(syntax.child(syntax.root(), 0));
+    const block = syntax.body(syntax.child(syntax.file(0).root(), 0));
     const choice = syntax.child(syntax.child(block, 0), 0);
     assert.equal(syntax.kind(choice), "Conditional");
     assert.equal(syntax.childCount(choice), 3);
@@ -27,7 +27,7 @@ test("line breaks inside comments terminate return but do not discard a later re
     const text = "function test(): void {return/*\r\n*/return;}";
     const { syntax, reports } = parsed(text);
     assert.equal(reports.errorCount(), 0);
-    const block = syntax.body(syntax.child(syntax.root(), 0));
+    const block = syntax.body(syntax.child(syntax.file(0).root(), 0));
     assert.equal(syntax.childCount(block), 2);
     for (const position of [0, 1]) {
         const statement = syntax.child(block, position);

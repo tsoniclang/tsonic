@@ -17,12 +17,12 @@ stop or source diagnostic is an invariant failure.
 
 | Sequence | Owner and operation | What must be true at return |
 | --- | --- | --- |
-| 1 | `project/input.admit`, `binding/modules.selectRoot` | Validated immutable units, exactly one selected root |
+| 1 | `project/input.admit`, `binding/modules.selectRoots` | Validated immutable units, one application root in this example |
 | 2 | `syntax/declarations.parseModule` | One syntax owner with intact functions in source order, actual line index and completion state |
-| 3 | `binding/scopes.bindModule` | All intact heads and scopes established, including unused helpers |
+| 3 | `binding/scopes.bindProject` | All intact heads and scopes established, including unused helpers |
 | 4 | `signatures/headers.resolveHeaders(syntax, bindings, reports)` | `Headers` with a canonical type table and one resolved signature per intact declaration |
 | 5 | `check/bodies.checkBodies(syntax, bindings, headers, reports)` | `Bodies` with all successful body rows and required independent errors |
-| 6 | `check/application.selectApplication(syntax, bindings, headers, reports)` | Unique application `DeclarationId` or no selection for a diagnosed/suppressed cause |
+| 6 | `check/application.selectApplication(syntax, file, bindings, headers, reports)` | Unique application `DeclarationId` or no selection for a diagnosed/suppressed cause |
 | 7 | `check/session` chooses final outcome | Limit first, then source rejection; no publication on either. Input failures already returned at step 1 |
 | 8 | `checked/finalize.finish` | Consume the successful owners and selected declaration into a single readable program |
 

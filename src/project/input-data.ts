@@ -1,5 +1,5 @@
 import type { ModuleKey, ProjectLimits } from "../model/project.js";
-import type { InputBytes, InputList } from "../platform/input.js";
+import { type InputBytes, type InputList, singleInput } from "../platform/input.js";
 
 export class SourceInput {
     readonly #key: ModuleKey;
@@ -24,12 +24,38 @@ export class SourceInput {
     utf8(): InputBytes { return this.#bytes; }
 }
 
+export class ProjectRoot {
+    readonly #kind: "Application" | "Library";
+    readonly #keys: InputList<ModuleKey>;
+
+    private constructor(kind: "Application" | "Library", keys: InputList<ModuleKey>) {
+        this.#kind = kind;
+        this.#keys = keys;
+    }
+
+    static application(entry: ModuleKey): ProjectRoot {
+        return new ProjectRoot("Application", singleInput(entry));
+    }
+
+    static library(exports: InputList<ModuleKey>): ProjectRoot {
+        return new ProjectRoot("Library", exports);
+    }
+
+    static present(value: ProjectRoot): boolean {
+        return typeof value === "object" && value !== null && #kind in value
+            && (value.#kind === "Application" || value.#kind === "Library");
+    }
+
+    isApplication(): boolean { return this.#kind === "Application"; }
+    keys(): InputList<ModuleKey> { return this.#keys; }
+}
+
 export class SourceProject {
-    readonly #root: ModuleKey;
+    readonly #root: ProjectRoot;
     readonly #inputs: InputList<SourceInput>;
     readonly #limits: ProjectLimits;
 
-    constructor(root: ModuleKey, inputs: InputList<SourceInput>, limits: ProjectLimits) {
+    constructor(root: ProjectRoot, inputs: InputList<SourceInput>, limits: ProjectLimits) {
         this.#root = root;
         this.#inputs = inputs;
         this.#limits = limits;
@@ -39,7 +65,7 @@ export class SourceProject {
         return typeof value === "object" && value !== null && #root in value;
     }
 
-    root(): ModuleKey { return this.#root; }
+    root(): ProjectRoot { return this.#root; }
     inputs(): InputList<SourceInput> { return this.#inputs; }
     limits(): ProjectLimits { return this.#limits; }
 }

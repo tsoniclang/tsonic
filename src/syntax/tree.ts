@@ -1,6 +1,6 @@
 import { NameId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { UnitSource } from "../model/project.js";
+import type { ModuleKey, UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
@@ -33,11 +33,11 @@ class TreeRows {
         this.children = new Uint32Vector(limit);
         this.declarations = new Uint32Vector(limit);
         this.words = new TextIndex(limit);
-        this.append("Module", new Span(0, source.text().length), 0);
+        this.append("Module", new Span(source.key(), 0, source.text().length), 0);
     }
 
     append(this: mut<TreeRows>, kind: NodeKind, span: Span, payload: uint32): void {
-        if (!span.within(this.source.text().length)) throw new Error("Invalid node span");
+        if (span.key().compare(this.source.key()) !== 0 || !span.within(this.source.text().length)) throw new Error("Invalid node span");
         this.kinds.append(kind);
         this.starts.append(span.start());
         this.ends.append(span.end());
@@ -116,16 +116,16 @@ export class SyntaxBuilder {
         return true;
     }
 
-    finish(this: mut<SyntaxBuilder>, cursor: SourceCursor, complete: boolean): Syntax {
+    finish(this: mut<SyntaxBuilder>, cursor: SourceCursor, complete: boolean): ParsedFile {
         const rows = this.rows;
         if (rows === null || cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
         this.rows = null;
-        return new Syntax(rows, cursor, complete);
+        return new ParsedFile(rows, cursor, complete);
     }
 }
 
-export class Syntax {
-    private readonly rows: TreeRows;
+export class ParsedFile {
+    readonly rows: TreeRows;
     private readonly cursor: SourceCursor;
     private readonly intact: boolean;
 
@@ -136,30 +136,130 @@ export class Syntax {
     }
 
     unit(): UnitSource { return this.rows.source; }
-    complete(): boolean { return this.intact; }
-    root(): NodeId { return new NodeId(0); }
     count(): uint32 { return this.rows.kinds.count(); }
-    nameCount(): uint32 { return this.rows.words.count(); }
+    complete(): boolean { return this.intact; }
     lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
     columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
-    kind(node: NodeId): NodeKind { return this.rows.kinds.at(node.index()); }
+}
+
+export class SyntaxFile {
+    readonly parsed: ParsedFile;
+    readonly position: uint32;
+    readonly start: uint32;
+    readonly nameBase: uint32;
+
+    constructor(parsed: ParsedFile, position: uint32, start: uint32, nameBase: uint32) {
+        this.parsed = parsed;
+        this.position = position;
+        this.start = start;
+        this.nameBase = nameBase;
+    }
+
+    root(): NodeId { return new NodeId(this.start); }
+    end(): uint32 { return this.start + this.parsed.count(); }
+
+    findName(text: string): NameId | null {
+        const index = this.parsed.rows.words.lookup(text);
+        return index === null ? null : new NameId(this.nameBase + index);
+    }
+}
+
+export class Syntax {
+    private readonly files = new List<SyntaxFile>();
+    private readonly units: Uint32Vector;
+    private readonly definitions: Uint32Vector;
+    private readonly names: uint32;
+
+    constructor(sources: List<ParsedFile>) {
+        if (sources.count() === 0) throw new Error("Missing project roots");
+        let nodes: uint32 = 0;
+        let declarations: uint32 = 0;
+        for (let position: uint32 = 0; position < sources.count(); position += 1) {
+            const file = sources.at(position);
+            nodes += file.count();
+            declarations += file.rows.declarations.count();
+        }
+        this.units = new Uint32Vector(nodes);
+        this.units.reserve(nodes);
+        this.definitions = new Uint32Vector(declarations);
+        this.definitions.reserve(declarations);
+        let names: uint32 = 0;
+        for (let position: uint32 = 0; position < sources.count(); position += 1) {
+            const file = sources.at(position);
+            if (position !== 0 && sources.at(position - 1).unit().key().compare(file.unit().key()) >= 0) {
+                throw new Error("Unordered project sources");
+            }
+            const start = this.units.count();
+            this.files.append(new SyntaxFile(file, position, start, names));
+            names += file.rows.words.count();
+            for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
+            const rows = file.rows.declarations;
+            for (let index: uint32 = 0; index < rows.count(); index += 1) this.definitions.append(start + rows.at(index));
+        }
+        this.names = names;
+    }
+
+    count(): uint32 { return this.units.count(); }
+    nameCount(): uint32 { return this.names; }
+    fileCount(): uint32 { return this.files.count(); }
+    file(position: uint32): SyntaxFile { return this.files.at(position); }
+    fileOf(node: NodeId): SyntaxFile { return this.files.at(this.units.at(node.index())); }
+    definitionCount(): uint32 { return this.definitions.count(); }
+    definition(position: uint32): NodeId { return new NodeId(this.definitions.at(position)); }
+
+    admitPass(phase: "binding" | "headers" | "bodies" | "publication", reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
+            const file = this.file(position);
+            if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
+        }
+        return true;
+    }
+
+    fileFor(key: ModuleKey): ParsedFile {
+        let start: uint32 = 0;
+        let limit = this.fileCount();
+        while (start < limit) {
+            const width = limit - start;
+            const middle = start + (width - width % 2) / 2;
+            const file = this.file(middle).parsed;
+            const order = file.unit().key().compare(key);
+            if (order === 0) return file;
+            if (order < 0) start = middle + 1;
+            else limit = middle;
+        }
+        throw new Error("Unreached source");
+    }
+
+    kind(node: NodeId): NodeKind {
+        const file = this.fileOf(node);
+        return file.parsed.rows.kinds.at(node.index() - file.start);
+    }
 
     span(node: NodeId): Span {
-        return new Span(this.rows.starts.at(node.index()), this.rows.ends.at(node.index()));
+        const file = this.fileOf(node);
+        const rows = file.parsed.rows;
+        const index = node.index() - file.start;
+        return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
 
     childCount(node: NodeId): uint32 {
-        if (node.index() === 0) return this.rows.declarations.count();
-        const start = this.rows.childStarts.at(node.index());
-        const after = node.index() + 1;
-        const end = after === this.count() ? this.rows.children.count() : this.rows.childStarts.at(after);
+        const file = this.fileOf(node);
+        const rows = file.parsed.rows;
+        const index = node.index() - file.start;
+        if (index === 0) return rows.declarations.count();
+        const start = rows.childStarts.at(index);
+        const after = index + 1;
+        const end = after === rows.kinds.count() ? rows.children.count() : rows.childStarts.at(after);
         return end - start;
     }
 
     child(node: NodeId, position: uint32): NodeId {
-        if (node.index() === 0) return new NodeId(this.rows.declarations.at(position));
+        const file = this.fileOf(node);
+        const rows = file.parsed.rows;
+        const index = node.index() - file.start;
+        if (index === 0) return new NodeId(file.start + rows.declarations.at(position));
         if (!isUint32(position) || position >= this.childCount(node)) throw new RangeError("Invalid child position");
-        return new NodeId(this.rows.children.at(this.rows.childStarts.at(node.index()) + position));
+        return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
     typeParameters(definition: NodeId): NodeId | null {
@@ -212,26 +312,26 @@ export class Syntax {
 
     isExported(node: NodeId): boolean {
         if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias") throw new Error("Expected declaration");
-        return this.rows.payloads.at(node.index()) === 1;
+        const file = this.fileOf(node);
+        return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
     }
 
     stringValue(node: NodeId): string {
         if (this.kind(node) !== "StringLiteral") throw new Error("Expected string literal");
-        return this.rows.strings.at(this.rows.payloads.at(node.index()));
+        const file = this.fileOf(node);
+        const rows = file.parsed.rows;
+        return rows.strings.at(rows.payloads.at(node.index() - file.start));
     }
 
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
         if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName") throw new Error("Expected name");
-        return new NameId(this.rows.payloads.at(node.index()));
+        const file = this.fileOf(node);
+        return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }
 
     spelling(node: NodeId): string {
-        return this.rows.words.key(this.nameId(node).index());
-    }
-
-    findName(text: string): NameId | null {
-        const index = this.rows.words.lookup(text);
-        return index === null ? null : new NameId(index);
+        const file = this.fileOf(node);
+        return file.parsed.rows.words.key(this.nameId(node).index() - file.nameBase);
     }
 }

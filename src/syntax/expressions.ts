@@ -1,5 +1,4 @@
 import type { Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
 import type { TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -83,7 +82,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 && !(top === "Conditional" && token === "Question")) {
                 const operator = pending.pop();
                 const end = events.at(events.count() - 1).span.end();
-                events.close(top, new Span(operator.start, end), operator.first);
+                events.close(top, scanner.range(operator.start, end), operator.first);
                 continue;
             }
         }
@@ -103,7 +102,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             needOperand = true;
         } else {
             if (token !== "RParen") return failure(scanner, reports, "RParen", "Expression", false);
-            events.close("GroupedExpression", new Span(operator.start, scanner.end()), operator.first);
+            events.close("GroupedExpression", scanner.range(operator.start, scanner.end()), operator.first);
         }
         if (!scanner.scan(reports)) return false;
     }

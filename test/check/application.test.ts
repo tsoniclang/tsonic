@@ -5,7 +5,7 @@ import { resolved } from "../fixtures/declarations.ts";
 
 function select(text: string, diagnostics = 0xffff_ffff) {
     const result = resolved(text, diagnostics);
-    const selected = selectApplication(result.syntax, result.bindings, result.headers, result.reports);
+    const selected = selectApplication(result.syntax, result.syntax.file(0), result.bindings, result.headers, result.reports);
     return { ...result, selected };
 }
 

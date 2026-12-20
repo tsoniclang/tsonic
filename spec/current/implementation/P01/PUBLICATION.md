@@ -161,7 +161,7 @@ types. `Read` always carries the declared success type or a ReferenceIssue.
 
 | Program operation | Exact success surface |
 | --- | --- |
-| `root()` | `CheckedRoot.module()` and `entry()` return the selected ModuleRef and EntryRef |
+| `root()` | `CheckedRoot.kind()` selects the arm. For an application, `module()` and `entry()` return the selected ModuleRef and EntryRef. For a library, see [library roots](../P02/MODULES.md). |
 | `modules()` | Range of ModuleRef in canonical source order |
 | `source(ModuleRef)` | `Read<SourceUnit>` with key, logical and diagnostic paths, exact text, line/column, `root()` NodeRef, `nodes()` range of NodeRef and `node(NodeRef)` checked read |
 | `declaration(DeclarationRef)` | `Read<CheckedDeclaration>`: defining module, definition and name nodes, spelling, export bit, declared type and function result |

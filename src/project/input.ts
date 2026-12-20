@@ -6,20 +6,24 @@ import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
 import { List } from "../platform/list.js";
 import { SourceText, validLabel } from "../platform/text.js";
-import { SourceInput, SourceProject } from "./input-data.js";
+import { ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 export class AdmittedProject {
-    private readonly target: ModuleKey;
+    private readonly application: boolean;
+    private readonly roots: List<ModuleKey>;
     private readonly bounds: ProjectLimits;
     private readonly rows: List<UnitSource>;
 
-    constructor(root: ModuleKey, limits: ProjectLimits, units: List<UnitSource>) {
-        this.target = root;
+    constructor(application: boolean, roots: List<ModuleKey>, limits: ProjectLimits, units: List<UnitSource>) {
+        this.application = application;
+        this.roots = roots;
         this.bounds = limits;
         this.rows = units;
     }
 
-    root(): ModuleKey { return this.target; }
+    isApplication(): boolean { return this.application; }
+    rootCount(): uint32 { return this.roots.count(); }
+    rootAt(index: uint32): ModuleKey { return this.roots.at(index); }
     limits(): ProjectLimits { return this.bounds; }
     count(): uint32 { return this.rows.count(); }
     keyAt(position: uint32): ModuleKey { return this.rows.at(position).key(); }
@@ -66,7 +70,18 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (problems.stopped()) return null;
     if (!SourceProject.present(project)) return problems.invalid(InputIssue.envelope("project"));
     const root = project.root();
-    if (!ModuleKey.valid(root)) return problems.invalid(InputIssue.envelope("root"));
+    if (!ProjectRoot.present(root)) return problems.invalid(InputIssue.envelope("root"));
+    const application = root.isApplication();
+    const keys = root.keys();
+    if (!validInputs(keys)) return problems.invalid(InputIssue.envelope("root"));
+    const size = inputCount(keys);
+    if (size === 0 || (application && size !== 1)) return problems.invalid(InputIssue.envelope("root"));
+    const roots = new List<ModuleKey>();
+    if (size === 1) {
+        const key = inputAt(keys, 0);
+        if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+        roots.append(key);
+    }
     const inputs = project.inputs();
     if (!validInputs(inputs)) return problems.invalid(InputIssue.envelope("inputs"));
     const limits = project.limits();
@@ -79,6 +94,14 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit("work"));
     const count = inputCount(inputs);
     if (!problems.admitModules(limits, count)) return null;
+    if (size > 1) {
+        if (size > count) return problems.invalid(InputIssue.envelope("root"));
+        for (let position: uint32 = 0; position < size; position += 1) {
+            const key = inputAt(keys, position);
+            if (key === null || !ModuleKey.valid(key)) return problems.invalid(InputIssue.envelope("root"));
+            roots.append(key);
+        }
+    }
     const rows = descriptors(inputs, count, problems);
     if (rows === null) return null;
     const order = orderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
@@ -100,5 +123,5 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
         units.append(new UnitSource(new ModuleId(index), key, input.logicalPath(), input.diagnosticPath(), text));
     }
-    return new AdmittedProject(root, limits, units);
+    return new AdmittedProject(application, roots, limits, units);
 }

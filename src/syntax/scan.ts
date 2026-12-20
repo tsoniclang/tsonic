@@ -1,5 +1,6 @@
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
+import type { ModuleKey, UnitSource } from "../model/project.js";
 import { SourceCursor } from "../model/source.js";
 import type { TokenKind } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
@@ -11,6 +12,7 @@ import { numberToken } from "./numbers.js";
 import { punctuation } from "./punctuation.js";
 
 export class Scanner {
+    private readonly key: ModuleKey;
     private readonly source: SourceText;
     private cursor: SourceCursor;
     private current: TokenKind | null = null;
@@ -18,9 +20,10 @@ export class Scanner {
     private tokenStart: uint32 = 0;
     private breakBefore = false;
 
-    constructor(source: SourceText) {
-        this.source = source;
-        this.cursor = new SourceCursor(source);
+    constructor(unit: UnitSource) {
+        this.key = unit.key();
+        this.source = unit.text();
+        this.cursor = new SourceCursor(this.source);
     }
 
     kind(): TokenKind {
@@ -32,7 +35,8 @@ export class Scanner {
     end(): uint32 { return this.cursor.position(); }
     lineBefore(): boolean { return this.breakBefore; }
     position(): uint32 { return this.cursor.position(); }
-    span(): Span { return new Span(this.start(), this.end()); }
+    range(start: uint32, end: uint32): Span { return new Span(this.key, start, end); }
+    span(): Span { return this.range(this.start(), this.end()); }
 
     spelling(): string {
         const text = this.decodedName() ?? this.source.slice(this.start(), this.end());
@@ -143,7 +147,7 @@ export class Scanner {
     }
 
     private error(this: mut<Scanner>, reports: mut<Reports>, code: LexicalCode): boolean {
-        if (!reports.lexical(code, new Span(this.tokenStart, this.end()))) return false;
+        if (!reports.lexical(code, this.range(this.tokenStart, this.end()))) return false;
         this.current = "Error";
         return true;
     }

@@ -5,8 +5,8 @@ import { ModuleKey } from "../../dist/model/project.js";
 import { Span } from "../../dist/model/span.js";
 
 const moduleKey = new ModuleKey("pkg", "mod");
-const zeroSpan = new Span(0, 0);
-const declarationSpan = new Span(0, 8);
+const zeroSpan = new Span(moduleKey, 0, 0);
+const declarationSpan = new Span(moduleKey, 0, 8);
 const inventorySite = new ChargeSite(null, null, "inventory");
 const decodeSite = new ChargeSite(moduleKey, null, "decode");
 const moduleSite = new ChargeSite(moduleKey, zeroSpan, "module");
@@ -162,7 +162,7 @@ test("stopped counters ignore invalid unsigned retries", () => {
 });
 
 test("a whole function is admitted atomically before the next token", () => {
-    const source = new ChargeSite(moduleKey, new Span(0, 31), "function");
+    const source = new ChargeSite(moduleKey, new Span(moduleKey, 0, 31), "function");
     for (let ceiling = 1; ceiling <= 5; ceiling++) {
         const counter = new Counter("nodes", ceiling);
         assert.equal(counter.admit(1, moduleSite), true);

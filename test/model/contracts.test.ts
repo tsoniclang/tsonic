@@ -6,15 +6,16 @@ import { Span } from "../../dist/model/span.js";
 import { SourceText } from "../../dist/platform/text.js";
 
 test("IDs are nominal and spans may end at the last address", () => {
+    const key = new ModuleKey("app", "entry");
     const node = new NodeId(0);
     const type = new TypeId(0);
     const sameDomain: typeof type extends typeof node ? true : false = false;
     assert.equal(sameDomain, false);
     assert.equal(node.index(), type.index());
     assert.throws(() => new EntryId(-1), RangeError);
-    assert.throws(() => new Span(4, 3), RangeError);
-    assert.throws(() => new Span(0, 2 ** 32), RangeError);
-    const end = new Span(0xffff_ffff, 0xffff_ffff);
+    assert.throws(() => new Span(key, 4, 3), RangeError);
+    assert.throws(() => new Span(key, 0, 2 ** 32), RangeError);
+    const end = new Span(key, 0xffff_ffff, 0xffff_ffff);
     assert.equal(end.within(0xffff_ffff), true);
     assert.equal(end.within(0xffff_fffe), false);
 });

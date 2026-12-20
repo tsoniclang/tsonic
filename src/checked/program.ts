@@ -14,12 +14,12 @@ export class CheckedProgram {
     }
 
     root(): CheckedRoot { return new CheckedRoot(this.#data); }
-    modules(): ModuleRange { return new ReferenceRange(this.#data.refs, "module", 0, 1); }
+    modules(): ModuleRange { return new ReferenceRange(this.#data.refs, "module", 0, this.#data.syntax.fileCount()); }
 
     source(module: ModuleRef): Read<SourceUnit> {
-        const result = this.#data.refs.validate("module", module, 1);
+        const result = this.#data.refs.validate("module", module, this.#data.syntax.fileCount());
         if (!result.ok()) return Read.failure(result.issue());
-        return Read.success(new SourceUnit(this.#data));
+        return Read.success(new SourceUnit(this.#data, this.#data.syntax.file(result.value())));
     }
 
     declaration(reference: DeclarationRef): Read<CheckedDeclaration> {

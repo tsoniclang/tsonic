@@ -7,9 +7,9 @@ import { reportsFor, unitOf } from "../fixtures/unit.ts";
 function scan(text: string, diagnostics = 1) {
     const unit = unitOf(text);
     const reports = reportsFor(unit, 0xffffffff, diagnostics);
-    const scanner = new Scanner(unit.text());
+    const scanner = new Scanner(unit);
     assert.equal(scanner.scan(reports), diagnostics > 0);
-    return { scanner, reports };
+    return { unit, scanner, reports };
 }
 
 function literal(text: string, kind: TokenKind) {
@@ -24,13 +24,16 @@ function literal(text: string, kind: TokenKind) {
 }
 
 function malformed(text: string, code: string) {
-    const { scanner, reports } = scan(text);
+    const { unit, scanner, reports } = scan(text);
     assert.equal(scanner.kind(), "Error", text);
     assert.equal(reports.errorCount(), 1);
     const cursor = scanner.finish();
     const issue = reports.rejection({
-        lineAt: offset => cursor.lineAt(offset).ordinal(),
-        columnAt: offset => cursor.columnAt(offset),
+        fileFor: () => ({
+            unit: () => unit,
+            lineAt: offset => cursor.lineAt(offset).ordinal(),
+            columnAt: offset => cursor.columnAt(offset),
+        }),
     }).at(0);
     assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, 0, text.length], text);
     const denied = scan(text, 0);

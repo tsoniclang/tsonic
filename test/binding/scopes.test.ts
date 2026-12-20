@@ -12,8 +12,8 @@ test("binds declarations, scopes and export links in authored order", () => {
     assert.equal(bindings.count(), 2);
     assert.equal(helper.index(), 0);
     assert.equal(main.index(), 1);
-    assert.equal(bindings.module().index(), syntax.unit().id().index());
-    const moduleScope = bindings.moduleScope();
+    assert.equal(syntax.fileOf(bindings.definition(main)).parsed.unit().id().index(), 0);
+    const moduleScope = bindings.moduleScope(main);
     assert.equal(moduleScope.index(), 0);
     assert.equal(bindings.ownerOf(moduleScope), null);
     const helperScope = bindings.blockScope(helper);
@@ -103,7 +103,7 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
     assert.equal(bindings.first(name)?.index(), 1);
     assert.equal(bindings.parameterPosition(first, name), 0);
     assert.equal(bindings.parameterPosition(second, name), 1);
-    assert.equal(bindings.parameterPosition(bindings.moduleScope(), name), null);
+    assert.equal(bindings.parameterPosition(bindings.moduleScope(bindings.declarationAt(0)), name), null);
     const rows = reports.rejection(syntax);
     assert.equal(rows.count(), 2);
     for (const position of [0, 1]) {

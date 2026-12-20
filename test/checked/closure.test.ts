@@ -4,6 +4,7 @@ import { checkBodies } from "../../dist/check/bodies.js";
 import { BodyBuilder } from "../../dist/check/operations.js";
 import { finish } from "../../dist/checked/finalize.js";
 import { References } from "../../dist/checked/references.js";
+import { Choice } from "../../dist/platform/choice.js";
 import { resolved } from "../fixtures/declarations.ts";
 
 test("a body builder transfers its stores only once and cannot append after closure", () => {
@@ -39,6 +40,6 @@ test("recovered headers and body errors cannot reach a completed checked program
         if (bodies === null) assert.fail("Unexpected body limit");
         assert.equal(reports.errorCount(), 1);
         const main = bindings.declarationAt(bindings.count() - 1);
-        assert.throws(() => finish(syntax, bindings, headers, bodies, main), /Unclosed module/);
+        assert.throws(() => finish(syntax, bindings, headers, bodies, Choice.left(main)), /Unclosed module/);
     }
 });

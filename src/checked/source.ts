@@ -2,7 +2,7 @@ import { NodeId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
 import type { Span } from "../model/span.js";
 import type { uint32 } from "../platform/core.js";
-import type { NodeKind } from "../syntax/tree.js";
+import type { NodeKind, SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange } from "./references.js";
 
@@ -44,26 +44,30 @@ export class CheckedNode {
 
 export class SourceUnit {
     readonly #data: ProgramData;
+    readonly #file: SyntaxFile;
 
-    constructor(data: ProgramData) {
+    constructor(data: ProgramData, file: SyntaxFile) {
         this.#data = data;
+        this.#file = file;
     }
 
-    key(): ModuleKey { return this.#data.syntax.unit().key(); }
-    logicalPath(): string { return this.#data.syntax.unit().logicalPath(); }
-    diagnosticPath(): string { return this.#data.syntax.unit().diagnosticPath(); }
-    text(): string { return this.#data.syntax.unit().text().content(); }
-    lineAt(offset: uint32): uint32 | null { return this.#data.syntax.lineAt(offset); }
-    columnAt(offset: uint32): uint32 | null { return this.#data.syntax.columnAt(offset); }
-    root(): NodeRef { return this.#data.refs.issue("node", this.#data.syntax.root().index()); }
+    key(): ModuleKey { return this.#file.parsed.unit().key(); }
+    logicalPath(): string { return this.#file.parsed.unit().logicalPath(); }
+    diagnosticPath(): string { return this.#file.parsed.unit().diagnosticPath(); }
+    text(): string { return this.#file.parsed.unit().text().content(); }
+    lineAt(offset: uint32): uint32 | null { return this.#file.parsed.lineAt(offset); }
+    columnAt(offset: uint32): uint32 | null { return this.#file.parsed.columnAt(offset); }
+    root(): NodeRef { return this.#data.refs.issue("node", this.#file.root().index()); }
 
     nodes(): NodeRange {
-        return new ReferenceRange(this.#data.refs, "node", 0, this.#data.syntax.count());
+        return new ReferenceRange(this.#data.refs, "node", this.#file.start, this.#file.parsed.count());
     }
 
     node(reference: NodeRef): Read<CheckedNode> {
         const position = this.#data.refs.validate("node", reference, this.#data.syntax.count());
         if (!position.ok()) return Read.failure(position.issue());
-        return Read.success(new CheckedNode(this.#data, new NodeId(position.value())));
+        const node = new NodeId(position.value());
+        if (this.#data.syntax.fileOf(node) !== this.#file) return Read.crossed();
+        return Read.success(new CheckedNode(this.#data, node));
     }
 }

@@ -8,7 +8,8 @@ checks the test clients; it does not check user programs.
 ## First checked program
 
 The frontend accepts an explicitly selected module with one exported
-`main(): void`. It checks private helpers too. Fixed positional signatures,
+`main(): void`, or `ProjectRoot.library([firstKey, secondKey])` for a library
+with no implicit call. It checks private helpers in the selected modules too. Fixed positional signatures,
 overload declarations, open function templates, transparent generic aliases,
 unions and function types can be inspected through the public reader. A
 template has a checked body, not an executable entry. Functions can return
@@ -19,12 +20,12 @@ declared to return a value cannot fall through.
 This is not the full language and the frontend does not emit JavaScript.
 
 ```ts
-import { Accepted, checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0, 128, 21));
+const input = new SourceProject(ProjectRoot.application(key), [file], new ProjectLimits(1, 31, 5, 0, 128, 21));
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();

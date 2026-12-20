@@ -7,7 +7,7 @@ import { binding, failure, word } from "./grammar.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock } from "./statements.js";
-import { SyntaxBuilder, type Syntax } from "./tree.js";
+import { type ParsedFile, SyntaxBuilder } from "./tree.js";
 
 class Parser {
     private scanner: Scanner;
@@ -16,11 +16,11 @@ class Parser {
     private inside = false;
 
     constructor(unit: UnitSource) {
-        this.scanner = new Scanner(unit.text());
+        this.scanner = new Scanner(unit);
         this.builder = new SyntaxBuilder(unit);
     }
 
-    parse(this: mut<Parser>, reports: mut<Reports>): Syntax | null {
+    parse(this: mut<Parser>, reports: mut<Reports>): ParsedFile | null {
         if (!this.scanner.scan(reports)) return null;
         while (this.scanner.kind() !== "End") {
             this.inside = false;
@@ -46,7 +46,7 @@ class Parser {
             if (this.scanner.kind() !== "Colon") return failure(this.scanner, reports, "Colon", "Parameters", false);
             if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters")) return false;
             const end = events.at(events.count() - 1).span.end();
-            events.close("Parameter", new Span(name.start(), end), first);
+            events.close("Parameter", this.scanner.range(name.start(), end), first);
             if (this.scanner.kind() !== "Comma") break;
             if (!this.scanner.scan(reports)) return false;
         }
@@ -75,7 +75,7 @@ class Parser {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias", false);
         }
         const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
-        events.close("TypeAlias", new Span(start, end), 0);
+        events.close("TypeAlias", this.scanner.range(start, end), 0);
         if (!this.builder.appendDeclaration(exported, events, reports)) return false;
         return !terminated || this.scanner.scan(reports);
     }
@@ -108,7 +108,7 @@ class Parser {
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Block", false);
         this.inside = true;
         if (!readBlock(this.scanner, events, reports)) return false;
-        events.close("Function", new Span(start, this.scanner.end()), 0);
+        events.close("Function", this.scanner.range(start, this.scanner.end()), 0);
         return this.builder.appendDeclaration(exported, events, reports) && this.scanner.scan(reports);
     }
 
@@ -129,7 +129,7 @@ class Parser {
     }
 }
 
-export function parseModule(unit: UnitSource, reports: mut<Reports>): Syntax | null {
-    if (!reports.admitNodes("module", 1, new Span(0, 0))) return null;
+export function parseModule(unit: UnitSource, reports: mut<Reports>): ParsedFile | null {
+    if (!reports.admitNodes("module", 1, new Span(unit.key(), 0, 0))) return null;
     return new Parser(unit).parse(reports);
 }

@@ -31,7 +31,7 @@ const duplicates = good + "\nfunction main(): void {}\nfunction main(): boolean 
 | --- | --- | --- |
 | V01 | `good`, one file, fresh root key object | Accepted; one reached unit, exact original text and path |
 | V02 | Same key pair twice with identical text, then different text | IN04 in both, before decoding |
-| V03 | Root not listed, including an empty inventory | IN06 for supplied root; no scanner |
+| V03 | Root not listed, including an empty inventory; P02 also repeats a library root with a fresh equal key | IN06 for missing root; IN07 for repeated selection; no scanner |
 | V04 | Distinct package instances, same module name and displayed path, one unit has invalid syntax | Only selected unit parsed; reverse input order, then change root. App result follows the key only |
 | V05 | `("ab","c")` and `("a","bc")`; select second | No collision. Exact selected source visible, not first input row |
 | V06 | Bad envelope/root; negative, fractional or overflowing ceiling; sparse input; malformed metadata | IN01, IN02, IN03, IN03 respectively; no coercion or optional defaults |

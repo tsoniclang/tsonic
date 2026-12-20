@@ -6,7 +6,7 @@ import type { ModuleKey, ProjectLimits } from "./project.js";
 
 type InvalidField = "project" | "root" | "inputs" | "limits" | Dimension
     | "row" | "key" | "logicalPath" | "diagnosticPath" | "utf8";
-export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06";
+export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07";
 
 export class InputIssue {
     readonly #code: InputCode;
@@ -43,6 +43,10 @@ export class InputIssue {
 
     static missing(key: ModuleKey): InputIssue {
         return new InputIssue("IN06", "root", key, null);
+    }
+
+    static repeatedRoot(key: ModuleKey): InputIssue {
+        return new InputIssue("IN07", "root", key, null);
     }
 
     code(): InputCode { return this.#code; }

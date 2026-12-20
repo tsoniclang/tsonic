@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseModule } from "../../dist/syntax/declarations.js";
-import { reportsFor, unitOf } from "../fixtures/unit.ts";
+import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
 test("parses two functions with spans and roles", () => {
     const source = "function helper(): void {}\nexport function main(): void {}";
     const unit = unitOf(source);
     const reports = reportsFor(unit);
-    const tree = parseModule(unit, reports);
-    if (tree === null) assert.fail("module did not parse");
-    assert.equal(tree.complete(), true);
+    const parsedFile = parseModule(unit, reports);
+    if (parsedFile === null) assert.fail("module did not parse");
+    const tree = syntaxFor(parsedFile);
+    assert.equal(tree.file(0).parsed.complete(), true);
     assert.equal(reports.errorCount(), 0);
     assert.equal(tree.count(), 9);
-    const root = tree.root();
+    const root = tree.file(0).root();
     assert.equal(tree.kind(root), "Module");
     assert.deepEqual([tree.span(root).start(), tree.span(root).end()], [0, 58]);
     assert.equal(tree.childCount(root), 2);
@@ -48,14 +49,14 @@ test("parses two functions with spans and roles", () => {
     assert.equal(tree.spelling(mainName), "main");
     assert.equal(tree.isExported(helper), false);
     assert.equal(tree.isExported(main), true);
-    const helperId = tree.findName("helper");
+    const helperId = tree.file(0).findName("helper");
     if (helperId === null) assert.fail("helper lookup");
     assert.equal(helperId.index(), 0);
-    const mainId = tree.findName("main");
+    const mainId = tree.file(0).findName("main");
     if (mainId === null) assert.fail("main lookup");
     assert.notEqual(mainId.index(), helperId.index());
     assert.equal(mainId.index(), tree.nameId(mainName).index());
-    assert.equal(tree.findName("missing"), null);
+    assert.equal(tree.file(0).findName("missing"), null);
     assert.throws(() => tree.child(root, 2));
     assert.throws(() => tree.child(helperName, 0));
     assert.throws(() => tree.isExported(root));
@@ -71,19 +72,20 @@ test("grows lookup tables for many functions", () => {
     const source = lines.join("\n");
     const unit = unitOf(source);
     const reports = reportsFor(unit);
-    const tree = parseModule(unit, reports);
-    if (tree === null) assert.fail("large module did not parse");
-    assert.equal(tree.complete(), true);
+    const parsedFile = parseModule(unit, reports);
+    if (parsedFile === null) assert.fail("large module did not parse");
+    const tree = syntaxFor(parsedFile);
+    assert.equal(tree.file(0).parsed.complete(), true);
     assert.equal(reports.errorCount(), 0);
     assert.equal(tree.count(), 16389);
-    const root = tree.root();
+    const root = tree.file(0).root();
     assert.equal(tree.childCount(root), 4097);
     assert.equal(tree.isExported(tree.child(root, 4096)), true);
     const targets: Array<[typeof root, string]> = [[tree.child(root, 0), "f0"], [tree.child(root, 2048), "f2048"], [tree.child(root, 4095), "f4095"], [tree.child(root, 4096), "main"]];
     for (const [node, name] of targets) {
         const binding = tree.child(node, 0);
         assert.equal(tree.spelling(binding), name);
-        const id = tree.findName(name);
+        const id = tree.file(0).findName(name);
         if (id === null) assert.fail(name);
         assert.equal(id.index(), tree.nameId(binding).index());
     }

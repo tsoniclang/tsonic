@@ -133,7 +133,7 @@ export class SignatureFormation {
         const alias = syntax.kind(definition) === "TypeAlias";
         const start = alias ? syntax.aliasTarget(definition).index()
             : syntax.parameterCount(definition) === 0 ? syntax.result(definition).index() : syntax.parameter(definition, 0).index();
-        const end = alias ? bindings.extent(id, syntax) : syntax.body(definition).index();
+        const end = alias ? bindings.extent(id) : syntax.body(definition).index();
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             const kind = syntax.kind(node);

@@ -1,5 +1,4 @@
 import type { Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
 import type { mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import { readExpression } from "./expressions.js";
@@ -18,7 +17,7 @@ function returned(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<
         return failure(scanner, reports, "Semicolon", "Return", false);
     }
     const end = explicit ? scanner.end() : first === events.count() ? keyword.end() : events.at(events.count() - 1).span.end();
-    events.close("Return", new Span(keyword.start(), end), first);
+    events.close("Return", scanner.range(keyword.start(), end), first);
     return !explicit || scanner.scan(reports);
 }
 
@@ -32,6 +31,6 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
         }
         if (!returned(scanner, events, reports)) return false;
     }
-    events.close("Block", new Span(start, scanner.end()), first);
+    events.close("Block", scanner.range(start, scanner.end()), first);
     return true;
 }

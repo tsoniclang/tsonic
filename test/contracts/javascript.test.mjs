@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSource, Invalid, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, Invalid, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 const root = new ModuleKey("package", "entry");
 const limits = new ProjectLimits(1, 31, 5, 0, 128, 0xffff_ffff);
-const project = (inputs) => new SourceProject(root, inputs, limits);
+const project = (inputs) => new SourceProject(ProjectRoot.application(root), inputs, limits);
 const file = (bytes) => new SourceInput(root, "a.ts", "src/a.ts", bytes);
 
 function invalid(input, code, field) {
@@ -17,19 +17,23 @@ function invalid(input, code, field) {
 test("untyped projects cannot pass a structural imitation or silently coerce limits or views", () => {
     for (const value of [null, {}, undefined, { ...project([]) }]) invalid(value, "IN01", "project");
     for (const key of [null, {}, new ModuleKey("", "entry"), new ModuleKey("pkg", "\ud800")]) {
-        invalid(new SourceProject(key, [], limits), "IN01", "root");
+        invalid(new SourceProject(ProjectRoot.application(key), [], limits), "IN01", "root");
+    }
+    invalid(new SourceProject(root, [file(new Uint8Array())], limits), "IN01", "root");
+    for (const keys of [null, {}, [], [null], [new ModuleKey("", "a")], [root, root]]) {
+        invalid(new SourceProject(ProjectRoot.library(keys), [file(new Uint8Array())], limits), "IN01", "root");
     }
     invalid(project(null), "IN01", "inputs");
-    invalid(new SourceProject(root, [], {}), "IN01", "limits");
+    invalid(new SourceProject(ProjectRoot.application(root), [], {}), "IN01", "limits");
     for (const amount of [-1, 1.1, Infinity, NaN, 0x100000000, "1", null, undefined]) {
         for (const [index, field] of ["modules", "bytes", "nodes", "diagnostics", "depth", "work"].entries()) {
             const caps = [1, 31, 5, 0, 128, 21];
             caps[index] = amount;
-            invalid(new SourceProject(root, [], new ProjectLimits(...caps)), "IN02", field);
+            invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(...caps)), "IN02", field);
         }
     }
-    invalid(new SourceProject(root, [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
-    invalid(new SourceProject(root, [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
+    invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(1, 31, 5, 0)), "IN02", "depth");
+    invalid(new SourceProject(ProjectRoot.application(root), [], new ProjectLimits(1, 31, 5, 0, 128)), "IN02", "work");
     invalid(project(new Array(1)), "IN03", "row");
     invalid(project([{}]), "IN03", "row");
     invalid(project([new SourceInput(null, "a", "b", new Uint8Array())]), "IN03", "key");

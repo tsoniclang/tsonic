@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
-import { bindModule } from "../../dist/binding/scopes.js";
+import { bindProject } from "../../dist/binding/scopes.js";
 import { resolveHeaders } from "../../dist/signatures/headers.js";
 import { parseModule } from "../../dist/syntax/declarations.js";
-import { reportsFor, unitOf } from "./unit.ts";
+import { reportsFor, syntaxFor, unitOf } from "./unit.ts";
 
 export function parsed(text: string, diagnostics = 0xffff_ffff, position = 0) {
     const unit = unitOf(text, position);
     const reports = reportsFor(unit, 0xffff_ffff, diagnostics);
-    const syntax = parseModule(unit, reports);
-    if (syntax === null) assert.fail("Unexpected stop during parse");
+    const parsedFile = parseModule(unit, reports);
+    if (parsedFile === null) assert.fail("Unexpected stop during parse");
+    const syntax = syntaxFor(parsedFile);
     return { syntax, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const { syntax, reports } = parsed(text, diagnostics);
-    const bindings = bindModule(syntax, reports);
+    const bindings = bindProject(syntax, reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
     return { syntax, reports, bindings };
 }

@@ -12,8 +12,19 @@ export class CheckedRoot {
         this.#data = data;
     }
 
-    module(): ModuleRef { return this.#data.refs.issue("module", 0); }
-    entry(): EntryRef { return this.#data.refs.issue("entry", this.#data.selected.index()); }
+    kind(): "Application" | "Library" { return this.#data.selected.isLeft() ? "Application" : "Library"; }
+
+    module(): ModuleRef {
+        const body = this.#data.bodies.entry(this.#data.selected.left());
+        return this.#data.refs.issue("module", this.#data.syntax.fileOf(body.functionNode()).position);
+    }
+
+    entry(): EntryRef { return this.#data.refs.issue("entry", this.#data.selected.left().index()); }
+    libraryCount(): uint32 { return this.#data.selected.right().count(); }
+
+    libraryModule(position: uint32): ModuleRef {
+        return this.#data.refs.issue("module", this.#data.selected.right().at(position));
+    }
 }
 
 export class CheckedDeclaration {
@@ -25,7 +36,10 @@ export class CheckedDeclaration {
         this.#id = id;
     }
 
-    module(): ModuleRef { return this.#data.refs.issue("module", 0); }
+    module(): ModuleRef {
+        const definition = this.#data.bindings.definition(this.#id);
+        return this.#data.refs.issue("module", this.#data.syntax.fileOf(definition).position);
+    }
     definition(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.definition(this.#id).index()); }
     declaredType(): TypeRef { return this.#data.refs.issue("type", this.#data.headers.declaredType(this.#id).index()); }
     typeParameterCount(): uint32 {

@@ -4,6 +4,10 @@ export type InputList<Value> = readonly Value[];
 export type InputBytes = Uint8Array;
 export type ByteWidth = number;
 
+export function singleInput<Value>(item: Value): InputList<Value> {
+    return [item];
+}
+
 export function validInputs<Value>(items: InputList<Value>): boolean {
     return Array.isArray(items);
 }

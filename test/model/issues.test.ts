@@ -1,21 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Finding, type LineIndex } from "../../dist/model/issues.js";
+import { Finding, type SourceIndex } from "../../dist/model/issues.js";
 import type { UnitSource } from "../../dist/model/project.js";
 import { SourceCursor } from "../../dist/model/source.js";
 import { Span } from "../../dist/model/span.js";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
-function linesFor(unit: UnitSource): LineIndex {
+function linesFor(unit: UnitSource): SourceIndex {
     const cursor = new SourceCursor(unit.text());
     while (cursor.read() !== null) {}
     return {
-        lineAt(offset) {
-            return cursor.lineAt(offset).ordinal();
-        },
-        columnAt(offset) {
-            return cursor.columnAt(offset);
-        },
+        fileFor: () => ({
+            unit: () => unit,
+            lineAt: offset => cursor.lineAt(offset).ordinal(),
+            columnAt: offset => cursor.columnAt(offset),
+        }),
     };
 }
 
@@ -25,8 +24,9 @@ function spanStart(span: Span | null): number {
 }
 
 const sourceText = "export function main(): boolean {}";
-const resultSpan = new Span(24, 31);
-const bodySpan = new Span(33, 34);
+const sourceKey = unitOf(sourceText).key();
+const resultSpan = new Span(sourceKey, 24, 31);
+const bodySpan = new Span(sourceKey, 33, 34);
 
 test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     const unit = unitOf(sourceText);
@@ -48,7 +48,7 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     assert.equal(spanStart(firstStop.site().span()), 33);
 
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes("module", 1, new Span(0, 0)), false);
+    assert.equal(reports.admitNodes("module", 1, new Span(unit.key(), 0, 0)), false);
     assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 0);
     assert.equal(reports.nodeCount(), 0);
@@ -77,7 +77,7 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(spanStart(firstStop.site().span()), 24);
 
     assert.equal(reports.report(entryFinding), false);
-    assert.equal(reports.admitNodes("module", 1, new Span(0, 0)), false);
+    assert.equal(reports.admitNodes("module", 1, new Span(unit.key(), 0, 0)), false);
     assert.strictEqual(reports.limit(), firstStop);
     assert.equal(reports.errorCount(), 1);
     assert.equal(reports.nodeCount(), 0);
@@ -117,9 +117,9 @@ test("reverse BIND01 attempts sort by span and keep first name as related", () =
     const text = "// 😀\r\nfunction alpha(): void {} function alpha(): void {} function alpha(): void {}";
     const unit = unitOf(text);
     const reports = reportsFor(unit);
-    const firstName = new Span(16, 21);
-    const secondName = new Span(42, 47);
-    const thirdName = new Span(68, 73);
+    const firstName = new Span(unit.key(), 16, 21);
+    const secondName = new Span(unit.key(), 42, 47);
+    const thirdName = new Span(unit.key(), 68, 73);
 
     assert.equal(reports.report(Finding.duplicate(thirdName, firstName)), true);
     assert.equal(reports.report(Finding.duplicate(secondName, firstName)), true);

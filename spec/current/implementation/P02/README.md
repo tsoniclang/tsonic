@@ -21,7 +21,7 @@ the corresponding earlier assumption; never keep two scanners or checkers.
    syntactic validity separate from whether a downstream source owner
    has implemented a semantic decision. Unsupported operations never
    acquire a checked use or successful body by default.
-4. **Source closure.** One immutable inventory, application or library
+4. **[Source closure](MODULES.md).** One immutable inventory, application or library
    roots, explicit package mappings and core contracts. Traverse resolved
    source imports once; admit all headers of each cyclic group before
    resolving aliases. Keep original declaration identity for named and

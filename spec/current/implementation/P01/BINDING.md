@@ -7,13 +7,13 @@ interpret types, decide return validity or publish an entry. See
 
 ## 1. Reachability is not entry selection
 
-`binding/modules.selectRoot(input: AdmittedProject, issues: mut<Problems>): ModuleId | null`
+`binding/modules.selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null`
 uses the [admitted order](PROJECT.md#admission-order). Binary search on
 both components of the requested key, followed by exact equality. Use
 the overflow-safe integer midpoint from P00. Do not inspect source text,
 file paths or the spelling `main`. A missing module is IN06, not ENTRY01.
-No implicit imports or module initialization. The selected module alone
-enters the current source closure. The session parses it once.
+No implicit imports or module initialization. In the application example, the entry module
+is the only root. See [project closure](../P02/MODULES.md) for multiple units.
 
 An application selecting `("app","a")` with no entry is rejected even
 when `("app","b")` contains a perfect entry. The same key written with
@@ -23,15 +23,15 @@ belongs to P02, not a precomputed list of reached bindings in the input.
 
 ## 2. One definition table
 
-`binding/scopes.bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | null`.
-Get the module from `syntax.unit().id()`; do not accept a separately
+`binding/scopes.bindProject(syntax: Syntax, reports: mut<Reports>): Bindings | null`.
+Get each module from `syntax.fileOf(definition).parsed.unit().id()`; do not accept a separately
 supplied ID that could name a different tree. A stop returns null.
 Otherwise keep bindings for every intact definition,
 even on a rejecting path. The `Bindings` owner supplies:
 
 | Operation | Result |
 | --- | --- |
-| `moduleScope()` | Root `ScopeId` |
+| `moduleScope(id)` | Owning module’s `ScopeId` |
 | `count()` and `declarationAt(position)` | Definitions in source order as `DeclarationId` |
 | `definition(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
@@ -48,7 +48,7 @@ the child or create an implicit module execution. Keep each definition's
 module, header, name and body link. The export relation points to that
 same declaration, not a second declaration or chosen body by name.
 
-Use unit-local `NameId` for the dense family index. Store the first
+Use unit-qualified `NameId` for the dense family index. Store the first
 `DeclarationId` and link the remaining definitions in source order.
 No additional string-keyed table for exported names. The binder must
 not decode the name again. Read the parser's exact name ID from the

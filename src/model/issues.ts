@@ -98,33 +98,38 @@ export class Finding {
 }
 
 export class Location {
-    readonly #key: ModuleKey;
     readonly #path: string;
     readonly #span: Span;
     readonly #line: uint32;
     readonly #column: uint32;
 
-    constructor(unit: UnitSource, span: Span, lines: LineIndex) {
+    constructor(span: Span, index: SourceIndex) {
+        const lines = index.fileFor(span.key());
+        const unit = lines.unit();
         const line = lines.lineAt(span.start());
         const column = lines.columnAt(span.start());
-        if (line === null || column === null || !span.within(unit.text().length)) {
+        if (span.key().compare(unit.key()) !== 0 || line === null || column === null || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
-        this.#key = unit.key();
         this.#path = unit.diagnosticPath();
         this.#span = span;
         this.#line = line;
         this.#column = column;
     }
 
-    key(): ModuleKey { return this.#key; }
+    key(): ModuleKey { return this.#span.key(); }
     diagnosticPath(): string { return this.#path; }
     span(): Span { return this.#span; }
     line(): uint32 { return this.#line; }
     column(): uint32 { return this.#column; }
 }
 
+export interface SourceIndex {
+    fileFor(key: ModuleKey): LineIndex;
+}
+
 export interface LineIndex {
+    unit(): UnitSource;
     lineAt(offset: uint32): uint32 | null;
     columnAt(offset: uint32): uint32 | null;
 }
@@ -149,10 +154,10 @@ export class Diagnostic {
     readonly #primary: Location;
     readonly #related: RelatedSites;
 
-    constructor(unit: UnitSource, finding: Finding, lines: LineIndex) {
+    constructor(finding: Finding, lines: SourceIndex) {
         this.#finding = finding;
-        this.#primary = new Location(unit, finding.span, lines);
-        this.#related = new RelatedSites(finding.related === null ? null : new Location(unit, finding.related, lines));
+        this.#primary = new Location(finding.span, lines);
+        this.#related = new RelatedSites(finding.related === null ? null : new Location(finding.related, lines));
     }
 
     code(): SourceCode { return this.#finding.code; }
@@ -214,6 +219,8 @@ function rank(code: SourceCode): uint32 {
 }
 
 function compareSpans(first: Span, second: Span): int32 {
+    const order = first.key().compare(second.key());
+    if (order !== 0) return order;
     if (first.start() !== second.start()) return first.start() < second.start() ? -1 : 1;
     if (first.end() === second.end()) return 0;
     return first.end() < second.end() ? -1 : 1;
@@ -229,7 +236,6 @@ function compareFindings(first: Finding, second: Finding): int32 {
 }
 
 export class Reports {
-    private readonly unit: UnitSource;
     private nodes: Counter;
     private diagnostics: Counter;
     private work: Counter;
@@ -237,8 +243,7 @@ export class Reports {
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
 
-    constructor(unit: UnitSource, limits: ProjectLimits) {
-        this.unit = unit;
+    constructor(limits: ProjectLimits) {
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
         this.work = new Counter("work", limits.work());
@@ -259,12 +264,12 @@ export class Reports {
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.work.admit(count, new ChargeSite(this.unit.key(), span, site));
+        return this.work.admit(count, new ChargeSite(span.key(), span, site));
     }
 
     enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        const site = new ChargeSite(this.unit.key(), span, operation);
+        const site = new ChargeSite(span.key(), span, operation);
         if (active >= this.depth) {
             this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
             return false;
@@ -274,12 +279,12 @@ export class Reports {
 
     admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.admit(count, new ChargeSite(this.unit.key(), span, site));
+        return this.nodes.admit(count, new ChargeSite(span.key(), span, site));
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.capacity(1, new ChargeSite(this.unit.key(), span, "function"));
+        return this.nodes.capacity(1, new ChargeSite(span.key(), span, "function"));
     }
 
     lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {
@@ -289,18 +294,18 @@ export class Reports {
 
     report(this: mut<Reports>, finding: Finding): boolean {
         if (this.stopped()) return false;
-        if (!this.diagnostics.admit(1, new ChargeSite(this.unit.key(), finding.span, finding.code))) return false;
+        if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
         this.findings.append(finding);
         return true;
     }
 
-    rejection(lines: LineIndex): Diagnostics {
+    rejection(lines: SourceIndex): Diagnostics {
         if (this.stopped()) throw new Error("Cannot publish a truncated rejection");
         const order = orderedPositions(this.findings.count(), (first, second) =>
             compareFindings(this.findings.at(first), this.findings.at(second)));
         const items = new List<Diagnostic>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
-            items.append(new Diagnostic(this.unit, this.findings.at(order.at(index)), lines));
+            items.append(new Diagnostic(this.findings.at(order.at(index)), lines));
         }
         return new Diagnostics(items);
     }

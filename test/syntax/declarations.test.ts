@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseModule } from "../../dist/syntax/declarations.js";
-import { reportsFor, unitOf } from "../fixtures/unit.ts";
+import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
 function parsed(text: string, nodes = 0xffffffff, diagnostics = 0xffffffff) {
     const unit = unitOf(text);
     const reports = reportsFor(unit, nodes, diagnostics);
-    const syntax = parseModule(unit, reports);
-    if (syntax === null) assert.fail("expected syntax");
+    const parsedFile = parseModule(unit, reports);
+    if (parsedFile === null) assert.fail("expected syntax");
+    const syntax = syntaxFor(parsedFile);
     return { reports, syntax };
 }
 
@@ -18,7 +19,7 @@ function refused(text: string, nodes: number, diagnostics = 0xffffffff) {
     return reports;
 }
 
-function only(reports: ReturnType<typeof reportsFor>, syntax: NonNullable<ReturnType<typeof parseModule>>) {
+function only(reports: ReturnType<typeof reportsFor>, syntax: ReturnType<typeof syntaxFor>) {
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 1);
     return diagnostics.at(0);
@@ -34,7 +35,7 @@ function single(text: string, code: string, start: number, end: number, nodes = 
     const diagnostic = only(reports, syntax);
     assert.equal(diagnostic.code(), code);
     sameSpan(diagnostic.span(), start, end);
-    assert.equal(syntax.complete(), false);
+    assert.equal(syntax.file(0).parsed.complete(), false);
     return { diagnostic, reports, syntax };
 }
 
@@ -49,7 +50,7 @@ test("reports malformed signature delimiters", () => {
     sameSpan(atEnd.related().at(0).span(), 16, 20);
     const { diagnostic: brace, syntax: incomplete } = single("export function main(): void {", "SYN03", 30, 30);
     assert.equal(brace.expected(), "RBrace");
-    assert.equal(incomplete.childCount(incomplete.root()), 0);
+    assert.equal(incomplete.childCount(incomplete.file(0).root()), 0);
     single("export function main(): void {} /*", "SYN01", 32, 34);
     single("export function main(): void {}\0", "SYN02", 31, 32);
 });
@@ -58,7 +59,7 @@ test("reports reserved names and statement bodies", () => {
     const { diagnostic: reserved } = single("export function var(): void {}", "SYN05", 16, 19);
     assert.equal(reserved.spelling(), "var");
     const { syntax: body } = single("export function main(): void { switch; }", "SYN06", 31, 37);
-    assert.equal(body.childCount(body.root()), 0);
+    assert.equal(body.childCount(body.file(0).root()), 0);
 });
 
 test("recovers missing bodies and keeps the last function", () => {
@@ -73,9 +74,9 @@ test("recovers missing bodies and keeps the last function", () => {
     sameSpan(diagnostics.at(1).span(), 38, 39);
     assert.equal(diagnostics.at(1).related().count(), 1);
     sameSpan(diagnostics.at(1).related().at(0).span(), 29, 30);
-    assert.equal(syntax.complete(), false);
-    assert.equal(syntax.childCount(syntax.root()), 1);
-    sameSpan(syntax.span(syntax.child(syntax.root(), 0)), 40, 71);
+    assert.equal(syntax.file(0).parsed.complete(), false);
+    assert.equal(syntax.childCount(syntax.file(0).root()), 1);
+    sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 0)), 40, 71);
 });
 
 test("rejects unsupported suffixes and parameter forms", () => {
@@ -94,7 +95,7 @@ test("refuses every node budget below the module and function group", () => {
         assert.equal(reports.stopped(), true);
     }
     const exact = parsed("export function main(): void {}", 5, 0);
-    assert.equal(exact.syntax.complete(), true);
+    assert.equal(exact.syntax.file(0).parsed.complete(), true);
     assert.equal(exact.syntax.count(), 5);
 });
 
@@ -116,9 +117,9 @@ test("cuts the second sibling when the node budget is one short", () => {
     const blocked = refused(text, 8);
     assert.deepEqual([blocked.nodeCount(), blocked.errorCount()], [5, 0]);
     const { syntax } = parsed(text, 9);
-    assert.equal(syntax.complete(), true);
+    assert.equal(syntax.file(0).parsed.complete(), true);
     assert.equal(syntax.count(), 9);
-    assert.equal(syntax.childCount(syntax.root()), 2);
-    sameSpan(syntax.span(syntax.child(syntax.root(), 0)), 0, 26);
-    sameSpan(syntax.span(syntax.child(syntax.root(), 1)), 27, 58);
+    assert.equal(syntax.childCount(syntax.file(0).root()), 2);
+    sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 0)), 0, 26);
+    sameSpan(syntax.span(syntax.child(syntax.file(0).root(), 1)), 27, 58);
 });

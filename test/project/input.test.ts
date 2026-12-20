@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { admit } from "../../dist/project/input.js";
 import { Problems } from "../../dist/model/admission.js";
 import { ModuleKey, ProjectLimits } from "../../dist/model/project.js";
-import { SourceInput, SourceProject } from "../../dist/project/input-data.js";
+import { ProjectRoot, SourceInput, SourceProject } from "../../dist/project/input-data.js";
 import { ModuleId } from "../../dist/model/ids.js";
 const encoder = new TextEncoder();
 const moduleKey = (packageInstance: string, module: string): ModuleKey => new ModuleKey(packageInstance, module);
 const input = (key: ModuleKey, logicalPath: string, value: string | Uint8Array): SourceInput => new SourceInput(key, logicalPath, logicalPath, typeof value === "string" ? encoder.encode(value) : value);
-const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(root, inputs, new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff));
+const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(ProjectRoot.application(root), inputs, new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff));
 
 function reject(source: SourceProject, problems: Problems): void {
     assert.equal(admit(source, problems) === null, true);
@@ -112,7 +112,7 @@ test("colliding concatenations retain canonical key order", () => {
     const second = moduleKey("ab", "c");
     const admitted = accept(project(first, [input(second, "second.ts", "x"), input(first, "first.ts", "x")], 2, 20));
     assert.equal(admitted.count(), 2);
-    assert.equal(admitted.root().compare(first), 0);
+    assert.equal(admitted.rootAt(0).compare(first), 0);
     const zero = admitted.keyAt(0), one = admitted.keyAt(1);
     assert.equal(zero.compare(first), 0);
     assert.equal(one.compare(second), 0);

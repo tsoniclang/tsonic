@@ -52,7 +52,7 @@ export class ChargeSite {
             if (key !== null || span !== null) throw new RangeError("Inventory charge site requires no key or span");
         } else if (operation === "decode") {
             if (key === null || span !== null) throw new RangeError("Decode charge site requires a key and no span");
-        } else if (key === null || span === null) {
+        } else if (key === null || span === null || key.compare(span.key()) !== 0) {
             throw new RangeError("Charge site requires a key and span");
         }
         this.#key = key;
