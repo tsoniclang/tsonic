@@ -6,6 +6,7 @@ import { Completions } from "./events.js";
 import { binding, failure, word } from "./grammar.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
+import { readBlock } from "./statements.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
 class Parser {
@@ -106,10 +107,7 @@ class Parser {
         }
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", "Block", false);
         this.inside = true;
-        const blockStart = this.scanner.start();
-        if (!this.scanner.scan(reports)) return false;
-        if (this.scanner.kind() !== "RBrace") return failure(this.scanner, reports, "RBrace", "Block", this.scanner.kind() !== "End");
-        events.leaf("Block", new Span(blockStart, this.scanner.end()));
+        if (!readBlock(this.scanner, events, reports)) return false;
         events.close("Function", new Span(start, this.scanner.end()), 0);
         return this.builder.appendDeclaration(exported, events, reports) && this.scanner.scan(reports);
     }

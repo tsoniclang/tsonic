@@ -17,6 +17,7 @@ export type SourceCode =
     | "BIND01"
     | "BIND02"
     | "BIND03"
+    | "BIND04"
     | "SIG01"
     | "SIG02"
     | "SIG03"
@@ -26,11 +27,15 @@ export type SourceCode =
     | "ENTRY03"
     | "ENTRY04"
     | "ENTRY05"
-    | "BODY01";
+    | "BODY01"
+    | "BODY02"
+    | "BODY03"
+    | "BODY04"
+    | "BODY05";
 
-export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias";
+export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
 export type SemanticCharge = "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
-    | "selection" | "publication" | "substitution";
+    | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 
 export class ChargeSite {

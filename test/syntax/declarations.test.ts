@@ -57,7 +57,7 @@ test("reports malformed signature delimiters", () => {
 test("reports reserved names and statement bodies", () => {
     const { diagnostic: reserved } = single("export function var(): void {}", "SYN05", 16, 19);
     assert.equal(reserved.spelling(), "var");
-    const { syntax: body } = single("export function main(): void { return; }", "SYN06", 31, 37);
+    const { syntax: body } = single("export function main(): void { switch; }", "SYN06", 31, 37);
     assert.equal(body.childCount(body.root()), 0);
 });
 

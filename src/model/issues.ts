@@ -9,7 +9,7 @@ import type { Expectation, Production, TokenKind } from "./token.js";
 
 type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable";
 export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | ValueResult | "TypeConstructor" | uint32;
+export type Expected = Expectation | ValueResult | "TypeConstructor" | "ImplicitlyCopyable" | "Scalar" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -55,6 +55,10 @@ export class Finding {
         return new Finding("BIND01", span, first, null, null, null, null);
     }
 
+    static missingValue(span: Span, spelling: string): Finding {
+        return new Finding("BIND04", span, null, null, null, null, spelling);
+    }
+
     static missingType(span: Span, spelling: string): Finding {
         return new Finding("BIND02", span, null, null, null, null, spelling);
     }
@@ -77,6 +81,15 @@ export class Finding {
 
     static entryResult(span: Span, actual: ValueResult): Finding {
         return new Finding("ENTRY02", span, null, "Void", actual, null, null);
+    }
+
+    static unselected(span: Span, declaration: Span): Finding {
+        return new Finding("BODY05", span, declaration, "Callable", null, null, null);
+    }
+
+    static mismatch(code: "BODY02" | "BODY03" | "BODY04", span: Span, origin: Span | null,
+        expected: Expected, actual: Actual): Finding {
+        return new Finding(code, span, origin, expected, actual, null, null);
     }
 
     static fallthrough(span: Span, result: Span, expected: ValueResult): Finding {
@@ -182,16 +195,21 @@ function rank(code: SourceCode): uint32 {
         case "BIND01": return 10;
         case "BIND02": return 11;
         case "BIND03": return 12;
-        case "SIG01": return 13;
-        case "SIG02": return 14;
-        case "SIG03": return 15;
-        case "SIG04": return 16;
-        case "ENTRY01": return 17;
-        case "ENTRY02": return 18;
-        case "ENTRY03": return 19;
-        case "ENTRY04": return 20;
-        case "ENTRY05": return 21;
-        case "BODY01": return 22;
+        case "BIND04": return 13;
+        case "SIG01": return 14;
+        case "SIG02": return 15;
+        case "SIG03": return 16;
+        case "SIG04": return 17;
+        case "ENTRY01": return 18;
+        case "ENTRY02": return 19;
+        case "ENTRY03": return 20;
+        case "ENTRY04": return 21;
+        case "ENTRY05": return 22;
+        case "BODY01": return 23;
+        case "BODY02": return 24;
+        case "BODY03": return 25;
+        case "BODY04": return 26;
+        case "BODY05": return 27;
     }
 }
 
@@ -244,9 +262,9 @@ export class Reports {
         return this.work.admit(count, new ChargeSite(this.unit.key(), span, site));
     }
 
-    enterType(this: mut<Reports>, active: uint32, span: Span): boolean {
+    enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        const site = new ChargeSite(this.unit.key(), span, "type");
+        const site = new ChargeSite(this.unit.key(), span, operation);
         if (active >= this.depth) {
             this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
             return false;

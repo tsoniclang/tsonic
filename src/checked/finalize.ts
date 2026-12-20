@@ -96,8 +96,33 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== (list === null ? "Function" : "FunctionTemplate")
             || bodies.useAt(block, context) !== "Block"
-            || bodies.exitOf(scope, context)?.exit() !== "Normal") {
+            || bodies.exitOf(scope, context)?.exit() !== (syntax.childCount(block) === 0 ? "Normal" : "Return")) {
             throw new Error("Inconsistent checked entry");
+        }
+        if (body.exit() === "Return" && body.exitSource().index() !== syntax.child(block, 0).index()) {
+            throw new Error("Missing return exit");
+        }
+        const end = bindings.extent(declaration, syntax);
+        for (let index = block.index() + 1; index < end; index += 1) {
+            const site = new NodeId(index);
+            const operation = bodies.actionAt(site);
+            if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
+            if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
+                throw new Error("Wrong return type");
+            }
+            if (operation.kind === "FunctionValue") {
+                const target = bindings.value(syntax, scope, site);
+                if (target === null || target.kind !== "Family" || target.first().index() !== operation.declaration.index()
+                    || bodies.entryFor(operation.declaration) === null
+                    || operation.type.index() !== headers.callableType(operation.declaration).index()) {
+                    throw new Error("Crossed function value");
+                }
+            }
+            if (operation.kind === "ParameterRead" || operation.kind === "ParameterCopy") {
+                const expected = headers.types().parameterType(body.callableType(), operation.parameter);
+                if (bindings.parameterPosition(scope, syntax.nameId(site)) !== operation.parameter
+                    || expected.index() !== operation.type.index()) throw new Error("Crossed parameter access");
+            }
         }
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);

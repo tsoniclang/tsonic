@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 
-const inputs = new Map<string, readonly string[]>([
+const modules: [string, readonly string[]][] = [
     ["index.ts", ["./check/session.js", "./check/operations.js", "./checked/outcome.js", "./checked/program.js",
         "./checked/observations.js", "./checked/references.js", "./checked/source.js", "./model/admission.js",
         "./model/issues.js", "./model/limits.js", "./model/project.js", "./model/span.js", "./model/token.js",
@@ -17,7 +17,10 @@ const inputs = new Map<string, readonly string[]>([
     ["check/application.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
         "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js"]],
     ["check/bodies.ts", ["../binding/scopes.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "./operations.js"]],
+        "../signatures/headers.js", "../syntax/tree.js", "./expressions.js", "./operations.js"]],
+    ["check/expressions.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
+        "../platform/list.js", "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js",
+        "../types/relations.js", "./operations.js"]],
     ["check/operations.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js",
         "../platform/uint32-vector.js", "../syntax/tree.js"]],
     ["check/session.ts", ["../binding/modules.js", "../binding/scopes.js", "../checked/finalize.js", "../checked/outcome.js",
@@ -64,7 +67,11 @@ const inputs = new Map<string, readonly string[]>([
     ["signatures/headers.ts", ["../binding/aliases.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
         "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js", "../types/formation.js", "./annotations.js"]],
     ["syntax/declarations.ts", ["../model/issues.js", "../model/project.js", "../model/span.js", "../platform/core.js",
-        "./events.js", "./grammar.js", "./scan.js", "./tree.js", "./types.js"]],
+        "./events.js", "./grammar.js", "./scan.js", "./statements.js", "./tree.js", "./types.js"]],
+    ["syntax/statements.ts", ["../model/issues.js", "../model/span.js", "../platform/core.js", "./events.js",
+        "./expressions.js", "./grammar.js", "./scan.js"]],
+    ["syntax/expressions.ts", ["../model/issues.js", "../model/span.js", "../model/token.js", "../platform/core.js",
+        "../platform/list.js", "./events.js", "./grammar.js", "./scan.js"]],
     ["syntax/grammar.ts", ["../model/issues.js", "../model/token.js", "../platform/core.js", "./events.js", "./scan.js"]],
     ["syntax/types.ts", ["../model/issues.js", "../model/span.js", "../platform/core.js", "../platform/list.js",
         "./events.js", "./grammar.js", "./scan.js"]],
@@ -80,14 +87,15 @@ const inputs = new Map<string, readonly string[]>([
     ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",
         "../model/span.js", "../platform/core.js", "../platform/list.js", "../platform/text-index.js",
         "../platform/uint32-vector.js", "./events.js"]],
-    ["types/substitution.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "./formation.js"]],
+    ["types/relations.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js",
+        "../platform/core.js", "./formation.js"]],
     ["types/substitution.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
         "../platform/list.js", "../platform/pair-index.js", "./formation.js"]],
     ["types/formation.ts", ["../model/ids.js", "../model/issues.js", "../model/order.js", "../model/span.js",
         "../platform/core.js", "../platform/list.js",
         "../platform/pair-index.js", "../platform/uint32-vector.js"]],
-]);
+];
+const inputs = new Map(modules);
 
 function dependencies(file: string, source: string): string[] {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -114,6 +122,7 @@ test("every input is accounted for and only the disk adapter can use file servic
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
+    assert.equal(inputs.size, modules.length);
     assert.deepEqual(files.sort(), [...inputs.keys()].sort());
     for (const [file, expected] of inputs) {
         const source = readFileSync("src/" + file, "utf8");

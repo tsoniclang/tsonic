@@ -46,7 +46,7 @@ test("a valid prefix or damaged body never supplies an empty executable entry", 
         const name = rejection("export function " + word + "(): void {}", ["SYN05", 16, 16 + word.length]).at(0);
         assert.equal(name.spelling(), word);
     }
-    assert.equal(rejection("export function main(): void { return; }", ["SYN06", 31, 37]).at(0).production(), "Block");
+    assert.equal(rejection("export function main(): void { switch; }", ["SYN06", 31, 37]).at(0).production(), "Block");
     rejection("export function ma\\u{30}: void {}", ["SYN03", 24, 25]);
     rejection("export function main(x: boolean): void {}", ["ENTRY03", 21, 31]);
     rejection(good + "@", ["SYN06", 31, 32]);

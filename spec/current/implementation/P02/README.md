@@ -17,7 +17,7 @@ the corresponding earlier assumption; never keep two scanners or checkers.
    way to a successful program.
 3. **Grammar.** Declarations, generic and static arguments, types including
    origin maps and function types, members, statements and expressions.
-   Cover ambiguity, restricted line breaks, precedence and recovery. Keep
+   Cover ambiguity, restricted line breaks, [precedence](EXPRESSIONS.md) and recovery. Keep
    syntactic validity separate from whether a downstream source owner
    has implemented a semantic decision. Unsupported operations never
    acquire a checked use or successful body by default.

@@ -18,6 +18,30 @@ export class TypeBinding {
     }
 }
 
+export class ValueBinding {
+    readonly kind: "Parameter" | "Family" | "Absence";
+    private readonly position: uint32;
+
+    private constructor(kind: "Parameter" | "Family" | "Absence", position: uint32) {
+        this.kind = kind;
+        this.position = position;
+    }
+
+    static parameter(slot: uint32): ValueBinding { return new ValueBinding("Parameter", slot); }
+    static family(first: DeclarationId): ValueBinding { return new ValueBinding("Family", first.index()); }
+    static absence(): ValueBinding { return new ValueBinding("Absence", 0); }
+
+    parameterPosition(): uint32 {
+        if (this.kind !== "Parameter") throw new Error("Not a parameter");
+        return this.position;
+    }
+
+    first(): DeclarationId {
+        if (this.kind !== "Family") throw new Error("Not a function family");
+        return new DeclarationId(this.position);
+    }
+}
+
 class BindingRows {
     readonly owner: ModuleId;
     definitions: Uint32Vector;
@@ -106,6 +130,18 @@ export class Bindings {
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
         const id = this.ownerOf(scope);
         return id === null ? null : this.rows.parameters.lookup(this.definition(id).index(), name.index());
+    }
+
+    value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
+        if (syntax.unit().id().index() !== this.module().index() || syntax.kind(node) !== "ValueName") {
+            throw new Error("Expected value in this module");
+        }
+        const name = syntax.nameId(node);
+        const position = this.parameterPosition(scope, name);
+        if (position !== null) return ValueBinding.parameter(position);
+        const first = this.first(name);
+        if (first !== null) return ValueBinding.family(first);
+        return syntax.spelling(node) === "undefined" ? ValueBinding.absence() : null;
     }
 
     exported(syntax: Syntax, id: DeclarationId): boolean {

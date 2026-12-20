@@ -21,6 +21,7 @@ class TreeRows {
     children: Uint32Vector;
     declarations: Uint32Vector;
     words: TextIndex;
+    strings = new List<string>();
 
     constructor(source: UnitSource) {
         const limit = source.text().length + 1;
@@ -86,15 +87,22 @@ export class SyntaxBuilder {
         } else throw new Error("Unexpected declaration");
         rows.declarations.append(rows.kinds.count());
         this.pending.append(last);
-        let name: uint32 = 0;
+        let text: uint32 = 0;
         while (this.pending.count() !== 0) {
             const position = this.pending.pop();
             const event = events.at(position);
             let payload: uint32 = 0;
-            if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead") {
+            if (event.form === "StringLiteral") {
+                const decoded = events.decodedText(text);
+                text += 1;
+                if (decoded === null) throw new Error("Missing decoded literal");
+                payload = rows.strings.count();
+                rows.strings.append(decoded);
+            } else if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead"
+                || event.form === "ValueName") {
                 const span = event.span;
-                const word = events.decodedName(name) ?? rows.source.text().slice(span.start(), span.end());
-                name += 1;
+                const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
+                text += 1;
                 if (word === null) throw new Error("Invalid name range");
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
@@ -207,9 +215,14 @@ export class Syntax {
         return this.rows.payloads.at(node.index()) === 1;
     }
 
+    stringValue(node: NodeId): string {
+        if (this.kind(node) !== "StringLiteral") throw new Error("Expected string literal");
+        return this.rows.strings.at(this.rows.payloads.at(node.index()));
+    }
+
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
-        if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead") throw new Error("Expected name");
+        if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName") throw new Error("Expected name");
         return new NameId(this.rows.payloads.at(node.index()));
     }
 

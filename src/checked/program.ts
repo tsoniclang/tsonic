@@ -73,6 +73,7 @@ export class CheckedProgram {
         const record = this.#data.bodies.exitOf(new ScopeId(position.value()), new ContextId(owner.value()));
         if (record === null) return Read.crossed();
         const block = this.#data.refs.issue("node", record.body().index());
-        return Read.success(new ExitRange(new CheckedExit(record.exit(), block, scope, context)));
+        const source = this.#data.refs.issue("node", record.exitSource().index());
+        return Read.success(new ExitRange(new CheckedExit(record.exit(), source, block, scope, context)));
     }
 }

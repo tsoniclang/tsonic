@@ -62,7 +62,7 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
 export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
-    if (!reports.enterType(0, scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.enter("type", 0, scanner.span()) || !scanner.scan(reports)) return false;
     while (true) {
         const name = scanner.span();
         if (builtin(scanner) !== null) {
@@ -88,7 +88,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
     while (true) {
         if (needAtom) {
             if (scanner.kind() === "LParen") {
-                if (!reports.enterType(parents.count(), scanner.span())) return false;
+                if (!reports.enter("type", parents.count(), scanner.span())) return false;
                 parents.append(frame);
                 frame = new TypeFrame("Group", events.count(), scanner.start());
                 if (!scanner.scan(reports)) return false;
@@ -109,7 +109,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                         reports.report(Finding.reserved(span, illegal));
                         return false;
                     }
-                    events.name("BindingName", span, decoded);
+                    events.text("BindingName", span, decoded);
                     if (!input(frame, scanner, events, reports)) return false;
                     continue;
                 }
@@ -125,14 +125,14 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             }
             if (form !== null) events.leaf(form, span);
             else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
-                if (!reports.enterType(parents.count(), scanner.span())) return false;
+                if (!reports.enter("type", parents.count(), scanner.span())) return false;
                 parents.append(frame);
                 frame = new TypeFrame("Argument", events.count(), span.start());
-                events.name("TypeHead", span, decoded);
+                events.text("TypeHead", span, decoded);
                 if (!scanner.scan(reports) || !reports.admitNodes("type", 1, scanner.span())) return false;
                 frame.begin("Argument", events, scanner);
                 continue;
-            } else events.name("TypeName", span, decoded);
+            } else events.text("TypeName", span, decoded);
         }
         if (scanner.kind() === "Pipe") {
             if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;

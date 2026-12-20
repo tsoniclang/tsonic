@@ -4,6 +4,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import { checkStatement } from "./expressions.js";
 import { type Bodies, BodyBuilder, CheckedBody } from "./operations.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
@@ -20,23 +21,28 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const annotation = headers.annotation(id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
+        builder.begin(syntax, id, definition, annotation, block, bindings.extent(id, syntax));
         if (!headers.resolved(id)) {
-            builder.append(syntax, id, definition, annotation, block, null);
+            builder.complete(id, null);
             continue;
-        }
-        if (syntax.kind(block) !== "Block" || syntax.childCount(block) !== 0) {
-            throw new Error("Expected an empty block");
         }
         const result = headers.resultType(id);
         const kind = headers.types().kind(result);
-        if (kind === "Void") {
-            const checked = new CheckedBody(id, definition, block, scope, headers.callableType(id), result);
-            builder.append(syntax, id, definition, annotation, block, checked);
-        } else {
+        const count = syntax.childCount(block);
+        let valid = true;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const statement = syntax.child(block, index);
+            if (!checkStatement(syntax, bindings, headers, id, builder, statement, reports)) valid = false;
+            if (reports.stopped()) return null;
+        }
+        const returned = count === 0 ? null : syntax.child(block, 0);
+        if (returned === null && kind !== "Void") {
             const end = syntax.span(block).end();
             if (!reports.report(Finding.fallthrough(new Span(end - 1, end), syntax.span(annotation), kind))) return null;
-            builder.append(syntax, id, definition, annotation, block, null);
+            valid = false;
         }
+        builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,
+            headers.callableType(id), result, returned) : null);
     }
     return builder.finish();
 }

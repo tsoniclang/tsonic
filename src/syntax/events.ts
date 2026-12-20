@@ -3,10 +3,13 @@ import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
-type EnclosingForm = "Function" | "Parameter" | "GroupedType" | "UnionType" | "FunctionType" | "SignatureInput"
-    | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
-type NameForm = "BindingName" | "TypeName" | "TypeHead";
-export type Form = EnclosingForm | NameForm | BuiltinForm | "Block";
+export type InfixForm = "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
+export type ExpressionForm = "GroupedExpression" | "LogicalNot" | "Conditional" | InfixForm;
+type LiteralForm = "TrueLiteral" | "FalseLiteral" | "NullLiteral";
+type EnclosingForm = ExpressionForm | "Return" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+    | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
+type NameForm = "BindingName" | "TypeName" | "TypeHead" | "ValueName";
+export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral";
 
 export class Completion implements ImplicitlyCopyable {
     readonly form: Form;
@@ -27,20 +30,20 @@ export class Completions {
     count(): uint32 { return this.events.count(); }
     at(position: uint32): Completion { return this.events.at(position); }
 
-    name(this: mut<Completions>, form: NameForm, span: Span, decoded: string | null): void {
+    text(this: mut<Completions>, form: NameForm | "StringLiteral", span: Span, decoded: string | null): void {
         this.decoded.append(decoded);
         this.events.append(new Completion(form, span, 1));
     }
 
-    decodedName(position: uint32): string | null { return this.decoded.at(position); }
+    decodedText(position: uint32): string | null { return this.decoded.at(position); }
 
-    leaf(this: mut<Completions>, form: BuiltinForm | "Block", span: Span): void {
+    leaf(this: mut<Completions>, form: BuiltinForm | LiteralForm, span: Span): void {
         this.events.append(new Completion(form, span, 1));
     }
 
     close(this: mut<Completions>, form: EnclosingForm, span: Span, first: uint32): void {
         const end = this.count();
-        if (first >= end) throw new Error("Missing child");
+        if (first > end || (first === end && form !== "Return" && form !== "Block")) throw new Error("Missing child");
         this.events.append(new Completion(form, span, end - first + 1));
     }
 }

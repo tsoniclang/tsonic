@@ -1,4 +1,4 @@
-import type { CheckedBody, CheckedContext, UseKind } from "../check/operations.js";
+import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
@@ -126,7 +126,14 @@ export class CheckedUse {
     node(): NodeRef { return this.#data.refs.issue("node", this.#node.index()); }
     context(): ContextRef { return this.#context; }
 
+    private functionTarget(): DeclarationId {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action === null || action.kind !== "FunctionValue") throw new Error("Missing function value");
+        return action.declaration;
+    }
+
     declaration(): DeclarationRef {
+        if (this.#role === "FunctionValue") return this.#data.refs.issue("declaration", this.functionTarget().index());
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const type = this.#data.bindings.typeBinding(this.#node);
             if (type === null) throw new Error("Missing bound type");
@@ -145,7 +152,12 @@ export class CheckedUse {
     }
 
     entry(): EntryRef {
-        if (this.#role !== "Function" || this.#owner.entry === null) throw new Error("Not a function use");
+        if (this.#role === "FunctionValue") {
+            const entry = this.#data.bodies.entryFor(this.functionTarget());
+            if (entry === null) throw new Error("Missing function entry");
+            return this.#data.refs.issue("entry", entry.index());
+        }
+        if (this.#role !== "Function" || this.#owner.entry === null) throw new Error("Not an executable function");
         return this.#data.refs.issue("entry", this.#owner.entry.index());
     }
 
@@ -153,7 +165,7 @@ export class CheckedUse {
 
     type(): TypeRef {
         if (this.#role === "Function" || this.#role === "FunctionTemplate") throw new Error("Use callableType for functions");
-        const type = this.#data.headers.typeAt(this.#node);
+        const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#data.refs.issue("type", type.index());
     }
@@ -168,16 +180,19 @@ export class CheckedExit {
     readonly #block: NodeRef;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
-    readonly #reason: "Normal";
+    readonly #reason: ExitKind;
+    readonly #source: NodeRef;
 
-    constructor(reason: "Normal", block: NodeRef, scope: ScopeRef, context: ContextRef) {
+    constructor(reason: ExitKind, source: NodeRef, block: NodeRef, scope: ScopeRef, context: ContextRef) {
+        this.#source = source;
         this.#reason = reason;
         this.#block = block;
         this.#scope = scope;
         this.#context = context;
     }
 
-    kind(): "Normal" { return this.#reason; }
+    kind(): ExitKind { return this.#reason; }
+    source(): NodeRef { return this.#source; }
     block(): NodeRef { return this.#block; }
     scope(): ScopeRef { return this.#scope; }
     context(): ContextRef { return this.#context; }

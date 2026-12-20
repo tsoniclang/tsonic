@@ -1,0 +1,54 @@
+import type { TypeId } from "../model/ids.js";
+import type { Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { TypeList, type Types } from "./formation.js";
+
+export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
+    if (expected.index() === actual.index() || types.kind(actual) === "Never") return true;
+    if (types.kind(expected) !== "Union") return false;
+    const total = types.alternativeCount(expected);
+    const union = types.kind(actual) === "Union";
+    const count = union ? types.alternativeCount(actual) : 1;
+    if (count >= total) return false;
+    if (!reports.admitWork("relation", total, site) || !reports.admitWork("relation", count, site)) return false;
+    let next: uint32 = 0;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const arm = union ? types.alternative(actual, index) : actual;
+        while (next < total && types.alternative(expected, next).index() < arm.index()) next += 1;
+        if (next === total || types.alternative(expected, next).index() !== arm.index()) return false;
+        next += 1;
+    }
+    return true;
+}
+
+export function join(types: mut<Types>, left: TypeId, right: TypeId, expected: TypeId | null,
+    reports: mut<Reports>, site: Span): TypeId | null {
+    if (accepts(types, left, right, reports, site)) return left;
+    if (reports.stopped()) return null;
+    if (accepts(types, right, left, reports, site)) return right;
+    if (reports.stopped()) return null;
+    if (expected !== null && types.kind(expected) === "Union" && accepts(types, expected, left, reports, site)
+        && accepts(types, expected, right, reports, site)) return expected;
+    if (reports.stopped() || types.kind(left) === "Void" || types.kind(right) === "Void") return null;
+    if (types.kind(left) !== "Absence" && types.kind(right) !== "Absence") return null;
+    const pair = new TypeList();
+    pair.append(left);
+    pair.append(right);
+    return types.union(pair, reports, site);
+}
+
+function implicit(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    return kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
+}
+
+export function implicitCopy(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    if (types.kind(type) !== "Union") return implicit(types, type);
+    const count = types.alternativeCount(type);
+    if (!reports.admitWork("relation", count, site)) return false;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        if (!implicit(types, types.alternative(type, index))) return false;
+    }
+    return true;
+}

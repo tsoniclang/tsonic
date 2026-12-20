@@ -4,9 +4,90 @@ import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export type UseKind = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+type HeaderUse = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeAlias" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
+
+type Evaluation = "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+    | "Equal" | "NotEqual" | "Conditional" | "Return";
+type Access = "ParameterRead" | "ParameterCopy";
+export type UseKind = HeaderUse | Evaluation | Access | "FunctionValue";
+export type ExitKind = "Normal" | "Return";
+export type Action = EvaluationAction | ParameterAccess | FunctionValue;
+
+export class EvaluationAction {
+    readonly kind: Evaluation;
+    readonly type: TypeId;
+
+    constructor(kind: Evaluation, type: TypeId) {
+        this.kind = kind;
+        this.type = type;
+    }
+}
+
+export class ParameterAccess {
+    readonly kind: Access;
+    readonly type: TypeId;
+    readonly parameter: uint32;
+
+    constructor(kind: Access, type: TypeId, parameter: uint32) {
+        this.kind = kind;
+        this.type = type;
+        this.parameter = parameter;
+    }
+}
+
+export class FunctionValue {
+    readonly kind: "FunctionValue" = "FunctionValue";
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+
+    constructor(type: TypeId, declaration: DeclarationId) {
+        this.type = type;
+        this.declaration = declaration;
+    }
+}
+
+class Sites {
+    private headers = new List<HeaderUse | null>();
+    private details: Uint32Vector;
+    private actions = new List<Action>();
+
+    constructor(nodes: uint32) { this.details = new Uint32Vector(nodes); }
+
+    add(this: mut<Sites>, header: HeaderUse | null, slot: uint32 | null): void {
+        this.headers.append(header);
+        this.details.append(slot === null ? 0 : slot + 1);
+    }
+
+    decide(this: mut<Sites>, node: NodeId, action: Action): void {
+        const index = node.index() - 1;
+        if (this.headers.at(index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
+        this.actions.append(action);
+        this.details.replace(index, this.actions.count());
+    }
+
+    action(node: NodeId): Action | null {
+        const index = node.index() - 1;
+        if (this.headers.at(index) !== null) return null;
+        const slot = this.details.at(index);
+        return slot === 0 ? null : this.actions.at(slot - 1);
+    }
+
+    parameterAt(node: NodeId): uint32 | null {
+        if (this.headers.at(node.index() - 1) === null) {
+            const action = this.action(node);
+            if (action === null || (action.kind !== "ParameterRead" && action.kind !== "ParameterCopy")) return null;
+            return action.parameter;
+        }
+        const slot = this.details.at(node.index() - 1);
+        return slot === 0 ? null : slot - 1;
+    }
+
+    role(node: NodeId): UseKind | null {
+        return this.headers.at(node.index() - 1) ?? this.action(node)?.kind ?? null;
+    }
+}
 
 export class CheckedBody {
     private readonly definition: uint32;
@@ -15,9 +96,11 @@ export class CheckedBody {
     private readonly local: uint32;
     private readonly signature: uint32;
     private readonly result: uint32;
+    private readonly returned: NodeId | null;
 
     constructor(declaration: DeclarationId, site: NodeId, block: NodeId, scope: ScopeId,
-        callable: TypeId, result: TypeId) {
+        callable: TypeId, result: TypeId, returned: NodeId | null) {
+        this.returned = returned;
         this.definition = declaration.index();
         this.site = site.index();
         this.block = block.index();
@@ -32,7 +115,8 @@ export class CheckedBody {
     scope(): ScopeId { return new ScopeId(this.local); }
     callableType(): TypeId { return new TypeId(this.signature); }
     resultType(): TypeId { return new TypeId(this.result); }
-    exit(): "Normal" { return "Normal"; }
+    exit(): ExitKind { return this.returned === null ? "Normal" : "Return"; }
+    exitSource(): NodeId { return this.returned ?? this.body(); }
 }
 
 export class CheckedContext {
@@ -51,16 +135,14 @@ export class Bodies {
     private readonly entries: Uint32Vector;
     private readonly contexts: List<CheckedContext | null>;
     private readonly declarations: Uint32Vector;
-    private readonly roles: List<UseKind>;
-    private readonly slots: Uint32Vector;
+    private readonly sites: Sites;
 
     constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        roles: List<UseKind>, slots: Uint32Vector) {
+        sites: Sites) {
         this.entries = entries;
         this.contexts = contexts;
         this.declarations = declarations;
-        this.roles = roles;
-        this.slots = slots;
+        this.sites = sites;
     }
 
     count(): uint32 { return this.entries.count(); }
@@ -92,15 +174,13 @@ export class Bodies {
         return this.contexts.at(definition) === null ? null : new ContextId(definition);
     }
 
-    parameterAt(node: NodeId): uint32 | null {
-        const slot = this.slots.at(node.index() - 1);
-        return slot === 0 ? null : slot - 1;
-    }
+    parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
+    actionAt(node: NodeId): Action | null { return this.sites.action(node); }
 
     useAt(node: NodeId, context: ContextId): UseKind | null {
         const owner = this.contextFor(node);
         if (owner === null || owner.index() !== context.index()) return null;
-        return this.roles.at(node.index() - 1);
+        return this.sites.role(node);
     }
 
     exitOf(scope: ScopeId, context: ContextId): CheckedBody | null {
@@ -113,22 +193,19 @@ export class BodyBuilder {
     private entries: Uint32Vector | null;
     private contexts = new List<CheckedContext | null>();
     private declarations: Uint32Vector;
-    private roles: List<UseKind>;
-    private slots: Uint32Vector;
+    private sites: Sites;
 
     constructor(nodes: uint32) {
         this.entries = new Uint32Vector(nodes);
         this.declarations = new Uint32Vector(nodes);
-        this.roles = new List<UseKind>();
-        this.slots = new Uint32Vector(nodes);
+        this.sites = new Sites(nodes);
     }
 
-    private associate(this: mut<BodyBuilder>, node: NodeId, role: UseKind, declaration: DeclarationId,
+    private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
         slot: uint32 | null): void {
         if (node.index() - 1 !== this.declarations.count()) throw new Error("Use outside syntax order");
         this.declarations.append(declaration.index());
-        this.roles.append(role);
-        this.slots.append(slot === null ? 0 : slot + 1);
+        this.sites.add(role, slot);
     }
 
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
@@ -167,14 +244,11 @@ export class BodyBuilder {
         this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
     }
 
-    append(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        annotation: NodeId, block: NodeId, body: CheckedBody | null): void {
+    begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
+        annotation: NodeId, block: NodeId, extent: uint32): void {
         if (this.entries === null) throw new Error("Closed bodies");
         if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.typeParameterCount(definition) !== 0;
-        const entry = body === null || template ? null : new EntryId(this.entries.count());
-        this.contexts.append(body === null ? null : new CheckedContext(declaration, body, entry));
-        if (entry !== null) this.entries.append(declaration.index());
         this.head(syntax, declaration, definition, template ? "FunctionTemplate" : "Function");
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
@@ -185,12 +259,35 @@ export class BodyBuilder {
         }
         this.annotation(syntax, annotation, block.index(), declaration, null);
         this.associate(block, "Block", declaration, null);
+        for (let position = block.index() + 1; position < extent; position += 1) {
+            this.associate(new NodeId(position), null, declaration, null);
+        }
+    }
+
+    decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
+        if (this.entries === null) throw new Error("Closed bodies");
+        this.sites.decide(node, action);
+    }
+
+    action(node: NodeId): Action | null { return this.sites.action(node); }
+
+    complete(this: mut<BodyBuilder>, declaration: DeclarationId, body: CheckedBody | null): void {
+        if (this.entries === null) throw new Error("Closed bodies");
+        if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
+        if (body === null) {
+            this.contexts.append(null);
+            return;
+        }
+        const template = this.sites.role(body.functionNode()) === "FunctionTemplate";
+        const entry = template ? null : new EntryId(this.entries.count());
+        this.contexts.append(new CheckedContext(declaration, body, entry));
+        if (entry !== null) this.entries.append(declaration.index());
     }
 
     finish(this: mut<BodyBuilder>): Bodies {
         const entries = this.entries;
         if (entries === null) throw new Error("Closed bodies");
         this.entries = null;
-        return new Bodies(entries, this.contexts, this.declarations, this.roles, this.slots);
+        return new Bodies(entries, this.contexts, this.declarations, this.sites);
     }
 }

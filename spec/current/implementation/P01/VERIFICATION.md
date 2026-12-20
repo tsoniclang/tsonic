@@ -52,7 +52,7 @@ unselected. Expect ENTRY01, not a search for another exported entry.
 | V13 | `comment + "export function main(: void {}"` | SYN03 expecting RParen, got Colon [27,28), line 1 column 21, not a byte position |
 | V14 | `export function main(): void;` and same without semicolon | SYN04 [28,29) or [28,28), related [16,20), no ENTRY01 |
 | V15 | `export function main(): void {`; `good + " /*"`; `good + "\0"` | SYN03 RBrace at [30,30); SYN01 [32,34); SYN02 [31,32). No successful prefix |
-| V16 | `export function var(): void {}`; `export function main(): void { return; }` | SYN05 [16,19); SYN06 [31,37) in this slice. No empty-body recovery as success |
+| V16 | `export function var(): void {}`; `export function main(): void { switch; }` | SYN05 [16,19); SYN06 [31,37). No empty-body recovery as success |
 | V17 | `missingBodies` | SYN04 [18,19) related [9,10), SYN04 [38,39) related [29,30). Last declaration [40,71) intact. Reject with those two diagnostics |
 | V18 | Inspect `exported main2 functionName`; parse `export function boolean(): void {}` | Three Word tokens; legal binding name but ENTRY01 missing entry. BooleanType also works in its type position |
 | V19 | `good + "@"`, `escaped`, `withParam`, `good + "return;"` | SYN06 at [31,32), [18,19) (literal backslash), [21,22) and [31,37) respectively. No acceptance by truncation |

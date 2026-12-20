@@ -38,6 +38,7 @@ export class CheckedNode {
     span(): Span { return this.#data.syntax.span(this.#node); }
     children(): ChildRange { return new ChildRange(this.#data, this.#node); }
     exported(): boolean { return this.#data.syntax.isExported(this.#node); }
+    stringValue(): string { return this.#data.syntax.stringValue(this.#node); }
     name(): string { return this.#data.syntax.spelling(this.#node); }
 }
 

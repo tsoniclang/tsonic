@@ -1,0 +1,110 @@
+import type { Reports } from "../model/issues.js";
+import { Span } from "../model/span.js";
+import type { TokenKind } from "../model/token.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { Completions, ExpressionForm, InfixForm } from "./events.js";
+import { failure, reserved, word } from "./grammar.js";
+import type { Scanner } from "./scan.js";
+
+function binary(kind: TokenKind): InfixForm | null {
+    switch (kind) {
+        case "Equal": return "StrictEqual";
+        case "NotEqual": return "StrictNotEqual";
+        case "And": return "LogicalAnd";
+        case "Or": return "LogicalOr";
+        default: return null;
+    }
+}
+
+type Pending = ExpressionForm | "Consequent";
+
+function priority(form: Pending): uint32 {
+    switch (form) {
+        case "GroupedExpression":
+        case "Consequent": return 0;
+        case "Conditional": return 1;
+        case "LogicalOr": return 2;
+        case "LogicalAnd": return 3;
+        case "StrictEqual":
+        case "StrictNotEqual": return 4;
+        case "LogicalNot": return 5;
+    }
+}
+
+class Operator {
+    readonly form: Pending;
+    readonly first: uint32;
+    readonly start: uint32;
+
+    constructor(form: Pending, first: uint32, start: uint32) {
+        this.form = form;
+        this.first = first;
+        this.start = start;
+    }
+}
+
+function operand(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    const span = scanner.span();
+    const kind = scanner.kind();
+    if (kind !== "String" && !word(kind)) return failure(scanner, reports, "Expression", "Expression", false);
+    if (!reports.admitNodes("expression", 1, span)) return false;
+    if (kind === "String") events.text("StringLiteral", span, scanner.stringValue());
+    else if (scanner.decodedName() === null && scanner.wordIs("true")) events.leaf("TrueLiteral", span);
+    else if (scanner.decodedName() === null && scanner.wordIs("false")) events.leaf("FalseLiteral", span);
+    else if (scanner.decodedName() === null && scanner.wordIs("null")) events.leaf("NullLiteral", span);
+    else if (!reserved(scanner)) events.text("ValueName", span, scanner.decodedName());
+    else return failure(scanner, reports, "Expression", "Expression", true);
+    return scanner.scan(reports);
+}
+
+export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    const pending = new List<Operator>();
+    let needOperand = true;
+    while (true) {
+        if (needOperand) {
+            const kind = scanner.kind();
+            if (kind === "LParen" || kind === "Bang") {
+                if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+                const form = kind === "Bang" ? "LogicalNot" : "GroupedExpression";
+                pending.append(new Operator(form, events.count(), scanner.start()));
+                if (!scanner.scan(reports)) return false;
+                continue;
+            }
+            if (!operand(scanner, events, reports)) return false;
+            needOperand = false;
+        }
+        const token = scanner.kind();
+        const infix = binary(token);
+        if (pending.count() !== 0) {
+            const top = pending.at(pending.count() - 1).form;
+            if (top !== "GroupedExpression" && top !== "Consequent"
+                && (infix === null || priority(top) >= priority(infix))
+                && !(top === "Conditional" && token === "Question")) {
+                const operator = pending.pop();
+                const end = events.at(events.count() - 1).span.end();
+                events.close(top, new Span(operator.start, end), operator.first);
+                continue;
+            }
+        }
+        if (infix !== null || token === "Question") {
+            if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+            const left = events.at(events.count() - 1);
+            pending.append(new Operator(infix ?? "Consequent", events.count() - left.width, left.span.start()));
+            if (!scanner.scan(reports)) return false;
+            needOperand = true;
+            continue;
+        }
+        if (pending.count() === 0) return true;
+        const operator = pending.pop();
+        if (operator.form === "Consequent") {
+            if (token !== "Colon") return failure(scanner, reports, "Colon", "Expression", false);
+            pending.append(new Operator("Conditional", operator.first, operator.start));
+            needOperand = true;
+        } else {
+            if (token !== "RParen") return failure(scanner, reports, "RParen", "Expression", false);
+            events.close("GroupedExpression", new Span(operator.start, scanner.end()), operator.first);
+        }
+        if (!scanner.scan(reports)) return false;
+    }
+}
