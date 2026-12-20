@@ -17,7 +17,7 @@ export function builtin(scanner: Scanner): BuiltinForm | null {
     return null;
 }
 
-type Container = "Top" | "Group" | "Input" | "Output";
+type Container = "Top" | "Group" | "Input" | "Output" | "Argument";
 
 class TypeFrame {
     readonly first: uint32;
@@ -57,6 +57,27 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
     if (!scanner.scan(reports)) return false;
     frame.begin("Input", events, scanner);
     return true;
+}
+
+export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    const start = scanner.start();
+    const first = events.count();
+    if (!reports.enterType(0, scanner.span()) || !scanner.scan(reports)) return false;
+    while (true) {
+        const name = scanner.span();
+        if (builtin(scanner) !== null) {
+            if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
+            return false;
+        }
+        if (!reports.admitNodes("type", 2, name) || !binding(scanner, events, reports)) return false;
+        events.close("TypeParameter", name, events.count() - 1);
+        if (scanner.kind() !== "Comma") break;
+        if (!scanner.scan(reports)) return false;
+        if (scanner.kind() === "Greater") break;
+    }
+    if (scanner.kind() !== "Greater") return failure(scanner, reports, "Greater", "Parameters", false);
+    events.close("TypeParameters", new Span(start, scanner.end()), first);
+    return scanner.scan(reports);
 }
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
@@ -102,8 +123,16 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 }
                 if (!scanner.scan(reports)) return false;
             }
-            if (form === null) events.name("TypeName", span, decoded);
-            else events.leaf(form, span);
+            if (form !== null) events.leaf(form, span);
+            else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
+                if (!reports.enterType(parents.count(), scanner.span())) return false;
+                parents.append(frame);
+                frame = new TypeFrame("Argument", events.count(), span.start());
+                events.name("TypeHead", span, decoded);
+                if (!scanner.scan(reports) || !reports.admitNodes("type", 1, scanner.span())) return false;
+                frame.begin("Argument", events, scanner);
+                continue;
+            } else events.name("TypeName", span, decoded);
         }
         if (scanner.kind() === "Pipe") {
             if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;
@@ -131,7 +160,20 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             needAtom = true;
             continue;
         }
-        if (frame.container === "Group") {
+        if (frame.container === "Argument") {
+            if (scanner.kind() === "Comma") {
+                if (!scanner.scan(reports)) return false;
+                if (scanner.kind() !== "Greater") {
+                    if (!reports.admitNodes("type", 1, scanner.span())) return false;
+                    frame.begin("Argument", events, scanner);
+                    needAtom = true;
+                    continue;
+                }
+            }
+            if (scanner.kind() !== "Greater") return failure(scanner, reports, "Greater", production, false);
+            events.close("TypeApplication", new Span(frame.start, scanner.end()), frame.first);
+            if (!scanner.scan(reports)) return false;
+        } else if (frame.container === "Group") {
             if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", production, false);
             events.close("GroupedType", new Span(frame.start, scanner.end()), frame.first);
             if (!scanner.scan(reports)) return false;

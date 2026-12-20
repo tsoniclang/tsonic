@@ -5,6 +5,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
+import { Substitutions } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
@@ -40,22 +41,21 @@ function callable(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: 
 }
 
 function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations,
-    items: mut<TypeList>, reports: mut<Reports>): TypeId | null {
+    items: mut<TypeList>, substitutions: mut<Substitutions>, reports: mut<Reports>): TypeId | null {
     items.clear();
     for (let arm: uint32 = 0; arm < syntax.childCount(node); arm += 1) {
         const member = syntax.child(node, arm);
         const type = annotations.get(member);
         if (type === null) continue;
-        if (types.kind(type) === "Void") {
-            if (!reports.report(Finding.simple("SIG02", syntax.span(member)))) return null;
-        } else items.append(type);
+        if (substitutions.value(types, type, "SIG02", reports, syntax.span(member))) items.append(type);
+        if (reports.stopped()) return null;
     }
     if (items.count() !== syntax.childCount(node)) return null;
     return types.union(items, reports, syntax.span(node));
 }
 
 function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
-    items: mut<TypeList>, reports: mut<Reports>): TypeId | null {
+    items: mut<TypeList>, substitutions: mut<Substitutions>, reports: mut<Reports>): TypeId | null {
     switch (syntax.kind(node)) {
         case "VoidType": return types.primitive("Void");
         case "BooleanType": return types.primitive("Boolean");
@@ -69,43 +69,83 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
             const annotation = syntax.child(node, 1);
             const type = annotations.get(annotation);
             if (type === null) return null;
-            if (types.kind(type) === "Void") {
-                reports.report(Finding.simple("SIG01", syntax.span(annotation)));
-                return null;
-            }
+            if (!substitutions.value(types, type, "SIG01", reports, syntax.span(annotation))) return null;
             annotations.assign(syntax.child(node, 0), type);
             return type;
         }
         case "FunctionType": return callable(syntax, node, types, annotations, items);
-        case "UnionType": return union(syntax, node, types, annotations, items, reports);
+        case "UnionType": return union(syntax, node, types, annotations, items, substitutions, reports);
         default: throw new Error("Unexpected type syntax");
     }
 }
 
-export function resolveHeader(syntax: Syntax, bindings: Bindings, id: DeclarationId, types: mut<Types>,
-    annotations: mut<Annotations>, items: mut<TypeList>, reports: mut<Reports>): TypeId | null {
-    const definition = bindings.definition(id);
-    const name = bindings.nameNode(id);
-    const alias = syntax.kind(definition) === "TypeAlias";
-    const end = alias ? bindings.extent(id, syntax) : syntax.body(definition).index();
-    for (let after = end; after > name.index() + 1; after -= 1) {
-        const node = new NodeId(after - 1);
-        const kind = syntax.kind(node);
-        if (kind === "BindingName") continue;
-        if (kind === "TypeName") {
-            const target = bindings.typeDeclaration(node);
-            if (target !== null) {
-                const type = annotations.get(bindings.definition(target));
-                if (type !== null) annotations.assign(node, type);
-            }
-            continue;
+export class SignatureFormation {
+    readonly annotations: Annotations;
+    private items = new TypeList();
+    private substitutions = new Substitutions();
+
+    constructor(nodes: uint32) { this.annotations = new Annotations(nodes); }
+
+    private binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
+        types: mut<Types>): void {
+        const list = syntax.typeParameters(definition);
+        if (list === null) return;
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const binder = syntax.child(list, slot);
+            const parameter = types.parameter(id, slot);
+            this.annotations.assign(binder, parameter);
+            this.annotations.assign(syntax.child(binder, 0), parameter);
         }
-        const type = resolve(syntax, node, types, annotations, items, reports);
-        if (reports.stopped()) return null;
-        if (type !== null) annotations.assign(node, type);
     }
-    const result = alias ? annotations.get(syntax.child(definition, 1))
-        : callable(syntax, definition, types, annotations, items);
-    if (result !== null) annotations.assign(definition, result);
-    return result;
+
+    private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
+        types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const application = syntax.kind(node) === "TypeApplication";
+        const head = application ? syntax.child(node, 0) : node;
+        const target = bindings.typeBinding(head);
+        if (target === null) return null;
+        const declared = syntax.span(syntax.child(target.site, 0));
+        const supplied = application ? syntax.childCount(node) - 1 : 0;
+        const required = target.position === null ? syntax.typeParameterCount(target.site) : 0;
+        if (required === 0 && application) {
+            reports.report(Finding.notConstructor(syntax.span(head), declared));
+            return null;
+        }
+        if (required !== supplied) {
+            reports.report(Finding.arity(syntax.span(node), declared, required, supplied));
+            return null;
+        }
+        const template = this.annotations.get(target.site);
+        if (template === null || !application) return template;
+        this.items.clear();
+        for (let position: uint32 = 0; position < supplied; position += 1) {
+            const actual = this.annotations.get(syntax.child(node, position + 1));
+            if (actual === null) return null;
+            this.items.append(actual);
+        }
+        return this.substitutions.apply(types, target.owner, template, this.items, reports, syntax.span(node));
+    }
+
+    header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
+        types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const definition = bindings.definition(id);
+        this.binders(syntax, definition, id, types);
+        const alias = syntax.kind(definition) === "TypeAlias";
+        const start = alias ? syntax.aliasTarget(definition).index() : bindings.nameNode(id).index() + 1;
+        const end = alias ? bindings.extent(id, syntax) : syntax.body(definition).index();
+        for (let after = end; after > start; after -= 1) {
+            const node = new NodeId(after - 1);
+            const kind = syntax.kind(node);
+            if (kind === "BindingName" || kind === "TypeHead") continue;
+            const type = kind === "TypeName" || kind === "TypeApplication"
+                ? this.named(syntax, bindings, node, types, reports)
+                : resolve(syntax, node, types, this.annotations, this.items, this.substitutions, reports);
+            if (reports.stopped()) return null;
+            if (type !== null) this.annotations.assign(node, type);
+        }
+        const result = alias ? this.annotations.get(syntax.aliasTarget(definition))
+            : callable(syntax, definition, types, this.annotations, this.items);
+        if (result !== null) this.annotations.assign(definition, result);
+        return result;
+    }
 }

@@ -7,12 +7,18 @@ import type { Syntax } from "../syntax/tree.js";
 import { ProgramData } from "./data.js";
 import { CheckedProgram } from "./program.js";
 
-function checkAnnotation(headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
+function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
     if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
     for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
+        if (role === "TypeHead" || role === "TypeName") {
+            if (bindings.typeBinding(site) === null || bodies.parameterAt(site) !== slot) {
+                throw new Error("Unbound checked type");
+            }
+            if (role === "TypeHead") continue;
+        }
         if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
             || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
             throw new Error("Missing annotation use");
@@ -43,7 +49,23 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
         }
         if (syntax.kind(definition) === "TypeAlias") {
             if (id !== null || bodies.useAt(definition, context) !== "TypeAlias") throw new Error("Invalid alias context");
-            checkAnnotation(headers, bodies, syntax.child(definition, 1), bindings.extent(declaration, syntax),
+            const list = syntax.typeParameters(definition);
+            if (list !== null) {
+                if (bodies.useAt(list, context) !== "TypeParameters") throw new Error("Missing type parameter list");
+                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                    const binder = syntax.child(list, slot);
+                    const binding = syntax.child(binder, 0);
+                    const type = headers.typeAt(binder);
+                    if (type === null || headers.typeAt(binding)?.index() !== type.index()
+                        || bodies.useAt(binder, context) !== "TypeParameter"
+                        || bodies.useAt(binding, context) !== "TypeParameterName") throw new Error("Invalid type parameter");
+                    const variable = headers.types().variable(type);
+                    if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
+                        throw new Error("Crossed type variable");
+                    }
+                }
+            }
+            checkAnnotation(bindings, headers, bodies, syntax.aliasTarget(definition), bindings.extent(declaration, syntax),
                 context, null, headers.declaredType(declaration));
             continue;
         }
@@ -76,9 +98,9 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
                 throw new Error("Inconsistent parameter binding");
             }
             const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
-            checkAnnotation(headers, bodies, syntax.child(parameter, 1), end.index(), context, slot, type);
+            checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end.index(), context, slot, type);
         }
-        checkAnnotation(headers, bodies, annotation, block.index(), context, null, body.resultType());
+        checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");

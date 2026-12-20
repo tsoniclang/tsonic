@@ -118,3 +118,45 @@ has a declaration checking context; it creates **no executable entry,
 block scope or exit**. Context and entry ranges have distinct bounds. A
 main following aliases must still select the correct entry and reject a
 real alias context paired with its block.
+
+## Type parameters and alias applications
+
+A TypeParameters group follows the declaring name. Charge one opening
+level and one node for the group, then two nodes per slot (TypeParameter
+and binding). A TypeApplication contains a TypeHead and every supplied
+argument in order. Reuse the prepaid name leaf for the head. Charge the
+opening angle for the parent and one leaf per new argument before descent.
+In nested applications consume one closing angle per open list. Keep both
+source ranges. Never split a shift operator in an expression by this rule.
+
+Bind a variable by its declaring identity and zero-based slot. It shadows
+an outer type name only in its own declaration. Reject duplicate slot
+names with BIND01. A variable occurrence is not an alias dependency.
+Expose each binder and its type through the checked declaration. A
+TypeHead retains its declaration, not a pretend value type. SIG03 gives
+the expected and supplied arities at the application (or bare name) and
+relates the declaration. SIG04 at a nonconstructor head relates the
+declaration of that ordinary type. Constructor parameters and bounds are
+subject to the separate kind rules in [Generics](../../GENERICS.md).
+
+Substitute simultaneously. Key environments by the declaration and
+ordered canonical arguments, and each image by environment and original
+type. A replacement is an answer, not another term to substitute. Rebuild
+callables and unions in explicit child-first order, sharing repeated
+children. Charge one work unit per supplied position before checking and
+interning the vector and one per request before lookup. On a miss charge
+each reached structural edge before descent. Rebuilding unions also pays
+their usual normalization costs.
+
+Check value positions **before** normalization. A variable in an input or
+union arm must eventually denote a value. Propagate the requirement to
+another variable passed into that slot. For example, `T | never` may
+normalize to `T`, and `Ignore<Consumer<T>>` may discard the whole
+callable. Neither cancels the original obligation. Report SIG02 or SIG01
+respectively at an application supplying Void. A result-only use in
+`() => T` carries no such restriction.
+
+Exercise nested and reordered applications, a non-injective alias,
+distinct same-spelled binders, a shared graph with exponentially many
+paths, deep arrows, and all lower work limits including a second use
+of a previously computed image.

@@ -13,7 +13,7 @@ class Expansion {
 
     constructor(id: DeclarationId, bindings: Bindings, syntax: Syntax) {
         this.id = id;
-        this.position = syntax.child(bindings.definition(id), 1).index();
+        this.position = syntax.aliasTarget(bindings.definition(id)).index();
         this.end = bindings.extent(id, syntax);
     }
 
@@ -21,7 +21,7 @@ class Expansion {
         while (this.position < this.end) {
             const site = new NodeId(this.position);
             this.position += 1;
-            if (syntax.kind(site) === "TypeName") return site;
+            if (syntax.kind(site) === "TypeName" || syntax.kind(site) === "TypeHead") return site;
         }
         return null;
     }
@@ -53,8 +53,9 @@ export function aliasOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repo
             }
             if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
             path.append(frame);
-            const target = bindings.typeDeclaration(site);
-            if (target === null) continue;
+            const binding = bindings.typeBinding(site);
+            if (binding === null || binding.position !== null) continue;
+            const target = binding.owner;
             const status = state.at(target.index());
             if (status === active) {
                 const first = syntax.span(bindings.nameNode(target));

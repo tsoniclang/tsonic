@@ -9,7 +9,7 @@ checks the test clients; it does not check user programs.
 
 The frontend accepts an explicitly selected module with one exported
 `main(): void`. It checks private helpers too. Fixed positional signatures,
-overload declarations, transparent type aliases, unions and function types
+overload declarations, transparent generic aliases, unions and function types
 can be inspected through the public reader. Bodies are still limited to
 empty blocks; a function declared to return a value cannot fall through.
 This is not the full language and the frontend does not emit JavaScript.

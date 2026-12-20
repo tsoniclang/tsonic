@@ -1,9 +1,22 @@
 import { DeclarationId, type ModuleId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
+
+export class TypeBinding {
+    readonly owner: DeclarationId;
+    readonly site: NodeId;
+    readonly position: uint32 | null;
+
+    constructor(owner: DeclarationId, site: NodeId, position: uint32 | null) {
+        this.owner = owner;
+        this.site = site;
+        this.position = position;
+    }
+}
 
 class BindingRows {
     readonly owner: ModuleId;
@@ -15,6 +28,7 @@ class BindingRows {
     heads: Uint32Vector;
     links: Uint32Vector;
     typeBindings: Uint32Vector;
+    types = new List<TypeBinding>();
     parameters = new PairIndex();
 
     constructor(syntax: Syntax) {
@@ -84,9 +98,9 @@ export class Bindings {
         return link === 0 ? null : this.declarationAt(link - 1);
     }
 
-    typeDeclaration(site: NodeId): DeclarationId | null {
+    typeBinding(site: NodeId): TypeBinding | null {
         const row = this.rows.typeBindings.at(site.index());
-        return row === 0 ? null : this.declarationAt(row - 1);
+        return row === 0 ? null : this.rows.types.at(row - 1);
     }
 
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
@@ -113,9 +127,11 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, aliases: mut<Uint32Vector
             rows.scopes.append(0);
             const key = syntax.nameId(name).index();
             const previous = aliases.at(key);
-            if (previous === 0) aliases.replace(key, position + 1);
-            else {
-                const first = new NodeId(rows.names.at(previous - 1));
+            if (previous === 0) {
+                rows.types.append(new TypeBinding(new DeclarationId(position), definition, null));
+                aliases.replace(key, rows.types.count());
+            } else {
+                const first = syntax.child(rows.types.at(previous - 1).site, 0);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             }
         } else {
@@ -133,21 +149,53 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, aliases: mut<Uint32Vector
     return true;
 }
 
+function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: DeclarationId, list: NodeId,
+    variables: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+    for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+        const site = syntax.child(list, slot);
+        const name = syntax.child(site, 0);
+        const key = syntax.nameId(name).index();
+        const prior = variables.at(key);
+        if (prior !== 0 && rows.types.at(prior - 1).owner.index() === declaration.index()) {
+            const first = syntax.child(rows.types.at(prior - 1).site, 0);
+            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            continue;
+        }
+        rows.types.append(new TypeBinding(declaration, site, slot));
+        variables.replace(key, rows.types.count());
+    }
+    return true;
+}
+
 export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
     if (!reports.admitWork("binding", syntax.count(), syntax.span(syntax.root()))) return null;
     const rows = new BindingRows(syntax);
     const aliases = new Uint32Vector(syntax.nameCount());
-    for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) aliases.append(0);
+    const variables = new Uint32Vector(syntax.nameCount());
+    for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) {
+        aliases.append(0);
+        variables.append(0);
+    }
     if (!heads(syntax, rows, aliases, reports)) return null;
     rows.typeBindings.append(0);
+    let next: uint32 = 0;
     for (let position: uint32 = 1; position < syntax.count(); position += 1) {
         const node = new NodeId(position);
         const kind = syntax.kind(node);
-        const target = kind === "TypeName" ? aliases.at(syntax.nameId(node).index()) : 0;
-        rows.typeBindings.append(target);
-        if (kind === "TypeName" && target === 0) {
-            if (!reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
+        if (next < rows.definitions.count() && rows.definitions.at(next) === position) {
+            const list = syntax.typeParameters(node);
+            if (list !== null && !bindParameters(syntax, rows, new DeclarationId(next), list, variables, reports)) return null;
+            next += 1;
+        }
+        if (kind === "TypeName" || kind === "TypeHead") {
+            const name = syntax.nameId(node).index();
+            const local = variables.at(name);
+            const target = local !== 0 && rows.types.at(local - 1).owner.index() === next - 1 ? local : aliases.at(name);
+            rows.typeBindings.append(target);
+            if (target === 0 && !reports.report(Finding.missingType(syntax.span(node), syntax.spelling(node)))) return null;
+        } else {
+            rows.typeBindings.append(0);
         }
         if (kind !== "Function" && kind !== "FunctionType") continue;
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {

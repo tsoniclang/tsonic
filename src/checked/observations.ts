@@ -28,6 +28,16 @@ export class CheckedDeclaration {
     module(): ModuleRef { return this.#data.refs.issue("module", 0); }
     definition(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.definition(this.#id).index()); }
     declaredType(): TypeRef { return this.#data.refs.issue("type", this.#data.headers.declaredType(this.#id).index()); }
+    typeParameterCount(): uint32 {
+        return this.#data.syntax.typeParameterCount(this.#data.bindings.definition(this.#id));
+    }
+
+    typeParameter(position: uint32): NodeRef {
+        const list = this.#data.syntax.typeParameters(this.#data.bindings.definition(this.#id));
+        if (list === null) throw new RangeError("No type parameters");
+        return this.#data.refs.issue("node", this.#data.syntax.child(list, position).index());
+    }
+
     nameNode(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#data.syntax, this.#id); }
@@ -44,6 +54,13 @@ export class CheckedType {
     }
 
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
+
+    variableOwner(): DeclarationRef {
+        const variable = this.#data.headers.types().variable(this.#id);
+        return this.#data.refs.issue("declaration", variable.declaration.index());
+    }
+
+    variablePosition(): uint32 { return this.#data.headers.types().variable(this.#id).position; }
 
     parameterCount(): uint32 { return this.#data.headers.types().parameterCount(this.#id); }
 
@@ -110,12 +127,13 @@ export class CheckedUse {
     context(): ContextRef { return this.#context; }
 
     declaration(): DeclarationRef {
-        if (this.#role === "TypeName") {
-            const type = this.#data.bindings.typeDeclaration(this.#node);
+        if (this.#role === "TypeName" || this.#role === "TypeHead") {
+            const type = this.#data.bindings.typeBinding(this.#node);
             if (type === null) throw new Error("Missing bound type");
-            return this.#data.refs.issue("declaration", type.index());
+            return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Function" && this.#role !== "DefiningName" && this.#role !== "TypeAlias") {
+        if (this.#role !== "Function" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
+            && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
         }
         return this.#data.refs.issue("declaration", this.#owner.declaration.index());

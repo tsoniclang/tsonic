@@ -7,9 +7,9 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union";
-export type Actual = TokenKind | ValueResult | "Fallthrough";
-export type Expected = Expectation | ValueResult;
+type ValueResult = "Boolean" | "String" | "Never" | "Absence" | "Callable" | "Union" | "Variable";
+export type Actual = TokenKind | ValueResult | "Fallthrough" | "Type" | uint32;
+export type Expected = Expectation | ValueResult | "TypeConstructor" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -61,6 +61,14 @@ export class Finding {
 
     static cyclicAlias(span: Span, definition: Span): Finding {
         return new Finding("BIND03", span, definition, null, null, null, null);
+    }
+
+    static arity(span: Span, definition: Span, expected: uint32, actual: uint32): Finding {
+        return new Finding("SIG03", span, definition, expected, actual, null, null);
+    }
+
+    static notConstructor(span: Span, definition: Span): Finding {
+        return new Finding("SIG04", span, definition, "TypeConstructor", "Type", null, null);
     }
 
     static overloadedEntry(span: Span, first: Span): Finding {
@@ -176,11 +184,13 @@ function rank(code: SourceCode): uint32 {
         case "BIND03": return 12;
         case "SIG01": return 13;
         case "SIG02": return 14;
-        case "ENTRY01": return 15;
-        case "ENTRY02": return 16;
-        case "ENTRY03": return 17;
-        case "ENTRY04": return 18;
-        case "BODY01": return 19;
+        case "SIG03": return 15;
+        case "SIG04": return 16;
+        case "ENTRY01": return 17;
+        case "ENTRY02": return 18;
+        case "ENTRY03": return 19;
+        case "ENTRY04": return 20;
+        case "BODY01": return 21;
     }
 }
 

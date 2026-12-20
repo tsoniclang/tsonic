@@ -3,8 +3,9 @@ import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
-type EnclosingForm = "Function" | "Parameter" | "GroupedType" | "UnionType" | "FunctionType" | "SignatureInput" | "TypeAlias";
-type NameForm = "BindingName" | "TypeName";
+type EnclosingForm = "Function" | "Parameter" | "GroupedType" | "UnionType" | "FunctionType" | "SignatureInput"
+    | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
+type NameForm = "BindingName" | "TypeName" | "TypeHead";
 export type Form = EnclosingForm | NameForm | BuiltinForm | "Block";
 
 export class Completion implements ImplicitlyCopyable {

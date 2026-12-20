@@ -91,7 +91,7 @@ export class SyntaxBuilder {
             const position = this.pending.pop();
             const event = events.at(position);
             let payload: uint32 = 0;
-            if (event.form === "BindingName" || event.form === "TypeName") {
+            if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead") {
                 const span = event.span;
                 const word = events.decodedName(name) ?? rows.source.text().slice(span.start(), span.end());
                 name += 1;
@@ -154,6 +154,21 @@ export class Syntax {
         return new NodeId(this.rows.children.at(this.rows.childStarts.at(node.index()) + position));
     }
 
+    typeParameters(definition: NodeId): NodeId | null {
+        const list = this.child(definition, 1);
+        return this.kind(list) === "TypeParameters" ? list : null;
+    }
+
+    typeParameterCount(definition: NodeId): uint32 {
+        const list = this.typeParameters(definition);
+        return list === null ? 0 : this.childCount(list);
+    }
+
+    aliasTarget(definition: NodeId): NodeId {
+        if (this.kind(definition) !== "TypeAlias") throw new Error("Expected alias");
+        return this.child(definition, this.childCount(definition) - 1);
+    }
+
     parameterCount(definition: NodeId): uint32 {
         const kind = this.kind(definition);
         if (kind === "FunctionType") return this.childCount(definition) - 1;
@@ -182,7 +197,8 @@ export class Syntax {
     }
 
     nameId(node: NodeId): NameId {
-        if (this.kind(node) !== "BindingName" && this.kind(node) !== "TypeName") throw new Error("Expected name");
+        const kind = this.kind(node);
+        if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead") throw new Error("Expected name");
         return new NameId(this.rows.payloads.at(node.index()));
     }
 

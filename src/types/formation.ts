@@ -1,4 +1,4 @@
-import { TypeId } from "../model/ids.js";
+import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, orderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
@@ -8,7 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
 export type PrimitiveKind = "Void" | "Boolean" | "String" | "Never" | "Absence";
-export type TypeKind = PrimitiveKind | "Callable" | "Union";
+export type TypeKind = PrimitiveKind | "Callable" | "Union" | "Variable";
 
 export class TypeList {
     private slots = new Uint32Vector(0xffff_ffff);
@@ -41,25 +41,40 @@ class Signature {
     }
 }
 
+export class Variable {
+    readonly declaration: DeclarationId;
+    readonly position: uint32;
+
+    constructor(declaration: DeclarationId, position: uint32) {
+        this.declaration = declaration;
+        this.position = position;
+    }
+}
+
 class TypeRow {
     readonly kind: TypeKind;
     readonly signature: Signature | null;
     readonly alternatives: TypeRange | null;
+    readonly variable: Variable | null;
 
-    private constructor(kind: TypeKind, signature: Signature | null, alternatives: TypeRange | null) {
+    private constructor(kind: TypeKind, signature: Signature | null, alternatives: TypeRange | null,
+        variable: Variable | null) {
         this.kind = kind;
         this.signature = signature;
         this.alternatives = alternatives;
+        this.variable = variable;
     }
 
-    static primitive(kind: PrimitiveKind): TypeRow { return new TypeRow(kind, null, null); }
-    static callable(signature: Signature): TypeRow { return new TypeRow("Callable", signature, null); }
-    static union(arms: TypeRange): TypeRow { return new TypeRow("Union", null, arms); }
+    static primitive(kind: PrimitiveKind): TypeRow { return new TypeRow(kind, null, null, null); }
+    static callable(signature: Signature): TypeRow { return new TypeRow("Callable", signature, null, null); }
+    static union(arms: TypeRange): TypeRow { return new TypeRow("Union", null, arms, null); }
+    static parameter(variable: Variable): TypeRow { return new TypeRow("Variable", null, null, variable); }
 }
 
 export class Types {
     private rows = new List<TypeRow>();
     private primitives = new List<TypeId>();
+    private variables = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
     private unions = new PairIndex();
@@ -95,7 +110,21 @@ export class Types {
         return id;
     }
 
-    private internSequence(this: mut<Types>, items: TypeList): uint32 {
+    parameter(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        const index = this.count();
+        const known = this.variables.insert(declaration.index(), position, index);
+        if (known !== null) return new TypeId(known);
+        this.rows.append(TypeRow.parameter(new Variable(declaration, position)));
+        return new TypeId(index);
+    }
+
+    variable(id: TypeId): Variable {
+        const variable = this.rows.at(id.index()).variable;
+        if (variable === null) throw new Error("Expected a type variable");
+        return variable;
+    }
+
+    internSequence(this: mut<Types>, items: TypeList): uint32 {
         let prefix: uint32 = 0;
         for (let position: uint32 = 0; position < items.count(); position += 1) {
             const type = items.at(position);

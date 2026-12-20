@@ -19,6 +19,8 @@ export type SourceCode =
     | "BIND03"
     | "SIG01"
     | "SIG02"
+    | "SIG03"
+    | "SIG04"
     | "ENTRY01"
     | "ENTRY02"
     | "ENTRY03"
@@ -27,7 +29,7 @@ export type SourceCode =
 
 export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias";
 export type SemanticCharge = "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
-    | "selection" | "publication";
+    | "selection" | "publication" | "substitution";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 
 export class ChargeSite {

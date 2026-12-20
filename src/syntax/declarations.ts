@@ -4,7 +4,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, word } from "./grammar.js";
-import { builtin, readType } from "./types.js";
+import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
@@ -66,6 +66,7 @@ class Parser {
         }
         const events = new Completions();
         if (!binding(this.scanner, events, reports)) return false;
+        if (this.scanner.kind() === "Less" && !typeParameters(this.scanner, events, reports)) return false;
         if (this.scanner.kind() !== "Assign") return failure(this.scanner, reports, "Assign", "TypeAlias", false);
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias")) return false;
         const terminated = this.scanner.kind() === "Semicolon";

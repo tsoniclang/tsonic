@@ -6,8 +6,8 @@ import type { mut, uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList, Types } from "../types/formation.js";
-import { Annotations, resolveHeader } from "./annotations.js";
+import { Types } from "../types/formation.js";
+import { type Annotations, SignatureFormation } from "./annotations.js";
 
 export class Headers {
     private readonly table: Types;
@@ -56,12 +56,11 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     const types = new Types();
     const definitions = new Uint32Vector(bindings.count());
     const results = new Uint32Vector(bindings.count());
-    const annotations = new Annotations(syntax.count());
+    const formation = new SignatureFormation(syntax.count());
     const families = new PairIndex();
-    const items = new TypeList();
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = bindings.declarationAt(order.at(position));
-        resolveHeader(syntax, bindings, id, types, annotations, items, reports);
+        formation.header(syntax, bindings, id, types, reports);
         if (reports.stopped()) return null;
     }
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
@@ -73,7 +72,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
             continue;
         }
         results.append(syntax.result(definition).index());
-        const callable = resolveHeader(syntax, bindings, id, types, annotations, items, reports);
+        const callable = formation.header(syntax, bindings, id, types, reports);
         if (reports.stopped()) return null;
         if (callable === null) continue;
         const name = bindings.nameNode(id);
@@ -83,5 +82,5 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return null;
         }
     }
-    return new Headers(types, definitions, results, annotations);
+    return new Headers(types, definitions, results, formation.annotations);
 }
