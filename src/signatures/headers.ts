@@ -39,7 +39,7 @@ export class Headers {
 
     callableType(id: DeclarationId): TypeId {
         const kind = this.syntax.kind(this.syntax.definition(id.index()));
-        if (kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
+        if (kind !== "Method" && kind !== "StaticMethod" && kind !== "Function" && kind !== "Constructor") throw new Error("Not a function");
         return this.declaredType(id);
     }
 
@@ -79,7 +79,7 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const definition = bindings.definition(id);
         domains.append(position);
         const kind = syntax.kind(definition);
-        if (kind === "Field" || kind === "Constructor") {
+        if (kind === "Field" || kind === "Constructor" || kind === "Method" || kind === "StaticMethod") {
             formation.header(syntax, bindings, id, types, reports);
             if (reports.stopped()) return null;
             continue;

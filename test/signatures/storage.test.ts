@@ -35,7 +35,7 @@ test("class member and parameter namespaces are bound before any declaration req
         assert.equal(initializer.index(), position + 2);
         assert.equal(bindings.parent(initializer)?.index(), owner.index());
         assert.equal(bindings.parent(field)?.index(), owner.index());
-        assert.equal(bindings.member(owner, bindings.nameNode(field))?.index(), field.index());
+        assert.equal(bindings.member(owner, bindings.nameNode(field), "Instance")?.index(), field.index());
         assert.equal(bindings.family(syntax.nameId(bindings.nameNode(initializer))), null);
         const input = headers.types().parameterType(headers.callableType(initializer), 0);
         assert.equal(input.index(), headers.declaredType(field).index());

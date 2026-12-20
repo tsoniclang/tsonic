@@ -19,8 +19,10 @@ The core `@reference` decorator enables identity comparison, not copying.
 The checker resolves field selection, private access, and straight-line
 constructor initialization. For example, `new Pixel(3)` selects the
 constructor of `class Pixel { red:int32; constructor(red:int32){this.red=red;} }`.
-Methods and general control flow are not yet supported. An open template
-has a checked body, not an executable entry. Functions can return
+An instance method reads its receiver, implicitly or through the explicit
+first slot `this: Pixel`. A static method selects the class, not an instance.
+Neither adds a positional argument. Writable receivers and general control
+flow remain open. An open template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function

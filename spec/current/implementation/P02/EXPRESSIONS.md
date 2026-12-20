@@ -249,8 +249,26 @@ do not infer them by walking one syntactic sequence.
 
 FIELD01 identifies a normal completion missing a field, including an
 absent constructor. FIELD02 is inaccessible member or initializer;
-FIELD03 is an unavailable or escaping construction receiver; FIELD04 is
-a missing field; FIELD05 is a read before initialization; FIELD06 is a
+FIELD03 is an unavailable or escaping receiver; FIELD04 is
+a missing member; FIELD05 is a read before initialization; FIELD06 is a
 forbidden write including a second write to a readonly field. Relate
 each to its declaration where present. A failed check or limit never
 publishes an incomplete receiver.
+
+### Member calls
+
+A class used to qualify a static method must be visible as a value. It
+selects a namespace, not a live instance. An instance call selects from
+the exact nominal receiver after substitution. Resolve visibility and
+receiver availability before positional argument fit. During construction,
+a read method can observe the receiver only after every field is ready;
+a field read requires just that field. In a straight-line constructor a
+cursor over the initialized prefix need never revisit a completed field.
+
+Keep the receiver expression once, including any parentheses, and the
+method declaration and callable signature on the selection and call.
+For static methods there is no receiver argument. Check ordinary argument
+fit and report its actual formal as for a direct call. Parentheses do not
+turn the method into a free function or the class into a value. BODY05
+rejects detaching a method. A callable stored in a field remains a value
+call with no method receiver.

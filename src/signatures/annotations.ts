@@ -64,6 +64,7 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
         case "NullType":
         case "UndefinedType": return types.primitive("Absence");
         case "GroupedType": return annotations.get(syntax.child(node, 0));
+        case "ReceiverParameter":
         case "Parameter":
         case "SignatureInput": {
             const annotation = syntax.child(node, 1);
@@ -145,7 +146,7 @@ export class SignatureFormation {
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             const kind = syntax.kind(node);
-            if (kind === "BindingName" || kind === "TypeHead") continue;
+            if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead") continue;
             const type = kind === "TypeName" || kind === "TypeApplication"
                 ? this.named(syntax, bindings, node, types, reports)
                 : resolve(syntax, node, types, this.annotations, this.items, this.substitutions, reports);
@@ -169,8 +170,10 @@ export class SignatureFormation {
             this.annotations.assign(bindings.nameNode(id), type);
             return type;
         }
+        const receiver = syntax.receiver(definition);
         const alias = kind === "TypeAlias";
         const start = alias ? syntax.aliasTarget(definition).index()
+            : receiver !== null ? receiver.index()
             : syntax.parameterCount(definition) > 0 ? syntax.parameter(definition, 0).index()
             : kind === "Constructor" ? syntax.body(definition).index() : syntax.result(definition).index();
         const end = alias ? bindings.extent(id) : syntax.body(definition).index();
@@ -184,6 +187,17 @@ export class SignatureFormation {
                 const after = syntax.subtreeEnd(target);
                 if (!this.resolveRange(syntax, bindings, types, first.index(), after, reports)) return null;
                 position = after - 1;
+            }
+        }
+        if (receiver !== null) {
+            const parent = bindings.parent(id);
+            if (parent === null) throw new Error("Missing method owner");
+            const expected = this.annotations.get(bindings.definition(parent));
+            const actual = this.annotations.get(receiver);
+            if (actual === null) return null;
+            if (expected === null || actual.index() !== expected.index()) {
+                reports.report(Finding.member("SIG07", syntax.span(receiver), syntax.span(bindings.nameNode(parent))));
+                return null;
             }
         }
         const result = alias ? this.annotations.get(syntax.aliasTarget(definition))

@@ -223,7 +223,9 @@ declaring class, a name, explicit type and visibility and mutability
 from its modifiers. The constructor has a dedicated slot, a real
 parameter scope and a body; there is no written result type. Resolve the
 whole header before checking a use, even if the constructor precedes a
-field. The containing class's binders are in scope for all members.
+field. Instance members see the class binders. A method's own binders
+shadow them only in that method. Static members see module and local
+binders, never the class's type parameters.
 Do not confuse a member and a parameter named alike. When the receiver
 comes from a different module look up the spelling in **its** name table,
 not by comparing module-local ordinals.
@@ -231,13 +233,31 @@ not by comparing module-local ordinals.
 Allocate one root, name and annotation root for a field or one root,
 name and block for a constructor. Charge each authored modifier separately.
 Class members retain their exact positions under the class, with separate
-checked declaration contexts. A member of an open class is a template,
-not a ready entry. The signature has a Void result; the enclosing `new`
+checked declaration contexts. An instance member of an open class is a
+template, not a ready entry. The constructor signature has a Void result; the enclosing `new`
 expression produces the actual nominal instance. Keep both decisions.
 Bind an explicit initializer to its own declaration and exact signature
 after substituting the receiver's arguments. Use ordinary argument fit,
 literal commitment and candidate costs. No function-family selection for
 construction. A private constructor requires access from its own class.
+
+### Methods
+
+Bind instance methods in the instance namespace with fields. Keep static
+methods in the class namespace, not the instance or module. An identically
+named instance and static member can select different declarations. A
+method has its own lexical block. Use the same four fixed nodes as a
+function and charge each visibility or static modifier separately.
+
+Only an instance method can declare an explicit receiver. Its first
+`this` slot owns a receiver node, name and annotation, charged as an input.
+Keep it out of the positional parameter domain, ordinals and arity.
+Check its referent against the exact declaring nominal template, including
+the declaring class's variables in order. SIG07 identifies a mismatch on
+the receiver with the class name related. Do not infer a new declaring
+class or a narrower implementation from a receiver annotation. An
+omitted slot denotes the same read convention and has no synthetic node.
+A static method is open only over its own binders.
 
 ### Stored projections
 

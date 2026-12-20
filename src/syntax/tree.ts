@@ -105,7 +105,7 @@ export class SyntaxBuilder {
                 payload = rows.strings.count();
                 rows.strings.append(decoded);
             } else if (event.form === "BindingName" || event.form === "TypeName" || event.form === "TypeHead"
-                || event.form === "MemberName" || event.form === "ConstructorName" || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
+                || event.form === "ReceiverName" || event.form === "MemberName" || event.form === "ConstructorName" || event.form === "DecoratorName" || event.form === "ValueName" || event.form === "LinkName") {
                 const span = event.span;
                 const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
                 text += 1;
@@ -225,7 +225,7 @@ export class Syntax {
                     for (let slot: uint32 = 0; slot < this.childCount(root); slot += 1) {
                         const member = this.child(root, slot);
                         const kind = this.kind(member);
-                        if (kind !== "Field" && kind !== "Constructor") continue;
+                        if (kind !== "Field" && kind !== "Constructor" && kind !== "Method" && kind !== "StaticMethod") continue;
                         this.ends.append(member.index());
                         this.definitions.append(member.index());
                         this.parents.append(owner + 1);
@@ -286,6 +286,12 @@ export class Syntax {
         return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
     }
 
+    ungroup(site: NodeId): NodeId {
+        let node = site;
+        while (this.kind(node) === "GroupedExpression") node = this.child(node, 0);
+        return node;
+    }
+
     childCount(node: NodeId): uint32 {
         const file = this.fileOf(node);
         const rows = file.parsed.rows;
@@ -321,9 +327,10 @@ export class Syntax {
     namePosition(definition: NodeId): uint32 {
         const first = this.kind(this.child(definition, 0));
         if (first === "Private" || first === "Public") {
-            return this.kind(this.child(definition, 1)) === "Readonly" ? 2 : 1;
+            const next = this.kind(this.child(definition, 1));
+            return next === "Readonly" || next === "Static" ? 2 : 1;
         }
-        return first === "Decorator" || first === "Readonly" ? 1 : 0;
+        return first === "Static" || first === "Decorator" || first === "Readonly" ? 1 : 0;
     }
 
     definitionName(definition: NodeId): NodeId {
@@ -363,21 +370,29 @@ export class Syntax {
     isTemplate(position: uint32): boolean {
         const parent = this.containingDeclaration(position);
         return this.typeParameterCount(this.definition(position)) !== 0
-            || (parent !== null && this.typeParameterCount(this.definition(parent)) !== 0);
+            || (parent !== null && this.kind(this.definition(position)) !== "StaticMethod" && this.typeParameterCount(this.definition(parent)) !== 0);
+    }
+
+    receiver(definition: NodeId): NodeId | null {
+        if (this.kind(definition) !== "Method") return null;
+        const index = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        const node = this.child(definition, index);
+        return this.kind(node) === "ReceiverParameter" ? node : null;
     }
 
     private firstInput(definition: NodeId): uint32 {
         const kind = this.kind(definition);
         if (kind === "FunctionType") return 0;
         if (kind === "Constructor") return this.namePosition(definition) + 1;
-        if (kind !== "Function") throw new Error("Expected callable");
-        return this.typeParameters(definition) === null ? 1 : 2;
+        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
+        const first = this.namePosition(definition) + (this.typeParameters(definition) === null ? 1 : 2);
+        return this.receiver(definition) === null ? first : first + 1;
     }
 
     private outputPosition(definition: NodeId): uint32 {
         const kind = this.kind(definition);
         if (kind === "FunctionType" || kind === "Constructor") return this.childCount(definition) - 1;
-        if (kind !== "Function") throw new Error("Expected callable");
+        if (kind !== "Function" && kind !== "Method" && kind !== "StaticMethod") throw new Error("Expected callable");
         return this.childCount(definition) - 2;
     }
 
@@ -397,12 +412,16 @@ export class Syntax {
     }
 
     body(definition: NodeId): NodeId {
-        if (this.kind(definition) !== "Function" && this.kind(definition) !== "Constructor") throw new Error("Expected function");
+        const kind = this.kind(definition);
+        if (kind !== "Function" && kind !== "Constructor" && kind !== "Method" && kind !== "StaticMethod") {
+            throw new Error("Expected function");
+        }
         return this.child(definition, this.childCount(definition) - 1);
     }
 
     isExported(node: NodeId): boolean {
-        if (this.kind(node) === "Field" || this.kind(node) === "Constructor") return false;
+        const form = this.kind(node);
+        if (form === "Field" || form === "Constructor" || form === "Method" || form === "StaticMethod") return false;
         if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias" && this.kind(node) !== "Class") throw new Error("Expected declaration");
         const file = this.fileOf(node);
         return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
@@ -418,7 +437,7 @@ export class Syntax {
     nameId(node: NodeId): NameId {
         const kind = this.kind(node);
         if (kind !== "BindingName" && kind !== "TypeName" && kind !== "TypeHead" && kind !== "ValueName"
-            && kind !== "MemberName" && kind !== "ConstructorName" && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
+            && kind !== "ReceiverName" && kind !== "MemberName" && kind !== "ConstructorName" && kind !== "DecoratorName" && kind !== "LinkName") throw new Error("Expected name");
         const file = this.fileOf(node);
         return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }

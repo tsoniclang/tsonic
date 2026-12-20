@@ -116,7 +116,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
         }
         if (syntax.kind(definition) === "Field") {
-            if (parent === null || bindings.member(parent, name)?.index() !== position
+            if (parent === null || bindings.member(parent, name, "Instance")?.index() !== position
                 || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
                 || headers.typeAt(name)?.index() !== headers.declaredType(declaration).index()) throw new Error("Invalid field");
             checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
@@ -126,6 +126,20 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         const constructor = syntax.kind(definition) === "Constructor";
         if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
             || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
+        const form = syntax.kind(definition);
+        if ((form === "Method" || form === "StaticMethod") && (parent === null
+            || bindings.member(parent, name, form === "Method" ? "Instance" : "Static")?.index() !== position)) {
+            throw new Error("Crossed method");
+        }
+        const receiver = syntax.receiver(definition);
+        if (receiver !== null) {
+            const binding = syntax.child(receiver, 0);
+            const type = parent === null ? null : headers.declaredType(parent);
+            if (type === null || bodies.useAt(receiver, context) !== "ReceiverParameter"
+                || bodies.useAt(binding, context) !== "ReceiverName" || headers.typeAt(binding)?.index() !== type.index()
+                || headers.typeAt(receiver)?.index() !== type.index()) throw new Error("Wrong explicit receiver");
+            checkAnnotation(bindings, headers, bodies, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), context, null, type);
+        }
         const annotation = constructor ? null : syntax.result(definition);
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
@@ -133,6 +147,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         if (body === null) throw new Error("Missing checked body");
         const template = syntax.isTemplate(position);
         const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
+            : form === "Method" ? template ? "MethodTemplate" : "Method"
+            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
             : template ? "FunctionTemplate" : "Function";
         if (!template) {
             if (id === null || id.index() !== entries || bodies.contextOf(id).index() !== context.index()) {
@@ -176,23 +192,38 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 throw new Error("Numeric payload outside its source literal");
             }
             if (form === "Member") {
-                const base = bodies.actionAt(syntax.child(site, 0));
+                const base = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
                 const selector = syntax.child(site, 1);
                 const member = bodies.actionAt(selector);
-                if (base === null || member?.kind !== "FieldName" || (operation.kind !== "FieldRead"
+                if (operation.kind === "MethodTarget") {
+                    if (base === null || member?.kind !== "MethodName"
+                        || operation.base.index() !== syntax.child(site, 0).index()
+                        || member.declaration.index() !== operation.declaration.index()
+                        || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
+                        || member.access !== operation.access || (base.kind === "ClassQualifier") !== (operation.access === "Static")
+                        || bindings.member(headers.types().nominalOwner(base.type), selector,
+                            operation.access === "Static" ? "Static" : "Instance")?.index() !== operation.declaration.index()) {
+                        throw new Error("Crossed method selection");
+                    }
+                } else if (base === null || member?.kind !== "FieldName" || (operation.kind !== "FieldRead"
                     && operation.kind !== "FieldCopy" && operation.kind !== "FieldPlace")
                     || member.field.index() !== operation.field.index() || member.type.index() !== operation.type.index()
-                    || bindings.member(headers.types().nominalOwner(base.type), selector)?.index() !== operation.field.index()) {
+                    || bindings.member(headers.types().nominalOwner(base.type), selector, "Instance")?.index() !== operation.field.index()) {
                     throw new Error("Crossed field selection");
                 }
             }
             if (form === "Assign") {
-                const place = bodies.actionAt(syntax.child(site, 0));
+                const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
                 if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ReplaceField")
                     || place.field.index() !== operation.field.index() || headers.types().kind(operation.type) !== "Void"
                     || (operation.kind === "ReplaceField" && syntax.readonlyField(bindings.definition(place.field)))) {
                     throw new Error("Invalid field write");
                 }
+            }
+            if (operation.kind === "ClassQualifier") {
+                const value = bindings.value(syntax, scope, site);
+                if (value === "Absence" || value?.kind !== "Constructor"
+                    || headers.declaredType(value.owner).index() !== operation.type.index()) throw new Error("Crossed class qualifier");
             }
             if (form === "This" && (operation.kind !== "Receiver" || parent === null
                 || operation.type.index() !== headers.declaredType(parent).index())) throw new Error("Invalid receiver");
@@ -232,8 +263,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
             if (operation.kind === "LiteralSign") {
                 if (form !== "UnaryPlus" && form !== "UnaryMinus") throw new Error("Missing source sign");
-                let operand = syntax.child(site, 0);
-                while (syntax.kind(operand) === "GroupedExpression") operand = syntax.child(operand, 0);
+                const operand = syntax.ungroup(syntax.child(site, 0));
                 const literal = bodies.actionAt(operand);
                 if (literal?.kind !== "Numeric" || operation.type.index() !== literal.type.index()) {
                     throw new Error("Sign without its selected literal");
@@ -242,26 +272,24 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }
-            if (operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "Convert") {
+            if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ValueCall" || operation.kind === "Convert") {
                 if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
-                let callee = syntax.child(site, 0);
+                const callee = syntax.child(site, 0);
                 const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
                 if (bodies.actionAt(callee)?.type.index() !== signature.index()
                     || headers.types().parameterCount(signature) + 1 !== syntax.childCount(site)
                     || headers.types().resultType(signature).index() !== operation.type.index()) {
                     throw new Error("Crossed invocation signature");
                 }
-                if (operation.kind !== "ValueCall") {
-                    while (syntax.kind(callee) === "GroupedExpression") callee = syntax.child(callee, 0);
-                    if (bodies.actionAt(callee) !== operation.target) throw new Error("Wrong source endpoint");
+                if (operation.kind !== "ValueCall" && bodies.actionAt(syntax.ungroup(callee)) !== operation.target) {
+                    throw new Error("Wrong source endpoint");
                 }
             }
             if (operation.kind === "OverflowTarget" && bindings.value(syntax, scope, site) !== operation.scope) {
                 throw new Error("Crossed overflow intrinsic");
             }
             if (operation.kind === "CheckOverflow") {
-                let callee = syntax.child(site, 0);
-                while (syntax.kind(callee) === "GroupedExpression") callee = syntax.child(callee, 0);
+                const callee = syntax.ungroup(syntax.child(site, 0));
                 const target = bodies.actionAt(callee);
                 if (target?.kind !== "OverflowTarget" || target.scope !== operation.scope
                     || syntax.childCount(site) !== 2 || bodies.actionAt(syntax.child(site, 1))?.type.index() !== operation.type.index()) {

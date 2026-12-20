@@ -8,19 +8,50 @@ import { Substitutions } from "../types/substitution.js";
 import type { NumericBits } from "../types/numbers.js";
 import type { Syntax } from "../syntax/tree.js";
 
-type DeclarationUse = "Field" | "Constructor" | "ConstructorTemplate" | "Class" | "TypeAlias" | "Function" | "FunctionTemplate";
-type HeaderUse = DeclarationUse | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
+    | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
+type DeclarationUse = "Field" | "Class" | "TypeAlias" | CallableUse;
+type HeaderUse = DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
-type Evaluation = "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "ClassQualifier" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "FieldName" | "FieldRead" | "FieldCopy" | "FieldPlace" | "InitializeField" | "ReplaceField";
 type Access = "ParameterRead" | "ParameterCopy";
 type NamedUse = "FunctionValue" | "FunctionTarget";
-export type UseKind = "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
+export type UseKind = "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | FieldUse | "Arithmetic" | "OverflowTarget" | "CheckOverflow" | "Numeric" | HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall" | "ConversionTarget" | "Convert";
 export type ExitKind = "Normal" | "Return" | "NoReturn";
-export type Action = Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+export type Action = MethodCall | MethodSelection | Construction | FieldAction | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall | ConversionTarget | Conversion;
+
+export class MethodSelection {
+    readonly kind: "MethodTarget" | "MethodName";
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+    readonly base: NodeId;
+    readonly access: "Static" | "Read";
+
+    constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
+        base: NodeId, access: "Static" | "Read") {
+        this.kind = kind;
+        this.type = type;
+        this.declaration = declaration;
+        this.base = base;
+        this.access = access;
+    }
+}
+
+export class MethodCall {
+    readonly kind: "MethodCall" = "MethodCall";
+    readonly type: TypeId;
+    readonly target: MethodSelection;
+
+    constructor(type: TypeId, target: MethodSelection) {
+        if (target.kind !== "MethodTarget") throw new Error("Missing method target");
+        this.type = type;
+        this.target = target;
+    }
+}
 
 export class FieldAction {
     readonly kind: FieldUse;
@@ -375,7 +406,7 @@ export class BodyBuilder {
             for (let index: uint32 = 0; index < count; index += 1) {
                 const modifier = syntax.child(definition, index);
                 const form = syntax.kind(modifier);
-                if (form !== "Private" && form !== "Public" && form !== "Readonly") throw new Error("Unexpected modifier");
+                if (form !== "Private" && form !== "Public" && form !== "Readonly" && form !== "Static") throw new Error("Unexpected modifier");
                 this.associate(modifier, form, declaration, null);
             }
         }
@@ -408,9 +439,18 @@ export class BodyBuilder {
         if (this.entries === null) throw new Error("Closed bodies");
         if (this.contexts.count() !== declaration.index()) throw new Error("Body outside declaration order");
         const template = syntax.isTemplate(declaration.index());
-        const kind = syntax.kind(definition) === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
+        const form = syntax.kind(definition);
+        const kind = form === "Constructor" ? template ? "ConstructorTemplate" : "Constructor"
+            : form === "Method" ? template ? "MethodTemplate" : "Method"
+            : form === "StaticMethod" ? template ? "StaticMethodTemplate" : "StaticMethod"
             : template ? "FunctionTemplate" : "Function";
         this.head(syntax, declaration, definition, kind);
+        const receiver = syntax.receiver(definition);
+        if (receiver !== null) {
+            this.associate(receiver, "ReceiverParameter", declaration, null);
+            this.associate(syntax.child(receiver, 0), "ReceiverName", declaration, null);
+            this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
+        }
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
             this.associate(parameter, "Parameter", declaration, slot);
@@ -451,7 +491,8 @@ export class BodyBuilder {
             return;
         }
         const role = this.sites.role(body.functionNode());
-        const template = role === "FunctionTemplate" || role === "ConstructorTemplate";
+        const template = role === "FunctionTemplate" || role === "ConstructorTemplate"
+            || role === "MethodTemplate" || role === "StaticMethodTemplate";
         const entry = template ? null : new EntryId(this.entries.count());
         this.contexts.append(new CheckedContext(declaration, body, entry));
         if (entry !== null) this.entries.append(declaration.index());

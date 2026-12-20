@@ -28,6 +28,7 @@ export type SourceCode =
     | "SIG04"
     | "SIG05"
     | "SIG06"
+    | "SIG07"
     | "FIELD01"
     | "FIELD02"
     | "FIELD03"

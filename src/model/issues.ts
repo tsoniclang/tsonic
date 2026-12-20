@@ -100,7 +100,7 @@ export class Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null);
     }
 
-    static member(code: "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
+    static member(code: "SIG07" | "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
         site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
@@ -265,6 +265,7 @@ function rank(code: SourceCode): uint32 {
         case "FIELD04": return 49;
         case "FIELD05": return 50;
         case "FIELD06": return 51;
+        case "SIG07": return 52;
     }
 }
 

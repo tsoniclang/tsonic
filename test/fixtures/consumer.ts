@@ -1,4 +1,5 @@
-import { checkSource, ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import assert from "node:assert/strict";
+import { checkSource, type CheckedProgram, ModuleKey, type NodeRef, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 
 export const good = "export function main(): void {}";
 export const two = "function helper(): void {}\n" + good;
@@ -15,4 +16,16 @@ export function source(text: string, key = root()): SourceInput {
 
 export function check(text: string, limits = generous) {
     return checkSource(new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits));
+}
+
+export function observe(program: CheckedProgram) {
+    const unit = program.source(program.root().module()).value();
+    const child = (node: NodeRef, index: number) => unit.node(node).value().children().at(index);
+    const use = (node: NodeRef) => {
+        const contexts = program.contexts(node).value();
+        assert.equal(contexts.count(), 1);
+        return program.use(node, contexts.at(0)).value();
+    };
+    const item = (index: number) => child(unit.root(), index);
+    return { unit, child, use, item };
 }

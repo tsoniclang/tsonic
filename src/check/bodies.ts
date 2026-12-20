@@ -4,7 +4,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Initialization } from "./fields.js";
+import { Initialization } from "./members.js";
 import { checkStatement } from "./expressions.js";
 import { type Bodies, BodyBuilder, CheckedBody, type ExitKind } from "./operations.js";
 
@@ -21,7 +21,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             new Initialization(id).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
-        if (syntax.kind(definition) !== "Function" && !constructor) {
+        if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Field" || syntax.kind(definition) === "TypeAlias") {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), headers.resolved(id));
             continue;
         }

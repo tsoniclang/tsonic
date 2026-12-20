@@ -285,6 +285,13 @@ export class CheckedUse {
         return action.declaration;
     }
 
+    receiver(): NodeRef | null {
+        const action = this.#data.bodies.actionAt(this.#node);
+        const method = action?.kind === "MethodCall" ? action.target : action;
+        if (method?.kind !== "MethodTarget" && method?.kind !== "MethodName") throw new Error("Not a selected method");
+        return method.access === "Static" ? null : this.#data.refs.issue("node", method.base.index());
+    }
+
     initializer(): DeclarationRef | null {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "Construct") throw new Error("Not a construction");
@@ -297,7 +304,11 @@ export class CheckedUse {
             || decision?.kind === "FieldPlace" || decision?.kind === "InitializeField" || decision?.kind === "ReplaceField") {
             return this.#data.refs.issue("declaration", decision.field.index());
         }
-        if (this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
+        if (decision?.kind === "MethodCall" || decision?.kind === "MethodTarget" || decision?.kind === "MethodName") {
+            const selected = decision.kind === "MethodCall" ? decision.target : decision;
+            return this.#data.refs.issue("declaration", selected.declaration.index());
+        }
+        if (this.#role === "ClassQualifier" || this.#role === "Construct" || this.#role === "ConstructorTarget" || this.#role === "ConstructorName") {
             if (decision === null) throw new Error("Missing construction");
             const owner = this.#data.headers.types().nominalOwner(decision.type);
             return this.#data.refs.issue("declaration", owner.index());
@@ -310,7 +321,8 @@ export class CheckedUse {
             if (type?.kind !== "Source") throw new Error("Not a source type");
             return this.#data.refs.issue("declaration", type.owner.index());
         }
-        if (this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
+        if (this.#role !== "Method" && this.#role !== "StaticMethod" && this.#role !== "MethodTemplate"
+            && this.#role !== "StaticMethodTemplate" && this.#role !== "Field" && this.#role !== "Constructor" && this.#role !== "ConstructorTemplate"
             && this.#role !== "Class" && this.#role !== "Function" && this.#role !== "FunctionTemplate" && this.#role !== "DefiningName" && this.#role !== "TypeAlias"
             && this.#role !== "TypeParameters" && this.#role !== "TypeParameter" && this.#role !== "TypeParameterName") {
             throw new Error("Not a declaration use");
@@ -320,11 +332,13 @@ export class CheckedUse {
 
     callableType(): TypeRef {
         if (this.#role === "Function" || this.#role === "FunctionTemplate"
-            || this.#role === "Constructor" || this.#role === "ConstructorTemplate") {
+            || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
+            || this.#role === "Method" || this.#role === "MethodTemplate"
+            || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
             return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
         }
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action?.kind === "SourceCall" || action?.kind === "Convert") return this.#data.refs.issue("type", action.target.type.index());
+        if (action?.kind === "MethodCall" || action?.kind === "SourceCall" || action?.kind === "Convert") return this.#data.refs.issue("type", action.target.type.index());
         if (action?.kind === "Construct" && action.initializer !== null) {
             return this.#data.refs.issue("type", action.initializer.signature.index());
         }
@@ -333,13 +347,13 @@ export class CheckedUse {
     }
 
     callee(): NodeRef {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
+        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
+        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.syntax.childCount(this.#node) - 1;
     }
@@ -355,6 +369,13 @@ export class CheckedUse {
     }
 
     entry(): EntryRef {
+        const method = this.#data.bodies.actionAt(this.#node);
+        if (method?.kind === "MethodCall" || method?.kind === "MethodTarget" || method?.kind === "MethodName") {
+            const target = method.kind === "MethodCall" ? method.target : method;
+            const entry = this.#data.bodies.entryFor(target.declaration);
+            if (entry === null) throw new Error("No concrete method entry");
+            return this.#data.refs.issue("entry", entry.index());
+        }
         if (this.#role === "Construct") {
             const action = this.#data.bodies.actionAt(this.#node);
             if (action?.kind !== "Construct" || action.initializer === null) throw new Error("No source initializer");
@@ -367,7 +388,8 @@ export class CheckedUse {
             if (entry === null) throw new Error("Missing function entry");
             return this.#data.refs.issue("entry", entry.index());
         }
-        if ((this.#role !== "Function" && this.#role !== "Constructor") || this.#owner.entry === null) throw new Error("Not an executable function");
+        if ((this.#role !== "Function" && this.#role !== "Constructor"
+            && this.#role !== "Method" && this.#role !== "StaticMethod") || this.#owner.entry === null) throw new Error("Not an executable function");
         return this.#data.refs.issue("entry", this.#owner.entry.index());
     }
 
@@ -375,7 +397,9 @@ export class CheckedUse {
 
     type(): TypeRef {
         if (this.#role === "Function" || this.#role === "FunctionTemplate"
-            || this.#role === "Constructor" || this.#role === "ConstructorTemplate") throw new Error("Use callableType for functions");
+            || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
+            || this.#role === "Method" || this.#role === "MethodTemplate"
+            || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
         const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#data.refs.issue("type", type.index());

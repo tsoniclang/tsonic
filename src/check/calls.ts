@@ -10,7 +10,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { numeric, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { PendingOperands } from "./literals.js";
-import { type BodyBuilder, Construction, Conversion, ConversionTarget, EvaluationAction, Initializer, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
+import { type BodyBuilder, Construction, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, NamedFunction, OverflowAction, SourceCall, ValueCall } from "./operations.js";
 
 export type NamedCallee = Family | Scalar | OverflowScope;
 
@@ -91,8 +91,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
 
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
-    let node = syntax.child(call, 0);
-    while (syntax.kind(node) === "GroupedExpression") node = syntax.child(node, 0);
+    const node = syntax.ungroup(syntax.child(call, 0));
     if (syntax.kind(node) !== "ValueName") return null;
     const binding = bindings.value(syntax, bindings.blockScope(owner), node);
     if (binding === null || binding === "Absence" || binding.kind === "Parameter"
@@ -156,7 +155,7 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
 }
 
 function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types,
-    literals: PendingOperands | null, reports: mut<Reports>): ValueCall | null {
+    literals: PendingOperands | null, reports: mut<Reports>): ValueCall | MethodCall | null {
     const callee = syntax.child(call, 0);
     const value = builder.action(callee);
     if (value === null) return null;
@@ -165,19 +164,23 @@ function checkValue(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: T
         reports.report(Finding.mismatch("CALL01", syntax.span(callee), null, "Callable", kind));
         return null;
     }
+    const action = builder.action(syntax.ungroup(callee));
+    const method = action?.kind === "MethodTarget" ? action : null;
+    const definition = method === null ? null : syntax.definition(method.declaration.index());
     const count = types.parameterCount(value.type);
     const supplied = syntax.childCount(call) - 1;
     if (count !== supplied) {
-        reports.report(Finding.callArity(syntax.span(call), syntax.span(callee), count, supplied));
+        reports.report(Finding.callArity(syntax.span(call), definition === null ? syntax.span(callee) : syntax.span(syntax.definitionName(definition)), count, supplied));
         return null;
     }
     const wrong = mismatch(syntax, call, builder, types, value.type, literals, reports);
     if (reports.stopped()) return null;
     if (wrong !== null) {
-        reports.report(wrongArgument(syntax, call, builder, types, value.type, wrong, null, literals));
+        reports.report(wrongArgument(syntax, call, builder, types, value.type, wrong, definition, literals));
         return null;
     }
-    return new ValueCall(types.resultType(value.type), value.type);
+    const result = types.resultType(value.type);
+    return method === null ? new ValueCall(result, value.type) : new MethodCall(result, method);
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, left: TypeId, right: TypeId,
@@ -315,11 +318,11 @@ function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, lite
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, checked: boolean, protectedOperation: boolean,
-    reports: mut<Reports>): SourceCall | ValueCall | Conversion | OverflowAction | null {
+    reports: mut<Reports>): SourceCall | MethodCall | ValueCall | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named === null) {
         const value = checkValue(syntax, call, builder, headers.types(), literals, reports);
-        if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.signature, literals, reports)) return null;
+        if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.kind === "MethodCall" ? value.target.type : value.signature, literals, reports)) return null;
         return value;
     }
     if (named.kind === "OverflowScope") {

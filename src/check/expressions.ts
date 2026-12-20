@@ -11,14 +11,14 @@ import { numeric, type Types } from "../types/formation.js";
 import { accepts, implicitCopy, join } from "../types/relations.js";
 import { arithmetic, checkCount, numericOperator } from "./arithmetic.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
-import { assignField, field, type Initialization, receiver } from "./fields.js";
+import { assignField, type Initialization, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import { type Action, type BodyBuilder, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
 
 class Visit {
     readonly node: NodeId;
     readonly construction: Construction | null;
-    readonly position: "Receiver" | "Destination" | "Value";
+    readonly position: "Receiver" | "Destination" | "Callee" | "Value";
     readonly resultPosition: boolean;
     readonly operator: NumericOperator | null;
     readonly expected: TypeId | null;
@@ -31,7 +31,7 @@ class Visit {
     private thenBlocked = false;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
-        expected: TypeId | null, checked: boolean, position: "Receiver" | "Destination" | "Value",
+        expected: TypeId | null, checked: boolean, position: "Receiver" | "Destination" | "Callee" | "Value",
         headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>) {
         this.position = position;
         this.construction = syntax.kind(node) === "Construct"
@@ -79,6 +79,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const target = bindings.value(syntax, bindings.blockScope(owner), node);
     if (target === null) return bindings.missingValue(node, reports);
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
+    if (target.kind === "Constructor" && visit.position === "Receiver") {
+        return new EvaluationAction("ClassQualifier", headers.declaredType(target.owner));
+    }
     if (target.kind !== "Parameter" && target.kind !== "Family") {
         reports.report(Finding.unselected(syntax.span(node), target.kind === "Constructor"
             ? syntax.span(bindings.nameNode(target.owner)) : null));
@@ -202,9 +205,10 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "StringLiteral": return new EvaluationAction("String", types.primitive("String"));
         case "NullLiteral": return new EvaluationAction("Absence", types.primitive("Absence"));
         case "Construct": return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
-        case "This": return receiver(syntax, headers, node, visit.position === "Receiver", initialization, reports);
-        case "Member": return field(syntax, bindings, headers, node, builder, initialization,
-            visit.position === "Destination", visit.resultPosition, reports);
+        case "This": return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
+            visit.resultPosition, initialization, reports);
+        case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, initialization,
+            visit.position === "Destination", visit.position === "Callee", visit.resultPosition, reports);
         case "Assign": return assignField(syntax, bindings, headers, node, builder, initialization, reports);
         case "ValueName": return name(syntax, bindings, owner, headers, visit, reports);
         case "GroupedExpression": {
@@ -241,7 +245,10 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const kind = syntax.kind(node);
         if (visit.next < (kind === "Member" ? 1 : syntax.childCount(node))) {
             const child = syntax.child(node, visit.next);
-            const position = kind === "Member" ? "Receiver" : kind === "Assign" && visit.next === 0 ? "Destination" : "Value";
+            const position = kind === "Member" ? "Receiver"
+                : kind === "Assign" && visit.next === 0 ? "Destination"
+                : kind === "GroupedExpression" ? visit.position
+                : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
             const result = kind === "Return" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
                 && (kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             const expected = visit.childType(syntax, headers, builder);

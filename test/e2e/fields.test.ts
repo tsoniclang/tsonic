@@ -1,20 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, type CheckedProgram, Limited, ModuleKey, type NodeRef,
+import { Accepted, checkSource, Limited, ModuleKey,
     ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { check, generous, good, root, source } from "../fixtures/consumer.ts";
-
-function observe(program: CheckedProgram) {
-    const unit = program.source(program.root().module()).value();
-    const child = (node: NodeRef, index: number) => unit.node(node).value().children().at(index);
-    const use = (node: NodeRef) => {
-        const contexts = program.contexts(node).value();
-        assert.equal(contexts.count(), 1);
-        return program.use(node, contexts.at(0)).value();
-    };
-    const item = (index: number) => child(unit.root(), index);
-    return { unit, child, use, item };
-}
+import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const pixel = "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }";
 

@@ -25,6 +25,7 @@ class BindingRows {
     heads: Heads;
     typeBindings: Uint32Vector;
     members = new PairIndex();
+    staticMembers = new PairIndex();
     decorators = new PairIndex();
     parameters = new PairIndex();
 
@@ -100,13 +101,14 @@ export class Bindings {
         return member === null ? null : this.declarationAt(member);
     }
 
-    member(owner: DeclarationId, site: NodeId): DeclarationId | null {
+    member(owner: DeclarationId, site: NodeId, space: "Static" | "Instance"): DeclarationId | null {
         const syntax = this.rows.syntax;
         const source = syntax.fileOf(site);
         const destination = syntax.fileOf(this.definition(owner));
         const name = source === destination ? syntax.nameId(site) : destination.findName(syntax.spelling(site));
         if (name === null) return null;
-        const member = this.rows.members.lookup(owner.index(), name.index() + 1);
+        const members = space === "Static" ? this.rows.staticMembers : this.rows.members;
+        const member = members.lookup(owner.index(), name.index() + 1);
         return member === null ? null : this.declarationAt(member);
     }
 
@@ -181,7 +183,8 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         const parent = syntax.containingDeclaration(position);
         if (parent !== null) {
             const slot = kind === "Constructor" ? 0 : syntax.nameId(name).index() + 1;
-            const previous = rows.members.insert(parent, slot, position);
+            const members = kind === "StaticMethod" ? rows.staticMembers : rows.members;
+            const previous = members.insert(parent, slot, position);
             if (previous !== null) {
                 const first = syntax.definitionName(syntax.definition(previous));
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
@@ -221,19 +224,19 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
 }
 
 function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: DeclarationId, list: NodeId,
-    variables: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+    variables: mut<PairIndex>, reports: mut<Reports>): boolean {
     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
         const site = syntax.child(list, slot);
         const name = syntax.child(site, 0);
         const key = syntax.nameId(name).index();
-        const prior = variables.at(key);
-        if (prior !== 0 && rows.heads.sourceType(prior).owner.index() === declaration.index()) {
+        const prior = variables.lookup(declaration.index(), key);
+        if (prior !== null) {
             const first = syntax.child(rows.heads.sourceType(prior).site, 0);
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
         const code = rows.heads.declareType(new TypeBinding(declaration, site, slot));
-        variables.replace(key, code);
+        variables.insert(declaration.index(), key, code);
     }
     return true;
 }
@@ -243,10 +246,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     const syntax = closure.syntax;
     if (!syntax.admitPass("binding", reports)) return null;
     const rows = new BindingRows(syntax, closure.core);
-    const variables = new Uint32Vector(syntax.nameCount());
-    for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) {
-        variables.append(0);
-    }
+    const variables = new PairIndex();
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
@@ -274,10 +274,13 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         }
         if (kind === "TypeName" || kind === "TypeHead") {
             const name = syntax.nameId(node);
-            const local = variables.at(name.index());
-            const binder = local === 0 ? null : rows.heads.sourceType(local).owner.index();
-            const localType = binder !== null && next > 0 && (binder === next - 1 || binder === syntax.containingDeclaration(next - 1));
-            let target = localType ? local : symbols.type(name);
+            const declaration = next - 1;
+            const parent = syntax.containingDeclaration(declaration);
+            let local = variables.lookup(declaration, name.index());
+            if (local === null && parent !== null && syntax.kind(syntax.definition(declaration)) !== "StaticMethod") {
+                local = variables.lookup(parent, name.index());
+            }
+            let target = local ?? symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
                 const core = closure.core.lookup(syntax.spelling(node));
                 if (core?.kind === "Scalar") target = core.position + 1;
@@ -288,7 +291,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         } else {
             rows.typeBindings.append(0);
         }
-        if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType") continue;
+        if (kind !== "Function" && kind !== "Constructor" && kind !== "FunctionType" && kind !== "Method" && kind !== "StaticMethod") continue;
         for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
             const binding = syntax.child(syntax.parameter(node, slot), 0);
             const previous = rows.parameters.insert(position, syntax.nameId(binding).index(), slot);
