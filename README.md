@@ -7,11 +7,12 @@ checks the test clients; it does not check user programs.
 
 ## First checked program
 
-The first frontend milestone accepts an explicitly selected module with
-empty, parameterless functions and one exported `main(): void`. It checks
-every definition, including private helpers. A function declared to return
-`boolean` cannot fall through an empty body. This is not the full language
-and the frontend does not emit JavaScript.
+The frontend accepts an explicitly selected module with one exported
+`main(): void`. It checks private helpers too. Fixed positional signatures,
+overload declarations, transparent type aliases, unions and function types
+can be inspected through the public reader. Bodies are still limited to
+empty blocks; a function declared to return a value cannot fall through.
+This is not the full language and the frontend does not emit JavaScript.
 
 ```ts
 import { Accepted, checkSource, ModuleKey, ProjectLimits, SourceInput, SourceProject } from "@tsonic/host";
@@ -19,7 +20,7 @@ import { Accepted, checkSource, ModuleKey, ProjectLimits, SourceInput, SourcePro
 const key = new ModuleKey("app", "entry");
 const bytes = new TextEncoder().encode("export function main(): void {}");
 const file = new SourceInput(key, "entry.ts", "src/entry.ts", bytes);
-const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0, 128));
+const input = new SourceProject(key, [file], new ProjectLimits(1, 31, 5, 0, 128, 21));
 const result = checkSource(input);
 if (result.kind() === Accepted) {
     const program = result.program();
@@ -28,8 +29,8 @@ if (result.kind() === Accepted) {
 }
 ```
 
-The five limits cover modules, source bytes, syntax nodes, diagnostics and
-maximum active nesting depth.
+The six limits cover modules, source bytes, syntax nodes, diagnostics,
+maximum active nesting depth and cumulative semantic work.
 Read the [outcome and reference contracts](spec/current/implementation/P01/PUBLICATION.md)
 for invalid projects, source errors, exhausted limits and cross-program reads.
 

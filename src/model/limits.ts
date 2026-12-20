@@ -4,7 +4,7 @@ import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import type { Span } from "./span.js";
 
-export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth";
+export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work";
 
 export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN10";
 
@@ -26,7 +26,9 @@ export type SourceCode =
     | "BODY01";
 
 export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias";
-type Operation = "inventory" | "decode" | SyntaxCharge | SourceCode;
+export type SemanticCharge = "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+    | "selection" | "publication";
+type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 
 export class ChargeSite {
     readonly #key: ModuleKey | null;

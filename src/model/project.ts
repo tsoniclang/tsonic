@@ -36,13 +36,15 @@ export class ProjectLimits implements ImplicitlyCopyable {
     readonly #nodes: uint32;
     readonly #diagnostics: uint32;
     readonly #depth: uint32;
+    readonly #work: uint32;
 
-    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32) {
+    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32, work: uint32) {
         this.#modules = modules;
         this.#bytes = bytes;
         this.#nodes = nodes;
         this.#diagnostics = diagnostics;
         this.#depth = depth;
+        this.#work = work;
     }
 
     static present(value: ProjectLimits): boolean {
@@ -67,6 +69,10 @@ export class ProjectLimits implements ImplicitlyCopyable {
 
     depth(): uint32 {
         return this.#depth;
+    }
+
+    work(): uint32 {
+        return this.#work;
     }
 }
 

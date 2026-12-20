@@ -10,7 +10,7 @@ test("file and memory clients see the same byte subview, coordinates and encodin
     const directory = mkdtempSync(join(".temp", "file-client-"));
     const path = join(directory, "entry.ts");
     const root = new ModuleKey("app", "entry");
-    const limits = new ProjectLimits(1, 39, 5, 0, 128);
+    const limits = new ProjectLimits(1, 39, 5, 0, 128, 0xffff_ffff);
     const file = new FileInput(root, "source", "display", path);
     const text = "//😃\r\nexport function main(): void {}";
     const buffer = Uint8Array.of(0xff, ...new TextEncoder().encode(text), 0xff);
@@ -54,7 +54,7 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
         writeFileSync(bomPath, new Uint8Array([0xef, 0xbb, 0xbf, 0x61]));
 
         const root = new ModuleKey("app", "root");
-        const limits = new ProjectLimits(2, 100, 10, 1, 128);
+        const limits = new ProjectLimits(2, 100, 10, 1, 128, 0xffff_ffff);
         const invalidKey = new ModuleKey("pkg", "invalid");
         const bomKey = new ModuleKey("pkg", "bom");
         const files = [
@@ -98,7 +98,7 @@ test("returns the first missing file as a read failure", () => {
     try {
         writeFileSync(presentPath, new Uint8Array([0x61]));
         const root = new ModuleKey("app", "root");
-        const limits = new ProjectLimits(3, 100, 10, 1, 128);
+        const limits = new ProjectLimits(3, 100, 10, 1, 128, 0xffff_ffff);
         const files = [
             new FileInput(new ModuleKey("pkg", "present"), "present.ts", "src/present.ts", presentPath),
             new FileInput(new ModuleKey("pkg", "missing"), "missing.ts", "src/missing.ts", missingPath),

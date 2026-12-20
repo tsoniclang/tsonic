@@ -80,7 +80,8 @@ const inputs = new Map<string, readonly string[]>([
     ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",
         "../model/span.js", "../platform/core.js", "../platform/list.js", "../platform/text-index.js",
         "../platform/uint32-vector.js", "./events.js"]],
-    ["types/formation.ts", ["../model/ids.js", "../model/order.js", "../platform/core.js", "../platform/list.js",
+    ["types/formation.ts", ["../model/ids.js", "../model/issues.js", "../model/order.js", "../model/span.js",
+        "../platform/core.js", "../platform/list.js",
         "../platform/pair-index.js", "../platform/uint32-vector.js"]],
 ]);
 

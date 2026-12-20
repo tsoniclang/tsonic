@@ -50,6 +50,7 @@ export class Headers {
 
 export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): Headers | null {
     if (reports.stopped()) return null;
+    if (!reports.admitWork("headers", syntax.count(), syntax.span(syntax.root()))) return null;
     const order = aliasOrder(syntax, bindings, reports);
     if (order === null) return null;
     const types = new Types();

@@ -24,7 +24,7 @@ function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner
     const unit = makeUnit(text);
     return {
         scanner: new Scanner(unit.text()),
-        reports: new Reports(unit, new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128)),
+        reports: new Reports(unit, new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff)),
     };
 }
 

@@ -135,6 +135,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, aliases: mut<Uint32Vector
 
 export function bindModule(syntax: Syntax, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
+    if (!reports.admitWork("binding", syntax.count(), syntax.span(syntax.root()))) return null;
     const rows = new BindingRows(syntax);
     const aliases = new Uint32Vector(syntax.nameCount());
     for (let index: uint32 = 0; index < syntax.nameCount(); index += 1) aliases.append(0);

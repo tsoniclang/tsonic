@@ -51,7 +51,7 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
         } else items.append(type);
     }
     if (items.count() !== syntax.childCount(node)) return null;
-    return types.union(items);
+    return types.union(items, reports, syntax.span(node));
 }
 
 function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,

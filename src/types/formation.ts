@@ -1,5 +1,7 @@
 import { TypeId } from "../model/ids.js";
-import { orderedPositions } from "../model/order.js";
+import type { Reports } from "../model/issues.js";
+import { nextMergeWidth, orderedPositions } from "../model/order.js";
+import type { Span } from "../model/span.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -136,8 +138,10 @@ export class Types {
         return this.slots.at(arms.start + position);
     }
 
-    union(this: mut<Types>, members: TypeList): TypeId {
+    union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
+        if (reports.stopped()) return null;
         if (members.count() < 2) throw new Error("Expected at least two union members");
+        if (!reports.admitWork("alternatives", members.count(), span)) return null;
         const flat = new TypeList();
         for (let position: uint32 = 0; position < members.count(); position += 1) {
             const type = members.at(position);
@@ -145,12 +149,19 @@ export class Types {
             if (kind === "Void") throw new Error("Void is not a value type");
             if (kind === "Union") {
                 const arms = this.alternatives(type);
+                if (!reports.admitWork("alternatives", arms.count, span)) return null;
                 for (let index: uint32 = 0; index < arms.count; index += 1) {
                     flat.append(this.slots.at(arms.start + index));
                 }
             } else if (kind !== "Never") flat.append(type);
         }
         if (flat.count() === 0) return this.primitive("Never");
+        const count = flat.count();
+        let width: uint32 = 1;
+        while (width < count) {
+            if (!reports.admitWork("ordering", count, span)) return null;
+            width = nextMergeWidth(width, count);
+        }
         const order = orderedPositions(flat.count(), (left, right) => {
             const first = flat.at(left).index();
             const second = flat.at(right).index();

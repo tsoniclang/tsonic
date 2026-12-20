@@ -8,7 +8,7 @@ import { ModuleId } from "../../dist/model/ids.js";
 const encoder = new TextEncoder();
 const moduleKey = (packageInstance: string, module: string): ModuleKey => new ModuleKey(packageInstance, module);
 const input = (key: ModuleKey, logicalPath: string, value: string | Uint8Array): SourceInput => new SourceInput(key, logicalPath, logicalPath, typeof value === "string" ? encoder.encode(value) : value);
-const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(root, inputs, new ProjectLimits(modules, byteCap, 0, 0, 128));
+const project = (root: ModuleKey, inputs: readonly SourceInput[], modules: number, byteCap: number): SourceProject => new SourceProject(root, inputs, new ProjectLimits(modules, byteCap, 0, 0, 128, 0xffff_ffff));
 
 function reject(source: SourceProject, problems: Problems): void {
     assert.equal(admit(source, problems) === null, true);

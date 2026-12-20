@@ -51,6 +51,7 @@ export function aliasOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repo
                 state.replace(frame.id.index(), finished);
                 continue;
             }
+            if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
             path.append(frame);
             const target = bindings.typeDeclaration(site);
             if (target === null) continue;

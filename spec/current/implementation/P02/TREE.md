@@ -56,3 +56,22 @@ Tests: check the same program with 0, 1 and 2 depth units; reject a node
 shortage before a malformed child, and a missing closer at its real site.
 A large exact-depth case must parse, check and read to the innermost
 leaf without recursion in the portable implementation.
+
+## Semantic work
+
+The sixth required ceiling bounds cumulative work in the same request.
+Reserve each complete syntax range (module included) before the bounded
+linear passes for binding, headers, bodies and publication. Selection
+costs one lookup and one per additional entry competitor. Charge each
+alias dependency before following the edge. This is distinct from depth,
+which is released on exit. A refused pass publishes nothing. For the
+five-node empty main the exact work is 5 + 5 + 5 + 1 + 5 = 21.
+
+Counting syntax alone cannot cover a one-token name standing for many
+union members. Before expanding a union charge the immediate arity, then
+the actual width of each nested alternative range before copying it.
+Charge each planned merge pass its full flattened width before starting
+the sort. Input duplicates do not make ordering free. Cached type identity
+never changes the amount of syntax actually traversed. A budget error
+identifies the refusing operation and its span; do not publish an earlier
+partial diagnostic set.

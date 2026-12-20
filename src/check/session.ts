@@ -36,5 +36,6 @@ export function checkSource(project: SourceProject): Outcome {
     if (reports.stopped()) return Outcome.limited(reports.limit());
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
     if (selected === null) throw new Error("Entry selection requires a decision");
+    if (!reports.admitWork("publication", syntax.count(), syntax.span(syntax.root()))) return Outcome.limited(reports.limit());
     return Outcome.accepted(finish(syntax, bindings, headers, bodies, selected));
 }

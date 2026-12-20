@@ -8,6 +8,7 @@ import { type Bodies, BodyBuilder, CheckedBody } from "./operations.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
+    if (!reports.admitWork("bodies", syntax.count(), syntax.span(syntax.root()))) return null;
     const builder = new BodyBuilder(syntax.count());
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);

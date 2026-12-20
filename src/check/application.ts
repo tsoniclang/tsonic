@@ -9,6 +9,7 @@ import type { Syntax } from "../syntax/tree.js";
 export function selectApplication(syntax: Syntax, bindings: Bindings, headers: Headers,
     reports: mut<Reports>): DeclarationId | null {
     if (reports.stopped()) return null;
+    if (!reports.admitWork("selection", 1, syntax.span(syntax.root()))) return null;
     const name = syntax.findName("main");
     const id = name === null ? null : bindings.first(name);
     if (id !== null && !headers.resolved(id)) return null;
@@ -16,6 +17,7 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
         const first = headers.types().domain(headers.callableType(id));
         let other = bindings.next(id);
         while (other !== null) {
+            if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
             if (!headers.resolved(other)) return null;
             if (headers.types().domain(headers.callableType(other)) !== first) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));

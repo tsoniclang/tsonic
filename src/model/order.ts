@@ -1,6 +1,10 @@
 import type { int32, uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 
+export function nextMergeWidth(width: uint32, count: uint32): uint32 {
+    return width >= count - width ? count : width + width;
+}
+
 export function orderedPositions(count: uint32, compare: (first: uint32, second: uint32) => int32): Uint32Vector {
     let source = new Uint32Vector(count);
     for (let index: uint32 = 0; index < count; index += 1) source.append(index);
@@ -29,7 +33,7 @@ export function orderedPositions(count: uint32, compare: (first: uint32, second:
         const previous = source;
         source = output;
         output = previous;
-        width = width >= count - width ? count : width + width;
+        width = nextMergeWidth(width, count);
     }
     return source;
 }

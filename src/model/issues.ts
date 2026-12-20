@@ -1,6 +1,7 @@
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SourceCode, type SyntaxCharge } from "./limits.js";
+import { ChargeSite, Counter, type LexicalCode, LimitIssue, type SemanticCharge, type SourceCode,
+    type SyntaxCharge } from "./limits.js";
 import { orderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
@@ -202,6 +203,7 @@ export class Reports {
     private readonly unit: UnitSource;
     private nodes: Counter;
     private diagnostics: Counter;
+    private work: Counter;
     private readonly depth: uint32;
     private nestingFailure: LimitIssue | null = null;
     private findings = new List<Finding>();
@@ -210,16 +212,25 @@ export class Reports {
         this.unit = unit;
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
+        this.work = new Counter("work", limits.work());
         this.depth = limits.depth();
     }
 
-    stopped(): boolean { return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped(); }
+    stopped(): boolean {
+        return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped();
+    }
     hasErrors(): boolean { return this.findings.count() !== 0; }
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
     limit(): LimitIssue {
         if (this.nestingFailure !== null) return this.nestingFailure;
+        if (this.work.stopped()) return this.work.issue();
         return this.nodes.stopped() ? this.nodes.issue() : this.diagnostics.issue();
+    }
+
+    admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
+        if (this.stopped()) return false;
+        return this.work.admit(count, new ChargeSite(this.unit.key(), span, site));
     }
 
     enterType(this: mut<Reports>, active: uint32, span: Span): boolean {
