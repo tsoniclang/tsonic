@@ -19,6 +19,10 @@ boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function
 declared to return a value cannot fall through.
+Calls with fixed read parameters can select a concrete overload or invoke
+a function value. The reader distinguishes the two; a callback parameter
+does not identify a particular caller's function. Calls needing generic
+substitution are not yet supported.
 This is not the full language and the frontend does not emit JavaScript.
 
 ```ts

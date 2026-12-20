@@ -4,10 +4,10 @@ import { List } from "../platform/list.js";
 
 export type BuiltinForm = "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";
 export type InfixForm = "LogicalAnd" | "LogicalOr" | "StrictEqual" | "StrictNotEqual";
-export type ExpressionForm = "GroupedExpression" | "LogicalNot" | "Conditional" | InfixForm;
+export type ExpressionForm = "Call" | "GroupedExpression" | "LogicalNot" | "Conditional" | InfixForm;
 type LiteralForm = "TrueLiteral" | "FalseLiteral" | "NullLiteral";
 export type ModuleForm = "Import" | "TypeImport" | "ExportList" | "TypeExport";
-type EnclosingForm = ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
+type EnclosingForm = ModuleForm | "Link" | "TypeLink" | ExpressionForm | "Return" | "ExpressionStatement" | "Block" | "Function" | "Parameter" | "GroupedType" | "UnionType"
     | "FunctionType" | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeParameters" | "TypeParameter";
 type NameForm = "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName";
 export type Form = EnclosingForm | NameForm | BuiltinForm | LiteralForm | "StringLiteral" | "ModulePath";

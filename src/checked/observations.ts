@@ -1,7 +1,7 @@
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext, ExitKind, UseKind } from "../check/operations.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
-import type { uint32 } from "../platform/core.js";
+import { isUint32, type uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -167,12 +167,15 @@ export class CheckedUse {
 
     #functionTarget(): DeclarationId {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || action.kind !== "FunctionValue") throw new Error("Missing function value");
+        if (action?.kind === "SourceCall") return action.target.declaration;
+        if (action?.kind !== "FunctionValue" && action?.kind !== "FunctionTarget") throw new Error("Not a source function");
         return action.declaration;
     }
 
     declaration(): DeclarationRef {
-        if (this.#role === "FunctionValue") return this.#data.refs.issue("declaration", this.#functionTarget().index());
+        if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
+            return this.#data.refs.issue("declaration", this.#functionTarget().index());
+        }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const type = this.#data.bindings.typeBinding(this.#node);
             if (type === null) throw new Error("Missing bound type");
@@ -186,12 +189,37 @@ export class CheckedUse {
     }
 
     callableType(): TypeRef {
-        if (this.#role !== "Function" && this.#role !== "FunctionTemplate") throw new Error("Not a function use");
-        return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
+        if (this.#role === "Function" || this.#role === "FunctionTemplate") {
+            return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
+        }
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "SourceCall") return this.#data.refs.issue("type", action.target.type.index());
+        if (action?.kind === "ValueCall") return this.#data.refs.issue("type", action.signature.index());
+        throw new Error("Not a function or call");
+    }
+
+    callee(): NodeRef {
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall") throw new Error("Not a call");
+        return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
+    }
+
+    argumentCount(): uint32 {
+        if (this.#role !== "SourceCall" && this.#role !== "ValueCall") throw new Error("Not a call");
+        return this.#data.syntax.childCount(this.#node) - 1;
+    }
+
+    argumentAt(slot: uint32): NodeRef {
+        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
+        return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, slot + 1).index());
+    }
+
+    argumentAccess(slot: uint32): "ReadArgument" {
+        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
+        return "ReadArgument";
     }
 
     entry(): EntryRef {
-        if (this.#role === "FunctionValue") {
+        if (this.#role === "FunctionValue" || this.#role === "FunctionTarget" || this.#role === "SourceCall") {
             const entry = this.#data.bodies.entryFor(this.#functionTarget());
             if (entry === null) throw new Error("Missing function entry");
             return this.#data.refs.issue("entry", entry.index());

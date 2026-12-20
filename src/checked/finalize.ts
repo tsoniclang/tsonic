@@ -105,12 +105,22 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== (list === null ? "Function" : "FunctionTemplate")
             || bodies.useAt(block, context) !== "Block"
-            || bodies.exitOf(scope, context)?.exit() !== (syntax.childCount(block) === 0 ? "Normal" : "Return")) {
+            || bodies.exitOf(scope, context) !== body) {
             throw new Error("Inconsistent checked entry");
         }
-        if (body.exit() === "Return" && body.exitSource().index() !== syntax.child(block, 0).index()) {
-            throw new Error("Missing return exit");
+        const exit = body.exit();
+        const source = body.exitSource().index();
+        let found = exit === "Normal" && source === block.index();
+        for (let slot: uint32 = 0; slot < syntax.childCount(block); slot += 1) {
+            const statement = syntax.child(block, slot);
+            const returned = syntax.kind(statement) === "Return";
+            if (statement.index() === source) {
+                found = exit === "NoReturn" || (exit === "Return" && returned);
+                break;
+            }
+            if (returned) throw new Error("Skipped return exit");
         }
+        if (!found) throw new Error("Wrong body exit");
         const end = bindings.extent(declaration);
         for (let index = block.index() + 1; index < end; index += 1) {
             const site = new NodeId(index);
@@ -119,10 +129,25 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             if (operation.kind === "Return" && operation.type.index() !== body.resultType().index()) {
                 throw new Error("Wrong return type");
             }
-            if (operation.kind === "FunctionValue") {
+            if (operation.kind === "SourceCall" || operation.kind === "ValueCall") {
+                if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
+                let callee = syntax.child(site, 0);
+                const signature = operation.kind === "SourceCall" ? operation.target.type : operation.signature;
+                if (bodies.actionAt(callee)?.type.index() !== signature.index()
+                    || headers.types().parameterCount(signature) + 1 !== syntax.childCount(site)
+                    || headers.types().resultType(signature).index() !== operation.type.index()) {
+                    throw new Error("Crossed invocation signature");
+                }
+                if (operation.kind === "SourceCall") {
+                    while (syntax.kind(callee) === "GroupedExpression") callee = syntax.child(callee, 0);
+                    if (bodies.actionAt(callee) !== operation.target) throw new Error("Wrong source endpoint");
+                }
+            }
+            if (operation.kind === "FunctionValue" || operation.kind === "FunctionTarget") {
                 const target = bindings.value(syntax, scope, site);
-                if (target === null || target === "Absence" || target.kind !== "Family" || target.count() !== 1
-                    || target.at(0).index() !== operation.declaration.index()
+                if (target === null || target === "Absence" || target.kind !== "Family"
+                    || (operation.kind === "FunctionValue" && target.count() !== 1)
+                    || target.at(operation.slot).index() !== operation.declaration.index()
                     || bodies.entryFor(operation.declaration) === null
                     || operation.type.index() !== headers.callableType(operation.declaration).index()) {
                     throw new Error("Crossed function value");

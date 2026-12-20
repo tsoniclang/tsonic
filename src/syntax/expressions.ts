@@ -20,6 +20,7 @@ type Pending = ExpressionForm | "Consequent";
 
 function priority(form: Pending): uint32 {
     switch (form) {
+        case "Call":
         case "GroupedExpression":
         case "Consequent": return 0;
         case "Conditional": return 1;
@@ -63,6 +64,13 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
     while (true) {
         if (needOperand) {
             const kind = scanner.kind();
+            if (kind === "RParen" && pending.count() !== 0 && pending.at(pending.count() - 1).form === "Call") {
+                const call = pending.pop();
+                events.close("Call", scanner.range(call.start, scanner.end()), call.first);
+                if (!scanner.scan(reports)) return false;
+                needOperand = false;
+                continue;
+            }
             if (kind === "LParen" || kind === "Bang") {
                 if (!reports.enter("expression", pending.count(), scanner.span())) return false;
                 const form = kind === "Bang" ? "LogicalNot" : "GroupedExpression";
@@ -74,10 +82,23 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             needOperand = false;
         }
         const token = scanner.kind();
+        if (token === "LParen") {
+            if (!reports.enter("expression", pending.count(), scanner.span())) return false;
+            const callee = events.at(events.count() - 1);
+            pending.append(new Operator("Call", events.count() - callee.width, callee.span.start()));
+            if (!scanner.scan(reports)) return false;
+            needOperand = true;
+            continue;
+        }
         const infix = binary(token);
         if (pending.count() !== 0) {
             const top = pending.at(pending.count() - 1).form;
-            if (top !== "GroupedExpression" && top !== "Consequent"
+            if (top === "Call" && token === "Comma") {
+                if (!scanner.scan(reports)) return false;
+                needOperand = true;
+                continue;
+            }
+            if (top !== "GroupedExpression" && top !== "Consequent" && top !== "Call"
                 && (infix === null || priority(top) >= priority(infix))
                 && !(top === "Conditional" && token === "Question")) {
                 const operator = pending.pop();
@@ -102,7 +123,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             needOperand = true;
         } else {
             if (token !== "RParen") return failure(scanner, reports, "RParen", "Expression", false);
-            events.close("GroupedExpression", scanner.range(operator.start, scanner.end()), operator.first);
+            events.close(operator.form, scanner.range(operator.start, scanner.end()), operator.first);
         }
         if (!scanner.scan(reports)) return false;
     }

@@ -34,10 +34,14 @@ export type SourceCode =
     | "BODY02"
     | "BODY03"
     | "BODY04"
-    | "BODY05";
+    | "BODY05"
+    | "CALL01"
+    | "CALL02"
+    | "CALL03"
+    | "CALL04";
 
 export type SyntaxCharge = "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type SemanticCharge = "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
+export type SemanticCharge = "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"
     | "selection" | "publication" | "substitution" | "relation";
 type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
 

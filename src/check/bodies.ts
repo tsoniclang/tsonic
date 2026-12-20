@@ -5,7 +5,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkStatement } from "./expressions.js";
-import { type Bodies, BodyBuilder, CheckedBody } from "./operations.js";
+import { type Bodies, BodyBuilder, CheckedBody, type ExitKind } from "./operations.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
@@ -31,20 +31,27 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const kind = headers.types().kind(result);
         const count = syntax.childCount(block);
         let valid = true;
+        let exit: ExitKind = "Normal";
+        let source = block;
         for (let index: uint32 = 0; index < count; index += 1) {
             const statement = syntax.child(block, index);
-            if (!checkStatement(syntax, bindings, headers, id, builder, statement, reports)) valid = false;
+            const completion = checkStatement(syntax, bindings, headers, id, builder, statement, reports);
             if (reports.stopped()) return null;
+            if (completion === null) valid = false;
+            const terminator = completion ?? (syntax.kind(statement) === "Return" ? "Return" : "Normal");
+            if (exit === "Normal" && terminator !== "Normal") {
+                exit = terminator;
+                source = statement;
+            }
         }
-        const returned = count === 0 ? null : syntax.child(block, 0);
-        if (returned === null && kind !== "Void") {
+        if (exit === "Normal" && kind !== "Void") {
             const bodySpan = syntax.span(block);
             const end = bodySpan.end();
             if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), kind))) return null;
             valid = false;
         }
         builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,
-            headers.callableType(id), result, returned) : null);
+            headers.callableType(id), result, exit, source) : null);
     }
     builder.outsideDeclarations(syntax.count());
     return builder.finish();

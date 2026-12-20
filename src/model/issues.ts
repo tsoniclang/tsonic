@@ -91,7 +91,15 @@ export class Finding {
         return new Finding("BODY05", span, declaration, "Callable", null, null, null);
     }
 
-    static mismatch(code: "BODY02" | "BODY03" | "BODY04", span: Span, origin: Span | null,
+    static callArity(span: Span, origin: Span | null, expected: uint32, actual: uint32): Finding {
+        return new Finding("CALL02", span, origin, expected, actual, null, null);
+    }
+
+    static ambiguousCall(span: Span, declaration: Span): Finding {
+        return new Finding("CALL04", span, declaration, null, null, null, null);
+    }
+
+    static mismatch(code: "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(code, span, origin, expected, actual, null, null);
     }
@@ -225,6 +233,10 @@ function rank(code: SourceCode): uint32 {
         case "LINK04": return 31;
         case "LINK05": return 32;
         case "LINK06": return 33;
+        case "CALL01": return 34;
+        case "CALL02": return 35;
+        case "CALL03": return 36;
+        case "CALL04": return 37;
     }
 }
 

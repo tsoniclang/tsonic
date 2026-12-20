@@ -69,3 +69,63 @@ shadowing parameter and module function, a copied and a read occurrence,
 invalid unreachable operands, string escapes, distinct contexts, dynamic
 short-circuit order, and exact and insufficient work, depth and node
 budgets. Runtime order is also an execution requirement on the JS target.
+
+## Calls and ordinary expression statements
+
+A postfix call binds before prefix operations. Save its callee's complete
+range on the operator stack at the opening parenthesis. Close pending
+operators inside each argument at comma or right parenthesis; never pop
+through grouping or a conditional waiting for its colon. Retain the callee
+as child zero and the actuals in source order. Empty and trailing-comma
+lists are distinct from missing arguments. A statement may discard a
+completed ordinary expression. Preserve the statement and its expression;
+a newline before a continuing call does not end that expression.
+
+Resolve a grouped or bare lexical function family once, leaving its name
+pending until the inputs are known. A parameter, conditional or returned
+callable is instead an actual evaluated operand. Check every independent
+child left to right even when another operand has failed. No call requests
+the body it selects. For example, two modules can import one another's
+functions and call in both directions. Publication closes the source
+endpoints against actual completed entries.
+
+For established types and fixed read parameters use the following slice
+of [overload resolution](../../GENERICS.md#overloads):
+
+1. Debit one candidate unit per visible declaration before examining it.
+   Filter by arity. Never skip an unimplemented generic candidate of matching
+   arity and choose an ordinary overload in its place.
+2. Debit the input width before testing each matching signature, also for
+   callable values. Require identity or union inclusion for each read.
+   Use the ordinary relation meter for further traversal. Do not issue
+   speculative errors, transfers or return-context conversions.
+3. Prefer exact to inclusion at each position. A provisional winner can
+   be displaced by a dominating candidate, but publish only after it
+   dominates **every** other viable signature. A unique maximum in this
+   finite partial order must dominate all others. Charge each comparison's
+   width before reading slots. Never total up the ranks. For example,
+   exactness vectors (1,1,0) and (0,0,1) tie; (1,1,1) beats both.
+4. A SourceCall and its FunctionTarget share one selected declaration
+   and family position. A ValueCall has the actual callee use instead.
+   Read the callee and the ordered arguments by `callee()` and
+   `argumentAt(slot)` in the call context. `argumentAccess(slot)` describes
+   the selected formal's access; plain parameters take ReadArgument.
+   `callableType()` supplies the signature, `type()` the result.
+   A ValueCall cannot provide `entry()` or `declaration()`. A bare function
+   passed as a value remains FunctionValue, not an invocation.
+
+CALL01 reports a non-callable operand. CALL02 reports a supplied arity
+without a matching signature; CALL03 identifies an actual rejected at its
+formal. CALL04 reports incomparable or equally good candidates. An invalid
+selected result is BODY02 at the return, never permission to retry.
+
+Track normal continuation separately from the existence of a typed use.
+In a straight-line block the first reached return or statement without a
+normal continuation determines the exit. `NoReturn` identifies the owning
+statement. A never-producing call in a mandatory argument prevents the
+enclosing statement from completing, but one on the right of `&&` alone
+does not. A conditional with a completing test can continue if either
+branch can. A void procedure does complete normally but supplies no
+value for an absence test. Check later statements independently, even
+after abrupt control. General ownership, effect and cleanup alternatives
+follow the [checked invocation contract](../../LLD.md#example-a-selected-invocation).

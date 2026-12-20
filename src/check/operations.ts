@@ -9,11 +9,12 @@ type HeaderUse = "Function" | "FunctionTemplate" | "DefiningName" | "Parameter" 
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
 type Evaluation = "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
-    | "Equal" | "NotEqual" | "Conditional" | "Return";
+    | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type Access = "ParameterRead" | "ParameterCopy";
-export type UseKind = HeaderUse | Evaluation | Access | "FunctionValue";
-export type ExitKind = "Normal" | "Return";
-export type Action = EvaluationAction | ParameterAccess | FunctionValue;
+type NamedUse = "FunctionValue" | "FunctionTarget";
+export type UseKind = HeaderUse | Evaluation | Access | NamedUse | "SourceCall" | "ValueCall";
+export type ExitKind = "Normal" | "Return" | "NoReturn";
+export type Action = EvaluationAction | ParameterAccess | NamedFunction | SourceCall | ValueCall;
 
 export class EvaluationAction {
     readonly kind: Evaluation;
@@ -37,14 +38,40 @@ export class ParameterAccess {
     }
 }
 
-export class FunctionValue {
-    readonly kind: "FunctionValue" = "FunctionValue";
+export class NamedFunction {
+    readonly kind: NamedUse;
     readonly type: TypeId;
     readonly declaration: DeclarationId;
+    readonly slot: uint32;
 
-    constructor(type: TypeId, declaration: DeclarationId) {
+    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32) {
+        this.kind = kind;
         this.type = type;
         this.declaration = declaration;
+        this.slot = slot;
+    }
+}
+
+export class SourceCall {
+    readonly kind: "SourceCall" = "SourceCall";
+    readonly type: TypeId;
+    readonly target: NamedFunction;
+
+    constructor(result: TypeId, target: NamedFunction) {
+        if (target.kind !== "FunctionTarget") throw new Error("Missing source target");
+        this.type = result;
+        this.target = target;
+    }
+}
+
+export class ValueCall {
+    readonly kind: "ValueCall" = "ValueCall";
+    readonly type: TypeId;
+    readonly signature: TypeId;
+
+    constructor(result: TypeId, signature: TypeId) {
+        this.type = result;
+        this.signature = signature;
     }
 }
 
@@ -96,11 +123,13 @@ export class CheckedBody {
     private readonly local: uint32;
     private readonly signature: uint32;
     private readonly result: uint32;
-    private readonly returned: NodeId | null;
+    private readonly completion: ExitKind;
+    private readonly exitSite: NodeId;
 
     constructor(declaration: DeclarationId, site: NodeId, block: NodeId, scope: ScopeId,
-        callable: TypeId, result: TypeId, returned: NodeId | null) {
-        this.returned = returned;
+        callable: TypeId, result: TypeId, completion: ExitKind, source: NodeId) {
+        this.completion = completion;
+        this.exitSite = source;
         this.definition = declaration.index();
         this.site = site.index();
         this.block = block.index();
@@ -115,8 +144,8 @@ export class CheckedBody {
     scope(): ScopeId { return new ScopeId(this.local); }
     callableType(): TypeId { return new TypeId(this.signature); }
     resultType(): TypeId { return new TypeId(this.result); }
-    exit(): ExitKind { return this.returned === null ? "Normal" : "Return"; }
-    exitSource(): NodeId { return this.returned ?? this.body(); }
+    exit(): ExitKind { return this.completion; }
+    exitSource(): NodeId { return this.exitSite; }
 }
 
 export class CheckedContext {
