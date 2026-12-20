@@ -63,7 +63,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
         if (signature === null) return null;
         if (seen !== null && seen.insert(member.index(), signature, 0) !== null) continue;
         const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
-            syntax.child(node, 0), headers.receiverAccess(member), claim.head);
+            syntax.child(node, 0), headers.receiverAccess(member), claim.head, null);
         if (methods === null) methods = new Methods(selection);
         else methods.append(selection);
     }
@@ -104,7 +104,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         : builder.substitutions.member(types, base.type, headers.declaredType(member), reports, syntax.span(name));
     if (type === null) return null;
     if (syntax.kind(declaration) !== "Field") {
-        if (!invoked || syntax.typeParameterCount(declaration) !== 0) {
+        if (!invoked) {
             reports.report(Finding.unselected(syntax.span(name), related));
             return null;
         }
@@ -114,7 +114,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         const receiver = syntax.child(node, 0);
         const access = shared ? "Static" : headers.receiverAccess(member);
-        return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null));
+        return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
     if (destination !== null) {
         const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : "Ready";

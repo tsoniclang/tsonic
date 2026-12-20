@@ -54,12 +54,13 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const winner = select(syntax, node, builder, headers, candidates, literals, reports);
     if (winner === null) return null;
-    const declaration = candidates.at(winner);
-    const signature = headers.callableType(declaration);
+    const declaration = candidates.at(winner.position);
+    const signature = winner.signature;
     const types = headers.types();
     if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;
+    if (winner.actuals !== null) builder.demand(node);
     const result = types.resultType(signature);
-    if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature);
+    if (!update) return new SlotCall("OperatorCall", result, operator, declaration, signature, winner.actuals);
     const first = syntax.child(node, 0);
     const place = builder.action(first);
     if (place === null) throw new Error("Missing update destination");
@@ -68,7 +69,7 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
             types.kind(place.type), types.kind(result)));
         return null;
     }
-    return new SlotCall("OperatorUpdate", types.primitive("Void"), operator, declaration, signature);
+    return new SlotCall("OperatorUpdate", types.primitive("Void"), operator, declaration, signature, winner.actuals);
 }
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: Headers,

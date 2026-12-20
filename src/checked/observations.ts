@@ -5,7 +5,7 @@ import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability }
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { isUint32, type uint32 } from "../platform/core.js";
-import type { ArgumentAccess, TypeKind } from "../types/formation.js";
+import type { ArgumentAccess, TypeKind, TypeList } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -235,12 +235,25 @@ export class CheckedEntry {
     callableType(): TypeRef { return this.#data.refs.issue("type", this.#record.callableType().index()); }
     resultType(): TypeRef { return this.#data.refs.issue("type", this.#record.resultType().index()); }
 
+    typeArgumentCount(): uint32 {
+        const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
+        return instance?.argumentsList()?.count() ?? 0;
+    }
+
+    typeArgument(position: uint32): TypeRef {
+        const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
+        const argumentsList = instance?.argumentsList() ?? null;
+        if (argumentsList === null) throw new RangeError("No entry arguments");
+        return this.#data.refs.issue("type", argumentsList.at(position).index());
+    }
+
     containingType(): TypeRef | null {
         const declaration = this.#record.declaration();
         const parent = this.#data.bindings.parent(declaration);
         if (parent === null || this.#data.syntax.kind(this.#record.functionNode()) === "StaticMethod") return null;
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const receiver = context.instance === null ? this.#data.headers.declaredType(parent) : context.instance.receiver;
+        if (receiver === null) throw new Error("Missing instance receiver");
         return this.#data.refs.issue("type", receiver.index());
     }
 }
@@ -479,6 +492,24 @@ export class CheckedUse {
         if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
+    }
+
+    #arguments(): TypeList | null {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "OperatorCall" || action?.kind === "OperatorUpdate" || action?.kind === "MethodTarget"
+            || action?.kind === "MethodName" || action?.kind === "FunctionTarget") return action.actuals;
+        if (action?.kind === "SourceCall" || action?.kind === "MethodCall") return action.target.actuals;
+        throw new Error("No named selection");
+    }
+
+    typeArgumentCount(): uint32 {
+        return this.#arguments()?.count() ?? 0;
+    }
+
+    typeArgument(position: uint32): TypeRef {
+        const argumentsList = this.#arguments();
+        if (argumentsList === null) throw new RangeError("No type arguments");
+        return this.#type(argumentsList.at(position));
     }
 
     argumentCount(): uint32 {

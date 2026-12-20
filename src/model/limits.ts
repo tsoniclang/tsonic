@@ -68,6 +68,7 @@ export type SourceCode =
     | "CALL03"
     | "CALL04"
     | "CALL05"
+    | "CALL06"
     | "ACCESS01"
     | "ACCESS02"
     | "ACCESS03"

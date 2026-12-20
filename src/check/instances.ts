@@ -6,15 +6,16 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
-import type { Partition, Types } from "../types/formation.js";
+import type { Partition, TypeList, Types } from "../types/formation.js";
 import type { Environment, Substitutions } from "../types/substitution.js";
 
 export class Instance {
     readonly ordinal: uint32;
     readonly declaration: DeclarationId;
-    readonly receiver: TypeId;
+    readonly receiver: TypeId | null;
     readonly signature: TypeId;
     readonly result: TypeId;
+    readonly enclosing: Environment | null;
     readonly environment: Environment;
     readonly site: Span;
     private images = new PairIndex();
@@ -22,21 +23,28 @@ export class Instance {
     private partitions = new List<Partition>();
     private published: EntryId | null = null;
 
-    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId, signature: TypeId, result: TypeId,
-        environment: Environment, site: Span) {
+    constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, result: TypeId,
+        enclosing: Environment | null, environment: Environment, site: Span) {
         this.ordinal = ordinal;
         this.declaration = declaration;
         this.receiver = receiver;
         this.signature = signature;
         this.result = result;
+        this.enclosing = enclosing;
         this.environment = environment;
         this.site = site;
+    }
+
+    argumentsList(): TypeList | null {
+        return this.environment.owner.index() === this.declaration.index() ? this.environment.argumentsList : null;
     }
 
     prepare(this: mut<Instance>, types: mut<Types>, substitutions: mut<Substitutions>, type: TypeId,
         reports: mut<Reports>, site: Span): boolean {
         if (!types.open(type) || this.images.lookup(type.index(), 0) !== null) return true;
-        const actual = substitutions.project(types, this.environment, type, reports, site);
+        const outer = this.enclosing === null ? type : substitutions.project(types, this.enclosing, type, reports, site);
+        if (outer === null) return false;
+        const actual = substitutions.project(types, this.environment, outer, reports, site);
         if (actual === null) return false;
         if (types.open(actual)) throw new Error("Unclosed body type");
         this.images.insert(type.index(), 0, actual.index());
@@ -87,22 +95,24 @@ export class Instances {
     private requests = new List<Instance>();
     private edges = new PairIndex();
     private targets = new List<Destination>();
+    private argumentsCount: uint32 = 0;
     private order: Uint32Vector | null = null;
 
     count(): uint32 { return this.requests.count(); }
 
     request(position: uint32): Instance { return this.requests.at(position); }
 
-    find(declaration: DeclarationId, receiver: TypeId): Instance | null {
-        const position = this.keys.lookup(declaration.index(), receiver.index());
+    find(declaration: DeclarationId, key: uint32): Instance | null {
+        const position = this.keys.lookup(declaration.index(), key);
         return position === null ? null : this.requests.at(position);
     }
 
-    register(this: mut<Instances>, declaration: DeclarationId, receiver: TypeId, signature: TypeId, result: TypeId,
-        environment: Environment, site: Span): Instance {
+    register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, result: TypeId,
+        enclosing: Environment | null, environment: Environment, site: Span): Instance {
         const position = this.requests.count();
-        if (this.keys.insert(declaration.index(), receiver.index(), position) !== null) throw new Error("Duplicate instance key");
-        const row = new Instance(position + 1, declaration, receiver, signature, result, environment, site);
+        if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
+        const row = new Instance(position + 1, declaration, receiver, signature, result, enclosing, environment, site);
+        this.argumentsCount += row.argumentsList()?.count() ?? 0;
         this.requests.append(row);
         return row;
     }
@@ -123,7 +133,7 @@ export class Instances {
         const site = this.requests.at(0).site;
         let width: uint32 = 1;
         while (width < count) {
-            if (!reports.admitWork("ordering", count, site)) return false;
+            if (!reports.admitWork("ordering", count, site) || !reports.admitWork("ordering", this.argumentsCount, site)) return false;
             width = nextMergeWidth(width, count);
         }
         this.order = orderedPositions(count, (left, right) => {
@@ -132,8 +142,18 @@ export class Instances {
             if (first.declaration.index() !== second.declaration.index()) {
                 return first.declaration.index() < second.declaration.index() ? -1 : 1;
             }
-            if (first.receiver.index() === second.receiver.index()) return 0;
-            return first.receiver.index() < second.receiver.index() ? -1 : 1;
+            const firstOwner = first.receiver?.index() ?? 0;
+            const secondOwner = second.receiver?.index() ?? 0;
+            if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
+            const firstInputs = first.argumentsList();
+            const secondInputs = second.argumentsList();
+            if (firstInputs === null || secondInputs === null) return 0;
+            for (let index: uint32 = 0; index < firstInputs.count(); index += 1) {
+                const one = firstInputs.at(index).index();
+                const two = secondInputs.at(index).index();
+                if (one !== two) return one < two ? -1 : 1;
+            }
+            return 0;
         });
         return true;
     }

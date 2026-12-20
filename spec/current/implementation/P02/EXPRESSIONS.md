@@ -218,8 +218,21 @@ For established types and fixed positional parameters use the following slice
 of [overload resolution](../../GENERICS.md#overloads):
 
 1. Debit one candidate unit per visible declaration before examining it.
-   Filter by arity. Never skip an unimplemented generic candidate of matching
-   arity and choose an ordinary overload in its place.
+   Filter by value arity. For a generic trial charge its binder vector,
+   check the explicitly supplied prefix by kind and require an explicit
+   head for every constructor slot. Expose applications of that head
+   before matching. For example, a supplied `Wrap<X> = Box<X>` exposes
+   the Box input; `Erased<X> = int32` leaves no equation for X.
+   Match typed arguments first, traversing matching nominal or application
+   heads and callable inputs and result. Visit each structural pair once
+   per trial and debit nested widths before descent. Bind only the
+   candidate's free parameters; require identity on repetition. A never
+   operand supplies no equation. Then use pending literal defaults for
+   unbound direct parameters. Two such defaults must agree. Test transfer
+   capabilities and explicit interface claims after applying enclosing
+   and own arguments. Keep failures private to the trial. Do not use the
+   desired result, guess a constructor or add an obligation to the caller
+   for a rejected candidate.
 2. Debit the input width before testing each matching signature, also for
    callable values. Test identity or union inclusion for value fit.
    Use the ordinary relation meter for further traversal. Do not issue
@@ -313,7 +326,9 @@ unknown match in an open template preserves the input on both edges.
 
 CALL01 reports a non-callable operand. CALL02 reports a supplied arity
 without a matching signature; CALL03 identifies an actual rejected at its
-formal. CALL04 reports incomparable or equally good candidates. An invalid
+formal. CALL04 reports incomparable or equally good candidates. CALL06
+identifies an inconsistent or undetermined type argument and relates
+the conflicting input or unsolved binder. An invalid
 selected result is BODY02 at the return, never permission to retry.
 
 Track normal continuation separately from the existence of a typed use.

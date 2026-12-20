@@ -3,16 +3,53 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
+import { List } from "../platform/list.js";
+import type { ValueRequirements } from "../types/substitution.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
 import type { SignatureFormation } from "./annotations.js";
 import { acceptsRestrictions, type Contract, Contracts } from "./contracts.js";
 
+class MethodPair {
+    readonly required: DeclarationId;
+    readonly candidate: DeclarationId;
+
+    constructor(required: DeclarationId, candidate: DeclarationId) {
+        this.required = required;
+        this.candidate = candidate;
+    }
+}
+
 export class Conformance {
     readonly contracts = new Contracts();
     readonly implementations = new PairIndex();
     readonly requirements = new PairIndex();
+    private pending = new List<MethodPair>();
+
+    implement(this: mut<Conformance>, head: uint32, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
+        this.implementations.insert(head, required.index(), candidate.index());
+        if (generic) this.pending.append(new MethodPair(required, candidate));
+    }
+
+    checkDomains(this: mut<Conformance>, syntax: Syntax, types: mut<Types>, values: ValueRequirements, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
+            const pair = this.pending.at(index);
+            const definition = syntax.definition(pair.required.index());
+            const count = syntax.typeParameterCount(definition);
+            const site = syntax.span(syntax.definitionName(syntax.definition(pair.candidate.index())));
+            if (!reports.admitWork("conformance", count, site)) return false;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
+                    || types.transferBound(pair.required, slot) !== null
+                    || this.contracts.forType(types.parameter(pair.required, slot)) !== null) continue;
+                if (!reports.report(Finding.member("IMPL02", site, syntax.span(syntax.definitionName(definition))))) return false;
+                break;
+            }
+        }
+        this.pending = new List<MethodPair>();
+        return true;
+    }
 }
 
 function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>, required: DeclarationId,
@@ -79,7 +116,7 @@ function checkClaim(syntax: Syntax, bindings: Bindings, types: mut<Types>, forma
                 syntax.span(bindings.nameNode(candidate)), syntax.span(name)))) return false;
             continue;
         }
-        results.implementations.insert(head.index(), index, candidate.index());
+        results.implement(head.index(), required, candidate, syntax.typeParameterCount(member) !== 0);
     }
     return true;
 }

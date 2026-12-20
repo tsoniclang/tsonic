@@ -249,7 +249,7 @@ export class Bodies {
 }
 
 export class BodyBuilder {
-    readonly substitutions = new Substitutions();
+    readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
     readonly roots = new List<NodeId>();
     private definitions: List<Definition | null> | null = new List<Definition | null>();

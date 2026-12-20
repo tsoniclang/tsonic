@@ -1,10 +1,10 @@
+import { Candidate, infer } from "./inference.js";
 import { List } from "../platform/list.js";
 import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -111,70 +111,77 @@ export function candidateType(headers: Headers, family: Candidates, slot: uint32
     return family.kind === "Methods" ? family.method(slot).type : headers.callableType(family.at(slot));
 }
 
-export function select(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: Headers, family: Candidates,
-    literals: PendingOperands | null, reports: mut<Reports>): uint32 | null {
+export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: Headers, family: Candidates,
+    literals: PendingOperands | null, reports: mut<Reports>): Candidate | null {
     const types = headers.types();
     const count = syntax.argumentCount(call);
     const site = syntax.span(call);
-    let winner: uint32 | null = null;
-    let applicable: Uint32Vector | null = null;
-    let rejected: uint32 | null = null;
-    let rejectedArgument: uint32 = 0;
+    let winner: Candidate | null = null;
+    let applicable: List<Candidate> | null = null;
+    let rejected: Finding | null = null;
+    let inference: Finding | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
         const declaration = family.at(slot);
         const definition = syntax.definition(declaration.index());
         if (syntax.parameterCount(definition) !== count) continue;
         if (!headers.resolved(declaration)) return null;
-        if (syntax.typeParameterCount(definition) !== 0) {
-            reports.report(Finding.unselected(syntax.span(syntax.child(call, 0)), syntax.span(syntax.definitionName(definition))));
-            return null;
+        const template = candidateType(headers, family, slot);
+        let candidate: Candidate;
+        if (syntax.typeParameterCount(definition) === 0 && syntax.typeArguments(call) === null) {
+            candidate = new Candidate(slot, template, null);
+        } else {
+            const method = family.kind === "Methods" ? family.method(slot) : null;
+            const trial = infer(syntax, headers, builder, call, slot, declaration, template, method, literals, reports);
+            if (trial === null) return null;
+            if (!trial.isLeft()) {
+                inference ??= trial.right();
+                continue;
+            }
+            candidate = trial.left();
         }
-        const signature = candidateType(headers, family, slot);
+        const signature = candidate.signature;
         const wrong = mismatch(syntax, call, builder, types, signature, literals, reports);
         if (reports.stopped()) return null;
         if (wrong !== null) {
-            if (rejected === null) {
-                rejected = slot;
-                rejectedArgument = wrong;
-            }
+            rejected ??= wrongArgument(syntax, call, builder, types, signature, wrong, definition, literals);
             continue;
         }
         if (winner === null) {
-            winner = slot;
+            winner = candidate;
             continue;
         }
         if (applicable === null) {
-            applicable = new Uint32Vector(family.count());
+            applicable = new List<Candidate>();
             applicable.append(winner);
         }
-        applicable.append(slot);
-        const current = candidateType(headers, family, winner);
-        if (dominates(syntax, call, builder, types, signature, current, literals, reports)) winner = slot;
+        applicable.append(candidate);
+        if (dominates(syntax, call, builder, types, signature, winner.signature, literals, reports)) winner = candidate;
         if (reports.stopped()) return null;
     }
     if (winner === null) {
-        if (rejected === null) {
-            const first = syntax.definition(family.at(0).index());
-            reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
-        } else {
-            const failed = family.at(rejected);
-            reports.report(wrongArgument(syntax, call, builder, types, candidateType(headers, family, rejected), rejectedArgument,
-                syntax.definition(failed.index()), literals));
-        }
+        const first = syntax.definition(family.at(0).index());
+        reports.report(rejected ?? inference ?? Finding.callArity(site, syntax.span(syntax.definitionName(first)),
+            syntax.parameterCount(first), count));
         return null;
     }
-    const signature = candidateType(headers, family, winner);
     if (applicable !== null) {
         for (let index: uint32 = 0; index < applicable.count(); index += 1) {
-            const slot = applicable.at(index);
-            if (slot === winner) continue;
-            const other = family.at(slot);
-            if (dominates(syntax, call, builder, types, signature, candidateType(headers, family, slot), literals, reports)) continue;
+            const other = applicable.at(index);
+            if (other.position === winner.position) continue;
+            if (dominates(syntax, call, builder, types, winner.signature, other.signature, literals, reports)) continue;
             if (!reports.stopped()) {
-                const name = syntax.definitionName(syntax.definition(other.index()));
+                const name = syntax.definitionName(syntax.definition(family.at(other.position).index()));
                 reports.report(Finding.ambiguousCall(site, syntax.span(name)));
             }
             return null;
+        }
+    }
+    if (winner.actuals !== null) {
+        const owner = family.at(winner.position);
+        const supplied = syntax.typeArguments(call);
+        for (let slot: uint32 = 0; slot < winner.actuals.count(); slot += 1) {
+            const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : site;
+            headers.requirements().forward(types, owner, slot, winner.actuals.at(slot), where);
         }
     }
     return winner;

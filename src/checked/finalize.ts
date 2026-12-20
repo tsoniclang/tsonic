@@ -341,7 +341,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                         || member.bound?.index() !== bound?.index()
                         || (bound !== null && (contract?.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
                             || headers.conformance.contracts.atHead(bound).receiver.index() !== base.type.index()
-                            || headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index()))
+                            || (operation.actuals === null && headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index())))
+                        || operation.actuals !== member.actuals
+                        || (operation.actuals?.count() ?? 0) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
                         || operation.base.index() !== syntax.child(site, 0).index()
                         || member.declaration.index() !== operation.declaration.index()
                         || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
@@ -358,6 +360,15 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     throw new Error("Crossed field selection");
                 }
             }
+            if (!template && (operation.kind === "SourceCall" || operation.kind === "MethodCall"
+                || operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate")) {
+                const named = operation.kind === "SourceCall" || operation.kind === "MethodCall";
+                const chosen = named ? operation.target.declaration : operation.declaration;
+                const expected = named ? operation.target.type : operation.signature;
+                const selected = bodies.selectedEntry(site, bodies.context(context), chosen);
+                if (selected === null || bodies.entry(selected).declaration().index() !== chosen.index()
+                    || bodies.entry(selected).callableType().index() !== expected.index()) throw new Error("Crossed executable");
+            }
             if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
                 const slot = bindings.operatorMethod(operation.declaration);
                 const update = operation.kind === "OperatorUpdate";
@@ -366,7 +377,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 const right = bodies.actionAt(syntax.child(site, 1));
                 if (slot === null || operation.operator !== slot.operator
                     || operation.operator !== (update ? updateOperator(form) : numericOperator(form))
-                    || headers.callableType(operation.declaration).index() !== operation.signature.index()
+                    || (operation.actuals?.count() ?? 0) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
+                    || (operation.actuals === null && headers.callableType(operation.declaration).index() !== operation.signature.index())
                     || types.parameterCount(operation.signature) !== 2 || left === null || right === null
                     || !((types.kind(left.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(left.type), slot.operator) === slot.family)
                         || (types.kind(right.type) === "Nominal" && bindings.operatorFamily(types.nominalOwner(right.type), slot.operator) === slot.family))
@@ -508,8 +520,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (target === null || target === "Absence" || target.kind !== "Family"
                     || (operation.kind === "FunctionValue" && target.count() !== 1)
                     || target.at(operation.slot).index() !== operation.declaration.index()
-                    || bodies.entryFor(operation.declaration) === null
-                    || operation.type.index() !== headers.callableType(operation.declaration).index()) {
+                    || (operation.actuals?.count() ?? 0) !== syntax.typeParameterCount(bindings.definition(operation.declaration))
+                    || (operation.actuals === null && (bodies.entryFor(operation.declaration) === null
+                        || operation.type.index() !== headers.callableType(operation.declaration).index()))
+                    || (operation.actuals !== null && operation.kind === "FunctionValue")) {
                     throw new Error("Crossed function value");
                 }
             }

@@ -1,4 +1,4 @@
-import type { Partition } from "../types/formation.js";
+import type { Partition, TypeList } from "../types/formation.js";
 import type { PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
@@ -85,9 +85,11 @@ export class MethodSelection {
     readonly base: NodeId;
     readonly access: "Static" | "Read" | "Mut";
     readonly bound: NodeId | null;
+    readonly actuals: TypeList | null;
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | "Read" | "Mut", bound: NodeId | null) {
+        base: NodeId, access: "Static" | "Read" | "Mut", bound: NodeId | null, actuals: TypeList | null) {
+        this.actuals = actuals;
         this.bound = bound;
         this.kind = kind;
         this.type = type;
@@ -148,9 +150,11 @@ export class SlotCall {
     readonly operator: SlotOperator;
     readonly declaration: DeclarationId;
     readonly signature: TypeId;
+    readonly actuals: TypeList | null;
 
     constructor(kind: "OperatorCall" | "OperatorUpdate", type: TypeId, operator: SlotOperator,
-        declaration: DeclarationId, signature: TypeId) {
+        declaration: DeclarationId, signature: TypeId, actuals: TypeList | null) {
+        this.actuals = actuals;
         this.kind = kind;
         this.type = type;
         this.operator = operator;
@@ -238,8 +242,10 @@ export class NamedFunction {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly slot: uint32;
+    readonly actuals: TypeList | null;
 
-    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32) {
+    constructor(kind: NamedUse, type: TypeId, declaration: DeclarationId, slot: uint32, actuals: TypeList | null) {
+        this.actuals = actuals;
         this.kind = kind;
         this.type = type;
         this.declaration = declaration;

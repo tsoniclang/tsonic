@@ -11,16 +11,89 @@ type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 export class ValueRequirements {
     private required = new PairIndex();
     private reasons = new List<ValuePosition>();
+    private dependencies = new PairIndex();
+    private waiting = new List<List<Obligation>>();
+    private ready = new TypeList();
+    private direct = new List<RequiredValue>();
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
         const row = this.required.lookup(owner.index(), slot);
         return row === null ? null : this.reasons.at(row);
     }
 
-    require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
+    private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
         if (this.required.insert(owner.index(), slot, this.reasons.count()) !== null) return false;
         this.reasons.append(reason);
         return true;
+    }
+
+    value(this: mut<ValueRequirements>, types: Types, type: TypeId, reason: ValuePosition,
+        reports: mut<Reports>, site: Span): boolean {
+        const kind = types.kind(type);
+        if (kind === "Void") {
+            reports.report(Finding.simple(reason, site));
+            return false;
+        }
+        if (kind === "Variable") {
+            const variable = types.variable(type);
+            if (this.require(variable.declaration, variable.position, reason)
+                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
+        }
+        return true;
+    }
+
+    forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
+        const kind = types.kind(actual);
+        if (kind !== "Variable" && kind !== "Void") return;
+        const reason = this.get(owner, slot);
+        if (reason !== null) {
+            this.direct.append(new RequiredValue(actual, site, reason));
+            return;
+        }
+        const edge = new Obligation(actual, site);
+        const position = this.waiting.count();
+        const previous = this.dependencies.insert(owner.index(), slot, position);
+        if (previous === null) this.waiting.append(new List<Obligation>());
+        this.waiting.at(previous ?? position).append(edge);
+    }
+
+    finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < this.direct.count(); index += 1) {
+            const edge = this.direct.at(index);
+            if (!reports.admitWork("substitution", 1, edge.site)) return false;
+            this.value(types, edge.actual, edge.reason, reports, edge.site);
+            if (reports.stopped()) return false;
+        }
+        if (this.direct.count() !== 0) this.direct = new List<RequiredValue>();
+        for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
+            const variable = types.variable(this.ready.at(index));
+            const owner = variable.declaration;
+            const slot = variable.position;
+            const row = this.dependencies.lookup(owner.index(), slot);
+            const reason = this.get(owner, slot);
+            if (row === null || reason === null) throw new Error("Missing type obligation");
+            const edges = this.waiting.at(row);
+            for (let position: uint32 = 0; position < edges.count(); position += 1) {
+                const edge = edges.at(position);
+                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                this.value(types, edge.actual, reason, reports, edge.site);
+                if (reports.stopped()) return false;
+            }
+        }
+        this.ready.clear();
+        return true;
+    }
+}
+
+class RequiredValue {
+    readonly actual: TypeId;
+    readonly site: Span;
+    readonly reason: ValuePosition;
+
+    constructor(actual: TypeId, site: Span, reason: ValuePosition) {
+        this.actual = actual;
+        this.site = site;
+        this.reason = reason;
     }
 }
 
@@ -123,55 +196,26 @@ export class Substitutions {
     private environments = new PairIndex();
     private cache = new PairIndex();
     private items = new TypeList();
-    readonly requirements = new ValueRequirements();
-    private dependencies = new PairIndex();
-    private waiting = new List<List<Obligation>>();
-    private ready = new List<TypeId>();
+    private readonly obligations: ValueRequirements | null;
 
-    value(this: mut<Substitutions>, types: Types, type: TypeId, reason: ValuePosition,
-        reports: mut<Reports>, site: Span): boolean {
-        const kind = types.kind(type);
-        if (kind === "Void") {
-            reports.report(Finding.simple(reason, site));
-            return false;
-        }
-        if (kind === "Variable") {
-            const variable = types.variable(type);
-            if (this.requirements.require(variable.declaration, variable.position, reason)
-                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
-        }
-        return true;
-    }
-
-    finishRequirements(this: mut<Substitutions>, types: Types, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
-            const variable = types.variable(this.ready.at(index));
-            const owner = variable.declaration;
-            const slot = variable.position;
-            const row = this.dependencies.lookup(owner.index(), slot);
-            const reason = this.requirements.get(owner, slot);
-            if (row === null || reason === null) throw new Error("Missing type obligation");
-            const edges = this.waiting.at(row);
-            for (let position: uint32 = 0; position < edges.count(); position += 1) {
-                const edge = edges.at(position);
-                if (!reports.admitWork("substitution", 1, edge.site)) return false;
-                this.value(types, edge.actual, reason, reports, edge.site);
-                if (reports.stopped()) return false;
-            }
-        }
-        return true;
-    }
+    constructor(obligations: ValueRequirements | null) { this.obligations = obligations; }
 
     member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,
         reports: mut<Reports>, site: Span): TypeId | null {
+        if (types.argumentCount(receiver) === 0) return template;
+        const enclosing = this.receiver(types, receiver, reports, site);
+        return enclosing === null ? null : this.project(types, enclosing, template, reports, site);
+    }
+
+    receiver(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId,
+        reports: mut<Reports>, site: Span): Environment | null {
         const count = types.argumentCount(receiver);
-        if (count === 0) return template;
         if (!reports.admitWork("substitution", count, site)) return null;
         const argumentsList = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) argumentsList.append(types.argument(receiver, slot));
         const owner = types.nominalOwner(receiver);
         const scope = this.environment(owner, types.internSequence(argumentsList));
-        return this.image(types, owner, template, argumentsList, scope, reports, site);
+        return new Environment(scope, owner, argumentsList);
     }
 
     private environment(this: mut<Substitutions>, owner: DeclarationId, sequence: uint32): uint32 {
@@ -206,15 +250,10 @@ export class Substitutions {
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
             if (types.constructorArity(actual) !== types.binderArity(owner, slot)) return false;
-            const reason = this.requirements.get(owner, slot);
-            if (reason !== null) {
-                if (!this.value(types, actual, reason, reports, site)) return false;
-            } else if (types.kind(actual) === "Variable" || types.kind(actual) === "Void") {
-                const index = this.waiting.count();
-                const previous = this.dependencies.insert(owner.index(), slot, index);
-                if (previous === null) this.waiting.append(new List<Obligation>());
-                this.waiting.at(previous ?? index).append(new Obligation(actual, site));
-            }
+            if (this.obligations === null) continue;
+            const reason = this.obligations.get(owner, slot);
+            if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
+            else if (!this.obligations.value(types, actual, reason, reports, site)) return false;
         }
         return true;
     }

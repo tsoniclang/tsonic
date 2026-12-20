@@ -66,7 +66,7 @@ export class Storage {
     private known = new PairIndex();
     private schemas = new List<Schema>();
     private visited = new PairIndex();
-    private substitutions = new Substitutions();
+    private substitutions = new Substitutions(null);
 
     private project(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         type: TypeId, reports: mut<Reports>): Schema | null {

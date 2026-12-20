@@ -7,7 +7,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type ArgumentAccess, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { Substitutions } from "../types/substitution.js";
+import { Substitutions, ValueRequirements } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
@@ -74,13 +74,13 @@ function callable(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: 
 }
 
 function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations,
-    items: mut<TypeList>, substitutions: mut<Substitutions>, reports: mut<Reports>): TypeId | null {
+    items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
     items.clear();
     for (let arm: uint32 = 0; arm < syntax.childCount(node); arm += 1) {
         const member = syntax.child(node, arm);
         const type = annotations.get(member);
         if (type === null) continue;
-        if (substitutions.value(types, type, "SIG02", reports, syntax.span(member))) items.append(type);
+        if (requirements.value(types, type, "SIG02", reports, syntax.span(member))) items.append(type);
         if (reports.stopped()) return null;
     }
     if (items.count() !== syntax.childCount(node)) return null;
@@ -88,7 +88,7 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 }
 
 function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
-    items: mut<TypeList>, substitutions: mut<Substitutions>, reports: mut<Reports>): TypeId | null {
+    items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
     switch (syntax.kind(node)) {
         case "ArityLiteral":
             reports.report(Finding.kindBound(syntax.span(node)));
@@ -106,12 +106,12 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
             const annotation = syntax.child(node, 1);
             const type = annotations.get(annotation);
             if (type === null) return null;
-            if (!substitutions.value(types, type, "SIG01", reports, syntax.span(annotation))) return null;
+            if (!requirements.value(types, type, "SIG01", reports, syntax.span(annotation))) return null;
             annotations.assign(syntax.child(node, 0), type);
             return type;
         }
         case "FunctionType": return callable(syntax, node, types, annotations);
-        case "UnionType": return union(syntax, node, types, annotations, items, substitutions, reports);
+        case "UnionType": return union(syntax, node, types, annotations, items, requirements, reports);
         default: throw new Error("Unexpected type syntax");
     }
 }
@@ -119,7 +119,8 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
 export class SignatureFormation {
     readonly annotations: Annotations;
     private items = new TypeList();
-    readonly substitutions = new Substitutions();
+    readonly requirements = new ValueRequirements();
+    readonly substitutions = new Substitutions(this.requirements);
 
     constructor(nodes: uint32) { this.annotations = new Annotations(nodes); }
 
@@ -173,7 +174,7 @@ export class SignatureFormation {
     }
 
     private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
-        types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        types: mut<Types>, directInput: boolean, reports: mut<Reports>): TypeId | null {
         if (bindings.wildcardOwner(node) !== null) return types.wildcard();
         const expected = this.kinds.binder(node);
         if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
@@ -205,6 +206,16 @@ export class SignatureFormation {
             reports.report(Finding.notConstructor(syntax.span(head), declared));
             return null;
         }
+        if (directInput && required > 0 && !application) {
+            const template = this.annotations.get(target.site);
+            if (template === null) return null;
+            if (target.position !== null) return template;
+            if (this.kinds.unrestricted(target.owner) && types.kind(template) !== "Void") {
+                return types.constructorType(target.owner, required, template);
+            }
+            reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
+            return null;
+        }
         if (required !== supplied) {
             reports.report(Finding.arity(syntax.span(node), declared, required, supplied));
             return null;
@@ -221,7 +232,7 @@ export class SignatureFormation {
             if (!reports.admitWork("substitution", supplied, syntax.span(node))) return null;
             for (let index: uint32 = 0; index < supplied; index += 1) {
                 const site = syntax.span(syntax.child(node, index + 1));
-                if (!this.substitutions.value(types, this.items.at(index), "SIG01", reports, site)) return null;
+                if (!this.requirements.value(types, this.items.at(index), "SIG01", reports, site)) return null;
             }
             return types.application(template, this.items);
         }
@@ -229,7 +240,7 @@ export class SignatureFormation {
     }
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
-        start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>): boolean {
+        start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null): boolean {
         for (let index = start; index < end; index += 1) {
             const input = new NodeId(index);
             const form = syntax.kind(input);
@@ -251,8 +262,8 @@ export class SignatureFormation {
                 continue;
             }
             const type = kind === "TypeName" || kind === "TypeApplication"
-                ? this.named(syntax, bindings, node, types, reports)
-                : resolve(syntax, node, types, this.annotations, this.items, this.substitutions, reports);
+                ? this.named(syntax, bindings, node, types, direct?.index() === node.index(), reports)
+                : resolve(syntax, node, types, this.annotations, this.items, this.requirements, reports);
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
         }
@@ -267,7 +278,7 @@ export class SignatureFormation {
         if (contract?.kind !== "Source") throw new Error("Missing source constraint");
         if (!this.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
-        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports)) return null;
+        if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
             const actual = this.annotations.get(syntax.child(claim, slot));
             if (actual === null) return null;
@@ -284,9 +295,9 @@ export class SignatureFormation {
         const self = parent === null || kind === "StaticMethod" ? null : this.annotations.get(bindings.definition(parent));
         if (kind === "Field") {
             const annotation = syntax.fieldType(definition);
-            if (!this.resolveRange(syntax, bindings, types, annotation.index(), bindings.extent(id), self, reports)) return null;
+            if (!this.resolveRange(syntax, bindings, types, annotation.index(), bindings.extent(id), self, reports, null)) return null;
             const type = this.annotations.get(annotation);
-            if (type === null || !this.substitutions.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
+            if (type === null || !this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
             this.annotations.assign(bindings.nameNode(id), type);
             return type;
@@ -299,20 +310,28 @@ export class SignatureFormation {
             : kind === "Constructor" ? syntax.body(definition).index() : syntax.result(definition).index();
         const bodyless = alias || kind === "Requirement";
         const end = bodyless ? bindings.extent(id) : syntax.body(definition).index();
-        if (!this.resolveRange(syntax, bindings, types, start, end, self, reports)) return null;
+        if (!this.resolveRange(syntax, bindings, types, start, end, self, reports, null)) return null;
         if (!bodyless) {
             const limit = bindings.extent(id);
+            let pattern: NodeId | null = null;
             for (let position = end + 1; position < limit; position += 1) {
                 const target = new NodeId(position);
                 const form = syntax.kind(target);
+                if (form === "Call" && syntax.typeArguments(target) !== null) {
+                    const name = syntax.ungroup(syntax.child(target, 0));
+                    if (syntax.kind(name) === "ValueName") {
+                        const value = bindings.callTarget(id, target);
+                        if (value !== "Absence" && value?.kind === "PatternOperation") pattern = syntax.typeArguments(target);
+                    }
+                }
                 if (form === "Let" || form === "Const" || form === "UninitializedLet") {
                     const annotation = syntax.localType(target);
                     if (annotation === null) continue;
                     const after = syntax.subtreeEnd(annotation);
-                    if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports)) return null;
+                    if (!this.resolveRange(syntax, bindings, types, annotation.index(), after, self, reports, null)) return null;
                     const type = this.annotations.get(annotation);
                     if (type !== null) {
-                        this.substitutions.value(types, type, "SIG05", reports, syntax.span(annotation));
+                        this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation));
                         if (reports.stopped()) return null;
                     }
                     position = after - 1;
@@ -324,10 +343,22 @@ export class SignatureFormation {
                     if (value !== "Absence" && value?.kind === "Constructor"
                         && !this.kinds.expect(syntax, types, target, value.owner, reports)) return null;
                 }
-                const first = syntax.child(target, form === "TypeArguments" ? 0 : 1);
-                const after = syntax.subtreeEnd(target);
-                if (!this.resolveRange(syntax, bindings, types, first.index(), after, self, reports)) return null;
-                position = after - 1;
+                const first = form === "TypeArguments" ? 0 : 1;
+                for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
+                    const argument = syntax.child(target, slot);
+                    let direct = argument;
+                    while (syntax.kind(direct) === "GroupedType") direct = syntax.child(direct, 0);
+                    const after = syntax.subtreeEnd(argument);
+                    if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
+                        form === "TypeArguments" && pattern?.index() !== target.index() ? direct : null)) return null;
+                    if (pattern?.index() === target.index()) {
+                        const term = this.annotations.get(argument);
+                        if (term !== null && types.kind(term) === "Variable") {
+                            this.requirements.value(types, term, "SIG01", reports, syntax.span(argument));
+                        }
+                    }
+                    position = after - 1;
+                }
             }
         }
         if (receiver !== null) {

@@ -112,6 +112,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         builder.complete(id, valid ? new CheckedBody(id, definition, scope,
             headers.callableType(id), result, ranges) : null);
     }
+    if (!headers.finishDomains(reports)) return null;
     if (!reports.hasErrors() && !specialize(syntax, bindings, headers, builder, reports)) {
         if (reports.stopped()) return null;
         if (!reports.hasErrors()) throw new Error("Unresolved body demand");

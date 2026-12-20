@@ -21,17 +21,29 @@ export class Headers {
     private readonly annotations: Annotations;
     readonly conformance: Conformance;
     private readonly domains: Uint32Vector;
-    readonly requirements: ValueRequirements;
+    private pendingValues: ValueRequirements | null;
 
     constructor(types: Types, syntax: Syntax, annotations: Annotations, domains: Uint32Vector,
         requirements: ValueRequirements, conformance: Conformance, storage: Storage) {
         this.pendingStorage = storage;
         this.conformance = conformance;
-        this.requirements = requirements;
+        this.pendingValues = requirements;
         this.domains = domains;
         this.table = types;
         this.syntax = syntax;
         this.annotations = annotations;
+    }
+
+    requirements(): ValueRequirements {
+        if (this.pendingValues === null) throw new Error("Value requirements already closed");
+        return this.pendingValues;
+    }
+
+    finishDomains(this: mut<Headers>, reports: mut<Reports>): boolean {
+        const values = this.requirements();
+        this.pendingValues = null;
+        return values.finishRequirements(this.table, reports)
+            && this.conformance.checkDomains(this.syntax, this.table, values, reports);
     }
 
     finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
@@ -156,6 +168,6 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
     if (!storage.declare(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkCapabilities(syntax, bindings, types, formation.annotations, reports)) return null;
     if (!checkApplications(syntax, types, formation, conformance.contracts, reports)) return null;
-    if (!formation.substitutions.finishRequirements(types, reports)) return null;
-    return new Headers(types, syntax, formation.annotations, domains, formation.substitutions.requirements, conformance, storage);
+    if (!formation.requirements.finishRequirements(types, reports)) return null;
+    return new Headers(types, syntax, formation.annotations, domains, formation.requirements, conformance, storage);
 }

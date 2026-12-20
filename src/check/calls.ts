@@ -60,11 +60,12 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
             if (headers.types().constructorArity(argument) !== headers.types().binderArity(value.owner, index)) return null;
-            const reason = headers.requirements.get(value.owner, index);
+            const reason = headers.requirements().get(value.owner, index);
             if (reason !== null && headers.types().kind(argument) === "Void") {
                 reports.report(Finding.simple(reason, syntax.span(syntax.child(target, index + 1))));
                 return null;
             }
+            headers.requirements().forward(headers.types(), value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
             argumentsList.append(argument);
         }
         type = headers.types().nominal(value.owner, argumentsList);
@@ -230,17 +231,8 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
-    if (explicit !== null) {
+    if (explicit !== null && named?.kind !== "Family" && named?.kind !== "Methods") {
         const callee = syntax.span(syntax.child(call, 0));
-        if (named?.kind === "Family" || named?.kind === "Methods") {
-            for (let slot: uint32 = 0; slot < named.count(); slot += 1) {
-                const definition = syntax.definition(named.at(slot).index());
-                if (syntax.typeParameterCount(definition) !== 0) {
-                    reports.report(Finding.unselected(callee, syntax.span(syntax.definitionName(definition))));
-                    return null;
-                }
-            }
-        }
         reports.report(Finding.arity(syntax.span(explicit), callee, 0, syntax.childCount(explicit)));
         return null;
     }
@@ -267,18 +259,20 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
     if (named.kind === "Family" || named.kind === "Methods") {
         const winner = select(syntax, call, builder, headers, named, literals, reports);
         if (winner === null) return null;
-        const declaration = named.at(winner);
-        const signature = candidateType(headers, named, winner);
+        const declaration = named.at(winner.position);
+        const signature = winner.signature;
         if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
+        if (syntax.isTemplate(declaration.index())) builder.demand(call);
         if (named.kind === "Methods") {
-            const target = named.method(winner);
-            if (syntax.isTemplate(declaration.index())) builder.demand(call);
+            const method = named.method(winner.position);
+            const target = winner.actuals === null ? method : new MethodSelection("MethodTarget", signature, declaration,
+                method.base, method.access, method.bound, winner.actuals);
             const name = syntax.child(syntax.ungroup(syntax.child(call, 0)), 1);
-            builder.decide(name, new MethodSelection("MethodName", signature, declaration, target.base, target.access, target.bound));
+            builder.decide(name, new MethodSelection("MethodName", signature, declaration, target.base, target.access, target.bound, winner.actuals));
             commitCallee(syntax, call, builder, target);
             return new MethodCall(headers.types().resultType(signature), target);
         }
-        const target = new NamedFunction("FunctionTarget", signature, declaration, winner);
+        const target = new NamedFunction("FunctionTarget", signature, declaration, winner.position, winner.actuals);
         commitCallee(syntax, call, builder, target);
         return new SourceCall(headers.types().resultType(signature), target);
     }

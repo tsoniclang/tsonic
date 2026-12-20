@@ -169,6 +169,17 @@ callable. Neither cancels the original obligation. Report SIG02 or SIG01
 respectively at an application supplying Void. A result-only use in
 `() => T` carries no such restriction.
 
+Propagate along the selected call's actual arguments as well as type
+applications. A caller can precede the body that establishes a value
+requirement. Retain only pending edges to variables and Void, wake a
+variable's dependents once on gaining a requirement, and drain both after
+headers and after body selection. Debit each reached edge before following
+it. Then compare generic implementations against their requirements:
+a body that stores U in a local cannot implement `apply<T>():void`
+for unrestricted T. Report IMPL02 even with no calls. An input T, transfer
+bound or interface bound already excludes Void. Release the work lists
+before publishing.
+
 Exercise nested and reordered applications, a non-injective alias,
 distinct same-spelled binders, a shared graph with exponentially many
 paths, deep arrows, and all lower work limits including a second use
@@ -456,12 +467,14 @@ or an identical unclaimed method supplies no witness. The requirement
 contributes no execution entry; specialization selects an actual class
 member by declaration, not by looking up the spelling in a target.
 
-## Selected member instances
+## Selected callable instances
 
 Check one body against the declaration's parameters. Keep its syntax,
 bindings, selected operations and scope identities. An open body has no
-entry. A concrete constructor or method call needs the selected declaration
-at the **whole containing type**. Equal method signatures on `Cell<boolean>`
+entry. A concrete key consists of the selected declaration, the **whole
+containing type** for an instance member, and the ordered arguments of the
+callable itself. Keep constructor arguments by their supplied identity,
+not their expanded results. Equal method signatures on `Cell<boolean>`
 and `Cell<int32>` do not make these the same key.
 
 1. Admit each non-template executable once in source order. Record its
@@ -483,7 +496,8 @@ and `Cell<int32>` do not make these the same key.
    calling context, not on a shared syntax node.
 4. Publish contiguous contexts per declaration, definition first, then
    concrete keys in canonical order (containing type identity uses
-   the same order as union arms). Enumerate executable entries in
+   the same order as union arms, followed by callable arguments in lexical
+   slot order). Enumerate executable entries in
    that order excluding the template. Validate the entry/context bijection
    and closed signature. `containingType()` on an entry is the selected
    receiver for an instance member, null for a free or static function.

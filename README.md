@@ -77,7 +77,12 @@ does not identify a particular caller's function. A call on `Box<int32>`
 requests an entry for the selected member at that containing type. The
 same syntax node can have a definition context and several concrete
 contexts; use the selected entry's context to read its concrete types.
-Calls with function-level type parameters remain open. The checker distinguishes explicit
+Function, method and operator selections also retain their own type
+arguments. For example, both `combine(1, value)` and `combine(value, 1)`
+infer `uint32` for `combine<T>(left:T,right:T)` when `value` is a
+`uint32`. A template's selected overload stays selected after substitution.
+The caller and the concrete entry expose the same ordered arguments through
+`typeArgumentCount()` and `typeArgument(slot)`. The checker distinguishes explicit
 type arguments from comparisons. For example, `is<Box<int32>>(value)`
 has an exact nominal pattern and one read argument.
 `is<Pair<int32, _>>(value)` accepts any second argument of that

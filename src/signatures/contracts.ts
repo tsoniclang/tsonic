@@ -109,7 +109,7 @@ export class Contracts {
 }
 
 export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
-    actual: TypeId, required: Contract, context: Environment, reports: mut<Reports>, site: Span): Contract | null {
+    actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): Contract | null {
     const nominal = types.kind(actual) === "Nominal";
     const offered = claims.forType(receiver);
     if (offered === null) return null;
@@ -120,7 +120,10 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
         if (candidate.owner.index() !== expected.owner.index()) continue;
         let compatible = true;
         for (let slot: uint32 = 0; slot < expected.argumentsList.count(); slot += 1) {
-            const wanted = substitutions.project(types, context, expected.argumentsList.at(slot), reports, site);
+            const term = expected.argumentsList.at(slot);
+            const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
+            if (outer === null) return null;
+            const wanted = substitutions.project(types, context, outer, reports, site);
             if (wanted === null) return null;
             const template = candidate.argumentsList.at(slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
@@ -137,6 +140,14 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
         if (compatible) return offered.at(index);
     }
     return null;
+}
+
+export function permitsTransfer(types: Types, formal: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const variable = types.variable(formal);
+    const transfer = types.transferBound(variable.declaration, variable.position);
+    if (transfer === null) return true;
+    if (types.kind(actual) === "Void") return false;
+    return transfer === "Movable" || supportsCopy(types, actual, transfer, reports, site);
 }
 
 export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
@@ -166,9 +177,8 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
-            if (types.kind(actual) === "Variable") formation.substitutions.value(types, actual, "SIG01", reports, site);
-            if (types.kind(actual) === "Void" || (transfer !== null && transfer !== "Movable"
-                && !supportsCopy(types, actual, transfer, reports, site))) {
+            if (types.kind(actual) === "Variable") formation.requirements.value(types, actual, "SIG01", reports, site);
+            if (types.kind(actual) === "Void" || !permitsTransfer(types, types.parameter(owner, slot), actual, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
                 continue;
             }
@@ -184,7 +194,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             for (let position: uint32 = 0; position < required.count(); position += 1) {
                 if (!reports.admitWork("conformance", 1, site)) return false;
                 const bound = required.at(position);
-                if (findClaim(types, formation.substitutions, claims, receiver, actual, bound, context, reports, site) === null) {
+                if (findClaim(types, formation.substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
                     if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(bound.head)))) return false;
                 }
             }

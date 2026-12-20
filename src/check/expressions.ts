@@ -192,7 +192,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             return null;
         }
         if (!headers.resolved(first)) return null;
-        return new NamedFunction("FunctionValue", headers.callableType(first), first, 0);
+        return new NamedFunction("FunctionValue", headers.callableType(first), first, 0, null);
     }
     const position = target.slot;
     const signature = headers.callableType(owner);
