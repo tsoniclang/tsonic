@@ -5,9 +5,14 @@ import { test } from "node:test";
 import ts from "typescript";
 
 const inputs = new Map<string, readonly string[]>([
+    ["model/ids.ts", ["../platform/core.js"]],
+    ["model/project.ts", ["../platform/core.js", "../platform/text.js", "./ids.js"]],
     ["model/range.ts", ["../platform/core.js"]],
+    ["model/span.ts", ["../platform/core.js", "./range.js"]],
     ["model/source.ts", ["../platform/core.js", "../platform/text.js", "../platform/uint32-vector.js", "./range.js"]],
+    ["platform/choice.ts", []],
     ["platform/core.ts", []],
+    ["platform/identity.ts", ["./choice.js", "./core.js"]],
     ["platform/text.ts", ["./core.js"]],
     ["platform/text-index.ts", ["./core.js"]],
     ["platform/uint32-vector.ts", ["./core.js"]],

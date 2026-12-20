@@ -1,4 +1,13 @@
-import { isUint32, type uint32 } from "./core.js";
+import { type int32, isUint32, type uint32 } from "./core.js";
+
+export function validLabel(text: string): boolean {
+    return typeof text === "string" && text.length > 0 && text.isWellFormed();
+}
+
+export function compareText(left: string, right: string): int32 {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+}
 
 export class SourceText {
     private readonly text: string;

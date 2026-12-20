@@ -1,0 +1,101 @@
+import type { ImplicitlyCopyable, int32, uint32 } from "../platform/core.js";
+import { compareText, type SourceText, validLabel } from "../platform/text.js";
+import type { ModuleId } from "./ids.js";
+
+export class ModuleKey implements ImplicitlyCopyable {
+    readonly #package: string;
+    readonly #module: string;
+
+    constructor(packageInstance: string, module: string) {
+        this.#package = packageInstance;
+        this.#module = module;
+    }
+
+    static valid(value: ModuleKey): boolean {
+        return typeof value === "object" && value !== null && #package in value
+            && validLabel(value.#package) && validLabel(value.#module);
+    }
+
+    packageInstance(): string {
+        return this.#package;
+    }
+
+    module(): string {
+        return this.#module;
+    }
+
+    compare(other: ModuleKey): int32 {
+        const order = compareText(this.#package, other.#package);
+        return order === 0 ? compareText(this.#module, other.#module) : order;
+    }
+}
+
+export class ProjectLimits implements ImplicitlyCopyable {
+    readonly #modules: uint32;
+    readonly #bytes: uint32;
+    readonly #nodes: uint32;
+    readonly #diagnostics: uint32;
+
+    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32) {
+        this.#modules = modules;
+        this.#bytes = bytes;
+        this.#nodes = nodes;
+        this.#diagnostics = diagnostics;
+    }
+
+    static present(value: ProjectLimits): boolean {
+        return typeof value === "object" && value !== null && #modules in value;
+    }
+
+    modules(): uint32 {
+        return this.#modules;
+    }
+
+    bytes(): uint32 {
+        return this.#bytes;
+    }
+
+    nodes(): uint32 {
+        return this.#nodes;
+    }
+
+    diagnostics(): uint32 {
+        return this.#diagnostics;
+    }
+}
+
+export class UnitSource {
+    private readonly identity: ModuleId;
+    private readonly name: ModuleKey;
+    private readonly path: string;
+    private readonly display: string;
+    private readonly content: SourceText;
+
+    constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText) {
+        this.identity = id;
+        this.name = key;
+        this.path = logicalPath;
+        this.display = diagnosticPath;
+        this.content = text;
+    }
+
+    id(): ModuleId {
+        return this.identity;
+    }
+
+    key(): ModuleKey {
+        return this.name;
+    }
+
+    logicalPath(): string {
+        return this.path;
+    }
+
+    diagnosticPath(): string {
+        return this.display;
+    }
+
+    text(): SourceText {
+        return this.content;
+    }
+}
