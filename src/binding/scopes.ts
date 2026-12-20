@@ -26,7 +26,6 @@ export type ValueBinding = Local | Parameter | ModuleValue | "Absence";
 class BindingRows {
     readonly syntax: Syntax;
     names: Uint32Vector;
-    scopes: Uint32Vector;
     blocks: Uint32Vector;
     owners: Uint32Vector;
     heads: Heads;
@@ -40,9 +39,8 @@ class BindingRows {
         const count = syntax.definitionCount();
         this.syntax = syntax;
         this.names = new Uint32Vector(count);
-        this.scopes = new Uint32Vector(count);
-        this.blocks = new Uint32Vector(count);
-        this.owners = new Uint32Vector(count);
+        this.blocks = new Uint32Vector(syntax.count());
+        this.owners = new Uint32Vector(syntax.count());
         this.heads = new Heads(syntax, core);
         this.resolutions = new Uint32Vector(syntax.count());
     }
@@ -120,9 +118,12 @@ export class Bindings {
     }
 
     blockScope(id: DeclarationId): ScopeId {
-        const position = this.rows.scopes.at(id.index());
-        if (position === 0) throw new RangeError("Not a function");
-        return new ScopeId(position);
+        return this.scopeOf(this.rows.syntax.body(this.definition(id)));
+    }
+
+    scopeOf(block: NodeId): ScopeId {
+        if (this.rows.syntax.kind(block) !== "Block") throw new Error("Expected block");
+        return new ScopeId(this.rows.resolutions.at(block.index()));
     }
 
     ownerOf(scope: ScopeId): DeclarationId | null {
@@ -154,7 +155,7 @@ export class Bindings {
     value(syntax: Syntax, scope: ScopeId, node: NodeId): ValueBinding | null {
         const owner = this.ownerOf(scope);
         if (syntax !== this.rows.syntax || owner === null || (syntax.kind(node) !== "ValueName" && syntax.kind(node) !== "ConstructorName")
-            || node.index() <= this.definition(owner).index() || node.index() >= this.extent(owner)) {
+            || node.index() <= this.blockNode(scope).index() || node.index() >= syntax.subtreeEnd(this.blockNode(scope))) {
             throw new Error("Expected value in this module");
         }
         const row = this.rows.resolutions.at(node.index());
@@ -201,13 +202,9 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
                 const first = syntax.definitionName(syntax.definition(previous));
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
             }
-            if (kind === "Field") {
-                rows.scopes.append(0);
-                continue;
-            }
+            if (kind === "Field") continue;
         }
         if (kind === "TypeAlias" || kind === "Class") {
-            rows.scopes.append(0);
             const key = syntax.nameId(name).index();
             const previous = typeNames.at(key);
             if (previous === 0) {
@@ -219,10 +216,6 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
                 continue;
             }
             if (kind === "TypeAlias") continue;
-        } else {
-            rows.owners.append(position);
-            rows.scopes.append(syntax.fileCount() + rows.owners.count() - 1);
-            rows.blocks.append(syntax.body(definition).index());
         }
         if (parent !== null) continue;
         const conflict = rows.heads.declare(syntax.nameId(name), id);
@@ -274,7 +267,13 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
             next += 1;
         }
         locals.leave(position);
-        if (kind === "Block" && !locals.enter(syntax, syntax.definition(next - 1), node, rows.parameters, reports)) return null;
+        if (kind === "Block") {
+            if (!locals.enter(syntax, syntax.definition(next - 1), node, rows.parameters, reports)) return null;
+            rows.resolutions.append(syntax.fileCount() + rows.blocks.count());
+            rows.owners.append(next - 1);
+            rows.blocks.append(position);
+            continue;
+        }
         if (kind === "DecoratorName") {
             const value = bindings.moduleValue(node);
             const name = syntax.nameId(node);

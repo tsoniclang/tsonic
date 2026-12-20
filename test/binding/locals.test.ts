@@ -10,6 +10,15 @@ test("active names undo the inner block and predeclare later names before a sing
     const root = bindings.blockNode(scope);
     const middle = syntax.child(root, 1);
     const inner = syntax.child(middle, 2);
+    const innerScope = bindings.scopeOf(inner);
+    assert.equal(bindings.scopeCount(), 4);
+    assert.equal(bindings.scopeOf(root).index(), scope.index());
+    assert.equal(bindings.scopeOf(middle).index(), innerScope.index() - 1);
+    assert.equal(bindings.blockNode(innerScope).index(), inner.index());
+    assert.equal(bindings.ownerOf(innerScope)?.index(), 0);
+    const outerName = syntax.child(syntax.child(root, 0), 0);
+    assert.throws(() => bindings.scopeOf(outerName));
+    assert.throws(() => bindings.value(syntax, innerScope, outerName));
     const select = (block: typeof root, slot: number) => {
         const name = syntax.child(syntax.child(block, slot), 0);
         const value = bindings.value(syntax, scope, name);

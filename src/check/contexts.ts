@@ -1,5 +1,5 @@
 import { ContextId, DeclarationId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { Substitutions } from "../types/substitution.js";
@@ -58,21 +58,43 @@ export class Completion {
     }
 }
 
+export class ScopeExits {
+    readonly block: NodeId;
+    readonly first: uint32;
+    readonly after: uint32;
+    readonly normal: boolean;
+    private readonly terminals: List<Completion>;
+
+    constructor(block: NodeId, first: uint32, terminals: List<Completion>, normal: boolean) {
+        this.block = block;
+        this.first = first;
+        this.after = terminals.count();
+        this.normal = normal;
+        this.terminals = terminals;
+    }
+
+    exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
+
+    exit(position: uint32): Completion {
+        if (!isUint32(position) || position >= this.exitCount()) throw new RangeError("Invalid exit");
+        const index = this.first + position;
+        return index === this.after ? new Completion("Normal", this.block) : this.terminals.at(index);
+    }
+}
+
 export class CheckedBody {
     private readonly definition: uint32;
     private readonly site: uint32;
-    private readonly block: uint32;
     private readonly local: uint32;
     private readonly signature: uint32;
     private readonly result: uint32;
-    private readonly exits: List<Completion>;
+    private readonly ranges: List<ScopeExits | null>;
 
-    constructor(declaration: DeclarationId, site: NodeId, block: NodeId, scope: ScopeId,
-        callable: TypeId, result: TypeId, exits: List<Completion>) {
-        this.exits = exits;
+    constructor(declaration: DeclarationId, site: NodeId, scope: ScopeId,
+        callable: TypeId, result: TypeId, ranges: List<ScopeExits | null>) {
+        this.ranges = ranges;
         this.definition = declaration.index();
         this.site = site.index();
-        this.block = block.index();
         this.local = scope.index();
         this.signature = callable.index();
         this.result = result.index();
@@ -80,12 +102,23 @@ export class CheckedBody {
 
     declaration(): DeclarationId { return new DeclarationId(this.definition); }
     functionNode(): NodeId { return new NodeId(this.site); }
-    body(): NodeId { return new NodeId(this.block); }
+    body(): NodeId { return this.root().block; }
     scope(): ScopeId { return new ScopeId(this.local); }
     callableType(): TypeId { return new TypeId(this.signature); }
     resultType(): TypeId { return new TypeId(this.result); }
-    exitCount(): uint32 { return this.exits.count(); }
-    exit(position: uint32): Completion { return this.exits.at(position); }
+    scopeCount(): uint32 { return this.ranges.count(); }
+
+    root(): ScopeExits {
+        const root = this.ranges.at(0);
+        if (root === null) throw new Error("Missing body exits");
+        return root;
+    }
+
+    exits(scope: ScopeId): ScopeExits | null {
+        if (scope.index() < this.local) return null;
+        const slot = scope.index() - this.local;
+        return slot < this.ranges.count() ? this.ranges.at(slot) : null;
+    }
 }
 
 export class CheckedContext {
@@ -152,9 +185,8 @@ export class Bodies {
         return this.sites.role(node);
     }
 
-    exitOf(scope: ScopeId, context: ContextId): CheckedBody | null {
-        const body = this.context(context).body;
-        return body !== null && body.scope().index() === scope.index() ? body : null;
+    exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {
+        return this.context(context).body?.exits(scope) ?? null;
     }
 }
 

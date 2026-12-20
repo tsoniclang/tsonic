@@ -1,5 +1,5 @@
 import type { NamedLink } from "../binding/links.js";
-import type { CheckedBody, CheckedContext } from "../check/contexts.js";
+import type { CheckedBody, CheckedContext, ScopeExits } from "../check/contexts.js";
 import { selectedSignature, type BranchOutcome, type ExitKind, type UseKind } from "../check/operations.js";
 import type { ConversionRule, CoreDeclaration, NumericKind, TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
@@ -456,7 +456,7 @@ export class CheckedUse {
 
     scope(): ScopeRef {
         if (this.#role !== "Block" || this.#owner.body === null) throw new Error("Not a block use");
-        return this.#data.refs.issue("scope", this.#owner.body.scope().index());
+        return this.#data.refs.issue("scope", this.#data.bindings.scopeOf(this.#node).index());
     }
 }
 
@@ -485,11 +485,11 @@ export class CheckedExit {
 
 export class ExitRange {
     readonly #data: ProgramData;
-    readonly #body: CheckedBody;
+    readonly #body: ScopeExits;
     readonly #scope: ScopeRef;
     readonly #context: ContextRef;
 
-    constructor(data: ProgramData, body: CheckedBody, scope: ScopeRef, context: ContextRef) {
+    constructor(data: ProgramData, body: ScopeExits, scope: ScopeRef, context: ContextRef) {
         this.#data = data;
         this.#body = body;
         this.#scope = scope;
@@ -501,7 +501,7 @@ export class ExitRange {
     at(position: uint32): CheckedExit {
         const exit = this.#body.exit(position);
         const source = this.#data.refs.issue("node", exit.source.index());
-        const block = this.#data.refs.issue("node", this.#body.body().index());
+        const block = this.#data.refs.issue("node", this.#body.block.index());
         return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }

@@ -26,10 +26,10 @@ test("exhaustive four-leaf branches agree with enumerating every reachable norma
             assert.equal(reports.errorCount(), 0, input);
             assert.ok(selected);
             const body = bodies.entry(selected);
-            assert.equal(body.exitCount(), exits === 4 ? 4 : exits + 1, input);
-            for (let index = 0; index < body.exitCount(); index += 1) {
-                assert.equal(body.exit(index).kind, "Return");
-                const span = syntax.span(body.exit(index).source);
+            assert.equal(body.root().exitCount(), exits === 4 ? 4 : exits + 1, input);
+            for (let index = 0; index < body.root().exitCount(); index += 1) {
+                assert.equal(body.root().exit(index).kind, "Return");
+                const span = syntax.span(body.root().exit(index).source);
                 assert.equal(input.slice(span.start(), span.end()), index === exits ? "return value;" : "return 0;");
             }
         }

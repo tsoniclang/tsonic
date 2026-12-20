@@ -30,12 +30,32 @@ function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, r
     }
 }
 
-function checkExits(syntax: Syntax, bodies: Bodies, body: CheckedBody): void {
+function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, body: CheckedBody): void {
     const control = new Control(syntax, body.body());
+    const root = body.root();
+    let count: uint32 = 0;
     let next: uint32 = 0;
     while (true) {
         const point = control.point();
         if (point === "End") break;
+        if (point === "Enter") {
+            const node = control.statement();
+            const scope = bindings.scopeOf(node);
+            if (scope.index() !== body.scope().index() + count || bindings.blockNode(scope).index() !== node.index()
+                || bindings.ownerOf(scope)?.index() !== body.declaration().index()) throw new Error("Wrong block binding");
+            count += 1;
+            control.enter(next);
+            continue;
+        }
+        if (point === "Leave") {
+            const closed = control.leave();
+            const exits = body.exits(bindings.scopeOf(closed.node));
+            if (exits === null || exits.block.index() !== closed.node.index()
+                || exits.first !== closed.first || exits.after !== next || exits.normal !== control.live()) {
+                throw new Error("Crossed scope exits");
+            }
+            continue;
+        }
         if (point === "Alternate") {
             control.alternate();
             continue;
@@ -46,7 +66,7 @@ function checkExits(syntax: Syntax, bodies: Bodies, body: CheckedBody): void {
         }
         const statement = control.statement();
         const kind = syntax.kind(statement);
-        const exit = next < body.exitCount() ? body.exit(next) : null;
+        const exit = next < root.exitCount() ? root.exit(next) : null;
         const terminal = exit !== null && exit.source.index() === statement.index();
         if (terminal) {
             if (!control.live() || exit.kind === "Normal" || (exit.kind === "Return" && kind !== "Return")) {
@@ -60,11 +80,11 @@ function checkExits(syntax: Syntax, bodies: Bodies, body: CheckedBody): void {
         control.advance(terminal, action?.kind === "Branch" ? action.outcome : null);
     }
     if (control.live()) {
-        const exit = body.exit(next);
+        const exit = root.exit(next);
         if (exit.kind !== "Normal" || exit.source.index() !== body.body().index()) throw new Error("Missing fallthrough");
         next += 1;
     }
-    if (next !== body.exitCount()) throw new Error("Unconsumed body exit");
+    if (count !== body.scopeCount() || next !== root.exitCount()) throw new Error("Unconsumed body exit");
 }
 
 export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
@@ -83,7 +103,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
         }
     }
-    let functions: uint32 = 0;
+    let scopes: uint32 = 0;
     let entries: uint32 = 0;
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const declaration = bindings.declarationAt(position);
@@ -192,8 +212,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         const annotation = constructor ? null : syntax.result(definition);
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        functions += 1;
         if (body === null) throw new Error("Missing checked body");
+        scopes += body.scopeCount();
         const template = syntax.isTemplate(position);
         const expectedRole = constructor ? template ? "ConstructorTemplate" : "Constructor"
             : form === "Method" ? template ? "MethodTemplate" : "Method"
@@ -215,11 +235,11 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block"
-            || bodies.exitOf(scope, context) !== body) {
+            || bodies.exitOf(scope, context) !== body.root()) {
             throw new Error("Inconsistent checked entry");
         }
         const end = bindings.extent(declaration);
-        checkExits(syntax, bodies, body);
+        checkExits(syntax, bindings, bodies, body);
         for (let index = block.index() + 1; index < end; index += 1) {
             const site = new NodeId(index);
             if (syntax.kind(site) === "Block") {
@@ -465,7 +485,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, block.index(), context, null, body.resultType());
     }
-    if (functions + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
+    if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     if (!selected.isLeft()) {
         const roots = selected.right();
         if (roots !== closure.roots || roots.count() === 0) throw new Error("No library root");

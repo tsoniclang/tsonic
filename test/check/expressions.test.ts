@@ -25,8 +25,8 @@ test("the later return is checked but cannot take over the exit", () => {
     const body = bodies.entry(id);
     const first = syntax.child(body.body(), 0);
     const second = syntax.child(body.body(), 1);
-    assert.equal(body.exitCount(), 1);
-    assert.equal(body.exit(0).source.index(), first.index());
+    assert.equal(body.root().exitCount(), 1);
+    assert.equal(body.root().exit(0).source.index(), first.index());
     assert.equal(bodies.actionAt(first)?.kind, "Return");
     assert.equal(bodies.actionAt(second)?.kind, "Return");
     assert.equal(bodies.actionAt(syntax.child(first, 0))?.kind, "ParameterCopy");

@@ -4,7 +4,21 @@ import { List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BranchOutcome } from "./operations.js";
 
+class Block {
+    readonly kind: "Block" = "Block";
+    readonly node: NodeId;
+    readonly end: uint32;
+    readonly first: uint32;
+
+    constructor(node: NodeId, end: uint32, first: uint32) {
+        this.node = node;
+        this.end = end;
+        this.first = first;
+    }
+}
+
 class Fork {
+    readonly kind: "Fork" = "Fork";
     readonly node: NodeId;
     readonly alternate: uint32;
     readonly end: uint32;
@@ -23,32 +37,45 @@ export class Control {
     private readonly syntax: Syntax;
     private readonly end: uint32;
     private index: uint32;
-    private branches = new List<Fork>();
+    private pending = new List<Block | Fork>();
     private reachable = true;
 
     constructor(syntax: Syntax, block: NodeId) {
         this.syntax = syntax;
         this.end = syntax.subtreeEnd(block);
-        this.index = block.index() + 1;
+        this.index = block.index();
     }
 
     live(): boolean { return this.reachable; }
 
-    private branch(): Fork { return this.branches.at(this.branches.count() - 1); }
+    private branch(): Fork {
+        const frame = this.pending.at(this.pending.count() - 1);
+        if (frame.kind !== "Fork") throw new Error("Expected pending branch");
+        return frame;
+    }
 
-    point(this: mut<Control>): "Statement" | "Alternate" | "Join" | "End" {
-        while (true) {
-            if (this.branches.count() !== 0) {
-                const branch = this.branch();
-                const first = branch.leavesThen === null;
-                const boundary = first ? branch.alternate : branch.end;
-                if (this.index > boundary) throw new Error("Skipped branch edge");
-                if (this.index === boundary) return first ? "Alternate" : "Join";
-            }
-            if (this.index === this.end) return "End";
-            if (this.syntax.kind(this.statement()) !== "Block") return "Statement";
-            this.index += 1;
+    point(): "Enter" | "Leave" | "Statement" | "Alternate" | "Join" | "End" {
+        if (this.pending.count() !== 0) {
+            const frame = this.pending.at(this.pending.count() - 1);
+            const first = frame.kind === "Fork" && frame.leavesThen === null;
+            const boundary = first ? frame.alternate : frame.end;
+            if (this.index > boundary) throw new Error("Skipped control edge");
+            if (this.index === boundary) return frame.kind === "Block" ? "Leave" : first ? "Alternate" : "Join";
         }
+        if (this.index === this.end) return "End";
+        return this.syntax.kind(this.statement()) === "Block" ? "Enter" : "Statement";
+    }
+
+    enter(this: mut<Control>, first: uint32): void {
+        const block = this.statement();
+        this.pending.append(new Block(block, this.syntax.subtreeEnd(block), first));
+        this.index += 1;
+    }
+
+    leave(this: mut<Control>): Block {
+        const block = this.pending.pop();
+        if (block.kind !== "Block" || block.end !== this.index) throw new Error("Expected closing block");
+        return block;
     }
 
     statement(): NodeId { return new NodeId(this.index); }
@@ -61,7 +88,7 @@ export class Control {
             this.index = this.syntax.subtreeEnd(node);
             return;
         }
-        this.branches.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither"));
+        this.pending.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither"));
         this.reachable = this.reachable && outcome !== "Else" && outcome !== "Neither";
         this.index = this.syntax.child(node, 1).index();
     }
@@ -80,6 +107,6 @@ export class Control {
 
     join(this: mut<Control>): void {
         this.reachable = this.thenContinues() || this.reachable;
-        this.branches.pop();
+        this.pending.pop();
     }
 }

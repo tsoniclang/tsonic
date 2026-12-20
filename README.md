@@ -34,8 +34,9 @@ two writable fields, but `edit(p.red, p.red)` cannot.
 
 An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
-a later read of `x` is initialized. Each reachable return and any normal
-fallthrough has an exit in the checked body. Loops remain open. An open
+a later read of `x` is initialized. Each block has its own scope and exit
+range. A return exits every enclosing block; a nested block that falls
+through does not exit its parent. Loops remain open. An open
 template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker

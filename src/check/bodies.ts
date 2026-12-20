@@ -9,7 +9,7 @@ import { Control } from "./control.js";
 import { LocalFlow } from "./locals.js";
 import { Initialization, type Split } from "./initialization.js";
 import { checkStatement } from "./expressions.js";
-import { type Bodies, BodyBuilder, CheckedBody, Completion } from "./contexts.js";
+import { type Bodies, BodyBuilder, CheckedBody, Completion, ScopeExits } from "./contexts.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
@@ -43,11 +43,23 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
         const control = new Control(syntax, block);
         const locals = new LocalFlow(writes);
         const exits = new List<Completion>();
+        const ranges = new List<ScopeExits | null>();
         const branches = new List<Split>();
         let valid = true;
         while (true) {
             const point = control.point();
             if (point === "End") break;
+            if (point === "Enter") {
+                ranges.append(null);
+                control.enter(exits.count());
+                continue;
+            }
+            if (point === "Leave") {
+                const closed = control.leave();
+                const slot = bindings.scopeOf(closed.node).index() - scope.index();
+                ranges.replace(slot, new ScopeExits(closed.node, closed.first, exits, control.live()));
+                continue;
+            }
             if (point === "Alternate") {
                 const split = branches.at(branches.count() - 1);
                 if (!writes.alternate(split, control.live(), syntax.span(control.selection()), reports)) return null;
@@ -79,7 +91,6 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             } else control.advance(terminator !== "Normal", null);
         }
         if (control.live()) {
-            exits.append(new Completion("Normal", block));
             if (!writes.complete(syntax, bindings, block, reports)) valid = false;
             if (reports.stopped()) return null;
         }
@@ -89,8 +100,8 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
             if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation ?? definition), kind))) return null;
             valid = false;
         }
-        builder.complete(id, valid ? new CheckedBody(id, definition, block, scope,
-            headers.callableType(id), result, exits) : null);
+        builder.complete(id, valid ? new CheckedBody(id, definition, scope,
+            headers.callableType(id), result, ranges) : null);
     }
     builder.outsideDeclarations(syntax.count());
     return builder.finish();
