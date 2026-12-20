@@ -25,7 +25,7 @@ test("void functions expose distinct checked entries and uses", () => {
         { declaration: main, body: mainBody, context: mainContext },
     ];
     for (const current of checked) {
-        const definition = bindings.functionNode(current.declaration);
+        const definition = bindings.definition(current.declaration);
         assert.equal(bodies.useAt(definition, current.context), "Function");
         assert.equal(syntax.childCount(definition), 3);
         const name = syntax.child(definition, 0);
@@ -39,8 +39,8 @@ test("void functions expose distinct checked entries and uses", () => {
         const scope = bindings.blockScope(current.declaration);
         assert.equal(bodies.exitOf(scope, current.context)?.exit(), "Normal");
     }
-    assert.equal(bodies.useAt(bindings.functionNode(helper), mainContext), null);
-    assert.equal(bodies.useAt(bindings.functionNode(main), helperContext), null);
+    assert.equal(bodies.useAt(bindings.definition(helper), mainContext), null);
+    assert.equal(bodies.useAt(bindings.definition(main), helperContext), null);
     assert.equal(bodies.exitOf(bindings.blockScope(helper), mainContext), null);
 });
 

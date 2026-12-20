@@ -24,8 +24,8 @@ test("binds declarations, scopes and export links in authored order", () => {
     if (mainOwner === null) assert.fail("Missing main owner");
     assert.equal(helperOwner.index(), helper.index());
     assert.equal(mainOwner.index(), main.index());
-    assert.equal(bindings.blockNode(helperScope).index(), syntax.child(bindings.functionNode(helper), 2).index());
-    assert.equal(bindings.blockNode(mainScope).index(), syntax.child(bindings.functionNode(main), 2).index());
+    assert.equal(bindings.blockNode(helperScope).index(), syntax.child(bindings.definition(helper), 2).index());
+    assert.equal(bindings.blockNode(mainScope).index(), syntax.child(bindings.definition(main), 2).index());
     const helperName = syntax.nameId(bindings.nameNode(helper));
     const mainName = syntax.nameId(bindings.nameNode(main));
     assert.equal(helperName.index(), 0);

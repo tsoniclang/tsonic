@@ -11,7 +11,11 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: Headers
     const builder = new BodyBuilder(syntax.count());
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
-        const definition = bindings.functionNode(id);
+        const definition = bindings.definition(id);
+        if (syntax.kind(definition) === "TypeAlias") {
+            builder.alias(syntax, id, definition, bindings.extent(id, syntax), headers.resolved(id));
+            continue;
+        }
         const name = bindings.nameNode(id);
         const annotation = headers.annotation(id);
         const scope = bindings.blockScope(id);

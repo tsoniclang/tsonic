@@ -1,4 +1,4 @@
-import type { CheckedBody, UseKind } from "../check/operations.js";
+import type { CheckedBody, CheckedContext, UseKind } from "../check/operations.js";
 import type { DeclarationId, EntryId, NodeId, TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { TypeKind } from "../types/formation.js";
@@ -26,11 +26,11 @@ export class CheckedDeclaration {
     }
 
     module(): ModuleRef { return this.#data.refs.issue("module", 0); }
-    functionNode(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.functionNode(this.#id).index()); }
+    definition(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.definition(this.#id).index()); }
+    declaredType(): TypeRef { return this.#data.refs.issue("type", this.#data.headers.declaredType(this.#id).index()); }
     nameNode(): NodeRef { return this.#data.refs.issue("node", this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#data.syntax, this.#id); }
-    callableType(): TypeRef { return this.#data.refs.issue("type", this.#data.headers.callableType(this.#id).index()); }
     resultType(): TypeRef { return this.#data.refs.issue("type", this.#data.headers.resultType(this.#id).index()); }
 }
 
@@ -85,7 +85,7 @@ export class CheckedEntry {
     functionNode(): NodeRef { return this.#data.refs.issue("node", this.#record.functionNode().index()); }
     body(): NodeRef { return this.#data.refs.issue("node", this.#record.body().index()); }
     scope(): ScopeRef { return this.#data.refs.issue("scope", this.#record.scope().index()); }
-    context(): ContextRef { return this.#data.refs.issue("context", this.#id.index()); }
+    context(): ContextRef { return this.#data.refs.issue("context", this.#data.bodies.contextOf(this.#id).index()); }
     callableType(): TypeRef { return this.#data.refs.issue("type", this.#record.callableType().index()); }
     resultType(): TypeRef { return this.#data.refs.issue("type", this.#record.resultType().index()); }
 }
@@ -95,11 +95,11 @@ export class CheckedUse {
     readonly #node: NodeId;
     readonly #context: ContextRef;
     readonly #data: ProgramData;
-    readonly #entry: EntryId;
+    readonly #owner: CheckedContext;
 
-    constructor(data: ProgramData, entry: EntryId, role: UseKind, node: NodeId, context: ContextRef) {
+    constructor(data: ProgramData, owner: CheckedContext, role: UseKind, node: NodeId, context: ContextRef) {
         this.#data = data;
-        this.#entry = entry;
+        this.#owner = owner;
         this.#role = role;
         this.#node = node;
         this.#context = context;
@@ -110,31 +110,39 @@ export class CheckedUse {
     context(): ContextRef { return this.#context; }
 
     declaration(): DeclarationRef {
-        if (this.#role !== "Function" && this.#role !== "DefiningName") throw new Error("Not a declaration use");
-        return this.#data.refs.issue("declaration", this.#data.bodies.entry(this.#entry).declaration().index());
+        if (this.#role === "TypeName") {
+            const type = this.#data.bindings.typeDeclaration(this.#node);
+            if (type === null) throw new Error("Missing bound type");
+            return this.#data.refs.issue("declaration", type.index());
+        }
+        if (this.#role !== "Function" && this.#role !== "DefiningName" && this.#role !== "TypeAlias") {
+            throw new Error("Not a declaration use");
+        }
+        return this.#data.refs.issue("declaration", this.#owner.declaration.index());
     }
 
     callableType(): TypeRef {
         if (this.#role !== "Function") throw new Error("Not a function use");
-        return this.#data.refs.issue("type", this.#data.bodies.entry(this.#entry).callableType().index());
+        return this.#data.refs.issue("type", this.#data.headers.callableType(this.#owner.declaration).index());
     }
 
     entry(): EntryRef {
-        if (this.#role !== "Function") throw new Error("Not a function use");
-        return this.#data.refs.issue("entry", this.#entry.index());
+        if (this.#role !== "Function" || this.#owner.entry === null) throw new Error("Not a function use");
+        return this.#data.refs.issue("entry", this.#owner.entry.index());
     }
 
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
+        if (this.#role === "Function") throw new Error("Use callableType for functions");
         const type = this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#data.refs.issue("type", type.index());
     }
 
     scope(): ScopeRef {
-        if (this.#role !== "Block") throw new Error("Not a block use");
-        return this.#data.refs.issue("scope", this.#data.bodies.entry(this.#entry).scope().index());
+        if (this.#role !== "Block" || this.#owner.entry === null) throw new Error("Not a block use");
+        return this.#data.refs.issue("scope", this.#data.bodies.entry(this.#owner.entry).scope().index());
     }
 }
 

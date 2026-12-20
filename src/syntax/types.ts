@@ -6,7 +6,7 @@ import type { BuiltinForm, Completions } from "./events.js";
 import { binding, failure, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
-function builtin(scanner: Scanner): BuiltinForm | null {
+export function builtin(scanner: Scanner): BuiltinForm | null {
     if (scanner.kind() === "Void") return "VoidType";
     if (scanner.kind() === "BooleanType") return "BooleanType";
     if (scanner.kind() !== "Word" || scanner.decodedName() !== null) return null;
@@ -60,7 +60,7 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
 }
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
-    production: "Parameters" | "Result"): boolean {
+    production: "Parameters" | "Result" | "TypeAlias"): boolean {
     const parents = new List<TypeFrame>();
     let frame = new TypeFrame("Top", events.count(), scanner.start());
     let needAtom = true;
@@ -77,8 +77,8 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             }
             const form = builtin(scanner);
             const span = scanner.span();
+            const decoded = scanner.decodedName();
             if (frame.container === "Group" && frame.first === events.count() && word(scanner.kind())) {
-                const decoded = scanner.decodedName();
                 const illegal = reserved(scanner) ? scanner.spelling() : null;
                 const kind = scanner.kind();
                 if (!scanner.scan(reports)) return false;
@@ -88,21 +88,22 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                         reports.report(Finding.reserved(span, illegal));
                         return false;
                     }
-                    events.name(span, decoded);
+                    events.name("BindingName", span, decoded);
                     if (!input(frame, scanner, events, reports)) return false;
                     continue;
                 }
-                if (form === null) {
+                if (form === null && illegal !== null) {
                     reports.report(Finding.unsupported(span, production, kind));
                     return false;
                 }
             } else {
-                if (form === null) {
+                if (form === null && (scanner.kind() !== "Word" || reserved(scanner))) {
                     return failure(scanner, reports, production === "Result" ? "Result" : "Type", production, word(scanner.kind()));
                 }
                 if (!scanner.scan(reports)) return false;
             }
-            events.leaf(form, span);
+            if (form === null) events.name("TypeName", span, decoded);
+            else events.leaf(form, span);
         }
         if (scanner.kind() === "Pipe") {
             if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;

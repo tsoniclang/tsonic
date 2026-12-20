@@ -11,7 +11,7 @@ function visit(program: CheckedProgram, reference: EntryRef, name: string, expor
     assert.equal(declaration.name(), name);
     assert.equal(declaration.exported(), exported);
     assert.equal(entry.name(), name);
-    assert.equal(entry.functionNode().same(declaration.functionNode()), true);
+    assert.equal(entry.functionNode().same(declaration.definition()), true);
 
     const node = unit.node(entry.functionNode()).value();
     assert.equal(node.exported(), exported);
@@ -22,11 +22,11 @@ function visit(program: CheckedProgram, reference: EntryRef, name: string, expor
     assert.equal(unit.node(binding).value().name(), name);
     assert.equal(node.children().at(2).same(entry.body()), true);
     assert.equal(unit.node(entry.body()).value().children().count(), 0);
-    const types = program.type(declaration.callableType()).value();
+    const types = program.type(declaration.declaredType()).value();
     assert.equal(types.kind(), "Callable");
     assert.equal(types.parameterCount(), 0);
     assert.equal(types.resultType().same(declaration.resultType()), true);
-    assert.equal(declaration.callableType().same(entry.callableType()), true);
+    assert.equal(declaration.declaredType().same(entry.callableType()), true);
     assert.equal(declaration.resultType().same(entry.resultType()), true);
     assert.equal(program.type(entry.resultType()).value().kind(), "Void");
 

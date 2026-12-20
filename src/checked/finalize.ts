@@ -7,13 +7,13 @@ import type { Syntax } from "../syntax/tree.js";
 import { ProgramData } from "./data.js";
 import { CheckedProgram } from "./program.js";
 
-function checkAnnotation(headers: Headers, bodies: Bodies, root: NodeId, end: NodeId, context: ContextId,
+function checkAnnotation(headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
     if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
-    for (let position = root.index(); position < end.index(); position += 1) {
+    for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
-        if ((role !== "Annotation" && role !== "SignatureName" && role !== "SignatureInput")
+        if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
             || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
             throw new Error("Missing annotation use");
         }
@@ -25,25 +25,34 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
     const module = syntax.root();
     if (!syntax.complete() || syntax.unit().id().index() !== bindings.module().index()
         || syntax.childCount(module) !== bindings.count() || headers.count() !== bindings.count()
-        || bodies.count() !== bindings.count() || bodies.contextFor(module) !== null) {
+        || bodies.count() + 1 !== bindings.scopeCount() || bodies.contextCount() !== bindings.count()
+        || bodies.contextFor(module) !== null) {
         throw new Error("Unclosed module");
     }
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const declaration = bindings.declarationAt(position);
         const definition = syntax.child(module, position);
         const name = syntax.child(definition, 0);
+        const id = bodies.entryFor(declaration);
+        const context = bodies.contextFor(definition);
+        if (context === null || bodies.context(context).declaration.index() !== position
+            || bindings.definition(declaration).index() !== definition.index()
+            || bindings.nameNode(declaration).index() !== name.index()
+            || bodies.useAt(name, context) !== "DefiningName") {
+            throw new Error("Inconsistent checked declaration");
+        }
+        if (syntax.kind(definition) === "TypeAlias") {
+            if (id !== null || bodies.useAt(definition, context) !== "TypeAlias") throw new Error("Invalid alias context");
+            checkAnnotation(headers, bodies, syntax.child(definition, 1), bindings.extent(declaration, syntax),
+                context, null, headers.declaredType(declaration));
+            continue;
+        }
         const annotation = syntax.result(definition);
         const block = syntax.body(definition);
         const scope = bindings.blockScope(declaration);
-        const id = bodies.entryFor(declaration);
-        const context = bodies.contextFor(definition);
-        if (id === null || context === null || id.index() !== position || context.index() !== id.index()) {
-            throw new Error("Missing entry or context");
-        }
+        if (id === null || bodies.contextOf(id).index() !== context.index()) throw new Error("Missing entry or context");
         const body = bodies.entry(id);
-        if (bindings.functionNode(declaration).index() !== definition.index()
-            || bindings.nameNode(declaration).index() !== name.index()
-            || bindings.blockNode(scope).index() !== block.index()
+        if (bindings.blockNode(scope).index() !== block.index()
             || headers.annotation(declaration).index() !== annotation.index()
             || body.declaration().index() !== declaration.index()
             || body.functionNode().index() !== definition.index()
@@ -52,7 +61,6 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
             || headers.types().parameterCount(body.callableType()) !== syntax.parameterCount(definition)
             || body.resultType().index() !== headers.resultType(declaration).index()
             || bodies.useAt(definition, context) !== "Function"
-            || bodies.useAt(name, context) !== "DefiningName"
             || bodies.useAt(block, context) !== "Block"
             || bodies.exitOf(scope, context)?.exit() !== "Normal") {
             throw new Error("Inconsistent checked entry");
@@ -68,9 +76,9 @@ export function finish(syntax: Syntax, bindings: Bindings, headers: Headers, bod
                 throw new Error("Inconsistent parameter binding");
             }
             const end = slot + 1 === syntax.parameterCount(definition) ? annotation : syntax.parameter(definition, slot + 1);
-            checkAnnotation(headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
+            checkAnnotation(headers, bodies, syntax.child(parameter, 1), end.index(), context, slot, type);
         }
-        checkAnnotation(headers, bodies, annotation, block, context, null, body.resultType());
+        checkAnnotation(headers, bodies, annotation, block.index(), context, null, body.resultType());
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");

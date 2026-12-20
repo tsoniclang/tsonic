@@ -13,6 +13,9 @@ test("installed-shape declarations distinguish the owners of every public refere
     const cases: [string, number | null][] = [
         ["const node: NodeRef = entry.body(); program.use(node, entry.context());", null],
         ["program.type(program.type(entry.callableType()).value().parameterType(0));", null],
+        ["program.type(program.declaration(entry.declaration()).value().declaredType());", null],
+        ["program.declaration(entry.declaration()).value().functionNode();", 2339],
+        ["program.declaration(entry.declaration()).value().callableType();", 2339],
         ["program.use(entry.body(), entry.context()).value().resultType();", 2339],
         ["source.node(program.type(entry.callableType()).value().parameterType(0));", 2345],
         ["source.node(entry.resultType());", 2345],

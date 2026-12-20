@@ -81,6 +81,6 @@ export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports
         if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
         return false;
     }
-    events.name(name, scanner.decodedName());
+    events.name("BindingName", name, scanner.decodedName());
     return scanner.scan(reports);
 }

@@ -1,4 +1,5 @@
-import { NodeId, TypeId } from "../model/ids.js";
+import type { Bindings } from "../binding/scopes.js";
+import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -81,16 +82,30 @@ function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: m
     }
 }
 
-export function resolveSignature(syntax: Syntax, definition: NodeId, types: mut<Types>,
+export function resolveHeader(syntax: Syntax, bindings: Bindings, id: DeclarationId, types: mut<Types>,
     annotations: mut<Annotations>, items: mut<TypeList>, reports: mut<Reports>): TypeId | null {
-    const name = syntax.child(definition, 0);
-    const block = syntax.body(definition);
-    for (let end = block.index(); end > name.index() + 1; end -= 1) {
-        const node = new NodeId(end - 1);
-        if (syntax.kind(node) === "BindingName") continue;
+    const definition = bindings.definition(id);
+    const name = bindings.nameNode(id);
+    const alias = syntax.kind(definition) === "TypeAlias";
+    const end = alias ? bindings.extent(id, syntax) : syntax.body(definition).index();
+    for (let after = end; after > name.index() + 1; after -= 1) {
+        const node = new NodeId(after - 1);
+        const kind = syntax.kind(node);
+        if (kind === "BindingName") continue;
+        if (kind === "TypeName") {
+            const target = bindings.typeDeclaration(node);
+            if (target !== null) {
+                const type = annotations.get(bindings.definition(target));
+                if (type !== null) annotations.assign(node, type);
+            }
+            continue;
+        }
         const type = resolve(syntax, node, types, annotations, items, reports);
         if (reports.stopped()) return null;
         if (type !== null) annotations.assign(node, type);
     }
-    return callable(syntax, definition, types, annotations, items);
+    const result = alias ? annotations.get(syntax.child(definition, 1))
+        : callable(syntax, definition, types, annotations, items);
+    if (result !== null) annotations.assign(definition, result);
+    return result;
 }

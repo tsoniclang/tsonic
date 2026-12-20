@@ -33,12 +33,12 @@ even on a rejecting path. The `Bindings` owner supplies:
 | --- | --- |
 | `moduleScope()` | Root `ScopeId` |
 | `count()` and `declarationAt(position)` | Definitions in source order as `DeclarationId` |
-| `functionNode(id)` and `nameNode(id)` | The actual owning node IDs |
+| `definition(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
 | `first(name)` | Earliest defining declaration or absence, even for an interned name |
 | `next(id)` | Next declaration in that family or absence |
-| `exported(syntax, id)` | `syntax.isExported(functionNode(id))`, with the same module's syntax, no retained loan or duplicate bit |
+| `exported(syntax, id)` | `syntax.isExported(definition(id))`, with the same module's syntax, no retained loan or duplicate bit |
 
 Allocate the module scope once. Visit the module's explicit function
 children once in order. Allocate a declaration head and an empty child

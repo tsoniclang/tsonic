@@ -26,9 +26,9 @@ test("headers share semantic result and callable types", () => {
     assert.notEqual(headers.callableType(main).index(), headers.callableType(helper).index());
     assert.equal(types.resultType(headers.callableType(helper)).index(), headers.resultType(helper).index());
     assert.equal(types.resultType(headers.callableType(main)).index(), headers.resultType(main).index());
-    assert.equal(headers.annotation(helper).index(), syntax.child(bindings.functionNode(helper), 1).index());
-    assert.equal(headers.annotation(main).index(), syntax.child(bindings.functionNode(main), 1).index());
-    assert.equal(headers.annotation(third).index(), syntax.child(bindings.functionNode(third), 1).index());
+    assert.equal(headers.annotation(helper).index(), syntax.child(bindings.definition(helper), 1).index());
+    assert.equal(headers.annotation(main).index(), syntax.child(bindings.definition(main), 1).index());
+    assert.equal(headers.annotation(third).index(), syntax.child(bindings.definition(third), 1).index());
     assert.throws(() => types.resultType(headers.resultType(helper)));
 });
 
@@ -60,8 +60,8 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
     assert.equal(types.kind(headers.resultType(first)), "Boolean");
     assert.equal(types.kind(headers.resultType(second)), "Void");
     assert.notEqual(headers.resultType(first).index(), headers.resultType(second).index());
-    assert.equal(headers.annotation(first).index(), syntax.child(bindings.functionNode(first), 1).index());
-    assert.equal(headers.annotation(second).index(), syntax.child(bindings.functionNode(second), 1).index());
+    assert.equal(headers.annotation(first).index(), syntax.child(bindings.definition(first), 1).index());
+    assert.equal(headers.annotation(second).index(), syntax.child(bindings.definition(second), 1).index());
     assert.equal(reports.errorCount(), 1);
     const after = reports.rejection(syntax);
     assert.equal(after.count(), 1);

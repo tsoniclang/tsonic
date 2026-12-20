@@ -91,3 +91,30 @@ expose distinct semantic arms, not copies of the source children.
 Test reordering, repeated and nested arms, one absence, different callback
 parameter names, duplicates in a nested scope, invalid arms with independent
 sibling failures, deep right-nesting and the first refused opening.
+
+## Transparent type aliases and checked contexts
+
+Bind every head before linking any type occurrence. A TypeAlias has its
+own declaration, defining name and right-hand annotation. An explicit
+semicolon ends its source range; implicit termination ends it at the
+annotation. Reserve the three base nodes at that boundary. A binding in
+the value namespace cannot satisfy a TypeName. BIND02 names the missing
+decoded type at the authored occurrence. Record the selected declaration
+against each use, not an instruction to perform lookup during a read.
+
+Expand transparent dependencies on an explicit work stack. Each frame
+resumes at the next unread reference within its own header range. An
+edge back to an active alias reports BIND03 on the reference with the
+active declaration name as related evidence. An edge to a completed one
+shares its result, including failure. Resolve in dependency order. Do not
+enter a function body to resolve an alias. This rule is not a ban on
+recursive storage behind a handle; containment has its own owner.
+
+For `type A = B; type B = boolean;`, A and B have different declaration
+references and the same declared type. A TypeName use exposes the actual
+declaration at its edge and the normalized type. CheckedDeclaration exposes
+definition() and declaredType() for either declaration kind. Each alias
+has a declaration checking context; it creates **no executable entry,
+block scope or exit**. Context and entry ranges have distinct bounds. A
+main following aliases must still select the correct entry and reject a
+real alias context paired with its block.

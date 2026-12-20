@@ -54,6 +54,14 @@ export class Finding {
         return new Finding("BIND01", span, first, null, null, null, null);
     }
 
+    static missingType(span: Span, spelling: string): Finding {
+        return new Finding("BIND02", span, null, null, null, null, spelling);
+    }
+
+    static cyclicAlias(span: Span, definition: Span): Finding {
+        return new Finding("BIND03", span, definition, null, null, null, null);
+    }
+
     static overloadedEntry(span: Span, first: Span): Finding {
         return new Finding("ENTRY04", span, first, null, null, null, null);
     }
@@ -163,13 +171,15 @@ function rank(code: SourceCode): uint32 {
         case "SYN09": return 8;
         case "SYN10": return 9;
         case "BIND01": return 10;
-        case "SIG01": return 11;
-        case "SIG02": return 12;
-        case "ENTRY01": return 13;
-        case "ENTRY02": return 14;
-        case "ENTRY03": return 15;
-        case "ENTRY04": return 16;
-        case "BODY01": return 17;
+        case "BIND02": return 11;
+        case "BIND03": return 12;
+        case "SIG01": return 13;
+        case "SIG02": return 14;
+        case "ENTRY01": return 15;
+        case "ENTRY02": return 16;
+        case "ENTRY03": return 17;
+        case "ENTRY04": return 18;
+        case "BODY01": return 19;
     }
 }
 

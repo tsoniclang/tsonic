@@ -4,7 +4,7 @@ import { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, word } from "./grammar.js";
-import { readType } from "./types.js";
+import { builtin, readType } from "./types.js";
 import { Scanner } from "./scan.js";
 import { SyntaxBuilder, type Syntax } from "./tree.js";
 
@@ -23,9 +23,7 @@ class Parser {
         if (!this.scanner.scan(reports)) return null;
         while (this.scanner.kind() !== "End") {
             this.inside = false;
-            if (this.declaration(reports)) {
-                if (!this.scanner.scan(reports)) return null;
-            } else {
+            if (!this.declaration(reports)) {
                 if (reports.stopped()) return null;
                 this.complete = false;
                 if (!this.recover(reports)) break;
@@ -55,10 +53,36 @@ class Parser {
         return this.scanner.scan(reports);
     }
 
+    private atAlias(): boolean {
+        return this.scanner.kind() === "Word" && this.scanner.decodedName() === null && this.scanner.wordIs("type");
+    }
+
+    private alias(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+        if (!this.scanner.scan(reports)) return false;
+        if (builtin(this.scanner) !== null) {
+            const issue = Finding.reserved(this.scanner.span(), this.scanner.spelling());
+            if (reports.report(issue)) this.scanner.scan(reports);
+            return false;
+        }
+        const events = new Completions();
+        if (!binding(this.scanner, events, reports)) return false;
+        if (this.scanner.kind() !== "Assign") return failure(this.scanner, reports, "Assign", "TypeAlias", false);
+        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias")) return false;
+        const terminated = this.scanner.kind() === "Semicolon";
+        if (!terminated && this.scanner.kind() !== "End" && !this.scanner.lineBefore()) {
+            return failure(this.scanner, reports, "Semicolon", "TypeAlias", false);
+        }
+        const end = terminated ? this.scanner.end() : events.at(events.count() - 1).span.end();
+        events.close("TypeAlias", new Span(start, end), 0);
+        if (!this.builder.appendDeclaration(exported, events, reports)) return false;
+        return !terminated || this.scanner.scan(reports);
+    }
+
     private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         const exported = this.scanner.kind() === "Export";
         if (exported && !this.scanner.scan(reports)) return false;
+        if (this.atAlias()) return this.alias(start, exported, reports);
         if (this.scanner.kind() !== "Function") {
             return failure(this.scanner, reports, "Function", "Declaration", this.scanner.kind() !== "End");
         }
@@ -85,7 +109,7 @@ class Parser {
         if (this.scanner.kind() !== "RBrace") return failure(this.scanner, reports, "RBrace", "Block", this.scanner.kind() !== "End");
         events.leaf("Block", new Span(blockStart, this.scanner.end()));
         events.close("Function", new Span(start, this.scanner.end()), 0);
-        return this.builder.appendFunction(exported, events, reports);
+        return this.builder.appendDeclaration(exported, events, reports) && this.scanner.scan(reports);
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
@@ -93,7 +117,7 @@ class Parser {
         while (true) {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;
-            if (depth === 0 && (kind === "Export" || kind === "Function")) return true;
+            if (depth === 0 && (kind === "Export" || kind === "Function" || this.atAlias())) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
             if (kind === "LBrace") depth += 1;
             if (kind === "RBrace") {

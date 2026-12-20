@@ -73,13 +73,17 @@ export class SyntaxBuilder {
         this.pending = new Uint32Vector(unit.text().length + 1);
     }
 
-    appendFunction(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>): boolean {
+    appendDeclaration(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>): boolean {
         const rows = this.rows;
         if (rows === null) throw new Error("Closed syntax");
         const last = events.count() - 1;
         const root = events.at(last);
-        if (root.form !== "Function" || root.width !== events.count()) throw new Error("Incomplete declaration");
-        if (!reports.admitNodes("function", 4, root.span)) return false;
+        if (root.width !== events.count()) throw new Error("Incomplete declaration");
+        if (root.form === "Function") {
+            if (!reports.admitNodes("function", 4, root.span)) return false;
+        } else if (root.form === "TypeAlias") {
+            if (!reports.admitNodes("alias", 3, root.span)) return false;
+        } else throw new Error("Unexpected declaration");
         rows.declarations.append(rows.kinds.count());
         this.pending.append(last);
         let name: uint32 = 0;
@@ -87,7 +91,7 @@ export class SyntaxBuilder {
             const position = this.pending.pop();
             const event = events.at(position);
             let payload: uint32 = 0;
-            if (event.form === "BindingName") {
+            if (event.form === "BindingName" || event.form === "TypeName") {
                 const span = event.span;
                 const word = events.decodedName(name) ?? rows.source.text().slice(span.start(), span.end());
                 name += 1;
@@ -95,7 +99,7 @@ export class SyntaxBuilder {
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form === "Function" && exported) {
+            } else if (position === last && exported) {
                 payload = 1;
             }
             rows.append(event.form, event.span, payload);
@@ -173,12 +177,12 @@ export class Syntax {
     }
 
     isExported(node: NodeId): boolean {
-        if (this.kind(node) !== "Function") throw new Error("Expected function");
+        if (this.kind(node) !== "Function" && this.kind(node) !== "TypeAlias") throw new Error("Expected declaration");
         return this.rows.payloads.at(node.index()) === 1;
     }
 
     nameId(node: NodeId): NameId {
-        if (this.kind(node) !== "BindingName") throw new Error("Expected name");
+        if (this.kind(node) !== "BindingName" && this.kind(node) !== "TypeName") throw new Error("Expected name");
         return new NameId(this.rows.payloads.at(node.index()));
     }
 

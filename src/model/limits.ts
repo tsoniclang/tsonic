@@ -15,6 +15,8 @@ export type SourceCode =
     | "SYN05"
     | "SYN06"
     | "BIND01"
+    | "BIND02"
+    | "BIND03"
     | "SIG01"
     | "SIG02"
     | "ENTRY01"
@@ -23,7 +25,7 @@ export type SourceCode =
     | "ENTRY04"
     | "BODY01";
 
-export type SyntaxCharge = "module" | "function" | "parameter" | "type";
+export type SyntaxCharge = "module" | "function" | "parameter" | "type" | "alias";
 type Operation = "inventory" | "decode" | SyntaxCharge | SourceCode;
 
 export class ChargeSite {

@@ -33,7 +33,7 @@ export function selectApplication(syntax: Syntax, bindings: Bindings, headers: H
         }
         return null;
     }
-    const definition = bindings.functionNode(id);
+    const definition = bindings.definition(id);
     if (syntax.parameterCount(definition) !== 0) {
         reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
         return null;
