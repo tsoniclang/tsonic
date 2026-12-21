@@ -121,105 +121,16 @@ class StorageWork {
         this.persistent = new TypeList();
     }
 
+    append(this: mut<StorageWork>, type: TypeId, detached: boolean): void {
+        if (detached) this.persistent.append(type);
+        else this.inline.append(type);
+    }
+
     empty(): boolean { return this.inline.count() === 0 && this.persistent.count() === 0; }
 }
 
-function classify(syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>, root: TypeId,
-    origin: NodeId, effects: mut<HookTable> | null, reports: mut<Reports>): StorageProfile | null {
-    const types = headers.types();
-    const site = syntax.span(origin);
-    const seen = new PairIndex();
-    let present = new StorageWork();
-    let conditional: StorageWork | null = null;
-    present.inline.append(root);
-    let duty: Duty = "Trivial";
-    let mandatory = false;
-    let borrows = false;
-    let possible = false;
-    let usesLoans = false;
-    while (true) {
-        const contingent = present.empty();
-        const work = contingent ? conditional : present;
-        if (work === null || work.empty()) break;
-        if (!reports.admitWork("storage", 1, site)) return null;
-        const detached = work.inline.count() === 0;
-        const queue = detached ? work.persistent : work.inline;
-        const type = queue.pop();
-        if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
-        const kind = types.kind(type);
-        if (kind === "FixedArray") {
-            const extent = types.size(types.extent(type));
-            if (extent === 0) continue;
-            const element = types.argument(type, 0);
-            // The element may owe cleanup but a symbolic array can still
-            // close to empty. Hook discovery visits every potential owner.
-            if (extent === null && !contingent && effects === null) {
-                if (conditional === null) conditional = new StorageWork();
-                if (detached) conditional.persistent.append(element);
-                else conditional.inline.append(element);
-            } else queue.append(element);
-        } else if (kind === "Union") {
-            const width = types.alternativeCount(type);
-            if (!reports.admitWork("storage", width, site)) return null;
-            for (let index: uint32 = 0; index < width; index += 1) queue.append(types.alternative(type, index));
-        } else if (kind === "Nominal") {
-            const owner = types.nominalOwner(type);
-            const hook = headers.dropHook(owner);
-            const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
-            if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
-            if (hook !== null) {
-                if (!detached) usesLoans = true;
-                if (effects !== null) effects.add(new DropSite(type, hook));
-            }
-            if (headers.requiresFinish(owner)) {
-                if (!contingent) mandatory = true;
-                duty = "MustFinish";
-            }
-            const end = bindings.count();
-            for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
-                if (!reports.admitWork("storage", 1, site)) return null;
-                const field = syntax.definition(index);
-                if (syntax.kind(field) !== "Field") continue;
-                if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
-                    if (!detached && !reference) {
-                        if (contingent) possible = true;
-                        else borrows = true;
-                    }
-                    continue;
-                }
-                const storage = headers.typeAt(field);
-                if (storage === null) return null;
-                const actual = substitutions.member(types, type, storage, reports, site);
-                if (actual === null) return null;
-                if (reference) work.persistent.append(actual);
-                else queue.append(actual);
-            }
-        } else if (kind === "Variable" || kind === "Application") {
-            if (!detached) {
-                duty = "MustFinish";
-                possible = true;
-            }
-        } else if (kind === "Guard") {
-            if (!detached) {
-                if (contingent) possible = true;
-                else borrows = true;
-            }
-        } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
-            || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
-            if (!detached && (kind === "Callable" || kind === "Interface")) possible = true;
-            if (!detached && kind === "Interface") usesLoans = true;
-            if (duty === "Trivial") duty = "Release";
-            if (effects !== null) {
-                if (kind === "Interface" || kind === "Callable") effects.opaquePayload = true;
-                if (kind === "Shared" || kind === "Mutex") work.persistent.append(types.argument(type, 0));
-            }
-        }
-    }
-    return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
-}
-
 export class Releases {
-    private readonly positions: PairIndex;
+    private positions: PairIndex;
     private profiles: List<StorageProfile>;
     private readonly scalar: StorageProfile;
     private hooks: HookTable | null;
@@ -233,16 +144,115 @@ export class Releases {
         this.effectsByType = createList<ReleaseEffects>();
     }
 
+    private hookTable(this: mut<Releases>): mut<HookTable> {
+        if (this.hooks === null) this.hooks = new HookTable();
+        return this.hooks;
+    }
+
+    private classify(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>, root: TypeId,
+        origin: NodeId, discover: boolean, reports: mut<Reports>): StorageProfile | null {
+        const types = headers.types();
+        const site = syntax.span(origin);
+        let seen = new PairIndex();
+        let work = new StorageWork();
+        let conditional: StorageWork | null = null;
+        let contingent = false;
+        work.inline.append(root);
+        let duty: Duty = "Trivial";
+        let mandatory = false;
+        let borrows = false;
+        let possible = false;
+        let usesLoans = false;
+        while (true) {
+            if (work.empty()) {
+                if (conditional === null) break;
+                work = conditional;
+                conditional = null;
+                contingent = true;
+            }
+            if (!reports.admitWork("storage", 1, site)) return null;
+            const detached = work.inline.count() === 0;
+            const type = detached ? work.persistent.pop() : work.inline.pop();
+            if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
+            const kind = types.kind(type);
+            if (kind === "FixedArray") {
+                const extent = types.size(types.extent(type));
+                if (extent === 0) continue;
+                const element = types.argument(type, 0);
+                // The element may owe cleanup but a symbolic array can still
+                // close to empty. Hook discovery visits every potential owner.
+                if (extent === null && !contingent && !discover) {
+                    if (conditional === null) conditional = new StorageWork();
+                    conditional.append(element, detached);
+                } else work.append(element, detached);
+            } else if (kind === "Union") {
+                const width = types.alternativeCount(type);
+                if (!reports.admitWork("storage", width, site)) return null;
+                for (let index: uint32 = 0; index < width; index += 1) work.append(types.alternative(type, index), detached);
+            } else if (kind === "Nominal") {
+                const owner = types.nominalOwner(type);
+                const hook = headers.dropHook(owner);
+                const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
+                if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
+                if (hook !== null) {
+                    if (!detached) usesLoans = true;
+                    if (discover) this.hookTable().add(new DropSite(type, hook));
+                }
+                if (headers.requiresFinish(owner)) {
+                    if (!contingent) mandatory = true;
+                    duty = "MustFinish";
+                }
+                const end = bindings.count();
+                for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
+                    if (!reports.admitWork("storage", 1, site)) return null;
+                    const field = syntax.definition(index);
+                    if (syntax.kind(field) !== "Field") continue;
+                    if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
+                        if (!detached && !reference) {
+                            if (contingent) possible = true;
+                            else borrows = true;
+                        }
+                        continue;
+                    }
+                    const storage = headers.typeAt(field);
+                    if (storage === null) return null;
+                    const actual = substitutions.member(types, type, storage, reports, site);
+                    if (actual === null) return null;
+                    work.append(actual, reference || detached);
+                }
+            } else if (kind === "Variable" || kind === "Application") {
+                if (!detached) {
+                    duty = "MustFinish";
+                    possible = true;
+                }
+            } else if (kind === "Guard") {
+                if (!detached) {
+                    if (contingent) possible = true;
+                    else borrows = true;
+                }
+            } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
+                || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
+                if (!detached && (kind === "Callable" || kind === "Interface")) possible = true;
+                if (!detached && kind === "Interface") usesLoans = true;
+                if (duty === "Trivial") duty = "Release";
+                if (discover) {
+                    if (kind === "Interface" || kind === "Callable") this.hookTable().opaquePayload = true;
+                    if (kind === "Shared" || kind === "Mutex") work.persistent.append(types.argument(type, 0));
+                }
+            }
+        }
+        return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
+    }
+
     effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
         if (existing !== null) return rowAt(this.effectsByType, existing);
-        if (this.hooks === null) this.hooks = new HookTable();
-        if (classify(syntax, bindings, headers, substitutions, type, site, this.hooks, reports) === null) {
-            this.hooks.discard();
+        if (this.classify(syntax, bindings, headers, substitutions, type, site, true, reports) === null) {
+            if (this.hooks !== null) this.hooks.discard();
             return null;
         }
-        const effects = this.hooks.finish();
+        const effects = this.hookTable().finish();
         this.positions.insert(type.index(), 1, rowCount(this.effectsByType));
         appendRow(this.effectsByType, effects);
         return effects;
@@ -283,7 +293,7 @@ export class Releases {
             && kind !== "Mutex" && kind !== "Task" && kind !== "Sequence" && kind !== "Error" && kind !== "Guard") return this.scalar;
         const prior = this.positions.lookup(storage.index(), 0);
         if (prior !== null) return rowAt(this.profiles, prior);
-        const profile = classify(syntax, bindings, headers, substitutions, storage, site, null, reports);
+        const profile = this.classify(syntax, bindings, headers, substitutions, storage, site, false, reports);
         if (profile !== null) {
             this.positions.insert(storage.index(), 0, rowCount(this.profiles));
             appendRow(this.profiles, profile);

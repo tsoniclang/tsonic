@@ -320,6 +320,9 @@ checking a closed storage obligation for retained data, use its definite
 borrowing fact. Keep actual argument and capture origins in their own
 checks. A request for hook dependencies still examines every potential
 owner, including an element at an unresolved extent.
+Select that query explicitly. A later storage query still treats such
+an element as conditional, even after the hook table exists. Process
+inline owners before detached storage within each set of obligations.
 
 Keep discovered hook dependencies in one ordered sequence at the
 release owner. Cache a completed range and the opaque-payload decision
