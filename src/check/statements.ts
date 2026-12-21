@@ -21,6 +21,7 @@ import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.js";
+import type { Edges } from "./refinement.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
@@ -199,6 +200,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
+    let composed: Edges | null = null;
     while (rowCount(cursor.pending) !== 0) {
         const depth = rowCount(cursor.pending);
         let current = editLast(cursor.pending);
@@ -228,9 +230,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
-                current.beforeArm(syntax, builder, definition, headers, locals, reports);
+                current.beforeArm(syntax, builder, definition, headers, locals, composed, reports);
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
+            composed = null;
             const child = current.callee !== null && current.callee.kind === "UnsafeOperation"
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind === "Member" ? receiverPosition
@@ -286,7 +289,15 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             continue;
         }
         let visit = popRow(cursor.pending);
-        if (!visit.finishArms(syntax, builder, definition, headers, locals, reports) || builder.preparation.pending()) return null;
+        let branch: Edges | null = null;
+        if (kind === "LogicalAnd" || kind === "LogicalOr") {
+            composed = visit.compose(syntax, builder, definition, headers, locals, composed, reports);
+            if (composed === null) return null;
+        } else if (kind !== "GroupedExpression" && kind !== "LogicalNot") {
+            if (kind === "If" || kind === "For" || kind === "While") branch = composed;
+            composed = null;
+        }
+        if (!visit.finishArms(headers, locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
@@ -343,7 +354,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return "Normal";
         }
         const resumed = cursor.suspended !== null;
-        const decision = resumed ? builder.action(node) : decide(syntax, bindings, headers, owner, builder, visit, locals, reports);
+        const decision = resumed ? builder.action(node) : decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
         if (resumed && (decision === null || decision.kind !== "Closure" || (cursor.suspended === null || cursor.suspended.index() !== node.index()))) {
             throw new Error("Wrong suspended closure");
         }
@@ -352,7 +363,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
             let parent = editLast(cursor.pending);
             parent.defer(decision);
-            parent.completeChild(syntax, visit.edges, visit.blocked);
+            parent.completeChild(visit.blocked);
             continue;
         }
         let action = decision !== null && decision.kind === "Methods" ? null : decision;
@@ -528,7 +539,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             parent.protectedOperation = true;
         }
         if (visit.conditionalExit && syntax.kind(parent.node) === "GroupedExpression") parent.conditionalExit = true;
-        parent.completeChild(syntax, visit.edges, blocked);
+        parent.completeChild(blocked);
     }
     throw new Error("Missing statement");
 }

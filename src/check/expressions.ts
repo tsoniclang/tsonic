@@ -49,7 +49,6 @@ export class Visit {
     literals: PendingOperands | null;
     blocked: boolean;
     private choice: ExpressionChoice | null;
-    edges: Edges | null;
     present: TypeId | null;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
@@ -68,7 +67,6 @@ export class Visit {
         this.literals = null;
         this.blocked = false;
         this.choice = null;
-        this.edges = null;
         this.present = null;
         this.position = position;
         this.construction = syntax.kind(node) === "Construct"
@@ -156,7 +154,7 @@ export class Visit {
     }
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
-        locals: mut<LocalFlow>, reports: mut<Reports>): void {
+        locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): void {
         if (this.next === 2 && this.choice !== null && this.choice.order.conditional()) {
             this.choice.alternate(locals.writes, headers.types(), reports);
             return;
@@ -174,20 +172,23 @@ export class Visit {
             this.present = cases === null ? null : cases.remaining;
             decision = absentEdges(syntax, builder, owner, headers.types(), test, cases, locals.writes);
         } else {
-            decision = testEdges(syntax, builder, owner, headers, test, this.edges, locals, reports);
+            decision = testEdges(syntax, builder, owner, headers, test, composed, locals, reports);
             if (reports.stopped()) return;
         }
         if (this.blocked) decision = new Edges("Neither", null);
-        this.edges = null;
         this.choice = new ExpressionChoice(order, this.node, site, decision, locals.writes, headers.types(), reports);
     }
 
-    finishArms(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
-        locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
+    compose(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
+        locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Edges | null {
+        if (this.choice === null) throw new Error("Missing logical choice");
+        return this.choice.compose(syntax, builder, owner, locals, headers, this.node, composed, reports);
+    }
+
+    finishArms(this: mut<Visit>, headers: mut<Headers>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
         if (this.choice === null) return true;
-        if (!this.choice.finish(syntax, builder, owner, locals, headers, this.node, this.edges, reports)) return false;
+        if (!this.choice.finish(locals, headers, reports)) return false;
         this.blocked = this.blocked || !this.choice.continues();
-        this.edges = this.choice.result;
         return true;
     }
 
@@ -196,12 +197,7 @@ export class Visit {
         return this.choice.delivery();
     }
 
-    completeChild(this: mut<Visit>, syntax: Syntax, edges: Edges | null, blocked: boolean): void {
-        if (edges !== null) {
-            const kind = syntax.kind(this.node);
-            if (kind === "GroupedExpression" || kind === "LogicalNot" || kind === "If" || kind === "For" || kind === "While" || kind === "LogicalOr"
-                || kind === "LogicalAnd" || (kind === "Conditional" && this.next === 1)) this.edges = edges;
-        }
+    completeChild(this: mut<Visit>, blocked: boolean): void {
         if (!blocked) return;
         if (this.choice === null) this.blocked = true;
         else this.choice.stop();
@@ -442,7 +438,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: mut<Visit>, locals: mut<LocalFlow>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
+    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
     const node = visit.node;
     if (visit.operator !== null) {
         const family = visit.family(syntax, bindings, headers.types(), builder, reports);
@@ -457,7 +453,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (test === null) return new Branch(result, "Then", null);
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
         if (visit.blocked) return new Branch(result, "Neither", null);
-        const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, visit.edges, locals, reports);
+        const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, composed, locals, reports);
         if (reports.stopped()) return null;
         return new Branch(result, edges === null ? "Either" : edges.outcome, edges === null ? null : edges.refinement);
     }

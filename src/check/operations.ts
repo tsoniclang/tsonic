@@ -147,7 +147,7 @@ export class Branch {
     readonly outcome: BranchOutcome;
     readonly refinement: Refinements | null;
 
-    constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinements | null) {
+    constructor(type: TypeId, outcome: BranchOutcome, refinement: owned<Refinements | null>) {
         this.kind = "Branch";
         this.refinement = refinement;
         this.type = type;

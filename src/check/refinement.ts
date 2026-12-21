@@ -4,7 +4,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -16,7 +16,7 @@ export class Edges {
     readonly outcome: BranchOutcome;
     readonly refinement: Refinements | null;
 
-    constructor(outcome: BranchOutcome, refinement: Refinements | null) {
+    constructor(outcome: BranchOutcome, refinement: owned<Refinements | null>) {
         this.outcome = outcome;
         this.refinement = refinement;
     }
@@ -34,7 +34,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
-    composed: Edges | null, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
+    composed: owned<Edges | null>, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
     let node = syntax.ungroup(test);
     let positive = true;
     while (syntax.kind(node) === "LogicalNot") {
@@ -78,7 +78,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
 }
 
 export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,
-    composed: Edges | null, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
+    composed: owned<Edges | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
     const action = builder.action(test);
     if (action === null || headers.types().kind(action.type) !== "Boolean") return null;
     const result = partitionEdges(syntax, builder, owner, headers.editTypes(), test, composed, locals.writes, reports);
@@ -194,21 +194,20 @@ export class ExpressionChoice {
     private first: boolean;
     private second: boolean;
     private inSecond: boolean;
-    result: Edges | null;
 
-    constructor(order: ArmOrder, node: NodeId, site: Span, decision: Edges | null, writes: mut<Initialization>,
+    constructor(order: ArmOrder, node: NodeId, site: Span, decision: owned<Edges | null>, writes: mut<Initialization>,
         types: Types, reports: mut<Reports>) {
         this.inSecond = false;
-        this.result = null;
         this.order = order;
         this.site = site;
         this.live = writes.live();
         this.split = writes.split(node);
         const taken = order.firstWhenTrue();
-        this.test = decision === null ? null : decision.refinement;
-        this.first = allows(decision === null ? "Either" : decision.outcome, taken);
+        const outcome = decision === null ? "Either" : decision.outcome;
+        this.first = allows(outcome, taken);
         this.runs = this.first;
-        this.second = allows(decision === null ? "Either" : decision.outcome, !taken);
+        this.second = allows(outcome, !taken);
+        this.test = decision === null ? null : decision.refinement;
         writes.enter(this.live && this.first);
         applyEdge(writes, types, this.test, taken, site, reports);
     }
@@ -238,18 +237,20 @@ export class ExpressionChoice {
         return applyEdge(writes, types, this.test, !this.order.firstWhenTrue(), this.site, reports);
     }
 
-    finish(this: mut<ExpressionChoice>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, locals: mut<LocalFlow>,
-        headers: mut<Headers>, node: NodeId, composed: Edges | null, reports: mut<Reports>): boolean {
-        if (this.order.logical()) {
-            const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
-            if (reports.stopped()) return false;
-            const facts = right === null ? null : right.refinement;
-            const additions = evaluatedLeft(this.test, facts, locals.writes, this.site, reports);
-            if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return false;
-            this.result = logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions, facts,
-                right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
-            if (this.result === null) return false;
-        } else if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
+    compose(this: mut<ExpressionChoice>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, locals: mut<LocalFlow>,
+        headers: mut<Headers>, node: NodeId, composed: owned<Edges | null>, reports: mut<Reports>): Edges | null {
+        if (!this.order.logical()) throw new Error("Expected a logical choice");
+        const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), composed, locals, reports);
+        if (reports.stopped()) return null;
+        const facts = right === null ? null : right.refinement;
+        const additions = evaluatedLeft(this.test, facts, locals.writes, this.site, reports);
+        if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return null;
+        return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions, facts,
+            right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
+    }
+
+    finish(this: mut<ExpressionChoice>, locals: mut<LocalFlow>, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        if (this.order.coalescing() && !this.alternate(locals.writes, headers.types(), reports)) return false;
         locals.writes.enter(this.live);
         return locals.writes.join(this.split, this.first, this.second, headers.editTypes(), this.site, reports);
     }

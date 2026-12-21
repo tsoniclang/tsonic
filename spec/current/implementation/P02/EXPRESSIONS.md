@@ -618,6 +618,13 @@ the left. Logical OR takes the first edge on false, AND on true and
 coalescing on absence. Use this same order to compose logical facts, to
 switch arms and to report normal delivery in source operand order.
 
+Carry the completed child's logical facts once in the expression walk.
+Grouping and negation forward them to the enclosing test, which accounts
+for negation parity. Before descending into another operand, transfer
+the test facts to its choice or discard them. The choice keeps its
+discriminator facts across both arms. A logical join returns the combined
+facts to the walk. A statement branch owns the facts used on its edges.
+
 Use one source cursor for body checking and exit validation. A Branch
 decision checks its discriminator once; its children after the test are
 statement edges, never extra arguments to that test. On an established
