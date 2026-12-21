@@ -72,6 +72,13 @@ copied descriptor identifies that tail and the exact visible width.
 A named link, operator group or candidate reader never owns or extends
 a tail. Use the same checked position for selection and observation.
 
+Resolve named links with read access to the indexed heads. Links retain
+the resulting descriptors and positions only. Transfer the collected
+rows and links to the binding owner before the lexical pass. That pass
+installs type parameters, operator slots, local names, static inputs and
+captures through the owner, including checks against earlier rows.
+Do not keep a second mutable route to an index or to its enclosing rows.
+
 ## 3. Downstream contract
 
 Finish all declaration heads before any signature/body check. Each intact

@@ -88,7 +88,7 @@ export class Heads {
     readonly syntax: Syntax;
     readonly core: CoreCatalog;
     private types: List<TypeBinding | CoreDeclaration>;
-    typeNames: Uint32Vector;
+    private typeNames: Uint32Vector;
     private values: Uint32Vector;
     private sourceValues: List<SourceValue>;
     private tails: List<Uint32Vector> | null;
@@ -108,6 +108,16 @@ export class Heads {
             this.typeNames.append(0);
             this.values.append(0);
         }
+    }
+
+    namedType(name: NameId): uint32 { return this.typeNames.at(name.index()); }
+
+    declareNamedType(this: mut<Heads>, name: NameId, binding: TypeBinding): TypeBinding | null {
+        const previous = this.namedType(name);
+        if (previous !== 0) return this.sourceType(previous);
+        const code = this.declareType(binding);
+        this.typeNames.replace(name.index(), code);
+        return null;
     }
 
     declareType(this: mut<Heads>, value: TypeBinding): uint32 {
@@ -300,33 +310,31 @@ class Group {
 }
 
 export class Links {
-    private readonly heads: Heads;
     private index: PairIndex;
     private groups: List<Group>;
     private sites: PairIndex;
     private resolved: List<NamedLink>;
 
-    private constructor(heads: Heads) {
+    private constructor() {
         this.index = new PairIndex();
         this.groups = createList<Group>();
         this.sites = new PairIndex();
         this.resolved = createList<NamedLink>();
-        this.heads = heads;
     }
 
     static bind(closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
-        let links = new Links(heads);
+        let links = new Links();
         const order = components(closure);
         for (let component: uint32 = 0; component < order.count(); component += 1) {
             const start = rowCount(links.groups);
             for (let index = order.start(component); index < order.end(component); index += 1) {
-                links.collect(closure, order.file(index));
+                links.collect(closure, heads, order.file(index));
             }
             const end = rowCount(links.groups);
             if (start === end) continue;
             let stack = new Uint32Vector(end - start);
             for (let position = start; position < end; position += 1) {
-                if (rowAt(links.groups, position).waiting() && !links.resolve(position, stack, reports)) return null;
+                if (rowAt(links.groups, position).waiting() && !links.resolve(heads, position, stack, reports)) return null;
             }
         }
         return links;
@@ -336,7 +344,7 @@ export class Links {
         return this.index.lookup(name.index(), external ? 1 : 0);
     }
 
-    private collect(this: mut<Links>, closure: Closure, position: uint32): void {
+    private collect(this: mut<Links>, closure: Closure, heads: Heads, position: uint32): void {
         const syntax = closure.syntax;
         const file = syntax.file(position);
         const root = file.root();
@@ -357,17 +365,17 @@ export class Links {
                 const edge = new Edge(syntax, node, source, remote, typed || syntax.kind(node) === "TypeLink");
                 const name = syntax.nameId(edge.bound);
                 const previous = this.index.insert(name.index(), exporting ? 1 : 0, rowCount(this.groups));
-                if (previous === null) appendRow(this.groups, new Group(this.heads, this.heads.direct(name, exporting)));
+                if (previous === null) appendRow(this.groups, new Group(heads, heads.direct(name, exporting)));
                 editRow(this.groups, previous ?? (rowCount(this.groups) - 1)).add(edge);
             }
         }
         if (path !== file.parsed.pathCount()) throw new Error("Missing module edge");
     }
 
-    private resolve(this: mut<Links>, start: uint32, stack: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+    private resolve(this: mut<Links>, heads: Heads, start: uint32, stack: mut<Uint32Vector>, reports: mut<Reports>): boolean {
         editRow(this.groups, start).begin();
         stack.append(start);
-        const syntax = this.heads.syntax;
+        const syntax = heads.syntax;
         while (stack.count() !== 0) {
             const position = stack.at(stack.count() - 1);
             const edge = rowAt(this.groups, position).current();
@@ -396,22 +404,22 @@ export class Links {
                 continue;
             }
             const answer = edge.source === "Core" || edge.source === "Collections" || edge.source === "Resources"
-                ? this.heads.intrinsic(edge.source, syntax.spelling(edge.requested))
+                ? heads.intrinsic(edge.source, syntax.spelling(edge.requested))
                 : target !== null ? rowAt(this.groups, target).answer
-                : edge.key === null ? null : this.heads.direct(edge.key, edge.external);
-            if (!this.join(position, edge, edge.source, answer, reports)) return false;
+                : edge.key === null ? null : heads.direct(edge.key, edge.external);
+            if (!this.join(heads, position, edge, edge.source, answer, reports)) return false;
         }
         return true;
     }
 
-    private join(this: mut<Links>, position: uint32, edge: Edge, source: uint32 | StandardModule, available: Targets | null,
+    private join(this: mut<Links>, heads: Heads, position: uint32, edge: Edge, source: uint32 | StandardModule, available: Targets | null,
         reports: mut<Reports>): boolean {
-        const syntax = this.heads.syntax;
+        const syntax = heads.syntax;
         let group = editRow(this.groups, position);
         if (available === null || (available.type === 0 && available.value === null)) {
             group.failed = true;
             if (source !== "Core" && source !== "Collections" && source !== "Resources" && !syntax.file(source).parsed.complete()) return true;
-            const hidden = edge.key === null ? null : this.heads.definition(this.heads.direct(edge.key, false));
+            const hidden = edge.key === null ? null : heads.definition(heads.direct(edge.key, false));
             const related = hidden === null ? null : syntax.span(syntax.definitionName(hidden));
             return reports.report(Finding.link("LINK03", syntax.span(edge.requested), syntax.spelling(edge.requested), related));
         }
@@ -431,7 +439,7 @@ export class Links {
         if (type !== 0) group.typeSite = edge.bound;
         if (value !== null) group.valueSite = edge.bound;
         group.answer = new Targets(type === 0 ? group.answer.type : type, value ?? group.answer.value);
-        const typeTarget = type === 0 ? null : this.heads.typeAt(type);
+        const typeTarget = type === 0 ? null : heads.typeAt(type);
         this.sites.insert(edge.node.index(), 0, rowCount(this.resolved));
         appendRow(this.resolved, new NamedLink(source, typeTarget, value));
         return true;
@@ -447,14 +455,14 @@ export class Links {
         return position !== null && rowAt(this.groups, position).failed;
     }
 
-    type(name: NameId): uint32 {
+    type(heads: Heads, name: NameId): uint32 {
         const position = this.group(name, false);
-        return position === null ? this.heads.typeNames.at(name.index()) : rowAt(this.groups, position).answer.type;
+        return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
     }
 
-    value(name: NameId, external: boolean): ModuleValue | null {
+    value(heads: Heads, name: NameId, external: boolean): ModuleValue | null {
         const position = this.group(name, external);
-        return position === null ? this.heads.value(name, external) : rowAt(this.groups, position).answer.value;
+        return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
     }
 
     importedType(name: NameId): NodeId | null {
