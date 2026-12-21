@@ -14,7 +14,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type ArgumentAccess, type ParameterList, type ReceiverAccess, Types } from "../types/formation.js";
-import type { ValueRequirements } from "../types/substitution.js";
+import type { SubstitutionMark, ValueRequirements } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, Conformance } from "./interfaces.js";
 import { checkApplications, Contracts } from "./contracts.js";
@@ -23,14 +23,14 @@ import { Storage } from "./storage.js";
 import { type Annotations, SignatureFormation } from "./annotations.js";
 
 export class HeaderMark {
-    readonly obligations: uint32;
+    readonly obligations: SubstitutionMark;
     readonly annotations: uint32;
 
     readonly threadUses: uint32;
 
     constructor(formation: SignatureFormation, uses: uint32) {
         this.threadUses = uses;
-        this.obligations = formation.requirements.mark();
+        this.obligations = formation.substitutions.mark();
         this.annotations = formation.mark();
     }
 }
@@ -106,13 +106,13 @@ export class Headers {
         return this.pending;
     }
 
-    requirements(): ValueRequirements { return this.formation().requirements; }
+    requirements(): ValueRequirements { return this.formation().substitutions.requirements(); }
 
     mark(): HeaderMark { return new HeaderMark(this.formation(), rowCount(this.threadUses)); }
 
     rewind(this: mut<Headers>, mark: HeaderMark): void {
         while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);
-        this.requirements().rewind(mark.obligations);
+        this.formation().substitutions.rewind(mark.obligations);
         this.formation().rewind(mark.annotations);
     }
 
@@ -160,15 +160,15 @@ export class Headers {
             && checkInterfaces(this.syntax, bindings, this.table, formation, this.contracts, this.conformance, reports)
             && this.pendingStorage.declare(this.syntax, bindings, this.table, this.annotations, reports)
             && checkCapabilities(this.syntax, bindings, this.table, this.annotations, claims, reports)
-            && formation.requirements.finishRequirements(this.table, reports);
+            && formation.substitutions.requirements().finishRequirements(this.table, reports);
     }
 
     finishDomains(this: mut<Headers>, reports: mut<Reports>): boolean {
         const formation = this.formation();
-        const values = formation.requirements;
         this.pending = null;
         this.inputs.finish();
         if (!checkApplications(this.syntax, this.table, formation, this.contracts, this.threadUses, reports)) return false;
+        let values = formation.substitutions.requirements();
         return values.finishRequirements(this.table, reports)
             && this.conformance.checkDomains(this.syntax, this.table, values, this.contracts, reports);
     }

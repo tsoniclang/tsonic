@@ -215,16 +215,14 @@ export class SignatureFormation {
 
     readonly annotations: Annotations;
     private items: TypeList;
-    readonly requirements: ValueRequirements;
-    readonly substitutions: Substitutions;
+    substitutions: Substitutions;
 
     constructor(nodes: uint32) {
         this.delayed = createList<BodyAnnotation>();
         this.byRoot = new PairIndex();
         this.active = createList<BodyAnnotation>();
         this.items = new TypeList();
-        this.requirements = new ValueRequirements();
-        this.substitutions = new Substitutions(this.requirements);
+        this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
         this.annotations = new Annotations(nodes);
     }
@@ -341,7 +339,7 @@ export class SignatureFormation {
         if (application && this.annotations.loans.permits(syntax, node)) {
             const referent = syntax.child(node, 1);
             const type = this.annotations.get(referent);
-            if (type === null || !this.requirements.value(types, type, "SIG01", reports, syntax.span(referent))) return null;
+            if (type === null || !this.substitutions.requirements().value(types, type, "SIG01", reports, syntax.span(referent))) return null;
             return type;
         }
         if (target.kind === "OriginContract" || target.kind === "BorrowAccess" || target.kind === "MutableAccess" || target.kind === "OwnedAccess") {
@@ -371,7 +369,7 @@ export class SignatureFormation {
                     reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.kind === "Collection" ? index !== count : target.name !== "Task") && !this.requirements.value(types, actual, "SIG01", reports, syntax.span(argument))) return null;
+                if ((target.kind === "Collection" ? index !== count : target.name !== "Task") && !this.substitutions.requirements().value(types, actual, "SIG01", reports, syntax.span(argument))) return null;
                 this.items.append(actual);
             }
             return types.library(target.name, this.items);
@@ -415,7 +413,7 @@ export class SignatureFormation {
             if (!reports.admitWork("substitution", supplied, syntax.span(node))) return null;
             for (let index: uint32 = 0; index < supplied; index += 1) {
                 const site = syntax.span(syntax.child(node, index + 1));
-                if (!this.requirements.value(types, this.items.at(index), "SIG01", reports, site)) return null;
+                if (!this.substitutions.requirements().value(types, this.items.at(index), "SIG01", reports, site)) return null;
             }
             return types.application(template, this.items);
         }
@@ -492,7 +490,7 @@ export class SignatureFormation {
             }
             const type = kind === "TypeName" || kind === "TypeApplication"
                 ? this.named(syntax, bindings, node, types, direct !== null && direct.index() === node.index(), reports)
-                : resolve(syntax, bindings, node, types, this.annotations, this.items, this.requirements, reports);
+                : resolve(syntax, bindings, node, types, this.annotations, this.items, this.substitutions.requirements(), reports);
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
         }
@@ -500,7 +498,7 @@ export class SignatureFormation {
             const site = new NodeId(start);
             const type = this.annotations.get(site);
             if (type !== null && (role === "Local" || types.kind(type) === "Variable")) {
-                this.requirements.value(types, type, role === "Local" ? "SIG05" : "SIG01", reports, syntax.span(site));
+                this.substitutions.requirements().value(types, type, role === "Local" ? "SIG05" : "SIG01", reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }
         }
@@ -600,7 +598,7 @@ export class SignatureFormation {
             }
             if (!this.resolveRange(syntax, bindings, types, annotation.index(), end, self, reports, null, null)) return null;
             const type = this.annotations.get(annotation);
-            if (type === null || !this.requirements.value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
+            if (type === null || !this.substitutions.requirements().value(types, type, "SIG05", reports, syntax.span(annotation))) return null;
             this.annotations.assign(definition, type);
             this.annotations.assign(bindings.nameNode(id), type);
             return type;

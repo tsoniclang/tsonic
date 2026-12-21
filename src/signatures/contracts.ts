@@ -239,7 +239,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
-            if (types.kind(actual) === "Variable") formation.requirements.value(types, actual, "SIG01", reports, site);
+            if (types.kind(actual) === "Variable") formation.substitutions.requirements().value(types, actual, "SIG01", reports, site);
             if (types.kind(actual) === "Void" || !permitsTransfer(syntax, types, formation.annotations, types.parameter(owner, slot), actual, uses, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
                 continue;

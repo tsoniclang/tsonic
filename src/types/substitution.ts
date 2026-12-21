@@ -1,12 +1,26 @@
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, ParameterList, TypeList, type Environment, type Types } from "./formation.js";
 
 type ValuePosition = "SIG01" | "SIG02" | "SIG05";
+
+export class SubstitutionMark implements ImplicitlyCopyable {
+    readonly images: uint32;
+    readonly required: uint32;
+    readonly pending: uint32;
+    readonly ready: uint32;
+
+    constructor(images: uint32, required: uint32, pending: uint32, ready: uint32) {
+        this.images = images;
+        this.required = required;
+        this.pending = pending;
+        this.ready = ready;
+    }
+}
 
 export class ValueRequirements {
     private required: PairIndex;
@@ -57,10 +71,17 @@ export class ValueRequirements {
         appendRow(this.pending, new Forward(owner, slot, actual, site));
     }
 
-    mark(): uint32 { return rowCount(this.pending); }
+    mark(images: uint32): SubstitutionMark {
+        return new SubstitutionMark(images, this.required.count(), rowCount(this.pending), this.ready.count());
+    }
 
-    rewind(this: mut<ValueRequirements>, mark: uint32): void {
-        while (rowCount(this.pending) > mark) popRow(this.pending);
+    rewind(this: mut<ValueRequirements>, mark: SubstitutionMark): void {
+        while (rowCount(this.pending) > mark.pending) popRow(this.pending);
+        while (this.ready.count() > mark.ready) this.ready.pop();
+        while (this.required.count() > mark.required) {
+            this.required.pop();
+            popRow(this.reasons);
+        }
     }
 
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
@@ -86,9 +107,9 @@ export class ValueRequirements {
             const row = this.dependencies.lookup(owner.index(), slot);
             const reason = this.get(owner, slot);
             if (row === null || reason === null) throw new Error("Missing type obligation");
-            const edges = rowAt(this.waiting, row);
-            for (let position: uint32 = 0; position < rowCount(edges); position += 1) {
-                const edge = rowAt(edges, position);
+            const count = rowCount(rowAt(this.waiting, row));
+            for (let position: uint32 = 0; position < count; position += 1) {
+                const edge = rowAt(rowAt(this.waiting, row), position);
                 if (!reports.admitWork("substitution", 1, edge.site)) return false;
                 this.value(types, edge.actual, reason, reports, edge.site);
                 if (reports.stopped()) return false;
@@ -99,7 +120,7 @@ export class ValueRequirements {
     }
 }
 
-class Forward {
+class Forward implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly slot: uint32;
     readonly actual: TypeId;
@@ -199,12 +220,27 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
 export class Substitutions {
     private cache: PairIndex;
     private items: TypeList;
-    private readonly obligations: ValueRequirements | null;
+    private obligations: ValueRequirements | null;
 
-    constructor(obligations: ValueRequirements | null) {
+    constructor(obligations: owned<ValueRequirements | null>) {
         this.cache = new PairIndex();
         this.items = new TypeList();
         this.obligations = obligations;
+    }
+
+    requirements(this: mut<Substitutions>): mut<ValueRequirements> {
+        if (this.obligations === null) throw new Error("Missing signature obligations");
+        return this.obligations;
+    }
+
+    mark(): SubstitutionMark {
+        if (this.obligations === null) throw new Error("Missing signature obligations");
+        return this.obligations.mark(this.cache.count());
+    }
+
+    rewind(this: mut<Substitutions>, mark: SubstitutionMark): void {
+        while (this.cache.count() > mark.images) this.cache.pop();
+        this.requirements().rewind(mark);
     }
 
     member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,

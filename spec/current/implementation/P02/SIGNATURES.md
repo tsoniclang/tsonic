@@ -343,7 +343,16 @@ the same scalar and lexical rules as direct calls. Form the complete
 annotation with the ordinary type machinery before checking that use.
 This includes nested applications in patterns and explicit call arguments.
 A pending dependency or a repeated flow round discards provisional
-annotations and obligations together. Check application bounds on the
+annotations and obligations together. A signature mark covers the
+first value requirement and reason per binder, newly ready variables,
+pending forwarding edges and the substitution images produced since
+the mark. Rewind all four prefixes. A cached higher-kinded expansion
+must never suppress replay of a discarded requirement. Preserve
+canonical type and environment identities and all spent work. Link
+pending edges to waiting suppliers only at domain settlement, outside
+these speculative marks.
+
+Check application bounds on the
 completed arguments before closing domain obligations. A named argument
 retains its source and its normalized type in the actual checked context.
 
