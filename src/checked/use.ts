@@ -1,7 +1,7 @@
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
-import type { ResultAccess } from "../types/origins.js";
+import { resultAccess, type ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
@@ -312,7 +312,7 @@ export class CheckedUse {
                 && action.kind !== "LocalCopy" && action.kind !== "LocalPlace"
                 && action.kind !== "InitializeLocal" && action.kind !== "ConditionalLocalWrite"
                 && action.kind !== "ReplaceLocal")) throw new Error("Not a local");
-        return action.access;
+        return resultAccess(action.access);
     }
 
     local(): NodeRef {
@@ -634,7 +634,7 @@ export class CheckedUse {
     fieldInstallation(): ResultAccess {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "FieldPlace") throw new Error("Not a field destination");
-        return action.installation;
+        return resultAccess(action.installation);
     }
 
     fieldAccess(): ResultAccess {
@@ -643,7 +643,7 @@ export class CheckedUse {
                 && action.kind !== "FieldPlace" && action.kind !== "ConditionalFieldWrite"
                 && action.kind !== "InitializeField" && action.kind !== "ReplaceField")) throw new Error("Not a field selection");
         const field = this.#data.bindings.definition(action.field);
-        return this.#data.headers.loanAccess(this.#data.bindings, this.#data.bindings.syntax().fieldType(field));
+        return resultAccess(this.#data.headers.loanAccess(this.#data.bindings, this.#data.bindings.syntax().fieldType(field)));
     }
 
     originArgument(position: uint32): NodeRef {

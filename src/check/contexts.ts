@@ -1,5 +1,5 @@
 import { DeclarationList, NodeList } from "../model/id-lists.js";
-import type { ResultAccess } from "../types/origins.js";
+import { valueMode, type ResultMode } from "../types/origins.js";
 import { TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply, type Interfaces } from "./interfaces.js";
@@ -30,7 +30,7 @@ function copiedInput(read: Action): Action {
     if (read.kind === "LocalRead") return new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access);
     if (read.kind === "PayloadRead") return new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard);
     if (read.kind === "IndexRead") return new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index, read.bounded);
-    if (read.kind === "FieldRead") return new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value");
+    if (read.kind === "FieldRead") return new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, valueMode);
     if (read.kind === "ParameterRead") return new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage);
     if (read.kind === "Receiver") return new EvaluationAction("ReceiverCopy", read.type);
     throw new Error("Expected a place read");
@@ -833,7 +833,7 @@ export class BodyBuilder {
     }
 
     fit(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
-        access: ResultAccess | null, reports: mut<Reports>): boolean {
+        access: ResultMode | null, reports: mut<Reports>): boolean {
         if (!this.fitSource(syntax, headers, node, destination, source, access, reports)) return false;
         if (access === null || this.preparation.trial()) return true;
         const kind = headers.types().kind(source);
@@ -866,11 +866,11 @@ export class BodyBuilder {
     }
 
     private fitSource(this: mut<BodyBuilder>, syntax: Syntax, headers: mut<Headers>, node: NodeId, destination: TypeId, source: TypeId,
-        access: ResultAccess | null, reports: mut<Reports>): boolean {
+        access: ResultMode | null, reports: mut<Reports>): boolean {
         const site = syntax.span(node);
         if (accepts(headers.types(), destination, source, reports, site)) return true;
         const kind = headers.types().kind(source);
-        if (reports.stopped() || access === "Mut" || (kind !== "Nominal" && kind !== "Variable")) return false;
+        if (reports.stopped() || (access !== null && access.mutable()) || (kind !== "Nominal" && kind !== "Variable")) return false;
         const union = headers.types().kind(destination) === "Union";
         if (!union && headers.types().kind(destination) !== "Interface") return false;
         const owner = kind === "Nominal" ? headers.types().nominalOwner(source) : null;
@@ -897,7 +897,7 @@ export class BodyBuilder {
         }
         if (head === null || selected === null) return false;
         if (access !== null && !this.preparation.trial()) {
-            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access === "Value" ? "Owned" : access));
+            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access.value() ? "Owned" : "Read"));
         }
         return true;
     }

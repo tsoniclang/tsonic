@@ -45,6 +45,14 @@ Inspect the record by borrowing it during lookup. No row loan survives
 further interning. Substitution preserves the ID when it changes types
 without changing the signature's origin terms.
 
+Use two separate closed, copyable domains. Result mode has value, read
+and mutable at positions zero, one and two. Origin extent has leaf, common
+and subtree at the same respective positions. Use the same mode codes for
+a binding and its providers. Intern the codes directly. Compare modes
+by value, including when validating a local use against its declaration.
+Translate argument and receiver conventions at their own decision points.
+Only the checked reader spells the public result modes and origin shapes.
+
 The proposed binding owns a packed sequence of field declarations.
 Append the fields for a selected path once, on its first provider.
 Each provider at that path records the same range. An empty path needs

@@ -1,3 +1,4 @@
+import { type ResultMode, valueMode } from "../types/origins.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Resources } from "./release.js";
 import { OperandExits } from "./operand-exits.js";
@@ -9,7 +10,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Types } from "../types/formation.js";
+import { argumentMode, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -32,15 +33,15 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
         return null;
     }
     const annotated = annotation === null ? null : headers.loanAccess(bindings, annotation);
-    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value, annotated ?? "Value", reports)) {
+    if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value, annotated ?? valueMode, reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
             syntax.span(annotation ?? name), headers.types().kind(type), headers.types().kind(value)));
         return null;
     }
     const base = source === null ? null : builder.action(builder.delivered(syntax, source));
     const signature = base === null ? null : selectedSignature(base);
-    const access = annotated ?? (signature === null ? "Value" : headers.types().resultBinding(signature).access);
-    if (empty && access !== "Value") {
+    const access = annotated ?? (signature === null ? valueMode : headers.types().resultBinding(signature).access);
+    if (empty && !access.value()) {
         reports.report(Finding.access("LOAN01", syntax.span(node), null));
         return null;
     }
@@ -111,10 +112,11 @@ export class LocalFlow {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (binding.kind !== "BindLocal" && binding.kind !== "DeclareLocal" && binding.kind !== "CatchParameter" && binding.kind !== "ArrowParameter") throw new Error("Missing local binding");
-        const mode = binding.access;
-        const access = mode === "OwnedArgument" ? "Value" : mode === "MutArgument" ? "Mut" : mode === "ReadArgument" ? "Read" : mode;
-        if (!trial && position.destination() && access === "Read") {
+        let access: ResultMode;
+        if (binding.kind === "ArrowParameter") access = argumentMode(binding.access);
+        else if (binding.kind === "BindLocal" || binding.kind === "DeclareLocal" || binding.kind === "CatchParameter") access = binding.access;
+        else throw new Error("Missing local binding");
+        if (!trial && position.destination() && access.read()) {
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -144,7 +146,7 @@ export class LocalFlow {
         const value = builder.actionType(right);
         if (value === null) return null;
         const local = place.local;
-        if (!builder.fit(syntax, headers, right, type, value, "Value", reports)) {
+        if (!builder.fit(syntax, headers, right, type, value, valueMode, reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
                 syntax.span(syntax.child(local, 0)), headers.types().kind(type), headers.types().kind(value)));
             return null;

@@ -2,7 +2,7 @@ import { NodeList } from "../model/id-lists.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { ResultAccess } from "../types/origins.js";
+import type { ResultMode } from "../types/origins.js";
 import type { BranchOutcome } from "./operations.js";
 import type { OperandExit } from "./operand-exits.js";
 import type { PlaceId } from "./places.js";
@@ -99,11 +99,11 @@ export class Selection implements ImplicitlyCopyable {
 export class Result implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly type: TypeId;
-    readonly access: ResultAccess;
+    readonly access: ResultMode;
     readonly delivery: Delivery | null;
     readonly suffix: ProjectionId | null;
 
-    constructor(node: NodeId, type: TypeId, access: ResultAccess, delivery: Delivery | null, suffix: ProjectionId | null) {
+    constructor(node: NodeId, type: TypeId, access: ResultMode, delivery: Delivery | null, suffix: ProjectionId | null) {
         this.node = node;
         this.type = type;
         this.access = access;

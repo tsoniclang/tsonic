@@ -8,7 +8,7 @@ import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ParameterList, ReceiverAccess, Types } from "../types/formation.js";
-import { type ResultAccess, ResultBinding, type ResultBindingId } from "../types/origins.js";
+import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
@@ -42,12 +42,12 @@ export class LoanPositions {
         return qualified === 2 ? count === 3 : count === 2 || (count === 3 && qualified === 1);
     }
 
-    access(syntax: Syntax, bindings: Bindings, annotation: NodeId): ResultAccess {
+    access(syntax: Syntax, bindings: Bindings, annotation: NodeId): ResultMode {
         const application = conventionRoot(syntax, annotation);
         const position = this.positions.lookup(application.index(), 0);
-        if (position === null || position === 2) return "Value";
+        if (position === null || position === 2) return valueMode;
         const binding = bindings.typeBinding(syntax.child(application, 0));
-    return binding !== null && binding.kind === "MutableAccess" ? "Mut" : "Read";
+        return binding !== null && binding.kind === "MutableAccess" ? mutableMode : readMode;
     }
 }
 
@@ -117,11 +117,11 @@ function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeI
 }
 
 function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, slot: uint32,
-    access: ResultAccess, transferable: PairIndex): boolean {
+    access: ResultMode, transferable: PairIndex): boolean {
     if (transferable.lookup(slot, 0) !== null) return true;
-    if (slot === 0) return receiver === "Mut" || (receiver === "Read" && access !== "Mut");
+    if (slot === 0) return receiver === "Mut" || (receiver === "Read" && !access.mutable());
     const mode = parameters.access(slot - 1);
-    return mode === "MutArgument" || (mode === "ReadArgument" && access !== "Mut");
+    return mode === "MutArgument" || (mode === "ReadArgument" && !access.mutable());
 }
 
 function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
@@ -129,7 +129,7 @@ function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | 
     if (input !== null) {
         const kind = types.kind(input);
         if (kind !== "Nominal") {
-            return path.shape === "Subtree" && (kind === "Variable" || kind === "Application") ? 0 : null;
+            return path.shape.subtree() && (kind === "Variable" || kind === "Application") ? 0 : null;
         }
         owner = types.nominalOwner(input);
     }
@@ -179,7 +179,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         }
     }
     const added = origins.count() - first;
-    if (term === null && added === 0 && path.access === "Value") return true;
+    if (term === null && added === 0 && path.access.value()) return true;
     if (added !== 0 && (term !== null || added === 1)) return true;
     invalid(syntax, annotation, reports);
     return false;
@@ -198,10 +198,10 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     const constructing = kind === "Constructor";
     const annotation = constructing ? signature : kind === "Arrow" ? syntax.arrowResult(signature) : syntax.result(signature);
     if (annotation === null) throw new Error("Missing declared result");
-    const access = constructing ? "Value" : positions.access(syntax, bindings, annotation);
+    const access = constructing ? valueMode : positions.access(syntax, bindings, annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(result);
-    if (access === "Value" && !constructing && form !== "Callable" && form !== "Union" && form !== "Variable"
+    if (access.value() && !constructing && form !== "Callable" && form !== "Union" && form !== "Variable"
         && form !== "Application" && form !== "Interface" && form !== "Nominal" && form !== "FixedArray") {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     }

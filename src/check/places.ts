@@ -109,7 +109,7 @@ class SupportPaths {
         const first = this.fields.count();
         const origin = binding.at(slot);
         for (let index: uint32 = 0; index < origin.fieldCount(); index += 1) this.fields.append(binding.field(slot, index));
-        if (path === null) return this.finish(first, origin.shape === "Common");
+        if (path === null) return this.finish(first, origin.shape.common());
         if (origin.inputDepth === null) throw new Error("Missing selected input path");
         this.append(path, origin.inputDepth);
         return this.finish(first, path.common);

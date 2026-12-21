@@ -6,7 +6,7 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { OriginShape, ResultAccess } from "../types/origins.js";
+import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -96,10 +96,10 @@ class Traversal {
 
 export class LoanPath {
     readonly fields: DeclarationList;
-    access: ResultAccess;
-    shape: OriginShape;
+    access: ResultMode;
+    shape: OriginExtent;
 
-    constructor(walk: Traversal, access: ResultAccess, shape: OriginShape) {
+    constructor(walk: Traversal, access: ResultMode, shape: OriginExtent) {
         this.shape = shape;
         this.access = access;
         let path = new DeclarationList();
@@ -107,14 +107,14 @@ export class LoanPath {
         this.fields = path;
     }
 
-    merge(this: mut<LoanPath>, walk: Traversal, access: ResultAccess): boolean {
+    merge(this: mut<LoanPath>, walk: Traversal, access: ResultMode): boolean {
         if (this.fields.count() !== walk.depth()) return false;
         for (let i: uint32 = 0; i < walk.depth(); i += 1) {
             if (this.fields.at(i).index() !== walk.field(i).index()) return false;
         }
-        if (access === "Mut" || (access === "Read" && this.access === "Value")) {
+        if (access.mutable() || (access.read() && this.access.value())) {
             this.access = access;
-            this.shape = "Common";
+            this.shape = commonOrigin;
         }
         return true;
     }
@@ -164,7 +164,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
-        let access: ResultAccess = "Value";
+        let access: ResultMode = valueMode;
         let generic = false;
         if (kind === "TypeName" || kind === "TypeApplication") {
             const head = kind === "TypeName" ? node : syntax.child(node, 0);
@@ -198,7 +198,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     continue;
                 }
             } else if (target !== null && (target.kind === "BorrowAccess" || target.kind === "MutableAccess")) {
-                access = target.kind === "MutableAccess" ? "Mut" : "Read";
+                access = target.kind === "MutableAccess" ? mutableMode : readMode;
             } else if (target !== null && (target.kind === "OriginContract" || target.kind === "OwnedAccess")
                 || (target !== null && target.kind === "Collection" && target.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
@@ -209,7 +209,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         } else if (kind !== "FunctionType") continue;
         if (!reports.admitWork("headers", walk.depth(), site)) return null;
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(walk, access)) continue;
-        const shape = cursor.opaque ? "Common" : generic ? "Subtree" : access === "Value" ? "Common" : "Leaf";
+        const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;
         appendRow(result, new LoanPath(walk, access, shape));
     }
     return result;

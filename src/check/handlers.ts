@@ -1,3 +1,4 @@
+import { valueMode } from "../types/origins.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -137,8 +138,8 @@ class Handler {
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
-                builder.decide(parameter, new LocalAction("CatchParameter", error, parameter, error, "Value"));
-                builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, "Value"));
+                builder.decide(parameter, new LocalAction("CatchParameter", error, parameter, error, valueMode));
+                builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, valueMode));
             }
             control.section(syntax, body, this.catches);
             return true;

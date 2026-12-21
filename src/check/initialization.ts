@@ -531,7 +531,7 @@ export class Initialization {
         const signature = selectedSignature(action);
         if (signature === null) return this.locate(syntax, owner, action);
         const access = types.resultBinding(signature).access;
-        return access === "Value" ? null : this.places().returned(node, types, signature);
+        return access.value() ? null : this.places().returned(node, types, signature);
     }
 
     rootView(binding: NodeId, storage: TypeId): TypeId {

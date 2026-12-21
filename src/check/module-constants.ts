@@ -1,3 +1,4 @@
+import { valueMode } from "../types/origins.js";
 import { NodeList } from "../model/id-lists.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -29,7 +30,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
         return true;
     }
     const destination = headers.declaredType(syntax, owner);
-    if (builder.fit(syntax, headers, root, destination, source, "Value", reports)) return true;
+    if (builder.fit(syntax, headers, root, destination, source, valueMode, reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
         syntax.span(annotation), headers.types().kind(destination), headers.types().kind(source)));
     return false;

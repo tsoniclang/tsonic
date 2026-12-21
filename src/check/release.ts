@@ -239,7 +239,7 @@ export class Releases {
                     if (!reports.admitWork("storage", 1, site)) return null;
                     const field = syntax.definition(index);
                     if (syntax.kind(field) !== "Field") continue;
-                    if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
+                    if (!headers.loanAccess(bindings, syntax.fieldType(field)).value()) {
                         if (!detached && !reference) {
                             if (contingent) possible = true;
                             else borrows = true;
@@ -514,7 +514,7 @@ export class Resources {
                 for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
                     if (!reports.admitWork("storage", 1, syntax.span(this.root))) return false;
                     const field = syntax.definition(index);
-                    if (syntax.kind(field) !== "Field" || headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") continue;
+                    if (syntax.kind(field) !== "Field" || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
                     const storage = headers.typeAt(field);
                     if (storage === null) return false;
                     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, field, reports);
@@ -550,7 +550,7 @@ export class Resources {
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
-            if (action.access !== "Value") return true;
+            if (!action.access.value()) return true;
             if (!this.register(syntax, bindings, headers, builder, node, action.storage, bindingRelease, region, reports)) return false;
             if (headers.types().kind(action.storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
             const actual = action.kind === "DeclareLocal" ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
@@ -575,7 +575,7 @@ export class Resources {
             || action.kind === "OperatorUpdate") {
             const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (left === null) return false;
-            if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
+            if (left.kind === "FieldPlace" && !left.installation.value()) return true;
             const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
                 && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
                 && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1;
@@ -602,7 +602,7 @@ export class Resources {
         } else if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "ExternalCall"
             || action.kind === "ValueCall" || action.kind === "OperatorCall") {
             const signature = selectedSignature(action);
-            if (signature === null || headers.types().resultBinding(signature).access !== "Value") return true;
+            if (signature === null || !headers.types().resultBinding(signature).access.value()) return true;
         } else if (action.kind === "Closure") {
             if (action.moving || action.captures === null) return true;
         } else if (action.kind !== "ExplicitMove" && action.kind !== "MoveClosure" && action.kind !== "ExplicitCopy"

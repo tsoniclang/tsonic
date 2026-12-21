@@ -157,7 +157,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     if (action.kind === "BindLocal" || action.kind === "ReplaceLocal" || action.kind === "InitializeLocal"
         || action.kind === "ConditionalLocalWrite") {
-        if (action.access === "Value" || action.kind === "BindLocal") writes.establish(action.local);
+        if (action.access.value() || action.kind === "BindLocal") writes.establish(action.local);
         return true;
     }
     if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter"
@@ -172,7 +172,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
     }
     if (action.kind === "LocalPlace") {
-        if (action.access === "Value") return true;
+        if (action.access.value()) return true;
         return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
     }
     if (action.kind === "LocalRead" || action.kind === "LocalCopy") {

@@ -3,7 +3,7 @@ import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import type { ResultAccess } from "../types/origins.js";
+import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
@@ -307,9 +307,9 @@ export class LocalAction {
     readonly local: NodeId;
     readonly storage: TypeId;
 
-    readonly access: ResultAccess;
+    readonly access: ResultMode;
 
-    constructor(kind: LocalUse, type: TypeId, local: NodeId, storage: TypeId, access: ResultAccess) {
+    constructor(kind: LocalUse, type: TypeId, local: NodeId, storage: TypeId, access: ResultMode) {
         this.access = access;
         this.storage = storage;
         this.kind = kind;
@@ -383,10 +383,10 @@ export class FieldSelection {
     readonly storage: TypeId;
     readonly place: Place | null;
 
-    readonly installation: ResultAccess;
+    readonly installation: ResultMode;
 
     constructor(kind: Projection, type: TypeId, field: DeclarationId, storage: TypeId, place: Place | null,
-        installation: ResultAccess) {
+        installation: ResultMode) {
         this.installation = installation;
         this.kind = kind;
         this.type = type;

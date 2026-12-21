@@ -59,7 +59,7 @@ export class Statement {
     }
 
     returnsValue(headers: Headers): boolean {
-        return this.contract !== null && headers.types().binding(this.contract).access === "Value";
+        return this.contract !== null && headers.types().binding(this.contract).access.value();
     }
 }
 
@@ -242,11 +242,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 : kind === "Call" && current.next === 0 ? calleePosition : valuePosition;
             const left = kind === "Assign" && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
-            const loanField = left !== null && left.kind === "FieldPlace" && left.installation !== "Value";
+            const loanField = left !== null && left.kind === "FieldPlace" && !left.installation.value();
             const result = current.construction !== null && current.construction.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
                 || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
-                || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
+                || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation).value()))
                 || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
                 && (current.callee !== null && current.callee.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
             let expected = current.childType(syntax, bindings, headers, builder, reports);

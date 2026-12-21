@@ -1,3 +1,4 @@
+import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
@@ -186,14 +187,14 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (current.kind === "FieldPlace" || current.kind === "FieldRead") {
             const parent = bindings.parent(current.field);
             if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return persistentStorage;
-            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
-                return current.kind === "FieldPlace" && current.installation === "Mut" ? constructorStorage : invariantStorage;
+            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))).mutable()) {
+                return current.kind === "FieldPlace" && current.installation.mutable() ? constructorStorage : invariantStorage;
             }
         } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
             return headers.types().parameterAccess(headers.callableType(syntax, owner), current.parameter) === "MutArgument"
                 ? invariantStorage : localStorage;
         } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
-            return current.access === "Mut" ? invariantStorage : localStorage;
+            return current.access.mutable() ? invariantStorage : localStorage;
         } else if (current.kind === "Receiver") {
             return syntax.kind(bindings.definition(owner)) === "Constructor" ? constructorStorage : invariantStorage;
         } else if (current.kind !== "IndexPlace" && current.kind !== "IndexRead") {
@@ -216,7 +217,7 @@ function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings,
     for (let end = path.fieldCount(); end > 0; end -= 1) {
         if (place.parent === null || (place.field === null || place.field.index() !== writes.placeTable().supportField(path, end - 1).index())) return false;
         if (end === path.fieldCount() && !source.carried
-            && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
+            && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))).value()) return false;
         place = writes.placeTable().at(place.parent);
     }
     return place.id.index() === target.id.index();
@@ -228,10 +229,10 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     if (site === null) return true;
     const target = writeTarget(builder, site);
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
-    const access = target.kind === "FieldPlace" ? target.installation : "Value";
-    const stored = access === "Value"
+    const access = target.kind === "FieldPlace" ? target.installation : valueMode;
+    const stored = access.value()
         ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, target.storage, value, reports) : null;
-    if (reports.stopped() || (access === "Value" && stored === null)) return false;
+    if (reports.stopped() || (access.value() && stored === null)) return false;
     const carries = stored === null || stored.canCarry();
     if (!carries && writes.loans === null) return true;
     const place = writes.locate(syntax, bindings.definition(owner), target);

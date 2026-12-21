@@ -26,7 +26,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const place = popRow(pending);
         if (!reports.admitWork("access", 1, site)) return false;
         const field = place.field;
-        const loan = field !== null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Value";
+        const loan = field !== null && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).value();
         if (loan || headers.types().kind(place.storage) !== "Nominal") {
             if (!reports.admitWork("access", place.depth, site)) return false;
             appendRow(origins, new Support(place, source, true, false, incomingPath(places, place), false));
@@ -43,7 +43,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             if (declared === null) return false;
             const actual = builder.substitutions.member(headers.editTypes(), place.storage, declared, reports, site);
             if (actual === null) return false;
-            if (headers.loanAccess(bindings, syntax.fieldType(member)) === "Value") {
+            if (headers.loanAccess(bindings, syntax.fieldType(member)).value()) {
                 const part = builder.releases.profile(syntax, bindings, headers, builder.substitutions, actual, source, reports);
                 if (part === null) return false;
                 if (!part.canCarry()) continue;

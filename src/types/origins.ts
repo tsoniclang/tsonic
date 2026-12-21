@@ -4,21 +4,56 @@ import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, ty
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
-export type OriginShape = "Leaf" | "Subtree" | "Common";
-export type ResultAccess = "Read" | "Mut" | "Value";
+class OriginExtent implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown origin extent");
+        this.code = code;
+    }
+
+    index(): uint32 { return this.code; }
+    leaf(): boolean { return this.code === 0; }
+    common(): boolean { return this.code === 1; }
+    subtree(): boolean { return this.code === 2; }
+}
+
+export const leafOrigin = new OriginExtent(0);
+export const commonOrigin = new OriginExtent(1);
+export const subtreeOrigin = new OriginExtent(2);
+
+class ResultMode implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown result mode");
+        this.code = code;
+    }
+
+    index(): uint32 { return this.code; }
+    value(): boolean { return this.code === 0; }
+    read(): boolean { return this.code === 1; }
+    mutable(): boolean { return this.code === 2; }
+    same(other: ResultMode): boolean { return this.code === other.code; }
+}
+
+export const valueMode = new ResultMode(0);
+export const readMode = new ResultMode(1);
+export const mutableMode = new ResultMode(2);
+export type { OriginExtent, ResultMode };
 
 class Origin implements ImplicitlyCopyable {
     readonly offset: uint32;
     private readonly width: uint32;
     readonly parameter: uint32 | null;
 
-    readonly access: ResultAccess;
+    readonly access: ResultMode;
     readonly carried: boolean;
-    readonly shape: OriginShape;
+    readonly shape: OriginExtent;
     readonly inputDepth: uint32 | null;
 
-    constructor(offset: uint32, width: uint32, parameter: uint32 | null, access: ResultAccess, carried: boolean,
-        shape: OriginShape, inputDepth: uint32 | null) {
+    constructor(offset: uint32, width: uint32, parameter: uint32 | null, access: ResultMode, carried: boolean,
+        shape: OriginExtent, inputDepth: uint32 | null) {
         this.inputDepth = inputDepth;
         this.shape = shape;
         this.access = access;
@@ -43,18 +78,18 @@ export class ResultBindingId implements ImplicitlyCopyable {
 }
 
 export class ResultBinding {
-    readonly access: ResultAccess;
+    readonly access: ResultMode;
     private origins: List<Origin>;
     private fields: DeclarationList | null;
 
-    constructor(access: ResultAccess) {
+    constructor(access: ResultMode) {
         this.access = access;
         this.origins = createList<Origin>();
         this.fields = null;
     }
 
     append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, parameter: uint32 | null,
-        access: ResultAccess, carried: boolean, shape: OriginShape, inputDepth: uint32 | null): void {
+        access: ResultMode, carried: boolean, shape: OriginExtent, inputDepth: uint32 | null): void {
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
@@ -88,7 +123,7 @@ export class ResultBindings {
         this.terminals = new PairIndex();
         this.records = createList<ResultBinding>();
         this.owned = new ResultBindingId(0);
-        appendRow(this.records, new ResultBinding("Value"));
+        appendRow(this.records, new ResultBinding(valueMode));
     }
 
     at(id: owned<ResultBindingId>): borrow<ResultBinding> {
@@ -103,15 +138,15 @@ export class ResultBindings {
     intern(this: mut<ResultBindings>, binding: owned<ResultBinding>): ResultBindingId {
         const access = binding.access;
         if (binding.count() === 0) {
-            if (access !== "Value") throw new Error("Loan without origin");
+            if (!access.value()) throw new Error("Loan without origin");
             return this.owned;
         }
         let prefix: uint32 = 0;
         for (let slot: uint32 = 0; slot < binding.count(); slot += 1) {
             const origin = binding.at(slot);
             prefix = this.extend(prefix, origin.carried ? 1 : 0);
-            prefix = this.extend(prefix, origin.shape === "Leaf" ? 0 : origin.shape === "Common" ? 1 : 2);
-            prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
+            prefix = this.extend(prefix, origin.shape.index());
+            prefix = this.extend(prefix, origin.access.index());
             prefix = this.extend(prefix, origin.inputDepth === null ? 0 : origin.inputDepth + 1);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
@@ -119,7 +154,7 @@ export class ResultBindings {
             }
             prefix = this.extend(prefix, origin.parameter === null ? 0 : origin.parameter + 1);
         }
-        const mode = access === "Value" ? 0 : access === "Read" ? 1 : 2;
+        const mode = access.index();
         const position = rowCount(this.records);
         const previous = this.terminals.insert(prefix, mode, position);
         if (previous !== null) return new ResultBindingId(previous);

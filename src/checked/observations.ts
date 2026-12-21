@@ -1,6 +1,6 @@
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import type { OriginShape, ResultAccess } from "../types/origins.js";
+import type { ResultMode } from "../types/origins.js";
 import { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { NamedLink } from "../binding/links.js";
@@ -12,6 +12,16 @@ import { Error, invalidRange, type borrow, type owned, type uint32 } from "../pl
 import type { ArgumentAccess, TypeKind, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type OriginShape = "Leaf" | "Subtree" | "Common";
+export type ResultAccess = "Read" | "Mut" | "Value";
+
+export function resultAccess(mode: ResultMode): ResultAccess {
+    if (mode.value()) return "Value";
+    if (mode.read()) return "Read";
+    if (mode.mutable()) return "Mut";
+    throw new Error("Unknown result mode");
+}
 
 export class CheckedRoot {
     readonly #data: borrow<ProgramData>;
@@ -278,7 +288,7 @@ export class CheckedType {
     }
 
     resultAccess(): ResultAccess {
-        return this.#data.headers.types().resultBinding(this.#id).access;
+        return resultAccess(this.#data.headers.types().resultBinding(this.#id).access);
     }
 
     originCount(): uint32 {
@@ -286,11 +296,15 @@ export class CheckedType {
     }
 
     originAccess(position: uint32): ResultAccess {
-        return this.#data.headers.types().resultBinding(this.#id).at(position).access;
+        return resultAccess(this.#data.headers.types().resultBinding(this.#id).at(position).access);
     }
 
     originShape(position: uint32): OriginShape {
-        return this.#data.headers.types().resultBinding(this.#id).at(position).shape;
+        const extent = this.#data.headers.types().resultBinding(this.#id).at(position).shape;
+        if (extent.leaf()) return "Leaf";
+        if (extent.common()) return "Common";
+        if (extent.subtree()) return "Subtree";
+        throw new Error("Unknown origin extent");
     }
 
     originInputDepth(position: uint32): uint32 | null {

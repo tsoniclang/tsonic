@@ -13,7 +13,7 @@ import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } f
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { NumericToken } from "../model/token.js";
-import { TypeList, type TypeKind, type Types } from "../types/formation.js";
+import { argumentMode, TypeList, type TypeKind, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
 
@@ -402,7 +402,7 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
         const actual = argumentType(builder, argument);
         const access = headers.types().parameterAccess(signature, slot - first);
         if (!builder.fit(syntax, headers, argument, destination, actual,
-            access === "ReadArgument" ? "Read" : access === "OwnedArgument" ? "Value" : "Mut", reports)) {
+            argumentMode(access), reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
                 reports.report(access === "MutArgument" ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
                     : Finding.mismatch("CALL03", syntax.span(argument), null, headers.types().kind(destination), headers.types().kind(actual)));

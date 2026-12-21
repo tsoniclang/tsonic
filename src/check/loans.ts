@@ -10,7 +10,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Types } from "../types/formation.js";
-import type { ResultAccess, ResultBinding, ResultBindingId } from "../types/origins.js";
+import { readMode, valueMode, type ResultMode, type ResultBinding, type ResultBindingId } from "../types/origins.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
@@ -80,8 +80,8 @@ function samePath(binding: ResultBinding, left: uint32, right: uint32): boolean 
 
 function throughLoan(places: Places, syntax: Syntax, builder: BodyBuilder, headers: Headers, place: Place): boolean {
     for (let part: Place | null = place; part !== null; part = places.parent(part)) {
-        if (part.field !== null && headers.loanAccess(builder.bindings,
-            syntax.fieldType(builder.bindings.definition(part.field))) !== "Value") return true;
+        if (part.field !== null && !headers.loanAccess(builder.bindings,
+            syntax.fieldType(builder.bindings.definition(part.field))).value()) return true;
     }
     return false;
 }
@@ -145,10 +145,10 @@ export function exclusiveInvocation(syntax: Syntax, bindings: Bindings, headers:
     action: Action, site: Span, reports: mut<Reports>): boolean {
     if (action.kind === "Closure") return action.captures !== null && action.captures.writes;
     if (action.kind === "ParameterRead") return headers.parameterAccess(syntax, syntax.parameter(owner, action.parameter)) === "MutArgument";
-    if (action.kind === "LocalRead") return action.access === "Mut" || writes.writingCallback(syntax, action.local, site, reports);
-    if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) === "Mut";
+    if (action.kind === "LocalRead") return action.access.mutable() || writes.writingCallback(syntax, action.local, site, reports);
+    if (action.kind === "FieldRead") return headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))).mutable();
     const signature = selectedSignature(action);
-    return signature !== null && headers.types().resultBinding(signature).access === "Mut";
+    return signature !== null && headers.types().resultBinding(signature).access.mutable();
 }
 
 function writer(syntax: Syntax, source: Support): boolean {
@@ -444,7 +444,7 @@ export class Loans {
                 if (permitted) continue;
                 const binding = this.position(root);
                 const local = builder.action(root);
-                const alias = local !== null && local.kind === "BindLocal" && local.access !== "Value";
+                const alias = local !== null && local.kind === "BindLocal" && !local.access.value();
                 if (current.carried || binding === null || syntax.kind(root) === "Using"
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
@@ -523,20 +523,20 @@ export class Requirements {
     readonly guard: boolean;
     readonly replacement: NodeId | null;
 
-    private constructor(access: ResultAccess, immediate: boolean, guard: boolean, replacement: NodeId | null) {
+    private constructor(access: ResultMode, immediate: boolean, guard: boolean, replacement: NodeId | null) {
         this.pending = createList<Requirement>();
         this.transfers = null;
-        this.exclusive = access === "Mut";
-        this.environment = access === "Value";
+        this.exclusive = access.mutable();
+        this.environment = access.value();
         this.immediate = immediate;
         this.guard = guard;
         this.replacement = replacement;
     }
 
-    static storage(access: ResultAccess): Requirements { return new Requirements(access, false, false, null); }
-    static operand(access: ResultAccess): Requirements { return new Requirements(access, true, false, null); }
-    static lock(): Requirements { return new Requirements("Read", false, true, null); }
-    static replace(root: NodeId): Requirements { return new Requirements("Value", false, false, root); }
+    static storage(access: ResultMode): Requirements { return new Requirements(access, false, false, null); }
+    static operand(access: ResultMode): Requirements { return new Requirements(access, true, false, null); }
+    static lock(): Requirements { return new Requirements(readMode, false, true, null); }
+    static replace(root: NodeId): Requirements { return new Requirements(valueMode, false, false, root); }
 
     private push(this: mut<Requirements>, step: Transfer): TransferId {
         if (this.transfers === null) this.transfers = createList<Transfer>();
@@ -584,7 +584,7 @@ export class Requirements {
                 if (!selects(filter.contract(types), filter.slot, contract, next - 1)) continue;
             }
             const transfer = this.push(new Transfer(binding, next - 1, outer));
-            const exclusive = origin.access === "Mut" && !origin.carried;
+            const exclusive = origin.access.mutable() && !origin.carried;
             if (parameter !== null) {
                 const carrier = origin.carried ? types.parameterType(signature, parameter) : null;
                 appendRow(this.pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
@@ -617,7 +617,7 @@ export class Requirements {
             if (!reports.admitWork("access", 1 + length + target.fieldCount(), site)) return false;
             const depth = target.inputDepth;
             if (depth !== null && !matchesPath(places, binding, step.slot, target.fieldCount() - depth, path)) return true;
-            if (target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
+            if (!target.shape.subtree() || depth === null || path === null || length <= depth) {
                 path = places.mappedPath(binding, step.slot, null);
             } else if (target.fieldCount() !== 0) {
                 path = places.mappedPath(binding, step.slot, path);
@@ -641,7 +641,7 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     let suffix: List<Place> | null = null;
     while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
-        if (binding === null || binding.kind !== "BindLocal" || binding.access === "Value") break;
+        if (binding === null || binding.kind !== "BindLocal" || binding.access.value()) break;
         if (!reports.admitWork("access", 1 + place.depth, site)) return null;
         const value = syntax.child(place.root, syntax.childCount(place.root) - 1);
         const initial = builder.action(builder.delivered(syntax, value));
@@ -755,7 +755,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                pending.add(new Requirement(place.root, headers.types().binding(place.grant).access === "Mut", null, demand.transfer));
+                pending.add(new Requirement(place.root, headers.types().binding(place.grant).access.mutable(), null, demand.transfer));
                 continue;
             }
             if (carrying) {
@@ -792,7 +792,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         const signature = selectedSignature(action);
         // Keep the actual temporary as a local origin through the call.
         // Even a temporary with no inner loans cannot support an escape.
-        if (pending.immediate && !carrying && !demand.exclusive && (signature === null || headers.types().resultBinding(signature).access === "Value")) {
+        if (pending.immediate && !carrying && !demand.exclusive && (signature === null || headers.types().resultBinding(signature).access.value())) {
             const temporary = new Support(writes.places().root(node, delivered), node, false, false, null, false);
             if (!pending.forward(headers.types(), writes.places(), sources, temporary, demand.transfer, site, reports)) return null;
             const transfer = demand.transfer ?? pending.group(null);
@@ -800,10 +800,10 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             continue;
         }
         if (pending.guard && !demand.exclusive && (action.kind === "ExplicitMove"
-            || (signature !== null && headers.types().resultBinding(signature).access === "Value"))) continue;
+            || (signature !== null && headers.types().resultBinding(signature).access.value()))) continue;
         if (signature === null) return refuse(syntax, node, reports);
         const contract = headers.types().resultBinding(signature);
-        if ((contract.access === "Value" && !carrying) || (demand.exclusive && contract.access !== "Mut")) return refuse(syntax, node, reports);
+        if ((contract.access.value() && !carrying) || (demand.exclusive && !contract.access.mutable())) return refuse(syntax, node, reports);
         if (!pending.derive(syntax, headers.types(), action, node, signature, demand.transfer, reports)) return null;
     }
     return sources;
@@ -813,7 +813,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     builder: mut<BodyBuilder>, writes: mut<Initialization>, source: NodeId, reports: mut<Reports>): NodeList | null {
     const action = builder.action(builder.delivered(syntax, source));
     if (action === null) return null;
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, action.type, reports, Requirements.operand("Value"));
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, action.type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
     if (rowCount(sources) === 0) return roots;
@@ -836,8 +836,8 @@ export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, 
     if (signature === null) return false;
     const types = headers.types();
     const access = types.resultBinding(signature).access;
-    if (access === "Value") return false;
-    if (access === "Read" && supportsCopy(types, types.resultType(signature), "ImplicitlyCopyable", reports, syntax.span(node))) return true;
+    if (access.value()) return false;
+    if (access.read() && supportsCopy(types, types.resultType(signature), "ImplicitlyCopyable", reports, syntax.span(node))) return true;
     if (!reports.stopped()) reports.report(Finding.access("LOAN01", syntax.span(node), null));
     return null;
 }
@@ -847,12 +847,12 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
     if (action.kind !== "BindLocal" && contract === null) return true;
-    const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract === null ? "Value" : contract.access;
+    const access: ResultMode = action.kind === "BindLocal" ? action.access : contract === null ? valueMode : contract.access;
     const operand = action.kind === "Return" || action.kind === "BindLocal"
         ? syntax.child(node, syntax.childCount(node) - 1) : node;
     const sourceAction = builder.action(syntax.ungroup(operand));
     if (reports.stopped()) return false;
-    const environment = access === "Value";
+    const environment = access.value();
     if (environment) {
         if (sourceAction === null) return true;
         const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, sourceAction.type, operand, reports);
@@ -875,7 +875,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
-    if (action.kind === "BindLocal") loans.bind(writes, node, access === "Mut", sources, node);
-    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access === "Mut", protection ?? sources, scope);
+    if (action.kind === "BindLocal") loans.bind(writes, node, access.mutable(), sources, node);
+    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
     return true;
 }

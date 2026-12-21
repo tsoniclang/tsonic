@@ -57,7 +57,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             if (!reports.admitWork("access", action.exclusiveCount(), syntax.span(site))) return null;
             for (let slot: uint32 = 0; slot < action.exclusiveCount(); slot += 1) mark(uses, syntax, action.exclusiveAt(slot), false);
         }
-        if (action.kind === "BindLocal" && action.access === "Mut") {
+        if (action.kind === "BindLocal" && action.access.mutable()) {
             mark(uses, syntax, syntax.child(site, syntax.childCount(site) - 1), false);
         }
         const signature = selectedSignature(action);
@@ -235,7 +235,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         if (binding !== null && binding.kind === "ArrowParameter") {
             if (binding.access !== "OwnedArgument") return false;
         } else if ((binding === null || (binding.kind !== "BindLocal" && binding.kind !== "CatchParameter"
-                        && binding.kind !== "DeclareLocal")) || binding.access !== "Value") return false;
+                        && binding.kind !== "DeclareLocal")) || !binding.access.value()) return false;
     }
     if (place.depth === 0) return true;
     if (kind === "Const" || place.indexed) return false;
@@ -245,7 +245,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         if (part !== null && (part.kind === "PayloadRead" || part.kind === "PayloadPlace" || part.kind === "PayloadCopy")) return false;
         if (part === null || (part.kind !== "FieldRead" && part.kind !== "FieldPlace" && part.kind !== "FieldCopy")) break;
         if (syntax.readonlyField(bindings.definition(part.field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(part.field))) !== "Value") return false;
+            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(part.field))).value()) return false;
         site = syntax.ungroup(syntax.child(site, 0));
     }
     return true;

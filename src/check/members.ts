@@ -8,7 +8,7 @@ import { Methods } from "./selection.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ResultAccess } from "../types/origins.js";
+import { valueMode, type ResultMode } from "../types/origins.js";
 import { supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -53,17 +53,17 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         }
         if (base !== null && (base.kind === "LocalRead" || base.kind === "LocalPlace")) {
             const binding = builder.action(base.local);
-            return binding !== null && binding.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const" && base.access !== "Read";
+            return binding !== null && binding.kind === "ArrowParameter" ? binding.access !== "ReadArgument" : syntax.kind(base.local) !== "Const" && !base.access.read();
         }
         const signature = base === null ? null : selectedSignature(base);
-        if (signature !== null) return headers.types().resultBinding(signature).access === "Mut";
+        if (signature !== null) return headers.types().resultBinding(signature).access.mutable();
         if (base !== null && (base.kind === "IndexRead" || base.kind === "IndexPlace")) {
             node = builder.delivered(syntax, syntax.child(node, 0));
             continue;
         }
         if ((base === null || (base.kind !== "FieldRead" && base.kind !== "FieldPlace"))
             || syntax.readonlyField(bindings.definition(base.field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(base.field))) === "Read") return false;
+            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(base.field))).read()) return false;
         node = builder.delivered(syntax, syntax.child(node, 0));
     }
 }
@@ -168,12 +168,12 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     if (place !== null && !position.receiver() && !position.write() && writes.live()
         && !writes.available(place, false, syntax.span(node), reports)) return null;
     const view = place === null || position.write() ? type : writes.view(place);
-    let installation: ResultAccess = "Value";
+    let installation: ResultMode = valueMode;
     if (position.destination()) {
         const state = base.kind === "Receiver" && constructing ? writes.field(member) : null;
         const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
         if (position.write() && state !== null && state.empty()) installation = access;
-        if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && access !== "Value") {
+        if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && !access.value()) {
             reports.report(Finding.access("LOAN01", syntax.span(node), related));
             return null;
         }
@@ -182,7 +182,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         if (!builder.preparation.trial() && (state === null || !state.empty() || position.update())
-            && (syntax.readonlyField(declaration) || access === "Read"
+            && (syntax.readonlyField(declaration) || access.read()
                 || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
@@ -216,7 +216,7 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
     const right = syntax.child(node, 1);
     const value = builder.actionType(right);
     if (value === null) return null;
-    const access = place.kind === "FieldPlace" ? place.installation : "Value";
+    const access = place.kind === "FieldPlace" ? place.installation : valueMode;
     const destination = place.type;
     const location = place.place;
     const payload = place.kind === "PayloadPlace";

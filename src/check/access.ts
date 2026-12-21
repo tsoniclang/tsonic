@@ -1,3 +1,4 @@
+import { valueMode } from "../types/origins.js";
 import type { Span } from "../model/span.js";
 import { editLast } from "../platform/stack.js";
 import { NodeList } from "../model/id-lists.js";
@@ -188,7 +189,7 @@ class Grants {
 
     selects(places: Places, result: Result, source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
         const path = source.path;
-        if (result.access !== "Value" || path === null || result.suffix === null) return true;
+        if (!result.access.value() || path === null || result.suffix === null) return true;
         if (!reports.admitWork("access", path.fieldCount(), syntax.span(result.node))) return false;
         let index: uint32 = 0;
         let suffix: ProjectionId | null = result.suffix;
@@ -426,7 +427,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                     if (reports.stopped()) return false;
                     continue;
                 }
-                const exclusive = task.access === "Value" ? source.exclusive : task.access === "Mut";
+                const exclusive = task.access.value() ? source.exclusive : task.access.mutable();
                 const mode = exclusive ? mutAccess : readAccess;
                 const demand = new Operand(task.node, mode, null, null, result, null, false);
                 if (!held.acquire(syntax, writes, demand, source.place, region, reports)) return false;
@@ -668,9 +669,9 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 task.access.same(evaluateAccess) ? moveAccess : transferAccess, null, null, delivery, suffix, false));
         } else if (signature !== null || action.kind === "FixedArrayElements") {
             const binding = signature === null ? null : headers.types().resultBinding(signature);
-            const access = binding === null ? "Value" : binding.access;
+            const access = binding === null ? valueMode : binding.access;
             const supplied = task.access.same(readAccess) || task.access.same(mutAccess) || task.access.same(ownedAccess);
-            let carries = access !== "Value" || (binding !== null && binding.count() !== 0);
+            let carries = !access.value() || (binding !== null && binding.count() !== 0);
             if (!carries && (action.kind === "ExplicitCopy" || action.kind === "FixedArrayElements")) {
                 const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
                 if (profile === null) return false;

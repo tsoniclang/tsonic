@@ -1,4 +1,4 @@
-import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
+import { mutableMode, readMode, type ResultBinding, type ResultBindingId, ResultBindings, type ResultMode, valueMode } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
@@ -67,6 +67,13 @@ export class TypeList {
 
 export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
 export type ReceiverAccess = "Read" | "Mut" | "Owned";
+
+export function argumentMode(access: ArgumentAccess): ResultMode {
+    if (access === "ReadArgument") return readMode;
+    if (access === "MutArgument") return mutableMode;
+    if (access === "OwnedArgument") return valueMode;
+    return unreachable(access);
+}
 
 function encodeMode(access: ArgumentAccess): uint32 {
     if (access === "ReadArgument") return 0;

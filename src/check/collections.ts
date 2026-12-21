@@ -1,3 +1,4 @@
+import { valueMode } from "../types/origins.js";
 import type { Collection } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -69,7 +70,7 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
         }
         const actual = builder.actionType(operand);
         if (actual === null) return false;
-        if (!builder.fit(syntax, headers, operand, required, actual, "Value", reports)) {
+        if (!builder.fit(syntax, headers, operand, required, actual, valueMode, reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
                 syntax.span(syntax.child(node, 0)), headers.types().kind(required), headers.types().kind(actual)));
             return false;

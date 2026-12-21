@@ -15,7 +15,7 @@ import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
 import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, type Candidates, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, candidateAt, type Methods } from "./selection.js";
-import type { ResultAccess } from "../types/origins.js";
+import { valueMode, type ResultMode } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
@@ -441,7 +441,7 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Hea
 }
 
 export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, annotation: NodeId, node: NodeId,
-    expected: TypeId, reports: mut<Reports>, access: ResultAccess): boolean {
+    expected: TypeId, reports: mut<Reports>, access: ResultMode): boolean {
     const statement = syntax.kind(node) === "Return" || syntax.kind(node) === "Yield";
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
@@ -509,7 +509,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const parameter = place.parameter;
             const storage = place.storage;
             const binding = syntax.parameter(bindings.definition(owner), parameter);
-            if (!builder.fit(syntax, headers, right, destination, source, "Value", reports)) {
+            if (!builder.fit(syntax, headers, right, destination, source, valueMode, reports)) {
                 if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
                     syntax.span(binding), headers.types().kind(destination), headers.types().kind(source)));
                 return null;
@@ -557,7 +557,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind === "Throw") {
         const operand = syntax.child(node, 0);
         const error = headers.editTypes().errorType();
-        return checkResult(syntax, builder, headers, node, operand, error, reports, "Value")
+        return checkResult(syntax, builder, headers, node, operand, error, reports, valueMode)
             ? new EvaluationAction("Throw", headers.editTypes().primitive("Never")) : null;
     }
     if (kind === "Yield" || kind === "Await") {
@@ -570,7 +570,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (kind === "Yield") {
             const element = headers.types().argument(headers.resultType(syntax, owner), 0);
             const annotation = headers.annotation(syntax, owner);
-            return checkResult(syntax, builder, headers, annotation, node, element, reports, "Value")
+            return checkResult(syntax, builder, headers, annotation, node, element, reports, valueMode)
                 ? new Suspension("Yield", headers.editTypes().primitive("Void")) : null;
         }
         const child = syntax.child(node, 0);

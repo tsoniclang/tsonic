@@ -12,7 +12,7 @@ import type { Place, PlaceId, Places } from "./places.js";
 
 export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
     if (action.kind === "LocalRead") {
-        if (action.access !== "Value") return null;
+        if (!action.access.value()) return null;
         const binding = builder.action(action.local);
         return binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
     }
@@ -40,7 +40,7 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         if ((current.index() !== leaf.index() && action.type.index() !== action.storage.index())
             || syntax.readonlyField(bindings.definition(action.field))
-            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) !== "Value") return false;
+            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))).value()) return false;
         current = syntax.ungroup(syntax.child(current, 0));
     }
 }

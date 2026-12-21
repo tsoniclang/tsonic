@@ -324,7 +324,7 @@ export class ScalarFacts {
             if (action.kind === "InitializeField" && child !== null && frame.next === 1) {
                 const target = decision(builder, syntax.ungroup(syntax.child(frame.node, 0)));
                 if (target.kind !== "FieldPlace") throw new Error("Missing initialized field");
-                if (target.installation !== "Value") selected = bindingInput;
+                if (!target.installation.value()) selected = bindingInput;
             }
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
@@ -348,7 +348,7 @@ export class ScalarFacts {
                 const signature = selectedSignature(action);
                 if (request === null || signature === null) throw new Error("Unexpected runtime call");
                 const binding = headers.types().resultBinding(signature);
-                frame.invocation.loan = action.kind !== "Construct" && binding.access !== "Value";
+                frame.invocation.loan = action.kind !== "Construct" && !binding.access.value();
                 if (child !== null) {
                     const first = syntax.firstArgument(frame.node);
                     const passing = frame.next < first ? null : headers.types().parameterAccess(signature, frame.next - first);

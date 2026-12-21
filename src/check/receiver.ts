@@ -319,7 +319,7 @@ class ReplacementGraph {
                     if (!this.through(syntax, local, path, reports)) return false;
                     continue;
                 }
-                if (action.access !== "Mut") continue;
+                if (!action.access.mutable()) continue;
                 const binding = builder.action(local);
                 if (binding !== null && binding.kind === "BindLocal") {
                     this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
@@ -328,7 +328,7 @@ class ReplacementGraph {
             }
             if (action.kind === "FieldPlace" || action.kind === "FieldRead") {
                 const field = action.field;
-                if (path.whole() && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
+                if (path.whole() && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).mutable()) continue;
                 this.demand(owner, syntax.child(site, 0), this.field(field, path));
                 continue;
             }
@@ -355,14 +355,14 @@ class ReplacementGraph {
             const signature = selectedSignature(action);
             if (signature === null) continue;
             const result = types.resultBinding(signature);
-            if (path.whole() && result.access !== "Mut") continue;
+            if (path.whole() && !result.access.mutable()) continue;
             if (!reports.admitWork("flow", result.count(), syntax.span(site))) return false;
             for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
                 const origin = result.at(slot);
                 if (!reports.admitWork("flow", origin.fieldCount(), syntax.span(site))) return false;
                 const selected = this.remaining(path, result, slot);
                 if (selected === null) continue;
-                let rest: Path = origin.shape === "Common" ? carried : selected;
+                let rest: Path = origin.shape.common() ? carried : selected;
                 if (origin.carried) {
                     const depth = origin.inputDepth;
                     if (depth === null) rest = carried;
@@ -371,7 +371,7 @@ class ReplacementGraph {
                         for (let end = origin.fieldCount(); end > first; end -= 1) rest = this.field(result.field(slot, end - 1), rest);
                     }
                 } else if (rest.carried()) {
-                    if (origin.access !== "Mut") continue;
+                    if (!origin.access.mutable()) continue;
                     rest = whole;
                 }
                 if (origin.parameter !== null) this.demand(owner, syntax.argument(site, origin.parameter), rest);
@@ -436,7 +436,7 @@ export class Replacements {
     observe(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
         writes: Initialization, node: NodeId, action: Action, reports: mut<Reports>): boolean {
         if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
-            return action.access !== "Value" || this.hold(syntax, owner, writes, node, action.local, reports);
+            return !action.access.value() || this.hold(syntax, owner, writes, node, action.local, reports);
         }
         if (action.kind === "ParameterRead" || action.kind === "ParameterCopy") {
             return this.hold(syntax, owner, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);

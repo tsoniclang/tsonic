@@ -3,7 +3,7 @@ import type { Span } from "../model/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
 import { resultBinding } from "./origins.js";
-import type { ResultAccess, ResultBindingId } from "../types/origins.js";
+import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings, StaticInput } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
@@ -361,7 +361,7 @@ export class Headers {
         return resultBinding(bindings.syntax(), bindings, this.table, this.signatures.decisions().loans, arrow, null, parameters, result, null, reports);
     }
 
-    loanAccess(bindings: Bindings, annotation: NodeId): ResultAccess {
+    loanAccess(bindings: Bindings, annotation: NodeId): ResultMode {
         return this.signatures.decisions().loans.access(bindings.syntax(), bindings, annotation);
     }
 

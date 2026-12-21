@@ -365,7 +365,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const name = bodies.actionAt(syntax.child(site, 0));
             if (operation.kind !== "CatchParameter" || name === null || name.kind !== "LocalName" || name.local.index() !== index
                 || name.type.index() !== operation.type.index() || operation.local.index() !== index
-                || operation.access !== "Value" || name.access !== "Value" || headers.types().kind(operation.type) !== "Error") {
+                || !operation.access.value() || !name.access.value() || headers.types().kind(operation.type) !== "Error") {
                 throw new Error("Crossed caught error");
             }
             continue;
@@ -375,7 +375,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const binding = bodies.actionAt(name);
             if (operation.kind !== (form === "UninitializedLet" ? "DeclareLocal" : "BindLocal")
                 || operation.local.index() !== index || binding === null || binding.kind !== "LocalName" || binding.local.index() !== index
-                || binding.access !== operation.access || (form === "UninitializedLet" && operation.access !== "Value")
+                || !binding.access.same(operation.access) || (form === "UninitializedLet" && !operation.access.value())
                 || binding.type.index() !== operation.type.index() || headers.types().kind(operation.type) === "Void") {
                 throw new Error("Missing local declaration");
             }
@@ -416,7 +416,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || binding.declaration.index() !== operation.local.index() || operation.local.index() >= index
                 || (local === null || local.type.index() !== operation.storage.index())
                 || (arrow !== null && operation.local.index() < arrow.index() && !captures(bodies, arrow, site, operation.local))
-                || (operation.kind === "LocalPlace" && operation.access === "Read")
+                || (operation.kind === "LocalPlace" && operation.access.read())
                 || (operation.kind === "LocalPlace" && local.kind === "ArrowParameter" && local.access === "ReadArgument")
                 || (operation.kind === "LocalPlace" && syntax.kind(operation.local) === "Const")) {
                 throw new Error("Crossed local use");

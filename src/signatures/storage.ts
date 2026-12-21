@@ -67,7 +67,7 @@ class Frame {
             const type = annotations.get(node);
             if (type === null) continue;
             const access = annotations.loans.access(syntax, bindings, syntax.fieldType(node));
-            return new Projection(field, access === "Value" ? type : null, schema.specialized);
+            return new Projection(field, access.value() ? type : null, schema.specialized);
         }
         return null;
     }

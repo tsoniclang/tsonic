@@ -302,7 +302,7 @@ export class Frame {
             if (this.invocation === null || !this.invocation.returning()) return valueInput;
             return this.invocation.loan ? locationInput : ownerInput;
         }
-        if (action.kind === "BindLocal") return action.access === "Value" ? ownerInput : locationInput;
+        if (action.kind === "BindLocal") return action.access.value() ? ownerInput : locationInput;
         if (action.kind === "InitializeLocal" || action.kind === "ConditionalLocalWrite"
             || action.kind === "ReplaceLocal" || action.kind === "InitializeParameter"
             || action.kind === "ConditionalParameterWrite" || action.kind === "ReplaceParameter"
@@ -535,8 +535,8 @@ export class Frame {
         }
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (this.environment === null) throw new Error("Missing binding activation");
-            if (action.access !== "Value" && this.cell === null) throw new Error("Missing local origin");
-            calls.edit(this.environment).bind(action.local, action.access === "Value" ? right : this.cell);
+            if (!action.access.value() && this.cell === null) throw new Error("Missing local origin");
+            calls.edit(this.environment).bind(action.local, action.access.value() ? right : this.cell);
             return null;
         }
         if (action.kind === "ParameterPlace" || action.kind === "ParameterCopy" || action.kind === "ParameterRead") {
@@ -592,7 +592,7 @@ export class Frame {
 }
 
 export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
-    if (syntax.kind(action.local) !== "Const" || action.access !== "Value") return false;
+    if (syntax.kind(action.local) !== "Const" || !action.access.value()) return false;
     const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
     return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
 }
