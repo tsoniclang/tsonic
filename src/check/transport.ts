@@ -5,6 +5,8 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
+import { captureStorage } from "./captures.js";
+import type { Capture } from "./environment.js";
 import { callableSource, invokedDefinition } from "./failures.js";
 import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
@@ -13,10 +15,14 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { Action } from "./operations.js";
 
+function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): NodeId | "Dynamic" | null {
+    const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
+    return callableSource(syntax, builder, value, reports);
+}
+
 function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
-    const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
-    const initializer = callableSource(syntax, builder, value, reports);
+    const initializer = provider(syntax, builder, source, reports);
     if (initializer === null || initializer === "Dynamic") return false;
     const site = syntax.span(source);
     if (syntax.kind(initializer) === "ExternalFunction") return headers.external.at(syntax, initializer)?.affinity() === "Independent";
@@ -30,7 +36,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
     for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
         const entry = captures.at(slot);
         const projected = builder.action(entry.site);
-        if (entry.grant !== "Owned" || projected === null || !headers.permitsThread(projected.type, "Sendable", reports, site)) return false;
+        if (entry.grant !== "Owned" || projected === null || !headers.permitsThread(captureStorage(projected), "Sendable", reports, site)) return false;
     }
     return true;
 }
@@ -133,6 +139,8 @@ class Affinity {
     readonly pending = new List<Invocation>();
     private readonly visited = new PairIndex();
     private readonly released = new PairIndex();
+    private readonly environments = new PairIndex();
+    private readonly owned = new List<Capture>();
     unproven: NodeId | null = null;
 
     call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
@@ -146,8 +154,43 @@ class Affinity {
         const slot = builder.releaseAt(source, instance);
         if (slot === null || slot.kind === "GuardRelease") return true;
         const types = headers.types();
-        let actual = slot.storage;
-        if (syntax.kind(source) === "Const" && types.kind(actual) === "Interface") {
+        if (!this.storage(syntax, bindings, headers, builder, source, slot.storage, instance, reports)) return false;
+        while (this.owned.count() !== 0) {
+            const capture = this.owned.pop();
+            const selected = builder.action(capture.site);
+            if (selected === null) throw new Error("Missing captured place");
+            const storage = captureStorage(selected);
+            const actual = instance === null ? storage : instance.type(types, storage);
+            const origin = capture.depth === 0 ? capture.root : capture.site;
+            if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
+        }
+        return true;
+    }
+
+    private storage(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        source: NodeId, storage: TypeId, instance: Instance | null, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        if (types.kind(storage) === "Callable") {
+            const target = provider(syntax, builder, source, reports);
+            if (target === null) return false;
+            if (target === "Dynamic") {
+                this.unproven ??= source;
+                return true;
+            }
+            if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance?.ordinal ?? 0, 0) !== null) return true;
+            const closure = builder.action(target);
+            if (closure?.kind !== "Closure") throw new Error("Missing callable environment");
+            const captures = closure.captures;
+            if (captures === null) return true;
+            if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
+            for (let index: uint32 = 0; index < captures.count(); index += 1) {
+                const entry = captures.at(index);
+                if (entry.grant === "Owned") this.owned.append(entry);
+            }
+            return true;
+        }
+        let actual = storage;
+        if (syntax.kind(source) === "Const" && types.kind(storage) === "Interface") {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = witness.source;
@@ -155,7 +198,7 @@ class Affinity {
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, source, reports);
         if (effects === null || !reports.admitWork("flow", effects.hooks.count(), syntax.span(source))) return false;
-        if (effects.interfacePayload) this.unproven ??= source;
+        if (effects.opaquePayload) this.unproven ??= source;
         for (let index: uint32 = 0; index < effects.hooks.count(); index += 1) {
             const hook = effects.hooks.at(index);
             const key = types.sequence(null, hook.receiver);

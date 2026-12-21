@@ -1,5 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -67,10 +67,13 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
     return uses;
 }
 
-function storage(action: Action) {
+export function captureStorage(action: Action): TypeId {
     switch (action.kind) {
         case "LocalRead": case "LocalCopy": case "LocalPlace":
         case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
+        case "IndexRead": case "IndexCopy": case "IndexPlace":
+        case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
+        case "FieldRead": case "FieldCopy": case "FieldPlace":
             return action.storage;
         case "Receiver": case "ReceiverCopy": return action.type;
         default: throw new Error("Missing captured root");
@@ -87,7 +90,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
         if (action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "FieldPlace"
             && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
             && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
-            let place = places.root(root, storage(action));
+            let place = places.root(root, captureStorage(action));
             while (steps.count() !== 0) {
                 const step = steps.pop();
                 if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {

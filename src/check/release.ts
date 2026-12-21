@@ -46,7 +46,7 @@ export class DropSite {
 
 class ReleaseEffects {
     readonly hooks = new List<DropSite>();
-    interfacePayload = false;
+    opaquePayload = false;
 }
 
 class StorageProfile {
@@ -121,7 +121,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             if (!detached && kind === "Interface") result.usesLoans = true;
             if (result.duty === "Trivial") result.duty = "Release";
             if (effects !== null) {
-                if (kind === "Interface") effects.interfacePayload = true;
+                if (kind === "Interface" || kind === "Callable") effects.opaquePayload = true;
                 if (kind === "Shared" || kind === "Mutex") persistent.append(types.argument(type, 0));
             }
         }

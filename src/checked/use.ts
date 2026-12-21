@@ -1,3 +1,4 @@
+import { captureStorage } from "../check/captures.js";
 import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
@@ -512,6 +513,12 @@ export class CheckedUse {
 
     captureSite(position: uint32): NodeRef {
         return this.#data.refs.node.issue(this.#capture(position).site.index());
+    }
+
+    captureStorage(position: uint32): TypeRef {
+        const selected = this.#data.bodies.actionAt(this.#capture(position).site);
+        if (selected === null) throw new Error("Missing captured place");
+        return this.#type(captureStorage(selected));
     }
 
     captureDepth(position: uint32): uint32 { return this.#capture(position).depth; }

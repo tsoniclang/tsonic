@@ -142,6 +142,16 @@ prove thread independence. Do not infer an empty set of effects from an
 empty list of statically named hooks. Read inputs do not release their
 referents.
 
+An owned callable can also conceal cleanup. Resolve its provider before
+sharing any result by storage type. Two literals of one callable type
+can own different values. For a known literal visit its owned captures
+using each selected place's storage type in the closing context. Expose
+that same type through `captureStorage`. A refined read inside the body
+does not narrow the stored environment. Borrowed captures have no
+owned cleanup. Releasing a known function, external function or literal
+does not invoke its body. An unknown environment, including one inside
+another owner, supplies no evidence of independent cleanup.
+
 Use the declaration (or literal) plus the known closed instance as the
 invocation identity. Inspect the receiver and owned formals even though
 their syntax precedes the body, then the reached operations inside it.
