@@ -1,20 +1,18 @@
 import type { NodeId } from "../model/ids.js";
-import type { borrow, owned, uint32 } from "../platform/core.js";
+import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
-export class Capture {
+export class Capture implements ImplicitlyCopyable {
     readonly root: NodeId;
     readonly site: NodeId;
     readonly depth: uint32;
-    readonly grant: "Read" | "Mut" | "Owned";
     readonly writes: boolean;
 
-    constructor(root: NodeId, site: NodeId, depth: uint32, moving: boolean, writes: boolean) {
+    constructor(root: NodeId, site: NodeId, depth: uint32, writes: boolean) {
         this.root = root;
         this.site = site;
         this.depth = depth;
-        this.grant = moving ? "Owned" : writes ? "Mut" : "Read";
         this.writes = writes;
     }
 }

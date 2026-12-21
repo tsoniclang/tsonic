@@ -6,9 +6,9 @@ import type { ResultAccess } from "../types/origins.js";
 import { CheckedConstant } from "./constant.js";
 import type { CheckedContext } from "../check/contexts.js";
 import type { Suspension } from "../check/continuations.js";
-import type { Capture, CapturePlan } from "../check/environment.js";
+import type { Capture } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
-import { type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, type BranchOutcome, type UseKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
@@ -538,20 +538,20 @@ export class CheckedUse {
         return this.#data.syntax.argumentCount(this.#node);
     }
 
-    #captures(): borrow<CapturePlan | null> {
+    #closure(): borrow<Closure> {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || action.kind !== "Closure") throw new Error("Not an arrow");
-        return action.captures;
+        return action;
     }
 
     #capture(position: owned<uint32>): borrow<Capture> {
-        const plan = this.#captures();
+        const plan = this.#closure().captures;
         if (plan === null) invalidRange("Invalid capture");
         return plan.at(position);
     }
 
     captureCount(): uint32 {
-        const plan = this.#captures();
+        const plan = this.#closure().captures;
         return plan === null ? 0 : plan.count();
     }
 
@@ -571,23 +571,29 @@ export class CheckedUse {
 
     captureDepth(position: uint32): uint32 { return this.#capture(position).depth; }
 
-    captureGrant(position: uint32): ReceiverAccess { return this.#capture(position).grant; }
+    captureGrant(position: uint32): ReceiverAccess {
+        const closure = this.#closure();
+        const plan = closure.captures;
+        if (plan === null) invalidRange("Invalid capture");
+        const capture = plan.at(position);
+        return closure.moving ? "Owned" : capture.writes ? "Mut" : "Read";
+    }
 
     captureWrites(position: uint32): boolean { return this.#capture(position).writes; }
 
     captureUseCount(): uint32 {
-        this.#captures();
+        this.#closure();
         return this.#data.bindings.captureCount(this.#node);
     }
 
     captureOccurrence(position: uint32): NodeRef {
-        this.#captures();
+        this.#closure();
         const use = this.#data.bindings.capture(this.#node, position);
         return issueCredential(this.#data.refs.node, use.occurrence.index());
     }
 
     captureSlot(position: uint32): uint32 {
-        const plan = this.#captures();
+        const plan = this.#closure().captures;
         const use = this.#data.bindings.capture(this.#node, position);
         const slot = plan === null ? null : plan.position(use.occurrence);
         if (slot === null) throw new Error("Unresolved capture");

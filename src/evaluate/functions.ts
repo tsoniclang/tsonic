@@ -57,19 +57,19 @@ class CaptureStore implements SlotOwner {
 
     count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
 
-    acquire(this: mut<CaptureStore>, id: CaptureId, capture: Capture, source: owned<Location | RuntimeValue>): void {
+    acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, writes: boolean, source: owned<Location | RuntimeValue>): void {
         let value: RuntimeValue | Location;
         let address = storedLocation(source);
         if (address === null) {
-            if (capture.grant !== "Read") throw new Error("Non-reading static capture");
+            if (moving || writes) throw new Error("Non-reading static capture");
             value = source;
-        } else if (capture.grant === "Owned") {
+        } else if (moving) {
             const moved = address.take();
             if (moved === null) throw new Error("Missing moved capture");
             value = moved;
         } else value = source;
         const position = rowCount(this.cells);
-        appendRow(this.cells, new Cell(capture.grant === "Owned", value));
+        appendRow(this.cells, new Cell(moving, value));
         editRow(this.creations, id.index()).positions.append(position);
     }
 
@@ -169,7 +169,7 @@ export class Functions {
             const capture = action.captures.at(slot);
             const place = this.root(syntax, builder, capture, owner, frame.site, reports);
             if (place === null) return null;
-            this.captures.acquire(key, capture, place);
+            this.captures.acquire(key, action.moving, capture.writes, place);
         }
         return new Callable(type, frame.node, creator, key);
     }
@@ -188,12 +188,12 @@ export class Functions {
         if (frame.next !== 0) {
             const input = frame.last;
             if (input === null || input === "Fault" || input === "Dynamic") throw new Error("Missing static capture");
-            this.captures.acquire(key, plan.at(frame.next - 1), input);
+            this.captures.acquire(key, frame.action.moving, plan.at(frame.next - 1).writes, input);
         }
         if (frame.next === plan.count()) return true;
         if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
         const capture = plan.at(frame.next);
-        if (capture.grant !== "Read" || capture.depth !== 0) return false;
+        if (frame.action.moving || capture.writes || capture.depth !== 0) return false;
         const use = decision(builder, capture.site);
         return use.kind === "LocalRead" || use.kind === "LocalCopy";
     }

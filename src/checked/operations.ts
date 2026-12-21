@@ -43,9 +43,8 @@ function checkEnvironment(syntax: Syntax, bindings: Bindings, bodies: Bodies, ar
         if (slot !== next) continue;
         next += 1;
         const capture = plan.at(slot);
-        if (capture.site.index() <= arrow.index() || capture.site.index() >= syntax.subtreeEnd(arrow)
-            || capture.grant !== (closure.moving ? "Owned" : capture.writes ? "Mut" : "Read")) {
-            throw new Error("Crossed closure grant");
+        if (capture.site.index() <= arrow.index() || capture.site.index() >= syntax.subtreeEnd(arrow)) {
+            throw new Error("Crossed capture site");
         }
         let root = capture.site;
         for (let depth: uint32 = 0; depth < capture.depth; depth += 1) {

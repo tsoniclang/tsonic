@@ -30,7 +30,13 @@ value and separately to the callable's eventual result.
    nested sources. For example, reading `p.x` before writing `p.y` captures
    two places, not one mutable `p`. Adding an actual use of `p` itself
    instead yields one exclusive slot. No pairwise permutation search.
-5. Keep one capture plan on the selected Closure. At creation, reopen
+5. Keep one capture plan on the selected Closure. Movement belongs to
+   the closure. A slot records its root, site, projection depth and
+   whether the body can write through it. These small facts can be
+   copied to a cleanup work list. A moving closure owns every slot,
+   even for a read-only use. Otherwise a writing slot gets exclusive
+   access and the others get shared access. Derive the public grant
+   from those same facts. At creation, reopen
    the selected projections in the creator's own place inventory, check
    readiness, authority, payload support and outstanding partial moves,
    and activate the plan in lexical order. Consume each moved owner once,

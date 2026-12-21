@@ -126,8 +126,8 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
         const parent = action.captures.at(position);
         if (parent.root.index() !== root.index()) throw new Error("Crossed nested root");
         site = parent.site;
-        writes = parent.grant !== "Read";
-        transfer = parent.grant === "Owned";
+        transfer = action.moving;
+        writes = transfer || parent.writes;
     } else {
         let cursor = site;
         let fixed = true;
@@ -204,11 +204,11 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
         const next = rowCount(entries);
         const prior = slots.insert(whole.place.id.index(), 0, next);
         if (prior === null) {
-            appendRow(entries, new Capture(whole.place.root, whole.site, whole.place.depth, closure.moving, item.writes));
+            appendRow(entries, new Capture(whole.place.root, whole.site, whole.place.depth, item.writes));
         } else if (item.writes) {
             const first = rowAt(entries, prior);
             if (!first.writes) {
-                const writing = new Capture(first.root, first.site, first.depth, closure.moving, true);
+                const writing = new Capture(first.root, first.site, first.depth, true);
                 replaceRow(entries, prior, writing);
             }
         }
@@ -270,7 +270,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
             return false;
         }
         if (writes.live() && !writes.available(place, false, site, reports)) return false;
-        if (capture.grant === "Owned") {
+        if (closure.moving) {
             const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
             if (duty === null) return false;
             if (duty === "MustFinish" || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
@@ -279,7 +279,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
             if (place.depth === 0) {
                 if (!writes.consumeRoot(capture.root, place.storage, site, reports)) return false;
             } else if (!writes.extract(place, site, syntax.span(capture.site), reports, false)) return false;
-        } else if (capture.grant === "Mut" && !writes.invalidate(place, true, site, reports, null)) return false;
+        } else if (capture.writes && !writes.invalidate(place, true, site, reports, null)) return false;
     }
     return true;
 }

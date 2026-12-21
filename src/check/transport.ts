@@ -53,7 +53,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
         for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
             const entry = captures.at(slot);
             const projected = builder.action(entry.site);
-            if (entry.grant !== "Owned" || projected === null) return false;
+            if (!action.moving || projected === null) return false;
             const storage = captureStorage(projected);
             if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
             else if (!headers.permitsThread(storage, "Sendable", reports, site)) return false;
@@ -263,9 +263,9 @@ class Affinity {
             const captures = closure.captures;
             if (captures === null) return true;
             if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
+            if (!closure.moving) return true;
             for (let index: uint32 = 0; index < captures.count(); index += 1) {
-                const entry = captures.at(index);
-                if (entry.grant === "Owned") appendRow(this.owned, entry);
+                appendRow(this.owned, captures.at(index));
             }
             return true;
         }

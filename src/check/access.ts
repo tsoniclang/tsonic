@@ -300,11 +300,10 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         const capture = plan.at(index);
         const place = capturePlace(syntax, builder, writes.places(), capture.root, capture.site, reports);
         if (place === null) return false;
-        const move = capture.grant === "Owned";
-        const access = move ? moveAccess : capture.writes ? mutAccess : readAccess;
+        const access = closure.moving ? moveAccess : capture.writes ? mutAccess : readAccess;
         const demand = new Operand(arrow, access, null, null, task.delivery, null, false);
         if (!held.acquire(syntax, writes, demand, place, region, reports)) return false;
-        if (!move) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
+        if (!closure.moving) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
         else {
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, capture.site, reports);
             if (profile === null || reports.stopped()) return false;
