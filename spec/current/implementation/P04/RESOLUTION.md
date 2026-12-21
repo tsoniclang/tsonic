@@ -155,8 +155,13 @@ from updating requirement signatures and implementation answers.
    Discard the pairs when the preview ends, including on failure or
    a dependency request. A winning signature retains no preview position.
    Check the actual argument under the winner after rewinding the trial.
-   Keep the preview result on the inquiry statement, outside the temporary
-   operand stack. After rollback transfer it to the actual call visit.
+   Move the call visit onto the inquiry stack. Keep its callee and
+   existing literal operands there once. Save the next argument position,
+   pending operand count, reachability and checked-operation state.
+   Append only the trial suffix. Keep the winner on the inquiry statement
+   while rolling back. Discard the suffix, restore the saved state and
+   return the visit with the winner to the caller. A failed or interrupted
+   inquiry discards its visit with the unfinished statement.
    Rank ordinary calls and operators with the current invocation's flow.
    Only the preview and a visit tracking a loop choice need storage for
    viable alternatives. Filter

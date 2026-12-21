@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { MoveOperation } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ParameterList, type Types } from "../types/formation.js";
@@ -99,7 +99,7 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
     return new Closure(type, moving);
 }
 
-export class PendingArrow {
+export class PendingArrow implements ImplicitlyCopyable {
     readonly kind: "Arrow";
     readonly site: NodeId;
     readonly movement: MoveOperation | null;

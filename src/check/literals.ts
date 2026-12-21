@@ -5,7 +5,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { NumericToken } from "../model/token.js";
 import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
@@ -203,32 +203,31 @@ export type PendingOperand = PendingLiteral | PendingArrow | PendingChoice;
 
 export class PendingOperands {
     private values: List<PendingOperand | null>;
-    private contextual: boolean;
+    private firstArrow: uint32 | null;
 
     constructor() {
         this.values = createList<PendingOperand | null>();
-        this.contextual = false;
+        this.firstArrow = null;
     }
 
-    add(this: mut<PendingOperands>, slot: uint32, operand: PendingOperand): void {
+    add(this: mut<PendingOperands>, slot: uint32, operand: owned<PendingOperand>): void {
         if (slot < rowCount(this.values)) throw new Error("Repeated pending argument");
         while (slot > rowCount(this.values)) appendRow<PendingOperand | null>(this.values, null);
+        if (operand.kind === "Arrow" && this.firstArrow === null) this.firstArrow = slot;
         appendRow<PendingOperand | null>(this.values, operand);
-        if (operand.kind === "Arrow") this.contextual = true;
     }
 
-    hasArrows(): boolean { return this.contextual; }
+    hasArrows(): boolean { return this.firstArrow !== null; }
 
-    prefix(): PendingOperands {
-        let copy = new PendingOperands();
-        for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) {
-            const value = rowAt(this.values, slot);
-            if (value !== null) copy.add(slot, value);
-        }
-        return copy;
+    mark(): uint32 { return rowCount(this.values); }
+
+    rewind(this: mut<PendingOperands>, limit: uint32): void {
+        if (limit > rowCount(this.values)) throw new Error("Invalid operand prefix");
+        while (rowCount(this.values) > limit) popRow(this.values);
+        if (this.firstArrow !== null && this.firstArrow >= limit) this.firstArrow = null;
     }
 
-    at(slot: uint32): PendingLiteral | null {
+    at(slot: owned<uint32>): borrow<PendingLiteral | null> {
         const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
         return operand !== null && operand.kind === "Literal" ? operand : null;
     }

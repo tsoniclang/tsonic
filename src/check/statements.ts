@@ -63,10 +63,16 @@ export class Statement {
 }
 
 function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-    builder: mut<BodyBuilder>, call: mut<Visit>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
+    builder: mut<BodyBuilder>, pending: mut<List<Visit>>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
+    const call = popRow(pending);
     const root = call.node;
     const site = syntax.span(root);
+    // The first deferred argument can fill every preceding empty slot.
     if (!reports.admitWork("candidate", call.next, site)) return false;
+    const next = call.next;
+    const blocked = call.blocked;
+    const protectedOperation = call.protectedOperation;
+    const prefix = call.literals === null ? null : call.literals.mark();
     const established = locals.writes.hasPlaces();
     const flow = locals.writes.preview(syntax, site, reports);
     if (flow === null) return false;
@@ -74,15 +80,8 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     const obligations = headers.mark();
     const findings = reports.beginFlow();
     let inquiry = new Statement(false);
-    let suffix = new Visit(syntax, bindings, owner, root, call.resultPosition, call.expected, call.checked,
-        call.position, headers, builder, reports);
-    if (reports.stopped()) return false;
-    suffix.callee = call.callee;
-    suffix.next = call.next;
-    suffix.blocked = call.blocked;
-    suffix.literals = call.literals === null ? null : call.literals.prefix();
     inquiry.preview = new Alternatives();
-    appendRow(inquiry.pending, suffix);
+    appendRow(inquiry.pending, call);
     builder.preparation.beginArguments();
     let trial = new LocalFlow(flow, locals.arrow);
     const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
@@ -95,8 +94,19 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     if (!reports.settleFlow(findings, result === null) || result === null) return false;
     if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
     if (!locals.writes.live() || !locals.writes.openChoice(root)) inquiry.preview.viable = null;
-    call.alternatives = inquiry.preview;
+    let completed = popRow(inquiry.pending);
+    if (completed.node.index() !== root.index() || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
+    completed.next = next;
+    completed.blocked = blocked;
+    completed.protectedOperation = protectedOperation;
+    if (prefix === null) completed.literals = null;
+    else {
+        if (completed.literals === null) throw new Error("Missing operand prefix");
+        completed.literals.rewind(prefix);
+    }
+    completed.alternatives = inquiry.preview;
     inquiry.preview = null;
+    appendRow(pending, completed);
     return true;
 }
 
@@ -143,7 +153,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
             return result;
         }
         cursor.inspect = false;
-        if (!inspectArguments(syntax, bindings, headers, owner, builder, editLast(cursor.pending), locals, reports)) {
+        if (!inspectArguments(syntax, bindings, headers, owner, builder, cursor.pending, locals, reports)) {
             while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
             return null;
         }
@@ -329,6 +339,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (selected === null) return null;
             if (cursor.preview === null) throw new Error("Missing preview result");
             cursor.preview.selected = selected;
+            appendRow(cursor.pending, visit);
             return "Normal";
         }
         const resumed = cursor.suspended !== null;

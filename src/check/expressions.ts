@@ -7,7 +7,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../model/operators.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -149,9 +149,10 @@ export class Visit {
         return slot === null ? null : candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
     }
 
-    defer(this: mut<Visit>, operand: PendingOperand): void {
+    defer(this: mut<Visit>, operand: owned<PendingOperand>): void {
+        const slot = this.slot(this.next - 1);
         if (this.literals === null) this.literals = new PendingOperands();
-        this.literals.add(this.slot(this.next - 1), operand);
+        this.literals.add(slot, operand);
     }
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
@@ -509,7 +510,11 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
     if (kind === "GroupedExpression") {
-        if (visit.callee !== null && visit.callee.kind === "Methods") return visit.callee;
+        if (visit.callee !== null && visit.callee.kind === "Methods") {
+            const methods = visit.callee;
+            visit.callee = null;
+            return methods;
+        }
         const pending = visit.literals === null ? null : visit.literals.choice(0);
         if (pending !== null) return pending;
         const child = builder.action(syntax.child(node, 0));
