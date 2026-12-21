@@ -12,7 +12,7 @@ import type { Types } from "../types/formation.js";
 import { aggregate, type Aggregate, Callable, type CallId, capturedCells, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
 import type { Calls } from "./slots.js";
-import { decision, type Frame } from "./frame.js";
+import type { Frame } from "./frame.js";
 
 class Creation {
     readonly site: NodeId;
@@ -122,14 +122,14 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
         if (inherited !== null) skip = plan.at(inherited).depth;
     }
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
-    let place = inherited === null || outer === null ? owner.address(decision(builder, node))
+    let place = inherited === null || outer === null ? owner.address(builder.decision(node))
         : calls.captures.address(outer, inherited);
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
         const id = aggregate(calls.readAt(builder.constants, place));
         if (id === null) throw new Error("Missing capture owner");
         const value: borrow<Aggregate> = id.published ? builder.constants.at(id) : calls.products.at(id);
-        const step = decision(builder, calls.captures.projection(rest - 1));
+        const step = builder.decision(calls.captures.projection(rest - 1));
         let position: uint32;
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
             if (value.fields === null) throw new Error("Missing captured field");
@@ -147,7 +147,7 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
 
 function create(syntax: Syntax, builder: BodyBuilder, types: Types,
     calls: mut<Calls>, frame: Frame, reports: mut<Reports>): Callable | null {
-    const action = decision(builder, frame.node);
+    const action = builder.decision(frame.node);
     const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
     if (!reports.admitEvaluationBytes(frame.site, 16)) return null;
     if (action.kind === "FunctionValue") return new Callable(type, frame.node, null, null);
@@ -183,7 +183,7 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     const key = frame.callable.environment;
     if (frame.environment !== null || key === null) return true;
     if (calls.captures === null) throw new Error("Missing capture storage");
-    const action = decision(builder, frame.node);
+    const action = builder.decision(frame.node);
     if (action.kind !== "Closure" || action.captures === null) throw new Error("Missing capture plan");
     const plan: borrow<CapturePlan> = action.captures;
     if (frame.next !== 0) {
@@ -194,6 +194,6 @@ export function prepareCallable(syntax: Syntax, builder: BodyBuilder, types: Typ
     if (!reports.admitOperation(frame.site) || !reports.admitEvaluationBytes(frame.site, 32)) return false;
     const capture = plan.at(frame.next);
     if (action.moving || capture.writes || capture.depth !== 0) return false;
-    const use = decision(builder, capture.site);
+    const use = builder.decision(capture.site);
     return use.kind === "LocalRead" || use.kind === "LocalCopy";
 }

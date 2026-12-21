@@ -81,12 +81,6 @@ function matches(types: Types, matched: TypeId, value: RuntimeValue, site: Evalu
     return false;
 }
 
-export function decision(builder: BodyBuilder, node: owned<NodeId>): borrow<Action> {
-    const action = builder.action(node);
-    if (action === null) throw new Error("Missing selected constant input");
-    return action;
-}
-
 export const scalarBytes: uint32 = 16;
 export const frameBytes: uint32 = 16 + 3 * scalarBytes;
 export const scratchBytes: uint32 = 8 * scalarBytes;
@@ -395,7 +389,7 @@ export class Frame {
 
     update(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, value: owned<RuntimeValue>): null {
         if (this.environment === null) throw new Error("Missing update activation");
-        const action = decision(builder, this.node);
+        const action = builder.decision(this.node);
         if (this.cell !== null) {
             const release = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
                 ? builder.releaseAt(this.node, this.specialization) : null;
@@ -411,7 +405,7 @@ export class Frame {
             calls.replace(this.environment, action.parameter, value);
             return null;
         }
-        const place = decision(builder, syntax.ungroup(syntax.child(this.node, 0)));
+        const place = builder.decision(syntax.ungroup(syntax.child(this.node, 0)));
         if (place.kind === "ParameterPlace") calls.replace(this.environment, place.parameter, value);
         else if (place.kind === "LocalPlace") calls.assign(this.environment, place.local, value);
         else throw new Error("Missing update destination");
@@ -422,7 +416,7 @@ export class Frame {
         if (this.cell !== null) return calls.readAt(builder.constants, this.cell);
         if (this.environment === null) throw new Error("Missing replacement activation");
         const action = this.role === "OperatorUpdate"
-            ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : decision(builder, this.node);
+            ? builder.decision(syntax.ungroup(syntax.child(this.node, 0))) : builder.decision(this.node);
         return calls.prior(builder.constants, this.environment, action);
     }
 
@@ -452,7 +446,7 @@ export class Frame {
 
     complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
         reports: mut<Reports>): RuntimeValue | OperationFault | null {
-        const action = decision(builder, this.node);
+        const action = builder.decision(this.node);
         if (!this.enabled || this.failedInput) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
@@ -527,7 +521,7 @@ export class Frame {
         if (action.kind === "ExplicitMove") {
             if (this.environment === null) throw new Error("Missing move activation");
             const owner = this.cell === null
-                ? calls.edit(this.environment).consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))))
+                ? calls.edit(this.environment).consume(builder.decision(syntax.ungroup(syntax.argument(this.node, 0))))
                 : calls.take(this.cell);
             if (owner === null) throw new Error("Missing moved owner");
             this.cell = null;
@@ -569,12 +563,12 @@ export class Frame {
         if (action.kind === "Not") return left === false;
         if (action.kind === "Equal" || action.kind === "NotEqual") {
             if (left === null || right === null) throw new Error("Missing equality operand");
-            const operand = decision(builder, syntax.child(this.node, 0));
+            const operand = builder.decision(syntax.child(this.node, 0));
             const same = equal(calls, types, operand, left, right, codec);
             return action.kind === "Equal" ? same : !same;
         }
         if (action.kind === "Convert") {
-            const source = decision(builder, syntax.child(this.node, 1));
+            const source = builder.decision(syntax.child(this.node, 1));
             const domain = numeric(types.kind(source.type));
             if (domain === null || right === null) throw new Error("Missing numeric source");
             return result(types, action, convert(number(right), domain, action.target.scalar.domain, action.policy, codec));

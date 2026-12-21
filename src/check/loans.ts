@@ -852,8 +852,7 @@ export function resultNeedsCopy(syntax: Syntax, headers: Headers, node: NodeId, 
 export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: mut<Headers>, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, node: NodeId, contract: ResultBindingId | null,
     destination: TypeId | null, scope: NodeId, intercepted: boolean, reports: mut<Reports>): boolean {
-    const action = builder.action(node);
-    if (action === null) throw new Error("Missing binding operation");
+    const action = builder.decision(node);
     const returning = action.kind === "Return";
     if (returning && syntax.childCount(node) === 0) return true;
     const local = action.kind === "BindLocal";

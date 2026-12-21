@@ -80,6 +80,8 @@ class Sites {
         return slot - 1;
     }
 
+    decision(node: owned<NodeId>): borrow<Action> { return rowAt(this.actions, this.position(node)); }
+
     edit(this: mut<Sites>, node: owned<NodeId>): mut<Action> {
         const slot = this.position(node);
         return editRow(this.actions, slot);
@@ -938,6 +940,7 @@ export class BodyBuilder {
     }
 
     action(node: owned<NodeId>): borrow<Action | null> { return this.sites.action(node); }
+    decision(node: owned<NodeId>): borrow<Action> { return this.sites.decision(node); }
     actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     resolveComptime(this: mut<BodyBuilder>, node: NodeId, instance: InstanceId | null, value: ConstantValue): void {

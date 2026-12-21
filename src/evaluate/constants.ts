@@ -17,7 +17,7 @@ import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
 import {
-    bindingInput, decision, eligible, Frame, frameBytes, type InputMode, mutableInput,
+    bindingInput, eligible, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { Calls } from "./slots.js";
@@ -176,7 +176,7 @@ export class ScalarFacts {
             run.trail = null;
         } else {
             run = new Evaluation();
-            const initial = decision(builder, root);
+            const initial = builder.decision(root);
             if (request !== null) {
                 this.index.insert(root.index(), requester, request.index());
                 if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
@@ -249,7 +249,7 @@ export class ScalarFacts {
                     const id = frame.invocation.id;
                     const site = reports.induced(syntax.span(child), frame.site);
                     if (!reports.admitOperation(site)) return null;
-                    const action = decision(builder, child);
+                    const action = builder.decision(child);
                     const specialization = run.calls.at(id).specialization;
                     if (!eligible(syntax, headers.types(), action, true, true, builder.instances, specialization)) {
                         return failure(syntax, request, child, run.stack, "CONST03", reports);
@@ -309,7 +309,7 @@ export class ScalarFacts {
             if (request !== null && supply !== null && !linkInterface(syntax, headers, builder, frame.specialization, supply, reports)) {
                 return builder.preparation.pending() ? this.suspend(builder, run, reports) : null;
             }
-            const action = decision(builder, frame.node);
+            const action = builder.decision(frame.node);
             if (frame.role !== action.kind) throw new Error("Changed operation during evaluation");
             let child = frame.input(syntax, builder, action, request !== null, this.initializers);
             let selected: InputMode | null = null;
@@ -323,7 +323,7 @@ export class ScalarFacts {
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
             if (action.kind === "InitializeField" && child !== null && frame.next === 1) {
-                const target = decision(builder, syntax.ungroup(syntax.child(frame.node, 0)));
+                const target = builder.decision(syntax.ungroup(syntax.child(frame.node, 0)));
                 if (target.kind !== "FieldPlace") throw new Error("Missing initialized field");
                 if (!target.installation.value()) selected = bindingInput;
             }
@@ -358,7 +358,7 @@ export class ScalarFacts {
                         selected = ownerInput;
                     } else if (passing !== null && passing.mutable()) {
                         const actual = syntax.ungroup(child);
-                        const place = decision(builder, actual);
+                        const place = builder.decision(actual);
                         if (frame.environment !== null && run.calls.at(frame.environment).captures === null
                             && (place.kind === "LocalRead" || place.kind === "ParameterRead"
                             || place.kind === "Receiver")) {
@@ -388,7 +388,7 @@ export class ScalarFacts {
                     const linked = frame.witness !== null && action.kind === "MethodCall"
                         ? builder.instances.interfaces.table(frame.witness).implementation(action.target.declaration)
                         : builder.instances.target(frame.specialization, frame.node);
-                    const indirect = frame.callable === null ? null : decision(builder, frame.callable.site);
+                    const indirect = frame.callable === null ? null : builder.decision(frame.callable.site);
                     const target = linked !== null ? linked.declaration
                         : indirect !== null && indirect.kind === "FunctionValue" ? indirect.declaration : sourceDeclaration(action);
                     if (target === null) throw new Error("Missing call destination");
@@ -401,7 +401,7 @@ export class ScalarFacts {
                         const actuals = indirect !== null && indirect.kind === "FunctionValue" ? indirect.actuals
                             : action.kind === "Construct" ? null : selectedTypeArguments(action);
                         const receiver = action.kind === "Construct" ? action.type
-                            : action.kind === "MethodCall" && action.target.access !== null ? decision(builder, action.target.base).type : null;
+                            : action.kind === "MethodCall" && action.target.access !== null ? builder.decision(action.target.base).type : null;
                         if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
                         let instance: InstanceId | null;
                         if (linked !== null) instance = linked.specialization;
@@ -486,7 +486,7 @@ export class ScalarFacts {
                     }
                     builder.preparation.follow(declaration);
                 }
-                const inputAction = decision(builder, child);
+                const inputAction = builder.decision(child);
                 const specialization = environment === null ? this.owner : run.calls.at(environment).specialization;
                 if (request !== null && inputAction.kind === "Comptime" && inputAction.ready(specialization === null ? 0 : specialization.key()) === null) {
                     if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
@@ -663,7 +663,7 @@ export class ScalarFacts {
         } else {
             let parent = run.stack.edit();
             if (parent.role === "ConstantRead") {
-                const read = decision(builder, parent.node);
+                const read = builder.decision(parent.node);
                 if (read.kind !== "ConstantRead") throw new Error("Missing constant input");
                 const declaration = read.declaration;
                 builder.preparation.answered(declaration);
