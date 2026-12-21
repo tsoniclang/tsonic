@@ -4,6 +4,7 @@ import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
+import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -149,12 +150,16 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const input = rowAt(rows, order.at(index));
         const key = input.key();
         const bytes = input.utf8();
-        const size = byteWidth(bytes);
         const remaining = problems.remainingBytes();
-        if (!problems.admitBytes(key, size)) return null;
-        const text = decodeSource(bytes, remaining);
-        if (text === "text-limit") return problems.capacity(key, size);
-        if (text === "invalid-utf8") return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
+        const size = problems.admitBytes(key, byteWidth(bytes));
+        if (size === null) return null;
+        const decoded = decodeSource(bytes, remaining);
+        if (!isLeft(decoded)) {
+            const capacity = rightValue(decoded);
+            if (capacity) return problems.capacity(key, size);
+            return problems.invalid(InputIssue.encoding(key, input.diagnosticPath()));
+        }
+        const text = leftValue(decoded);
         const external = input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;

@@ -133,6 +133,9 @@ nesting. Check supplied
 widths first. A view wider than UInt32 cannot be truncated to create a
 request: report byte capacity with the original external width, before
 converting it to a row length. Preserve it at the input binding.
+The full requested width uses uint64. Only a successful checked
+narrowing supplies the uint32 input to the byte counter, including
+zero. Widen a refused counter request exactly for the same observation.
 
 | Dimension | Before what | Cost and site |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
-import type { ByteWidth } from "../platform/input.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
+import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
@@ -114,18 +114,19 @@ export class Problems {
         return this.bytes.remaining();
     }
 
-    admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): boolean {
-        if (this.stopped()) return false;
+    admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
+        if (this.stopped()) return null;
         if (this.bytes === null) throw new Error("No inventory");
         const site = new ChargeSite(key, null, "decode", null);
-        if (!isUint32(count)) {
+        const size = narrowWidth(count);
+        if (size === null) {
             this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
                 this.bytes.used() + this.bytes.remaining(), site));
-            return false;
+            return null;
         }
-        if (this.bytes.admit(count, site)) return true;
+        if (this.bytes.admit(size, site)) return size;
         this.failure = chooseRight<InputIssue, LimitIssue>(this.bytes.issue());
-        return false;
+        return null;
     }
 
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {

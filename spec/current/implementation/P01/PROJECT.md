@@ -104,9 +104,10 @@ language feature.
 4. Visit each descriptor in canonical order. Read the view's byte count,
    charge the entire view before decoding, then decode exactly once with
    `platform/utf8.decodeSource` against the pre-debit remaining budget. Do not
-   debit again in that primitive. Its `invalid-utf8` result gives `Invalid`;
-   `text-limit` gives `Limited`. Convert these Node binding outcomes once
-   to typed facts at the platform edge. Preserve BOM, CRLF, NUL and exact
+   debit again in that primitive. The decoder returns a typed choice
+   of source text or a failure with a capacity flag. A set flag gives
+   `Limited` and a clear flag gives `Invalid` for malformed UTF-8.
+   Preserve BOM, CRLF, NUL and exact
    text. Decode all supplied inputs, parse only the reached ones. A source
    syntax error in an unreached module is irrelevant; bad encoding in it
    is a bad input inventory. Stop at the first failing decode or limit.

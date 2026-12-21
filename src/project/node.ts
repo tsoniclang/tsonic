@@ -39,6 +39,35 @@ export function coreBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/core.ts", "platform-core-3");
 }
 
+export function inputBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, uint64, borrow, owned } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'export type ByteWidth = uint64;\n'
+        + 'export @reference class InputList<Value> { private constructor() {} }\n'
+        + 'export @reference class InputBytes { private constructor() {} }\n');
+    const take = new ExternalParameter("None", "None", true, "Never", "None", null);
+    library.operation("export declare function singleInput<Value>(item: owned<Value>): InputList<Value>;", [take], "MayFail");
+    library.operation("export declare function validInputs<Value>(items: InputList<Value>): boolean;", [read], "Never");
+    library.operation("export declare function inputCount<Value>(items: InputList<Value>): uint32;", [read], "Never");
+    library.operation("export declare function inputAt<Value>(items: InputList<Value>, index: uint32): borrow<Value | null, items>;",
+        [read, read], "Never");
+    library.operation("export declare function validBytes(bytes: InputBytes): boolean;", [read], "Never");
+    library.operation("export declare function requestWidth(count: uint32): ByteWidth;", [read], "Never");
+    library.operation("export declare function narrowWidth(width: ByteWidth): uint32 | null;", [read], "Never");
+    library.operation("export declare function byteWidth(bytes: InputBytes): ByteWidth;", [read], "Never");
+    return library.input(packageInstance, "platform/input.ts", "platform-input-1");
+}
+
+export function utf8Binding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32 } from "tsonic/core";\n'
+        + 'import type { Choice } from "./choice.js";\n'
+        + 'import type { InputBytes } from "./input.js";\n'
+        + 'import type { SourceText } from "./text.js";\n');
+    library.operation("export declare function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;",
+        [read, read], "MayFail");
+    return library.input(packageInstance, "platform/utf8.ts", "platform-utf8-1");
+}
+
 export function identityBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { ImplicitlyCopyable, borrow, owned, uint32 } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'

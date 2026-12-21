@@ -1,5 +1,5 @@
 import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
-import type { ByteWidth } from "../platform/input.js";
+import { type ByteWidth, requestWidth } from "../platform/input.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import type { Span } from "./span.js";
@@ -254,7 +254,7 @@ export class Counter {
     }
 
     private refuse(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
-        this.#issue = new LimitIssue("budget", this.#dimension, this.#used, request, this.#ceiling, site);
+        this.#issue = new LimitIssue("budget", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
         return false;
     }
 
@@ -271,7 +271,7 @@ export class Counter {
     capacity(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
         if (this.#issue !== null) return false;
         if (!isUint32(request)) invalidRange("Invalid counter request");
-        this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, request, this.#ceiling, site);
+        this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
         return false;
     }
 }

@@ -1,3 +1,4 @@
+export type { InputBytes, InputList } from "./platform/input.js";
 export { checkSource } from "./check/session.js";
 export { Accepted, Rejected, Invalid, Limited } from "./checked/outcome.js";
 export { EvaluationLimits, ModuleKey, ProjectLimits } from "./model/project.js";

@@ -233,6 +233,21 @@ decision to reject an ordinal in the portable owners. Import `Error`
 from the same core binding for internal invariant violations. Neither
 operation relies on an ambient seed constructor or an enabled prelude.
 
+Supply `inputBinding(packageInstance)` and `utf8Binding(packageInstance)`
+for the input and decoding modules. Input lists and byte views are opaque
+host inputs. A singleton retains its owned item. An indexed read lends
+the nullable slot from the list for a short observation. Shape checks
+and counts retain no input. Preserve an external byte width as uint64
+until the counter can admit a uint32. The seed reads the exact safe
+integer length of the supplied view and preserves it on refusal.
+Widen ordinary uint32 requests explicitly when publishing a limit.
+
+The decoder reads one view synchronously and returns
+`Choice<SourceText, boolean>`. The left arm owns the immutable decoded
+text. The right arm reports whether capacity prevented decoding. A
+false right arm means invalid UTF-8. Neither result retains the view.
+Keep project selection and refusal reporting in the portable caller.
+
 Pass `wideBinding(packageInstance)` for exact signed integer storage.
 The provider constructs private owners. Arithmetic reads its operands
 and returns a fresh result. Digit append updates the exclusive accumulator

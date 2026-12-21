@@ -1,4 +1,4 @@
-import type { uint32 } from "./core.js";
+import { invalidRange, isUint32, type uint32 } from "./core.js";
 
 export type InputList<Value> = readonly Value[];
 export type InputBytes = Uint8Array;
@@ -22,6 +22,15 @@ export function inputAt<Value>(items: InputList<Value>, index: uint32): Value | 
 
 export function validBytes(bytes: InputBytes): boolean {
     return bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && !bytes.buffer.detached;
+}
+
+export function requestWidth(count: uint32): ByteWidth {
+    if (!isUint32(count)) invalidRange("Invalid counter width");
+    return count;
+}
+
+export function narrowWidth(width: ByteWidth): uint32 | null {
+    return isUint32(width) ? width : null;
 }
 
 export function byteWidth(bytes: InputBytes): ByteWidth {
