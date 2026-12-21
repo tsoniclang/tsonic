@@ -17,7 +17,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
 
-type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "Address" | "Store";
+type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "MoveCallable" | "Address" | "Store";
 
 class Projection {
     readonly step: FieldSelection | IndexSelection | PayloadSelection;
@@ -122,7 +122,8 @@ class Grants {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, syntax.span(node))) return false;
             const grant = this.active.at(index);
-            if (grant.region !== null) continue;
+            // A moved callable is a prepared value. Its old location is free.
+            if (grant.region !== null || grant.access === "MoveCallable") continue;
             reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(grant.site)));
             return false;
         }
@@ -162,14 +163,15 @@ class Grants {
 
     acquire(this: mut<Grants>, syntax: Syntax, operand: Operand, place: Place, region: uint32 | null, reports: mut<Reports>): boolean {
         const site = syntax.span(operand.site);
-        const exclusive = operand.access === "Mut" || operand.access === "Move" || operand.access === "Store";
+        const moved = operand.access === "MoveCallable";
+        const exclusive = moved || operand.access === "Mut" || operand.access === "Move" || operand.access === "Store";
         if (this.writes.loans !== null && this.writes.live() && region === null && operand.access !== "Address"
             && !this.writes.loans.touch(syntax, this.writes, place, exclusive, site, reports)) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? this.active.count();
         for (let index = start; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
             const prior = this.active.at(index);
-            if (!exclusive && prior.access !== "Mut") continue;
+            if (prior.access === "MoveCallable" || (!exclusive && prior.access !== "Mut")) continue;
             if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
             const earlier = (prior.place.uncertain ?? prior.place).depth;
             const later = (place.uncertain ?? place).depth;
@@ -181,11 +183,12 @@ class Grants {
             }
         }
         if (operand.access === "Move" || operand.access === "Owned" || operand.access === "Store") return true;
+        if (moved && !this.writes.loans?.carries(place.root)) return true;
         if (operand.access !== "Evaluate") {
             const grant = new Grant(operand.site, operand.access, place, region);
             if (operand.delivery !== null) operand.delivery.loans.append(grant);
             else {
-                if (exclusive && this.firstExclusive === null) this.firstExclusive = this.active.count();
+                if (operand.access === "Mut" && this.firstExclusive === null) this.firstExclusive = this.active.count();
                 this.active.append(grant);
             }
         }
@@ -381,17 +384,25 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             action = builder.action(node);
             if (action?.kind !== "Closure") throw new Error("Expected moved literal");
         }
-        if (task.access === "Invoke" || (task.access === "Read" && headers.types().kind(action.type) === "Callable")) {
-            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, action, site, reports);
+        if (task.access === "Invoke" || ((task.access === "Read" || task.access === "Owned")
+            && headers.types().kind(action.type) === "Callable")) {
+            const moved = action.kind === "ExplicitMove" ? syntax.argument(node, 0) : null;
+            const input = moved === null ? action : builder.action(builder.delivered(syntax, moved));
+            if (input === null) throw new Error("Missing moved callable");
+            const exclusive = exclusiveInvocation(syntax, headers, writes, definition, input, site, reports);
             if (reports.stopped()) return false;
             if (task.access === "Invoke") {
                 const call = task.origin === null ? null : builder.action(task.origin);
                 if (call?.kind !== "ValueCall") throw new Error("Missing callable value invocation");
                 call.invocation = exclusive ? "Mut" : "Read";
-                task = new Operand(task.site, call.invocation, null, null);
+                task = new Operand(task.site, call.invocation, null, null, task.delivery);
             } else if (exclusive) {
-                reports.report(Finding.access("ARROW02", site, syntax.span(action.kind === "LocalRead" ? action.local : node)));
+                reports.report(Finding.access("ARROW02", site, syntax.span(input.kind === "LocalRead" ? input.local : node)));
                 return false;
+            }
+            if (moved !== null && action.kind === "ExplicitMove") {
+                if (action.live) pending.append(new Operand(moved, "MoveCallable", null, null, task.delivery));
+                continue;
             }
         }
         if (action.kind === "Closure") {

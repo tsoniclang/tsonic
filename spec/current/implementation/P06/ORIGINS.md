@@ -242,13 +242,19 @@ Capture formation supplies ordered source places. A borrowed capture
 inherits the actual read or exclusive support until last invocation or
 escape. A moving arrow consumes eligible owners in first-use order and
 retains carried origins. No transfer from a borrowed referent, inferred
-copy due to escape, or lost exclusive invocation requirement. A stored callback needs exclusive invocation if any reaching
-environment writes. Replacing the callback retires that requirement
-along with its previous supports. An exclusive callback parameter can
-supply a writer. Preserve the resulting access on the checked value
-call. A shared callback, returned callable or ordinary container element
-must allow read invocation. An invocation
-must restore its environment on every exit. A guard or loan cannot cross
+copy due to escape, or lost exclusive invocation requirement.
+
+A stored callback needs exclusive invocation if any reaching environment
+writes. Replacing the callback retires that requirement along with its
+previous supports. An exclusive callback parameter can supply a writer.
+Preserve the resulting access on the checked value call. A shared
+callback, returned callable or ordinary container element must allow
+read invocation. Moving a writer into the callee position supplies a
+fresh owner with the same invocation requirement. Consume the source
+once and require the moved environment's supports through argument
+preparation. Moving it into a shared or ordinary owned input cannot
+erase exclusive invocation. An invocation must restore its environment
+on every exit. A guard or loan cannot cross
 a suspension while live, including through cleanup.
 
 ## Closure criteria
