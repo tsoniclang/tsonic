@@ -15,18 +15,10 @@ export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Re
 export type Production = "Try" | "Catch" | "Finally" | "Throw" | "Yield" | "Using" | "For" | "While" | "Break" | "Continue" | "Bound" | "Constraint" | "Interface" | "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
 
 export function assignment(token: TokenKind): token is "Assign" | UpdateToken {
-    switch (token) {
-        case "Assign":
-        case "PlusAssign":
-        case "MinusAssign":
-        case "StarAssign":
-        case "SlashAssign":
-        case "PercentAssign":
-        case "XorAssign":
-        case "AmpAssign":
-        case "PipeAssign":
-        case "ShiftLeftAssign":
-        case "ShiftRightAssign": return true;
-        default: return false;
+    if (token === "Assign" || token === "PlusAssign" || token === "MinusAssign" || token === "StarAssign"
+        || token === "SlashAssign" || token === "PercentAssign" || token === "XorAssign" || token === "AmpAssign"
+        || token === "PipeAssign" || token === "ShiftLeftAssign" || token === "ShiftRightAssign") {
+        return true;
     }
+    return false;
 }

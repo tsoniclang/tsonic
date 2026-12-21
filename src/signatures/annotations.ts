@@ -1,3 +1,4 @@
+import { unreachable } from "../model/core.js";
 import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
@@ -79,11 +80,11 @@ export class Annotations {
         }
         const receiver = syntax.receiver(definition);
         if (receiver === null) return "Read";
-        switch (this.access(syntax, receiver)) {
-            case "ReadArgument": return "Read";
-            case "MutArgument": return "Mut";
-            case "OwnedArgument": return "Owned";
-        }
+        const access = this.access(syntax, receiver);
+        if (access === "ReadArgument") return "Read";
+        if (access === "MutArgument") return "Mut";
+        if (access === "OwnedArgument") return "Owned";
+        return unreachable(access);
     }
 
     get(node: NodeId): TypeId | null {
@@ -147,29 +148,24 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 
 function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
-    switch (syntax.kind(node)) {
-        case "VoidType": return types.primitive("Void");
-        case "BooleanType": return types.primitive("Boolean");
-        case "StringType": return types.primitive("String");
-        case "NeverType": return types.primitive("Never");
-        case "NullType":
-        case "UndefinedType": return types.primitive("Absence");
-        case "GroupedType": return annotations.get(syntax.child(node, 0));
-        case "ReceiverParameter":
-        case "ArrowParameter":
-        case "Parameter":
-        case "SignatureInput": {
-            const annotation = syntax.child(node, 1);
-            const type = annotations.get(annotation);
-            if (type === null) return null;
-            if (!requirements.value(types, type, "SIG01", reports, syntax.span(annotation))) return null;
-            annotations.assign(syntax.child(node, 0), type);
-            return type;
-        }
-        case "FunctionType": return callable(syntax, bindings, node, types, annotations, reports, null);
-        case "UnionType": return union(syntax, node, types, annotations, items, requirements, reports);
-        default: throw new Error("Unexpected type syntax");
+    const kind = syntax.kind(node);
+    if (kind === "VoidType") return types.primitive("Void");
+    if (kind === "BooleanType") return types.primitive("Boolean");
+    if (kind === "StringType") return types.primitive("String");
+    if (kind === "NeverType") return types.primitive("Never");
+    if (kind === "NullType" || kind === "UndefinedType") return types.primitive("Absence");
+    if (kind === "GroupedType") return annotations.get(syntax.child(node, 0));
+    if (kind === "ReceiverParameter" || kind === "ArrowParameter" || kind === "Parameter" || kind === "SignatureInput") {
+        const annotation = syntax.child(node, 1);
+        const type = annotations.get(annotation);
+        if (type === null) return null;
+        if (!requirements.value(types, type, "SIG01", reports, syntax.span(annotation))) return null;
+        annotations.assign(syntax.child(node, 0), type);
+        return type;
     }
+    if (kind === "FunctionType") return callable(syntax, bindings, node, types, annotations, reports, null);
+    if (kind === "UnionType") return union(syntax, node, types, annotations, items, requirements, reports);
+    throw new Error("Unexpected type syntax");
 }
 
 export class BodyAnnotation {

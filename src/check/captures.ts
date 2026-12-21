@@ -71,16 +71,15 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
 }
 
 export function captureStorage(action: Action): TypeId {
-    switch (action.kind) {
-        case "LocalRead": case "LocalCopy": case "LocalPlace":
-        case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
-        case "IndexRead": case "IndexCopy": case "IndexPlace":
-        case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
-        case "FieldRead": case "FieldCopy": case "FieldPlace":
-            return action.storage;
-        case "Receiver": case "ReceiverCopy": return action.type;
-        default: throw new Error("Missing captured root");
+    if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
+        || action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace"
+        || action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace"
+        || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
+        || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace") {
+        return action.storage;
     }
+    if (action.kind === "Receiver" || action.kind === "ReceiverCopy") return action.type;
+    throw new Error("Missing captured root");
 }
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {

@@ -9,16 +9,21 @@ export function keyword(scanner: Scanner, name: string): boolean {
 }
 
 export function reserved(scanner: Scanner): boolean {
-    switch (scanner.wordLength()) {
-        case 2: return scanner.wordIs("do")
+    const length = scanner.wordLength();
+    if (length === 2) {
+        return scanner.wordIs("do")
             || scanner.wordIs("if")
             || scanner.wordIs("in");
-        case 3: return scanner.wordIs("for")
+    }
+    if (length === 3) {
+        return scanner.wordIs("for")
             || scanner.wordIs("let")
             || scanner.wordIs("new")
             || scanner.wordIs("try")
             || scanner.wordIs("var");
-        case 4: return scanner.wordIs("case")
+    }
+    if (length === 4) {
+        return scanner.wordIs("case")
             || scanner.wordIs("else")
             || scanner.wordIs("enum")
             || scanner.wordIs("eval")
@@ -27,7 +32,9 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("true")
             || scanner.wordIs("void")
             || scanner.wordIs("with");
-        case 5: return scanner.wordIs("await")
+    }
+    if (length === 5) {
+        return scanner.wordIs("await")
             || scanner.wordIs("break")
             || scanner.wordIs("catch")
             || scanner.wordIs("class")
@@ -37,7 +44,9 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("throw")
             || scanner.wordIs("while")
             || scanner.wordIs("yield");
-        case 6: return scanner.wordIs("delete")
+    }
+    if (length === 6) {
+        return scanner.wordIs("delete")
             || scanner.wordIs("export")
             || scanner.wordIs("import")
             || scanner.wordIs("public")
@@ -45,21 +54,29 @@ export function reserved(scanner: Scanner): boolean {
             || scanner.wordIs("static")
             || scanner.wordIs("switch")
             || scanner.wordIs("typeof");
-        case 7: return scanner.wordIs("default")
+    }
+    if (length === 7) {
+        return scanner.wordIs("default")
             || scanner.wordIs("extends")
             || scanner.wordIs("finally")
             || scanner.wordIs("package")
             || scanner.wordIs("private");
-        case 8: return scanner.wordIs("continue")
+    }
+    if (length === 8) {
+        return scanner.wordIs("continue")
             || scanner.wordIs("debugger")
             || scanner.wordIs("function");
-        case 9: return scanner.wordIs("arguments")
+    }
+    if (length === 9) {
+        return scanner.wordIs("arguments")
             || scanner.wordIs("interface")
             || scanner.wordIs("protected");
-        case 10: return scanner.wordIs("implements")
-            || scanner.wordIs("instanceof");
-        default: return false;
     }
+    if (length === 10) {
+        return scanner.wordIs("implements")
+            || scanner.wordIs("instanceof");
+    }
+    return false;
 }
 
 export function word(kind: TokenKind): boolean {

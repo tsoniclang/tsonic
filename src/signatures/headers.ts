@@ -1,4 +1,4 @@
-import type { ThreadCapability } from "../model/core.js";
+import { unreachable, type ThreadCapability } from "../model/core.js";
 import type { Span } from "../model/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
@@ -218,11 +218,11 @@ export class Headers {
 
     bodyResult(id: DeclarationId, signature: TypeId): TypeId {
         const result = this.table.resultType(signature);
-        switch (this.syntax.functionKind(this.syntax.definition(id.index()))) {
-            case "Async": return this.table.argument(result, 0);
-            case "Generator": return this.table.primitive("Void");
-            case "Ordinary": return result;
-        }
+        const kind = this.syntax.functionKind(this.syntax.definition(id.index()));
+        if (kind === "Async") return this.table.argument(result, 0);
+        if (kind === "Generator") return this.table.primitive("Void");
+        if (kind === "Ordinary") return result;
+        return unreachable(kind);
     }
 
     annotation(id: DeclarationId): NodeId { return this.syntax.result(this.syntax.definition(id.index())); }

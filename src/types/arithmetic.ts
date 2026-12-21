@@ -1,4 +1,4 @@
-import { floating, type NumericKind } from "../model/core.js";
+import { unreachable, floating, type NumericKind } from "../model/core.js";
 import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/operators.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, type float64, type mut } from "../platform/core.js";
@@ -49,20 +49,18 @@ export function equalNumbers(left: NumericBits, right: NumericBits, domain: Nume
 }
 
 function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 | boolean {
-    switch (operator) {
-        case "Positive": return left;
-        case "Negate": return -left;
-        case "Add": return left + right;
-        case "Subtract": return left - right;
-        case "Multiply": return left * right;
-        case "Divide": return left / right;
-        case "Remainder": return left % right;
-        case "Less": return left < right;
-        case "LessEqual": return left <= right;
-        case "Greater": return left > right;
-        case "GreaterEqual": return left >= right;
-        default: throw new Error("Non-floating operation");
-    }
+    if (operator === "Positive") return left;
+    if (operator === "Negate") return -left;
+    if (operator === "Add") return left + right;
+    if (operator === "Subtract") return left - right;
+    if (operator === "Multiply") return left * right;
+    if (operator === "Divide") return left / right;
+    if (operator === "Remainder") return left % right;
+    if (operator === "Less") return left < right;
+    if (operator === "LessEqual") return left <= right;
+    if (operator === "Greater") return left > right;
+    if (operator === "GreaterEqual") return left >= right;
+    throw new Error("Non-floating operation");
 }
 
 function integerOperation(operator: NumericOperator, domain: NumericKind, first: NumericBits, second: NumericBits | null):
@@ -77,20 +75,19 @@ function integerOperation(operator: NumericOperator, domain: NumericKind, first:
         return operator === "ShiftLeft" ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
     }
     const right = integer(second, domain);
-    switch (operator) {
-        case "Add": return addWide(left, right);
-        case "Subtract": return subtractWide(left, right);
-        case "Multiply": return multiplyWide(left, right);
-        case "Divide": return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : quotientWide(left, right);
-        case "Remainder": return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : remainderWide(left, right);
-        case "BitAnd": return andWide(left, right);
-        case "BitOr": return orWide(left, right);
-        case "BitXor": return xorWide(left, right);
-        case "Less": return compareWide(left, right) < 0;
-        case "LessEqual": return compareWide(left, right) <= 0;
-        case "Greater": return compareWide(left, right) > 0;
-        case "GreaterEqual": return compareWide(left, right) >= 0;
-    }
+    if (operator === "Add") return addWide(left, right);
+    if (operator === "Subtract") return subtractWide(left, right);
+    if (operator === "Multiply") return multiplyWide(left, right);
+    if (operator === "Divide") return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : quotientWide(left, right);
+    if (operator === "Remainder") return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : remainderWide(left, right);
+    if (operator === "BitAnd") return andWide(left, right);
+    if (operator === "BitOr") return orWide(left, right);
+    if (operator === "BitXor") return xorWide(left, right);
+    if (operator === "Less") return compareWide(left, right) < 0;
+    if (operator === "LessEqual") return compareWide(left, right) <= 0;
+    if (operator === "Greater") return compareWide(left, right) > 0;
+    if (operator === "GreaterEqual") return compareWide(left, right) >= 0;
+    return unreachable(operator);
 }
 
 export function calculate(operator: NumericOperator, domain: NumericKind, mode: ArithmeticPolicy, first: NumericBits,

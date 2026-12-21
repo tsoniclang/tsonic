@@ -14,14 +14,12 @@ export function overloadable(operator: NumericOperator): operator is SlotOperato
 }
 
 export function operatorKey(name: string): SlotOperator | null {
-    switch (name) {
-        case "add": return "Add";
-        case "subtract": return "Subtract";
-        case "multiply": return "Multiply";
-        case "divide": return "Divide";
-        case "remainder": return "Remainder";
-        default: return null;
-    }
+    if (name === "add") return "Add";
+    if (name === "subtract") return "Subtract";
+    if (name === "multiply") return "Multiply";
+    if (name === "divide") return "Divide";
+    if (name === "remainder") return "Remainder";
+    return null;
 }
 
 export function comparison(operator: NumericOperator): boolean {
@@ -38,14 +36,9 @@ export function integerOnly(operator: NumericOperator): boolean {
 
 export function policy(operator: NumericOperator, domain: NumericKind, checked: boolean): ArithmeticPolicy {
     if (floating(domain)) return "IEEE";
-    switch (operator) {
-        case "Negate":
-        case "Add":
-        case "Subtract":
-        case "Multiply":
-        case "Divide":
-        case "Remainder":
-        case "ShiftLeft": return checked ? "Checked" : "Wrapping";
-        default: return "Exact";
+    if (operator === "Negate" || operator === "Add" || operator === "Subtract" || operator === "Multiply"
+        || operator === "Divide" || operator === "Remainder" || operator === "ShiftLeft") {
+        return checked ? "Checked" : "Wrapping";
     }
+    return "Exact";
 }

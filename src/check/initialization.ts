@@ -384,17 +384,20 @@ export class Initialization {
     }
 
     locate(this: mut<Initialization>, syntax: Syntax, owner: NodeId, action: Action | null): Place | null {
-        switch (action?.kind) {
-            case "LocalRead": case "LocalCopy": case "LocalPlace":
-                return this.places().root(action.local, action.storage, null);
-            case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
-                return this.places().root(syntax.parameter(owner, action.parameter), action.storage, null);
-            case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type, null);
-            case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
-            case "IndexRead": case "IndexCopy": case "IndexPlace":
-            case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
-            default: return null;
+        if (action === null) return null;
+        if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace") {
+            return this.places().root(action.local, action.storage, null);
         }
+        if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
+            return this.places().root(syntax.parameter(owner, action.parameter), action.storage, null);
+        }
+        if (action.kind === "Receiver" || action.kind === "ReceiverCopy") return this.places().root(owner, action.type, null);
+        if (action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
+            || action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace"
+            || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace") {
+            return action.place;
+        }
+        return null;
     }
 
     projectionBase(this: mut<Initialization>, syntax: Syntax, owner: NodeId, types: Types, node: NodeId, action: Action): Place | null {

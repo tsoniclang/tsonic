@@ -16,19 +16,17 @@ import type { BodyBuilder } from "./contexts.js";
 import { Arithmetic, SlotCall } from "./operations.js";
 
 export function updateOperator(kind: NodeKind): NumericOperator | null {
-    switch (kind) {
-        case "PlusAssign": return "Add";
-        case "MinusAssign": return "Subtract";
-        case "StarAssign": return "Multiply";
-        case "SlashAssign": return "Divide";
-        case "PercentAssign": return "Remainder";
-        case "AmpAssign": return "BitAnd";
-        case "PipeAssign": return "BitOr";
-        case "XorAssign": return "BitXor";
-        case "ShiftLeftAssign": return "ShiftLeft";
-        case "ShiftRightAssign": return "ShiftRight";
-        default: return null;
-    }
+    if (kind === "PlusAssign") return "Add";
+    if (kind === "MinusAssign") return "Subtract";
+    if (kind === "StarAssign") return "Multiply";
+    if (kind === "SlashAssign") return "Divide";
+    if (kind === "PercentAssign") return "Remainder";
+    if (kind === "AmpAssign") return "BitAnd";
+    if (kind === "PipeAssign") return "BitOr";
+    if (kind === "XorAssign") return "BitXor";
+    if (kind === "ShiftLeftAssign") return "ShiftLeft";
+    if (kind === "ShiftRightAssign") return "ShiftRight";
+    return null;
 }
 
 export type Candidates = Family | JointFamily;

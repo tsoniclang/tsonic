@@ -272,50 +272,39 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
         const signature = selectedSignature(action);
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports)) return false;
-        switch (action.kind) {
-            case "ExternalCall":
-                if (action.contract.unsafe()) expansion.counts.append(node);
-                break;
-            case "FixedArrayZero": case "FixedArrayElements":
-                if (types.open(types.extent(action.type)) && !checkArrayShape(types, types.extent(instance.type(types, action.type)),
-                    action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
-                break;
-            case "StaticRead":
-                if (!instance.prepare(types, substitutions, action.variable, reports, site)) return false;
-                break;
-            case "Comptime":
-                expansion.requests.append(node);
-                break;
-            case "Arithmetic": case "Compound":
-                if (shift(action.operator)) expansion.counts.append(node);
-                break;
-            case "IndexRead": case "IndexCopy": case "IndexPlace":
-                if (action.index !== "Bounded") expansion.counts.append(node);
-                if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
-                break;
-            case "LocalRead": case "LocalCopy": case "LocalPlace":
-            case "PayloadRead": case "PayloadCopy": case "PayloadPlace":
-            case "FieldRead": case "FieldCopy": case "FieldPlace":
-            case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
-                if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
-                break;
-            case "Coalesce":
-                if (!instance.prepare(types, substitutions, action.present, reports, site)) return false;
-                break;
-            case "TypeTest": {
-                if (!instance.prepare(types, substitutions, action.target.pattern, reports, site)) return false;
-                const subject = types.parameterType(instance.type(types, action.target.type), 0);
-                const result = partition(types, subject, instance.type(types, action.target.pattern), reports, site);
-                if (result === null) return false;
-                instance.recordTest(node, result);
-                break;
+        if (action.kind === "ExternalCall") {
+            if (action.contract.unsafe()) expansion.counts.append(node);
+        } else if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
+            if (types.open(types.extent(action.type)) && !checkArrayShape(types, types.extent(instance.type(types, action.type)),
+                action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
+        } else if (action.kind === "StaticRead") {
+            if (!instance.prepare(types, substitutions, action.variable, reports, site)) return false;
+        } else if (action.kind === "Comptime") {
+            expansion.requests.append(node);
+        } else if (action.kind === "Arithmetic" || action.kind === "Compound") {
+            if (shift(action.operator)) expansion.counts.append(node);
+        } else if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
+            if (action.index !== "Bounded") expansion.counts.append(node);
+            if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
+        } else if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
+            || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
+            || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace"
+            || action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
+            if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
+        } else if (action.kind === "Coalesce") {
+            if (!instance.prepare(types, substitutions, action.present, reports, site)) return false;
+        } else if (action.kind === "TypeTest") {
+            if (!instance.prepare(types, substitutions, action.target.pattern, reports, site)) return false;
+            const subject = types.parameterType(instance.type(types, action.target.type), 0);
+            const result = partition(types, subject, instance.type(types, action.target.pattern), reports, site);
+            if (result === null) return false;
+            instance.recordTest(node, result);
+        } else if (action.kind === "Construct" || action.kind === "MethodCall" || action.kind === "SourceCall"
+            || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
+            if (!link(syntax, headers, builder, instance, node, action, reports)) {
+                if (builder.preparation.pending()) expansion.cursor = node.index();
+                return false;
             }
-            case "Construct": case "MethodCall": case "SourceCall": case "OperatorCall": case "OperatorUpdate":
-                if (!link(syntax, headers, builder, instance, node, action, reports)) {
-                    if (builder.preparation.pending()) expansion.cursor = node.index();
-                    return false;
-                }
-                break;
         }
     }
     if (instance.type(types, headers.callableType(declaration)).index() !== instance.signature.index()) {

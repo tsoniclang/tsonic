@@ -1,7 +1,7 @@
 import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
-import { libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
@@ -15,24 +15,15 @@ export type PrimitiveKind = AtomKind | "Void";
 export type TypeKind = NonVoidKind | "Void";
 
 export function numeric(kind: TypeKind): NumericKind | null {
-    switch (kind) {
-        case "Void":
-        case "Boolean":
-        case "String":
-        case "Never":
-        case "Absence":
-        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-        case "Interface": case "Nominal":
-        case "Application":
-        case "Wildcard":
-        case "StaticValue":
-        case "TypeConstructor":
-        case "Self":
-        case "Variable":
-        case "Callable":
-        case "Union": return null;
-        default: return kind;
+    if (kind === "Void" || kind === "Boolean" || kind === "String" || kind === "Never" || kind === "Absence"
+        || kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak" || kind === "Atomic"
+        || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence" || kind === "Error"
+        || kind === "Interface" || kind === "Nominal" || kind === "Application" || kind === "Wildcard"
+        || kind === "StaticValue" || kind === "TypeConstructor" || kind === "Self" || kind === "Variable"
+        || kind === "Callable" || kind === "Union") {
+        return null;
     }
+    return kind;
 }
 
 export function atomicDomain(kind: TypeKind): boolean {
@@ -40,25 +31,25 @@ export function atomicDomain(kind: TypeKind): boolean {
 }
 
 function libraryTag(kind: LibraryKind): uint32 {
-    switch (kind) {
-        case "FixedArray": return 0;
-        case "Fin": return 1;
-        case "Shared": return 2;
-        case "Weak": return 3;
-        case "Atomic": return 4;
-        case "Mutex": return 5;
-        case "Guard": return 6;
-        case "Task": return 7;
-        case "Sequence": return 8;
-        case "Error": return 9;
-    }
+    if (kind === "FixedArray") return 0;
+    if (kind === "Fin") return 1;
+    if (kind === "Shared") return 2;
+    if (kind === "Weak") return 3;
+    if (kind === "Atomic") return 4;
+    if (kind === "Mutex") return 5;
+    if (kind === "Guard") return 6;
+    if (kind === "Task") return 7;
+    if (kind === "Sequence") return 8;
+    if (kind === "Error") return 9;
+    return unreachable(kind);
 }
 
 export function libraryKind(kind: TypeKind): LibraryKind | null {
-    switch (kind) {
-        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error": return kind;
-        default: return null;
+    if (kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak" || kind === "Atomic"
+        || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence" || kind === "Error") {
+        return kind;
     }
+    return null;
 }
 
 export class TypeList {
@@ -78,20 +69,17 @@ export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
 export type ReceiverAccess = "Read" | "Mut" | "Owned";
 
 function encodeMode(access: ArgumentAccess): uint32 {
-    switch (access) {
-        case "ReadArgument": return 0;
-        case "MutArgument": return 1;
-        case "OwnedArgument": return 2;
-    }
+    if (access === "ReadArgument") return 0;
+    if (access === "MutArgument") return 1;
+    if (access === "OwnedArgument") return 2;
+    return unreachable(access);
 }
 
 function decodeMode(code: uint32): ArgumentAccess {
-    switch (code) {
-        case 0: return "ReadArgument";
-        case 1: return "MutArgument";
-        case 2: return "OwnedArgument";
-        default: throw new Error("Invalid input convention");
-    }
+    if (code === 0) return "ReadArgument";
+    if (code === 1) return "MutArgument";
+    if (code === 2) return "OwnedArgument";
+    throw new Error("Invalid input convention");
 }
 
 export class ParameterList {
@@ -475,29 +463,29 @@ export class Types {
     patterned(type: TypeId): boolean {
         if (this.hole === null) return false;
         const row = rowAt(this.rows, type.index());
-        switch (row.kind) {
-            case "Wildcard": return true;
-            case "Application":
-            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-            case "Interface": case "Nominal": return row.actuals.patterned;
-            case "Callable": return row.patterned;
-            case "Union": return row.alternatives.patterned;
-            default: return false;
+        if (row.kind === "Wildcard") return true;
+        if (row.kind === "Application" || row.kind === "FixedArray" || row.kind === "Fin" || row.kind === "Shared"
+            || row.kind === "Weak" || row.kind === "Atomic" || row.kind === "Mutex" || row.kind === "Guard"
+            || row.kind === "Task" || row.kind === "Sequence" || row.kind === "Error" || row.kind === "Interface"
+            || row.kind === "Nominal") {
+            return row.actuals.patterned;
         }
+        if (row.kind === "Callable") return row.patterned;
+        if (row.kind === "Union") return row.alternatives.patterned;
+        return false;
     }
 
     open(type: TypeId): boolean {
         const row = rowAt(this.rows, type.index());
-        switch (row.kind) {
-            case "Variable":
-            case "Application":
-            case "Self": return true;
-            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-            case "Interface": case "Nominal": return row.actuals.open;
-            case "Callable": return row.open;
-            case "Union": return row.alternatives.open;
-            default: return false;
+        if (row.kind === "Variable" || row.kind === "Application" || row.kind === "Self") return true;
+        if (row.kind === "FixedArray" || row.kind === "Fin" || row.kind === "Shared" || row.kind === "Weak"
+            || row.kind === "Atomic" || row.kind === "Mutex" || row.kind === "Guard" || row.kind === "Task"
+            || row.kind === "Sequence" || row.kind === "Error" || row.kind === "Interface" || row.kind === "Nominal") {
+            return row.actuals.open;
         }
+        if (row.kind === "Callable") return row.open;
+        if (row.kind === "Union") return row.alternatives.open;
+        return false;
     }
 
     constructorArity(type: TypeId): uint32 {
@@ -731,11 +719,13 @@ export class Types {
 
     private actuals(id: TypeId): TypeRange {
         const row = rowAt(this.rows, id.index());
-        switch (row.kind) {
-            case "Interface": case "Nominal": case "Application":
-            case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error": return row.actuals;
-            default: throw new Error("Expected an application");
+        if (row.kind === "Interface" || row.kind === "Nominal" || row.kind === "Application" || row.kind === "FixedArray"
+            || row.kind === "Fin" || row.kind === "Shared" || row.kind === "Weak" || row.kind === "Atomic"
+            || row.kind === "Mutex" || row.kind === "Guard" || row.kind === "Task" || row.kind === "Sequence"
+            || row.kind === "Error") {
+            return row.actuals;
         }
+        throw new Error("Expected an application");
     }
 
     argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }

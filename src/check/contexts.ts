@@ -78,30 +78,35 @@ class Sites {
     copyInput(this: mut<Sites>, node: NodeId, read: Action): void {
         const slot = this.details.at(node.index()) - 1;
         if (rowAt(this.actions, slot) !== read) throw new Error("Crossed owned input");
-        switch (read.kind) {
-            case "ConstantRead":
-                replaceRow(this.actions, slot, new ConstantRead(read.type, read.declaration, read.definition, true));
-                return;
-            case "LocalRead":
-                replaceRow(this.actions, slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
-                return;
-            case "PayloadRead":
-                replaceRow(this.actions, slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
-                return;
-            case "IndexRead":
-                replaceRow(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
-                return;
-            case "FieldRead":
-                replaceRow(this.actions, slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
-                return;
-            case "ParameterRead":
-                replaceRow(this.actions, slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
-                return;
-            case "Receiver":
-                replaceRow(this.actions, slot, new EvaluationAction("ReceiverCopy", read.type));
-                return;
-            default: throw new Error("Expected a place read");
+        if (read.kind === "ConstantRead") {
+            replaceRow(this.actions, slot, new ConstantRead(read.type, read.declaration, read.definition, true));
+            return;
         }
+        if (read.kind === "LocalRead") {
+            replaceRow(this.actions, slot, new LocalAction("LocalCopy", read.type, read.local, read.storage, read.access));
+            return;
+        }
+        if (read.kind === "PayloadRead") {
+            replaceRow(this.actions, slot, new PayloadSelection("PayloadCopy", read.type, read.storage, read.place, read.guard));
+            return;
+        }
+        if (read.kind === "IndexRead") {
+            replaceRow(this.actions, slot, new IndexSelection("IndexCopy", read.type, read.storage, read.place, read.index));
+            return;
+        }
+        if (read.kind === "FieldRead") {
+            replaceRow(this.actions, slot, new FieldSelection("FieldCopy", read.type, read.field, read.storage, read.place, "Value"));
+            return;
+        }
+        if (read.kind === "ParameterRead") {
+            replaceRow(this.actions, slot, new ParameterAccess("ParameterCopy", read.type, read.parameter, read.storage));
+            return;
+        }
+        if (read.kind === "Receiver") {
+            replaceRow(this.actions, slot, new EvaluationAction("ReceiverCopy", read.type));
+            return;
+        }
+        throw new Error("Expected a place read");
     }
 
     takePayload(this: mut<Sites>, argument: NodeId): void {
@@ -401,13 +406,11 @@ export class Bodies {
         if (this.declarations.at(node.index()) !== owner.declaration.index() + 1) return null;
         const role = this.sites.role(node);
         if (owner.instance === null) return role;
-        switch (role) {
-            case "ConstructorTemplate": return "Constructor";
-            case "MethodTemplate": return "Method";
-            case "StaticMethodTemplate": return "StaticMethod";
-            case "FunctionTemplate": return "Function";
-            default: return role;
-        }
+        if (role === "ConstructorTemplate") return "Constructor";
+        if (role === "MethodTemplate") return "Method";
+        if (role === "StaticMethodTemplate") return "StaticMethod";
+        if (role === "FunctionTemplate") return "Function";
+        return role;
     }
 
     exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {

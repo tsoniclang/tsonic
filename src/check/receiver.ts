@@ -218,56 +218,57 @@ class ReplacementGraph {
             }
             const action = builder.action(site);
             if (action === null) throw new Error("Missing selected mutation source");
-            switch (action.kind) {
-                case "Receiver": {
-                    const definition = bindings.definition(owner);
-                    const role = bindings.decorator(owner);
-                    if (path === null && role !== null) {
-                        return reports.report(Finding.release(role.kind === "DropDecorator" ? "DROP03" : "FINISH03",
-                            syntax.span(site), syntax.span(definition)));
-                    }
-                    if (!this.through(syntax, definition, path, reports)) return false;
+            if (action.kind === "Receiver") {
+                const definition = bindings.definition(owner);
+                const role = bindings.decorator(owner);
+                if (path === null && role !== null) {
+                    return reports.report(Finding.release(role.kind === "DropDecorator" ? "DROP03" : "FINISH03",
+                        syntax.span(site), syntax.span(definition)));
+                }
+                if (!this.through(syntax, definition, path, reports)) return false;
+                continue;
+            }
+            if (action.kind === "ParameterPlace" || action.kind === "ParameterRead") {
+                if (!this.through(syntax, syntax.parameter(bindings.definition(owner), action.parameter), path, reports)) return false;
+                continue;
+            }
+            if (action.kind === "LocalPlace" || action.kind === "LocalRead") {
+                const local = action.local;
+                if (syntax.kind(local) === "ArrowParameter") {
+                    if (!this.through(syntax, local, path, reports)) return false;
                     continue;
                 }
-                case "ParameterPlace": case "ParameterRead":
-                    if (!this.through(syntax, syntax.parameter(bindings.definition(owner), action.parameter), path, reports)) return false;
-                    continue;
-                case "LocalPlace": case "LocalRead": {
-                    const local = action.local;
-                    if (syntax.kind(local) === "ArrowParameter") {
-                        if (!this.through(syntax, local, path, reports)) return false;
-                        continue;
-                    }
-                    if (action.access !== "Mut") continue;
-                    if (builder.action(local)?.kind === "BindLocal") {
-                        this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
-                    }
-                    continue;
+                if (action.access !== "Mut") continue;
+                if (builder.action(local)?.kind === "BindLocal") {
+                    this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
                 }
-                case "FieldPlace": case "FieldRead": {
-                    const field = action.field;
-                    if (path === null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
-                    this.demand(owner, syntax.child(site, 0), this.field(field, path));
-                    continue;
-                }
-                case "ExplicitMove": case "ExplicitCopy":
-                    if (path !== null) this.demand(owner, syntax.argument(site, 0), path);
-                    continue;
-                case "Conditional": case "Coalesce": {
-                    const count = syntax.childCount(site);
-                    if (action.outcome === "Then" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 2), path);
-                    if (action.outcome === "Else" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 1), path);
-                    continue;
-                }
-                case "IndexRead": case "IndexPlace":
-                    if (path !== null) this.demand(owner, syntax.child(site, 0), "Carried");
-                    continue;
-                case "FixedArrayElements": {
-                    const count = syntax.argumentCount(site);
-                    if (!reports.admitWork("flow", count, syntax.span(site))) return false;
-                    for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, syntax.argument(site, slot), path);
-                    continue;
-                }
+                continue;
+            }
+            if (action.kind === "FieldPlace" || action.kind === "FieldRead") {
+                const field = action.field;
+                if (path === null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Mut") continue;
+                this.demand(owner, syntax.child(site, 0), this.field(field, path));
+                continue;
+            }
+            if (action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
+                if (path !== null) this.demand(owner, syntax.argument(site, 0), path);
+                continue;
+            }
+            if (action.kind === "Conditional" || action.kind === "Coalesce") {
+                const count = syntax.childCount(site);
+                if (action.outcome === "Then" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 2), path);
+                if (action.outcome === "Else" || action.outcome === "Either") this.demand(owner, syntax.child(site, count - 1), path);
+                continue;
+            }
+            if (action.kind === "IndexRead" || action.kind === "IndexPlace") {
+                if (path !== null) this.demand(owner, syntax.child(site, 0), "Carried");
+                continue;
+            }
+            if (action.kind === "FixedArrayElements") {
+                const count = syntax.argumentCount(site);
+                if (!reports.admitWork("flow", count, syntax.span(site))) return false;
+                for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, syntax.argument(site, slot), path);
+                continue;
             }
             const signature = selectedSignature(action);
             if (signature === null) continue;
@@ -326,22 +327,19 @@ export class Replacements {
 
     observe(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
         writes: Initialization, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-        switch (action.kind) {
-            case "LocalRead": case "LocalCopy":
-                return action.access !== "Value" || this.hold(syntax, writes, node, action.local, reports);
-            case "ParameterRead": case "ParameterCopy":
-                return this.hold(syntax, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);
-            case "ReplaceLocal": case "ConditionalLocalWrite":
-            case "ReplaceParameter": case "ConditionalParameterWrite":
-            case "ReplaceField": case "OperatorUpdate": break;
-            case "SourceCall": case "ExternalCall": case "ValueCall": case "Construct": case "MethodCall": {
-                const signature = selectedSignature(action);
-                if (signature === null || (!headers.types().hasNonReadInput(signature)
-                    && (action.kind !== "MethodCall" || action.target.access === "Static" || action.target.access === "Read"))) return true;
-                break;
-            }
-            default: return true;
+        if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
+            return action.access !== "Value" || this.hold(syntax, writes, node, action.local, reports);
         }
+        if (action.kind === "ParameterRead" || action.kind === "ParameterCopy") {
+            return this.hold(syntax, writes, node, syntax.parameter(bindings.definition(owner), action.parameter), reports);
+        }
+        if (action.kind === "SourceCall" || action.kind === "ExternalCall" || action.kind === "ValueCall"
+            || action.kind === "Construct" || action.kind === "MethodCall") {
+            const signature = selectedSignature(action);
+            if (signature === null || (!headers.types().hasNonReadInput(signature)
+                && (action.kind !== "MethodCall" || action.target.access === "Static" || action.target.access === "Read"))) return true;
+        } else if (action.kind !== "ReplaceLocal" && action.kind !== "ConditionalLocalWrite" && action.kind !== "ReplaceParameter"
+            && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceField" && action.kind !== "OperatorUpdate") return true;
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
         appendRow(this.operations, new Source(owner, node));
         return true;

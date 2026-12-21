@@ -771,20 +771,15 @@ export class ValueCall {
 }
 
 export function selectedSignature(action: Action): TypeId | null {
-    switch (action.kind) {
-        case "FinFrom":
-        case "MethodCall":
-        case "SourceCall":
-        case "ResourceCall":
-        case "ExternalCall":
-        case "TypeTest":
-        case "ExplicitCopy":
-        case "Convert": return action.target.type;
-        case "Construct": return action.initializer?.signature ?? null;
-        case "ResourceBuild":
-        case "OperatorCall":
-        case "OperatorUpdate":
-        case "ValueCall": return action.signature;
-        default: return null;
+    if (action.kind === "FinFrom" || action.kind === "MethodCall" || action.kind === "SourceCall"
+        || action.kind === "ResourceCall" || action.kind === "ExternalCall" || action.kind === "TypeTest"
+        || action.kind === "ExplicitCopy" || action.kind === "Convert") {
+        return action.target.type;
     }
+    if (action.kind === "Construct") return action.initializer?.signature ?? null;
+    if (action.kind === "ResourceBuild" || action.kind === "OperatorCall" || action.kind === "OperatorUpdate"
+        || action.kind === "ValueCall") {
+        return action.signature;
+    }
+    return null;
 }

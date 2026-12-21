@@ -18,44 +18,41 @@ import type { Action } from "./operations.js";
 type Effect = "Invocation" | "Failure" | "Scalar" | null;
 
 function effect(syntax: Syntax, action: Action): Effect {
-    switch (action.kind) {
-        case "Throw": return "Failure";
-        case "Construct": return action.initializer === null ? null : "Invocation";
-        case "OperatorCall":
-        case "OperatorUpdate": return "Invocation";
-        case "ResourceCall": return action.target.operation === "Lock" ? "Failure" : null;
-        case "ExternalCall": return action.contract.failure() === "Never" ? null : "Failure";
-        case "Await": return "Failure";
-        case "SourceCall": return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
+    if (action.kind === "Throw") return "Failure";
+    if (action.kind === "Construct") return action.initializer === null ? null : "Invocation";
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return "Invocation";
+    if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? "Failure" : null;
+    if (action.kind === "ExternalCall") return action.contract.failure() === "Never" ? null : "Failure";
+    if (action.kind === "Await") return "Failure";
+    if (action.kind === "SourceCall") {
+        return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
             ? "Invocation" : null;
-        case "MethodCall": return "Invocation";
-        case "IndexRead": case "IndexCopy": case "IndexPlace": return action.index === "Dynamic" ? "Failure" : null;
-        case "ValueCall": return "Invocation";
-        case "Convert": return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;
-        case "Arithmetic":
-        case "Compound":
-            if (action.policy === "IEEE") return null;
-            return action.policy === "Checked" || shift(action.operator)
-                || action.operator === "Divide" || action.operator === "Remainder" ? "Scalar" : null;
-        default: return null;
     }
+    if (action.kind === "MethodCall") return "Invocation";
+    if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
+        return action.index === "Dynamic" ? "Failure" : null;
+    }
+    if (action.kind === "ValueCall") return "Invocation";
+    if (action.kind === "Convert") return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;
+    if (action.kind === "Arithmetic" || action.kind === "Compound") {
+        if (action.policy === "IEEE") return null;
+        return action.policy === "Checked" || shift(action.operator)
+            || action.operator === "Divide" || action.operator === "Remainder" ? "Scalar" : null;
+    }
+    return null;
 }
 
 export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
     reports: mut<Reports>): NodeId | "Dynamic" | null {
-    switch (action.kind) {
-        case "Construct": return action.initializer === null ? null : syntax.definition(action.initializer.declaration.index());
-        case "OperatorCall":
-        case "OperatorUpdate": return syntax.definition(action.declaration.index());
-        case "MethodCall": {
-            const target = syntax.definition(action.target.declaration.index());
-            return syntax.kind(target) === "Requirement" ? "Dynamic" : target;
-        }
-        case "ExternalCall":
-        case "SourceCall": return syntax.definition(action.target.declaration.index());
-        case "ValueCall": return callableSource(syntax, builder, syntax.child(call, 0), reports);
-        default: return null;
+    if (action.kind === "Construct") return action.initializer === null ? null : syntax.definition(action.initializer.declaration.index());
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return syntax.definition(action.declaration.index());
+    if (action.kind === "MethodCall") {
+        const target = syntax.definition(action.target.declaration.index());
+        return syntax.kind(target) === "Requirement" ? "Dynamic" : target;
     }
+    if (action.kind === "ExternalCall" || action.kind === "SourceCall") return syntax.definition(action.target.declaration.index());
+    if (action.kind === "ValueCall") return callableSource(syntax, builder, syntax.child(call, 0), reports);
+    return null;
 }
 
 export function selectedInvocation(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,

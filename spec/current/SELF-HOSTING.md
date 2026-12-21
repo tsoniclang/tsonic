@@ -89,6 +89,11 @@ if its actual execution would differ. In particular:
   alternative and pass access, lifetime and result conventions from
   the decision that chose them. The documented seed project input
   defaults remain part of its public admission interface.
+- Use ordinary conditional branches for closed alternatives. Evaluate a
+  computed selector once, keep grouped cases together and make updates
+  exclusive. A total decision may pass only the remaining `never` case
+  to an unreachable arm. Partial decisions specify their own outcome
+  for the other cases.
 - Use published scalar operations or prove the range of the actual update.
   If an ordinal is below an admitted length, increment only when the next
   value is representable. Do not assume that every JS `+` wraps. Numeric

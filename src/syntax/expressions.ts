@@ -1,3 +1,4 @@
+import { unreachable } from "../model/core.js";
 import type { Reports } from "../model/issues.js";
 import type { TokenKind } from "../model/token.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -8,66 +9,43 @@ import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
 function binary(kind: TokenKind): InfixForm | null {
-    switch (kind) {
-        case "Plus": return "Add";
-        case "Minus": return "Subtract";
-        case "Star": return "Multiply";
-        case "Slash": return "Divide";
-        case "Percent": return "Remainder";
-        case "Pipe": return "BitOr";
-        case "Amp": return "BitAnd";
-        case "Xor": return "BitXor";
-        case "ShiftLeft":
-        case "ShiftRight":
-        case "Less":
-        case "LessEqual":
-        case "Greater":
-        case "GreaterEqual": return kind;
-        case "Equal": return "StrictEqual";
-        case "NotEqual": return "StrictNotEqual";
-        case "And": return "LogicalAnd";
-        case "Or": return "LogicalOr";
-        case "Coalesce": return kind;
-        default: return null;
+    if (kind === "Plus") return "Add";
+    if (kind === "Minus") return "Subtract";
+    if (kind === "Star") return "Multiply";
+    if (kind === "Slash") return "Divide";
+    if (kind === "Percent") return "Remainder";
+    if (kind === "Pipe") return "BitOr";
+    if (kind === "Amp") return "BitAnd";
+    if (kind === "Xor") return "BitXor";
+    if (kind === "ShiftLeft" || kind === "ShiftRight" || kind === "Less" || kind === "LessEqual" || kind === "Greater"
+        || kind === "GreaterEqual") {
+        return kind;
     }
+    if (kind === "Equal") return "StrictEqual";
+    if (kind === "NotEqual") return "StrictNotEqual";
+    if (kind === "And") return "LogicalAnd";
+    if (kind === "Or") return "LogicalOr";
+    if (kind === "Coalesce") return kind;
+    return null;
 }
 
 type Pending = ExpressionForm | "Consequent";
 
 function priority(form: Pending): uint32 {
-    switch (form) {
-        case "Construct":
-        case "Call":
-        case "Index":
-        case "GroupedExpression":
-        case "Consequent": return 0;
-        case "Arrow":
-        case "Conditional": return 1;
-        case "Coalesce":
-        case "LogicalOr": return 2;
-        case "LogicalAnd": return 3;
-        case "BitOr": return 4;
-        case "BitXor": return 5;
-        case "BitAnd": return 6;
-        case "StrictEqual":
-        case "StrictNotEqual": return 7;
-        case "Less":
-        case "LessEqual":
-        case "Greater":
-        case "GreaterEqual": return 8;
-        case "ShiftLeft":
-        case "ShiftRight": return 9;
-        case "Add":
-        case "Subtract": return 10;
-        case "Multiply":
-        case "Divide":
-        case "Remainder": return 11;
-        case "Complement":
-        case "UnaryPlus":
-        case "UnaryMinus":
-        case "Await":
-        case "LogicalNot": return 12;
-    }
+    if (form === "Construct" || form === "Call" || form === "Index" || form === "GroupedExpression" || form === "Consequent") return 0;
+    if (form === "Arrow" || form === "Conditional") return 1;
+    if (form === "Coalesce" || form === "LogicalOr") return 2;
+    if (form === "LogicalAnd") return 3;
+    if (form === "BitOr") return 4;
+    if (form === "BitXor") return 5;
+    if (form === "BitAnd") return 6;
+    if (form === "StrictEqual" || form === "StrictNotEqual") return 7;
+    if (form === "Less" || form === "LessEqual" || form === "Greater" || form === "GreaterEqual") return 8;
+    if (form === "ShiftLeft" || form === "ShiftRight") return 9;
+    if (form === "Add" || form === "Subtract") return 10;
+    if (form === "Multiply" || form === "Divide" || form === "Remainder") return 11;
+    if (form === "Complement" || form === "UnaryPlus" || form === "UnaryMinus" || form === "Await" || form === "LogicalNot") return 12;
+    return unreachable(form);
 }
 
 export class Operator {
@@ -88,14 +66,12 @@ export class Operator {
 function prefix(scanner: Scanner): ExpressionForm | null {
     if (keyword(scanner, "await")) return "Await";
     const kind = scanner.kind();
-    switch (kind) {
-        case "LParen": return "GroupedExpression";
-        case "Bang": return "LogicalNot";
-        case "Tilde": return "Complement";
-        case "Plus": return "UnaryPlus";
-        case "Minus": return "UnaryMinus";
-        default: return null;
-    }
+    if (kind === "LParen") return "GroupedExpression";
+    if (kind === "Bang") return "LogicalNot";
+    if (kind === "Tilde") return "Complement";
+    if (kind === "Plus") return "UnaryPlus";
+    if (kind === "Minus") return "UnaryMinus";
+    return null;
 }
 
 function literal(kind: TokenKind): boolean {

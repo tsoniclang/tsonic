@@ -136,13 +136,11 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Heade
 }
 
 function writeTarget(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action) {
-    switch (action.kind) {
-        case "ReplaceParameter": case "ConditionalParameterWrite": case "InitializeParameter":
-        case "ReplaceLocal": case "ConditionalLocalWrite": case "InitializeLocal":
-        case "InitializeField": case "ConditionalFieldWrite": case "ReplaceField":
-        case "ReplaceIndex": case "ReplacePayload": case "OperatorUpdate": break;
-        default: return null;
-    }
+    if (action.kind !== "ReplaceParameter" && action.kind !== "ConditionalParameterWrite"
+        && action.kind !== "InitializeParameter" && action.kind !== "ReplaceLocal"
+        && action.kind !== "ConditionalLocalWrite" && action.kind !== "InitializeLocal"
+        && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite" && action.kind !== "ReplaceField"
+        && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload" && action.kind !== "OperatorUpdate") return null;
     const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
     if (target?.kind === "ParameterPlace" || target?.kind === "LocalPlace" || target?.kind === "FieldPlace"
         || target?.kind === "IndexPlace" || target?.kind === "PayloadPlace") return target;
@@ -156,23 +154,22 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (!reports.admitWork("access", 1, syntax.span(site))) return "Local";
         const current = builder.action(site);
         if (current === null) throw new Error("Missing storage owner");
-        switch (current.kind) {
-            case "PayloadPlace": case "PayloadRead": return "Persistent";
-            case "FieldPlace": case "FieldRead": {
-                const parent = bindings.parent(current.field);
-                if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return "Persistent";
-                if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
-                    return current.kind === "FieldPlace" && current.installation === "Mut" ? "Constructor" : "Invariant";
-                }
-                break;
+        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return "Persistent";
+        if (current.kind === "FieldPlace" || current.kind === "FieldRead") {
+            const parent = bindings.parent(current.field);
+            if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return "Persistent";
+            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
+                return current.kind === "FieldPlace" && current.installation === "Mut" ? "Constructor" : "Invariant";
             }
-            case "IndexPlace": case "IndexRead": break;
-            case "ParameterPlace": case "ParameterRead":
-                return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
-                    ? "Invariant" : "Local";
-            case "LocalPlace": case "LocalRead": return current.access === "Mut" ? "Invariant" : "Local";
-            case "Receiver": return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Constructor" : "Invariant";
-            default: return "Invariant";
+        } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
+            return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
+                ? "Invariant" : "Local";
+        } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
+            return current.access === "Mut" ? "Invariant" : "Local";
+        } else if (current.kind === "Receiver") {
+            return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Constructor" : "Invariant";
+        } else if (current.kind !== "IndexPlace" && current.kind !== "IndexRead") {
+            return "Invariant";
         }
         site = builder.delivered(syntax, syntax.child(site, 0));
     }

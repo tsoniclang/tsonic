@@ -580,16 +580,12 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             while (suffix !== null) {
                 if (!reports.admitWork("access", 1, site)) return false;
                 const step = suffix.step;
-                switch (step.kind) {
-                    case "IndexRead": case "IndexPlace": case "IndexCopy":
-                        place = writes.places().element(place, step.index, step.storage);
-                        break;
-                    case "PayloadRead": case "PayloadPlace": case "PayloadCopy":
-                        place = writes.places().payload(place, step.storage);
-                        break;
-                    case "FieldRead": case "FieldPlace": case "FieldCopy":
-                        place = writes.places().project(place, step.field, step.storage);
-                        break;
+                if (step.kind === "IndexRead" || step.kind === "IndexPlace" || step.kind === "IndexCopy") {
+                    place = writes.places().element(place, step.index, step.storage);
+                } else if (step.kind === "PayloadRead" || step.kind === "PayloadPlace" || step.kind === "PayloadCopy") {
+                    place = writes.places().payload(place, step.storage);
+                } else if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
+                    place = writes.places().project(place, step.field, step.storage);
                 }
                 if (suffix.guards !== null) appendRow(suffix.guards.loans, new Grant(task.site, "Address", place, region));
                 suffix = suffix.outer;

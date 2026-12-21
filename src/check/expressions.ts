@@ -450,116 +450,114 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
         return arithmetic(syntax, builder, headers, node, visit.operator, visit.literals,
             visit.expected, visit.checked, visit.update, family, reports);
     }
-    switch (syntax.kind(node)) {
-        case "While":
-        case "For":
-        case "If": {
-            const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
-            const result = types.primitive("Void");
-            if (test === null) return new Branch(result, "Then", null);
-            if (!condition(syntax, builder, types, test, reports)) return null;
-            if (visit.blocked) return new Branch(result, "Neither", null);
-            const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
-            if (reports.stopped()) return null;
-            return new Branch(result, edges?.outcome ?? "Either", edges?.refinement ?? null);
-        }
-        case "TrueLiteral": return new EvaluationAction("True", types.primitive("Boolean"));
-        case "FalseLiteral": return new EvaluationAction("False", types.primitive("Boolean"));
-        case "StringLiteral": return new EvaluationAction("String", types.primitive("String"));
-        case "NullLiteral": return new EvaluationAction("Absence", types.primitive("Absence"));
-        case "Construct": return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
-        case "Arrow": return formClosure(syntax, bindings, headers, builder, node, visit.expected, visit.moving, reports);
-        case "This":
-            return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
-                visit.resultPosition, locals.writes, builder.preparation.trial(), reports);
-        case "Index": return selectIndex(syntax, bindings, owner, headers, node, builder, locals,
-            visit.destination(), visit.resultPosition, reports);
-        case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
-            visit.destination(), visit.position === "Callee", visit.position === "Receiver", visit.resultPosition, reports);
-        case "Let":
-        case "Const":
-        case "Using":
-        case "UninitializedLet": return declareLocal(syntax, bindings, headers, builder, node, reports);
-        case "Assign": {
-            const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
-            if (place?.kind === "ParameterPlace") {
-                const right = syntax.child(node, 1);
-                const source = builder.action(right);
-                if (source === null) return null;
-                if (!builder.fit(syntax, right, place.type, source.type, "Owned", reports)) {
-                    const formal = syntax.parameter(bindings.definition(owner), place.parameter);
-                    if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
-                        syntax.span(formal), types.kind(place.type), types.kind(source.type)));
-                    return null;
-                }
-                const binding = syntax.parameter(bindings.definition(owner), place.parameter);
-                const writes = locals.writes;
-                if (writes.live() && writes.holes.first() !== null
-                    && types.parameterAccess(headers.callableType(owner), place.parameter) === "OwnedArgument"
-                    && !writes.holes.available(writes.places().root(binding, place.storage, null), false, syntax.span(node), reports)) return null;
-                const state = writes.installLocal(binding, true);
-                const action = state === "Empty" ? "InitializeParameter" : state === "Partial" ? "ConditionalParameterWrite" : "ReplaceParameter";
-                if (!writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
-                return new ParameterAccess(action, types.primitive("Void"), place.parameter, place.storage);
-            }
-            return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
-                : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
-        }
-        case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
-        case "GroupedExpression": {
-            if (visit.callee?.kind === "Methods") return visit.callee;
-            const pending = visit.literals?.choice(0) ?? null;
-            if (pending !== null) return pending;
-            const child = builder.action(syntax.child(node, 0));
-            return child === null ? null : new EvaluationAction("Group", child.type);
-        }
-        case "LogicalNot":
-        case "LogicalAnd":
-        case "LogicalOr": return logical(syntax, builder, types, visit, reports);
-        case "StrictEqual":
-        case "StrictNotEqual": return equality(syntax, bindings, builder, types, node, reports);
-        case "Coalesce": return coalesce(syntax, builder, types, visit, reports);
-        case "Conditional":
-            return conditional(syntax, builder, types, visit, reports);
-        case "Call":
-            if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
-                && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives ??= new Alternatives();
-            return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
-                visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
-        case "ForUpdate":
-        case "ExpressionStatement":
-            return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
-        case "Throw": {
-            const operand = syntax.child(node, 0);
-            return checkResult(syntax, builder, types, node, operand, types.errorType(), reports, "Value")
-                ? new EvaluationAction("Throw", types.primitive("Never")) : null;
-        }
-        case "Yield":
-        case "Await": {
-            const form = syntax.kind(node);
-            const definition = bindings.definition(owner);
-            const modifier = syntax.functionModifier(definition);
-            if (locals.arrow !== null || modifier?.kind !== (form === "Yield" ? "Generator" : "Async")) {
-                reports.report(Finding.suspension("SUSPEND02", syntax.span(node), syntax.span(locals.arrow?.site ?? definition)));
-                return null;
-            }
-            if (form === "Yield") {
-                const element = types.argument(headers.resultType(owner), 0);
-                return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports, "Value")
-                    ? new Suspension("Yield", types.primitive("Void")) : null;
-            }
-            const child = syntax.child(node, 0);
-            const task = builder.action(child);
-            if (task === null) return null;
-            if (types.kind(task.type) === "Never") return new Suspension("Await", task.type);
-            if (types.kind(task.type) !== "Task") {
-                reports.report(Finding.suspension("SUSPEND02", syntax.span(child), modifier.span));
-                return null;
-            }
-            return new Suspension("Await", types.argument(task.type, 0));
-        }
-        case "Return": return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner,
-            headers.callableType(owner)));
-        default: throw new Error("Unexpected body operation");
+    const kind = syntax.kind(node);
+    if (kind === "While" || kind === "For" || kind === "If") {
+        const test = kind === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
+        const result = types.primitive("Void");
+        if (test === null) return new Branch(result, "Then", null);
+        if (!condition(syntax, builder, types, test, reports)) return null;
+        if (visit.blocked) return new Branch(result, "Neither", null);
+        const edges = testEdges(syntax, builder, bindings.definition(owner), types, test, visit.edges, locals, reports);
+        if (reports.stopped()) return null;
+        return new Branch(result, edges?.outcome ?? "Either", edges?.refinement ?? null);
     }
+    if (kind === "TrueLiteral") return new EvaluationAction("True", types.primitive("Boolean"));
+    if (kind === "FalseLiteral") return new EvaluationAction("False", types.primitive("Boolean"));
+    if (kind === "StringLiteral") return new EvaluationAction("String", types.primitive("String"));
+    if (kind === "NullLiteral") return new EvaluationAction("Absence", types.primitive("Absence"));
+    if (kind === "Construct") return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
+    if (kind === "Arrow") return formClosure(syntax, bindings, headers, builder, node, visit.expected, visit.moving, reports);
+    if (kind === "This") {
+        return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
+            visit.resultPosition, locals.writes, builder.preparation.trial(), reports);
+    }
+    if (kind === "Index") {
+        return selectIndex(syntax, bindings, owner, headers, node, builder, locals,
+            visit.destination(), visit.resultPosition, reports);
+    }
+    if (kind === "Member") {
+        return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
+            visit.destination(), visit.position === "Callee", visit.position === "Receiver", visit.resultPosition, reports);
+    }
+    if (kind === "Let" || kind === "Const" || kind === "Using" || kind === "UninitializedLet") {
+        return declareLocal(syntax, bindings, headers, builder, node, reports);
+    }
+    if (kind === "Assign") {
+        const place = builder.action(syntax.ungroup(syntax.child(node, 0)));
+        if (place?.kind === "ParameterPlace") {
+            const right = syntax.child(node, 1);
+            const source = builder.action(right);
+            if (source === null) return null;
+            if (!builder.fit(syntax, right, place.type, source.type, "Owned", reports)) {
+                const formal = syntax.parameter(bindings.definition(owner), place.parameter);
+                if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
+                    syntax.span(formal), types.kind(place.type), types.kind(source.type)));
+                return null;
+            }
+            const binding = syntax.parameter(bindings.definition(owner), place.parameter);
+            const writes = locals.writes;
+            if (writes.live() && writes.holes.first() !== null
+                && types.parameterAccess(headers.callableType(owner), place.parameter) === "OwnedArgument"
+                && !writes.holes.available(writes.places().root(binding, place.storage, null), false, syntax.span(node), reports)) return null;
+            const state = writes.installLocal(binding, true);
+            const action = state === "Empty" ? "InitializeParameter" : state === "Partial" ? "ConditionalParameterWrite" : "ReplaceParameter";
+            if (!writes.invalidateBinding(binding, place.storage, syntax.span(node), reports)) return null;
+            return new ParameterAccess(action, types.primitive("Void"), place.parameter, place.storage);
+        }
+        return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
+            : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
+    }
+    if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
+    if (kind === "GroupedExpression") {
+        if (visit.callee?.kind === "Methods") return visit.callee;
+        const pending = visit.literals?.choice(0) ?? null;
+        if (pending !== null) return pending;
+        const child = builder.action(syntax.child(node, 0));
+        return child === null ? null : new EvaluationAction("Group", child.type);
+    }
+    if (kind === "LogicalNot" || kind === "LogicalAnd" || kind === "LogicalOr") return logical(syntax, builder, types, visit, reports);
+    if (kind === "StrictEqual" || kind === "StrictNotEqual") return equality(syntax, bindings, builder, types, node, reports);
+    if (kind === "Coalesce") return coalesce(syntax, builder, types, visit, reports);
+    if (kind === "Conditional") return conditional(syntax, builder, types, visit, reports);
+    if (kind === "Call") {
+        if ((visit.callee?.kind === "Family" || visit.callee?.kind === "Methods") && visit.callee.count() > 1
+            && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives ??= new Alternatives();
+        return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
+            visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
+    }
+    if (kind === "ForUpdate" || kind === "ExpressionStatement") {
+        return builder.action(syntax.child(node, 0)) === null ? null : new EvaluationAction("Discard", types.primitive("Void"));
+    }
+    if (kind === "Throw") {
+        const operand = syntax.child(node, 0);
+        return checkResult(syntax, builder, types, node, operand, types.errorType(), reports, "Value")
+            ? new EvaluationAction("Throw", types.primitive("Never")) : null;
+    }
+    if (kind === "Yield" || kind === "Await") {
+        const definition = bindings.definition(owner);
+        const modifier = syntax.functionModifier(definition);
+        if (locals.arrow !== null || modifier?.kind !== (kind === "Yield" ? "Generator" : "Async")) {
+            reports.report(Finding.suspension("SUSPEND02", syntax.span(node), syntax.span(locals.arrow?.site ?? definition)));
+            return null;
+        }
+        if (kind === "Yield") {
+            const element = types.argument(headers.resultType(owner), 0);
+            return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports, "Value")
+                ? new Suspension("Yield", types.primitive("Void")) : null;
+        }
+        const child = syntax.child(node, 0);
+        const task = builder.action(child);
+        if (task === null) return null;
+        if (types.kind(task.type) === "Never") return new Suspension("Await", task.type);
+        if (types.kind(task.type) !== "Task") {
+            reports.report(Finding.suspension("SUSPEND02", syntax.span(child), modifier.span));
+            return null;
+        }
+        return new Suspension("Await", types.argument(task.type, 0));
+    }
+    if (kind === "Return") {
+        return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner,
+            headers.callableType(owner)));
+    }
+    throw new Error("Unexpected body operation");
 }

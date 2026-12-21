@@ -148,25 +148,27 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
 }
 
 function children(types: Types, type: TypeId): uint32 {
-    switch (types.kind(type)) {
-        case "Callable": return types.parameterCount(type);
-        case "Union": return types.alternativeCount(type);
-        case "Application":
-        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-        case "Interface": case "Nominal": return types.argumentCount(type);
-        default: throw new Error("Expected composite type");
+    const kind = types.kind(type);
+    if (kind === "Callable") return types.parameterCount(type);
+    if (kind === "Union") return types.alternativeCount(type);
+    if (kind === "Application" || kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak"
+        || kind === "Atomic" || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence"
+        || kind === "Error" || kind === "Interface" || kind === "Nominal") {
+        return types.argumentCount(type);
     }
+    throw new Error("Expected composite type");
 }
 
 function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
-    switch (types.kind(type)) {
-        case "Callable": return types.parameterType(type, slot);
-        case "Union": return types.alternative(type, slot);
-        case "Application":
-        case "FixedArray": case "Fin": case "Shared": case "Weak": case "Atomic": case "Mutex": case "Guard": case "Task": case "Sequence": case "Error":
-        case "Interface": case "Nominal": return types.argument(type, slot);
-        default: throw new Error("Expected composite type");
+    const kind = types.kind(type);
+    if (kind === "Callable") return types.parameterType(type, slot);
+    if (kind === "Union") return types.alternative(type, slot);
+    if (kind === "Application" || kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak"
+        || kind === "Atomic" || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence"
+        || kind === "Error" || kind === "Interface" || kind === "Nominal") {
+        return types.argument(type, slot);
     }
+    throw new Error("Expected composite type");
 }
 
 function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairIndex, items: mut<TypeList>,

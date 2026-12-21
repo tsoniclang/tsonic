@@ -16,26 +16,15 @@ type NameForm = "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorNam
 export type Form = EnclosingForm | NameForm | BuiltinForm | LeafForm | "StringLiteral" | "ModulePath";
 
 export function numericOperator(kind: Form | "Module"): NumericOperator | null {
-    switch (kind) {
-        case "UnaryPlus": return "Positive";
-        case "UnaryMinus": return "Negate";
-        case "Complement":
-        case "Add":
-        case "Subtract":
-        case "Multiply":
-        case "Divide":
-        case "Remainder":
-        case "BitOr":
-        case "BitXor":
-        case "BitAnd":
-        case "ShiftLeft":
-        case "ShiftRight":
-        case "Less":
-        case "LessEqual":
-        case "Greater":
-        case "GreaterEqual": return kind;
-        default: return null;
+    if (kind === "UnaryPlus") return "Positive";
+    if (kind === "UnaryMinus") return "Negate";
+    if (kind === "Complement" || kind === "Add" || kind === "Subtract" || kind === "Multiply" || kind === "Divide"
+        || kind === "Remainder" || kind === "BitOr" || kind === "BitXor" || kind === "BitAnd" || kind === "ShiftLeft"
+        || kind === "ShiftRight" || kind === "Less" || kind === "LessEqual" || kind === "Greater"
+        || kind === "GreaterEqual") {
+        return kind;
     }
+    return null;
 }
 
 export function numericSyntax(kind: Form | "Module"): boolean {

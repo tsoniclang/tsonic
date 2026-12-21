@@ -142,35 +142,30 @@ class Derivation {
             const type = demand.type;
             const receiver = demand.receiver;
             const capability = demand.capability;
-            switch (types.kind(type)) {
-                case "Nominal":
-                    if (!this.project(syntax, types, annotations, demand, reports, site)) return false;
-                    break;
-                case "Variable":
-                    if (!this.need(types, demand, reports, site)) return false;
-                    break;
-                case "Union": {
-                    const count = types.alternativeCount(type);
-                    if (!reports.admitWork("relation", count, site)) return false;
-                    for (let index: uint32 = 0; index < count; index += 1) {
-                        this.demand(receiver, types.alternative(type, index), capability);
-                    }
-                    break;
+            const kind = types.kind(type);
+            if (kind === "Nominal") {
+                if (!this.project(syntax, types, annotations, demand, reports, site)) return false;
+            } else if (kind === "Variable") {
+                if (!this.need(types, demand, reports, site)) return false;
+            } else if (kind === "Union") {
+                const count = types.alternativeCount(type);
+                if (!reports.admitWork("relation", count, site)) return false;
+                for (let index: uint32 = 0; index < count; index += 1) {
+                    this.demand(receiver, types.alternative(type, index), capability);
                 }
-                case "FixedArray":
-                    if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
-                    break;
-                case "Shared": case "Weak":
-                    this.demand(receiver, types.argument(type, 0), "Sendable");
-                    this.demand(receiver, types.argument(type, 0), "Shareable");
-                    break;
-                case "Mutex": this.demand(receiver, types.argument(type, 0), "Sendable"); break;
-                case "Sequence": case "Task":
-                    if (capability === "Shareable") return false;
-                    if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
-                    break;
-                case "Guard": case "Callable": case "Interface": case "Self": case "Wildcard": case "StaticValue":
-                case "TypeConstructor": case "Application": case "Void": return false;
+            } else if (kind === "FixedArray") {
+                if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
+            } else if (kind === "Shared" || kind === "Weak") {
+                this.demand(receiver, types.argument(type, 0), "Sendable");
+                this.demand(receiver, types.argument(type, 0), "Shareable");
+            } else if (kind === "Mutex") {
+                this.demand(receiver, types.argument(type, 0), "Sendable");
+            } else if (kind === "Sequence" || kind === "Task") {
+                if (capability === "Shareable") return false;
+                if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
+            } else if (kind === "Guard" || kind === "Callable" || kind === "Interface" || kind === "Self" || kind === "Wildcard"
+                || kind === "StaticValue" || kind === "TypeConstructor" || kind === "Application" || kind === "Void") {
+                return false;
             }
         }
         return true;

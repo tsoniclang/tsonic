@@ -1,6 +1,10 @@
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
+
+export function unreachable(_alternative: never): never {
+    throw new Error("Unhandled alternative");
+}
 
 export type StandardModule = "Core" | "Collections" | "Resources";
 

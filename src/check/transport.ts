@@ -139,52 +139,53 @@ function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
 
 export function continuation(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    switch (action.kind) {
-        case "Await":
-        case "Yield": {
-            const guard = writes.lastGuard();
-            if (guard !== null) {
-                reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(guard)));
-                return false;
-            }
-            return writes.suspend(node, syntax.span(node), reports);
+    if (action.kind === "Await" || action.kind === "Yield") {
+        const guard = writes.lastGuard();
+        if (guard !== null) {
+            reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(guard)));
+            return false;
         }
-        case "BindLocal":
-        case "ReplaceLocal": case "InitializeLocal": case "ConditionalLocalWrite":
-            if (action.access === "Value" || action.kind === "BindLocal") writes.establish(action.local);
-            return true;
-        case "ReplaceParameter": case "InitializeParameter": case "ConditionalParameterWrite": {
-            const source = syntax.parameter(bindings.definition(owner), action.parameter);
-            if (headers.parameterAccess(source) === "OwnedArgument") writes.establish(source);
-            return true;
-        }
-        case "ParameterRead": case "ParameterCopy": case "ParameterPlace": {
-            const source = syntax.parameter(bindings.definition(owner), action.parameter);
-            if (action.kind === "ParameterPlace" && headers.parameterAccess(source) === "OwnedArgument") return true;
-            return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
-        }
-        case "LocalPlace":
-            if (action.access === "Value") return true;
-            return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
-        case "LocalRead": case "LocalCopy":
-            return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
-        case "Closure": {
-            const captures = action.captures;
-            if (captures === null) return true;
-            if (!reports.admitWork("access", captures.count(), syntax.span(node))) return false;
-            for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
-                const root = captures.at(slot).root;
-                if (writes.crossings(root) === null) continue;
-                const binding = builder.action(root);
-                const storage = binding?.kind === "BindLocal" || binding?.kind === "DeclareLocal"
-                    ? binding.storage : headers.typeAt(root);
-                if (storage === null) throw new Error("Missing captured root type");
-                if (!carried(syntax, bindings, headers, builder, owner, writes, node, root, storage, reports)) return false;
-            }
-            return true;
-        }
-        default: return true;
+        return writes.suspend(node, syntax.span(node), reports);
     }
+    if (action.kind === "BindLocal" || action.kind === "ReplaceLocal" || action.kind === "InitializeLocal"
+        || action.kind === "ConditionalLocalWrite") {
+        if (action.access === "Value" || action.kind === "BindLocal") writes.establish(action.local);
+        return true;
+    }
+    if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter"
+        || action.kind === "ConditionalParameterWrite") {
+        const source = syntax.parameter(bindings.definition(owner), action.parameter);
+        if (headers.parameterAccess(source) === "OwnedArgument") writes.establish(source);
+        return true;
+    }
+    if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
+        const source = syntax.parameter(bindings.definition(owner), action.parameter);
+        if (action.kind === "ParameterPlace" && headers.parameterAccess(source) === "OwnedArgument") return true;
+        return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
+    }
+    if (action.kind === "LocalPlace") {
+        if (action.access === "Value") return true;
+        return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
+    }
+    if (action.kind === "LocalRead" || action.kind === "LocalCopy") {
+        return carried(syntax, bindings, headers, builder, owner, writes, node, action.local, action.storage, reports);
+    }
+    if (action.kind === "Closure") {
+        const captures = action.captures;
+        if (captures === null) return true;
+        if (!reports.admitWork("access", captures.count(), syntax.span(node))) return false;
+        for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
+            const root = captures.at(slot).root;
+            if (writes.crossings(root) === null) continue;
+            const binding = builder.action(root);
+            const storage = binding?.kind === "BindLocal" || binding?.kind === "DeclareLocal"
+                ? binding.storage : headers.typeAt(root);
+            if (storage === null) throw new Error("Missing captured root type");
+            if (!carried(syntax, bindings, headers, builder, owner, writes, node, root, storage, reports)) return false;
+        }
+        return true;
+    }
+    return true;
 }
 
 class Invocation {

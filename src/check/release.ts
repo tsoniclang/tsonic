@@ -456,67 +456,62 @@ export class Resources {
 
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
-        switch (action.kind) {
-            case "BindLocal":
-            case "DeclareLocal": {
-                if (action.access !== "Value") return true;
-                if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
-                if (this.types.kind(action.storage) !== "Union" || this.inventory.releaseAtSource(node, null)?.kind !== "MustFinish") return true;
-                const actual = action.kind === "DeclareLocal" ? this.types.primitive("Never") : installedType(syntax, builder, node);
-                return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage, null), actual, reports);
-            }
-            case "ReplaceLocal": case "ConditionalLocalWrite": case "InitializeLocal":
-            case "ReplaceParameter": case "ConditionalParameterWrite": case "InitializeParameter": {
-                const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
-                if (target === null) return false;
-                const place = this.cases === null || this.types.kind(target.type) !== "Union"
-                    ? null : writes.locate(syntax, definition, target);
-                const previous = place === null ? target.type : writes.installedCases(place);
-                if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
-                    && !this.register(syntax, bindings, headers, builder, node, previous, "Overwrite", region, reports)) return false;
-                if (place !== null) writes.installCases(place, installedType(syntax, builder, node));
-                return true;
-            }
-            case "ReplacePayload": case "ReplaceIndex": case "ReplaceField":
-            case "InitializeField": case "ConditionalFieldWrite": case "OperatorUpdate": {
-                const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-                if (left === null) return false;
-                if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
-                const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
-                    && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
-                    && left.place?.root.index() === this.root.index() && left.place.depth === 1;
-                if (!installation && action.kind === "InitializeField") return true;
-                const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
-                    && this.cases !== null && this.types.kind(left.type) === "Union" ? left.place : null;
-                const previous = field === null ? left.type : writes.installedCases(field);
-                if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
-                    installation ? "Installation" : "Overwrite", region, reports)) return false;
-                if (installation && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
-                    if (action.kind === "ConditionalFieldWrite" && this.owes(left.type, previous, syntax.span(node), reports)) {
-                        return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
-                    }
-                    if (reports.stopped()) return false;
-                    if (this.installations.insert(left.field.index(), 0, 0) === null) appendRow(this.fields, left.place);
-                    if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
-                } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
-                return true;
-            }
-            case "ResourceBuild": case "Construct": case "FixedArrayElements": case "FixedArrayZero":
-                if (!checkConstruction(syntax, bindings, headers, builder, action.type, node, reports)) return false;
-                break;
-            case "MethodCall": case "SourceCall": case "ExternalCall": case "ValueCall": case "OperatorCall": {
-                const signature = selectedSignature(action);
-                if (signature === null || headers.types().resultBinding(signature).access !== "Value") return true;
-                break;
-            }
-            case "Closure":
-                if (action.moving || action.captures === null) return true;
-                break;
-            case "ExplicitMove":
-            case "MoveClosure": case "ExplicitCopy": case "ResourceCall": case "Await":
-                break;
-            default: return true;
+        if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
+            if (action.access !== "Value") return true;
+            if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
+            if (this.types.kind(action.storage) !== "Union" || this.inventory.releaseAtSource(node, null)?.kind !== "MustFinish") return true;
+            const actual = action.kind === "DeclareLocal" ? this.types.primitive("Never") : installedType(syntax, builder, node);
+            return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage, null), actual, reports);
         }
+        if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"
+            || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite"
+            || action.kind === "InitializeParameter") {
+            const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            if (target === null) return false;
+            const place = this.cases === null || this.types.kind(target.type) !== "Union"
+                ? null : writes.locate(syntax, definition, target);
+            const previous = place === null ? target.type : writes.installedCases(place);
+            if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
+                && !this.register(syntax, bindings, headers, builder, node, previous, "Overwrite", region, reports)) return false;
+            if (place !== null) writes.installCases(place, installedType(syntax, builder, node));
+            return true;
+        }
+        if (action.kind === "ReplacePayload" || action.kind === "ReplaceIndex" || action.kind === "ReplaceField"
+            || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite"
+            || action.kind === "OperatorUpdate") {
+            const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            if (left === null) return false;
+            if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
+            const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
+                && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
+                && left.place?.root.index() === this.root.index() && left.place.depth === 1;
+            if (!installation && action.kind === "InitializeField") return true;
+            const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
+                && this.cases !== null && this.types.kind(left.type) === "Union" ? left.place : null;
+            const previous = field === null ? left.type : writes.installedCases(field);
+            if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
+                installation ? "Installation" : "Overwrite", region, reports)) return false;
+            if (installation && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
+                if (action.kind === "ConditionalFieldWrite" && this.owes(left.type, previous, syntax.span(node), reports)) {
+                    return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
+                }
+                if (reports.stopped()) return false;
+                if (this.installations.insert(left.field.index(), 0, 0) === null) appendRow(this.fields, left.place);
+                if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
+            } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
+            return true;
+        }
+        if (action.kind === "ResourceBuild" || action.kind === "Construct" || action.kind === "FixedArrayElements"
+            || action.kind === "FixedArrayZero") {
+            if (!checkConstruction(syntax, bindings, headers, builder, action.type, node, reports)) return false;
+        } else if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "ExternalCall"
+            || action.kind === "ValueCall" || action.kind === "OperatorCall") {
+            const signature = selectedSignature(action);
+            if (signature === null || headers.types().resultBinding(signature).access !== "Value") return true;
+        } else if (action.kind === "Closure") {
+            if (action.moving || action.captures === null) return true;
+        } else if (action.kind !== "ExplicitMove" && action.kind !== "MoveClosure" && action.kind !== "ExplicitCopy"
+            && action.kind !== "ResourceCall" && action.kind !== "Await") return true;
         return this.register(syntax, bindings, headers, builder, node, action.type, "Temporary", region, reports);
     }
 

@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { type Collection, type CoreCatalog, type CoreDecorator, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
+import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -46,13 +46,12 @@ export type InputSource = Local | Parameter | Constant;
 export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
 
 function operatorPosition(slot: SlotOperator): uint32 {
-    switch (slot) {
-        case "Add": return 0;
-        case "Subtract": return 1;
-        case "Multiply": return 2;
-        case "Divide": return 3;
-        case "Remainder": return 4;
-    }
+    if (slot === "Add") return 0;
+    if (slot === "Subtract") return 1;
+    if (slot === "Multiply") return 2;
+    if (slot === "Divide") return 3;
+    if (slot === "Remainder") return 4;
+    return unreachable(slot);
 }
 
 class OperatorGroup {

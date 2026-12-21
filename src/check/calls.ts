@@ -5,7 +5,7 @@ import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
+import { unreachable, conversionRule, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -124,14 +124,19 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     const binding = bindings.callTarget(owner, call);
     if (binding === null) return bindings.finFactory(owner, call);
     if (binding === "Absence") return null;
-    switch (binding.kind) {
-        case "Family": return reports.admitWork("candidate", binding.count(), syntax.span(call)) ? binding : null;
-        case "Scalar": case "PatternOperation": case "CopyOperation": case "MoveOperation":
-        case "ComptimeOperation": case "OverflowScope": case "UnsafeOperation": return binding;
-        case "Parameter": case "StaticParameter": case "Local": case "Constructor": case "Constant":
-        case "Collection": case "Resource": case "OperatorTable":
-        case "ReferenceDecorator": case "DropDecorator": case "FinishDecorator": return null;
+    if (binding.kind === "Family") return reports.admitWork("candidate", binding.count(), syntax.span(call)) ? binding : null;
+    if (binding.kind === "Scalar" || binding.kind === "PatternOperation" || binding.kind === "CopyOperation"
+        || binding.kind === "MoveOperation" || binding.kind === "ComptimeOperation" || binding.kind === "OverflowScope"
+        || binding.kind === "UnsafeOperation") {
+        return binding;
     }
+    if (binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
+        || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "Collection"
+        || binding.kind === "Resource" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator"
+        || binding.kind === "DropDecorator" || binding.kind === "FinishDecorator") {
+        return null;
+    }
+    return unreachable(binding.kind);
 }
 
 export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, callee: NamedCallee | null,

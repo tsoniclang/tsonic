@@ -1,23 +1,16 @@
 import { NumericBits } from "../platform/bits.js";
-import type { NumericKind } from "../model/core.js";
+import { unreachable, type NumericKind } from "../model/core.js";
 import type { uint32 } from "../platform/core.js";
 import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,
     type Wide, wideBits, wideLength, wideWord } from "../platform/wide.js";
 import type { Literal } from "./literals.js";
 
 export function widthOf(domain: NumericKind): uint32 {
-    switch (domain) {
-        case "Int8":
-        case "UInt8": return 8;
-        case "Int16":
-        case "UInt16": return 16;
-        case "Int32":
-        case "UInt32":
-        case "Float32": return 32;
-        case "Int64":
-        case "UInt64":
-        case "Float64": return 64;
-    }
+    if (domain === "Int8" || domain === "UInt8") return 8;
+    if (domain === "Int16" || domain === "UInt16") return 16;
+    if (domain === "Int32" || domain === "UInt32" || domain === "Float32") return 32;
+    if (domain === "Int64" || domain === "UInt64" || domain === "Float64") return 64;
+    return unreachable(domain);
 }
 
 export function signedInteger(domain: NumericKind): boolean {
