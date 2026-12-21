@@ -7,7 +7,7 @@ import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
-import type { PassingMode, Partition, ReceiverAccess, Environment } from "../types/formation.js";
+import type { PassingMode, Partition, Environment } from "../types/formation.js";
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
@@ -323,12 +323,12 @@ export class MethodSelection implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
     readonly base: NodeId;
-    readonly access: "Static" | ReceiverAccess;
+    readonly access: PassingMode | null;
     readonly bound: NodeId | null;
     readonly actuals: Environment | null;
 
     constructor(kind: "MethodTarget" | "MethodName", type: TypeId, declaration: DeclarationId,
-        base: NodeId, access: "Static" | ReceiverAccess, bound: NodeId | null, actuals: Environment | null) {
+        base: NodeId, access: PassingMode | null, bound: NodeId | null, actuals: Environment | null) {
         this.actuals = actuals;
         this.bound = bound;
         this.kind = kind;
@@ -337,6 +337,9 @@ export class MethodSelection implements ImplicitlyCopyable {
         this.base = base;
         this.access = access;
     }
+
+    mutatesReceiver(): boolean { return this.access !== null && this.access.mutable(); }
+    takesReceiver(): boolean { return this.access !== null && this.access.owned(); }
 }
 
 export class MethodCall {

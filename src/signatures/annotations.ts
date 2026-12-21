@@ -9,7 +9,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutablePassing, ownedPassing, readPassing, type PassingMode, atomicDomain, numeric, ParameterList, type ReceiverAccess, TypeList, type Types } from "../types/formation.js";
+import { mutablePassing, ownedPassing, readPassing, type PassingMode, atomicDomain, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
 import { armPosition, inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";
 
@@ -82,17 +82,12 @@ export class Annotations {
         return readPassing;
     }
 
-    receiverAccess(syntax: Syntax, definition: NodeId): ReceiverAccess {
+    receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         if (syntax.kind(definition) !== "Method" && syntax.kind(definition) !== "Requirement") {
             throw new Error("Not an instance method");
         }
         const receiver = syntax.receiver(definition);
-        if (receiver === null) return "Read";
-        const access = this.access(syntax, receiver);
-        if (access.read()) return "Read";
-        if (access.mutable()) return "Mut";
-        if (access.owned()) return "Owned";
-        throw new Error("Invalid receiver convention");
+        return receiver === null ? readPassing : this.access(syntax, receiver);
     }
 
     get(node: NodeId): TypeId | null {

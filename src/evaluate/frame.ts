@@ -177,7 +177,7 @@ export class Frame {
         this.enabled = enabled;
         this.staticInput = staticInput;
         this.next = action.kind === "SourceCall" || action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "MoveClosure"
-            || (action.kind === "MethodCall" && action.target.access === "Static")
+            || (action.kind === "MethodCall" && action.target.access === null)
             || action.kind === "TypeTest" || action.kind === "InitializeLocal"
             || action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero" || action.kind === "FinFrom"
             || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter"

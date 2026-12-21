@@ -13,9 +13,18 @@ import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../mod
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ReceiverAccess, Environment } from "../types/formation.js";
+import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+type ReceiverAccess = "Read" | "Mut" | "Owned";
+
+function receiverAccess(mode: PassingMode): ReceiverAccess {
+    if (mode.read()) return "Read";
+    if (mode.mutable()) return "Mut";
+    if (mode.owned()) return "Owned";
+    throw new Error("Unknown receiver access");
+}
 
 export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "RequirementEndpoint" | "InterfaceEndpoint"
     | "ExternalEndpoint" | "CallableValueEndpoint";
@@ -39,7 +48,7 @@ export class CheckedInterfaceDelivery {
     sourceType(): TypeRef { return issueCredential(this.#data.refs.type, this.#supply.source.index()); }
     interfaceType(): TypeRef { return issueCredential(this.#data.refs.type, this.#supply.destination.index()); }
     claimHead(): NodeRef { return issueCredential(this.#data.refs.node, this.#supply.head.index()); }
-    access(): ReceiverAccess { return this.#supply.access; }
+    access(): ReceiverAccess { return receiverAccess(this.#supply.access); }
     closed(): boolean { return this.#witness !== null; }
 
     slotCount(): uint32 {
@@ -448,15 +457,15 @@ export class CheckedUse {
     receiverAccess(): ReceiverAccess | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
-            return this.#data.headers.receiverAccess(this.#data.bindings.syntax(), this.#owner.declaration);
+            return receiverAccess(this.#data.headers.receiverAccess(this.#data.bindings.syntax(), this.#owner.declaration));
         }
         const method = selectedMethod(this.#data.bodies, this.#node, "Not a method");
-        return method.access;
+        return method.access === null ? "Static" : receiverAccess(method.access);
     }
 
     receiver(): NodeRef | null {
         const method = selectedMethod(this.#data.bodies, this.#node, "Not a selected method");
-        return method.access === "Static" ? null : issueCredential(this.#data.refs.node, method.base.index());
+        return method.access === null ? null : issueCredential(this.#data.refs.node, method.base.index());
     }
 
     initializer(): DeclarationRef | null {
@@ -664,7 +673,7 @@ export class CheckedUse {
 
     receiverPlace(): "Whole" | "Payload" {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action === null || action.kind !== "MethodCall" || action.target.access !== "Mut") throw new Error("Not an exclusive receiver");
+        if (action === null || action.kind !== "MethodCall" || !action.target.mutatesReceiver()) throw new Error("Not an exclusive receiver");
         return this.#data.bodies.takesPayload(action.target.base) ? "Payload" : "Whole";
     }
 

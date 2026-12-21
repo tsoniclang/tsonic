@@ -82,7 +82,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
         const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
         return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports, null);
     }
-    if (action.kind === "MethodCall" && action.target.access === "Mut") {
+    if (action.kind === "MethodCall" && action.target.mutatesReceiver()) {
         const base = builder.action(syntax.ungroup(action.target.base));
         const receiver = writes.locate(syntax, owner, base);
         if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
@@ -133,7 +133,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
                 if (types.kind(types.resultType(candidates.signature(index))) === "Never") continue;
                 const method = family.method(candidates.position(index));
-                effect.include(method.access === "Mut" ? payload : read);
+                effect.include(method.mutatesReceiver() ? payload : read);
             }
             varies = effect.varies();
             appendRow(effects, effect);

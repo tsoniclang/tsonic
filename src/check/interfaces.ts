@@ -2,7 +2,7 @@ import { type DeclarationId, type InstanceId, type NodeId, type TypeId, WitnessI
 import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { ReceiverAccess } from "../types/formation.js";
+import type { PassingMode } from "../types/formation.js";
 import type { Destination } from "./instances.js";
 
 export class InterfaceSupply implements ImplicitlyCopyable {
@@ -10,9 +10,9 @@ export class InterfaceSupply implements ImplicitlyCopyable {
     readonly source: TypeId;
     readonly destination: TypeId;
     readonly head: NodeId;
-    readonly access: ReceiverAccess;
+    readonly access: PassingMode;
 
-    constructor(site: NodeId, source: TypeId, destination: TypeId, head: NodeId, access: ReceiverAccess) {
+    constructor(site: NodeId, source: TypeId, destination: TypeId, head: NodeId, access: PassingMode) {
         this.site = site;
         this.source = source;
         this.destination = destination;

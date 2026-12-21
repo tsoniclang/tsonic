@@ -272,10 +272,10 @@ function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pend
             exclusive ? types.parameterType(signature, slot) : null,
             exclusive && definition !== null ? syntax.parameter(definition, slot) : null, null, null, false));
     }
-    if (action.kind === "MethodCall" && action.target.access !== "Static") {
+    if (action.kind === "MethodCall" && action.target.access !== null) {
         if (suspension && types.parameterCount(signature) !== 0) pending.prepare(action.target.base);
         pending.operand(new Operand(action.target.base,
-            action.target.access === "Mut" ? mutAccess : action.target.access === "Owned" ? ownedAccess : readAccess, null,
+            action.target.mutatesReceiver() ? mutAccess : action.target.takesReceiver() ? ownedAccess : readAccess, null,
             syntax.receiver(bindings.definition(action.target.declaration)), null, null, false));
     } else if (action.kind === "ResourceCall") {
         if (suspension && types.parameterCount(signature) !== 0) pending.prepare(action.target.base);
@@ -353,7 +353,7 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
     if (action.kind === "ExplicitMove") return action.live;
     if (action.kind === "ParameterRead" || action.kind === "LocalRead") return headers.types().kind(action.type) === "Callable";
     if (action.kind === "OperatorUpdate" || action.kind === "Compound"
-        || (action.kind === "MethodCall" && (action.target.access === "Mut" || action.target.access === "Owned"))) return true;
+        || (action.kind === "MethodCall" && (action.target.mutatesReceiver() || action.target.takesReceiver()))) return true;
     const signature = selectedSignature(action);
     return signature !== null && headers.types().hasNonReadInput(signature);
 }
@@ -696,7 +696,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             }
             if (fault !== null) pending.exit(fault);
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
-                && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.access === "Owned"))) {
+                && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.takesReceiver()))) {
                 pending.handoff(new Handoff(node, signature));
             }
             scheduleCall(syntax, bindings, headers, pending, node, action, signature, suspension);

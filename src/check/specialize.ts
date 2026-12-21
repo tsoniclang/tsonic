@@ -72,7 +72,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     const sourceCall = action.kind === "SourceCall";
     const provided = action.kind === "Construct" ? null : selectedTypeArguments(action);
     let template: TypeId | null = action.kind === "Construct" ? action.type : null;
-    if (action.kind === "MethodCall" && action.target.access !== "Static") {
+    if (action.kind === "MethodCall" && action.target.access !== null) {
         const base = builder.action(action.target.base);
         if (base === null) throw new Error("No instance receiver");
         template = base.type;
@@ -218,7 +218,7 @@ function closeSupply(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     supply: InterfaceSupply, reports: mut<Reports>): boolean {
     if (!linkInterface(syntax, headers, builder, caller, supply, reports)) return false;
     const witness = builder.instances.interfaces.witness(caller, supply.site);
-    if (supply.access !== "Owned" || witness === null) return true;
+    if (!supply.access.owned() || witness === null) return true;
     const source = builder.instances.interfaces.table(witness).source;
     const head = builder.instances.interfaces.table(witness).head;
     return automaticPayload(syntax, headers, builder, supply.site, source, head, reports)
@@ -345,7 +345,7 @@ export function linkRoots(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     for (let index: uint32 = 0; index < builder.instances.interfaces.count(); index += 1) {
         const supply = builder.instances.interfaces.at(index);
         if (builder.templateSite(syntax, supply.site)) {
-            if (supply.access === "Owned" && !automaticPayload(syntax, headers, builder, supply.site,
+            if (supply.access.owned() && !automaticPayload(syntax, headers, builder, supply.site,
                 supply.source, supply.head, reports)) return false;
         } else if (!closeSupply(syntax, bindings, headers, builder, null, supply, reports)) return false;
     }

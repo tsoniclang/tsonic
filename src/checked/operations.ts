@@ -107,7 +107,8 @@ function sameArguments(left: Environment | null, right: Environment | null): boo
 
 function sameMethod(left: MethodSelection, right: MethodSelection): boolean {
     return left.type.index() === right.type.index() && left.declaration.index() === right.declaration.index()
-        && left.base.index() === right.base.index() && left.access === right.access
+        && left.base.index() === right.base.index()
+        && (left.access === null ? right.access === null : right.access !== null && left.access.same(right.access))
         && (left.bound === null ? right.bound === null : right.bound !== null && left.bound.index() === right.bound.index())
         && sameArguments(left.actuals, right.actuals);
 }
@@ -192,7 +193,7 @@ function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Headers, b
             continue;
         }
         if (selection.kind === "Receiver") {
-            if (syntax.kind(bindings.definition(declaration)) !== "Method" || headers.receiverAccess(syntax, declaration) !== "Owned") {
+            if (syntax.kind(bindings.definition(declaration)) !== "Method" || !headers.receiverAccess(syntax, declaration).owned()) {
                 throw new Error("Borrowed receiver move");
             }
             return;
@@ -277,7 +278,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const types = headers.types();
             const claim = headers.contracts.atHead(supply.head);
             const sourceType = operation.kind === "OperatorUpdate" ? types.resultType(operation.signature) : operation.type;
-            if (types.kind(supply.destination) !== "Interface" || supply.access === "Mut"
+            if (types.kind(supply.destination) !== "Interface" || supply.access.mutable()
                 || claim.environment.owner.index() !== types.nominalOwner(supply.destination).index()
                 || (supply.source.index() !== sourceType.index() && types.kind(sourceType) !== "Union")) {
                 throw new Error("Invalid interface delivery");
@@ -454,9 +455,9 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                         || (operation.actuals === null && !sameTypeId(headers.requirementType(bound, operation.declaration), operation.type))))
                     || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                     || operation.base.index() !== syntax.child(site, 0).index()
-                    || (base.kind === "ClassQualifier") !== (operation.access === "Static")
-                    || (operation.access !== "Static" && headers.receiverAccess(syntax, operation.declaration) !== operation.access)
-                    || !sameDeclarationId(operation.access === "Static" ? bindings.staticMember(owner, selector)
+                    || (base.kind === "ClassQualifier") !== (operation.access === null)
+                    || (operation.access !== null && !headers.receiverAccess(syntax, operation.declaration).same(operation.access))
+                    || !sameDeclarationId(operation.access === null ? bindings.staticMember(owner, selector)
                         : bindings.instanceMember(owner, selector), operation.declaration)) {
                     throw new Error("Crossed method selection");
                 }
@@ -491,7 +492,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
         } else if (operation.kind === "SourceCall" || operation.kind === "MethodCall") {
             const target = operation.target;
-            const receiver = operation.kind === "MethodCall" && operation.target.access !== "Static"
+            const receiver = operation.kind === "MethodCall" && operation.target.access !== null
                 ? bodies.actionTypeAt(operation.target.base) : null;
             checkSourceEndpoint(syntax, headers, bodies, context, site, target.declaration, target.type, receiver, target.actuals);
         } else if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {

@@ -102,7 +102,7 @@ class Derivation {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
-                    || annotations.receiverAccess(syntax, field) === "Read")) {
+                    || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
                 if (syntax.kind(field) !== "Field") continue;

@@ -13,7 +13,7 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type PassingMode, type Environment, type ParameterList, type ReceiverAccess, type TypeList, Types } from "../types/formation.js";
+import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing, type TypeList, Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
@@ -105,7 +105,7 @@ export class Headers {
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
             || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
-            || this.receiverAccess(syntax, method) !== (drop ? "Mut" : "Owned") || this.table.kind(this.resultType(syntax, method)) !== "Void") {
+            || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || this.table.kind(this.resultType(syntax, method)) !== "Void") {
             const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
             return reports.report(Finding.release(drop ? "DROP01" : "FINISH01", syntax.span(decorator), syntax.span(related)));
         }
@@ -312,7 +312,7 @@ export class Headers {
         return this.declaredType(syntax, id);
     }
 
-    receiverAccess(syntax: Syntax, id: DeclarationId): ReceiverAccess {
+    receiverAccess(syntax: Syntax, id: DeclarationId): PassingMode {
         return this.signatures.decisions().receiverAccess(syntax, syntax.definition(id.index()));
     }
 

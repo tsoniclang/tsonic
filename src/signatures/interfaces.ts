@@ -84,7 +84,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     const requirement = syntax.definition(required.index());
     const arity = syntax.typeParameterCount(requirement);
     if (formation.kinds.shape(required) !== formation.kinds.shape(candidate)) return false;
-    if (formation.annotations.receiverAccess(syntax, method) !== formation.annotations.receiverAccess(syntax, requirement)) return false;
+    if (!formation.annotations.receiverAccess(syntax, method).same(formation.annotations.receiverAccess(syntax, requirement))) return false;
     const actual = formation.annotations.get(method);
     if (actual === null) return false;
     if (arity === 0) return signature.index() === actual.index();

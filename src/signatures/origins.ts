@@ -7,7 +7,7 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ParameterList, ReceiverAccess, Types } from "../types/formation.js";
+import type { ParameterList, PassingMode, Types } from "../types/formation.js";
 import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
@@ -116,12 +116,11 @@ function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeI
     return leaves !== null && rowCount(leaves) > 0;
 }
 
-function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, slot: uint32,
+function eligible(receiver: PassingMode | null, parameters: ParameterList, slot: uint32,
     access: ResultMode, transferable: PairIndex): boolean {
     if (transferable.lookup(slot, 0) !== null) return true;
-    if (slot === 0) return receiver === "Mut" || (receiver === "Read" && !access.mutable());
-    const mode = parameters.access(slot - 1);
-    return mode.mutable() || (mode.read() && !access.mutable());
+    const mode = slot === 0 ? receiver : parameters.access(slot - 1);
+    return mode !== null && (mode.mutable() || (mode.read() && !access.mutable()));
 }
 
 function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | null, path: LoanPath, input: TypeId | null): uint32 | null {
@@ -143,7 +142,7 @@ function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | 
 
 function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: DeclarationId | null,
     signature: NodeId, annotation: NodeId, path: LoanPath,
-    term: NodeId | null, receiver: ReceiverAccess | null, parameters: ParameterList, transferable: PairIndex,
+    term: NodeId | null, receiver: PassingMode | null, parameters: ParameterList, transferable: PairIndex,
     origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
     const count = parameters.types().count();
     if (!reports.admitWork("headers", count + 1, syntax.span(annotation))) return false;
@@ -192,7 +191,7 @@ function written(syntax: Syntax, positions: LoanPositions, annotation: NodeId): 
 }
 
 export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Types>, positions: LoanPositions,
-    signature: NodeId, receiver: ReceiverAccess | null, parameters: ParameterList, result: TypeId,
+    signature: NodeId, receiver: PassingMode | null, parameters: ParameterList, result: TypeId,
     owner: DeclarationId | null, reports: mut<Reports>): ResultBindingId | null {
     const kind = syntax.kind(signature);
     const constructing = kind === "Constructor";
@@ -211,7 +210,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     let transferable = new PairIndex();
     const count = parameters.types().count();
     if (!reports.admitWork("headers", count, syntax.span(annotation))) return null;
-    if (receiver === "Owned" && owner !== null) {
+    if (receiver !== null && receiver.owned() && owner !== null) {
         const fields = loanPaths(syntax, bindings, signature, owner, reports);
         if (fields === null) return null;
         if (rowCount(fields) !== 0) transferable.insert(0, 0, 0);

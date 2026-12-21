@@ -50,7 +50,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
-                || headers.receiverAccess(syntax, target.declaration) !== headers.receiverAccess(syntax, slot.requirement)
+                || !headers.receiverAccess(syntax, target.declaration).same(headers.receiverAccess(syntax, slot.requirement))
                 || (target.specialization !== null && !sameTypeId(bodies.instance(target.specialization).receiver, witness.source))) {
                 throw new Error("Crossed interface implementation");
             }

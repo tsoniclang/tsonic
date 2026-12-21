@@ -49,7 +49,11 @@ and the signature mask. Decoding a stored position selects one of the
 three immutable modes. A parameter supplies a read loan, a mutable loan
 or an owned local respectively. This conversion is distinct from the
 origin contract for a result. Keep the public argument names at the
-checked observation boundary.
+checked observation boundary. An instance method and its requirement
+use the same input modes for their receiver. An omitted instance receiver
+is read. A static selection has no receiver mode and keeps the qualifier
+as its source base. Compare the receiver mode by value before linking a
+requirement to its implementation.
 
 The core declarations `mut` and [`owned`](../P06/OWNED.md) have no value
 binding. Resolve each by identity through the usual prelude and links.

@@ -535,7 +535,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
         }
         if (group === null) continue;
-        if (method !== null && method.access !== "Static" && enclosing === null) {
+        if (method !== null && method.access !== null && enclosing === null) {
             enclosing = outerContext(headers, builder, method, reports, site);
             if (enclosing === null) return null;
         }

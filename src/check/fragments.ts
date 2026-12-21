@@ -20,7 +20,7 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
         return syntax.parameter(bindings.definition(owner), action.parameter);
     }
     if (action.kind === "Receiver" && syntax.kind(bindings.definition(owner)) === "Method"
-        && headers.receiverAccess(syntax, owner) === "Owned") return bindings.definition(owner);
+        && headers.receiverAccess(syntax, owner).owned()) return bindings.definition(owner);
     return null;
 }
 

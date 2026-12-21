@@ -353,7 +353,7 @@ export class ScalarFacts {
                     const first = syntax.firstArgument(frame.node);
                     const passing = frame.next < first ? null : headers.types().parameterAccess(signature, frame.next - first);
                     if ((passing !== null && passing.owned())
-                        || (passing === null && action.kind === "MethodCall" && action.target.access === "Owned")) {
+                        || (passing === null && action.kind === "MethodCall" && action.target.takesReceiver())) {
                         selected = ownerInput;
                     } else if (passing !== null && passing.mutable()) {
                         const actual = syntax.ungroup(child);
@@ -370,8 +370,8 @@ export class ScalarFacts {
                         }
                         selected = mutableInput;
                     } else if (passing !== null && passing.read() && binding.count() !== 0) selected = readInput;
-                    else if (passing === null && action.kind === "MethodCall" && action.target.access !== "Owned"
-                        && (action.target.access === "Mut" || binding.count() !== 0)) selected = readInput;
+                    else if (passing === null && action.kind === "MethodCall" && !action.target.takesReceiver()
+                        && (action.target.mutatesReceiver() || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
                     const arrow = frame.callable.site;
@@ -400,7 +400,7 @@ export class ScalarFacts {
                         const actuals = indirect !== null && indirect.kind === "FunctionValue" ? indirect.actuals
                             : action.kind === "Construct" ? null : selectedTypeArguments(action);
                         const receiver = action.kind === "Construct" ? action.type
-                            : action.kind === "MethodCall" && action.target.access !== "Static" ? decision(builder, action.target.base).type : null;
+                            : action.kind === "MethodCall" && action.target.access !== null ? decision(builder, action.target.base).type : null;
                         if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
                         let instance: InstanceId | null;
                         if (linked !== null) instance = linked.specialization;

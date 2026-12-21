@@ -119,7 +119,7 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    if (action.kind === "MethodCall" && action.target.access === "Owned") {
+    if (action.kind === "MethodCall" && action.target.takesReceiver()) {
         const base = action.target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
         if (receiver === null) return false;

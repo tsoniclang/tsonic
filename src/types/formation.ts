@@ -65,8 +65,6 @@ export class TypeList {
     at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
 }
 
-export type ReceiverAccess = "Read" | "Mut" | "Owned";
-
 class PassingMode implements ImplicitlyCopyable {
     private readonly code: uint32;
 

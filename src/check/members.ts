@@ -23,7 +23,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         return null;
     }
     const type = headers.declaredType(syntax, parent);
-    if (!trial && form === "Method" && headers.receiverAccess(syntax, owner) === "Owned") {
+    if (!trial && form === "Method" && headers.receiverAccess(syntax, owner).owned()) {
         const definition = bindings.definition(owner);
         if (!writes.readableLocal(definition, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
@@ -46,7 +46,7 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         const base = builder.action(node);
         if (base !== null && (base.kind === "PayloadRead" || base.kind === "PayloadPlace")) return base.guard !== null;
         if (base !== null && base.kind === "Receiver") {
-            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(syntax, caller) !== "Read";
+            return syntax.kind(bindings.definition(caller)) === "Constructor" || !headers.receiverAccess(syntax, caller).read();
         }
         if (base !== null && (base.kind === "ParameterRead" || base.kind === "ParameterPlace")) {
             return !headers.types().parameterAccess(headers.callableType(syntax, caller), base.parameter).read();
@@ -160,7 +160,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             if (path !== null && !writes.available(path, false, syntax.span(node), reports)) return null;
         }
         const receiver = syntax.child(node, 0);
-        const access = shared ? "Static" : headers.receiverAccess(syntax, member);
+        const access = shared ? null : headers.receiverAccess(syntax, member);
         return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
     const root = writes.projectionBase(syntax, bindings.definition(caller), headers.types(), subject, base);

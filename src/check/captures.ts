@@ -52,7 +52,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
             mark(uses, syntax, syntax.argument(site, 0), true);
             continue;
         }
-        if (action.kind === "MethodCall" && action.target.access === "Mut") mark(uses, syntax, action.target.base, false);
+        if (action.kind === "MethodCall" && action.target.mutatesReceiver()) mark(uses, syntax, action.target.base, false);
         if (action.kind === "ValueCall" && action.exclusiveCount() !== 0) {
             if (!reports.admitWork("access", action.exclusiveCount(), syntax.span(site))) return null;
             for (let slot: uint32 = 0; slot < action.exclusiveCount(); slot += 1) mark(uses, syntax, action.exclusiveAt(slot), false);
@@ -226,7 +226,7 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     const root = capture.root;
     const kind = syntax.kind(root);
     if (kind === "Method") {
-        if (headers.receiverAccess(syntax, owner) !== "Owned" || bindings.hasDecorator(owner, "FinishDecorator")) return false;
+        if (!headers.receiverAccess(syntax, owner).owned() || bindings.hasDecorator(owner, "FinishDecorator")) return false;
     } else if (kind === "Parameter") {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
         if (slot === null || !headers.types().parameterAccess(headers.callableType(syntax, owner), slot).owned()) return false;

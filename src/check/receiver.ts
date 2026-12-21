@@ -223,9 +223,9 @@ class ReplacementGraph {
         const types = headers.types();
         const count = types.parameterCount(signature);
         if (!reports.admitWork("flow", count, syntax.span(node))) return false;
-        if (action.kind === "MethodCall" && (action.target.access === "Mut" || action.target.access === "Owned")) {
+        if (action.kind === "MethodCall" && (action.target.mutatesReceiver() || action.target.takesReceiver())) {
             if (target !== null) this.connect(target, new Source(owner, action.target.base));
-            else if (action.target.access === "Mut") this.demand(owner, action.target.base, whole);
+            else if (action.target.mutatesReceiver()) this.demand(owner, action.target.base, whole);
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
@@ -445,7 +445,7 @@ export class Replacements {
             || action.kind === "Construct" || action.kind === "MethodCall") {
             const signature = selectedSignature(action);
             if (signature === null || (!headers.types().hasNonReadInput(signature)
-                && (action.kind !== "MethodCall" || action.target.access === "Static" || action.target.access === "Read"))) return true;
+                && (action.kind !== "MethodCall" || action.target.access === null || action.target.access.read()))) return true;
         } else if (action.kind !== "ReplaceLocal" && action.kind !== "ConditionalLocalWrite" && action.kind !== "ReplaceParameter"
             && action.kind !== "ConditionalParameterWrite" && action.kind !== "ReplaceField" && action.kind !== "OperatorUpdate") return true;
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;

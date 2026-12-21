@@ -373,7 +373,7 @@ export class PreparedInputs {
             const first = syntax.firstArgument(site);
             const signature = selectedSignature(action);
             if (input.slot < first) {
-                if (action.kind === "MethodCall" && action.target.access === "Owned") continue;
+                if (action.kind === "MethodCall" && action.target.takesReceiver()) continue;
             } else if (signature !== null && headers.types().parameterAccess(signature, input.slot - first).owned()) continue;
             return abandon(syntax.span(site), syntax.span(input.source), reports);
         }
@@ -497,7 +497,7 @@ export class Resources {
         if (kind === "ModuleConstant") return true;
         const arrow = kind === "Arrow" ? builder.action(this.root) : null;
         const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(syntax, owner);
-        if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(syntax, owner) === "Owned")) {
+        if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(syntax, owner).owned())) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
             const receiver = headers.declaredType(syntax, parent);

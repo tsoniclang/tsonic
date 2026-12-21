@@ -1,6 +1,6 @@
 import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
-import { TypeList, type Types } from "../types/formation.js";
+import { ownedPassing, readPassing, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply, type Interfaces } from "./interfaces.js";
 import { Continuations } from "./continuations.js";
@@ -897,7 +897,7 @@ export class BodyBuilder {
         }
         if (head === null || selected === null) return false;
         if (access !== null && !this.preparation.trial()) {
-            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access.value() ? "Owned" : "Read"));
+            this.instances.interfaces.record(new InterfaceSupply(node, source, selected, head, access.value() ? ownedPassing : readPassing));
         }
         return true;
     }
