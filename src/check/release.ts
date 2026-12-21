@@ -46,6 +46,7 @@ export class DropSite {
 
 class StorageProfile {
     duty: Duty = "Trivial";
+    mandatory = false;
     borrows = false;
     possible = false;
     usesLoans = false;
@@ -82,7 +83,10 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
                 if (!detached) result.usesLoans = true;
                 drops?.append(new DropSite(type, hook));
             }
-            if (headers.requiresFinish(owner)) result.duty = "MustFinish";
+            if (headers.requiresFinish(owner)) {
+                result.mandatory = true;
+                result.duty = "MustFinish";
+            }
             const end = bindings.count();
             for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
                 if (!reports.admitWork("storage", 1, site)) return null;
@@ -131,6 +135,22 @@ export class Releases {
         this.positions.insert(type.index(), 1, this.hooksByType.count());
         this.hooksByType.append(hooks);
         return hooks;
+    }
+
+    initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        storage: TypeId, source: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const profile = this.profile(syntax, bindings, headers, builder, storage, source, reports);
+        if (profile === null) return false;
+        if (profile.borrows) {
+            reports.report(Finding.access("ORIGIN02", syntax.span(source), site));
+            return false;
+        }
+        // An open owner may become trivial. A known completion duty cannot
+        // be discharged by any instruction in a body that never starts.
+        if (profile.mandatory || (profile.duty === "MustFinish" && !headers.types().open(storage))) {
+            return abandon(site, syntax.span(source), reports);
+        }
+        return true;
     }
 
     duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -296,10 +316,14 @@ export class Resources {
         }
         const types = headers.types();
         const count = types.parameterCount(signature);
+        const modifier = syntax.functionModifier(this.root);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (types.parameterAccess(signature, slot) !== "OwnedArgument") continue;
-            if (!this.register(syntax, bindings, headers, builder, syntax.parameter(this.root, slot), types.parameterType(signature, slot),
-                "Binding", this.root, reports)) return false;
+            const source = syntax.parameter(this.root, slot);
+            const storage = types.parameterType(signature, slot);
+            if (!this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
+            if (modifier?.kind === "Generator"
+                && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
         }
         return true;
     }

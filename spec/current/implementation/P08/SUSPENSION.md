@@ -38,6 +38,19 @@ provider implements those protocols.
   suspension and invocation of a suspended body are ineligible for required
   evaluation. An ordinary task factory is not a suspended body.
 
+## Before first advance
+
+After registering the owned inputs of a generator and before checking
+the body, validate close on that exact inventory. The sequence owns all
+its arguments here. A finish in the body and a finally around a yield
+are both unreachable on this exit. Reject known mandatory obligations
+(FINISH02) and borrowed storage (ORIGIN02). Retain an open storage
+obligation for each type-dependent input and apply the same decision
+when closing its release slot, including a substitution that eliminates
+cleanup entirely. The parameter uses and their context-specific binding
+release decisions describe this initial state in reverse acquisition
+order. No body-local binding or handler participates.
+
 ## Storage and access
 
 Track continuation facts only in the affected invocation. Reuse existing

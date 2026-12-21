@@ -130,6 +130,9 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
         if (instance !== null && !instance.prepare(types, builder.substitutions, slot.storage, reports, site)) return false;
         const actual = instance === null ? slot.storage : instance.type(types, slot.storage);
         if (instance !== null && types.open(slot.storage)) {
+            if (slot.role === "Binding" && syntax.kind(slot.source) === "Parameter"
+                && syntax.functionKind(slot.region) === "Generator"
+                && !builder.releases.initialClose(syntax, bindings, headers, builder, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
                 && bindings.decorator(declaration)?.kind === "FinishDecorator";
             const duty = terminal || slot.kind === "GuardRelease" ? slot.kind
