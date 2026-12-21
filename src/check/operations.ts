@@ -11,7 +11,7 @@ import type { ArgumentAccess, Partition, ReceiverAccess, Environment } from "../
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
-import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
@@ -143,7 +143,7 @@ export class StaticRead {
     }
 }
 
-export class ComptimeTarget {
+export class ComptimeTarget implements ImplicitlyCopyable {
     readonly kind: "ComptimeTarget";
     readonly operation: ComptimeOperation;
     readonly type: TypeId;
@@ -259,7 +259,7 @@ export class LocalAction {
     }
 }
 
-export class MethodSelection {
+export class MethodSelection implements ImplicitlyCopyable {
     readonly kind: "MethodTarget" | "MethodName";
     readonly type: TypeId;
     readonly declaration: DeclarationId;
@@ -375,7 +375,7 @@ export class ResourceBuild {
 
 export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
 
-export class ResourceTarget {
+export class ResourceTarget implements ImplicitlyCopyable {
     readonly kind: "ResourceTarget";
     readonly type: TypeId;
     readonly base: NodeId;
@@ -434,7 +434,7 @@ export class ArrayBuild {
 
 type CollectionRole = "ArrayName" | "ArrayTarget" | "FinQualifier" | "FinFactoryName" | "FinFactory";
 
-export class CollectionHead {
+export class CollectionHead implements ImplicitlyCopyable {
     readonly kind: CollectionRole;
     readonly type: TypeId;
     readonly collection: Collection;
@@ -567,7 +567,7 @@ export class ParameterAccess {
     }
 }
 
-export class NamedFunction {
+export class NamedFunction implements ImplicitlyCopyable {
     readonly kind: NamedUse;
     readonly type: TypeId;
     readonly declaration: DeclarationId;
@@ -583,7 +583,7 @@ export class NamedFunction {
     }
 }
 
-export class PatternTarget {
+export class PatternTarget implements ImplicitlyCopyable {
     readonly kind: "PatternTarget";
     readonly type: TypeId;
     readonly operation: PatternOperation;
@@ -611,7 +611,7 @@ export class TypeTest {
     }
 }
 
-export class MoveTarget {
+export class MoveTarget implements ImplicitlyCopyable {
     readonly kind: "MoveTarget";
     readonly type: TypeId;
     readonly operation: MoveOperation;
@@ -649,7 +649,7 @@ export class MoveClosure {
     }
 }
 
-export class CopyTarget {
+export class CopyTarget implements ImplicitlyCopyable {
     readonly kind: "CopyTarget";
     readonly type: TypeId;
     readonly operation: CopyOperation;
@@ -673,7 +673,7 @@ export class ExplicitCopy {
     }
 }
 
-export class ConversionTarget {
+export class ConversionTarget implements ImplicitlyCopyable {
     readonly kind: "ConversionTarget";
     readonly type: TypeId;
     readonly scalar: Scalar;

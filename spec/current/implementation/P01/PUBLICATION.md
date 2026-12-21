@@ -102,6 +102,14 @@ error states. Check these relations at closure:
    trial data participates. An inconsistent internal link fails the
    implementation, never returns a source diagnostic or an accepted prefix.
 
+For a call with a selected target, check the action at the ungrouped
+callee against the recorded signature and role. Compare source targets by
+declaration, family slot and argument environment. For methods check the
+base, receiver access, requirement head and arguments on the name, member
+and call. A library value uses its role and unique catalog position.
+Include any selected operation, pattern or conversion rule. These decisions
+are immutable values. Copying a decision preserves all its links.
+
 Check relationships linearly using existing indices. Move the actual
 owners once. Release scan scratch, mutable lookup-only builders and the
 rest of the inventory. Never publish writable table operations. The

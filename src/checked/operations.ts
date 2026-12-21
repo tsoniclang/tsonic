@@ -1,8 +1,11 @@
 import { NodeList } from "../model/id-lists.js";
 import { inlineOperand } from "../check/external.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings, ValueBinding } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
+import type { Action, Comptime, Conversion, ExplicitCopy, ExplicitMove, ExternalCall, FinFrom,
+    MethodCall, MethodSelection, MoveClosure, ResourceCall, SourceCall, TypeTest } from "../check/operations.js";
+import { type CoreValue, unreachable } from "../model/core.js";
 import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -89,6 +92,48 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
     }
     const result = syntax.arrowResult(site);
     if (result !== null) checkAnnotation(bindings, headers, bodies, result, syntax.subtreeEnd(result), context, null, types.resultType(signature));
+}
+
+function sameCore(actual: ValueBinding | null, expected: CoreValue): boolean {
+    if (actual === null || actual === "Absence" || actual.kind !== expected.kind || actual.position !== expected.position) return false;
+    if (expected.kind === "Scalar") return actual.kind === "Scalar" && actual.domain === expected.domain;
+    if (expected.kind === "Resource" || expected.kind === "Collection") return actual.name === expected.name;
+    return true;
+}
+
+function sameArguments(left: Environment | null, right: Environment | null): boolean {
+    return left === null ? right === null : right !== null && left.scope === right.scope;
+}
+
+function sameMethod(left: MethodSelection, right: MethodSelection): boolean {
+    return left.type.index() === right.type.index() && left.declaration.index() === right.declaration.index()
+        && left.base.index() === right.base.index() && left.access === right.access
+        && (left.bound === null ? right.bound === null : right.bound !== null && left.bound.index() === right.bound.index())
+        && sameArguments(left.actuals, right.actuals);
+}
+
+function sameCallee(actual: Action | null, call: MethodCall | SourceCall | ExternalCall | ResourceCall | TypeTest
+    | ExplicitCopy | Conversion | FinFrom | ExplicitMove | MoveClosure | Comptime): boolean {
+    if (actual === null || actual.type.index() !== call.target.type.index()) return false;
+    if (call.kind === "MethodCall") return actual.kind === "MethodTarget" && sameMethod(actual, call.target);
+    if (call.kind === "SourceCall" || call.kind === "ExternalCall") {
+        return (actual.kind === "FunctionTarget" || actual.kind === "ExternalTarget") && actual.kind === call.target.kind
+            && actual.declaration.index() === call.target.declaration.index() && actual.slot === call.target.slot
+            && sameArguments(actual.actuals, call.target.actuals);
+    }
+    if (call.kind === "ResourceCall") return actual.kind === "ResourceTarget" && actual.operation === call.target.operation
+        && actual.base.index() === call.target.base.index();
+    if (call.kind === "TypeTest") return actual.kind === "PatternTarget" && sameCore(actual.operation, call.target.operation)
+        && actual.pattern.index() === call.target.pattern.index();
+    if (call.kind === "ExplicitCopy") return actual.kind === "CopyTarget" && sameCore(actual.operation, call.target.operation);
+    if (call.kind === "Convert") return actual.kind === "ConversionTarget" && sameCore(actual.scalar, call.target.scalar)
+        && actual.rule === call.target.rule;
+    if (call.kind === "FinFrom") return actual.kind === "FinFactory" && sameCore(actual.collection, call.target.collection);
+    if (call.kind === "ExplicitMove" || call.kind === "MoveClosure") {
+        return actual.kind === "MoveTarget" && sameCore(actual.operation, call.target.operation);
+    }
+    if (call.kind === "Comptime") return actual.kind === "ComptimeTarget" && sameCore(actual.operation, call.target.operation);
+    return unreachable(call);
 }
 
 function selectedArguments(syntax: Syntax, bindings: Bindings, declaration: DeclarationId, actuals: Environment | null): boolean {
@@ -217,14 +262,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || !sameTypeId(bodies.actionTypeAt(syntax.arrowBody(site)), operation.type)) throw new Error("Invalid acknowledgement");
             continue;
         }
-        if (operation.kind === "UnsafeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+        if (operation.kind === "UnsafeTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
             throw new Error("Crossed unsafe target");
         }
         if (operation.kind === "Unsafe") {
             const input = inlineOperand(syntax, site);
             const target = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
             const selected = input === null ? null : bodies.actionAt(syntax.ungroup(input));
-            if (target === null || target.kind !== "UnsafeTarget" || target.operation !== operation.operation) {
+            if (target === null || target.kind !== "UnsafeTarget" || !sameCore(target.operation, operation.operation)) {
                 throw new Error("Invalid unsafe operation");
             }
             const acknowledgement = bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)));
@@ -355,7 +400,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
             } else if (operation.kind === "FinFactory") {
                 if (base === null || base.kind !== "FinQualifier" || member === null || member.kind !== "FinFactoryName"
-                    || base.collection !== operation.collection || member.collection !== operation.collection
+                    || !sameCore(base.collection, operation.collection) || !sameCore(member.collection, operation.collection)
                     || member.type.index() !== operation.type.index()) throw new Error("Crossed Fin factory selection");
             } else if (operation.kind === "MethodTarget") {
                 const bound = operation.bound;
@@ -363,16 +408,13 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const owner = base !== null && base.kind === "ClassQualifier" ? base.declaration : contract !== null && contract.kind === "Source" ? contract.owner
                     : base !== null && (headers.types().kind(base.type) === "Nominal" || headers.types().kind(base.type) === "Interface") ? headers.types().nominalOwner(base.type) : null;
                 if (base === null || member === null || member.kind !== "MethodName" || owner === null
-                    || (member.bound === null ? null : member.bound.index()) !== (bound === null ? null : bound.index())
+                    || !sameMethod(member, operation)
                     || (bound !== null && (contract === null || contract.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
                         || headers.contracts.atHead(bound).receiver.index() !== base.type.index()
                         || (operation.actuals === null && headers.conformance.requirements.lookup(bound.index(), operation.declaration.index()) !== operation.type.index())))
-                    || (operation.actuals === null ? null : operation.actuals.scope) !== (member.actuals === null ? null : member.actuals.scope)
                     || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                     || operation.base.index() !== syntax.child(site, 0).index()
-                    || member.declaration.index() !== operation.declaration.index()
-                    || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
-                    || member.access !== operation.access || (base.kind === "ClassQualifier") !== (operation.access === "Static")
+                    || (base.kind === "ClassQualifier") !== (operation.access === "Static")
                     || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
                     || !sameDeclarationId(bindings.member(owner, selector,
                         operation.access === "Static" ? "Static" : "Instance"), operation.declaration)) {
@@ -506,15 +548,15 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed construction type");
             }
             if (operation.kind === "ResourceBuild") {
-                if (binding !== operation.resource || selected.kind !== "ResourceConstructor" || identifier.kind !== "ResourceName"
-                    || binding.name !== types.kind(operation.type) || types.resultType(operation.signature).index() !== operation.type.index()
+                if (!sameCore(binding, operation.resource) || selected.kind !== "ResourceConstructor" || identifier.kind !== "ResourceName"
+                    || operation.resource.name !== types.kind(operation.type) || types.resultType(operation.signature).index() !== operation.type.index()
                     || syntax.argumentCount(site) !== 1 || types.parameterAccess(operation.signature, 0) !== "OwnedArgument") {
                     throw new Error("Crossed resource constructor");
                 }
             } else if (operation.kind === "FixedArrayZero" || operation.kind === "FixedArrayElements") {
-                if (binding !== operation.collection || binding.name !== "FixedArray" || types.kind(operation.type) !== "FixedArray"
+                if (!sameCore(binding, operation.collection) || operation.collection.name !== "FixedArray" || types.kind(operation.type) !== "FixedArray"
                     || selected.kind !== "ArrayTarget" || identifier.kind !== "ArrayName"
-                    || selected.collection !== binding || identifier.collection !== binding
+                    || !sameCore(selected.collection, operation.collection) || !sameCore(identifier.collection, operation.collection)
                     || (operation.kind === "FixedArrayZero") !== (syntax.argumentCount(site) === 0)) {
                     throw new Error("Crossed array construction");
                 }
@@ -611,7 +653,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const list = syntax.typeArguments(site);
                 const types = headers.types();
                 if (list === null || syntax.childCount(list) !== 1 || operation.target.kind !== "FinFactory"
-                    || bindings.finFactory(declaration, site) !== operation.target.collection
+                    || !sameCore(bindings.finFactory(declaration, site), operation.target.collection)
                     || syntax.argumentCount(site) !== 1 || types.kind(types.parameterType(signature, 0)) !== "UInt32"
                     || types.kind(operation.type) !== "Union" || types.alternativeCount(operation.type) !== 2) {
                     throw new Error("Invalid Fin factory call");
@@ -623,13 +665,12 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (types.kind(types.alternative(operation.type, absent)) !== "Absence" || types.kind(bounded) !== "Fin"
                     || extent === null || types.argument(bounded, 0).index() !== extent.index()) throw new Error("Crossed Fin extent");
             }
-            if (operation.kind === "ResourceCall" && bodies.actionAt(syntax.ungroup(callee)) !== operation.target) {
-                throw new Error("Crossed resource call");
+            if (operation.kind !== "ValueCall" && !sameCallee(bodies.actionAt(syntax.ungroup(callee)), operation)) {
+                throw new Error("Wrong source endpoint");
             }
-            if (operation.kind === "ExternalCall") {
-                const target = bodies.actionAt(syntax.ungroup(callee));
-                if (target !== operation.target || target.kind !== "ExternalTarget"
-                    || (operation.acknowledgement !== null) !== headers.external.selected(syntax, target.declaration).unsafe()) throw new Error("Crossed external call");
+            if (operation.kind === "ExternalCall"
+                && (operation.acknowledgement !== null) !== headers.external.selected(syntax, operation.target.declaration).unsafe()) {
+                throw new Error("Crossed external call");
             }
             if (operation.kind === "MethodCall" || operation.kind === "SourceCall" || operation.kind === "ExternalCall") {
                 const list = syntax.typeArguments(site);
@@ -642,16 +683,13 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     }
                 }
             }
-            if (operation.kind !== "ValueCall" && bodies.actionAt(syntax.ungroup(callee)) !== operation.target) {
-                throw new Error("Wrong source endpoint");
-            }
         }
-        if (operation.kind === "MoveTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+        if (operation.kind === "MoveTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
             throw new Error("Crossed move intrinsic");
         }
         if (operation.kind === "ExplicitMove" || operation.kind === "MoveClosure") {
             if (form !== "Call" || syntax.childCount(site) !== 2
-                || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target) {
+                || !sameCallee(bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)) {
                 throw new Error("Wrong move target");
             }
             const leaf = syntax.ungroup(syntax.argument(site, 0));
@@ -689,24 +727,24 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || (selection.kind === "LocalRead" && syntax.kind(selection.local) === "Const"))) throw new Error("Invalid field owner");
             }
         }
-        if (operation.kind === "ComptimeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+        if (operation.kind === "ComptimeTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
             throw new Error("Crossed comptime intrinsic");
         }
         if (operation.kind === "Comptime") {
             if (form !== "Call" || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
                 || operation.resolvedCount() !== (template ? bodies.width(context) - 1 : 1)
-                || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target
+                || !sameCallee(bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)
                 || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), operation.type)) {
                 throw new Error("Unresolved comptime expression");
             }
         }
-        if (operation.kind === "OverflowTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.scope) {
+        if (operation.kind === "OverflowTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.scope)) {
             throw new Error("Crossed overflow intrinsic");
         }
         if (operation.kind === "CheckOverflow") {
             const callee = syntax.ungroup(syntax.child(site, 0));
             const target = bodies.actionAt(callee);
-            if (target === null || target.kind !== "OverflowTarget" || target.scope !== operation.scope
+            if (target === null || target.kind !== "OverflowTarget" || !sameCore(target.scope, operation.scope)
                 || syntax.childCount(site) !== 2 || !sameTypeId(bodies.actionTypeAt(syntax.child(site, 1)), operation.type)) {
                 throw new Error("Wrong checked expression");
             }
@@ -722,12 +760,12 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed type test");
             }
         }
-        if (operation.kind === "PatternTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+        if (operation.kind === "PatternTarget" && !sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation)) {
             throw new Error("Crossed pattern intrinsic");
         }
         if (operation.kind === "CopyTarget") {
             const types = headers.types();
-            if (bindings.expressionValue(syntax, declaration, site) !== operation.operation || types.parameterCount(operation.type) !== 1
+            if (!sameCore(bindings.expressionValue(syntax, declaration, site), operation.operation) || types.parameterCount(operation.type) !== 1
                 || types.parameterAccess(operation.type, 0) !== "ReadArgument"
                 || types.parameterType(operation.type, 0).index() !== types.resultType(operation.type).index()) {
                 throw new Error("Crossed copy operation");
@@ -735,7 +773,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (operation.kind === "ConversionTarget") {
             const receiver = bindings.expressionValue(syntax, declaration, site);
-            if (receiver !== operation.scalar || headers.types().kind(headers.types().resultType(operation.type)) !== receiver.domain) {
+            if (!sameCore(receiver, operation.scalar) || headers.types().kind(headers.types().resultType(operation.type)) !== operation.scalar.domain) {
                 throw new Error("Crossed scalar conversion");
             }
         }

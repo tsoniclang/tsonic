@@ -1,4 +1,4 @@
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 
@@ -24,7 +24,7 @@ export function libraryArity(kind: LibraryKind): uint32 {
     return kind === "FixedArray" ? 2 : kind === "Error" ? 0 : 1;
 }
 
-export class Resource {
+export class Resource implements ImplicitlyCopyable {
     readonly kind: "Resource";
     readonly name: ResourceKind;
     readonly position: uint32;
@@ -38,7 +38,7 @@ export class Resource {
     arity(): uint32 { return libraryArity(this.name); }
 }
 
-export class Collection {
+export class Collection implements ImplicitlyCopyable {
     readonly kind: "Collection";
     readonly name: CollectionKind;
     readonly position: uint32;
@@ -71,7 +71,7 @@ export function conversionRule(source: NumericKind, destination: NumericKind): C
     return floating(destination) ? "RoundInteger" : "IntegerModulo";
 }
 
-export class Scalar {
+export class Scalar implements ImplicitlyCopyable {
     readonly kind: "Scalar";
     readonly position: uint32;
     readonly name: string;
@@ -85,7 +85,7 @@ export class Scalar {
     }
 }
 
-export class ComptimeOperation {
+export class ComptimeOperation implements ImplicitlyCopyable {
     readonly kind: "ComptimeOperation";
     readonly name: "comptime";
     readonly position: uint32;
@@ -97,7 +97,7 @@ export class ComptimeOperation {
     }
 }
 
-export class OverflowScope {
+export class OverflowScope implements ImplicitlyCopyable {
     readonly kind: "OverflowScope";
     readonly name: "checked";
     readonly position: uint32;
@@ -214,7 +214,7 @@ export class ConstructorBound {
     }
 }
 
-export class PatternOperation {
+export class PatternOperation implements ImplicitlyCopyable {
     readonly kind: "PatternOperation";
     readonly name: "is";
     readonly position: uint32;
@@ -226,7 +226,7 @@ export class PatternOperation {
     }
 }
 
-export class UnsafeOperation {
+export class UnsafeOperation implements ImplicitlyCopyable {
     readonly kind: "UnsafeOperation";
     readonly name: "unsafe";
     readonly position: uint32;
@@ -238,7 +238,7 @@ export class UnsafeOperation {
     }
 }
 
-export class MoveOperation {
+export class MoveOperation implements ImplicitlyCopyable {
     readonly kind: "MoveOperation";
     readonly name: "move";
     readonly position: uint32;
@@ -250,7 +250,7 @@ export class MoveOperation {
     }
 }
 
-export class CopyOperation {
+export class CopyOperation implements ImplicitlyCopyable {
     readonly kind: "CopyOperation";
     readonly name: "copy";
     readonly position: uint32;
