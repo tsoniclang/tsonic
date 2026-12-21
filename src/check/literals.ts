@@ -115,14 +115,42 @@ export class PendingChoice {
         this.right = right;
     }
 
-    mismatch(syntax: Syntax, builder: mut<BodyBuilder>, formal: TypeId, site: Span, reports: mut<Reports>): ChoiceArm | null {
+    static from(syntax: Syntax, builder: BodyBuilder, node: NodeId, present: TypeId | null,
+        operands: PendingOperands | null): PendingChoice | null {
+        const slot = syntax.childCount(node) - 2;
+        const first = syntax.child(node, slot);
+        const second = syntax.child(node, slot + 1);
+        const left = operands?.choice(slot) ?? null;
+        const right = operands?.choice(slot + 1) ?? null;
+        const supplied = present ?? builder.action(first)?.type ?? null;
+        const other = builder.action(second)?.type ?? null;
+        const firstArm = left ?? (supplied === null ? null : new ChoiceArm(first, supplied));
+        const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
+        return firstArm === null || secondArm === null ? null : new PendingChoice(firstArm, secondArm);
+    }
+
+    static joined(syntax: Syntax, builder: BodyBuilder, types: Types, site: NodeId, actual: TypeId,
+        formal: TypeId): PendingChoice | null {
+        if (!builder.preparation.inspectingArguments || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
+        const node = syntax.ungroup(site);
+        const action = builder.action(node);
+        if ((action?.kind !== "Conditional" && action?.kind !== "Coalesce") || action.type.index() !== actual.index()) return null;
+        return PendingChoice.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
+    }
+
+    mismatch(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, formal: TypeId, site: Span,
+        reports: mut<Reports>): ChoiceArm | null {
         const pending = new List<ChoiceArm | PendingChoice>();
         pending.append(this);
         while (pending.count() !== 0) {
             if (!reports.admitWork("candidate", 1, site)) return null;
             const arm = pending.pop();
             if (arm.kind === "Arm") {
-                if (!builder.fit(syntax, arm.site, formal, arm.type, null, reports)) return arm;
+                if (builder.fit(syntax, arm.site, formal, arm.type, null, reports)) continue;
+                if (reports.stopped() || builder.preparation.pending()) return null;
+                const joined = PendingChoice.joined(syntax, builder, types, arm.site, arm.type, formal);
+                if (joined === null) return arm;
+                pending.append(joined);
             } else {
                 pending.append(arm.right);
                 pending.append(arm.left);

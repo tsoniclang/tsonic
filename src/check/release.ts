@@ -275,7 +275,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
 }
 
 function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
-    const source = builder.delivered(syntax, syntax.child(assignment, syntax.childCount(assignment) - 1));
+    const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
     const actual = builder.action(source);
     if (actual === null) throw new Error("Missing installation source");
     return builder.instances.interfaces.supply(source)?.destination ?? actual.type;

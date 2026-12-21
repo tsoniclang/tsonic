@@ -113,7 +113,13 @@ the implementation is proved** from **where a method is called**.
    equation and cannot invent an interface or a union. Thus for
    `draw(flag ? new Tile() : new Disk(), scale)`, a Shape input can
    accept both claims. Two equally good destinations remain ambiguous.
+   Keep an ordinary join for inference and exact ranking when it exists.
+   In `flag ? new Tile() : null`, prefer an exact `Tile | null` parameter.
+   A `Shape | null` parameter can also take those two arms individually.
+   A stored `Tile | null` has no such arm expressions to contextualize.
    Check the actual argument under the winner after rewinding the trial.
+   Read the committed delivery at its original occurrence, including
+   any surrounding group, when recording the installed alternative.
 3. **Linking.** A bound supplier in a template retains the proof
    obligation until substitution. For a class, share one witness per
    (closed class application, applied interface, actual claim head).

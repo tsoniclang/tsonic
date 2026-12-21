@@ -11,7 +11,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { PendingOperands } from "./literals.js";
+import { PendingChoice, type PendingOperands } from "./literals.js";
 
 export class Alternatives {
     viable: List<Candidate> | null = null;
@@ -65,7 +65,7 @@ export function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
     return action.type;
 }
 
-function rank(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, literals: PendingOperands | null,
+function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, literals: PendingOperands | null,
     signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
     const node = syntax.argument(call, slot);
     const formal = types.parameterType(signature, slot);
@@ -79,9 +79,7 @@ function rank(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Ty
     if (literals?.choice(position)) return 1;
     const literal = literals?.at(position) ?? null;
     if (literal !== null) return literal.rank(types, formal, reports, syntax.span(node));
-    const type = argumentType(builder, node);
-    if (formal.index() === type.index()) return 0;
-    return builder.fit(syntax, node, formal, type, null, reports) ? 1 : null;
+    return formal.index() === argumentType(builder, node).index() ? 0 : 1;
 }
 
 export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, signature: TypeId,
@@ -90,10 +88,18 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
     if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
     const first = syntax.firstArgument(call);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const choice = literals?.choice(first + slot) ?? null;
+        const formal = types.parameterType(signature, slot);
+        const node = syntax.argument(call, slot);
+        let choice = literals?.choice(first + slot) ?? null;
+        if (!literals?.has(first + slot)) {
+            const actual = argumentType(builder, node);
+            if (builder.fit(syntax, node, formal, actual, null, reports)) continue;
+            if (reports.stopped() || builder.preparation.pending()) return null;
+            choice = PendingChoice.joined(syntax, builder, types, node, actual, formal);
+            if (choice === null) return prior ?? wrongArgument(syntax, call, builder, types, signature, slot, definition, literals);
+        }
         if (choice !== null) {
-            const formal = types.parameterType(signature, slot);
-            const failed = choice.mismatch(syntax, builder, formal, syntax.span(syntax.argument(call, slot)), reports);
+            const failed = choice.mismatch(syntax, builder, types, formal, syntax.span(node), reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (failed === null) continue;
             const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));

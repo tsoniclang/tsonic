@@ -19,7 +19,7 @@ import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
-import { ChoiceArm, PendingChoice, type PendingOperand, PendingOperands } from "./literals.js";
+import { PendingChoice, type PendingOperand, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
@@ -359,20 +359,6 @@ function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>
     return joinAbsence(types, left, right, reports, site);
 }
 
-function pendingChoice(syntax: Syntax, builder: BodyBuilder, visit: Visit): PendingChoice | null {
-    const node = visit.node;
-    const slot = syntax.childCount(node) - 2;
-    const first = syntax.child(node, slot);
-    const second = syntax.child(node, slot + 1);
-    const left = visit.literals?.choice(slot) ?? null;
-    const right = visit.literals?.choice(slot + 1) ?? null;
-    const present = visit.present ?? builder.action(first)?.type ?? null;
-    const other = builder.action(second)?.type ?? null;
-    const firstArm = left ?? (present === null ? null : new ChoiceArm(first, present));
-    const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
-    return firstArm === null || secondArm === null ? null : new PendingChoice(firstArm, secondArm);
-}
-
 function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit,
     reports: mut<Reports>): Coalesce | PendingChoice | null {
     const node = visit.node;
@@ -380,7 +366,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
     const second = syntax.child(node, 1);
     const left = builder.action(first);
     const right = builder.action(second);
-    if (left === null || right === null) return visit.deferJoin ? pendingChoice(syntax, builder, visit) : null;
+    if (left === null || right === null) return visit.deferJoin ? PendingChoice.from(syntax, builder, node, visit.present, visit.literals) : null;
     const kind = types.kind(left.type);
     const other = types.kind(right.type);
     if (kind === "Void" || other === "Void") {
@@ -390,7 +376,7 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, 
     const present = visit.present ?? left.type;
     const result = kind === "Never" ? left.type : joinChoice(syntax, builder, types, node, first, present, second, right.type, visit.expected, reports);
     if (result === null) {
-        if (visit.deferJoin && !reports.stopped()) return pendingChoice(syntax, builder, visit);
+        if (visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
             types.kind(present), other));
         return null;
@@ -408,10 +394,10 @@ function conditional(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types
     const second = syntax.child(node, 2);
     const left = builder.action(first);
     const right = builder.action(second);
-    if (left === null || right === null) return valid && visit.deferJoin ? pendingChoice(syntax, builder, visit) : null;
+    if (left === null || right === null) return valid && visit.deferJoin ? PendingChoice.from(syntax, builder, node, visit.present, visit.literals) : null;
     const type = joinChoice(syntax, builder, types, node, first, left.type, second, right.type, expected, reports);
     if (type === null) {
-        if (valid && visit.deferJoin && !reports.stopped()) return pendingChoice(syntax, builder, visit);
+        if (valid && visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
                 types.kind(left.type), types.kind(right.type)));
