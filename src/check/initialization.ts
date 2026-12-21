@@ -140,6 +140,12 @@ export class Split {
     }
 }
 
+function either(dependencies: mut<Dependencies | null>, first: InputId | null, second: InputId | null): InputId | null {
+    if (first === null || second === null) return null;
+    if (dependencies === null) throw new Error("Missing continuation inputs");
+    return dependencies.join(first, second);
+}
+
 function mergeFact(dependencies: mut<Dependencies | null>, history: mut<Crossings | null>, cell: Cell, left: Fact, right: Fact,
     types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
     if (sameFact(left, right, true)) return left;
@@ -684,19 +690,20 @@ export class Initialization {
     private restoreType(this: mut<Initialization>, place: Place, effect: InputId | null): void {
         const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return;
-        const cell = rowAt(this.cells, slot);
         if (effect === null) {
-            this.transition(slot, cell.initial);
+            this.restoreInitial(slot);
             return;
         }
-        const view = cell.state.view;
+        const view = rowAt(this.cells, slot).state.view;
         if (view === null || this.dependencies === null) throw new Error("Unknown conditional write");
         if (view.type.index() === place.storage.index()) return;
-        this.transition(slot, Fact.refined(view.type, view.test, this.dependencies.join(view.inputs, effect)));
+        const inputs = this.dependencies.join(view.inputs, effect);
+        this.transition(slot, Fact.refined(view.type, view.test, inputs));
     }
 
     invalidateBinding(this: mut<Initialization>, binding: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
-        return this.invalidateAssignment(this.paths === null ? null : this.paths.lookup(binding, storage), site, reports);
+        const place = this.paths === null ? null : this.paths.lookup(binding, storage);
+        return this.invalidateAssignment(place, site, reports);
     }
 
     invalidateAssignment(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): boolean {
@@ -753,7 +760,8 @@ export class Initialization {
                 false, null));
         }
         this.transition(prior ?? next, empty);
-        if (this.vacant !== null) this.installCases(place, this.vacant);
+        const vacant = this.vacant;
+        if (vacant !== null) this.installCases(place, vacant);
         return true;
     }
 
@@ -770,9 +778,10 @@ export class Initialization {
     consumeRoot(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
-        if (this.vacant !== null) {
+        const vacant = this.vacant;
+        if (vacant !== null) {
             const place = this.paths === null ? null : this.paths.lookup(local, storage);
-            if (place !== null) this.installCases(place, this.vacant);
+            if (place !== null) this.installCases(place, vacant);
         }
         this.transfers = true;
         const next = rowCount(this.cells);
@@ -833,9 +842,14 @@ export class Initialization {
             if (place === null) continue;
             const slot = this.indices.lookup(place.index(), 4);
             if (slot === null) throw new Error("Missing expired field");
-            this.transition(slot, rowAt(this.cells, slot).initial);
+            this.restoreInitial(slot);
         }
         return false;
+    }
+
+    private restoreInitial(this: mut<Initialization>, slot: uint32): void {
+        const initial = rowAt(this.cells, slot).initial;
+        this.transition(slot, initial);
     }
 
     private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
@@ -852,12 +866,6 @@ export class Initialization {
     conditional(this: mut<Initialization>, decision: InputId): void {
         if (this.dependencies === null) throw new Error("No pending continuation");
         this.reach = this.dependencies.join(this.reach, decision);
-    }
-
-    private either(this: mut<Initialization>, first: InputId | null, second: InputId | null): InputId | null {
-        if (first === null || second === null) return null;
-        if (this.dependencies === null) throw new Error("Missing continuation inputs");
-        return this.dependencies.join(first, second);
     }
 
     split(this: mut<Initialization>, statement: NodeId): Split {
@@ -928,7 +936,7 @@ export class Initialization {
         this.project(split.second, false);
         if (!this.combine(split.first, left, right, split.firstPath, types, site, reports)
             || !this.combine(split.second, left, right, split.firstPath, types, site, reports)) return false;
-        if (left) this.reach = right ? this.either(split.firstPath, this.reach) : split.firstPath;
+        if (left) this.reach = right ? either(this.dependencies, split.firstPath, this.reach) : split.firstPath;
         return true;
     }
 
@@ -943,7 +951,8 @@ export class Initialization {
             const cell = rowAt(this.cells, slot);
             const value = cell.state.view;
             if (value === null || value.test === null) continue;
-            this.transition(slot, Fact.refined(value.type, value.test, this.dependencies.header(value.inputs)));
+            const inputs = this.dependencies.header(value.inputs);
+            this.transition(slot, Fact.refined(value.type, value.test, inputs));
         }
         const mark = this.mark();
         editLast(this.iterations).mark = mark;
@@ -975,7 +984,7 @@ export class Initialization {
     collect(this: mut<Initialization>, mark: uint32, boundary: uint32, incoming: mut<Incoming>,
         types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
-        incoming.reach = incoming.paths === 0 ? this.reach : this.either(incoming.reach, this.reach);
+        incoming.reach = incoming.paths === 0 ? this.reach : either(this.dependencies, incoming.reach, this.reach);
         incoming.paths += 1;
         for (let index = mark; index < rowCount(this.changes); index += 1) {
             const change = rowAt(this.changes, index);
@@ -1010,7 +1019,7 @@ export class Initialization {
         reports: mut<Reports>): boolean {
         if (path.paths !== 1) throw new Error("Expected one handler continuation");
         if (!reports.admitWork("flow", rowCount(path.rows), site)) return false;
-        incoming.reach = incoming.paths === 0 ? path.reach : this.either(incoming.reach, path.reach);
+        incoming.reach = incoming.paths === 0 ? path.reach : either(this.dependencies, incoming.reach, path.reach);
         incoming.paths += 1;
         for (let index: uint32 = 0; index < rowCount(path.rows); index += 1) {
             const row = rowAt(path.rows, index);
@@ -1035,7 +1044,10 @@ export class Initialization {
 
     rewind(this: mut<Initialization>, mark: uint32, site: Span, reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
-        while (rowCount(this.changes) > mark) this.undo(popRow(this.changes));
+        while (rowCount(this.changes) > mark) {
+            const change = popRow(this.changes);
+            this.undo(change);
+        }
         return true;
     }
 

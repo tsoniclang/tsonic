@@ -79,7 +79,8 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     const signature = selectedSignature(action);
     if (action.kind === "OperatorUpdate") {
         const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
-        return writes.invalidate(writes.locate(syntax, owner, left), false, syntax.span(node), reports, null);
+        const place = writes.locate(syntax, owner, left);
+        return writes.invalidate(place, false, syntax.span(node), reports, null);
     }
     if (action.kind === "MethodCall" && action.target.mutatesReceiver()) {
         const base = builder.action(syntax.ungroup(action.target.base));

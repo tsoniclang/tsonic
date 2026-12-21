@@ -329,7 +329,9 @@ class ReplacementGraph {
             if (action.kind === "FieldPlace" || action.kind === "FieldRead") {
                 const field = action.field;
                 if (path.whole() && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).mutable()) continue;
-                this.demand(owner, syntax.child(site, 0), this.field(field, path));
+                const base = syntax.child(site, 0);
+                const projection = this.field(field, path);
+                this.demand(owner, base, projection);
                 continue;
             }
             if (action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {

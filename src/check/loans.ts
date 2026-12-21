@@ -669,7 +669,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
     let sources = createList<Support>();
     const common = pending.environment && (headers.types().kind(type) === "Union" || headers.types().kind(type) === "Interface");
     const initial = common ? pending.group(null) : null;
-    pending.add(new Requirement(source, pending.exclusive, type, initial));
+    const exclusive = pending.exclusive;
+    pending.add(new Requirement(source, exclusive, type, initial));
     while (true) {
         const demand = pending.next();
         if (demand === null) break;

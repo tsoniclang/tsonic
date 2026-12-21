@@ -153,9 +153,9 @@ export class LocalFlow {
         }
         if (!this.writes.availableRoot(local, storage, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
-        const state = this.writes.installLocal(local, binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
-                                                          || binding.kind === "ArrowParameter")
-            || this.writes.captured(local));
+        const initialized = binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
+            || binding.kind === "ArrowParameter") || this.writes.captured(local);
+        const state = this.writes.installLocal(local, initialized);
         const action = state.empty() ? "InitializeLocal" : state.partial() ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, headers.editTypes().primitive("Void"), local, storage, access);
