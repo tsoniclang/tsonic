@@ -94,6 +94,17 @@ export class Visit {
             : form === "Construct" || this.callee !== null ? 1 : 0;
     }
 
+    selectMethods(this: mut<Visit>, methods: owned<Methods>): void {
+        if (this.callee !== null) throw new Error("Callee already selected");
+        this.callee = methods;
+    }
+
+    forwardMethods(this: mut<Visit>, parent: mut<Visit>): void {
+        if (this.callee === null || this.callee.kind !== "Methods") throw new Error("Missing method group");
+        parent.selectMethods(this.callee);
+        this.callee = null;
+    }
+
     operandRegion(child: NodeId): NodeId | null {
         return this.blocked || this.choice !== null && !this.choice.enabled() ? child : this.inactiveRoot;
     }
@@ -458,7 +469,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | Methods | null {
+    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | null {
     const node = visit.node;
     if (visit.operator !== null) {
         const family = visit.family(syntax, bindings, headers.types(), builder, reports);
@@ -492,8 +503,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             visit.position, visit.resultPosition, reports);
     }
     if (kind === "Member") {
-        return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
-            visit.position, visit.resultPosition, reports);
+        return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes, visit, reports);
     }
     if (kind === "Let" || kind === "Const" || kind === "Using" || kind === "UninitializedLet") {
         return declareLocal(syntax, bindings, headers, builder, node, reports);
@@ -526,11 +536,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     }
     if (kind === "ValueName") return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
     if (kind === "GroupedExpression") {
-        if (visit.callee !== null && visit.callee.kind === "Methods") {
-            const methods = visit.callee;
-            visit.callee = null;
-            return methods;
-        }
+        if (visit.callee !== null) return null;
         const pending = visit.literals === null ? null : visit.literals.choice(0);
         if (pending !== null) {
             visit.deferred = pending;

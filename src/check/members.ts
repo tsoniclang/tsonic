@@ -1,3 +1,4 @@
+import type { Visit } from "./expressions.js";
 import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -100,8 +101,10 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
 }
 
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: mut<Headers>,
-    node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, position: ExpressionPosition,
-    owned: boolean, reports: mut<Reports>): FieldSelection | Methods | ResourceTarget | PayloadSelection | null {
+    node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, visit: mut<Visit>,
+    reports: mut<Reports>): FieldSelection | ResourceTarget | PayloadSelection | null {
+    const position = visit.position;
+    const owned = visit.resultPosition;
     const constructing = writes.owner !== null;
     const subject = builder.delivered(syntax, syntax.child(node, 0));
     const base = builder.action(subject);
@@ -119,8 +122,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (methods !== null) {
-            if (position.callee()) return methods;
-            reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
+            if (position.callee()) visit.selectMethods(methods);
+            else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
             return null;
         }
     }
@@ -161,7 +164,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         const receiver = syntax.child(node, 0);
         const access = shared ? null : headers.receiverAccess(syntax, member);
-        return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
+        visit.selectMethods(new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null)));
+        return null;
     }
     const root = writes.projectionBase(syntax, bindings.definition(caller), headers.types(), subject, base);
     const place = root === null ? null : writes.places().project(root, member, type);

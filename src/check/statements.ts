@@ -28,7 +28,7 @@ import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
 import { type Action, type ExitKind, selectedSignature } from "./operations.js";
-import { Alternatives, argumentsReady, type Methods, rankCandidates } from "./selection.js";
+import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
 export class Statement {
@@ -353,22 +353,19 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return "Normal";
         }
         const resumed = cursor.suspended !== null;
-        let methods: Methods | null = null;
         let fresh: Action | null = null;
         if (cursor.suspended !== null) {
             if (cursor.suspended.index() !== node.index()) throw new Error("Wrong suspended closure");
             cursor.suspended = null;
         } else {
-            const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
+            fresh = decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
             if (visit.deferred !== null) {
-                if (decision !== null || !inspecting || rowCount(cursor.pending) === 0) throw new Error("Invalid deferred choice");
+                if (fresh !== null || !inspecting || rowCount(cursor.pending) === 0) throw new Error("Invalid deferred choice");
                 let parent = editLast(cursor.pending);
                 parent.deferChoice(visit.deferred);
                 parent.completeChild(visit.blocked);
                 continue;
             }
-            if (decision !== null && decision.kind === "Methods") methods = decision;
-            else fresh = decision;
         }
         if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation === "Lock"
             && (form !== "Using" || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
@@ -497,7 +494,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
-            if (obligation !== null && kind === "Member" && methods === null) {
+            if (obligation !== null && kind === "Member" && visit.callee === null) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
@@ -543,7 +540,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return kind === "Return" ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if (methods !== null) parent.callee = methods;
+        if ((kind === "Member" || kind === "GroupedExpression") && visit.callee !== null) visit.forwardMethods(parent);
         if ((visit.callee === null || visit.callee.kind !== "OverflowScope") && (visit.protectedOperation
             || ((action !== null && (action.kind === "Arithmetic" || action.kind === "Convert")) && action.policy === "Checked"))) {
             parent.protectedOperation = true;
