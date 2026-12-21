@@ -380,5 +380,8 @@ The scope inventory owns lexical release sites and cleanup order. Pass
 the current specialization key through evaluation, transfer analysis and
 checked queries. Resolve it at the inventory read. A recorded trivial
 image removes the binding from both the observed slots and the order.
-A missing image preserves the lexical decision. Readers never acquire
-the mutable expansion record or assemble a second cleanup sequence.
+A missing image preserves the lexical decision. An existing empty sequence
+means every lexical cleanup became trivial. The instance lends only its
+own projected sequence. The exit range answers count and source queries
+using that projection when present and its own lexical order otherwise.
+Readers never acquire the mutable expansion record or assemble a second cleanup sequence.

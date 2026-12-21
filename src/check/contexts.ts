@@ -191,8 +191,16 @@ export class ScopeExits {
 
     cleanup(): borrow<NodeList | null> { return this.cleanups; }
 
-    order(instances: Instances, id: owned<InstanceId | null>): borrow<NodeList | null> {
-        return id === null ? this.cleanups : instances.request(id).cleanup(this.block, this.cleanups);
+    cleanupCount(instances: Instances, id: InstanceId | null): uint32 {
+        const projected = instances.projectedOrder(id, this.block);
+        if (projected !== null) return projected.count();
+        return this.cleanups === null ? 0 : this.cleanups.count();
+    }
+
+    cleanupSource(instances: Instances, id: InstanceId | null, position: uint32): NodeId | null {
+        const projected = instances.projectedOrder(id, this.block);
+        const order: borrow<NodeList | null> = projected === null ? this.cleanups : projected;
+        return order === null || position === order.count() ? null : order.at(position);
     }
 
     exitCount(): uint32 { return this.after - this.first + (this.normal ? 1 : 0); }
@@ -436,14 +444,14 @@ export class Bodies {
         return body;
     }
 
-    cleanup(id: owned<ScopeTableId>, slot: owned<uint32>, instance: owned<InstanceId | null>): borrow<NodeList | null> {
-        return this.scopes(id).rangeAt(slot).order(this.instances, instance);
+    cleanupCount(id: ScopeTableId, slot: uint32, instance: InstanceId | null): uint32 {
+        return this.scopes(id).rangeAt(slot).cleanupCount(this.instances, instance);
     }
 
     cleanupSource(id: ScopeTableId, slot: uint32, instance: InstanceId | null, index: uint32): NodeId {
-        const order = this.cleanup(id, slot, instance);
-        if (order === null) invalidRange("Invalid cleanup");
-        return order.at(index);
+        const source = this.scopes(id).rangeAt(slot).cleanupSource(this.instances, instance, index);
+        if (source === null) invalidRange("Invalid cleanup");
+        return source;
     }
 
     contextRelease(context: CheckedContext, site: NodeId): ReleaseSlot | null {
@@ -1068,8 +1076,7 @@ export class BodyBuilder {
         const scopes = this.scopes(id);
         const slot = scopes.exitPosition(this.bindings.scopeOf(scope));
         if (slot === null) return null;
-        const order = scopes.rangeAt(slot).order(this.instances, instance);
-        return order === null || position === order.count() ? null : order.at(position);
+        return scopes.rangeAt(slot).cleanupSource(this.instances, instance, position);
     }
 
     formalSlot(source: NodeId): uint32 | null {

@@ -41,7 +41,7 @@ export class Instance {
     private tests: PairIndex;
     private partitions: List<Partition>;
     private releases: List<ReleaseSlot | null> | null;
-    private orders: List<NodeList | null> | null;
+    private orders: List<NodeList> | null;
     private trivial: uint32;
     private published: EntryId | null;
     private phase: ExpansionState;
@@ -131,15 +131,15 @@ export class Instance {
             } else if (closed !== null) closed.append(source);
         }
         if (closed === null) return;
-        if (this.orders === null) this.orders = createList<NodeList | null>();
+        if (this.orders === null) this.orders = createList<NodeList>();
         if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
-        appendRow(this.orders, closed.count() === 0 ? null : closed);
+        appendRow(this.orders, closed);
     }
 
-    cleanup(block: owned<NodeId>, slots: NodeList | null): borrow<NodeList | null> {
-        if (this.orders === null) return slots;
+    projectedOrder(block: owned<NodeId>): borrow<NodeList | null> {
+        if (this.orders === null) return null;
         const row = this.images.lookup(block.index(), 3);
-        return row === null ? slots : rowAt(this.orders, row);
+        return row === null ? null : rowAt(this.orders, row);
     }
 
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
@@ -214,6 +214,10 @@ export class Instances {
     request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
 
     edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
+
+    projectedOrder(id: owned<InstanceId | null>, block: owned<NodeId>): borrow<NodeList | null> {
+        return id === null ? null : this.request(id).projectedOrder(block);
+    }
 
     release(id: InstanceId | null, slot: ReleaseSlot | null): ReleaseSlot | null {
         return id === null || slot === null ? slot : this.request(id).release(slot);

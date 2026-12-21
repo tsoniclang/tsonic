@@ -282,8 +282,7 @@ export class ExitRange {
     }
 
     cleanupCount(): uint32 {
-        const order = this.#data.bodies.cleanup(this.#inventory, this.#slot, this.#specialization);
-        return order === null ? 0 : order.count();
+        return this.#data.bodies.cleanupCount(this.#inventory, this.#slot, this.#specialization);
     }
 
     cleanupSource(index: uint32): NodeRef {
