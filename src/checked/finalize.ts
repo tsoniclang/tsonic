@@ -318,7 +318,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     const file = syntax.file(closure.roots.at(0));
     const name = file.findName("main");
     const family = closure.roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
-    if (family === null || family.at(0).index() !== selected.index()) {
+    if (family === null || family.first.index() !== selected.index()) {
         throw new Error("Crossed application root");
     }
     return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies,

@@ -3,7 +3,7 @@ import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
-import { type Alternatives, argumentsReady, commitArguments, JointFamily, select } from "./selection.js";
+import { type Alternatives, argumentsReady, candidateAt, commitArguments, JointFamily, select } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -54,7 +54,7 @@ function callSlot(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, n
     if (!argumentsReady(syntax, node, builder, literals)) return null;
     const winner = select(syntax, node, builder, headers, candidates, literals, alternatives, locals, reports);
     if (winner === null) return null;
-    const declaration = candidates.at(winner.position);
+    const declaration = candidateAt(builder.bindings, candidates, winner.position);
     const signature = winner.signature;
     const types = headers.types();
     if (!commitArguments(syntax, node, builder, types, signature, literals, reports)) return null;

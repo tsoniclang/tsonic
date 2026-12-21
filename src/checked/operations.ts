@@ -789,7 +789,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (target === null || target === "Absence" || target.kind !== "Family"
                 || (value && (target.count() !== 1 || external !== null && headers.external.at(syntax, definition, external).unsafe()))
                 || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
-                || target.at(operation.slot).index() !== operation.declaration.index()
+                || bindings.overload(target, operation.slot).index() !== operation.declaration.index()
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                 || (operation.actuals === null && ((external === null && bodies.entryFor(operation.declaration) === null)
                     || operation.type.index() !== headers.callableType(operation.declaration).index()))

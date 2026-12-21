@@ -15,7 +15,7 @@ import { numeric, type Types } from "../types/formation.js";
 import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
 import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, type Candidates, candidatesFor, updateOperator } from "./arithmetic.js";
-import { Alternatives, type Methods } from "./selection.js";
+import { Alternatives, candidateAt, type Methods } from "./selection.js";
 import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
@@ -121,7 +121,7 @@ export class Visit {
                 return peer !== null && numeric(types.kind(peer.type)) !== null ? peer.type : null;
             }
             if (this.candidates.count() !== 1) return null;
-            const only = this.candidates.at(0);
+            const only = candidateAt(bindings, this.candidates, 0);
             if (!builder.preparation.requireHeader(syntax, headers.inputs, only, this.node, reports)) return null;
             if (!headers.resolved(only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(only), this.dependent);
@@ -262,7 +262,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return null;
     }
     if (target.kind === "Family") {
-        const first = target.at(0);
+        const first = target.first;
         if (target.count() !== 1 || syntax.typeParameterCount(bindings.definition(first)) !== 0) {
             reports.report(Finding.unselected(syntax.span(node), syntax.span(bindings.nameNode(first))));
             return null;

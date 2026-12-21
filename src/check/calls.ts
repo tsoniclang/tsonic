@@ -13,7 +13,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select } from "./selection.js";
+import { type Alternatives, argumentType, argumentsReady, candidateAt, candidateType, type Methods, commitArguments, mismatch, select } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceBuild, ResourceCall, type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveClosure, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, ExternalCall, UnsafeAction, SourceCall, ValueCall } from "./operations.js";
@@ -33,7 +33,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         return arrayTarget(syntax, headers, builder, node, value, reports);
     }
     if (value === "Absence" || value.kind !== "Constructor") {
-        const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
+        const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.first)
             : value.kind === "Constant" ? bindings.nameNode(value.owner)
             : value.kind === "Local" ? syntax.child(value.declaration, 0)
             : value.kind === "StaticParameter" ? syntax.child(value.binder, 0)
@@ -151,11 +151,11 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         signature = value.type;
     } else {
         if ((callee.kind !== "Family" && callee.kind !== "Methods") || callee.count() !== 1) return null;
-        const only = callee.at(0);
+        const only = candidateAt(builder.bindings, callee, 0);
         const definition = syntax.definition(only.index());
         if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(only)) return null;
-        signature = candidateType(headers, callee, 0);
+        signature = candidateType(headers, callee, 0, only);
     }
     if (types.parameterCount(signature) !== syntax.argumentCount(call)) return null;
     return types.parameterType(signature, child - syntax.firstArgument(call));
@@ -369,7 +369,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
     if (named.kind === "Family" || named.kind === "Methods") {
         const winner = select(syntax, call, builder, headers, named, literals, alternatives, locals, reports);
         if (winner === null) return null;
-        const declaration = named.at(winner.position);
+        const declaration = candidateAt(builder.bindings, named, winner.position);
         const signature = winner.signature;
         if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
         const supplied = syntax.typeArguments(call);

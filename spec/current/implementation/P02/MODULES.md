@@ -118,7 +118,9 @@ Never use the display path as identity, even when every file has the same path.
   new missing names or entry errors caused only by the first failure.
 - For each file and name distinguish local and public namespaces. Each can
   contain both a type and a value family. A named direct export exposes only
-  exported overloads, in source order. A local export list explicitly
+  exported overloads, in source order. Reuse the descriptor when all
+  declarations are exported. A proper nonempty subset gets its own
+  descriptor and stores only its additional declarations. A local export list explicitly
   exposes the named local binding. A type-only link never forwards values.
   Clashing contributions to the same namespace are BIND01, not overloads
   merged across modules. Discard pending edges at settlement.

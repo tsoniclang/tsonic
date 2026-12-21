@@ -12,7 +12,7 @@ import type { View } from "./dependencies.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 import type { Place, PlaceId } from "./places.js";
-import type { Methods, ViableCandidates } from "./selection.js";
+import { candidateAt, type Methods, type ViableCandidates } from "./selection.js";
 
 class Write implements ImplicitlyCopyable {
     private readonly level: uint32;
@@ -157,7 +157,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
                 effect.include(read);
                 continue;
             }
-            const definition = syntax.definition(family.at(candidates.position(index)).index());
+            const definition = syntax.definition(candidateAt(builder.bindings, family, candidates.position(index)).index());
             const position = headers.external.position(definition);
             const rule = position === null ? null : headers.external.at(syntax, definition, position).parameter(slot).normalWrite();
             effect.include(mutation(types, signature, slot, place, rule));

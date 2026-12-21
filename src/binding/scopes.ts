@@ -53,7 +53,7 @@ export type InputSource = Local | Parameter | Constant;
 export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
 
 export function sameOperatorFamily(left: Family, right: Family): boolean {
-    return left.at(0).index() === right.at(0).index();
+    return left.first.index() === right.first.index();
 }
 
 function operatorPosition(slot: SlotOperator): uint32 {
@@ -73,7 +73,7 @@ class OperatorGroup {
     constructor(tablePosition: uint32, operator: SlotOperator, first: DeclarationId) {
         this.tablePosition = tablePosition;
         this.operator = operator;
-        this.family = new Family(first);
+        this.family = Family.single(first);
     }
 }
 
@@ -161,6 +161,10 @@ export class Bindings {
     family(name: NameId): Family | null {
         const value = this.symbols.value(name, false);
         return value !== null && value.kind === "Family" ? value : null;
+    }
+
+    overload(family: Family, position: uint32): DeclarationId {
+        return this.rows.heads.overload(family, position);
     }
 
     exportedValue(name: NameId): Family | null {
@@ -467,7 +471,7 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
     }
     if (table === "Absence" || table.kind !== "OperatorTable") {
         const original = table === "Absence" ? null : table.kind === "Constructor" || table.kind === "Constant" ? bindings.nameNode(table.owner)
-            : table.kind === "Family" ? bindings.nameNode(table.at(0)) : null;
+            : table.kind === "Family" ? bindings.nameNode(table.first) : null;
         return reports.report(Finding.operator("OP01", syntax.span(base), original === null ? null : syntax.span(original)));
     }
     const slot = operatorKey(syntax.spelling(name));
@@ -475,7 +479,10 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
     const next = rowCount(rows.operatorGroups);
     const known = rows.operators.insert(owner.index(), operatorPosition(slot), next);
     if (known === null) appendRow(rows.operatorGroups, new OperatorGroup(table.position, slot, method));
-    else editRow(rows.operatorGroups, known).family.append(method, bindings.count());
+    else {
+        const extended = rows.heads.extend(rowAt(rows.operatorGroups, known).family, method);
+        editRow(rows.operatorGroups, known).family = extended;
+    }
     rows.operatorMethods.insert(method.index(), 0, known ?? next);
     return true;
 }
@@ -610,7 +617,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
                 || ((value !== null && (value.kind === "DropDecorator" || value.kind === "FinishDecorator")) && target === "Method"))) {
                 rows.decorators.insert(next - 1, 0, value.position);
             } else if (!bindings.broken(name, false)) {
-                const origin = value === "Absence" ? null : value !== null && value.kind === "Family" ? bindings.nameNode(value.at(0))
+                const origin = value === "Absence" ? null : value !== null && value.kind === "Family" ? bindings.nameNode(value.first)
                     : value !== null && (value.kind === "Constructor" || value.kind === "Constant") ? bindings.nameNode(value.owner) : symbols.importedType(name);
                 if (!reports.report(Finding.invalidDecorator(syntax.span(node), syntax.spelling(node),
                     origin === null ? null : syntax.span(origin)))) return null;

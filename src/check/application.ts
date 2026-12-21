@@ -15,11 +15,11 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     const exported = name === null ? null : bindings.exportedValue(name);
     const local = name === null ? null : bindings.family(name);
     const candidates = local ?? exported;
-    const id = candidates === null ? null : candidates.at(0);
+    const id = candidates === null ? null : candidates.first;
     if (id !== null && !headers.resolved(id)) return null;
     if (id !== null && candidates !== null && candidates.count() > 1) {
         for (let slot: uint32 = 1; slot < candidates.count(); slot += 1) {
-            const other = candidates.at(slot);
+            const other = bindings.overload(candidates, slot);
             if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
             if (!headers.resolved(other)) return null;
             if (!headers.sameDomain(id, other)) {
@@ -29,8 +29,8 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         }
         return null;
     }
-    if (id !== null && exported !== null && exported.at(0).index() !== id.index()) {
-        const other = syntax.span(bindings.nameNode(exported.at(0)));
+    if (id !== null && exported !== null && exported.first.index() !== id.index()) {
+        const other = syntax.span(bindings.nameNode(exported.first));
         reports.report(Finding.overloadedEntry(other, syntax.span(bindings.nameNode(id))));
         return null;
     }

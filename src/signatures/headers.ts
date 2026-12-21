@@ -340,7 +340,7 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
         if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return false;
         const shape = formation.kinds.shape(id);
         const prior = operator === null ? families.insert(syntax.nameId(name).index(), shape, position)
-            : operators.insert(operator.family.at(0).index(), shape, position);
+            : operators.insert(operator.family.first.index(), shape, position);
         const group = prior ?? position;
         const domain = formation.substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));

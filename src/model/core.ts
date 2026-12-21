@@ -111,7 +111,7 @@ export class OverflowScope implements ImplicitlyCopyable {
 
 export type DecoratorKind = "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
 
-export class CoreDecorator {
+export class CoreDecorator implements ImplicitlyCopyable {
     readonly kind: DecoratorKind;
     readonly name: "reference" | "drop" | "finish";
     readonly position: uint32;
@@ -123,7 +123,7 @@ export class CoreDecorator {
     }
 }
 
-export class MutableAccess {
+export class MutableAccess implements ImplicitlyCopyable {
     readonly kind: "MutableAccess";
     readonly name: "mut";
     readonly position: uint32;
@@ -135,7 +135,7 @@ export class MutableAccess {
     }
 }
 
-export class OriginContract {
+export class OriginContract implements ImplicitlyCopyable {
     readonly kind: "OriginContract";
     readonly name: "origins";
     readonly position: uint32;
@@ -147,7 +147,7 @@ export class OriginContract {
     }
 }
 
-export class BorrowAccess {
+export class BorrowAccess implements ImplicitlyCopyable {
     readonly kind: "BorrowAccess";
     readonly name: "borrow";
     readonly position: uint32;
@@ -159,7 +159,7 @@ export class BorrowAccess {
     }
 }
 
-export class OwnedAccess {
+export class OwnedAccess implements ImplicitlyCopyable {
     readonly kind: "OwnedAccess";
     readonly name: "owned";
     readonly position: uint32;
@@ -178,7 +178,7 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
     return offered !== null && (required === "Movable" || offered === required || offered === "ImplicitlyCopyable");
 }
 
-export class Capability {
+export class Capability implements ImplicitlyCopyable {
     readonly kind: "Capability";
     readonly name: TransferCapability | ThreadCapability;
     readonly position: uint32;
@@ -190,7 +190,7 @@ export class Capability {
     }
 }
 
-export class OperatorTable {
+export class OperatorTable implements ImplicitlyCopyable {
     readonly kind: "OperatorTable";
     readonly name: "operators";
     readonly position: uint32;
@@ -202,7 +202,7 @@ export class OperatorTable {
     }
 }
 
-export class ConstructorBound {
+export class ConstructorBound implements ImplicitlyCopyable {
     readonly kind: "ConstructorBound";
     readonly name: "typefn";
     readonly position: uint32;

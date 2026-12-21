@@ -261,7 +261,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (binding.kind === "Family") {
             if (!reports.admitWork("dependency", binding.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < binding.count(); slot += 1) {
-                if (syntax.isTemplate(binding.at(slot).index())) return false;
+                if (syntax.isTemplate(bindings.overload(binding, slot).index())) return false;
             }
         }
     }

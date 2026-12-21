@@ -36,7 +36,7 @@ even on a rejecting path. The `Bindings` owner supplies:
 | `definition(id)` and `nameNode(id)` | The actual owning node IDs |
 | `blockScope(id)`, `blockNode(scope)` | Exact function body scope and its block |
 | `ownerOf(scope)` | Enclosing declaration for a body, absent for module scope |
-| `family(name)` | Local value family with ordered `count()` and `at(position)`, or absence |
+| `family(name)` | Local value family with `count()`, `first` and ordered `bindings.overload(family, position)`, or absence |
 | `exportedValue(name)` | Externally visible family for this spelling, or absence |
 | `link(site)` | Source and original declaration targets for a named edge, or absence |
 | `exported(syntax, id)` | `syntax.isExported(definition(id))`, with the same module's syntax, no retained loan or duplicate bit |
@@ -65,6 +65,12 @@ first for diagnostics; a third duplicate also points to the first.
 The [signature owner](../P02/SIGNATURES.md) compares the actual input
 domains. Do not promote this fact about the zero-arity grammar into a
 language ban on overloads.
+
+Store the first declaration of each overload family directly. Only
+families with additional declarations need a tail in the binder. A
+copied descriptor identifies that tail and the exact visible width.
+A named link, operator group or candidate reader never owns or extends
+a tail. Use the same checked position for selection and observation.
 
 ## 3. Downstream contract
 

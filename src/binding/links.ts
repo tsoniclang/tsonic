@@ -2,14 +2,14 @@ import { type StandardModule, type CoreCatalog, type CoreDeclaration, type CoreT
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { components } from "./components.js";
 
-export class TypeBinding {
+export class TypeBinding implements ImplicitlyCopyable {
     readonly kind: "Source";
     readonly owner: DeclarationId;
     readonly site: NodeId;
@@ -23,49 +23,40 @@ export class TypeBinding {
     }
 }
 
-export class Family {
+export class Family implements ImplicitlyCopyable {
     readonly kind: "Family";
-    private readonly first: DeclarationId;
-    private rest: Uint32Vector | null;
+    readonly first: DeclarationId;
+    private readonly tail: uint32 | null;
+    private readonly width: uint32;
 
-    constructor(first: DeclarationId) {
+    private constructor(first: DeclarationId, tail: uint32 | null, width: uint32) {
         this.kind = "Family";
-        this.rest = null;
         this.first = first;
+        this.tail = tail;
+        this.width = width;
     }
 
-    count(): uint32 { return 1 + (this.rest === null ? 0 : this.rest.count()); }
+    static single(first: DeclarationId): Family { return new Family(first, null, 1); }
 
-    at(position: uint32): DeclarationId {
+    count(): uint32 { return this.width; }
+
+    at(tails: List<Uint32Vector> | null, position: uint32): DeclarationId {
         if (position === 0) return this.first;
-        if (this.rest === null) invalidRange("Invalid overload");
-        return new DeclarationId(this.rest.at(position - 1));
+        if (tails === null || this.tail === null || position >= this.width) invalidRange("Invalid overload");
+        return new DeclarationId(rowAt(tails, this.tail).at(position - 1));
     }
 
-    append(this: mut<Family>, id: DeclarationId, maximum: uint32): void {
-        if (this.rest === null) this.rest = new Uint32Vector(maximum);
-        this.rest.append(id.index());
-    }
-
-    visible(syntax: Syntax): Family | null {
-        let count: uint32 = 0;
-        for (let slot: uint32 = 0; slot < this.count(); slot += 1) {
-            if (syntax.isExported(syntax.definition(this.at(slot).index()))) count += 1;
-        }
-        if (count === 0) return null;
-        if (count === this.count()) return this;
-        let subset: Family | null = null;
-        for (let slot: uint32 = 0; slot < this.count(); slot += 1) {
-            const id = this.at(slot);
-            if (!syntax.isExported(syntax.definition(id.index()))) continue;
-            if (subset === null) subset = new Family(id);
-            else subset.append(id, count);
-        }
-        return subset;
+    extend(tails: mut<List<Uint32Vector>>, id: DeclarationId, maximum: uint32): Family {
+        const slot = this.tail ?? rowCount(tails);
+        if (this.tail === null) appendRow(tails, new Uint32Vector(maximum));
+        let members = editRow(tails, slot);
+        if (members.count() !== this.width - 1 || this.width >= maximum) throw new Error("Invalid overload extension");
+        members.append(id.index());
+        return new Family(this.first, slot, this.width + 1);
     }
 }
 
-export class Constructor {
+export class Constructor implements ImplicitlyCopyable {
     readonly kind: "Constructor";
     readonly owner: DeclarationId;
 
@@ -75,7 +66,7 @@ export class Constructor {
     }
 }
 
-export class Constant {
+export class Constant implements ImplicitlyCopyable {
     readonly kind: "Constant";
     readonly owner: DeclarationId;
 
@@ -90,7 +81,7 @@ export type ModuleValue = SourceValue | CoreValue;
 
 function firstSource(value: ModuleValue | null): DeclarationId | null {
     if (value !== null && (value.kind === "Constructor" || value.kind === "Constant")) return value.owner;
-    return value !== null && value.kind === "Family" ? value.at(0) : null;
+    return value !== null && value.kind === "Family" ? value.first : null;
 }
 
 export class Heads {
@@ -100,11 +91,13 @@ export class Heads {
     typeNames: Uint32Vector;
     private values: Uint32Vector;
     private sourceValues: List<SourceValue>;
+    private tails: List<Uint32Vector> | null;
     private published: List<SourceValue | null>;
 
     constructor(syntax: Syntax, core: CoreCatalog) {
         this.types = createList<TypeBinding | CoreDeclaration>();
         this.sourceValues = createList<SourceValue>();
+        this.tails = null;
         this.published = createList<SourceValue | null>();
         this.syntax = syntax;
         this.core = core;
@@ -147,21 +140,48 @@ export class Heads {
         const head = this.syntax.kind(this.syntax.definition(id.index()));
         if (row === 0) {
             appendRow(this.sourceValues, head === "Class" ? new Constructor(id)
-                : head === "ModuleConstant" ? new Constant(id) : new Family(id));
+                : head === "ModuleConstant" ? new Constant(id) : Family.single(id));
             this.values.replace(name.index(), rowCount(this.sourceValues));
         } else {
-            let prior = editRow(this.sourceValues, row - 1);
+            const prior = rowAt(this.sourceValues, row - 1);
             if ((head !== "Function" && head !== "ExternalFunction") || prior.kind !== "Family") return firstSource(prior);
-            prior.append(id, this.syntax.definitionCount());
+            const extended = this.extend(prior, id);
+            replaceRow(this.sourceValues, row - 1, extended);
         }
         return null;
+    }
+
+    overload(family: Family, position: uint32): DeclarationId {
+        return family.at(this.tails, position);
+    }
+
+    extend(this: mut<Heads>, family: Family, id: DeclarationId): Family {
+        if (this.tails === null) this.tails = createList<Uint32Vector>();
+        return family.extend(this.tails, id, this.syntax.definitionCount());
+    }
+
+    private visible(this: mut<Heads>, family: Family): Family | null {
+        let count: uint32 = 0;
+        for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
+            if (this.syntax.isExported(this.syntax.definition(this.overload(family, slot).index()))) count += 1;
+        }
+        if (count === 0) return null;
+        if (count === family.count()) return family;
+        let subset: Family | null = null;
+        for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
+            const id = this.overload(family, slot);
+            if (!this.syntax.isExported(this.syntax.definition(id.index()))) continue;
+            subset = subset === null ? Family.single(id) : this.extend(subset, id);
+        }
+        return subset;
     }
 
     close(this: mut<Heads>): void {
         for (let row: uint32 = 0; row < rowCount(this.sourceValues); row += 1) {
             const value = rowAt(this.sourceValues, row);
-            appendRow(this.published, value.kind === "Family" ? value.visible(this.syntax)
-                : this.syntax.isExported(this.syntax.definition(value.owner.index())) ? value : null);
+            const exported = value.kind === "Family" ? this.visible(value)
+                : this.syntax.isExported(this.syntax.definition(value.owner.index())) ? value : null;
+            appendRow(this.published, exported);
         }
     }
 
@@ -184,7 +204,7 @@ export class Heads {
     }
 }
 
-class Targets {
+class Targets implements ImplicitlyCopyable {
     readonly type: uint32;
     readonly value: ModuleValue | null;
 
@@ -194,7 +214,7 @@ class Targets {
     }
 }
 
-export class NamedLink {
+export class NamedLink implements ImplicitlyCopyable {
     readonly module: uint32 | StandardModule;
     readonly type: TypeBinding | CoreType | null;
     readonly value: ModuleValue | null;

@@ -5,10 +5,11 @@ import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } f
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { MethodSelection } from "./operations.js";
+import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
@@ -77,7 +78,7 @@ export class Methods {
     at(slot: uint32): DeclarationId { return this.method(slot).declaration; }
 }
 
-export class JointFamily {
+export class JointFamily implements ImplicitlyCopyable {
     readonly kind: "JointFamily";
     private readonly first: Family;
     private readonly second: Family;
@@ -90,9 +91,9 @@ export class JointFamily {
 
     count(): uint32 { return this.first.count() + this.second.count(); }
 
-    at(position: uint32): DeclarationId {
+    at(bindings: Bindings, position: uint32): DeclarationId {
         const offset = this.first.count();
-        return position < offset ? this.first.at(position) : this.second.at(position - offset);
+        return position < offset ? bindings.overload(this.first, position) : bindings.overload(this.second, position - offset);
     }
 }
 
@@ -182,8 +183,14 @@ function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, type
 
 type Candidates = Family | JointFamily | Methods;
 
-export function candidateType(headers: Headers, family: Candidates, slot: uint32): TypeId {
-    return family.kind === "Methods" ? family.method(slot).type : headers.callableType(family.at(slot));
+export function candidateAt(bindings: Bindings, family: Candidates, slot: uint32): DeclarationId {
+    if (family.kind === "Methods") return family.at(slot);
+    if (family.kind === "JointFamily") return family.at(bindings, slot);
+    return bindings.overload(family, slot);
+}
+
+export function candidateType(headers: Headers, family: Candidates, slot: uint32, declaration: DeclarationId): TypeId {
+    return family.kind === "Methods" ? family.method(slot).type : headers.callableType(declaration);
 }
 
 function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, operands: PendingOperands,
@@ -216,7 +223,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             retained += 1;
         }
         if (retained === 0) {
-            const definition = syntax.definition(family.at(firstPosition).index());
+            const definition = syntax.definition(candidateAt(builder.bindings, family, firstPosition).index());
             reports.report(wrongArgument(syntax, call, builder, types, firstSignature, slot, definition, operands));
             return false;
         }
@@ -235,7 +242,7 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     } else winner = rankCandidates(syntax, call, builder, headers, family, literals, alternatives, locals, reports);
     if (winner === null) return null;
     const types = headers.types();
-    const owner = family.at(winner.position);
+    const owner = candidateAt(builder.bindings, family, winner.position);
     if (previewed) {
         const wrong = mismatch(syntax, call, builder, types, winner.signature, syntax.definition(owner.index()), literals, reports,
             null);
@@ -271,12 +278,12 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     let inference: Finding | null = null;
     let fulfilled: PairIndex | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
-        const declaration = family.at(slot);
+        const declaration = candidateAt(builder.bindings, family, slot);
         const definition = syntax.definition(declaration.index());
         if (syntax.parameterCount(definition) !== count) continue;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, declaration, call, reports)) return null;
         if (!headers.resolved(declaration)) return null;
-        const template = candidateType(headers, family, slot);
+        const template = candidateType(headers, family, slot, declaration);
         let candidate: Candidate;
         if (syntax.typeParameterCount(definition) === 0 && syntax.typeArguments(call) === null) {
             candidate = new Candidate(slot, template, null, null);
@@ -314,7 +321,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     }
     if (applicable === null) {
         if (single !== null) return single;
-        const first = syntax.definition(family.at(0).index());
+        const first = syntax.definition(candidateAt(builder.bindings, family, 0).index());
         reports.report(rejected ?? inference ?? Finding.callArity(site, syntax.span(syntax.definitionName(first)),
             syntax.parameterCount(first), count));
         return null;
@@ -338,7 +345,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (index === best) continue;
         if (dominates(syntax, call, builder, types, signature, other.signature, literals, reports)) continue;
         if (!reports.stopped()) {
-            const name = syntax.definitionName(syntax.definition(family.at(other.position).index()));
+            const name = syntax.definitionName(syntax.definition(candidateAt(builder.bindings, family, other.position).index()));
             reports.report(Finding.ambiguousCall(site, syntax.span(name)));
         }
         return null;

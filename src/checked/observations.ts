@@ -94,7 +94,7 @@ export class CheckedLink {
             return issueCredential(this.#data.refs.declaration, family.owner.index());
         }
         if (family === null || family.kind !== "Family") invalidRange("Not a source family");
-        return issueCredential(this.#data.refs.declaration, family.at(position).index());
+        return issueCredential(this.#data.refs.declaration, this.#data.bindings.overload(family, position).index());
     }
 }
 
