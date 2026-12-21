@@ -12,108 +12,31 @@ export type LexicalCode = "SYN01" | "SYN02" | "SYN07" | "SYN08" | "SYN09" | "SYN
 
 export type LinkCode = "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06";
 
+export type EvaluationFailureCode = "CONST02" | "CONST03";
+export type ReleaseCode = "DROP01" | "DROP02" | "DROP03" | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01";
+export type SuspensionCode = "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01";
+export type ResourceCode = "RESOURCE01" | "LOCK01" | "LOCK02";
+export type ExternalCode = "EXTERNAL01" | "EXTERNAL02" | "UNSAFE01" | "UNSAFE02" | "UNSAFE03";
+export type ConstantCode = "CONST01" | EvaluationFailureCode | "CONST04";
+export type SimpleCode = "ARROW01" | "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01"
+    | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10";
+export type OperatorCode = "OP01" | "OP02" | "OP03";
+export type CapabilityCode = "CAP01" | "CAP02" | "CAP03" | "CAP04";
+export type AccessCode = "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02" | "ORIGIN01"
+    | "ORIGIN02" | "LOAN01" | "LOAN02";
+export type LocalCode = "LOCAL01" | "LOCAL02" | "LOCAL03";
+export type MemberCode = "CALL06" | "BOUND01" | "IMPL01" | "IMPL02" | "SIG07" | "SIG06" | "FIELD01" | "FIELD02"
+    | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06";
+export type BoundCode = "NUM04" | "INDEX01";
+export type MismatchCode = "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03";
+
 export type SourceCode =
-    | LexicalCode
-    | "SYN03"
-    | "SYN04"
-    | "SYN05"
-    | "SYN06"
-    | "BIND01"
-    | "BIND02"
-    | "BIND03"
-    | "BIND04"
-    | "BIND05"
-    | LinkCode
-    | "SIG01"
-    | "SIG02"
-    | "SIG03"
-    | "SIG04"
-    | "SIG05"
-    | "SIG06"
-    | "SIG07"
-    | "SIG08"
-    | "SIG09"
-    | "SIG10"
-    | "KIND01"
-    | "KIND02"
-    | "KIND03"
-    | "BOUND01"
-    | "OP01"
-    | "OP02"
-    | "OP03"
-    | "IMPL01"
-    | "IMPL02"
-    | "CAP01"
-    | "CAP02"
-    | "CAP03"
-    | "CAP04"
-    | "LOCAL01"
-    | "LOCAL02"
-    | "LOCAL03"
-    | "FIELD01"
-    | "FIELD02"
-    | "FIELD03"
-    | "FIELD04"
-    | "FIELD05"
-    | "FIELD06"
-    | "ENTRY01"
-    | "ENTRY02"
-    | "ENTRY03"
-    | "ENTRY04"
-    | "ENTRY05"
-    | "BODY01"
-    | "BODY02"
-    | "BODY03"
-    | "BODY04"
-    | "BODY05"
-    | "ARROW01"
-    | "ARROW02"
-    | "EXTERNAL01"
-    | "EXTERNAL02"
-    | "UNSAFE01"
-    | "UNSAFE02"
-    | "UNSAFE03"
-    | "RESOURCE01"
-    | "LOCK01"
-    | "LOCK02"
-    | "SUSPEND01"
-    | "SUSPEND02"
-    | "SUSPEND03"
-    | "SEND01"
-    | "LOOP01"
-    | "LOOP02"
-    | "CONST01"
-    | "CONST02"
-    | "CONST03"
-    | "CONST04"
-    | "CALL01"
-    | "CALL02"
-    | "CALL03"
-    | "CALL04"
-    | "CALL05"
-    | "CALL06"
-    | "ACCESS01"
-    | "ACCESS02"
-    | "ACCESS03"
-    | "MOVE01"
-    | "MOVE02"
-    | "INDEX01"
-    | "INDEX02"
-    | "ORIGIN01"
-    | "ORIGIN02"
-    | "LOAN01"
-    | "LOAN02"
-    | "DROP01"
-    | "DROP02"
-    | "DROP03"
-    | "FINISH01"
-    | "FINISH02"
-    | "FINISH03"
-    | "CLOSE01"
-    | "NUM01"
-    | "NUM02"
-    | "NUM03"
-    | "NUM04";
+    | SimpleCode | LinkCode | OperatorCode | CapabilityCode | AccessCode | LocalCode | MemberCode
+    | BoundCode | MismatchCode | ReleaseCode | SuspensionCode | ResourceCode | ExternalCode | ConstantCode
+    | "SYN03" | "SYN04" | "SYN05" | "SYN06"
+    | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "BIND05"
+    | "SIG03" | "SIG04" | "KIND01" | "KIND02" | "KIND03"
+    | "ENTRY02" | "ENTRY04" | "BODY01" | "BODY05" | "LOOP02" | "CALL02" | "CALL04" | "CALL05";
 
 export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
 export type SemanticCharge = "specialization" | "conformance" | "flow" | "access" | "storage" | "constant" | "literal" | "candidate" | "resolution" | "binding" | "dependency" | "headers" | "alternatives" | "ordering" | "bodies"

@@ -1,6 +1,7 @@
 import type { BodyBuilder } from "../check/contexts.js";
 import type { ActionKind } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
+import type { EvaluationFailureCode } from "../model/limits.js";
 import type { Span } from "../model/span.js";
 import { type EvaluationFault, Finding, type Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
@@ -44,7 +45,7 @@ function origin(syntax: Syntax, primary: Span, site: NodeId, stack: List<Step>, 
 }
 
 export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: List<Step>,
-    cause: "CONST02" | "CONST03", reports: mut<Reports>): null {
+    cause: EvaluationFailureCode, reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
     if (trace !== null) reports.report(Finding.constant(cause, primary, trace.first, trace.trail, null));

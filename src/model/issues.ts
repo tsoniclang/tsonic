@@ -3,7 +3,9 @@ import { unreachable, type NonVoidKind } from "./core.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, Counter, type EvaluationSite, EvaluationTrail, type LexicalCode, LimitIssue, type LinkCode,
-    type SemanticCharge, type SourceCode, type SyntaxCharge } from "./limits.js";
+    type SemanticCharge, type SourceCode, type SyntaxCharge, type SimpleCode, type OperatorCode, type CapabilityCode,
+    type AccessCode, type LocalCode, type MemberCode, type BoundCode, type MismatchCode, type ReleaseCode,
+    type SuspensionCode, type ResourceCode, type ExternalCode, type ConstantCode } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
@@ -38,20 +40,20 @@ export class Finding {
         this.spelling = spelling;
     }
 
-    static release(code: "DROP01" | "DROP02" | "DROP03" | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01",
+    static release(code: ReleaseCode,
         span: Span, related: Span | null): Finding {
         return new Finding(code, span, related, null, null, null, null, null);
     }
 
-    static suspension(code: "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01", span: Span, related: Span | null): Finding {
+    static suspension(code: SuspensionCode, span: Span, related: Span | null): Finding {
         return new Finding(code, span, related, null, null, null, null, null);
     }
 
-    static resource(code: "RESOURCE01" | "LOCK01" | "LOCK02", span: Span, related: Span | null): Finding {
+    static resource(code: ResourceCode, span: Span, related: Span | null): Finding {
         return new Finding(code, span, related, null, null, null, null, null);
     }
 
-    static external(code: "EXTERNAL01" | "EXTERNAL02" | "UNSAFE01" | "UNSAFE02" | "UNSAFE03", span: Span, related: Span | null): Finding {
+    static external(code: ExternalCode, span: Span, related: Span | null): Finding {
         return new Finding(code, span, related, null, null, null, null, null);
     }
 
@@ -61,12 +63,12 @@ export class Finding {
         return new Finding("LOOP02", call, dependency, null, null, null, null, trail);
     }
 
-    static constant(code: "CONST01" | "CONST02" | "CONST03" | "CONST04", request: Span,
+    static constant(code: ConstantCode, request: Span,
         origin: Span, trail: List<Span>, fault: EvaluationFault | null): Finding {
         return new Finding(code, request, origin, null, fault, null, null, trail);
     }
 
-    static simple(code: "ARROW01" | "LOOP01" | "NUM03" | LexicalCode | "ENTRY01" | "ENTRY03" | "ENTRY05" | "SIG01" | "SIG02" | "SIG05" | "SIG08" | "SIG09" | "SIG10", span: Span): Finding {
+    static simple(code: SimpleCode, span: Span): Finding {
         return new Finding(code, span, null, null, null, null, null, null);
     }
 
@@ -114,7 +116,7 @@ export class Finding {
         return new Finding("SIG03", span, definition, expected, actual, null, null, null);
     }
 
-    static operator(code: "OP01" | "OP02" | "OP03", span: Span, origin: Span | null): Finding {
+    static operator(code: OperatorCode, span: Span, origin: Span | null): Finding {
         return new Finding(code, span, origin, null, null, null, null, null);
     }
 
@@ -150,19 +152,19 @@ export class Finding {
         return new Finding("CALL02", span, origin, expected, actual, null, null, null);
     }
 
-    static capability(code: "CAP01" | "CAP02" | "CAP03" | "CAP04", site: Span, related: Span | null): Finding {
+    static capability(code: CapabilityCode, site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null, null);
     }
 
-    static access(code: "ARROW02" | "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01" | "MOVE02" | "ORIGIN01" | "ORIGIN02" | "LOAN01" | "LOAN02", site: Span, related: Span | null): Finding {
+    static access(code: AccessCode, site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null, null);
     }
 
-    static local(code: "LOCAL01" | "LOCAL02" | "LOCAL03", site: Span, origin: Span): Finding {
+    static local(code: LocalCode, site: Span, origin: Span): Finding {
         return new Finding(code, site, origin, null, null, null, null, null);
     }
 
-    static member(code: "CALL06" | "BOUND01" | "IMPL01" | "IMPL02" | "SIG07" | "SIG06" | "FIELD01" | "FIELD02" | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06",
+    static member(code: MemberCode,
         site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null, null);
     }
@@ -175,7 +177,7 @@ export class Finding {
         return new Finding("CALL04", span, declaration, null, null, null, null, null);
     }
 
-    static bound(code: "NUM04" | "INDEX01", count: Span, operand: Span, limit: uint32, actual: uint32): Finding {
+    static bound(code: BoundCode, count: Span, operand: Span, limit: uint32, actual: uint32): Finding {
         return new Finding(code, count, operand, limit, actual, null, null, null);
     }
 
@@ -188,7 +190,7 @@ export class Finding {
         this.requests = position;
     }
 
-    static mismatch(code: "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
+    static mismatch(code: MismatchCode, span: Span, origin: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(code, span, origin, expected, actual, null, null, null);
     }
