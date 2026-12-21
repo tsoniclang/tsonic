@@ -351,6 +351,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 const target = intercept(locals.handler, null);
                 const boundary = target?.site ?? definition;
                 if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
+                action.reach();
                 const close = (cursor.exits ??= new OperandExits()).record(node, boundary, true);
                 if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null, close)) return null;

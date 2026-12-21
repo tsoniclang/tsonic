@@ -544,6 +544,18 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const types = headers.types();
             if (form !== operation.kind || arrow !== null || body === null || operand === null
                 || syntax.functionKind(bindings.definition(declaration)) !== expected) throw new Error("Crossed suspension");
+            if (operation.reached() && types.kind(operand.type) === "Never") throw new Error("Unreachable suspension");
+            for (let index: uint32 = 0; index < operation.count(); index += 1) {
+                const holding = operation.at(index);
+                const role = bodies.useAt(holding.source, context);
+                if (holding.cut.index() !== site.index() || role === null) throw new Error("Crossed continuation");
+                if (holding.role === "Binding") {
+                    if (role !== "BindLocal" && role !== "DeclareLocal" && role !== "Parameter"
+                        && role !== "CatchParameter") throw new Error("Missing continuation binding");
+                } else if (bodies.actionAt(holding.source) === null || syntax.subtreeEnd(holding.source) > site.index()) {
+                    throw new Error("Unprepared continuation operand");
+                }
+            }
             if (operation.kind === "Await") {
                 const input = types.kind(operand.type);
                 if ((input !== "Task" && input !== "Never")

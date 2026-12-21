@@ -212,7 +212,13 @@ value still held by the call at the cut. Roll back both sorts of demand
 with the decision mark. After successful checking, publish one row per
 (suspension, source) on that Await or Yield. The two source domains are
 disjoint: `Binding` denotes a declaration and `Prepared` an operand.
-Read these through `liveCount`, `liveRole` and `liveSource`; never expose
+Expose `reachesSuspension()` from the same reached close edge. An empty
+live set does not decide reachability. A reachable cut with no retained
+values is distinct from an unreachable cut. Check every retained source
+in the same declaration context before publication. Each binding must
+be an actual parameter or local, and each prepared operand must have
+completed before this cut.
+Read these through `liveCount`, `liveRole` and `liveSource`. Never expose
 checker flow cells, prescribe a frame layout or infer a live value from
 its lexical extent alone.
 

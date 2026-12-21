@@ -623,6 +623,8 @@ export class CheckedUse {
         return operation;
     }
 
+    reachesSuspension(): boolean { return this.#suspension().reached(); }
+
     liveCount(): uint32 { return this.#suspension().count(); }
 
     liveSource(position: uint32): NodeRef {

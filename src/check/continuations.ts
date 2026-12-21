@@ -1,7 +1,7 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -47,16 +47,27 @@ class Holding {
 export class Suspension {
     readonly kind: "Await" | "Yield";
     readonly type: TypeId;
-    private readonly live = new List<Holding>();
+    private live: List<Holding> | null = null;
 
     constructor(kind: "Await" | "Yield", type: TypeId) {
         this.kind = kind;
         this.type = type;
     }
 
-    keep(this: mut<Suspension>, holding: Holding): void { this.live.append(holding); }
-    count(): uint32 { return this.live.count(); }
-    at(index: uint32): Holding { return this.live.at(index); }
+    reach(this: mut<Suspension>): void { this.live = new List<Holding>(); }
+    reached(): boolean { return this.live !== null; }
+
+    keep(this: mut<Suspension>, holding: Holding): void {
+        if (this.live === null) throw new Error("Holding on an unreachable suspension");
+        this.live.append(holding);
+    }
+
+    count(): uint32 { return this.live?.count() ?? 0; }
+
+    at(index: uint32): Holding {
+        if (this.live === null) invalidRange("Unreachable suspension");
+        return this.live.at(index);
+    }
 }
 
 export class Continuations {

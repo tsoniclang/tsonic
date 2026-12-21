@@ -351,7 +351,7 @@ possibilities. Common source identity plus:
 | Protected region | On Try, `catchReachable()` and `finallyReachable()` read actual entry edges. `resumesPendingExit()` says whether a pending exit can pass the finalizer (true without one). `continuesNormally()` says whether execution can reach the following statement. |
 | Branch, short circuit or type test | Evaluated discriminator, concrete partitions and conditional continuations. Use `branchOutcome()` on Branch, Conditional, Coalesce, AndThen and OrElse. For the binary forms Then denotes delivery from the left and Else from the right. Preserve reached evaluation even when only one side can deliver normally. |
 | Block, loop or abrupt exit | Scope identities, source action, destination and ordered exit obligations. No target blocks. |
-| Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. |
+| Function value, suspension or deferred action | Input/capture contracts, actual environment origins, continuation-live owned storage and close obligations. On Await and Yield, `reachesSuspension()` distinguishes a possible suspension with empty live storage from an operation that cannot reach its suspension point. |
 
 Every executable construct and relevant declaration, including a compiler-only
 position, has one classified use per applicable context. Punctuation and
