@@ -7,15 +7,15 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
+import { type CopyRequirement, supportsCopy } from "../types/relations.js";
 import type { Annotations } from "./annotations.js";
 
 export class Claim {
     readonly owner: uint32;
     readonly name: NodeId;
-    readonly requirement: "Copyable" | "ImplicitlyCopyable";
+    readonly requirement: CopyRequirement;
 
-    constructor(owner: uint32, name: NodeId, requirement: "Copyable" | "ImplicitlyCopyable") {
+    constructor(owner: uint32, name: NodeId, requirement: CopyRequirement) {
         this.owner = owner;
         this.name = name;
         this.requirement = requirement;

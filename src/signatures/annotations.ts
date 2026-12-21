@@ -16,9 +16,9 @@ import { Substitutions, ValueRequirements } from "../types/substitution.js";
 
 export class Annotations {
     private rows: Uint32Vector;
-    readonly loans: LoanPositions;
+    loans: LoanPositions;
     private conventions: PairIndex;
-    private readonly interfaces: PairIndex;
+    private interfaces: PairIndex;
 
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         this.interfaces.insert(id.index(), 0, template.index());
@@ -240,7 +240,7 @@ export class SignatureFormation {
         this.active.append(range.position);
     }
 
-    readonly annotations: Annotations;
+    annotations: Annotations;
     private items: TypeList;
     substitutions: Substitutions;
 
@@ -255,7 +255,7 @@ export class SignatureFormation {
         this.annotations = new Annotations(nodes);
     }
 
-    readonly kinds: Kinds;
+    kinds: Kinds;
 
     binders(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, id: DeclarationId,
         types: mut<Types>): void {

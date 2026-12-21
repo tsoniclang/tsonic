@@ -400,7 +400,12 @@ infer a missing member from an incomplete table. Resume the instance at
 the unfinished occurrence without repeating earlier linked operations.
 Close overload domains, interface checks, storage and copy obligations
 in canonical order after the last waiting header. Discard dependency
-cursors before publication.
+cursors before publication. Keep one type table and one set of
+annotation decisions for the session. While forming signatures, use
+the active annotation owner for both writes and reads. After checking
+all applications and closing the last domain obligations, transfer the
+decisions into the completed headers and release the formation scratch.
+Storage checks and published readers use those decisions directly.
 
 ## Open function headers
 
