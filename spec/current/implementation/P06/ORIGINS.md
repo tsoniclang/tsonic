@@ -189,6 +189,10 @@ the containing location immediately before the first dynamic index.
 Only the originating table can resolve those positions. Never retain a
 parent address across an insertion. An unknown index still creates a
 distinct projection. Its possible overlap includes the entire prefix.
+For invalidation, visit only tracked descendants under that prefix.
+Schedule child groups by position and resolve each child in the same
+table before changing its flow state. Charge every visited edge, even
+for a leaf. A payload write preserves the exact root refinement.
 A candidate preview uses the same established positions. Transfer the
 table for that preview and restore it before applying the result.
 An observation that outlives this invocation must save the actual

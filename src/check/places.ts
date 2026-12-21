@@ -1,7 +1,7 @@
 import { DeclarationList } from "../model/id-lists.js";
 import type { Origin } from "../types/origins.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -245,8 +245,13 @@ export class Places {
         }
     }
 
-    trackedChildren(place: Place): borrow<List<PlaceId>> | null {
-        const slot = this.active.lookup(place.id.index(), 1);
-        return slot === null ? null : rowAt(this.children, slot);
+    groupCount(): uint32 { return rowCount(this.children); }
+
+    childGroup(place: Place): uint32 | null { return this.active.lookup(place.id.index(), 1); }
+
+    childCount(group: uint32): uint32 { return rowCount(rowAt(this.children, group)); }
+
+    trackedChild(group: uint32, index: uint32): Place {
+        return this.at(rowAt(rowAt(this.children, group), index));
     }
 }

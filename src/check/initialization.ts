@@ -710,19 +710,20 @@ export class Initialization {
             this.installCases(place, place.storage);
         }
         const paths = this.placeTable();
-        const root = paths.prefix(place);
-        if (paths.trackedChildren(root) === null) return true;
-        let pending = createList<Place>();
-        appendRow(pending, root);
-        while (rowCount(pending) !== 0) {
-            const children = paths.trackedChildren(popRow(pending));
-            if (children === null) continue;
-            if (!reports.admitWork("flow", rowCount(children), site)) return false;
-            for (let index: uint32 = 0; index < rowCount(children); index += 1) {
-                const child = paths.at(rowAt(children, index));
+        const first = paths.childGroup(paths.prefix(place));
+        if (first === null) return true;
+        let pending = new Uint32Vector(paths.groupCount());
+        pending.append(first);
+        while (pending.count() !== 0) {
+            const group = pending.pop();
+            const count = this.placeTable().childCount(group);
+            if (!reports.admitWork("flow", count, site)) return false;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                const child = this.placeTable().trackedChild(group, index);
                 this.restoreType(child, effect);
                 this.installCases(child, child.storage);
-                appendRow(pending, child);
+                const next = this.placeTable().childGroup(child);
+                if (next !== null) pending.append(next);
             }
         }
         return true;
