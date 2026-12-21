@@ -180,6 +180,12 @@ to the pending call even though no source variable names it. For statements
 with a live await, retain the earlier completed operands up to the enclosing
 call's release mark, not beyond it. Apply the same rule to an evaluated
 receiver, callable or explicit array element waiting for a later operand.
+For a built-in binary operation such as `read() + await move(task)`,
+retain the completed left expression during the right operand. End the
+holding at this operator, even inside a larger expression. Keep a read
+grant when comparing a borrowed identity. A completed scalar observation
+needs only the value. A short-circuit test consumed before selecting
+a branch has no outstanding left operand.
 A live grant is checked independently of the stored value. No additional
 runtime lifetime or continuation representation is introduced.
 

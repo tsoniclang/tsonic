@@ -335,6 +335,9 @@ At every possible suspension, including an await that may complete immediately:
 1. Determine continuation and cleanup liveness. No live loan, loan-bearing
    view, capture carrying a loan or synchronous guard may cross. A dead
    trivial view need not be stored. A not-yet-released guard remains live.
+   A completed left operand can still be needed by a binary operation
+   whose right operand suspends. A scalar observation is a value. An
+   identity comparison needs the observed object to remain live.
 2. Owned state crossing a possible thread transfer must be transferable.
    Completion and cancellation may also run on that thread. Never silently
    copy a borrowed input to save it in a frame.

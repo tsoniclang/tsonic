@@ -652,6 +652,18 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 pending.append(left);
             }
             if (ternary) pending.append(new Operand(syntax.child(node, 0), "Evaluate", null, null));
+        } else if (count === 2 && (action.kind === "Arithmetic" || action.kind === "Equal" || action.kind === "NotEqual")) {
+            const first = syntax.child(node, 0);
+            const second = syntax.child(node, 1);
+            const left = builder.action(first);
+            const right = builder.action(second);
+            if (left === null || right === null) throw new Error("Missing binary operand");
+            const identity = action.kind !== "Arithmetic" && headers.types().kind(left.type) === "Nominal"
+                && left.type.index() === right.type.index();
+            if (suspension || identity) pending.append(held.untilReturn());
+            pending.append(new Operand(second, "Evaluate", null, null));
+            if (suspension) pending.append(new Prepared(first));
+            pending.append(new Operand(first, identity ? "Read" : "Evaluate", null, null));
         } else if (action.kind === "ExplicitMove") {
             if (action.live) pending.append(new Operand(syntax.argument(node, 0),
                 task.access === "Evaluate" ? "Move" : "Transfer", null, null, delivery, suffix));
