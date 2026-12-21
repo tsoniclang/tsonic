@@ -133,6 +133,7 @@ class Affinity {
     readonly pending = new List<Invocation>();
     private readonly visited = new PairIndex();
     private readonly released = new PairIndex();
+    unproven: NodeId | null = null;
 
     call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
         if (this.visited.insert(definition.index(), instance?.ordinal ?? 0, 0) === null) {
@@ -144,12 +145,19 @@ class Affinity {
         source: NodeId, instance: Instance | null, reports: mut<Reports>): boolean {
         const slot = builder.releaseAt(source, instance);
         if (slot === null || slot.kind === "GuardRelease") return true;
-        if (this.released.insert(slot.storage.index(), 0, 0) !== null) return true;
-        const hooks = builder.releases.hooks(syntax, bindings, headers, builder, slot.storage, source, reports);
-        if (hooks === null || !reports.admitWork("flow", hooks.count(), syntax.span(source))) return false;
         const types = headers.types();
-        for (let index: uint32 = 0; index < hooks.count(); index += 1) {
-            const hook = hooks.at(index);
+        let actual = slot.storage;
+        if (syntax.kind(source) === "Const" && types.kind(actual) === "Interface") {
+            const value = syntax.child(source, syntax.childCount(source) - 1);
+            const witness = builder.instances.interfaces.witness(instance, value);
+            if (witness !== null) actual = witness.source;
+        }
+        if (this.released.insert(actual.index(), 0, 0) !== null) return true;
+        const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, source, reports);
+        if (effects === null || !reports.admitWork("flow", effects.hooks.count(), syntax.span(source))) return false;
+        if (effects.interfacePayload) this.unproven ??= source;
+        for (let index: uint32 = 0; index < effects.hooks.count(); index += 1) {
+            const hook = effects.hooks.at(index);
             const key = types.sequence(null, hook.receiver);
             this.call(bindings.definition(hook.hook), key === null ? null : builder.instances.find(hook.hook, key));
         }
@@ -211,6 +219,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                 if (target !== "Dynamic" && headers.external.at(syntax, target)?.affinity() === "Independent") continue;
                 return reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
             }
+            if (graph.unproven !== null) return reports.report(Finding.suspension("SEND01", root.site, syntax.span(graph.unproven)));
         }
     }
     while (roots.count() > 0) roots.pop();

@@ -130,7 +130,9 @@ the implementation is proved** from **where a method is called**.
    on each exit. Without a sufficient guarantee, do not infer purity,
    non-failure, independence or transfer safety. Never let an owned
    delivery hide required completion, a guard or a shorter-lived origin.
-   Overwriting an owned slot releases its old concrete payload, not the
+   A known completion obligation is already an error in the declaring
+   body, even without a concrete caller. Recheck open storage when closing
+   each requested instance. Overwriting an owned slot releases its old concrete payload, not the
    incoming one. A borrowed receiver owes no owner cleanup.
 6. **Required evaluation.** Use the actual selected witness in the
    evaluator's private value or location and run only the reached method

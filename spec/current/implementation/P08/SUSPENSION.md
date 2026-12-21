@@ -134,6 +134,14 @@ used by release linking, including temporaries, but not bodies of nested
 uninvoked arrows. A borrowed input alone does not invoke its referent's
 drop. Check the selected hook body, not all methods on that local type.
 
+An owned interface can conceal a concrete drop hook. Preserve this fact
+in the same release traversal, including through owned fields and active
+array or union storage. For an immutable binding with a known supplier,
+follow the actual payload from its witness. An unresolved cleanup cannot
+prove thread independence. Do not infer an empty set of effects from an
+empty list of statically named hooks. Read inputs do not release their
+referents.
+
 Use the declaration (or literal) plus the known closed instance as the
 invocation identity. Inspect the receiver and owned formals even though
 their syntax precedes the body, then the reached operations inside it.

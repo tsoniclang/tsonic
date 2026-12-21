@@ -44,6 +44,11 @@ export class DropSite {
     }
 }
 
+class ReleaseEffects {
+    readonly hooks = new List<DropSite>();
+    interfacePayload = false;
+}
+
 class StorageProfile {
     duty: Duty = "Trivial";
     mandatory = false;
@@ -53,7 +58,7 @@ class StorageProfile {
 }
 
 function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, root: TypeId,
-    origin: NodeId, drops: mut<List<DropSite>> | null, reports: mut<Reports>): StorageProfile | null {
+    origin: NodeId, effects: mut<ReleaseEffects> | null, reports: mut<Reports>): StorageProfile | null {
     const types = headers.types();
     const site = syntax.span(origin);
     const seen = new PairIndex();
@@ -81,7 +86,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             if ((reference || hook !== null) && result.duty === "Trivial") result.duty = "Release";
             if (hook !== null) {
                 if (!detached) result.usesLoans = true;
-                drops?.append(new DropSite(type, hook));
+                effects?.hooks.append(new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) {
                 result.mandatory = true;
@@ -115,7 +120,10 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             if (!detached && (kind === "Callable" || kind === "Interface")) result.possible = true;
             if (!detached && kind === "Interface") result.usesLoans = true;
             if (result.duty === "Trivial") result.duty = "Release";
-            if (drops !== null && (kind === "Shared" || kind === "Mutex")) persistent.append(types.argument(type, 0));
+            if (effects !== null) {
+                if (kind === "Interface") effects.interfacePayload = true;
+                if (kind === "Shared" || kind === "Mutex") persistent.append(types.argument(type, 0));
+            }
         }
     }
     return result;
@@ -125,17 +133,17 @@ export class Releases {
     private readonly positions = new PairIndex();
     private readonly profiles = new List<StorageProfile>();
     private readonly scalar = new StorageProfile();
-    private readonly hooksByType = new List<List<DropSite>>();
+    private readonly effectsByType = new List<ReleaseEffects>();
 
-    hooks(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-        type: TypeId, site: NodeId, reports: mut<Reports>): List<DropSite> | null {
+    effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+        type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
-        if (existing !== null) return this.hooksByType.at(existing);
-        const hooks = new List<DropSite>();
-        if (classify(syntax, bindings, headers, builder, type, site, hooks, reports) === null) return null;
-        this.positions.insert(type.index(), 1, this.hooksByType.count());
-        this.hooksByType.append(hooks);
-        return hooks;
+        if (existing !== null) return this.effectsByType.at(existing);
+        const effects = new ReleaseEffects();
+        if (classify(syntax, bindings, headers, builder, type, site, effects, reports) === null) return null;
+        this.positions.insert(type.index(), 1, this.effectsByType.count());
+        this.effectsByType.append(effects);
+        return effects;
     }
 
     initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,

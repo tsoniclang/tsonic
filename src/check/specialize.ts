@@ -128,12 +128,11 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
 function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     actual: TypeId, node: NodeId, caller: Instance | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
-    const releases = builder.releases.hooks(syntax, bindings, headers, builder, actual, node, reports);
-    if (releases === null) return false;
-    for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
-        const drop = releases.at(hook);
+    const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, node, reports);
+    if (effects === null || !reports.admitWork("specialization", effects.hooks.count(), site)) return false;
+    for (let hook: uint32 = 0; hook < effects.hooks.count(); hook += 1) {
+        const drop = effects.hooks.at(hook);
         if (!syntax.isTemplate(drop.hook.index())) continue;
-        if (!reports.admitWork("specialization", 1, site)) return false;
         const signature = headers.callableType(drop.hook);
         if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;
     }
@@ -192,18 +191,22 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
     return true;
 }
 
+function automaticPayload(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, site: NodeId,
+    source: TypeId, head: NodeId, reports: mut<Reports>): boolean {
+    const profile = builder.releases.profile(syntax, builder.bindings, headers, builder, source, site, reports);
+    if (profile === null) return false;
+    if (!profile.mandatory) return true;
+    reports.report(Finding.release("FINISH02", syntax.span(site), syntax.span(head)));
+    return false;
+}
+
 function closeSupply(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, caller: mut<Instance> | null,
     supply: InterfaceSupply, reports: mut<Reports>): boolean {
     if (!linkInterface(syntax, headers, builder, caller, supply, reports)) return false;
     const witness = builder.instances.interfaces.witness(caller, supply.site);
     if (supply.access !== "Owned" || witness === null) return true;
-    const profile = builder.releases.profile(syntax, builder.bindings, headers, builder, witness.source, supply.site, reports);
-    if (profile === null) return false;
-    if (profile.mandatory) {
-        reports.report(Finding.release("FINISH02", syntax.span(supply.site), syntax.span(witness.head)));
-        return false;
-    }
-    return linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, caller, reports);
+    return automaticPayload(syntax, headers, builder, supply.site, witness.source, witness.head, reports)
+        && linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, caller, reports);
 }
 
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -327,7 +330,10 @@ export function linkRoots(syntax: Syntax, bindings: Bindings, headers: Headers, 
     const interfaces = builder.instances.interfaces;
     for (let index: uint32 = 0; index < interfaces.count(); index += 1) {
         const supply = interfaces.at(index);
-        if (!builder.templateSite(syntax, supply.site) && !closeSupply(syntax, headers, builder, null, supply, reports)) return false;
+        if (builder.templateSite(syntax, supply.site)) {
+            if (supply.access === "Owned" && !automaticPayload(syntax, headers, builder, supply.site,
+                supply.source, supply.head, reports)) return false;
+        } else if (!closeSupply(syntax, headers, builder, null, supply, reports)) return false;
     }
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);
