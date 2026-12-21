@@ -132,8 +132,9 @@ function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports)) return false;
     while (crossed !== null) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        builder.continuations.retain(crossed.cut, source, "Binding");
-        crossed = crossed.previous;
+        const row = writes.crossing(crossed);
+        builder.continuations.retain(row.cut, source, "Binding");
+        crossed = row.previous;
     }
     return true;
 }

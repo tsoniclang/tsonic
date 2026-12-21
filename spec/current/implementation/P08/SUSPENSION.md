@@ -196,6 +196,12 @@ cell. A join unions the sites by source identity. Retain the incoming
 state when no site is new: a loop revisiting one await cannot create an
 unbounded sequence of distinct states. A fresh installation clears that
 binding's crossings, not another binding's or a prepared operand's.
+Store each extension as a finite row with the cut and a predecessor
+position in the same flow's history. Create history only on a reached
+crossing. Existing rows stay immutable while an incoming path, change
+log or loop header can refer to them. Follow earlier positions
+iteratively. A join that adds no new source preserves the incoming
+position. Only the demanded source facts survive publication.
 
 Inside a suspending finally, use the actual incoming transfers of each
 active finalizer. Check and retain each pending nonvoid return expression

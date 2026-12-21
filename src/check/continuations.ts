@@ -1,36 +1,69 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";
 
-export class Crossing {
+export class CrossingId implements ImplicitlyCopyable {
     readonly kind: "Crossing";
-    readonly cut: NodeId;
-    readonly previous: Crossing | null;
+    private readonly position: uint32;
 
-    constructor(cut: NodeId, previous: Crossing | null) {
+    constructor(position: uint32) {
         this.kind = "Crossing";
+        this.position = position;
+    }
+
+    index(): uint32 { return this.position; }
+}
+
+export class Crossing implements ImplicitlyCopyable {
+    readonly cut: NodeId;
+    readonly previous: CrossingId | null;
+
+    constructor(cut: NodeId, previous: CrossingId | null) {
         this.cut = cut;
         this.previous = previous;
     }
 }
 
-export function joinCuts(first: Crossing, second: Crossing, site: Span, reports: mut<Reports>): Crossing | null {
-    if (first.previous === second) return first;
-    const seen = new PairIndex();
-    for (let current: Crossing | null = first; current !== null; current = current.previous) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        seen.insert(current.cut.index(), 0, 0);
+export class Crossings {
+    private rows: List<Crossing>;
+
+    constructor() {
+        this.rows = createList<Crossing>();
     }
-    let result = first;
-    for (let current: Crossing | null = second; current !== null; current = current.previous) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        if (seen.insert(current.cut.index(), 0, 0) === null) result = new Crossing(current.cut, result);
+
+    extend(this: mut<Crossings>, cut: NodeId, previous: CrossingId | null): CrossingId {
+        const id = new CrossingId(rowCount(this.rows));
+        appendRow(this.rows, new Crossing(cut, previous));
+        return id;
     }
-    return result;
+
+    at(id: CrossingId): Crossing { return rowAt(this.rows, id.index()); }
+
+    join(this: mut<Crossings>, first: CrossingId, second: CrossingId, site: Span, reports: mut<Reports>): CrossingId | null {
+        const previous = this.at(first).previous;
+        if (previous !== null && previous.index() === second.index()) return first;
+        let seen = new PairIndex();
+        let left: CrossingId | null = first;
+        while (left !== null) {
+            if (!reports.admitWork("flow", 1, site)) return null;
+            const row = this.at(left);
+            seen.insert(row.cut.index(), 0, 0);
+            left = row.previous;
+        }
+        let result = first;
+        let right: CrossingId | null = second;
+        while (right !== null) {
+            if (!reports.admitWork("flow", 1, site)) return null;
+            const row = this.at(right);
+            right = row.previous;
+            if (seen.insert(row.cut.index(), 0, 0) === null) result = this.extend(row.cut, result);
+        }
+        return result;
+    }
 }
 
 class Holding {

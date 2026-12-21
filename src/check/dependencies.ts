@@ -1,16 +1,16 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
-export class InputId {
+export class InputId implements ImplicitlyCopyable {
     readonly slot: uint32;
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export class View {
+export class View implements ImplicitlyCopyable {
     readonly kind: "View";
     readonly type: TypeId;
     readonly test: Span | null;
@@ -21,6 +21,11 @@ export class View {
         this.type = type;
         this.test = test;
         this.inputs = inputs;
+    }
+
+    sameInputs(other: View): boolean {
+        return this.type.index() === other.type.index()
+            && (this.inputs === null ? null : this.inputs.slot) === (other.inputs === null ? null : other.inputs.slot);
     }
 }
 

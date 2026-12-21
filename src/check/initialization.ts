@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { Crossing, joinCuts } from "./continuations.js";
+import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { Fragment, Holes } from "./fragments.js";
@@ -19,7 +19,7 @@ import type { Syntax } from "../syntax/tree.js";
 
 type State = "Empty" | "Partial" | "Ready";
 
-type Fact = State | View | Crossing;
+type Fact = State | View | CrossingId;
 
 function isState(fact: Fact): fact is State {
     return fact === "Ready" || fact === "Empty" || fact === "Partial";
@@ -27,6 +27,17 @@ function isState(fact: Fact): fact is State {
 
 function isView(fact: Fact): fact is View {
     return !isState(fact) && fact.kind === "View";
+}
+
+function sameFact(first: Fact, second: Fact, compareProof: boolean): boolean {
+    if (isState(first)) return isState(second) && first === second;
+    if (isState(second)) return false;
+    if (!isView(first)) return !isView(second) && first.index() === second.index();
+    if (!isView(second) || !first.sameInputs(second)) return false;
+    if (!compareProof) return true;
+    // Both proofs are local to this invocation's source unit.
+    if (first.test === null) return second.test === null;
+    return second.test !== null && first.test.start() === second.test.start() && first.test.end() === second.test.end();
 }
 
 class Cell {
@@ -85,9 +96,9 @@ export class Split {
     }
 }
 
-function mergeFact(dependencies: mut<Dependencies> | null, cell: Cell, first: Fact, second: Fact, types: mut<Types>, site: Span,
-    reports: mut<Reports>): Fact | null {
-    if (first === second) return first;
+function mergeFact(dependencies: mut<Dependencies> | null, history: mut<Crossings> | null, cell: Cell, first: Fact, second: Fact,
+    types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
+    if (sameFact(first, second, true)) return first;
     if (cell.support) {
         // A backing can be absent, live, or invalidated on a reaching path.
         // Absence contributes no demand. A reached conflict survives a join.
@@ -100,7 +111,8 @@ function mergeFact(dependencies: mut<Dependencies> | null, cell: Cell, first: Fa
         if (first === "Ready") return second;
         if (second === "Ready") return first;
         if (isState(first) || isState(second)) throw new Error("Invalid suspension state");
-        return joinCuts(first, second, site, reports);
+        if (history === null) throw new Error("Missing continuation history");
+        return history.join(first, second, site, reports);
     }
     if (!isView(first) || !isView(second) || !isView(cell.initial)) throw new Error("Crossed flow domains");
     const type = types.joinCases(cell.initial.type, first.type, second.type, reports, site);
@@ -184,6 +196,7 @@ export class Initialization {
     loans: Loans | null;
     private locks: Guards | null;
     private continuation: Uint32Vector | null;
+    private history: Crossings | null;
     private scoped: Uint32Vector | null;
     private indices: PairIndex;
     private paths: Places | null;
@@ -211,6 +224,7 @@ export class Initialization {
         this.loans = null;
         this.locks = null;
         this.continuation = null;
+        this.history = null;
         this.scoped = null;
         this.indices = new PairIndex();
         this.paths = null;
@@ -276,17 +290,25 @@ export class Initialization {
     suspend(this: mut<Initialization>, cut: NodeId, site: Span, reports: mut<Reports>): boolean {
         if (this.continuation === null) return true;
         if (!reports.admitWork("flow", this.continuation.count(), site)) return false;
+        if (this.history === null) this.history = new Crossings();
         for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
             const slot = this.continuation.at(index);
             const previous = rowAt(this.cells, slot).state;
-            if (previous === "Ready") this.transition(slot, new Crossing(cut, null));
-            else if (!isState(previous) && previous.kind === "Crossing") this.transition(slot, new Crossing(cut, previous));
-            else throw new Error("Invalid continuation holding");
+            if (previous !== "Ready" && (isState(previous) || previous.kind !== "Crossing")) {
+                throw new Error("Invalid continuation holding");
+            }
+            const next = this.history.extend(cut, previous === "Ready" ? null : previous);
+            this.transition(slot, next);
         }
         return true;
     }
 
-    crossings(source: NodeId): Crossing | null {
+    crossing(id: CrossingId): Crossing {
+        if (this.history === null) throw new Error("Missing continuation history");
+        return this.history.at(id);
+    }
+
+    crossings(source: NodeId): CrossingId | null {
         const slot = this.indices.lookup(source.index(), 5);
         if (slot === null) return null;
         const state = rowAt(this.cells, slot).state;
@@ -698,8 +720,7 @@ export class Initialization {
 
     private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
         let cell = editRow(this.cells, slot);
-        if (cell.state === after || (isView(cell.state) && isView(after) && cell.state.type.index() === after.type.index()
-            && (cell.state.inputs === null ? null : cell.state.inputs.slot) === (after.inputs === null ? null : after.inputs.slot))) return;
+        if (sameFact(cell.state, after, false)) return;
         if (rowCount(this.iterations) !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             appendRow(this.changes, new Change(slot, cell.state, after));
         }
@@ -721,11 +742,11 @@ export class Initialization {
 
     private contribution(this: mut<Initialization>, cell: Cell, before: Fact, after: Fact, reach: InputId | null,
         types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
-        if (reach === null || before === after || !isView(before) || !isView(after) || before.test === null
+        if (reach === null || !isView(before) || !isView(after) || before.test === null
             || before.type.index() === after.type.index()) return after;
         const dependencies = this.dependencies;
         if (dependencies === null) throw new Error("Unknown conditional exit");
-        const merged = mergeFact(dependencies, cell, before, after, types, site, reports);
+        const merged = mergeFact(dependencies, this.history, cell, before, after, types, site, reports);
         if (merged === null || !isView(merged)) return null;
         if (merged.type.index() === before.type.index()) return after;
         return new View(before.type, before.test, dependencies.join(before.inputs, reach));
@@ -782,7 +803,7 @@ export class Initialization {
             const second = left && right && cell.second !== null
                 ? this.contribution(cell, cell.state, cell.second, this.reach, types, site, reports) : cell.second ?? cell.state;
             if (second === null) return false;
-            const result = left && right ? mergeFact(this.dependencies, cell, first, second, types, site, reports) : left ? first : second;
+            const result = left && right ? mergeFact(this.dependencies, this.history, cell, first, second, types, site, reports) : left ? first : second;
             if (result === null) return false;
             this.transition(slot, result);
             cell.first = null;
@@ -884,7 +905,7 @@ export class Initialization {
 
     private merge(this: mut<Initialization>, incoming: Incoming, row: mut<Arrival>, value: Fact,
         types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        const merged = mergeFact(this.dependencies, rowAt(this.cells, row.slot), row.value, value, types, site, reports);
+        const merged = mergeFact(this.dependencies, this.history, rowAt(this.cells, row.slot), row.value, value, types, site, reports);
         if (merged === null) return false;
         row.value = merged;
         row.latest = incoming.paths;
@@ -906,7 +927,7 @@ export class Initialization {
         for (let index: uint32 = 0; index < rowCount(incoming.rows); index += 1) {
             const row = rowAt(incoming.rows, index);
             const cell = rowAt(this.cells, row.slot);
-            const value = row.count === incoming.paths ? row.value : mergeFact(this.dependencies, cell, row.before, row.value, types, site, reports);
+            const value = row.count === incoming.paths ? row.value : mergeFact(this.dependencies, this.history, cell, row.before, row.value, types, site, reports);
             if (value === null) return false;
             this.transition(row.slot, value);
         }
@@ -923,10 +944,10 @@ export class Initialization {
             const row = rowAt(back.rows, index);
             const cell = rowAt(this.cells, row.slot);
             const entry = cell.state;
-            const merged = mergeFact(dependencies, cell, entry, row.value, types, site, reports);
+            const merged = mergeFact(dependencies, this.history, cell, entry, row.value, types, site, reports);
             if (merged === null) return null;
             if (!isView(entry) || !isView(merged)) {
-                if (entry !== merged) appendRow(widened, new Change(row.slot, entry, merged));
+                if (!sameFact(entry, merged, false)) appendRow(widened, new Change(row.slot, entry, merged));
             } else if (entry.type.index() !== merged.type.index()) {
                 appendRow(widened, new Change(row.slot, entry, merged));
             } else if (entry.inputs !== null && isView(row.value)) dependencies.link(entry.inputs, row.value.inputs);
