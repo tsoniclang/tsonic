@@ -112,16 +112,18 @@ function store(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builde
 }
 
 export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, signature: TypeId,
-    reports: mut<Reports>): boolean {
+    owner: DeclarationId, writes: mut<Initialization>, node: NodeId, signature: TypeId, reports: mut<Reports>): boolean {
+    const action = builder.action(node);
+    if (action === null) throw new Error("Missing handoff operation");
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
     if (action.kind === "MethodCall" && action.target.access === "Owned") {
         const base = action.target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
-        if (receiver === null || !store(syntax, bindings, headers, builder, owner, writes, base,
-            target, receiver.type, reports)) return false;
+        if (receiver === null) return false;
+        const storage = receiver.type;
+        if (!store(syntax, bindings, headers, builder, owner, writes, base, target, storage, reports)) return false;
     }
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(signature); slot += 1) {
         if (headers.types().parameterAccess(signature, slot) !== "OwnedArgument") continue;

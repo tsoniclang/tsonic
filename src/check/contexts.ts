@@ -125,11 +125,10 @@ class Sites {
         return slot === 0 ? null : slot - 1;
     }
 
-    copyInput(this: mut<Sites>, node: owned<NodeId>): borrow<Action> {
+    copyInput(this: mut<Sites>, node: NodeId): void {
         const slot = this.position(node);
         const replacement = copiedInput(rowAt(this.actions, slot));
         replaceRow<Action>(this.actions, slot, replacement);
-        return rowAt(this.actions, slot);
     }
 
     takePayload(this: mut<Sites>, argument: NodeId): void {
@@ -960,9 +959,9 @@ export class BodyBuilder {
         return syntax.ungroup(syntax.arrowBody(literal));
     }
 
-    copyInput(this: mut<BodyBuilder>, node: owned<NodeId>): borrow<Action> {
+    copyInput(this: mut<BodyBuilder>, node: NodeId): void {
         if (this.definitions === null) throw new Error("Closed bodies");
-        return this.sites.copyInput(node);
+        this.sites.copyInput(node);
     }
 
     copyResult(this: mut<BodyBuilder>, node: NodeId): void {

@@ -254,7 +254,11 @@ first use. A conditional opens after its test and before either arm. A
 short-circuit expression opens after its left operand, with an empty
 first arm. Keep one branch record through the alternate and join.
 Transfer a scheduled fault or close exactly once and resolve a delayed
-selection by its original invocation place key.
+selection by its original invocation place key. Advance through
+projections by node ID. Read the selected operation for that step,
+locate storage before recording any copy, then consult the current
+decision when scheduling the base. A handoff retains its invocation
+node and signature. No step reassigns a borrowed operation.
 
 The ordered operand walk owns its open flow splits, pending delivery
 buffers and projection steps. Keep a split until the join succeeds.

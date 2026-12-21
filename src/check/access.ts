@@ -402,10 +402,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         if (point.same(recordTransfer)) {
             const task = pending.takeHandoff();
-            const operation = builder.action(task.node);
-            if (operation === null) throw new Error("Missing handoff operation");
-            if (!recordHandoff(syntax, bindings, headers, builder, owner, writes, task.node, operation,
-                task.signature, reports)) return false;
+            if (!recordHandoff(syntax, bindings, headers, builder, owner, writes, task.node, task.signature, reports)) return false;
             continue;
         }
         if (point.same(releaseGrants)) {
@@ -459,22 +456,22 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         let task = pending.takeOperand();
         const site = syntax.span(task.site);
         if (!reports.admitWork("access", 1, site)) return false;
-        let node = builder.delivered(syntax, task.site);
-        let action = builder.action(node);
-        if (action === null) return false;
-        if (task.presentOnly && headers.types().kind(action.type) === "Absence") {
+        const supplied = builder.delivered(syntax, task.site);
+        const original = builder.action(supplied);
+        if (original === null) return false;
+        if (task.presentOnly && headers.types().kind(original.type) === "Absence") {
             task = Operand.direct(task.site, evaluateAccess);
         }
-        if (action.kind === "MoveClosure") {
-            node = syntax.ungroup(syntax.argument(node, 0));
-            action = builder.action(node);
-            if (action === null || action.kind !== "Closure") throw new Error("Expected moved literal");
-        }
-        if ((task.access.same(invokeAccess) && action.kind !== "Conditional" && action.kind !== "Coalesce")
+        const movedLiteral = original.kind === "MoveClosure";
+        let node = movedLiteral ? syntax.ungroup(syntax.argument(supplied, 0)) : supplied;
+        const selected: borrow<Action | null> = movedLiteral ? builder.action(node) : original;
+        if (selected === null || (movedLiteral && selected.kind !== "Closure")) throw new Error("Expected moved literal");
+        const literal = selected.kind === "Closure";
+        if ((task.access.same(invokeAccess) && selected.kind !== "Conditional" && selected.kind !== "Coalesce")
             || ((task.access.same(readAccess) || task.access.same(ownedAccess))
-            && headers.types().kind(action.type) === "Callable")) {
-            const moved = action.kind === "ExplicitMove" ? syntax.argument(node, 0) : null;
-            const input = moved === null ? action : builder.action(builder.delivered(syntax, moved));
+            && headers.types().kind(selected.type) === "Callable")) {
+            const moved = selected.kind === "ExplicitMove" ? syntax.argument(node, 0) : null;
+            const input: borrow<Action | null> = moved === null ? selected : builder.action(builder.delivered(syntax, moved));
             if (input === null) throw new Error("Missing moved callable");
             const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, input, site, reports);
             if (reports.stopped()) return false;
@@ -488,42 +485,44 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 return false;
             }
         }
-        if (action.kind === "Closure") {
+        if (literal) {
             if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node,
                 inactive === null ? null : inactive.lookup(node.index(), 0), reports)) return false;
             continue;
         }
-        let place = writes.locate(syntax, definition, action);
+        const operand = builder.action(node);
+        if (operand === null) throw new Error("Missing selected operand");
+        let place = writes.locate(syntax, definition, operand);
+        const type = operand.type;
+        const choice = operand.kind === "Conditional" || operand.kind === "Coalesce";
+        const opensDelivery = choice || operand.kind === "PayloadRead" || operand.kind === "FieldRead" || operand.kind === "IndexRead"
+            || operand.kind === "FieldPlace" || operand.kind === "IndexPlace" || operand.kind === "PayloadPlace";
         let suffix = task.suffix;
         if (task.access.same(ownedAccess)) {
-            const copy = resultNeedsCopy(syntax, headers, node, action, reports);
+            const copy = resultNeedsCopy(syntax, headers, node, operand, reports);
             if (copy === null) return false;
-            if (copy) {
-                builder.copyResult(node);
-                action = builder.action(node);
-                if (action === null) throw new Error("Missing copied result");
+            if (copy) builder.copyResult(node);
+            else if (operand.kind === "ParameterRead" || operand.kind === "LocalRead" || operand.kind === "ConstantRead"
+                || operand.kind === "PayloadRead" || operand.kind === "FieldRead" || operand.kind === "IndexRead" || operand.kind === "Receiver") {
+                if (!supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, site)) {
+                    if (reports.stopped()) return false;
+                    const source = operand.kind === "LocalRead" ? syntax.child(operand.local, 0)
+                        : operand.kind === "ParameterRead" ? syntax.parameter(definition, operand.parameter)
+                        : operand.kind === "FieldRead" ? bindings.nameNode(operand.field)
+                        : operand.kind === "ConstantRead" ? bindings.nameNode(operand.declaration)
+                        : operand.kind === "IndexRead" || operand.kind === "PayloadRead" ? syntax.child(node, 0)
+                        : syntax.receiver(definition) ?? definition;
+                    reports.report(Finding.mismatch("BODY04", site, syntax.span(source), "ImplicitlyCopyable",
+                        headers.types().kind(type)));
+                    return false;
+                }
+                builder.copyInput(node);
             }
-        }
-        if (task.access.same(ownedAccess) && (action.kind === "ParameterRead" || action.kind === "LocalRead" || action.kind === "ConstantRead"
-            || action.kind === "PayloadRead" || action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "Receiver")) {
-            if (!supportsCopy(headers.types(), action.type, "ImplicitlyCopyable", reports, site)) {
-                if (reports.stopped()) return false;
-                const source = action.kind === "LocalRead" ? syntax.child(action.local, 0)
-                    : action.kind === "ParameterRead" ? syntax.parameter(definition, action.parameter)
-                    : action.kind === "FieldRead" ? bindings.nameNode(action.field)
-                    : action.kind === "ConstantRead" ? bindings.nameNode(action.declaration)
-                    : action.kind === "IndexRead" || action.kind === "PayloadRead" ? syntax.child(node, 0)
-                    : syntax.receiver(definition) ?? definition;
-                reports.report(Finding.mismatch("BODY04", site, syntax.span(source), "ImplicitlyCopyable",
-                    headers.types().kind(action.type)));
-                return false;
-            }
-            action = builder.copyInput(node);
         }
         // A copied scalar projected from a view ends its demand at
         // acquisition. The other fields' loans do not travel with it.
-        if (task.access.same(ownedAccess) && action.kind !== "Conditional" && action.kind !== "Coalesce") {
-            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
+        if (task.access.same(ownedAccess) && !choice) {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, node, reports);
             if (profile === null) return false;
             if (!profile.canCarry()) task = new Operand(task.site, evaluateAccess, null, null, null, suffix, task.presentOnly);
         }
@@ -535,10 +534,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 reports.report(Finding.access("ACCESS01", site, related));
                 return false;
             }
-            const required = task.required ?? action.type;
-            if (required.index() !== (place === null ? action.type : place.storage).index()) {
-                const kind = headers.types().kind(action.type);
-                if (required.index() !== action.type.index() || kind === "Absence" || kind === "Union"
+            const required = task.required ?? type;
+            if (required.index() !== (place === null ? type : place.storage).index()) {
+                const kind = headers.types().kind(type);
+                if (required.index() !== type.index() || kind === "Absence" || kind === "Union"
                     || kind === "Variable" || kind === "Application" || kind === "Never") {
                     reports.report(Finding.access("ACCESS02", site, related));
                     return false;
@@ -576,15 +575,16 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         let delivery = task.delivery;
         let guards: Delivery | null = null;
         if (place === null && delivery === null && (task.access.same(readAccess) || task.access.same(addressAccess) || task.access.same(mutAccess))
-            && (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "PayloadRead"
-                || action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "FieldPlace"
-                || action.kind === "IndexPlace" || action.kind === "PayloadPlace")) {
+            && opensDelivery) {
             delivery = held.begin(task.site);
             pending.deliver(delivery);
         }
-        while (action.kind === "PayloadRead" || action.kind === "PayloadPlace" || action.kind === "PayloadCopy"
-            || action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
-            || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
+        while (true) {
+            const step = builder.action(node);
+            if (step === null) return false;
+            if (step.kind !== "PayloadRead" && step.kind !== "PayloadPlace" && step.kind !== "PayloadCopy"
+                && step.kind !== "FieldRead" && step.kind !== "FieldPlace" && step.kind !== "FieldCopy"
+                && step.kind !== "IndexRead" && step.kind !== "IndexPlace" && step.kind !== "IndexCopy") break;
             if (!reports.admitWork("access", 1, site)) return false;
             let protect: Delivery | null = null;
             if (syntax.kind(node) === "Index") {
@@ -597,13 +597,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 }
                 pending.operand(Operand.direct(syntax.child(node, 1), evaluateAccess));
             }
-            if (place === null) suffix = held.project(new Projection(action, suffix, protect));
+            if (place === null) suffix = held.project(new Projection(step, suffix, protect));
             node = builder.delivered(syntax, syntax.child(node, 0));
-            action = builder.action(node);
-            if (action === null) return false;
         }
 
         if (place !== null) continue;
+        const action = builder.action(node);
+        if (action === null) throw new Error("Missing projection base");
         if (guards !== null) pending.deliver(guards);
         if (action.kind === "Branch") {
             const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
