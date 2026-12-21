@@ -399,7 +399,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
                 builder.reachSuspension(node);
                 const close = locals.recordExit(node, boundary, true);
-                if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
+                if (!locals.writes.holes().complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, headers.types(), locals.writes, boundary, node, reports,
                         builder.failures, false, locals.exits, close)) return null;
                 if (target !== null && !locals.handlers.edit(target).route(syntax, headers, locals.writes, new Completion("Close", node, null),

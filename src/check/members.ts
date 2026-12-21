@@ -111,7 +111,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Atomic" || kind === "Guard") {
         return resourceMember(syntax, headers.editTypes(), bindings.definition(caller), node, base, builder, writes, position, owned, reports);
     }
-    if (position.callee() && headers.types().kind(base.type) === "Variable" && writes.live() && writes.holes.first() !== null) {
+    if (position.callee() && headers.types().kind(base.type) === "Variable" && writes.live() && writes.holes().first() !== null) {
         const receiver = writes.locate(syntax, bindings.definition(caller), base);
         if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
     }
@@ -155,7 +155,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             reports.report(Finding.member("FIELD03", syntax.span(node), related));
             return null;
         }
-        if (writes.live() && writes.holes.first() !== null) {
+        if (writes.live() && writes.holes().first() !== null) {
             const path = writes.locate(syntax, bindings.definition(caller), base);
             if (path !== null && !writes.available(path, false, syntax.span(node), reports)) return null;
         }

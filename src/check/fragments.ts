@@ -2,13 +2,13 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Action } from "./operations.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Place, Places } from "./places.js";
+import type { Place, PlaceId, Places } from "./places.js";
 
 export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
     if (action.kind === "LocalRead") {
@@ -45,13 +45,19 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
     }
 }
 
-export class Fragment {
+export class FragmentId implements ImplicitlyCopyable {
+    private readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+    index(): uint32 { return this.position; }
+}
+
+class Fragment {
     readonly place: Place;
     readonly origin: Span;
     readonly terminal: boolean;
-    position: uint32 | null;
-
     readonly boundary: NodeId;
+    position: uint32 | null;
 
     constructor(place: Place, origin: Span, terminal: boolean, boundary: NodeId) {
         this.position = null;
@@ -63,43 +69,54 @@ export class Fragment {
 }
 
 export class Holes {
-    private active: List<Fragment>;
+    private records: List<Fragment>;
+    private active: List<FragmentId>;
 
     constructor() {
-        this.active = createList<Fragment>();
+        this.records = createList<Fragment>();
+        this.active = createList<FragmentId>();
     }
 
-    set(this: mut<Holes>, fragment: mut<Fragment>, ready: boolean): void {
-        const index = fragment.position;
+    register(this: mut<Holes>, place: Place, origin: Span, terminal: boolean, boundary: NodeId): FragmentId {
+        const id = new FragmentId(rowCount(this.records));
+        appendRow(this.records, new Fragment(place, origin, terminal, boundary));
+        return id;
+    }
+
+    set(this: mut<Holes>, id: FragmentId, ready: boolean): void {
+        const index = rowAt(this.records, id.index()).position;
         if (index === null) {
             if (!ready) {
-                fragment.position = rowCount(this.active);
-                appendRow(this.active, fragment);
+                editRow(this.records, id.index()).position = rowCount(this.active);
+                appendRow(this.active, id);
             }
         } else if (ready) {
             const last = popRow(this.active);
             if (index < rowCount(this.active)) {
                 replaceRow(this.active, index, last);
-                last.position = index;
+                editRow(this.records, last.index()).position = index;
             }
-            fragment.position = null;
+            editRow(this.records, id.index()).position = null;
         }
     }
 
     count(): uint32 { return rowCount(this.active); }
 
-    leaving(index: uint32, boundary: NodeId): Fragment | null {
-        const fragment = rowAt(this.active, index);
-        return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment : null;
+    private at(index: owned<uint32>): borrow<Fragment> {
+        return rowAt(this.records, rowAt(this.active, index).index());
     }
 
-    first(): Span | null { return rowCount(this.active) === 0 ? null : rowAt(this.active, 0).origin; }
+    leaving(index: uint32, boundary: NodeId): PlaceId | null {
+        const fragment = this.at(index);
+        return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment.place.id : null;
+    }
+
+    first(): Span | null { return rowCount(this.active) === 0 ? null : this.at(0).origin; }
 
     outstanding(boundary: NodeId, site: Span, reports: mut<Reports>): Span | null {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return null;
-            const fragment = this.leaving(index, boundary);
-            if (fragment !== null) return fragment.origin;
+            if (this.leaving(index, boundary) !== null) return this.at(index).origin;
         }
         return null;
     }
@@ -114,7 +131,7 @@ export class Holes {
     available(paths: Places, place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return false;
-            const hole = rowAt(this.active, index);
+            const hole = this.at(index);
             const path = hole.place;
             if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
             const shorter = place.depth < path.depth ? place : path;

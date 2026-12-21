@@ -88,7 +88,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
             valid = exit !== null;
             if (valid && exit !== "NoReturn") {
                 const boundary = arrow ?? definition;
-                valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)
+                valid = frame.locals.writes.holes().complete(boundary, syntax.span(frame.root), reports)
                     && (frame.locals.resources === null || frame.locals.resources.check(syntax, headers.types(), frame.locals.writes,
                         boundary, frame.root, reports, builder.failures, false, frame.locals.exits, null));
             }
@@ -133,7 +133,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bui
         : exit.kind === "Break" ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
     if (exit.kind === "Throw") {
         if (locals.resources !== null && !releaseFailure(syntax, headers.types(), builder, locals, exit.source, boundary, reports, null)) return false;
-    } else if (!locals.writes.holes.complete(boundary, syntax.span(exit.source), reports)
+    } else if (!locals.writes.holes().complete(boundary, syntax.span(exit.source), reports)
         || (locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, exit.source, reports,
             builder.failures, false, locals.exits, null))) scan.reject();
     if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, locals.exits, null);

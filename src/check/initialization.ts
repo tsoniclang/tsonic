@@ -3,7 +3,7 @@ import { NodeList } from "../model/id-lists.js";
 import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
-import { Fragment, Holes } from "./fragments.js";
+import { type FragmentId, Holes } from "./fragments.js";
 import { Dependencies, type Feedback, type InputId, repeatRound, stableRound, View } from "./dependencies.js";
 import { type Action, selectedSignature } from "./operations.js";
 import { type Place, Places } from "./places.js";
@@ -86,7 +86,7 @@ function sameFact(left: Fact, right: Fact, compareProof: boolean): boolean {
 
 class Cell {
     readonly local: uint32 | null;
-    readonly fragment: Fragment | null;
+    readonly fragment: FragmentId | null;
     readonly support: boolean;
     readonly backing: NodeId | null;
     readonly initial: Fact;
@@ -94,7 +94,7 @@ class Cell {
     first: Fact | null;
     second: Fact | null;
 
-    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null, support: boolean, backing: NodeId | null) {
+    constructor(local: uint32 | null, initial: Fact, fragment: FragmentId | null, support: boolean, backing: NodeId | null) {
         this.first = null;
         this.second = null;
         this.backing = backing;
@@ -258,7 +258,7 @@ class LoanLocation implements ImplicitlyCopyable {
 
 export class Initialization {
     readonly owner: DeclarationId | null;
-    readonly holes: Holes;
+    private gaps: Holes;
     loans: Loans | null;
     private locks: Guards | null;
     private continuation: Uint32Vector | null;
@@ -286,7 +286,7 @@ export class Initialization {
     private readonly arrow: NodeId | null;
 
     constructor(owner: DeclarationId | null, syntax: Syntax, arrow: NodeId | null) {
-        this.holes = new Holes();
+        this.gaps = new Holes();
         this.loans = null;
         this.locks = null;
         this.continuation = null;
@@ -496,13 +496,13 @@ export class Initialization {
     }
 
     availableRoot(this: mut<Initialization>, root: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
-        if (!this.reachable || this.holes.first() === null) return true;
+        if (!this.reachable || this.gaps.first() === null) return true;
         const place = this.places().root(root, storage);
         return this.available(place, false, site, reports);
     }
 
     available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
-        return this.holes.available(this.placeTable(), place, installing, site, reports);
+        return this.gaps.available(this.placeTable(), place, installing, site, reports);
     }
 
     places(this: mut<Initialization>): mut<Places> {
@@ -731,6 +731,8 @@ export class Initialization {
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
 
+    holes(): borrow<Holes> { return this.gaps; }
+
     spent(place: Place): boolean {
         const slot = this.indices.lookup(place.id.index(), 4);
         return slot !== null && rowAt(this.cells, slot).state.readiness().empty();
@@ -743,7 +745,7 @@ export class Initialization {
         const prior = this.indices.insert(place.id.index(), 4, next);
         if (prior === null) {
             const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
-            appendRow(this.cells, new Cell(place.root.index(), ready, new Fragment(place, origin, terminal, boundary),
+            appendRow(this.cells, new Cell(place.root.index(), ready, this.gaps.register(place, origin, terminal, boundary),
                 false, null));
         }
         this.transition(prior ?? next, empty);
@@ -752,7 +754,7 @@ export class Initialization {
     }
 
     refill(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): State | null {
-        if (place === null || !this.reachable || this.holes.first() === null) return ready.readiness();
+        if (place === null || !this.reachable || this.gaps.first() === null) return ready.readiness();
         if (!this.available(place, true, site, reports)) return null;
         const slot = this.indices.lookup(place.id.index(), 4);
         if (slot === null) return ready.readiness();
@@ -817,15 +819,15 @@ export class Initialization {
                     && cell.local !== null && cell.local < block.index()) this.transition(slot, partial);
             }
         }
-        if (this.holes.count() === 0) return true;
+        if (this.gaps.count() === 0) return true;
         const end = syntax.span(block);
         const site = new Span(end.key(), end.end() - 1, end.end());
-        if (this.holes.complete(block, site, reports)) return true;
-        if (reports.stopped() || !reports.admitWork("flow", this.holes.count(), site)) return false;
-        for (let index = this.holes.count(); index > 0; index -= 1) {
-            const fragment = this.holes.leaving(index - 1, block);
-            if (fragment === null) continue;
-            const slot = this.indices.lookup(fragment.place.id.index(), 4);
+        if (this.gaps.complete(block, site, reports)) return true;
+        if (reports.stopped() || !reports.admitWork("flow", this.gaps.count(), site)) return false;
+        for (let index = this.gaps.count(); index > 0; index -= 1) {
+            const place = this.gaps.leaving(index - 1, block);
+            if (place === null) continue;
+            const slot = this.indices.lookup(place.index(), 4);
             if (slot === null) throw new Error("Missing expired field");
             this.transition(slot, rowAt(this.cells, slot).initial);
         }
@@ -838,7 +840,7 @@ export class Initialization {
         if (rowCount(this.iterations) !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             appendRow(this.changes, new Change(slot, cell.state, after));
         }
-        if (cell.fragment !== null) this.holes.set(cell.fragment, after.readiness().ready());
+        if (cell.fragment !== null) this.gaps.set(cell.fragment, after.readiness().ready());
         if (cell.local === null && after.readiness().ready()) this.readyFields += 1;
         cell.state = after;
     }
@@ -862,7 +864,7 @@ export class Initialization {
 
     private undo(this: mut<Initialization>, change: Change): void {
         let cell = editRow(this.cells, change.slot);
-        if (cell.fragment !== null) this.holes.set(cell.fragment, change.before.readiness().ready());
+        if (cell.fragment !== null) this.gaps.set(cell.fragment, change.before.readiness().ready());
         if (cell.local === null && change.after.readiness().ready()) this.readyFields -= 1;
         cell.state = change.before;
     }
