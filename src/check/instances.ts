@@ -28,7 +28,8 @@ export class Instance {
     private orders: List<NodeList | null> | null;
     private trivial: uint32;
     private published: EntryId | null;
-    private progress: "Cold" | "Checking" | "Ready" | "Failed";
+    private entered: boolean;
+    private success: boolean | null;
 
     constructor(id: InstanceId, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null) {
@@ -39,7 +40,8 @@ export class Instance {
         this.orders = null;
         this.trivial = 0;
         this.published = null;
-        this.progress = "Cold";
+        this.entered = false;
+        this.success = null;
         this.caller = caller;
         this.id = id;
         this.declaration = declaration;
@@ -137,20 +139,22 @@ export class Instance {
         return rowAt(this.partitions, slot);
     }
 
-    phase(): "Cold" | "Checking" | "Ready" | "Failed" { return this.progress; }
+    started(): boolean { return this.entered; }
+    checking(): boolean { return this.entered && this.success === null; }
+    failed(): boolean { return this.success === false; }
 
     start(this: mut<Instance>): void {
-        if (this.progress !== "Cold") throw new Error("Repeated instance expansion");
-        this.progress = "Checking";
+        if (this.entered) throw new Error("Repeated instance expansion");
+        this.entered = true;
     }
 
     finish(this: mut<Instance>, success: boolean): void {
-        if (this.progress !== "Checking") throw new Error("Missing instance expansion");
-        this.progress = success ? "Ready" : "Failed";
+        if (!this.checking()) throw new Error("Missing instance expansion");
+        this.success = success;
     }
 
     publish(this: mut<Instance>, entry: EntryId): void {
-        if (this.progress !== "Ready" || this.published !== null) throw new Error("Invalid instance publication");
+        if (this.success !== true || this.published !== null) throw new Error("Invalid instance publication");
         this.published = entry;
     }
 
@@ -212,9 +216,9 @@ export class Instances {
         }
     }
 
-    find(declaration: DeclarationId, key: uint32): Instance | null {
+    find(declaration: DeclarationId, key: uint32): InstanceId | null {
         const position = this.keys.lookup(declaration.index(), key);
-        return position === null ? null : rowAt(this.requests, position);
+        return position === null ? null : rowAt(this.requests, position).id;
     }
 
     register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,

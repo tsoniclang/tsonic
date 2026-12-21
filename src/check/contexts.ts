@@ -455,7 +455,7 @@ export class Bodies {
 
     instanceEntry(declaration: DeclarationId, key: uint32): EntryId | null {
         const instance = this.instances.find(declaration, key);
-        return instance === null ? null : instance.entry();
+        return instance === null ? null : this.instances.request(instance).entry();
     }
 
     interfaces(): Interfaces { return this.instances.interfaces; }

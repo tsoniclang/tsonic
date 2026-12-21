@@ -1,6 +1,5 @@
 import { linkInterface } from "../check/specialize.js";
 import { Application } from "../check/preparation.js";
-import type { Instance } from "../check/instances.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
@@ -297,20 +296,25 @@ export class ScalarFacts {
                         const receiver = action.kind === "Construct" ? action.type : method === null || method.access === "Static"
                             ? null : decision(builder, method.base).type;
                         if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
-                        let instance: Instance | null;
-                        if (linked !== null) instance = builder.instances.resolve(linked.specialization);
+                        let instance: InstanceId | null;
+                        if (linked !== null) instance = linked.specialization;
                         else {
                             if (frame.specialization !== null) throw new Error("Missing closed call destination");
                             const key = types.sequence(actuals, receiver);
                             instance = key === null ? null : builder.instances.find(target, key);
                         }
-                        if (instance === null || instance.phase() === "Cold") {
-                            builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance === null ? null : instance.id));
+                        let started = false;
+                        if (instance !== null) {
+                            const expansion = builder.instances.request(instance);
+                            if (expansion.checking()) return failure(syntax, request, frame.node, stack, "CONST02", reports);
+                            if (expansion.failed()) return null;
+                            started = expansion.started();
+                        }
+                        if (!started) {
+                            builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
                             return this.suspend(builder, stack, frame.active, reports);
                         }
-                        if (instance.phase() === "Checking") return failure(syntax, request, frame.node, stack, "CONST02", reports);
-                        if (instance.phase() === "Failed") return null;
-                        frame.invocation.specialization = instance.id;
+                        frame.invocation.specialization = instance;
                     }
                     if (!frame.running && !frame.commit(reports)) return null;
                     frame.running = true;

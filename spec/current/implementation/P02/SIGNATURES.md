@@ -746,6 +746,12 @@ After the static obligations close, recursive executions use fresh arguments
 and local slots. A failed expansion must not publish an entry. Recovered
 definitions used for diagnostics are not an executable closure.
 
+Lookup supplies the registered instance key. Keep that key while
+preparing a call or a release hook. A registered instance starts once.
+After entry, the absence of a completion means expansion is active.
+Record success or failure once, and publish an entry only on success.
+An unregistered request still needs admission before it can start.
+
 ## Explicit class capabilities
 
 Place one Implements list after any class type parameters and before

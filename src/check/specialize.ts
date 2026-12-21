@@ -29,8 +29,8 @@ function request(headers: Headers, builder: mut<BodyBuilder>, declaration: Decla
     const key = receiver === null ? domain : types.extendSequence(domain, receiver);
     const known = builder.instances.find(declaration, key);
     if (known !== null) {
-        if (known.signature.index() !== signature.index()) throw new Error("Crossed instance signature");
-        return new Destination(declaration, known.id);
+        if (builder.instances.request(known).signature.index() !== signature.index()) throw new Error("Crossed instance signature");
+        return new Destination(declaration, known);
     }
     if (!reports.admitInstance(site)) return null;
     const owner = receiver === null ? null : builder.substitutions.receiver(types, receiver, reports, site);

@@ -155,9 +155,10 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             const id = new InstanceId(specialization);
             let instance = builder.instances.edit(id);
             specialization += 1;
-            if (instance.phase() !== "Cold") continue;
+            if (instance.started()) continue;
             instance.start();
-            builder.preparation.begin(syntax, headers.inputs, cursors, Request.instance(id, bindings.nameNode(instance.declaration)));
+            const site = bindings.nameNode(instance.declaration);
+            builder.preparation.begin(syntax, headers.inputs, cursors, Request.instance(id, site));
         } else break;
     }
     if (reports.stopped()) return null;

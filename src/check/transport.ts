@@ -284,7 +284,7 @@ class Affinity {
             const hook = builder.releases.hook(effects, index);
             const key = types.sequence(null, hook.receiver);
             const target = key === null ? null : builder.instances.find(hook.hook, key);
-            this.call(bindings.definition(hook.hook), target === null ? null : target.id);
+            this.call(bindings.definition(hook.hook), target);
         }
         return true;
     }

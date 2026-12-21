@@ -1,7 +1,6 @@
 import type { BodyBuilder } from "../check/contexts.js";
-import type { Instance } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
-import type { NodeId } from "../model/ids.js";
+import type { InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
@@ -79,22 +78,27 @@ export class Release {
             return builder.preparation.pending() ? null : "Failed";
         }
         if (this.invocation === null) {
-            let instance: Instance | null = null;
+            let instance: InstanceId | null = null;
             if (syntax.isTemplate(hook.index())) {
                 if (!reports.admitWork("specialization", 1, syntax.span(this.node))) return null;
                 const key = headers.types().sequence(null, value.type);
                 instance = key === null ? null : builder.instances.find(hook, key);
-                if (instance === null || instance.phase() === "Cold") {
+                let started = false;
+                if (instance !== null) {
+                    const expansion = builder.instances.request(instance);
+                    if (expansion.failed()) return "Failed";
+                    if (expansion.checking()) return "Cycle";
+                    started = expansion.started();
+                }
+                if (!started) {
                     builder.preparation.requireApplication(new Application(hook, value.type, null,
-                        headers.callableType(hook), this.node, instance === null ? null : instance.id));
+                        headers.callableType(hook), this.node, instance));
                     return null;
                 }
-                if (instance.phase() === "Failed") return "Failed";
-                if (instance.phase() === "Checking") return "Cycle";
             }
             if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return null;
             this.invocation = new Activation();
-            this.invocation.specialization = instance === null ? null : instance.id;
+            this.invocation.specialization = instance;
             this.invocation.installReceiver(value);
         }
         const child = this.invocation.next(syntax, builder, body.body(), this.site, this.active + 1, reports);
