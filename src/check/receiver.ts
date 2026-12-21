@@ -292,7 +292,7 @@ class ReplacementGraph {
             if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
             const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
             if (holding !== null) {
-                const saved = rowAt(operations, holding).saved;
+                const saved: borrow<Backings | null> = rowAt(operations, holding).saved;
                 if (saved === null) throw new Error("Missing receiver backing");
                 if (!this.trace(syntax, owner, site, saved, path, reports)) return false;
                 continue;

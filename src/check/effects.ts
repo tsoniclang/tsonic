@@ -109,10 +109,9 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
 }
 
 export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: NodeId, writes: mut<Initialization>,
-    node: NodeId, action: Action, family: Methods | Family | null, candidates: ViableCandidates, headers: Headers,
+    node: NodeId, action: Action, family: Methods | Family, candidates: ViableCandidates, headers: Headers,
     reports: mut<Reports>): ChoiceEffect | null {
     const types = headers.types();
-    if (family === null) throw new Error("Missing overload family");
     if (!writes.hasIteration()) throw new Error("Unbound selection dependencies");
     const site = syntax.span(node);
     let inputs = createList<View>();

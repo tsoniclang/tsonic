@@ -700,10 +700,9 @@ export class Resources {
 
 export function releaseFailure(syntax: Syntax, types: Types, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, site: NodeId,
     boundary: NodeId, reports: mut<Reports>, operand: uint32 | null): boolean {
-    const resources = locals.resources;
     const hole = locals.writes.holes().outstanding(boundary, syntax.span(site), reports);
     if (reports.stopped()) return false;
     if (hole !== null) return builder.failures.protect(syntax, site, hole, holeRisk, reports);
-    return resources === null || resources.check(syntax, types, locals.writes, boundary, site, reports,
+    return locals.resources === null || locals.resources.check(syntax, types, locals.writes, boundary, site, reports,
         builder.failures, true, locals.exits, operand);
 }

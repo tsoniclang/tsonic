@@ -259,9 +259,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 const expression = syntax.kind(syntax.ungroup(child));
                 const choice = expression === "Conditional" || expression === "Coalesce";
                 if (arrow !== null || choice) {
-                    const winner = current.alternatives === null ? null : current.alternatives.selected;
-                    if (winner !== null) {
-                        expected = headers.types().parameterType(winner.signature, current.next - 1 - syntax.firstArgument(node));
+                    if (current.alternatives !== null && current.alternatives.selected !== null) {
+                        expected = headers.types().parameterType(current.alternatives.selected.signature,
+                            current.next - 1 - syntax.firstArgument(node));
                     } else if (!inspecting) {
                         current.next -= 1;
                         cursor.inspect = true;
@@ -469,11 +469,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                         reports, locals.exits, failure)
                     || !locals.writes.rewind(mark, syntax.span(node), reports)) return null;
             }
-            const alternatives = visit.alternatives === null ? null : visit.alternatives.viable;
-            const family = visit.callee;
-            const effect = alternatives === null ? knownEffects : applyAlternatives(syntax, builder, definition, locals.writes,
-                node, action, family !== null && (family.kind === "Methods" || family.kind === "Family") ? family : null, alternatives, headers, reports);
-            if (effect === null) return null;
+            let effect = knownEffects;
+            if (visit.alternatives !== null && visit.alternatives.viable !== null) {
+                if (visit.callee === null || (visit.callee.kind !== "Methods" && visit.callee.kind !== "Family")) {
+                    throw new Error("Missing overload family");
+                }
+                const selected = applyAlternatives(syntax, builder, definition, locals.writes, node, action, visit.callee,
+                    visit.alternatives.viable, headers, reports);
+                if (selected === null) return null;
+                effect = selected;
+            }
             if (effect.conditionalExit()) visit.conditionalExit = true;
             if (needsAccessCheck(headers, action)) {
                 cursor.checkPlaces = !trial;

@@ -70,12 +70,11 @@ export class OperandExit {
             if (!writes.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;
         }
         if (this.cleanup === null) return true;
-        const loans = writes.loans;
-        if (loans === null) throw new Error("Missing operand loans");
+        if (writes.loans === null) throw new Error("Missing operand loans");
         if (!reports.admitWork("flow", rowCount(this.cleanup), site)) return false;
         for (let index: uint32 = 0; index < rowCount(this.cleanup); index += 1) {
             const slot = rowAt(this.cleanup, index);
-            const invalid = loans.invalidOnExit(writes, slot.source, site, reports, slot.cleanupOnly);
+            const invalid = writes.loans.invalidOnExit(writes, slot.source, site, reports, slot.cleanupOnly);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
             return cleanupConflict(syntax, this.node, invalid, builder.failures, !this.close, reports);

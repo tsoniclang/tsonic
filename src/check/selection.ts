@@ -275,9 +275,9 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         }
     }
     if (winner.threadUses !== null) {
-        const uses = winner.threadUses;
-        if (!reports.admitWork("candidate", rowCount(uses), syntax.span(call))) return null;
-        for (let index: uint32 = 0; index < rowCount(uses); index += 1) appendRow(headers.threadUses, rowAt(uses, index));
+        const count = rowCount(winner.threadUses);
+        if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
+        for (let index: uint32 = 0; index < count; index += 1) appendRow(headers.threadUses, rowAt(winner.threadUses, index));
     }
     if (winner.actuals !== null) {
         const supplied = syntax.typeArguments(call);

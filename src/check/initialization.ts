@@ -458,7 +458,7 @@ export class Initialization {
         if (this.creators === null || !this.captured(root)) return null;
         for (let depth = rowCount(this.creators); depth > 0; depth -= 1) {
             if (!reports.admitWork("access", 1, site)) return null;
-            const scope = rowAt(this.creators, depth - 1).locals.writes;
+            const scope: borrow<Initialization> = rowAt(this.creators, depth - 1).locals.writes;
             const binding = scope.loans === null ? null : scope.loans.position(root);
             if (binding !== null) return new LoanLocation(depth - 1, binding);
             if (!scope.captured(root)) break;
@@ -789,7 +789,7 @@ export class Initialization {
     }
 
     missingCapture(site: Span, reports: mut<Reports>): NodeId | null {
-        const roots = this.movedCaptures;
+        const roots: borrow<NodeList | null> = this.movedCaptures;
         if (roots === null || !reports.admitWork("flow", roots.count(), site)) return null;
         for (let index: uint32 = 0; index < roots.count(); index += 1) {
             const root = roots.at(index);
