@@ -1,5 +1,5 @@
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { Charge, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
@@ -76,7 +76,7 @@ export class Problems {
 
     stopped(): boolean { return this.failure !== null; }
 
-    invalid(this: mut<Problems>, issue: InputIssue): null {
+    invalid(this: mut<Problems>, issue: owned<InputIssue>): null {
         if (!this.stopped()) this.failure = chooseLeft<InputIssue, LimitIssue>(issue);
         return null;
     }
@@ -98,7 +98,9 @@ export class Problems {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
         if (this.work.admit(count, new Charge(null, null, "inventory", null, 0))) return true;
-        this.failure = chooseRight<InputIssue, LimitIssue>(this.work.issue());
+        const work = this.work;
+        this.work = null;
+        this.failure = chooseRight<InputIssue, LimitIssue>(work.issue());
         return false;
     }
 
@@ -114,6 +116,13 @@ export class Problems {
         return this.bytes.remaining();
     }
 
+    private byteRefusal(this: mut<Problems>): void {
+        if (this.bytes === null) throw new Error("No inventory");
+        const bytes = this.bytes;
+        this.bytes = null;
+        this.failure = chooseRight<InputIssue, LimitIssue>(bytes.issue());
+    }
+
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
         if (this.stopped()) return null;
         if (this.bytes === null) throw new Error("No inventory");
@@ -125,7 +134,7 @@ export class Problems {
             return null;
         }
         if (this.bytes.admit(size, site)) return size;
-        this.failure = chooseRight<InputIssue, LimitIssue>(this.bytes.issue());
+        this.byteRefusal();
         return null;
     }
 
@@ -133,12 +142,12 @@ export class Problems {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
             this.bytes.capacity(count, new Charge(key, null, "decode", null, 0));
-            this.failure = chooseRight<InputIssue, LimitIssue>(this.bytes.issue());
+            this.byteRefusal();
         }
         return null;
     }
 
-    issue(): Choice<InputIssue, LimitIssue> {
+    issue(this: owned<Problems>): Choice<InputIssue, LimitIssue> {
         if (this.failure === null) throw new Error("No project refusal");
         return this.failure;
     }

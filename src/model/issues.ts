@@ -568,7 +568,7 @@ export class Reports {
 
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
-    limit(): LimitIssue {
+    limit(this: owned<Reports>): LimitIssue {
         if (this.nestingFailure !== null) return this.nestingFailure;
         if (this.work.stopped()) return this.work.issue();
         if (this.instances.stopped()) return this.instances.issue();

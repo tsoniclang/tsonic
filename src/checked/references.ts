@@ -1,7 +1,7 @@
 import type { CoreDeclaration } from "../model/core.js";
 import type { ContextId, DeclarationId, EntryId, ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { type borrow, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";
 import { type Authority, createAuthority, type Credential, inspectCredential, issueCredential } from "../platform/identity.js";
 
 export type CoreRef = Credential<CoreDeclaration>;
@@ -15,7 +15,7 @@ export type ContextRef = Credential<ContextId>;
 
 export type ReferenceCode = "REF01" | "REF02" | "REF03" | "REF04";
 
-export class ReferenceIssue {
+export class ReferenceIssue implements ImplicitlyCopyable {
     readonly #code: ReferenceCode;
 
     constructor(code: ReferenceCode) {
@@ -28,15 +28,15 @@ export class ReferenceIssue {
 export class Read<Value> {
     readonly #answer: Choice<Value, ReferenceIssue>;
 
-    private constructor(answer: Choice<Value, ReferenceIssue>) {
+    private constructor(answer: owned<Choice<Value, ReferenceIssue>>) {
         this.#answer = answer;
     }
 
-    static success<Value>(value: Value): Read<Value> {
+    static success<Value>(value: owned<Value>): Read<Value> {
         return new Read<Value>(chooseLeft<Value, ReferenceIssue>(value));
     }
 
-    static failure<Value>(issue: ReferenceIssue): Read<Value> {
+    static failure<Value>(issue: owned<ReferenceIssue>): Read<Value> {
         return new Read<Value>(chooseRight<Value, ReferenceIssue>(issue));
     }
 

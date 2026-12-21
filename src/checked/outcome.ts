@@ -2,7 +2,7 @@ import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { type borrow, invalidRange, type uint32 } from "../platform/core.js";
+import { type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
@@ -14,7 +14,7 @@ export type OutcomeKind = typeof Accepted | typeof Rejected | typeof Invalid | t
 export class InputIssues {
     readonly #issue: InputIssue;
 
-    constructor(issue: InputIssue) {
+    constructor(issue: owned<InputIssue>) {
         this.#issue = issue;
     }
 
@@ -32,24 +32,24 @@ type Failure = Choice<Diagnostics, InputFailure>;
 export class Outcome {
     readonly #result: Choice<CheckedProgram, Failure>;
 
-    private constructor(result: Choice<CheckedProgram, Failure>) {
+    private constructor(result: owned<Choice<CheckedProgram, Failure>>) {
         this.#result = result;
     }
 
-    static accepted(program: CheckedProgram): Outcome {
+    static accepted(program: owned<CheckedProgram>): Outcome {
         return new Outcome(chooseLeft<CheckedProgram, Failure>(program));
     }
 
-    static rejected(diagnostics: Diagnostics): Outcome {
+    static rejected(diagnostics: owned<Diagnostics>): Outcome {
         return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(diagnostics)));
     }
 
-    static invalid(issue: InputIssue): Outcome {
+    static invalid(issue: owned<InputIssue>): Outcome {
         return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
             chooseLeft<InputIssues, LimitIssue>(new InputIssues(issue)))));
     }
 
-    static limited(limit: LimitIssue): Outcome {
+    static limited(limit: owned<LimitIssue>): Outcome {
         return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
             chooseRight<InputIssues, LimitIssue>(limit))));
     }

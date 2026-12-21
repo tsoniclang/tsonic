@@ -1,4 +1,5 @@
-import { isLeft, leftValue, rightValue } from "../platform/choice.js";
+import type { owned } from "../platform/core.js";
+import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import { discover } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
 import { selectRoots } from "../binding/modules.js";
@@ -14,9 +15,9 @@ import { resolveHeaders } from "../signatures/headers.js";
 import { selectApplication } from "./application.js";
 import { checkBodies } from "./bodies.js";
 
-function failedInput(problems: Problems): Outcome {
+function failedInput(problems: owned<Problems>): Outcome {
     const failure = problems.issue();
-    return isLeft(failure) ? Outcome.invalid(leftValue(failure)) : Outcome.limited(rightValue(failure));
+    return isLeft(failure) ? Outcome.invalid(takeLeft(failure)) : Outcome.limited(takeRight(failure));
 }
 
 export function checkSource(project: SourceProject): Outcome {

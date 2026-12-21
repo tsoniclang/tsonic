@@ -182,74 +182,74 @@ export class LimitIssue {
 }
 
 export class Counter {
-    readonly #dimension: Dimension;
-    readonly #ceiling: uint32;
-    #used: uint32;
-    #issue: LimitIssue | null;
+    private readonly dimension: Dimension;
+    private readonly ceiling: uint32;
+    private consumed: uint32;
+    private refusal: LimitIssue | null;
 
     constructor(dimension: Dimension, ceiling: uint32) {
         if (!isUint32(ceiling)) invalidRange("Invalid counter ceiling");
-        this.#dimension = dimension;
-        this.#ceiling = ceiling;
-        this.#used = 0;
-        this.#issue = null;
+        this.dimension = dimension;
+        this.ceiling = ceiling;
+        this.consumed = 0;
+        this.refusal = null;
     }
 
     used(): uint32 {
-        return this.#used;
+        return this.consumed;
     }
 
     remaining(): uint32 {
-        return this.#ceiling - this.#used;
+        return this.ceiling - this.consumed;
     }
 
     rewind(this: mut<Counter>, count: uint32): void {
-        if ((this.#dimension !== "nodes" && this.#dimension !== "diagnostics")
-            || this.stopped() || !isUint32(count) || count > this.#used) throw new Error("Invalid trial prefix");
-        this.#used = count;
+        if ((this.dimension !== "nodes" && this.dimension !== "diagnostics")
+            || this.stopped() || !isUint32(count) || count > this.consumed) throw new Error("Invalid trial prefix");
+        this.consumed = count;
     }
 
     stopped(): boolean {
-        return this.#issue !== null;
+        return this.refusal !== null;
     }
 
-    issue(): LimitIssue {
-        const issue = this.#issue;
+    issue(this: owned<Counter>): LimitIssue {
+        const issue = this.refusal;
         if (issue === null) invalidRange("No limit issue recorded");
         return issue;
     }
 
     private debit(this: mut<Counter>, request: uint32): boolean {
         if (!isUint32(request)) invalidRange("Invalid counter request");
-        if (!fits(this.#used, request, this.#ceiling)) return false;
-        this.#used += request;
+        if (!fits(this.consumed, request, this.ceiling)) return false;
+        this.consumed += request;
         return true;
     }
 
     private refuse(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        this.#issue = new LimitIssue("budget", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
+        this.refusal = new LimitIssue("budget", this.dimension, this.consumed, requestWidth(request), this.ceiling, site);
         return false;
     }
 
     admit(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        if (this.#issue !== null) return false;
+        if (this.refusal !== null) return false;
         return this.debit(request) || this.refuse(request, site);
     }
 
     admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): boolean {
-        if (this.#issue !== null) return false;
+        if (this.refusal !== null) return false;
         return this.debit(request) || this.refuse(request, trail.refuse(site));
     }
 
     admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge | SourceCode, span: Span): boolean {
-        if (this.#issue !== null) return false;
+        if (this.refusal !== null) return false;
         return this.debit(request) || this.refuse(request, new Charge(span.key(), span, operation, null, 0));
     }
 
     capacity(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        if (this.#issue !== null) return false;
+        if (this.refusal !== null) return false;
         if (!isUint32(request)) invalidRange("Invalid counter request");
-        this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, requestWidth(request), this.#ceiling, site);
+        this.refusal = new LimitIssue("capacity", this.dimension, this.consumed, requestWidth(request), this.ceiling, site);
         return false;
     }
 }
