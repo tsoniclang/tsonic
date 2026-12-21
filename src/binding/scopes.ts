@@ -429,7 +429,7 @@ export class Bindings {
         const known = this.rows.operators.insert(owner.index(), operatorPosition(slot), next);
         if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.position, slot, method));
         else {
-            const extended = this.rows.heads.extend(rowAt(this.rows.operatorGroups, known).family, method);
+            const extended = this.rows.heads.extend(rowAt(this.rows.operatorGroups, known).family, method, syntax.definitionCount());
             editRow(this.rows.operatorGroups, known).family = extended;
         }
         this.rows.operatorMethods.insert(method.index(), 0, known ?? next);
@@ -705,13 +705,13 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
             if (kind !== "Class") continue;
         }
         if (parent !== null) continue;
-        const conflict = rows.heads.declare(syntax.nameId(name), id);
+        const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);
         if (conflict !== null) {
             const first = syntax.definitionName(syntax.definition(conflict.index()));
             if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
         }
     }
-    rows.heads.close();
+    rows.heads.close(syntax);
     return true;
 }
 
