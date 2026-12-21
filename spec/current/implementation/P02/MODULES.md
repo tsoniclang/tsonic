@@ -39,6 +39,16 @@ an implicit execution context. Entry enumeration does not authorize a call.
 
 ## One syntax owner
 
+Finish the local edge row before transferring it and its parsed file
+to the discovery lists. Canonicalize those two lists together in place.
+The discovery queue names the module at each remaining position and
+the inverse names its current slot plus one. For each reached module
+in inventory order, swap it into the next public position and repair
+the displaced module's inverse. Translate edge positions only after
+every inverse is final. Transfer each parsed file once into the syntax
+owner. Use a reverse stack order internally to take files in forward
+order without shifting a suffix.
+
 Each reached file closes one set of local syntax rows and its original
 line index. The program assigns disjoint contiguous node and name ranges
 without copying or reparsing those rows. A dense node-to-file index

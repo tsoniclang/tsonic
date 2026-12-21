@@ -1,8 +1,8 @@
 import type { CoreCatalog, StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { AdmittedProject } from "../project/input.js";
 import { parseModule } from "../syntax/declarations.js";
@@ -17,7 +17,7 @@ export class Closure {
     readonly roots: Uint32Vector;
     private readonly edges: List<List<ModuleTarget>>;
 
-    constructor(syntax: Syntax, roots: Uint32Vector, edges: List<List<ModuleTarget>>, core: CoreCatalog) {
+    constructor(syntax: owned<Syntax>, roots: owned<Uint32Vector>, edges: owned<List<List<ModuleTarget>>>, core: CoreCatalog) {
         this.core = core;
         if (rowCount(edges) !== syntax.fileCount()) throw new Error("Incomplete dependency graph");
         this.syntax = syntax;
@@ -31,18 +31,10 @@ export class Closure {
 }
 
 class Discovery {
-    private readonly input: AdmittedProject;
-    private readonly paths: ModulePaths;
     private queue: Uint32Vector;
     private order: Uint32Vector;
-    private syntax: List<ParsedFile>;
-    private edges: List<List<ModuleTarget>>;
 
-    constructor(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths) {
-        this.syntax = createList<ParsedFile>();
-        this.edges = createList<List<ModuleTarget>>();
-        this.input = input;
-        this.paths = paths;
+    constructor(input: AdmittedProject, roots: Uint32Vector) {
         this.queue = new Uint32Vector(input.count());
         this.order = new Uint32Vector(input.count());
         for (let index: uint32 = 0; index < input.count(); index += 1) {
@@ -53,51 +45,36 @@ class Discovery {
         }
     }
 
-    scan(this: mut<Discovery>, reports: mut<Reports>): boolean {
-        for (let position: uint32 = 0; position < this.queue.count(); position += 1) {
-            const source = this.input.unit(new ModuleId(this.queue.at(position)));
-            const file = parseModule(source, reports);
-            if (file === null) return false;
-            appendRow(this.syntax, file);
-            let edges = createList<ModuleTarget>();
-            appendRow(this.edges, edges);
-            for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
-                const site = file.pathSpan(slot);
-                if (!reports.admitWork("resolution", 1, site)) return false;
-                const text = file.pathText(slot);
-                const destination = this.paths.resolve(source, text);
-                if (destination === "LINK01" || destination === "LINK02") {
-                    if (!reports.report(Finding.link(destination, site, text, null))) return false;
-                    appendRow(edges, null);
-                    continue;
-                }
-                if (destination === "Core" || destination === "Collections" || destination === "Resources") {
-                    appendRow(edges, destination);
-                    continue;
-                }
-                const id = destination.index();
-                appendRow(edges, id);
-                if (this.order.at(id) !== 0) continue;
-                this.queue.append(id);
-                this.order.replace(id, this.queue.count());
-            }
-        }
-        return true;
+    count(): uint32 { return this.queue.count(); }
+
+    module(position: uint32): ModuleId { return new ModuleId(this.queue.at(position)); }
+
+    enqueue(this: mut<Discovery>, id: ModuleId): void {
+        if (this.order.at(id.index()) !== 0) return;
+        this.queue.append(id.index());
+        this.order.replace(id.index(), this.queue.count());
     }
 
-    close(this: mut<Discovery>, roots: Uint32Vector): Closure {
-        let files = createList<ParsedFile>();
-        let edges = createList<List<ModuleTarget>>();
-        const positions = new Uint32Vector(this.input.rootCount());
-        for (let index: uint32 = 0; index < this.input.rootCount(); index += 1) positions.append(0);
+    close(this: mut<Discovery>, roots: Uint32Vector, rootCount: uint32, files: mut<List<ParsedFile>>,
+        edges: mut<List<List<ModuleTarget>>>): Uint32Vector {
+        const positions = new Uint32Vector(rootCount);
+        for (let index: uint32 = 0; index < rootCount; index += 1) positions.append(0);
+        let next: uint32 = 0;
         for (let index: uint32 = 0; index < this.order.count(); index += 1) {
             const visit = this.order.at(index);
             if (visit === 0) continue;
+            const slot = visit - 1;
+            if (slot !== next) {
+                const displaced = this.queue.at(next);
+                swapRows(files, slot, next);
+                swapRows(edges, slot, next);
+                this.queue.replace(slot, displaced);
+                this.order.replace(displaced, visit);
+            }
             const root = roots.at(index);
-            if (root !== 0) positions.replace(root - 1, rowCount(files));
-            appendRow(files, rowAt(this.syntax, visit - 1));
-            appendRow(edges, rowAt(this.edges, visit - 1));
-            this.order.replace(index, rowCount(files));
+            if (root !== 0) positions.replace(root - 1, next);
+            next += 1;
+            this.order.replace(index, next);
         }
         for (let position: uint32 = 0; position < rowCount(files); position += 1) {
             let row = editRow(edges, position);
@@ -106,13 +83,39 @@ class Discovery {
                 if (target !== null && target !== "Core" && target !== "Collections" && target !== "Resources") replaceRow(row, slot, this.order.at(target) - 1);
             }
         }
-        return new Closure(new Syntax(files), positions, edges, this.input.core);
+        return positions;
     }
 }
 
 export function discover(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths,
     reports: mut<Reports>): Closure | null {
     if (reports.stopped()) return null;
-    const discovery = new Discovery(input, roots, paths);
-    return discovery.scan(reports) ? discovery.close(roots) : null;
+    let discovery = new Discovery(input, roots);
+    let files = createList<ParsedFile>();
+    let edges = createList<List<ModuleTarget>>();
+    for (let position: uint32 = 0; position < discovery.count(); position += 1) {
+        const source = input.unit(discovery.module(position));
+        const file = parseModule(source, reports);
+        if (file === null) return null;
+        let row = createList<ModuleTarget>();
+        for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
+            const site = file.pathSpan(slot);
+            if (!reports.admitWork("resolution", 1, site)) return null;
+            const text = file.pathText(slot);
+            const destination = paths.resolve(source, text);
+            if (destination === "LINK01" || destination === "LINK02") {
+                if (!reports.report(Finding.link(destination, site, text, null))) return null;
+                appendRow(row, null);
+            } else if (destination === "Core" || destination === "Collections" || destination === "Resources") {
+                appendRow(row, destination);
+            } else {
+                appendRow(row, destination.index());
+                discovery.enqueue(destination);
+            }
+        }
+        appendRow(files, file);
+        appendRow(edges, row);
+    }
+    const positions = discovery.close(roots, input.rootCount(), files, edges);
+    return new Closure(new Syntax(files), positions, edges, input.core);
 }

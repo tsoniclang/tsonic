@@ -4,7 +4,7 @@ import type { ModuleKey, UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
 import { Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { type Completions, type Form, numericSyntax } from "./events.js";
@@ -192,7 +192,7 @@ export class SyntaxFile {
     readonly start: uint32;
     readonly nameBase: uint32;
 
-    constructor(parsed: ParsedFile, position: uint32, start: uint32, nameBase: uint32) {
+    constructor(parsed: owned<ParsedFile>, position: uint32, start: uint32, nameBase: uint32) {
         this.parsed = parsed;
         this.position = position;
         this.start = start;
@@ -216,27 +216,29 @@ export class Syntax {
     private readonly parents: Uint32Vector;
     private readonly names: uint32;
 
-    constructor(sources: List<ParsedFile>) {
+    constructor(sources: owned<List<ParsedFile>>) {
         this.files = createList<SyntaxFile>();
-        if (rowCount(sources) === 0) throw new Error("Missing project roots");
+        const count = rowCount(sources);
+        if (count === 0) throw new Error("Missing project roots");
         let nodes: uint32 = 0;
-        for (let position: uint32 = 0; position < rowCount(sources); position += 1) {
+        for (let position: uint32 = 0; position < count; position += 1) {
             const file = rowAt(sources, position);
+            if (position !== 0 && rowAt(sources, position - 1).unit().key().compare(file.unit().key()) >= 0) {
+                throw new Error("Unordered project sources");
+            }
             nodes += file.count();
         }
+        for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
         this.units = new Uint32Vector(nodes);
         this.units.reserve(nodes);
         this.definitions = new Uint32Vector(nodes);
         this.parents = new Uint32Vector(nodes);
         this.ends = new Uint32Vector(nodes);
         let names: uint32 = 0;
-        for (let position: uint32 = 0; position < rowCount(sources); position += 1) {
-            const file = rowAt(sources, position);
-            if (position !== 0 && rowAt(sources, position - 1).unit().key().compare(file.unit().key()) >= 0) {
-                throw new Error("Unordered project sources");
-            }
+        for (let position: uint32 = 0; position < count; position += 1) {
             const start = this.units.count();
-            appendRow(this.files, new SyntaxFile(file, position, start, names));
+            appendRow(this.files, new SyntaxFile(popRow(sources), position, start, names));
+            const file = rowAt(this.files, position).parsed;
             names += file.rows.words.count();
             for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
             const rows = file.rows.items;
