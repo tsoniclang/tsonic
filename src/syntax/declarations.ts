@@ -3,7 +3,7 @@ import type { UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
 import type { mut, owned, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
-import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
@@ -193,7 +193,7 @@ class Parser {
             if (this.scanner.kind() !== "Dot") return failure(this.scanner, reports, "Dot", "Class", false);
             if (!this.scanner.scan(reports)) return false;
             const selector = this.scanner.span();
-            if (!memberName(this.scanner, events, reports, "BindingName")) return false;
+            if (!memberBinding(this.scanner, events, reports)) return false;
             if (this.scanner.kind() !== "RBracket") return failure(this.scanner, reports, "RBracket", "Class", false);
             events.close("OperatorKey", this.scanner.range(open, this.scanner.end()), key);
             if (!this.scanner.scan(reports) || !this.callable("StaticMethod", start, first, selector, events, reports)) return false;
@@ -203,7 +203,7 @@ class Parser {
         if (initializing && frozen) return failure(this.scanner, reports, "BindingName", "Class", true);
         const name = this.scanner.span();
         if (!reports.admitNodes("class", 3, this.scanner.span())) return false;
-        if (!memberName(this.scanner, events, reports, "BindingName")) return false;
+        if (!memberBinding(this.scanner, events, reports)) return false;
         if (decorated && (initializing || (this.scanner.kind() !== "LParen" && this.scanner.kind() !== "Less"))) {
             return failure(this.scanner, reports, "LParen", "Decorator", true);
         }
@@ -251,7 +251,7 @@ class Parser {
     private requirement(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const name = this.scanner.span();
-        if (!reports.admitNodes("interface", 3, name) || !memberName(this.scanner, events, reports, "BindingName")) return false;
+        if (!reports.admitNodes("interface", 3, name) || !memberBinding(this.scanner, events, reports)) return false;
         return this.callable("Requirement", name.start(), first, name, events, reports);
     }
 

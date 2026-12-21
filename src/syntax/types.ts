@@ -4,7 +4,7 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import { editLast } from "../platform/stack.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { BuiltinForm, Completions } from "./events.js";
-import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
+import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): BuiltinForm | null {
@@ -79,7 +79,7 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
 }
 
 function field(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!reports.admitNodes("type", 3, scanner.span()) || !memberName(scanner, events, reports, "BindingName")) return false;
+    if (!reports.admitNodes("type", 3, scanner.span()) || !memberBinding(scanner, events, reports)) return false;
     if (scanner.kind() !== "Colon") return failure(scanner, reports, "Colon", "BindingName", false);
     if (!scanner.scan(reports)) return false;
     frame.begin(fieldType, events, scanner);

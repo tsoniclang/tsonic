@@ -250,7 +250,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             const first = events.count() - receiver.width;
             if (!reports.admitNodes("expression", 2, scanner.span()) || !scanner.scan(reports)) return false;
             const finish = scanner.end();
-            if (!memberName(scanner, events, reports, "MemberName")) return false;
+            if (!memberName(scanner, events, reports)) return false;
             events.close("Member", scanner.range(receiver.span.start(), finish), first);
             continue;
         }
