@@ -1,9 +1,29 @@
 import { readFileSync } from "node:fs";
-import type { ExternalModule } from "./contracts.js";
+import { ExternalParameter } from "../model/external.js";
+import { ExternalModule, ExternalOperation } from "./contracts.js";
 import type { uint32 } from "../platform/core.js";
 import { Choice } from "../platform/choice.js";
-import type { ModuleKey, ProjectLimits } from "../model/project.js";
+import { ModuleKey, type ProjectLimits } from "../model/project.js";
 import { type ModuleMapping, type ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
+
+// Ordinary source input for the scalar library used by portable modules.
+// Offsets belong to this exact UTF-16 declaration text, including export.
+export function coreBinding(packageInstance: string): SourceInput {
+    const path = "platform/core.ts";
+    const key = new ModuleKey(packageInstance, path);
+    const catalog = 'import type { uint32 } from "tsonic/core";\n'
+        + 'export type { uint32, int32, float64, mut, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export { Error } from "tsonic/resources";\n';
+    const width = "export declare function isUint32(value: uint32): boolean;\n";
+    const failure = "export declare function invalidRange(message: string): never;\n";
+    const text = catalog + width + failure;
+    const read = new ExternalParameter("None", "None", false, "Never", "None", null);
+    const contract = new ExternalModule(key, "platform-core-1", text, [
+        new ExternalOperation(catalog.length, [read], "Never", "Independent", false, null),
+        new ExternalOperation(catalog.length + width.length, [read], "MayFail", "Independent", false, null),
+    ]);
+    return new SourceInput(key, path, path, new TextEncoder().encode(text), contract);
+}
 
 export class FileInput {
     readonly #key: ModuleKey;
@@ -71,7 +91,7 @@ export class FileFailure {
 export type FileRead = Choice<SourceProject, FileFailure>;
 
 export function readProject(root: ProjectRoot, files: readonly FileInput[], mappings: readonly ModuleMapping[],
-    limits: ProjectLimits, prelude: boolean = true): FileRead {
+    limits: ProjectLimits, prelude: boolean = true, libraries: readonly SourceInput[] = []): FileRead {
     const inputs: SourceInput[] = [];
     let index: uint32 = 0;
     for (const file of files) {
@@ -88,5 +108,6 @@ export function readProject(root: ProjectRoot, files: readonly FileInput[], mapp
         inputs.push(new SourceInput(file.key(), file.logicalPath(), file.diagnosticPath(), bytes, file.external()));
         index += 1;
     }
+    for (const library of libraries) inputs.push(library);
     return Choice.left<SourceProject, FileFailure>(new SourceProject(root, inputs, mappings, limits, prelude));
 }

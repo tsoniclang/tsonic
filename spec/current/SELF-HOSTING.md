@@ -179,6 +179,21 @@ not implicitly copied. The host-specific byte decoder is outside the portable
 closure. Check the supplied byte budget before decoding; malformed UTF-8 is
 distinct from capacity refusal. Preserve even an initial U+FEFF in the text.
 
+The input root for the portable modules is `src/`. For
+`platform/core.ts`, pass `coreBinding(packageInstance)` as a library input
+to `readProject` alongside ordinary file inputs from that same instance such as
+`model/range.ts` and `model/ids.ts`. Its type exports forward the selected
+`tsonic/core` declarations and its Error constructor comes from
+`tsonic/resources`. Neither the file path nor the seed definitions grant
+authority. Pin the two ordinary external operations to their complete
+source and revision. Both take a single read input, retain nothing,
+have no callback and can run on any thread. The width predicate validates
+the host carrier at the seed boundary and succeeds for every admitted
+uint32. The invalid-range operation never returns normally. It reports
+a range failure with the supplied message, preserving the seed's
+RangeError for an out-of-domain ordinal. Keep range arithmetic and the
+decision to reject an ordinal in the portable owners.
+
 The decoder admits at most UInt32 bytes and leaves room for the initial
 line in the unit count. Each scalar advances by its original UTF-8 width
 and one or two diagnostic units. Each line break consumes at least one

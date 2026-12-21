@@ -4,6 +4,12 @@ export type float64 = number;
 export type mut<Value> = Value;
 export interface ImplicitlyCopyable {}
 
-export function isUint32(value: number): boolean {
+export function isUint32(value: uint32): boolean {
     return Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
+}
+
+export const Error = globalThis.Error;
+
+export function invalidRange(message: string): never {
+    throw new RangeError(message);
 }

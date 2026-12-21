@@ -1,4 +1,4 @@
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { fits } from "./range.js";
@@ -41,12 +41,14 @@ export class SourceCursor {
     private bytes: uint32;
     private starts: Uint32Vector;
     private readonly source: SourceText;
-    private saved: uint32 | null = null;
-    private savedBytes: uint32 = 0;
+    private saved: uint32 | null;
+    private savedBytes: uint32;
 
     constructor(source: SourceText) {
         this.source = source;
         this.offset = 0;
+        this.saved = null;
+        this.savedBytes = 0;
         this.bytes = 0;
         this.starts = new Uint32Vector(source.length + 1);
         this.starts.append(0);
