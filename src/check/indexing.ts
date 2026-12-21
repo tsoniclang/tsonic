@@ -56,7 +56,8 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     reports: mut<Reports>): IndexSelection | null {
     const base = syntax.child(node, 0);
     const subscript = syntax.child(node, 1);
-    const array = builder.action(syntax.ungroup(base));
+    const receiver = builder.delivered(syntax, base);
+    const array = builder.action(receiver);
     const input = builder.action(subscript);
     if (array === null || input === null) return null;
     const types = headers.types();
@@ -78,7 +79,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     }
     const element = types.argument(array.type, 0);
     const writes = locals.writes;
-    const root = writes.locate(syntax, bindings.definition(owner), array);
+    const root = writes.projectionBase(syntax, bindings.definition(owner), types, receiver, array);
     const place = root === null ? null : writes.places().element(root, index, element);
     const view = place === null || destination === "Write" ? element : writes.view(place);
     if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index);

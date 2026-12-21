@@ -130,6 +130,33 @@ evaluation of its fallback. Joining those facts does not evaluate source.
 At a call, full-expression temporaries may support immediate use, not a
 stored or escaping loan.
 
+For a field or element of a borrowed call result, root the projection at
+the selected grant occurrence, with its declared referent type. This
+records where to project the location returned at execution. It does not
+identify an independent owner for alias analysis. Substitute the grant's
+declared supports before the first subscript, keep them through the last
+use of the address and never run the base again at the store. A formal
+origin bounds the storage but does not prove the call returned that
+formal unchanged. Do not append a result index to a guessed caller array.
+Thus `edit(a)[0] = 7` is writable and `edit(a)[change(a)] = 7` conflicts
+if change needs access to a. A value result confers no such permission.
+
+At a write to an input/output location, prove each new carried dependency
+against the incoming slot, including its path. A dependency on the
+slot's own address is different from its existing backing. A direct
+forward of the same backing is valid, as is a value carrying no loans.
+Unrelated and shorter backing must fail at the write, before a later
+throw or return. Apply this rule through aliases and projections. Keep
+initial installation of a constructor's loan field under its declared map.
+
+For an owned local that can receive a different view, install the new
+sources after successful evaluation. Retire the replaced supports,
+preserve siblings, and join alternatives through the existing flow
+journal. An absent alternative on one branch does not invalidate the
+other branch. A conflict on a path that actually carries that support
+does invalidate it. A later transfer sees the reaching sources rather
+than just the declaration initializer. No runtime test selects a lifetime.
+
 ## Liveness and teardown
 
 Inferred local binding of a returned loan preserves it. A use through a

@@ -8,7 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
-import type { Origin, ResultAccess, ResultBinding } from "../types/origins.js";
+import { Origin, type ResultAccess, type ResultBinding } from "../types/origins.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
@@ -59,10 +59,33 @@ function suffix(outer: Origin | null, inner: Origin | null): boolean {
     return true;
 }
 
+// Rebase a carried leaf at the selected subobject. An element or union
+// payload retains the common bound at its enclosing aggregate.
+function rebase(source: Support, from: Place | null, into: Place | null): Support {
+    const path = source.path;
+    const skip = from?.depth ?? 0;
+    if (skip === 0 && (into === null || into.depth === 0)) return source;
+    const prefix = new List<DeclarationId>();
+    for (let current = into; current !== null && current.parent !== null; current = current.parent) {
+        if (current.field === null) {
+            while (prefix.count() !== 0) prefix.pop();
+        } else prefix.append(current.field);
+    }
+    const fields = new List<DeclarationId>();
+    while (prefix.count() !== 0) fields.append(prefix.pop());
+    if (path !== null && !into?.indexed) {
+        for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
+    }
+    const result = fields.count() === 0 ? null : new Origin(fields, path?.parameter ?? null,
+        path?.access ?? (source.exclusive ? "Mut" : "Read"), source.carried);
+    return new Support(source.place, source.site, source.carried, source.exclusive, result);
+}
+
 class Loan {
     readonly local: NodeId;
     readonly mode: Permission;
     readonly sources: List<Support>;
+    positions: PairIndex | null = null;
 
     constructor(local: NodeId, mode: Permission, sources: List<Support>) {
         this.local = local;
@@ -103,6 +126,7 @@ class Family {
 
 export class Loans {
     private readonly roots = new PairIndex();
+    private paths: PairIndex | null = null;
     private readonly families = new List<Family>();
 
     private family(this: mut<Loans>, root: NodeId): mut<Family> {
@@ -121,8 +145,70 @@ export class Loans {
 
     carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
 
-    carried(root: NodeId): List<Support> | null {
-        return this.lookup(root)?.binding?.sources ?? null;
+    carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): List<Support> | null {
+        const loan = this.lookup(root)?.binding;
+        if (loan == null || loan.positions === null) return loan?.sources ?? null;
+        if (!reports.admitWork("access", loan.sources.count(), site)) return null;
+        const active = new List<Support>();
+        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
+            if (writes.holds(root, index)) active.append(loan.sources.at(index));
+        }
+        return active;
+    }
+
+    private key(positions: mut<PairIndex>, source: Support): uint32 {
+        let key: uint32 = (source.carried ? 2 : 0) + (source.exclusive ? 1 : 0);
+        const path = source.path;
+        if (path !== null) {
+            for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
+                const next = positions.count() + 4;
+                key = positions.insert(key, path.field(index).index(), next) ?? next;
+            }
+        }
+        return key;
+    }
+
+    acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork("access", sources.count(), site)) return false;
+        for (let index: uint32 = 0; index < sources.count(); index += 1) {
+            const source = sources.at(index);
+            if (source.carried) continue;
+            if (!this.touch(syntax, writes, source.place, source.exclusive, site, reports)) return false;
+            if (source.exclusive && !writes.invalidate(source.place, true, site, reports)) return false;
+        }
+        return true;
+    }
+
+    install(this: mut<Loans>, syntax: Syntax, writes: mut<Initialization>, target: Place, sources: List<Support>,
+        site: Span, reports: mut<Reports>): boolean {
+        const family = this.family(target.root);
+        const loan = family.binding ??= new Loan(target.root, "Read", new List<Support>());
+        const keys = this.paths ??= new PairIndex();
+        const existing = loan.positions;
+        const positions = loan.positions ??= new PairIndex();
+        if (!reports.admitWork("access", loan.sources.count() + sources.count(), site)) return false;
+        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
+            const prior = loan.sources.at(index);
+            const length = prior.path?.fieldCount() ?? 0;
+            if (!reports.admitWork("access", target.depth + length, site)) return false;
+            if (existing === null) positions.insert(prior.place.ordinal, this.key(keys, prior), index);
+            if (target.depth <= length && projects(prior.path, target)) writes.retire(target.root, index);
+        }
+        for (let index: uint32 = 0; index < sources.count(); index += 1) {
+            const source = sources.at(index);
+            if (!reports.admitWork("access", target.depth + (source.path?.fieldCount() ?? 0), site)) return false;
+            const stored = rebase(source, null, target);
+            const slot = loan.sources.count();
+            const previous = positions.insert(stored.place.ordinal, this.key(keys, stored), slot);
+            if (previous === null) {
+                loan.sources.append(stored);
+                if (!stored.carried) this.family(stored.place.root).children.append(new Child(loan, stored.place, stored.exclusive, slot));
+            }
+            const backing = stored.place.root;
+            const borrowed = !stored.carried && syntax.kind(backing) !== "Arrow" && backing.index() > target.root.index();
+            writes.grant(target.root, previous ?? slot, target.root, borrowed ? backing : null);
+        }
+        return true;
     }
 
     bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, mode: Permission, sources: List<Support>,
@@ -157,7 +243,7 @@ export class Loans {
             for (let index: uint32 = 0; index < next.sources.count(); index += 1) {
                 const source = next.sources.at(index);
                 if (demand.part !== null && source.path !== null && !reports.admitWork("access", demand.part.depth, site)) return null;
-                if (!projects(source.path, demand.part)) continue;
+                if (!writes.holds(next.local, index) || !projects(source.path, demand.part)) continue;
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
                 const parent = this.lookup(source.place.root)?.binding;
@@ -175,7 +261,7 @@ export class Loans {
         for (let index: uint32 = 0; index < family.children.count(); index += 1) {
             const child = family.children.at(index);
             if (!exclusive && !child.exclusive) continue;
-            if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.holds(child.loan.local, child.slot)) continue;
+            if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;
             if (syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Assign") {
@@ -187,7 +273,7 @@ export class Loans {
         return true;
     }
 
-    within(syntax: Syntax, owner: NodeId, contract: ResultBinding, sources: List<Support>, site: Span, reports: mut<Reports>,
+    within(syntax: Syntax, writes: Initialization, owner: NodeId, contract: ResultBinding, sources: List<Support>, site: Span, reports: mut<Reports>,
         field: DeclarationId | null = null): boolean {
         if (!reports.admitWork("access", sources.count(), site)) return false;
         const pending = new List<Support>();
@@ -220,6 +306,7 @@ export class Loans {
                 }
                 if (!reports.admitWork("access", loan.sources.count(), site)) return false;
                 for (let slot: uint32 = 0; slot < loan.sources.count(); slot += 1) {
+                    if (!writes.holds(root, slot)) continue;
                     const parent = loan.sources.at(slot);
                     if (!reports.admitWork("access", current.place.depth, site)) return false;
                     if (projects(parent.path, current.place)) pending.append(parent);
@@ -271,10 +358,10 @@ function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
 }
 
 export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>, purpose: "Referent" | "Environment" | "Guard" = "Referent"): List<Support> | null {
+    writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>, purpose: "Referent" | "Environment" | "Replacement" | "Guard" = "Referent"): List<Support> | null {
     const definition = bindings.definition(owner);
     const types = headers.types();
-    const environment = purpose === "Environment";
+    const environment = purpose === "Environment" || purpose === "Replacement";
     const sources = new List<Support>();
     const pending = new List<Requirement>();
     pending.append(new Requirement(source, permission, type));
@@ -285,7 +372,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (!reports.admitWork("access", 1, site)) return null;
         const action = builder.action(node);
         if (action === null) return null;
-        if (types.kind(action.type) === "Never") continue;
+        const delivered = action.kind === "OperatorUpdate" ? types.resultType(action.signature) : action.type;
+        if (types.kind(delivered) === "Never") continue;
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
             if (action.outcome === "Either" || action.outcome === "Else") {
@@ -298,7 +386,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         }
         const carrying = (environment || demand.path?.carried === true) && demand.required !== null;
         if (carrying) {
-            if (!canCarry(syntax, bindings, headers, builder, action.type, node, reports)) continue;
+            if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports)) continue;
             if (reports.stopped()) return null;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
                 pending.append(new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.path));
@@ -330,15 +418,28 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
         }
         if (place !== null) {
+            // A returned address is relative to the selected grant. Its
+            // possible owners come from the call, never the call node itself.
+            if (place.grant !== null) {
+                pending.append(new Requirement(place.root, place.grant, null, demand.path));
+                continue;
+            }
             if (carrying) {
-                const retained = writes.loans?.carried(place.root) ?? null;
+                if (purpose === "Replacement" && writes.loans?.exclusive(place.root)) {
+                    sources.append(new Support(place, node, true, false, demand.path));
+                    continue;
+                }
+                const retained = writes.loans?.carried(writes, place.root, site, reports) ?? null;
+                if (reports.stopped()) return null;
                 if (retained !== null) {
                     if (!reports.admitWork("access", retained.count(), site)) return null;
                     for (let index: uint32 = 0; index < retained.count(); index += 1) {
                         const current = retained.at(index);
                         if (!reports.admitWork("access", place.depth + (current.path?.fieldCount() ?? 0), site)) return null;
-                        if (!projects(current.path, place) || !suffix(demand.path, current.path)) continue;
-                        sources.append(demand.path === null ? current : new Support(current.place, current.site,
+                        if (!projects(current.path, place)) continue;
+                        const leaf = rebase(current, place, null);
+                        if (!suffix(demand.path, leaf.path)) continue;
+                        sources.append(demand.path === null ? leaf : new Support(current.place, current.site,
                             current.carried, current.exclusive, demand.path));
                     }
                     continue;
@@ -382,7 +483,8 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
         const root = current.place.root;
         if (seen.insert(root.index(), current.carried ? 1 : 0, 0) !== null) continue;
         const kind = syntax.kind(root);
-        const parent = writes.loans?.carried(root) ?? null;
+        const parent = writes.loans?.carried(writes, root, syntax.span(source), reports) ?? null;
+        if (reports.stopped()) return null;
         if (parent !== null && (kind === "Arrow" || current.carried)) {
             if (!reports.admitWork("access", parent.count(), syntax.span(source))) return null;
             for (let index = parent.count(); index !== 0; index -= 1) pending.append(parent.at(index - 1));
@@ -442,7 +544,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (sources === null) return false;
     if (environment && sources.count() === 0) return true;
     const loans = writes.loans ??= new Loans();
-    if (contract !== null && !loans.within(syntax, scope, contract, sources, syntax.span(operand), reports, field)) return false;
+    if (contract !== null && !loans.within(syntax, writes, scope, contract, sources, syntax.span(operand), reports, field)) return false;
     let mode: Permission = access === "Mut" ? "Mut" : "Read";
     if (environment) {
         for (let index: uint32 = 0; index < sources.count(); index += 1) {
@@ -456,12 +558,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         }
     }
     if (!writes.live()) return true;
-    for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        const source = sources.at(index);
-        if (source.carried) continue;
-        if (!loans.touch(syntax, writes, source.place, source.exclusive, syntax.span(operand), reports)) return false;
-        if (source.exclusive && !writes.invalidate(source.place, true, syntax.span(operand), reports)) return false;
-    }
+    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports)) return false;
     if (action.kind === "BindLocal") loans.bind(writes, node, mode, sources);
     else if (field !== null || (action.kind === "Return" && contract !== null)) loans.bind(writes, node, mode, sources, scope);
     return true;

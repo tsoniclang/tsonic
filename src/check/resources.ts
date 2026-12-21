@@ -50,7 +50,7 @@ function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId,
     const guarded = types.kind(base.type) === "Guard";
     const name = syntax.child(node, 1);
     const guard = guarded && base.kind === "LocalRead" ? base.local : null;
-    const root = writes.locate(syntax, owner, base);
+    const root = writes.projectionBase(syntax, owner, types, builder.delivered(syntax, syntax.child(node, 0)), base);
     if (guarded && (root === null || guard === null)) {
         reports.report(Finding.resource("LOCK01", syntax.span(node), null));
         return null;

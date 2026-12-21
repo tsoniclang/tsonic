@@ -40,7 +40,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
 
 export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, caller: DeclarationId,
     builder: BodyBuilder, site: NodeId): boolean {
-    let node = syntax.ungroup(site);
+    let node = builder.delivered(syntax, site);
     while (true) {
         const base = builder.action(node);
         if (base?.kind === "PayloadRead" || base?.kind === "PayloadPlace") return base.guard !== null;
@@ -57,13 +57,13 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         const signature = base === null ? null : selectedSignature(base);
         if (signature !== null) return headers.types().resultBinding(signature).access === "Mut";
         if (base?.kind === "IndexRead" || base?.kind === "IndexPlace") {
-            node = syntax.ungroup(syntax.child(node, 0));
+            node = builder.delivered(syntax, syntax.child(node, 0));
             continue;
         }
         if ((base?.kind !== "FieldRead" && base?.kind !== "FieldPlace")
             || syntax.readonlyField(bindings.definition(base.field))
             || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(base.field))) === "Read") return false;
-        node = syntax.ungroup(syntax.child(node, 0));
+        node = builder.delivered(syntax, syntax.child(node, 0));
     }
 }
 
@@ -101,7 +101,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, destination: "Write" | "Update" | null,
     invoked: boolean, selected: boolean, owned: boolean, reports: mut<Reports>): FieldSelection | Methods | ResourceTarget | PayloadSelection | null {
     const initialization = writes.owner === null ? null : writes;
-    const base = builder.action(syntax.ungroup(syntax.child(node, 0)));
+    const subject = builder.delivered(syntax, syntax.child(node, 0));
+    const base = builder.action(subject);
     if (base === null) return null;
     const name = syntax.child(node, 1);
     const types = headers.types();
@@ -161,7 +162,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const access = shared ? "Static" : headers.receiverAccess(member);
         return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
-    const root = writes.locate(syntax, bindings.definition(caller), base);
+    const root = writes.projectionBase(syntax, bindings.definition(caller), types, subject, base);
     const place = root === null ? null : writes.places().project(root, member, type);
     if (place !== null && !selected && destination !== "Write" && writes.live()
         && !writes.holes.available(place, false, syntax.span(node), reports)) return null;

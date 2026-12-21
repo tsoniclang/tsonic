@@ -3,7 +3,7 @@ import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { Fragment, Holes } from "./fragments.js";
 import { Dependencies, type InputId, View } from "./dependencies.js";
-import type { Action } from "./operations.js";
+import { type Action, selectedSignature } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -30,12 +30,16 @@ function isView(fact: Fact): fact is View {
 class Cell {
     readonly local: uint32 | null;
     readonly fragment: Fragment | null;
+    readonly support: boolean;
+    readonly backing: NodeId | null;
     readonly initial: Fact;
     state: Fact;
     first: Fact | null = null;
     second: Fact | null = null;
 
-    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null = null) {
+    constructor(local: uint32 | null, initial: Fact, fragment: Fragment | null = null, support: boolean = false, backing: NodeId | null = null) {
+        this.backing = backing;
+        this.support = support;
         this.fragment = fragment;
         this.initial = initial;
         this.local = local;
@@ -73,6 +77,13 @@ export class Split {
 function mergeFact(dependencies: mut<Dependencies> | null, cell: Cell, first: Fact, second: Fact, types: mut<Types>, site: Span,
     reports: mut<Reports>): Fact | null {
     if (first === second) return first;
+    if (cell.support) {
+        // A backing can be absent, live, or invalidated on a reaching path.
+        // Absence contributes no demand. A reached conflict survives a join.
+        if (first === "Empty") return second;
+        if (second === "Empty") return first;
+        return "Partial";
+    }
     if (isState(first) && isState(second)) return "Partial";
     if (!isView(first) && !isView(second)) {
         if (first === "Ready") return second;
@@ -150,6 +161,7 @@ export class Initialization {
     loans: Loans | null = null;
     private locks: Guards | null = null;
     private continuation: List<uint32> | null = null;
+    private scoped: List<uint32> | null = null;
     private indices = new PairIndex();
     private paths: Places | null = null;
     private cells = new List<Cell>();
@@ -221,14 +233,22 @@ export class Initialization {
         return state;
     }
 
-    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId): void {
+    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32, lifetime: NodeId, backing: NodeId | null = null): void {
         const next = this.cells.count();
         const existing = this.indices.insert(local.index(), 6 + ordinal, next);
-        if (existing === null) this.cells.append(new Cell(lifetime.index(), "Empty"));
+        if (existing === null) {
+            this.cells.append(new Cell(lifetime.index(), "Empty", null, true, backing));
+            if (backing !== null) (this.scoped ??= new List<uint32>()).append(next);
+        }
         this.transition(existing ?? next, "Ready");
     }
 
     expire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
+        const slot = this.indices.lookup(local.index(), 6 + ordinal);
+        if (slot !== null) this.transition(slot, "Partial");
+    }
+
+    retire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
         const slot = this.indices.lookup(local.index(), 6 + ordinal);
         if (slot !== null) this.transition(slot, "Empty");
     }
@@ -299,6 +319,13 @@ export class Initialization {
             case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
             default: return null;
         }
+    }
+
+    projectionBase(this: mut<Initialization>, syntax: Syntax, owner: NodeId, types: Types, node: NodeId, action: Action): Place | null {
+        const signature = selectedSignature(action);
+        if (signature === null) return this.locate(syntax, owner, action);
+        const access = types.resultBinding(signature).access;
+        return access === "Value" ? null : this.places().root(node, action.type, access);
     }
 
     rootView(binding: NodeId, storage: TypeId): TypeId {
@@ -484,6 +511,15 @@ export class Initialization {
     }
 
     leaveScope(this: mut<Initialization>, syntax: Syntax, block: NodeId, reports: mut<Reports>): boolean {
+        if (this.scoped !== null) {
+            if (!reports.admitWork("flow", this.scoped.count(), syntax.span(block))) return false;
+            for (let index: uint32 = 0; index < this.scoped.count(); index += 1) {
+                const slot = this.scoped.at(index);
+                const cell = this.cells.at(slot);
+                if (cell.state === "Ready" && cell.backing !== null && cell.backing.index() >= block.index()
+                    && cell.local !== null && cell.local < block.index()) this.transition(slot, "Partial");
+            }
+        }
         if (this.holes.count() === 0) return true;
         const end = syntax.span(block);
         const site = new Span(end.key(), end.end() - 1, end.end());
@@ -644,7 +680,8 @@ export class Initialization {
             const prior = incoming.positions.insert(change.slot, 0, incoming.rows.count());
             const row = prior === null ? null : incoming.rows.at(prior);
             if (row?.latest === incoming.paths) continue;
-            const value = this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
+            const crossing = cell.backing !== null && cell.backing.index() >= boundary && cell.state === "Ready";
+            const value = crossing ? "Partial" : this.contribution(cell, change.before, cell.state, this.reach, types, site, reports);
             if (value === null) return false;
             if (row === null) {
                 incoming.rows.append(new Arrival(change.slot, change.before, incoming.paths, value));

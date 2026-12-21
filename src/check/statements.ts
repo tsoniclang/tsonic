@@ -414,10 +414,17 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (action === null) return null;
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)
                 && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, root, cursor.inactive, reports, cursor.awaits)) return null;
-            if (!trial && locals.writes.live()
-                && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, node, action, reports)) return null;
-            if (!trial && !bindLoan(syntax, bindings, owner, headers, builder, locals.writes, root, action,
-                cursor.contract, locals.arrow?.site ?? definition, reports)) return null;
+            if (!trial) {
+                // Expression statements and loop updates discard a value, not
+                // the assignment's installation or constructor loan obligations.
+                const effect = action.kind === "Discard" ? syntax.child(root, 0) : root;
+                const operation = builder.action(effect);
+                if (operation === null) return null;
+                if (!blocked && locals.writes.live()
+                    && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
+                if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
+                    cursor.contract, locals.arrow?.site ?? definition, reports)) return null;
+            }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
             if (kind === "Throw" && !visit.blocked) return "Throw";

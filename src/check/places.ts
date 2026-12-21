@@ -12,8 +12,11 @@ export class Place {
     readonly depth: uint32;
     readonly uncertain: Place | null;
     readonly indexed: boolean;
+    readonly grant: "Mut" | "Read" | null;
 
-    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null) {
+    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null,
+        grant: "Mut" | "Read" | null = null) {
+        this.grant = parent === null ? grant : parent.grant;
         this.field = field;
         this.ordinal = ordinal;
         this.root = root;
@@ -54,11 +57,11 @@ export class Places {
         return slot === null ? null : this.records.at(slot);
     }
 
-    root(this: mut<Places>, binding: NodeId, storage: TypeId): Place {
+    root(this: mut<Places>, binding: NodeId, storage: TypeId, grant: "Mut" | "Read" | null = null): Place {
         const position = this.records.count();
         const previous = this.roots.insert(binding.index(), storage.index(), position);
         if (previous !== null) return this.records.at(previous);
-        const place = new Place(position, binding, storage, null);
+        const place = new Place(position, binding, storage, null, null, null, grant);
         this.records.append(place);
         return place;
     }

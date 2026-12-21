@@ -181,11 +181,13 @@ class Grants {
             }
         }
         if (operand.access === "Move" || operand.access === "Owned" || operand.access === "Store") return true;
-        if (exclusive && this.firstExclusive === null) this.firstExclusive = this.active.count();
         if (operand.access !== "Evaluate") {
             const grant = new Grant(operand.site, operand.access, place, region);
             if (operand.delivery !== null) operand.delivery.loans.append(grant);
-            else this.active.append(grant);
+            else {
+                if (exclusive && this.firstExclusive === null) this.firstExclusive = this.active.count();
+                this.active.append(grant);
+            }
         }
         return true;
     }
@@ -195,12 +197,16 @@ class Result {
     readonly kind: "Result" = "Result";
     readonly node: NodeId;
     readonly action: Action;
-    readonly operand: Operand;
+    readonly access: "Read" | "Mut";
+    readonly delivery: Delivery | null;
+    readonly suffix: Projection | null;
 
-    constructor(node: NodeId, action: Action, operand: Operand) {
+    constructor(node: NodeId, action: Action, access: "Read" | "Mut", delivery: Delivery | null, suffix: Projection | null) {
         this.node = node;
         this.action = action;
-        this.operand = operand;
+        this.access = access;
+        this.delivery = delivery;
+        this.suffix = suffix;
     }
 }
 
@@ -275,7 +281,8 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         if (!held.acquire(syntax, demand, place, region, reports)) return false;
         if (!move) sources.append(new Support(place, capture.site, false, capture.writes));
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports)) {
-            const retained = writes.loans?.carried(place.root) ?? null;
+            const retained = writes.loans?.carried(writes, place.root, site, reports) ?? null;
+            if (reports.stopped()) return false;
             if (retained !== null) {
                 if (!reports.admitWork("access", retained.count(), site)) return false;
                 for (let position: uint32 = 0; position < retained.count(); position += 1) sources.append(retained.at(position));
@@ -327,13 +334,24 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             continue;
         }
         if (task.kind === "Result") {
-            const permission = task.operand.access === "Mut" ? "Mut" : "Read";
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
-                task.node, permission, task.action.type, reports);
+                task.node, task.access, task.action.type, reports);
             if (sources === null) return false;
+            const region = inactive?.lookup(task.node.index(), 0) ?? null;
+            // The formal origins are alternatives. Validate them against preceding
+            // operands together, then protect them through each pending index.
+            const result = task.delivery ?? new Delivery(task.node);
+            const first = result.loans.count();
+            const demand = new Operand(task.node, task.access, null, null, result);
             for (let index: uint32 = 0; index < sources.count(); index += 1) {
                 const source = sources.at(index);
-                if (!held.acquire(syntax, task.operand, source.place, inactive?.lookup(task.node.index(), 0) ?? null, reports)) return false;
+                if (!held.acquire(syntax, demand, source.place, region, reports)) return false;
+            }
+            for (let step = task.suffix; step !== null; step = step.outer) {
+                if (!reports.admitWork("access", 1, syntax.span(task.node))) return false;
+                if (step.guards === null) continue;
+                if (!reports.admitWork("access", result.loans.count() - first, syntax.span(task.node))) return false;
+                for (let index = first; index < result.loans.count(); index += 1) step.guards.loans.append(result.loans.at(index));
             }
             continue;
         }
@@ -413,6 +431,12 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             }
         }
 
+        // Reaching a grant projection still executes its call. A delayed
+        // store uses the address already held by the assignment.
+        if (place !== null && place.grant !== null) {
+            if (task.access === "Store") continue;
+            place = null;
+        }
         if (place !== null) {
             const region = inactive?.lookup(node.index(), 0) ?? null;
             const indexed = place.indexed;
@@ -443,8 +467,10 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         }
         let delivery = task.delivery;
         let guards: Delivery | null = null;
-        if (place === null && task.access === "Read" && delivery === null
-            && (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "PayloadRead" || action.kind === "FieldRead" || action.kind === "IndexRead")) {
+        if (place === null && delivery === null && (task.access === "Read" || task.access === "Address" || task.access === "Mut")
+            && (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "PayloadRead"
+                || action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "FieldPlace"
+                || action.kind === "IndexPlace" || action.kind === "PayloadPlace")) {
             delivery = new Delivery(task.site);
             pending.append(delivery);
         }
@@ -492,8 +518,13 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         } else if (action.kind === "ExplicitMove") {
             if (action.live) pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
         } else if (signature !== null) {
-            if ((task.access === "Read" || task.access === "Mut") && headers.types().resultBinding(signature).access !== "Value") {
-                pending.append(new Result(node, action, task));
+            const access = headers.types().resultBinding(signature).access;
+            if (access !== "Value" && (suffix !== null || task.access === "Read" || task.access === "Mut")) {
+                if (delivery === null && (task.access === "Read" || task.access === "Mut")) {
+                    delivery = new Delivery(task.site);
+                    pending.append(delivery);
+                }
+                pending.append(new Result(node, action, access, delivery, suffix));
             }
             pending.append(held.untilReturn());
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)

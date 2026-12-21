@@ -10,7 +10,8 @@ import type { BodyBuilder } from "./contexts.js";
 import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
-import { canCarry, carriedOrigins } from "./loans.js";
+import type { Place } from "./places.js";
+import { canCarry, carriedOrigins, dependencies, Loans, type Support } from "./loans.js";
 import type { Action } from "./operations.js";
 
 class Edge {
@@ -129,35 +130,97 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Heade
     return true;
 }
 
-function persistentStorage(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, node: NodeId,
-    action: Action, reports: mut<Reports>): TypeId | null {
-    if (action.kind !== "ReplaceField" && action.kind !== "InitializeField" && action.kind !== "ConditionalFieldWrite"
-        && action.kind !== "ReplaceIndex" && action.kind !== "ReplacePayload") return null;
-    let site = syntax.ungroup(syntax.child(node, 0));
-    const target = builder.action(site);
-    if (target?.kind !== "FieldPlace" && target?.kind !== "IndexPlace" && target?.kind !== "PayloadPlace") {
-        throw new Error("Missing storage projection");
+function writeTarget(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action) {
+    switch (action.kind) {
+        case "ReplaceParameter": case "ConditionalParameterWrite": case "InitializeParameter":
+        case "ReplaceLocal": case "ConditionalLocalWrite": case "InitializeLocal":
+        case "InitializeField": case "ConditionalFieldWrite": case "ReplaceField":
+        case "ReplaceIndex": case "ReplacePayload": case "OperatorUpdate": break;
+        default: return null;
     }
+    const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
+    if (target?.kind === "ParameterPlace" || target?.kind === "LocalPlace" || target?.kind === "FieldPlace"
+        || target?.kind === "IndexPlace" || target?.kind === "PayloadPlace") return target;
+    throw new Error("Missing write location");
+}
+
+function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder, owner: DeclarationId, node: NodeId,
+    action: Action, reports: mut<Reports>): "Persistent" | "Invariant" | "Local" {
+    let site = builder.delivered(syntax, syntax.child(node, 0));
     while (true) {
+        if (!reports.admitWork("access", 1, syntax.span(site))) return "Local";
         const current = builder.action(site);
         if (current === null) throw new Error("Missing storage owner");
-        if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return target.storage;
-        const field = current.kind === "FieldPlace" || current.kind === "FieldRead";
-        if (!field && current.kind !== "IndexPlace" && current.kind !== "IndexRead") return null;
-        if (current !== target && !reports.admitWork("access", 1, syntax.span(site))) return null;
-        if (field) {
-            const parent = bindings.parent(current.field);
-            if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return target.storage;
+        switch (current.kind) {
+            case "PayloadPlace": case "PayloadRead": return "Persistent";
+            case "FieldPlace": case "FieldRead": {
+                const parent = bindings.parent(current.field);
+                if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return "Persistent";
+                if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
+                    return current.kind === "FieldPlace" && action.kind === "InitializeField" ? "Local" : "Invariant";
+                }
+                break;
+            }
+            case "IndexPlace": case "IndexRead": break;
+            case "ParameterPlace": case "ParameterRead":
+                return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
+                    ? "Invariant" : "Local";
+            case "LocalPlace": case "LocalRead": return current.access === "Mut" ? "Invariant" : "Local";
+            case "Receiver": return syntax.kind(bindings.definition(owner)) === "Constructor" ? "Local" : "Invariant";
+            default: return "Invariant";
         }
-        site = syntax.ungroup(syntax.child(site, 0));
+        site = builder.delivered(syntax, syntax.child(site, 0));
     }
+}
+
+// A source can forward the slot's carried value, or reconstruct a leaf
+// from that very loan field. Borrowing the slot itself is never equivalent.
+function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, target: Place, source: Support,
+    reports: mut<Reports>): boolean {
+    let place = source.place;
+    if (place.root.index() !== target.root.index() || place.uncertain !== null) return false;
+    if (source.carried && place === target) return true;
+    const path = source.path;
+    if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
+    if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
+    for (let end = path.fieldCount(); end > 0; end -= 1) {
+        if (place.parent === null || place.field?.index() !== path.field(end - 1).index()) return false;
+        if (end === path.fieldCount() && !source.carried
+            && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
+        place = place.parent;
+    }
+    return place === target;
 }
 
 export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, reports: mut<Reports>): boolean {
-    const storage = persistentStorage(syntax, bindings, builder, node, action, reports);
-    return storage === null ? !reports.stopped()
-        : store(syntax, bindings, headers, builder, owner, writes, syntax.child(node, 1), null, storage, reports);
+    const target = writeTarget(syntax, builder, node, action);
+    if (target === null) return true;
+    const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
+    if (!canCarry(syntax, bindings, headers, builder, target.storage, value, reports)) return !reports.stopped();
+    const lifetime = writeLifetime(syntax, bindings, headers, builder, owner, node, action, reports);
+    if (reports.stopped()) return false;
+    if (lifetime === "Persistent") return store(syntax, bindings, headers, builder, owner, writes, value, null, target.storage, reports);
+    const place = writes.locate(syntax, bindings.definition(owner), target);
+    if (place === null) throw new Error("Missing write location");
+    if (lifetime === "Local") {
+        if (syntax.kind(place.root) === "Constructor") return true;
+        const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Environment");
+        if (incoming === null) return false;
+        if (incoming.count() === 0 && !writes.loans?.carries(place.root)) return true;
+        const loans = writes.loans ??= new Loans();
+        return loans.acquire(syntax, writes, incoming, syntax.span(value), reports)
+            && loans.install(syntax, writes, place, incoming, syntax.span(node), reports);
+    }
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Replacement");
+    if (sources === null || !reports.admitWork("access", sources.count(), syntax.span(value))) return false;
+    for (let index: uint32 = 0; index < sources.count(); index += 1) {
+        const source = sources.at(index);
+        if (sameBacking(syntax, bindings, headers, place, source, reports)) continue;
+        if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(value), syntax.span(source.site)));
+        return false;
+    }
+    return true;
 }
 
 function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, source: NodeId,
@@ -170,9 +233,11 @@ function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, bui
 export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     instance: mut<Instance>, node: NodeId, action: Action, signature: TypeId | null, reports: mut<Reports>): boolean {
     const types = headers.types();
-    if (signature === null) {
-        const storage = persistentStorage(syntax, bindings, builder, node, action, reports);
-        if (storage === null || !types.open(storage)) return !reports.stopped();
+    if (signature === null || action.kind === "OperatorUpdate") {
+        const target = writeTarget(syntax, builder, node, action);
+        if (target === null || !types.open(target.storage)
+            || writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, action, reports) !== "Persistent") return !reports.stopped();
+        const storage = target.storage;
         if (!instance.prepare(types, builder.substitutions, storage, reports, syntax.span(node))) return false;
         return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);
     }
