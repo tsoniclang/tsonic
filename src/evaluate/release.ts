@@ -5,41 +5,36 @@ import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, popRow, type List } from "../platform/list.js";
+import { popRow, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type RuntimeValue } from "../types/value.js";
 import { Activation, type Captures } from "./execute.js";
-import { at, type Frame, frameBytes } from "./frame.js";
+import { at, type Frame, frameBytes, type Temporary } from "./frame.js";
 import type { Functions } from "./functions.js";
 
 export type Step = Frame | Release;
 
-export function leave(syntax: Syntax, functions: Functions | null, stack: mut<List<Step>>, frame: Step,
-    reports: mut<Reports>): boolean {
-    const call = frame.invocation;
+export function leave(syntax: Syntax, functions: Functions | null, frame: mut<Step>,
+    reports: mut<Reports>): Release | null {
+    let call = frame.invocation;
     if (call === null || call.release === null || call.source === null) throw new Error("Missing release");
     const child = release(syntax, functions, call.release, call.source, frame.site, frame.active + call.depth(), reports);
     call.release = null;
-    if (child !== null) appendRow(stack, child);
-    return !reports.stopped();
+    return child;
 }
 
-export function drain(syntax: Syntax, functions: Functions | null, stack: mut<List<Step>>, frame: mut<Frame>,
-    reports: mut<Reports>): boolean {
-    while (frame.temporaries !== null) {
-        if (!reports.admitOperation(frame.site)) return false;
-        const item = frame.temporaries;
-        frame.temporaries = item.prior;
+export function drain(syntax: Syntax, functions: Functions | null, rows: mut<List<Temporary> | null>, frame: Frame,
+    reports: mut<Reports>): Release | null {
+    if (rows === null) return null;
+    while (frame.hasTemporaries(rowCount(rows))) {
+        if (!reports.admitOperation(frame.site)) return null;
+        const item = popRow(rows);
         if (item.value === null) continue;
         const child = release(syntax, functions, item.value, item.source, frame.site, frame.active, reports);
-        if (reports.stopped()) return false;
-        if (child !== null) {
-            appendRow(stack, child);
-            return false;
-        }
+        if (reports.stopped() || child !== null) return child;
     }
-    return true;
+    return null;
 }
 
 export class Release {
@@ -106,23 +101,18 @@ export class Release {
         return child;
     }
 
-    descend(this: mut<Release>, syntax: Syntax, stack: mut<List<Step>>, functions: Functions | null,
-        reports: mut<Reports>): boolean {
+    descend(this: mut<Release>, syntax: Syntax, functions: Functions | null,
+        reports: mut<Reports>): Release | null {
         while (this.remaining > 0) {
-            if (!reports.admitOperation(this.site)) return false;
+            if (!reports.admitOperation(this.site)) return null;
             this.remaining -= 1;
             const value = this.owner.kind === "Captures" ? this.owner.take(this.remaining)
                 : this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
-            if (reports.stopped()) return false;
-            if (child !== null) {
-                appendRow(stack, child);
-                return true;
-            }
+            if (reports.stopped() || child !== null) return child;
         }
-        popRow(stack);
-        return true;
+        return null;
     }
 }
 

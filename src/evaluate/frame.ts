@@ -8,6 +8,7 @@ import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { ChargeSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { editRow, rowCount, type List } from "../platform/list.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
@@ -97,15 +98,17 @@ export function at(syntax: Syntax, node: NodeId, request: ChargeSite | null): Ch
 export class Temporary {
     readonly source: NodeId;
     value: RuntimeValue | null;
-    readonly prior: Temporary | null;
-    prepared: Temporary | null;
+    prepared: uint32 | null;
 
-    constructor(source: NodeId, value: RuntimeValue, prior: Temporary | null) {
+    constructor(source: NodeId, value: RuntimeValue) {
         this.prepared = null;
         this.source = source;
         this.value = value;
-        this.prior = prior;
     }
+}
+
+export function temporaryCount(rows: List<Temporary> | null): uint32 {
+    return rows === null ? 0 : rowCount(rows);
 }
 
 export class Delivery {
@@ -122,10 +125,9 @@ export class Delivery {
 
 export class Frame {
     readonly kind: "Expression";
-    region: Frame | null;
-    temporaries: Temporary | null;
-    private prepared: Temporary | null;
-    forwarded: Temporary | null;
+    private readonly cleanupStart: uint32 | null;
+    private prepared: uint32 | null;
+    forwarded: uint32 | null;
     pending: Delivery | LanguageError | null;
     readonly site: ChargeSite;
     readonly node: NodeId;
@@ -148,10 +150,10 @@ export class Frame {
     last: Fact | null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
-        active: uint32, environment: Activation | null, specialization: InstanceId | null, demand: InputMode) {
+        active: uint32, environment: Activation | null, specialization: InstanceId | null, demand: InputMode,
+        cleanupStart: uint32 | null) {
         this.kind = "Expression";
-        this.region = null;
-        this.temporaries = null;
+        this.cleanupStart = cleanupStart;
         this.prepared = null;
         this.forwarded = null;
         this.pending = null;
@@ -189,39 +191,44 @@ export class Frame {
             ? this.site : this.site.request();
     }
 
-    handoff(this: mut<Frame>, receipt: Temporary): void {
+    hasTemporaries(count: uint32): boolean {
+        if (this.cleanupStart === null) return false;
+        if (count < this.cleanupStart) throw new Error("Crossed temporary boundary");
+        return count > this.cleanupStart;
+    }
+
+    handoff(this: mut<Frame>, rows: mut<List<Temporary>>, position: uint32): void {
         const kind = this.action.kind;
-        if (this.running) receipt.value = null;
-        else if (kind === "Group" || kind === "Coalesce" || kind === "Conditional") {
-            if (this.region === null) receipt.value = null;
-            else this.forwarded = receipt;
+        if (!this.running && (kind === "Group" || kind === "Coalesce" || kind === "Conditional")
+            && this.cleanupStart === null) {
+            this.forwarded = position;
+            return;
         }
-        else if (!this.running && (this.invocation !== null || kind === "FixedArrayElements")) {
+        let receipt = editRow(rows, position);
+        if (receipt.value === null) throw new Error("Consumed temporary");
+        if (!this.running && (this.invocation !== null || kind === "FixedArrayElements")) {
             receipt.prepared = this.prepared;
-            this.prepared = receipt;
+            this.prepared = position;
         } else receipt.value = null;
     }
 
-    commit(this: mut<Frame>, reports: mut<Reports>): boolean {
+    commit(this: mut<Frame>, rows: mut<List<Temporary> | null>, reports: mut<Reports>): boolean {
         while (this.prepared !== null) {
+            if (rows === null) throw new Error("Missing prepared operands");
             if (!reports.admitOperation(this.site)) return false;
-            this.prepared.value = null;
-            this.prepared = this.prepared.prepared;
+            let receipt = editRow(rows, this.prepared);
+            receipt.value = null;
+            this.prepared = receipt.prepared;
         }
         return true;
     }
 
-    record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
+    needsRelease(builder: BodyBuilder, value: RuntimeValue): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
-            || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return true;
+            || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return false;
+        if (this.cleanupStart !== null && this.demand.owning()) return false;
         const release = builder.releaseAt(this.node, this.specialization);
-        if (release === null || release.role !== "Temporary") return true;
-        if (this.region === null && this.demand.owning()) return true;
-        if (!reports.admitEvaluationBytes(this.site, 32)) return false;
-        const owner = this.region ?? this;
-        this.forwarded = new Temporary(this.node, value, owner.temporaries);
-        owner.temporaries = this.forwarded;
-        return true;
+        return release !== null && release.role === "Temporary";
     }
 
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, required: boolean, initializers: boolean): NodeId | null {

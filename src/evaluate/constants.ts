@@ -5,7 +5,7 @@ import { type BranchOutcome, selectedSignature } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import { ChargeSite } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -19,7 +19,7 @@ import { captured, executionTrail, failure, propagate, propagateFault } from "./
 import { Functions } from "./functions.js";
 import {
     at, bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
-    ownerInput, readInput, scalarBytes, scratchBytes, valueInput
+    ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { drain, leave, release, type Step } from "./release.js";
 import { Layouts, transfer } from "./storage.js";
@@ -65,6 +65,16 @@ function operandOf(fact: Fact): Operand {
     return new Operand(fact);
 }
 
+class Suspended {
+    stack: List<Step>;
+    temporaries: List<Temporary> | null;
+
+    constructor(stack: owned<List<Step>>, temporaries: owned<List<Temporary> | null>) {
+        this.stack = stack;
+        this.temporaries = temporaries;
+    }
+}
+
 export class ScalarFacts {
     private functions: Functions | null;
     private pendingTest: boolean;
@@ -73,7 +83,7 @@ export class ScalarFacts {
     private values: List<Fact>;
     private codec: FloatCodec;
     private readonly initializers: boolean;
-    private suspended: List<List<Step>>;
+    private suspended: List<Suspended>;
 
     private readonly owner: InstanceId | null;
 
@@ -83,7 +93,7 @@ export class ScalarFacts {
         this.layouts = null;
         this.index = new PairIndex();
         this.values = createList<Fact>();
-        this.suspended = createList<List<Step>>();
+        this.suspended = createList<Suspended>();
         this.owner = owner;
         this.codec = createFloatCodec();
         this.initializers = phase === "Initializers";
@@ -124,15 +134,15 @@ export class ScalarFacts {
 
     private resuming(root: NodeId): boolean {
         const count = rowCount(this.suspended);
-        return count !== 0 && rowAt(rowAt(this.suspended, count - 1), 0).node.index() === root.index();
+        return count !== 0 && rowAt(rowAt(this.suspended, count - 1).stack, 0).node.index() === root.index();
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, root: NodeId,
         reports: mut<Reports>, demand: Demand | null, site: ChargeSite, truth: boolean): Fact | null {
         if (this.resuming(root)) {
             let saved = popRow(this.suspended);
-            reports.resumeEvaluation(rowAt(saved, rowCount(saved) - 1).active);
-            return this.execute(syntax, builder, types, saved, reports, demand, truth);
+            reports.resumeEvaluation(rowAt(saved.stack, rowCount(saved.stack) - 1).active);
+            return this.execute(syntax, builder, types, saved.stack, saved.temporaries, reports, demand, truth);
         }
         let stack = createList<Step>();
         const initial = decision(builder, root);
@@ -144,21 +154,21 @@ export class ScalarFacts {
         if (!eligible(syntax, types, initial, request !== null, false, builder.instances, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner, valueInput));
-        return this.execute(syntax, builder, types, stack, reports, demand, truth);
+        appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
+        return this.execute(syntax, builder, types, stack, null, reports, demand, truth);
     }
 
-    private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: List<Step>, active: uint32,
-        reports: mut<Reports>): null {
+    private suspend(this: mut<ScalarFacts>, builder: BodyBuilder, stack: owned<List<Step>>,
+        temporaries: owned<List<Temporary> | null>, reports: mut<Reports>): null {
         if ((this.initializers || this.owner !== null) && builder.preparation.pending()) {
-            reports.suspendEvaluation(active);
-            appendRow(this.suspended, stack);
+            reports.suspendEvaluation(rowAt(stack, rowCount(stack) - 1).active);
+            appendRow(this.suspended, new Suspended(stack, temporaries));
         }
         return null;
     }
 
-    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: mut<List<Step>>,
-        reports: mut<Reports>, demand: Demand | null, truth: boolean): Fact | null {
+    private execute(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, stack: owned<List<Step>>,
+        temporaries: owned<List<Temporary> | null>, reports: mut<Reports>, demand: Demand | null, truth: boolean): Fact | null {
         const request = demand === null ? null : demand.source;
         while (rowCount(stack) !== 0) {
             let frame = editLast(stack);
@@ -166,11 +176,13 @@ export class ScalarFacts {
                 if (demand === null) throw new Error("Release in ordinary fact query");
                 const child = frame.next(syntax, builder, demand.headers, reports);
                 if (reports.stopped() || child === "Failed") return null;
-                if (builder.preparation.pending()) return this.suspend(builder, stack, frame.active, reports);
+                if (builder.preparation.pending()) return this.suspend(builder, stack, temporaries, reports);
                 if (child === "Cycle") return failure(syntax, demand.source, frame.node, stack, "CONST02", reports);
                 const call = frame.invocation;
                 if (call !== null && call.release !== null) {
-                    if (!leave(syntax, this.functions, stack, frame, reports)) return null;
+                    const task = leave(syntax, this.functions, frame, reports);
+                    if (reports.stopped()) return null;
+                    if (task !== null) appendRow(stack, task);
                 } else if (child !== null) {
                     if (call === null) throw new Error("Missing release invocation");
                     const site = at(syntax, child, frame.site);
@@ -181,12 +193,19 @@ export class ScalarFacts {
                     }
                     const active = frame.active + 1 + call.depth();
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
-                    appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput));
+                    appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput,
+                        temporaryCount(temporaries)));
                 } else {
                     const error = call === null ? null : call.takeFailure();
                     if (error !== null) {
-                        if (!propagate(syntax, types, demand.source, frame.node, stack, error, reports)) return null;
-                    } else if (!frame.descend(syntax, stack, this.functions, reports)) return null;
+                        if (!propagate(syntax, types, demand.source, frame.node, stack,
+                            temporaryCount(temporaries), error, reports)) return null;
+                    } else {
+                        const task = frame.descend(syntax, this.functions, reports);
+                        if (reports.stopped()) return null;
+                        if (task === null) popRow(stack);
+                        else appendRow(stack, task);
+                    }
                 }
                 continue;
             }
@@ -205,15 +224,18 @@ export class ScalarFacts {
                             continue;
                         }
                     }
-                    if (!drain(syntax, this.functions, stack, frame, reports)) {
-                        if (reports.stopped()) return null;
+                    const task = drain(syntax, this.functions, temporaries, frame, reports);
+                    if (reports.stopped()) return null;
+                    if (task !== null) {
+                        appendRow(stack, task);
                         continue;
                     }
                     const completed = popRow(stack);
                     if (completed.kind !== "Expression" || completed.pending === null || completed.pending.kind !== "Error") {
                         throw new Error("Missing pending failure");
                     }
-                    if (!propagate(syntax, types, request, completed.node, stack, completed.pending, reports)) return null;
+                    if (!propagate(syntax, types, request, completed.node, stack,
+                        temporaryCount(temporaries), completed.pending, reports)) return null;
                     continue;
                 }
                 frame.pending = null;
@@ -222,14 +244,14 @@ export class ScalarFacts {
                     if (value === null) throw new Error("Missing replacement");
                     value = frame.update(syntax, builder, value);
                 }
-                const result = this.deliver(syntax, types, builder, reports, stack, frame, value, request);
+                const result = this.deliver(syntax, types, builder, reports, stack, temporaries, value, request);
                 if (result !== "Continue") return result;
                 continue;
             }
             const interfaces = builder.instances.interfaces;
             const supply = demand === null || !frame.enabled ? null : interfaces.supply(frame.node);
             if (demand !== null && supply !== null && !linkInterface(syntax, demand.headers, builder, frame.specialization, supply, reports)) {
-                return builder.preparation.pending() ? this.suspend(builder, stack, frame.active, reports) : null;
+                return builder.preparation.pending() ? this.suspend(builder, stack, temporaries, reports) : null;
             }
             let child = frame.input(syntax, builder, request !== null, this.initializers);
             let selected: InputMode | null = null;
@@ -297,7 +319,7 @@ export class ScalarFacts {
                         const closure = this.functions.environment(frame.callable.environment);
                         frame.invocation.specialization = frame.callable.creator;
                         if (!frame.invocation.enterArrow(syntax, arrow, closure, frame.site, reports)) return null;
-                        if (!frame.commit(reports)) return null;
+                        if (!frame.commit(temporaries, reports)) return null;
                         frame.running = true;
                     }
                     child = frame.invocation.next(syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
@@ -316,7 +338,7 @@ export class ScalarFacts {
                     const body = builder.checkedBody(target);
                     if (body === null) {
                         builder.preparation.need(syntax, target, frame.node, reports, null);
-                        return this.suspend(builder, stack, frame.active, reports);
+                        return this.suspend(builder, stack, temporaries, reports);
                     }
                     if (!frame.running && syntax.isTemplate(target.index())) {
                         const actuals = call === null ? null : call.actuals;
@@ -339,23 +361,25 @@ export class ScalarFacts {
                         }
                         if (!started) {
                             builder.preparation.requireApplication(new Application(target, receiver, actuals, signature, frame.node, instance));
-                            return this.suspend(builder, stack, frame.active, reports);
+                            return this.suspend(builder, stack, temporaries, reports);
                         }
                         frame.invocation.specialization = instance;
                     }
-                    if (!frame.running && !frame.commit(reports)) return null;
+                    if (!frame.running && !frame.commit(temporaries, reports)) return null;
                     frame.running = true;
                     child = frame.invocation.next(syntax, builder, body.body(), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 }
                 if (child === null) {
                     if (frame.invocation.release !== null) {
-                        if (!leave(syntax, this.functions, stack, frame, reports)) return null;
+                        const task = leave(syntax, this.functions, frame, reports);
+                        if (reports.stopped()) return null;
+                        if (task !== null) appendRow(stack, task);
                         continue;
                     }
                     const escaped = frame.invocation.takeFailure();
                     if (escaped !== null) {
-                        if (!propagate(syntax, types, request, frame.node, stack, escaped, reports)) return null;
+                        if (!propagate(syntax, types, request, frame.node, stack, temporaryCount(temporaries), escaped, reports)) return null;
                         continue;
                     }
                 }
@@ -366,7 +390,7 @@ export class ScalarFacts {
                     const trail = builder.preparation.typing(target) ? executionTrail(syntax, stack, frame.node, reports) : null;
                     if (reports.stopped()) return null;
                     builder.preparation.needType(syntax, target, frame.node, reports, trail);
-                    return this.suspend(builder, stack, frame.active, reports);
+                    return this.suspend(builder, stack, temporaries, reports);
                 }
                 const input = at(syntax, child, frame.request());
                 if (!reports.admitOperation(input)) return null;
@@ -412,11 +436,10 @@ export class ScalarFacts {
                 }
                 const active = frame.active + (frame.invocation === null ? 0 : frame.invocation.depth());
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
-                let next = new Frame(child, action, enabled, input, staticInput, active + 1, environment, specialization, mode);
-                if (!frame.running && frame.action.kind !== "ConstantRead" && frame.action.kind !== "Comptime") {
-                    next.region = frame.region ?? frame;
-                }
-                appendRow(stack, next);
+                const start = frame.running || frame.action.kind === "ConstantRead" || frame.action.kind === "Comptime"
+                    ? temporaryCount(temporaries) : null;
+                appendRow(stack, new Frame(child, action, enabled, input, staticInput, active + 1, environment,
+                    specialization, mode, start));
                 if (environment !== null && environment.captures !== null && !captured(syntax, stack, reports)) return null;
                 continue;
             }
@@ -424,7 +447,7 @@ export class ScalarFacts {
                 && builder.preparation.current() !== null && builder.action(frame.action.definition) === null) {
                 if (truth && builder.preparation.active(frame.action.declaration)) return "Dynamic";
                 builder.preparation.need(syntax, frame.action.declaration, frame.node, reports, null);
-                return this.suspend(builder, stack, frame.active, reports);
+                return this.suspend(builder, stack, temporaries, reports);
             }
             if ((frame.action.kind === "BindLocal" || frame.action.kind === "DeclareLocal")
                 && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
@@ -448,7 +471,7 @@ export class ScalarFacts {
                         reports.resumeEvaluation(frame.active);
                         if (fact === null || fact.value !== null) return null;
                     }
-                    if (!propagateFault(syntax, types, request, frame.node, stack, value, reports)) return null;
+                    if (!propagateFault(syntax, types, request, frame.node, stack, temporaryCount(temporaries), value, reports)) return null;
                     continue;
                 }
                 value = "Fault";
@@ -479,7 +502,7 @@ export class ScalarFacts {
                 value = new InterfaceValue(witness.destination, value, witness.ordinal);
                 if (frame.cell !== null) frame.cell = new Location(value, 0);
             }
-            if (frame.action.kind === "FixedArrayElements" && !frame.commit(reports)) return null;
+            if (frame.action.kind === "FixedArrayElements" && !frame.commit(temporaries, reports)) return null;
             if (frame.replacement()) {
                 if (value === null || value === "Fault") throw new Error("Missing replacement value");
                 const slot = builder.releaseAt(frame.node, frame.specialization);
@@ -499,25 +522,35 @@ export class ScalarFacts {
                 }
                 value = frame.update(syntax, builder, value);
             }
-            if (request !== null && value !== null && value !== "Fault" && !frame.record(builder, value, reports)) return null;
-            const result = this.deliver(syntax, types, builder, reports, stack, frame, value, request);
+            if (request !== null && value !== null && value !== "Fault" && frame.needsRelease(builder, value)) {
+                if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
+                if (temporaries === null) temporaries = createList<Temporary>();
+                frame.forwarded = rowCount(temporaries);
+                appendRow(temporaries, new Temporary(frame.node, value));
+            }
+            const result = this.deliver(syntax, types, builder, reports, stack, temporaries, value, request);
             if (result !== "Continue") return result;
         }
         throw new Error("Empty scalar request");
     }
 
     private deliver(this: mut<ScalarFacts>, syntax: Syntax, types: Types, builder: BodyBuilder, reports: mut<Reports>,
-        stack: mut<List<Step>>, frame: mut<Frame>, value: Fact | null, request: NodeId | null): Fact | "Continue" | null {
-        if (frame.temporaries !== null && !drain(syntax, this.functions, stack, frame, reports)) {
-            if (reports.stopped()) return null;
-            if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
-            if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-            frame.pending = new Delivery(value, false);
-            return "Continue";
-        }
+        stack: mut<List<Step>>, temporaries: mut<List<Temporary> | null>, value: Fact | null,
+        request: NodeId | null): Fact | "Continue" | null {
         const depth = rowCount(stack);
         const previous = depth === 1 ? null : rowAt(stack, depth - 2);
         const readsConstant = previous !== null && previous.kind === "Expression" && previous.action.kind === "ConstantRead";
+        let frame = editLast(stack);
+        if (frame.kind !== "Expression") throw new Error("Missing expression result");
+        const task = drain(syntax, this.functions, temporaries, frame, reports);
+        if (reports.stopped()) return null;
+        if (task !== null) {
+            if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
+            if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
+            frame.pending = new Delivery(value, false);
+            appendRow(stack, task);
+            return "Continue";
+        }
         if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.action.kind !== "Comptime"
             && (depth === 1 || readsConstant) && transfer(value, false, frame.site, frame.active, reports) === null) {
             return failure(syntax, request, frame.node, stack, "CONST03", reports);
@@ -530,7 +563,7 @@ export class ScalarFacts {
         if (throwing !== null) {
             if (request === null || value === null || value === "Dynamic" || value === "Fault" || value === true || value === false
                 || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
-            return propagate(syntax, types, request, throwing, stack, value, reports) ? "Continue" : null;
+            return propagate(syntax, types, request, throwing, stack, temporaryCount(temporaries), value, reports) ? "Continue" : null;
         }
         if (parent.kind === "Release") {
             if (parent.invocation === null || value === "Fault" || value === "Dynamic") throw new Error("Invalid hook delivery");
@@ -540,7 +573,10 @@ export class ScalarFacts {
             if (readsConstant || parent.action.kind === "LocalRead" || parent.action.kind === "LocalCopy") {
                 this.remember(finished.node, value);
             }
-            if (finished.forwarded !== null && finished.demand.owning()) parent.handoff(finished.forwarded);
+            if (finished.forwarded !== null && finished.demand.owning()) {
+                if (temporaries === null) throw new Error("Missing temporary handoff");
+                parent.handoff(temporaries, finished.forwarded);
+            }
             parent.take(value, finished.cell, finished.demand);
         }
         return "Continue";

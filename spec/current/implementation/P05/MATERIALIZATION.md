@@ -200,6 +200,16 @@ handler. If finally supersedes a pending owned result, release that result
 instead of delivering it. Preserve the active exit, the next cleanup
 position and any pending installation while a hook body is being obtained.
 
+Own temporary cleanup records in acquisition order for one evaluation.
+The full expression saves the previous length. Its nested operands share
+that suffix, while a called statement or separately demanded initializer
+starts its own suffix. Track prepared and forwarded owners by position.
+On handoff disarm the corresponding record without changing the order or
+the work charged for draining. On either exit remove records back to the
+saved length, taking each record before scheduling its release. Suspend
+the records with their execution stack. Neither stack can hold pointers
+to rows in a buffer that can grow.
+
 For example, two actual owners of `Lease<4>` and one of `Lease<8>` require
 two closed hook entries but three releases. An explicit early return
 does not skip them. A zero-width array of those owners invokes none.

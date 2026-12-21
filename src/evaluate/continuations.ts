@@ -49,18 +49,18 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Li
 }
 
 export function propagate(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
-    problem: owned<LanguageError>, reports: mut<Reports>): boolean {
+    temporaries: uint32, problem: owned<LanguageError>, reports: mut<Reports>): boolean {
     const reason = problem.reason;
-    return unwind(syntax, types, request, site, stack, reason, problem, reports);
+    return unwind(syntax, types, request, site, stack, temporaries, reason, problem, reports);
 }
 
 export function propagateFault(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
-    reason: NumericFault | "Bounds", reports: mut<Reports>): boolean {
-    return unwind(syntax, types, request, site, stack, reason, null, reports);
+    temporaries: uint32, reason: NumericFault | "Bounds", reports: mut<Reports>): boolean {
+    return unwind(syntax, types, request, site, stack, temporaries, reason, null, reports);
 }
 
 function unwind(syntax: Syntax, types: Types, request: NodeId, site: NodeId, stack: mut<List<Step>>,
-    reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
+    temporaries: uint32, reason: EvaluationFault, problem: owned<LanguageError | null>, reports: mut<Reports>): boolean {
     const primary = syntax.span(request);
     const previous = problem === null ? null : problem.origin;
     const trace = previous ?? origin(syntax, primary, site, stack, reports);
@@ -72,7 +72,7 @@ function unwind(syntax: Syntax, types: Types, request: NodeId, site: NodeId, sta
         const running = call !== null && (frame.kind === "Release" || frame.running);
         const handle = running && !call.failed() && call.protected();
         if (frame.kind === "Release" && !handle) break;
-        if (handle || (frame.kind === "Expression" && (frame.temporaries !== null
+        if (handle || (frame.kind === "Expression" && (frame.hasTemporaries(temporaries)
             || (frame.action.kind === "Construct" && frame.running && frame.first !== null)))) {
             if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
             let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
