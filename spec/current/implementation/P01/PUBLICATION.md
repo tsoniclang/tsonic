@@ -157,6 +157,9 @@ table. Native hosts may use an owner-bound identity and compact ordinal.
 Do not use JS object addresses of table elements or a weak mapping per
 syntax row. No global registry retaining prior programs.
 
+Supply the key type at each generic range construction, including an
+empty range. The same domain selects the authority, the range and its
+issued credentials. The constructor requires explicit class arguments.
 Keep the domain type invariant in the seed's emitted declarations. A
 private field alone can disappear behind a single private brand at
 declaration emit, making two unrelated domains type-compatible. Verify

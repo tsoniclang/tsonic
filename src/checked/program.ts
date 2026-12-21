@@ -1,5 +1,5 @@
 import { issueCredential } from "../platform/identity.js";
-import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { ContextId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
 import { CheckedUse } from "./use.js";
@@ -16,7 +16,7 @@ export class CheckedProgram {
     }
 
     root(): CheckedRoot { return new CheckedRoot(this.#data); }
-    modules(): ModuleRange { return new ReferenceRange(this.#data.refs.module, 0, this.#data.syntax.fileCount()); }
+    modules(): ModuleRange { return new ReferenceRange<ModuleId>(this.#data.refs.module, 0, this.#data.syntax.fileCount()); }
 
     source(module: ModuleRef): Read<SourceUnit> {
         const result = validate(this.#data.refs.module, module, this.#data.syntax.fileCount());
@@ -65,7 +65,7 @@ export class CheckedProgram {
     }
 
     entries(): EntryRange {
-        return new ReferenceRange(this.#data.refs.entry, 0, this.#data.bodies.count());
+        return new ReferenceRange<EntryId>(this.#data.refs.entry, 0, this.#data.bodies.count());
     }
 
     entry(reference: EntryRef): Read<CheckedEntry> {
@@ -78,8 +78,8 @@ export class CheckedProgram {
         const result = validate(this.#data.refs.node, reference, this.#data.syntax.count());
         if (!result.ok()) return Read.failure<ContextRange>(result.issue());
         const context = this.#data.bodies.contextFor(new NodeId(result.value()));
-        if (context === null) return Read.success(new ReferenceRange(this.#data.refs.context, 0, 0));
-        return Read.success(new ReferenceRange(this.#data.refs.context, context.index(), this.#data.bodies.width(context)));
+        if (context === null) return Read.success(new ReferenceRange<ContextId>(this.#data.refs.context, 0, 0));
+        return Read.success(new ReferenceRange<ContextId>(this.#data.refs.context, context.index(), this.#data.bodies.width(context)));
     }
 
     use(node: NodeRef, context: ContextRef): Read<CheckedUse> {

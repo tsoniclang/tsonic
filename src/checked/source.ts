@@ -65,7 +65,7 @@ export class SourceUnit {
     root(): NodeRef { return issueCredential(this.#data.refs.node, this.#file.root().index()); }
 
     nodes(): NodeRange {
-        return new ReferenceRange(this.#data.refs.node, this.#file.start, this.#file.parsed.count());
+        return new ReferenceRange<NodeId>(this.#data.refs.node, this.#file.start, this.#file.parsed.count());
     }
 
     node(reference: NodeRef): Read<CheckedNode> {
