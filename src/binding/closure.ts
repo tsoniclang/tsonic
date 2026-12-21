@@ -1,4 +1,4 @@
-import { type CoreCatalog, standardModule, type StandardModule } from "../model/core.js";
+import { standardModule, type StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -12,13 +12,11 @@ import type { ModulePaths } from "./paths.js";
 export type ModuleTarget = uint32 | StandardModule | null;
 
 export class Closure {
-    readonly core: CoreCatalog;
     readonly syntax: Syntax;
     readonly roots: Uint32Vector;
     private readonly edges: List<List<ModuleTarget>>;
 
-    constructor(syntax: owned<Syntax>, roots: owned<Uint32Vector>, edges: owned<List<List<ModuleTarget>>>, core: CoreCatalog) {
-        this.core = core;
+    constructor(syntax: owned<Syntax>, roots: owned<Uint32Vector>, edges: owned<List<List<ModuleTarget>>>) {
         if (rowCount(edges) !== syntax.fileCount()) throw new Error("Incomplete dependency graph");
         this.syntax = syntax;
         this.roots = roots;
@@ -120,5 +118,5 @@ export function discover(input: AdmittedProject, roots: Uint32Vector, paths: Mod
         appendRow(edges, row);
     }
     const positions = discovery.close(roots, input.rootCount(), files, edges);
-    return new Closure(new Syntax(files), positions, edges, input.core);
+    return new Closure(new Syntax(files), positions, edges);
 }

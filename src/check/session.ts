@@ -33,7 +33,7 @@ export function checkSource(project: SourceProject): Outcome {
     if (closure === null) return Outcome.limited(reports.limit());
     const syntax = closure.syntax;
     const positions = closure.roots;
-    const bindings = bindProject(closure, reports);
+    const bindings = bindProject(closure, input.prelude, reports);
     if (bindings === null) return Outcome.limited(reports.limit());
     let headers = resolveHeaders(syntax, bindings, reports);
     if (headers === null) return Outcome.limited(reports.limit());

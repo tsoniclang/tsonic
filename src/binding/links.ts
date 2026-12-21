@@ -1,4 +1,4 @@
-import { type StandardModule, type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
+import { type StandardModule, CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -94,14 +94,14 @@ export class Heads {
     private tails: List<Uint32Vector> | null;
     private published: List<SourceValue | null>;
 
-    constructor(syntax: Syntax, core: CoreCatalog) {
+    constructor(syntax: Syntax, prelude: boolean) {
         this.types = createList<TypeBinding | CoreDeclaration>();
         this.sourceValues = createList<SourceValue>();
         this.tails = null;
         this.published = createList<SourceValue | null>();
         this.syntax = syntax;
-        this.core = core;
-        for (let index: uint32 = 0; index < core.count(); index += 1) appendRow<TypeBinding | CoreDeclaration>(this.types, core.at(index));
+        this.core = new CoreCatalog(prelude);
+        for (let index: uint32 = 0; index < this.core.count(); index += 1) appendRow<TypeBinding | CoreDeclaration>(this.types, this.core.at(index));
         this.typeNames = new Uint32Vector(syntax.nameCount());
         this.values = new Uint32Vector(syntax.nameCount());
         for (let position: uint32 = 0; position < syntax.nameCount(); position += 1) {

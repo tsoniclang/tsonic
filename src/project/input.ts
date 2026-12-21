@@ -1,6 +1,5 @@
 import { admitContracts } from "./contracts.js";
 import { InputIssue, type Problems } from "../model/admission.js";
-import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
@@ -13,7 +12,7 @@ import { decodeSource } from "../platform/utf8.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
 
 export class AdmittedProject {
-    readonly core: CoreCatalog;
+    readonly prelude: boolean;
     private readonly application: boolean;
     private readonly roots: List<ModuleKey>;
     private readonly routes: List<ModuleMapping>;
@@ -22,7 +21,7 @@ export class AdmittedProject {
 
     constructor(application: boolean, roots: List<ModuleKey>, limits: ProjectLimits, units: List<UnitSource>,
         mappings: List<ModuleMapping>, prelude: boolean) {
-        this.core = new CoreCatalog(prelude);
+        this.prelude = prelude;
         this.application = application;
         this.roots = roots;
         this.bounds = limits;

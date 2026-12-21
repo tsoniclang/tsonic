@@ -3,7 +3,7 @@ import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, typ
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -99,7 +99,7 @@ class BindingRows {
     originTerms: PairIndex;
     captures: Captures;
 
-    constructor(syntax: Syntax, core: CoreCatalog) {
+    constructor(syntax: Syntax, prelude: boolean) {
         this.variables = new PairIndex();
         this.inputs = new PairIndex();
         this.inputBinders = new PairIndex();
@@ -119,7 +119,7 @@ class BindingRows {
         this.names = new Uint32Vector(count);
         this.blocks = new Uint32Vector(syntax.count());
         this.owners = new Uint32Vector(syntax.count());
-        this.heads = new Heads(syntax, core);
+        this.heads = new Heads(syntax, prelude);
         this.resolutions = new Uint32Vector(syntax.count());
     }
 }
@@ -133,7 +133,7 @@ export class Bindings {
         this.symbols = symbols;
     }
 
-    core(): CoreCatalog { return this.rows.heads.core; }
+    core(): borrow<CoreCatalog> { return this.rows.heads.core; }
 
     captureCount(arrow: NodeId): uint32 {
         const uses = this.rows.captures.uses(arrow);
@@ -733,11 +733,11 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
     return true;
 }
 
-export function bindProject(closure: Closure, reports: mut<Reports>): Bindings | null {
+export function bindProject(closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
     const syntax = closure.syntax;
     if (!syntax.admitPass("binding", reports)) return null;
-    let rows = new BindingRows(syntax, closure.core);
+    let rows = new BindingRows(syntax, prelude);
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;

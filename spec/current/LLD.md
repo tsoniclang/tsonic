@@ -32,9 +32,9 @@ implementations are unnecessary.
 | --- | --- | --- |
 | `platform` | Fixed-width seed types, immutable text operations, owned vectors and keyed storage | Host primitives only; no project, IO, SDK or compiler decisions |
 | `model` | Source units, ranges, diagnostic and result types, typed identities | Typed primitive operations only; no services |
-| `project/input` | Validate supplied inventory, root, binding identities, core catalog and limits | Model |
+| `project/input` | Validate supplied inventory, root, binding identities, core selection and limits | Model |
 | `syntax` | Scan, parse, enumerate direct children, recover at a boundary | Model and immutable source |
-| `binding` | Resolve specifiers, build source closure, index scopes, link imports, select canonical symbols, resolve names | Model, inputs, syntax |
+| `binding` | Resolve specifiers, build source closure, own the core catalog for the admitted prelude setting, index scopes, link imports, select canonical symbols, resolve names | Model, inputs, syntax |
 | `types` | Intern types, substitute, compare closed alternatives, describe layouts symbolically, check kinds and scalar semantics | Model and resolved declarations |
 | `signatures` | Resolve contracts and bodies' header dependencies, bind symbolic input and result paths | Binding and types |
 | `check/operations` | Typed use records, calls, effects, places and local demands | Model, types and signatures |
