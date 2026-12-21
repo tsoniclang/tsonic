@@ -414,7 +414,7 @@ export class Bodies {
     private readonly independent: PairIndex;
 
     constructor(entries: Uint32Vector, contexts: List<CheckedContext | null>, declarations: Uint32Vector,
-        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: PairIndex, inventories: owned<List<CheckedScopes>>) {
+        sites: Sites, offsets: Uint32Vector, instances: Instances, independent: owned<PairIndex>, inventories: owned<List<CheckedScopes>>) {
         this.inventories = inventories;
         this.independent = independent;
         this.offsets = offsets;
@@ -1059,7 +1059,7 @@ export class BodyBuilder {
         replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
     }
 
-    finish(this: mut<BodyBuilder>, types: mut<Types>, reports: mut<Reports>): Bodies | null {
+    finish(this: mut<BodyBuilder>, types: mut<Types>, independent: owned<PairIndex>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
         if (!reports.hasErrors()) this.sites.publish(this.continuations);
@@ -1097,6 +1097,6 @@ export class BodyBuilder {
             }
         }
         if (next !== instances.count()) throw new Error("Unpublished instances");
-        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, this.retention.required, this.inventories);
+        return new Bodies(entries, contexts, this.declarations, this.sites, offsets, instances, independent, this.inventories);
     }
 }

@@ -15,7 +15,7 @@ import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -93,12 +93,12 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                     if (reports.stopped()) return null;
                     if (!reports.hasErrors()) throw new Error("Unresolved signature dependency");
                     if (current.header !== null) headers.inputs.edit(current.header).failed = true;
-                    else return builder.finish(headers.editTypes(), reports);
+                    else return builder.finish(headers.editTypes(), new PairIndex(), reports);
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
             } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
-                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.editTypes(), reports);
+                if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(headers.editTypes(), new PairIndex(), reports);
             } else if (current.initializing) {
                 const id = current.declaration;
                 if (headers.inputs.failed(id)) values.unavailable(syntax.constantValue(bindings.definition(id)));
@@ -170,13 +170,14 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         skipped = builder.failures.inactive(syntax.span(firstFailure), reports);
         if (skipped === null || !builder.failures.close(syntax, builder, headers, skipped, reports)) return null;
     }
-    if (!builder.retention.close(syntax, reports)) return null;
+    let independent = new PairIndex();
+    if (!builder.retention.close(syntax, independent, reports)) return null;
     if (rowCount(headers.threadUses) !== 0 && !reports.hasErrors()) {
         if (skipped === null) skipped = builder.failures.inactive(rowAt(headers.threadUses, 0).site, reports);
         if (skipped === null || !checkAffinity(syntax, bindings, headers, builder, skipped, reports)) return null;
     }
     builder.outsideDeclarations(syntax.count());
-    return builder.finish(headers.editTypes(), reports);
+    return builder.finish(headers.editTypes(), independent, reports);
 }
 
 function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,

@@ -278,46 +278,45 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
             if (builder.preparation.pending()) expansion.cursor = node.index();
             return false;
         }
-        let instance = builder.instances.edit(id);
         if ((action.kind === "Construct" || action.kind === "ResourceBuild" || action.kind === "FixedArrayZero"
             || action.kind === "FixedArrayElements") && headers.types().open(action.type)) {
-            const storage = instance.type(headers.types(), action.type);
+            const storage = builder.instances.request(id).type(headers.types(), action.type);
             if (!checkConstruction(syntax, bindings, headers, builder, storage, node, reports)) return false;
         }
         const signature = selectedSignature(action);
-        if (signature !== null && !instance.prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
-        if (!checkDetachedStorage(syntax, bindings, headers, builder, instance, node, action, signature, reports)) return false;
+        if (signature !== null && !builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
+        if (!checkDetachedStorage(syntax, bindings, headers, builder, id, node, signature, reports)) return false;
         if (action.kind === "ExternalCall") {
             if (headers.external.selected(syntax, action.target.declaration).unsafe()) expansion.counts.append(node);
         } else if (action.kind === "FixedArrayZero" || action.kind === "FixedArrayElements") {
             const types = headers.types();
             if (types.open(types.extent(action.type))) {
-                const extent = types.extent(instance.type(types, action.type));
-                if (!checkArrayShape(types, extent, action.requiredExtent, syntax.span(node), instance.site, reports)) return false;
+                const extent = types.extent(builder.instances.request(id).type(types, action.type));
+                if (!checkArrayShape(types, extent, action.requiredExtent, syntax.span(node), builder.instances.request(id).site, reports)) return false;
             }
         } else if (action.kind === "StaticRead") {
-            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.variable, reports, site)) return false;
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.variable, reports, site)) return false;
         } else if (action.kind === "Comptime") {
             expansion.requests.append(node);
         } else if (action.kind === "Arithmetic" || action.kind === "Compound") {
             if (shift(action.operator)) expansion.counts.append(node);
         } else if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
             if (!action.bounded) expansion.counts.append(node);
-            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
         } else if (action.kind === "LocalRead" || action.kind === "LocalCopy" || action.kind === "LocalPlace"
             || action.kind === "PayloadRead" || action.kind === "PayloadCopy" || action.kind === "PayloadPlace"
             || action.kind === "FieldRead" || action.kind === "FieldCopy" || action.kind === "FieldPlace"
             || action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
-            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.storage, reports, site)) return false;
         } else if (action.kind === "Coalesce") {
-            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.present, reports, site)) return false;
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.present, reports, site)) return false;
         } else if (action.kind === "TypeTest") {
-            if (!instance.prepare(headers.editTypes(), builder.substitutions, action.target.pattern, reports, site)) return false;
-            const subject = headers.types().parameterType(instance.type(headers.types(), action.target.type), 0);
-            const pattern = instance.type(headers.types(), action.target.pattern);
+            if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, action.target.pattern, reports, site)) return false;
+            const subject = headers.types().parameterType(builder.instances.request(id).type(headers.types(), action.target.type), 0);
+            const pattern = builder.instances.request(id).type(headers.types(), action.target.pattern);
             const result = partition(headers.editTypes(), subject, pattern, reports, site);
             if (result === null) return false;
-            instance.recordTest(node, result);
+            builder.instances.edit(id).recordTest(node, result);
         } else if (action.kind === "Construct" || action.kind === "MethodCall" || action.kind === "SourceCall"
             || action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
             if (!link(syntax, headers, builder, id, node, action, reports)) {

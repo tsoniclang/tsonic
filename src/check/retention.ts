@@ -1,6 +1,6 @@
 import { type NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -10,12 +10,11 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failures.js";
 import type { Initialization } from "./initialization.js";
-import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
 import { carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
 import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
-class Edge {
+class Edge implements ImplicitlyCopyable {
     readonly formal: NodeId | null;
     readonly source: NodeId;
     readonly argument: NodeId;
@@ -29,11 +28,9 @@ class Edge {
 
 export class Retention {
     private edges: List<Edge>;
-    readonly required: PairIndex;
 
     constructor() {
         this.edges = createList<Edge>();
-        this.required = new PairIndex();
     }
 
     mark(): uint32 { return rowCount(this.edges); }
@@ -53,7 +50,7 @@ export class Retention {
         return true;
     }
 
-    close(this: mut<Retention>, syntax: Syntax, reports: mut<Reports>): boolean {
+    close(this: mut<Retention>, syntax: Syntax, required: mut<PairIndex>, reports: mut<Reports>): boolean {
         if (rowCount(this.edges) === 0 || reports.hasErrors()) return true;
         let pending = createList<Edge>();
         let positions = new PairIndex();
@@ -76,7 +73,7 @@ export class Retention {
             if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method") {
                 return reports.report(Finding.access("ORIGIN02", syntax.span(edge.argument), syntax.span(source)));
             }
-            if (this.required.insert(source.index(), 0, 0) !== null) continue;
+            if (required.insert(source.index(), 0, 0) !== null) continue;
             const slot = positions.lookup(source.index(), 0);
             if (slot === null) continue;
             const callers = rowAt(actuals, slot);
@@ -283,39 +280,41 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 }
 
 function closedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, source: NodeId,
-    storage: TypeId, instance: Instance, reports: mut<Reports>): boolean {
+    storage: TypeId, id: InstanceId, reports: mut<Reports>): boolean {
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
     if (!profile.borrows) return !reports.stopped();
-    if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(source), instance.site));
+    if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(source), builder.instances.request(id).site));
     return false;
 }
 
 export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
-    instance: mut<Instance>, node: NodeId, action: Action, signature: TypeId | null, reports: mut<Reports>): boolean {
+    id: InstanceId, node: NodeId, signature: TypeId | null, reports: mut<Reports>): boolean {
+    const action = builder.action(node);
+    if (action === null) throw new Error("Missing specialized operation");
     if (signature === null || action.kind === "OperatorUpdate") {
         const site = writeSite(syntax, node, action);
         if (site === null) return !reports.stopped();
-        const target = writeTarget(builder, site);
-        if (!headers.types().open(target.storage)) return !reports.stopped();
-        const lifetime = writeLifetime(syntax, bindings, headers, builder, instance.declaration, node, reports);
+        const storage = writeTarget(builder, site).storage;
+        if (!headers.types().open(storage)) return !reports.stopped();
+        const declaration = builder.instances.request(id).declaration;
+        const lifetime = writeLifetime(syntax, bindings, headers, builder, declaration, node, reports);
         if (lifetime === null) return false;
         if (!lifetime.persistent()) return !reports.stopped();
-        const storage = target.storage;
-        if (!instance.prepare(headers.editTypes(), builder.substitutions, storage, reports, syntax.span(node))) return false;
-        const installed = instance.type(headers.types(), storage);
-        return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), installed, instance, reports);
+        if (!builder.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, storage, reports, syntax.span(node))) return false;
+        const installed = builder.instances.request(id).type(headers.types(), storage);
+        return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), installed, id, reports);
     }
     if (!headers.types().open(signature) || !headers.types().hasNonReadInput(signature)) return true;
     const selected = destination(syntax, builder, node, action, reports);
     if (selected === null) return !reports.stopped();
     const target = selected.definition;
-    const closed = instance.type(headers.types(), signature);
+    const closed = builder.instances.request(id).type(headers.types(), signature);
     for (let slot: uint32 = 0; slot < headers.types().parameterCount(closed); slot += 1) {
         if (headers.types().parameterAccess(closed, slot) !== "OwnedArgument"
             || !headers.types().open(headers.types().parameterType(signature, slot)) || !detached(syntax, headers, target, slot)) continue;
         const parameter = headers.types().parameterType(closed, slot);
-        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, instance, reports)) return false;
+        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, id, reports)) return false;
     }
     return true;
 }
