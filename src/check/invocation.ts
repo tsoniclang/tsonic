@@ -1,3 +1,4 @@
+import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -79,7 +80,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
             if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
             frame.locals.resources = resources;
             if (arrow === null && bindings.hasDecorator(owner, "DropDecorator")
-                && !builder.failures.protect(syntax, root, syntax.span(definition), "Drop", reports)) return false;
+                && !builder.failures.protect(syntax, root, syntax.span(definition), dropRisk, reports)) return false;
         }
         let valid: boolean;
         if (frame.scan === null) {
@@ -122,7 +123,7 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     const target = jump ? scan.control.loop() : null;
     const abandonedOwner = locals.handlers.abandoned(target);
     if (exit.kind === "Throw" && abandonedOwner !== null && locals.resources !== null) {
-        if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), "Disposal", reports)) return false;
+        if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), disposalRisk, reports)) return false;
     } else if (abandonedOwner !== null) {
         reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
         scan.reject();

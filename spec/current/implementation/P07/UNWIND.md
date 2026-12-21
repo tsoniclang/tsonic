@@ -86,6 +86,11 @@ infer either from a target exception table.
   At a callback exit require restored captures on that continuation.
   A possible failure with a missing capture creates a pending check on
   the original operation. A nonfailing operation imposes no such exit.
+  Classify a potential failure before graph construction. A scalar
+  operation may still prove safe from its checked facts. A protected
+  drop depends on the entire body. Other protected uses depend on the
+  selected operation. Retain the reason and origin until propagation
+  reaches the boundary, then produce the corresponding diagnostic.
   Distinguish a direct failure from one that depends on a selected body.
   Give each reached body one position. Save caller positions on the
   callee as bodies are discovered, then enqueue each failing position

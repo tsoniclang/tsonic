@@ -16,29 +16,43 @@ import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./operations.js";
 
-type Effect = "Invocation" | "Failure" | "Scalar" | null;
+class Effect implements ImplicitlyCopyable {
+    private readonly code: uint32;
 
-function effect(syntax: Syntax, headers: Headers, action: Action): Effect {
-    if (action.kind === "Throw") return "Failure";
-    if (action.kind === "Construct") return action.initializer === null ? null : "Invocation";
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return "Invocation";
-    if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? "Failure" : null;
-    if (action.kind === "ExternalCall") return headers.external.selected(syntax, action.target.declaration).failure() === "Never" ? null : "Failure";
-    if (action.kind === "Await") return "Failure";
+    constructor(code: uint32) {
+        if (code > 2) throw new Error("Unknown failure effect");
+        this.code = code;
+    }
+
+    direct(): boolean { return this.code === 0; }
+    invokes(): boolean { return this.code === 1; }
+}
+
+const directEffect = new Effect(0);
+const invocationEffect = new Effect(1);
+const scalarEffect = new Effect(2);
+
+function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null {
+    if (action.kind === "Throw") return directEffect;
+    if (action.kind === "Construct") return action.initializer === null ? null : invocationEffect;
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return invocationEffect;
+    if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? directEffect : null;
+    if (action.kind === "ExternalCall") return headers.external.selected(syntax, action.target.declaration).failure() === "Never" ? null : directEffect;
+    if (action.kind === "Await") return directEffect;
     if (action.kind === "SourceCall") {
         return syntax.functionKind(syntax.definition(action.target.declaration.index())) === "Ordinary"
-            ? "Invocation" : null;
+            ? invocationEffect : null;
     }
-    if (action.kind === "MethodCall") return "Invocation";
+    if (action.kind === "MethodCall") return invocationEffect;
     if (action.kind === "IndexRead" || action.kind === "IndexCopy" || action.kind === "IndexPlace") {
-        return action.dynamic() ? "Failure" : null;
+        return action.dynamic() ? directEffect : null;
     }
-    if (action.kind === "ValueCall") return "Invocation";
-    if (action.kind === "Convert") return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;
+    if (action.kind === "ValueCall") return invocationEffect;
+    if (action.kind === "Convert") return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? scalarEffect : null;
     if (action.kind === "Arithmetic" || action.kind === "Compound") {
         if (action.policy === "IEEE") return null;
         return action.policy === "Checked" || shift(action.operator)
-            || action.operator === "Divide" || action.operator === "Remainder" ? "Scalar" : null;
+            || action.operator === "Divide" || action.operator === "Remainder" ? scalarEffect : null;
     }
     return null;
 }
@@ -125,12 +139,34 @@ class Summary {
     }
 }
 
-type Risk = "Hole" | "Capture" | "Disposal" | "Drop" | "Loan";
+class Risk implements ImplicitlyCopyable {
+    private readonly code: uint32;
 
-class Boundary {
+    constructor(code: uint32) {
+        if (code > 4) throw new Error("Unknown failure obligation");
+        this.code = code;
+    }
+
+    wholeBody(): boolean { return this.code === 0; }
+
+    finding(site: Span, origin: Span): Finding {
+        if (this.wholeBody()) return Finding.release("DROP03", site, origin);
+        if (this.code === 1) return Finding.release("FINISH02", site, origin);
+        if (this.code === 2) return Finding.access("MOVE02", site, origin);
+        if (this.code === 3) return Finding.access("ARROW02", site, origin);
+        return Finding.access("LOAN02", site, origin);
+    }
+}
+
+export const dropRisk = new Risk(0);
+export const disposalRisk = new Risk(1);
+export const holeRisk = new Risk(2);
+export const captureRisk = new Risk(3);
+export const loanRisk = new Risk(4);
+
+class Boundary implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly origin: Span;
-
     readonly reason: Risk;
 
     constructor(node: NodeId, origin: Span, reason: Risk) {
@@ -183,8 +219,8 @@ class FailureGraph {
         action: Action, reports: mut<Reports>): FailureTarget | null {
         const target = effect(syntax, headers, action);
         if (target === null) return null;
-        if (target === "Failure") return directFailure;
-        if (target === "Invocation") {
+        if (target.direct()) return directFailure;
+        if (target.invokes()) {
             const selected = invokedDefinition(syntax, builder, node, action, reports);
             if (selected === null) return null;
             const source = selected.definition;
@@ -233,7 +269,7 @@ class FailureGraph {
         skipped: PairIndex, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(obligations); index += 1) {
             const boundary = rowAt(obligations, index);
-            if (boundary.reason === "Drop") {
+            if (boundary.reason.wholeBody()) {
                 const target = this.summary(boundary.node);
                 appendRow(this.pending, new Pending(index, target));
                 continue;
@@ -289,11 +325,7 @@ class FailureGraph {
             if (target !== null && !rowAt(this.reached, target).failing) continue;
             const boundary = rowAt(obligations, item.boundary);
             const site = syntax.span(boundary.node);
-            const issue = boundary.reason === "Hole" ? Finding.access("MOVE02", site, boundary.origin)
-                : boundary.reason === "Capture" ? Finding.access("ARROW02", site, boundary.origin)
-                : boundary.reason === "Loan" ? Finding.access("LOAN02", site, boundary.origin)
-                : Finding.release(boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, boundary.origin);
-            if (!reports.report(issue)) return false;
+            if (!reports.report(boundary.reason.finding(site, boundary.origin))) return false;
         }
         return true;
     }

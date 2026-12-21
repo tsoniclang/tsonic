@@ -2,7 +2,7 @@ import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { FailureChecks } from "./failures.js";
+import { type FailureChecks, loanRisk } from "./failures.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -11,7 +11,7 @@ import type { Initialization } from "./initialization.js";
 
 export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failures: mut<FailureChecks>,
     failing: boolean, reports: mut<Reports>): boolean {
-    if (failing) return failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
+    if (failing) return failures.protect(syntax, site, syntax.span(invalid), loanRisk, reports);
     reports.report(Finding.access("LOAN02", syntax.span(site), syntax.span(invalid)));
     return false;
 }

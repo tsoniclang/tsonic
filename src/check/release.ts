@@ -14,7 +14,7 @@ import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
 import { type Action, selectedSignature } from "./operations.js";
-import type { FailureChecks } from "./failures.js";
+import { captureRisk, disposalRisk, type FailureChecks, holeRisk } from "./failures.js";
 import { cleanupConflict, type OperandExits } from "./operand-exits.js";
 import type { Place } from "./places.js";
 import { bindInput } from "./inputs.js";
@@ -605,21 +605,21 @@ export class Resources {
             if (reports.stopped()) return false;
             if (missing !== null) {
                 const origin = syntax.span(missing);
-                if (failing) return failures.protect(syntax, site, origin, "Capture", reports);
+                if (failing) return failures.protect(syntax, site, origin, captureRisk, reports);
                 reports.report(Finding.access("ARROW02", span, origin));
                 return false;
             }
         }
         if (leaving && failing) {
             if (this.constructorOwner && writes.readableReceiver()) {
-                return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                return failures.protect(syntax, site, syntax.span(this.root), disposalRisk, reports);
             }
             if (!reports.admitWork("flow", rowCount(this.fields), span)) return false;
             for (let index: uint32 = 0; index < rowCount(this.fields); index += 1) {
                 const field = rowAt(this.fields, index);
                 if (field.field === null) throw new Error("Missing constructed field");
                 if (!writes.field(field.field).empty() && this.owes(types, field.storage, writes.installedCases(field), span, reports)) {
-                    return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                    return failures.protect(syntax, site, syntax.span(this.root), disposalRisk, reports);
                 }
                 if (reports.stopped()) return false;
             }
@@ -633,7 +633,7 @@ export class Resources {
                     continue;
                 }
                 if (!failing) return abandon(span, syntax.span(this.root), reports);
-                return failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                return failures.protect(syntax, site, syntax.span(this.root), disposalRisk, reports);
             }
         }
         for (let index = rowCount(this.slots); index !== 0; index -= 1) {
@@ -643,7 +643,7 @@ export class Resources {
             if (!unspent(syntax, writes, slot)) continue;
             if (slot.kind === "MustFinish" && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
                 if (!failing) return abandon(span, syntax.span(slot.source), reports);
-                return failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
+                return failures.protect(syntax, site, syntax.span(slot.source), disposalRisk, reports);
             }
             if (reports.stopped()) return false;
             if (writes.loans === null) continue;
@@ -680,7 +680,7 @@ export function releaseFailure(syntax: Syntax, types: Types, builder: mut<BodyBu
     const resources = locals.resources;
     const hole = locals.writes.holes.outstanding(boundary, syntax.span(site), reports);
     if (reports.stopped()) return false;
-    if (hole !== null) return builder.failures.protect(syntax, site, hole, "Hole", reports);
+    if (hole !== null) return builder.failures.protect(syntax, site, hole, holeRisk, reports);
     return resources === null || resources.check(syntax, types, locals.writes, boundary, site, reports,
         builder.failures, true, locals.exits, operand);
 }

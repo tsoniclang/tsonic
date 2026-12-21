@@ -24,7 +24,7 @@ import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
-import { failureEdge } from "./failures.js";
+import { disposalRisk, failureEdge } from "./failures.js";
 import { type ExitKind, selectedSignature } from "./operations.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
@@ -404,7 +404,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             let failure: uint32 | null = null;
             if (failing) {
                 const pendingOwner = (cursor.prepared === null ? null : cursor.prepared.first()) ?? locals.handlers.abandoned(null);
-                if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), "Disposal", reports)) return null;
+                if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), disposalRisk, reports)) return null;
                 const boundary = (handler === null ? null : locals.handlers.at(handler).site) ?? (locals.arrow === null ? null : locals.arrow.site) ?? definition;
                 if (locals.writes.loans !== null && (handler !== null || locals.resources !== null && locals.resources.hasBindings())) {
                     failure = locals.recordExit(node, boundary, false);
