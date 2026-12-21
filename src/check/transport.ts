@@ -66,8 +66,9 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     owner: DeclarationId, writes: Initialization, site: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
     const at = syntax.span(site);
     const origin = syntax.span(source);
-    const loan = writes.loans === null ? null : writes.loans.binding(source);
-    if (loan !== null) {
+    const binding = writes.loans === null ? null : writes.loans.position(source);
+    if (writes.loans !== null && binding !== null) {
+        const loan = writes.loans.binding(binding);
         const selected = loan.filtered(writes, null, at, reports);
         if (reports.stopped()) return false;
         const retained: borrow<List<Support>> = selected ?? loan.sources;

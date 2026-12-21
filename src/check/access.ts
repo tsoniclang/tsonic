@@ -309,8 +309,9 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
             const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, capture.site, reports);
             if (profile === null || reports.stopped()) return false;
             if (!profile.canCarry()) continue;
-            const loan = writes.loans === null ? null : writes.loans.binding(place.root);
-            if (loan !== null) {
+            const binding = writes.loans === null ? null : writes.loans.position(place.root);
+            if (writes.loans !== null && binding !== null) {
+                const loan = writes.loans.binding(binding);
                 const selected = loan.filtered(writes, place, site, reports);
                 if (reports.stopped()) return false;
                 const retained: borrow<List<Support>> = selected ?? loan.sources;

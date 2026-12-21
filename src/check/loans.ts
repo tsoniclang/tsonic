@@ -209,18 +209,16 @@ export class Loans {
         this.children = createList<List<Child>>();
     }
 
-    binding(root: owned<NodeId>): borrow<Loan> | null {
-        const position = this.roots.lookup(root.index(), 0);
-        return position === null ? null : rowAt(this.bindings, position);
-    }
+    position(root: NodeId): uint32 | null { return this.roots.lookup(root.index(), 0); }
 
-    writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
-        const loan = this.binding(root);
-        if (loan === null) return false;
+    binding(position: owned<uint32>): borrow<Loan> { return rowAt(this.bindings, position); }
+
+    writing(syntax: Syntax, writes: Initialization, position: uint32, site: Span, reports: mut<Reports>): boolean {
+        const loan = this.binding(position);
         if (loan.exclusive) return true;
         if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
-            if (writes.holds(root, index) && writer(syntax, rowAt(loan.sources, index))) return true;
+            if (writes.holds(loan.local, index) && writer(syntax, rowAt(loan.sources, index))) return true;
         }
         return false;
     }
@@ -231,11 +229,11 @@ export class Loans {
         editRow(this.bindings, position).pending = active;
     }
 
-    carries(local: NodeId): boolean { return this.binding(local) !== null; }
+    carries(local: NodeId): boolean { return this.position(local) !== null; }
 
     required(local: NodeId, cleanupOnly: boolean): boolean {
-        const loan = this.binding(local);
-        return loan !== null && (!cleanupOnly || loan.cleanup);
+        const position = this.position(local);
+        return position !== null && (!cleanupOnly || this.binding(position).cleanup);
     }
 
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
@@ -416,14 +414,15 @@ export class Loans {
                         || matchesPath(writes.placeTable(), expected, expected.fieldCount() - depth, incoming)))) permitted = true;
                 }
                 if (permitted) continue;
-                const loan = this.binding(root);
+                const binding = this.position(root);
                 const local = builder.action(root);
                 const alias = local !== null && local.kind === "BindLocal" && local.access !== "Value";
-                if (current.carried || loan === null || syntax.kind(root) === "Using"
+                if (current.carried || binding === null || syntax.kind(root) === "Using"
                     || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
+                const loan = this.binding(binding);
                 if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
                 for (let slot: uint32 = 0; slot < rowCount(loan.sources); slot += 1) {
                     if (!writes.holds(root, slot)) continue;
@@ -463,8 +462,11 @@ class Transfer implements ImplicitlyCopyable {
         this.outer = outer;
     }
 
-    origin(types: Types): borrow<Origin> | null {
-        return this.binding === null ? null : types.bindings.at(this.binding).at(this.slot);
+    grouped(): boolean { return this.binding === null; }
+
+    origin(types: Types): borrow<Origin> {
+        if (this.binding === null) throw new Error("Grouped payload has no declared origin");
+        return types.bindings.at(this.binding).at(this.slot);
     }
 }
 
@@ -540,16 +542,16 @@ export class Requirements {
         reports: mut<Reports>): boolean {
         const binding = types.resultBindingId(signature);
         const contract = types.bindings.at(binding);
-        const filter = outer === null ? null : this.at(outer).origin(types);
+        const filter = outer === null ? null : this.at(outer);
         if (!reports.admitWork("access", contract.count(), syntax.span(node))) return false;
         for (let next = contract.count(); next > 0; next -= 1) {
             const origin = contract.at(next - 1);
             const parameter = origin.parameter;
             // Narrow a known map before walking its inputs. Chains forwarding
             // the same pair must not multiply the two choices at every call.
-            if (filter !== null) {
+            if (filter !== null && !filter.grouped()) {
                 if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-                if (!selects(filter, origin)) continue;
+                if (!selects(filter.origin(types), origin)) continue;
             }
             const transfer = this.push(new Transfer(binding, next - 1, outer));
             const exclusive = origin.access === "Mut" && !origin.carried;
@@ -573,14 +575,15 @@ export class Requirements {
         let cursor: TransferId | null = transfer;
         while (cursor !== null) {
             const step = this.at(cursor);
-            const target = step.origin(types);
             cursor = step.outer;
             const length = path === null ? 0 : path.fieldCount();
-            if (!reports.admitWork("access", 1 + length + (target === null ? 0 : target.fieldCount()), site)) return false;
-            if (target === null) {
+            if (step.grouped()) {
+                if (!reports.admitWork("access", 1 + length, site)) return false;
                 path = null;
                 continue;
             }
+            const target = step.origin(types);
+            if (!reports.admitWork("access", 1 + length + target.fieldCount(), site)) return false;
             const depth = target.inputDepth;
             if (depth !== null && !matchesPath(places, target, target.fieldCount() - depth, path)) return true;
             if (target.shape !== "Subtree" || depth === null || path === null || length <= depth) {
@@ -667,8 +670,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
             if (action.kind === "Closure") {
-                const loan = writes.loans === null ? null : writes.loans.binding(node);
-                if (loan !== null) {
+                const binding = writes.loans === null ? null : writes.loans.position(node);
+                if (writes.loans !== null && binding !== null) {
+                    const loan = writes.loans.binding(binding);
                     const selected = loan.filtered(writes, null, site, reports);
                     if (reports.stopped()) return null;
                     const captures: borrow<List<Support>> = selected ?? loan.sources;
@@ -731,8 +735,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!pending.forward(types, writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const loan = writes.loans === null ? null : writes.loans.binding(place.root);
-                if (loan !== null) {
+                const binding = writes.loans === null ? null : writes.loans.position(place.root);
+                if (writes.loans !== null && binding !== null) {
+                    const loan = writes.loans.binding(binding);
                     const selected = loan.filtered(writes, place, site, reports);
                     if (reports.stopped()) return null;
                     const retained: borrow<List<Support>> = selected ?? loan.sources;

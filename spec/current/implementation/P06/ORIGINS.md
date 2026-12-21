@@ -393,6 +393,11 @@ escape. A moving arrow consumes eligible owners in first-use order and
 retains carried origins. No transfer from a borrowed referent, inferred
 copy due to escape, or lost exclusive invocation requirement.
 
+A search for a captured loan selects a frame position and the binding
+position within it together. Resolve the selected frame before reading
+its binding or any path. Use those positions only for the current
+observation, before a frame is retired or a binding changes.
+
 While checking nested arrows, the current flow owns a single stack of
 paused invocations. Transfer the stack out of the current flow before
 pushing it, and give the stack back to the parent after removing that

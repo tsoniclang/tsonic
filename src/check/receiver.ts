@@ -402,10 +402,11 @@ export class Replacements {
         reports: mut<Reports>): boolean {
         const site = syntax.span(node);
         if (writes.loans === null && !writes.captured(root)) return true;
-        const scope = writes.loanScope(root, site, reports);
-        if (scope === null || scope.loans === null) return !reports.stopped();
-        const loan = scope.loans.binding(root);
-        if (loan === null) throw new Error("Missing replacement binding");
+        const location = writes.locateLoan(root, site, reports);
+        if (location === null) return !reports.stopped();
+        const scope = writes.loanScope(location);
+        if (scope.loans === null) throw new Error("Missing replacement loans");
+        const loan = scope.loans.binding(location.binding);
         const revision = loan.stableRevision();
         if (revision !== null && this.stable !== null) {
             const prior = this.stable.lookup(root.index(), revision);

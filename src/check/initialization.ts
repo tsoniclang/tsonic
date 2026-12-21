@@ -246,6 +246,16 @@ class Iteration {
     }
 }
 
+class LoanLocation implements ImplicitlyCopyable {
+    readonly creator: uint32 | null;
+    readonly binding: uint32;
+
+    constructor(creator: uint32 | null, binding: uint32) {
+        this.creator = creator;
+        this.binding = binding;
+    }
+}
+
 export class Initialization {
     readonly owner: DeclarationId | null;
     readonly holes: Holes;
@@ -441,22 +451,33 @@ export class Initialization {
         this.creators = creators;
     }
 
-    loanScope(root: NodeId, site: Span, reports: mut<Reports>): borrow<Initialization> | null {
+    locateLoan(root: NodeId, site: Span, reports: mut<Reports>): LoanLocation | null {
         if (!reports.admitWork("access", 1, site)) return null;
-        if (this.loans !== null && this.loans.carries(root)) return this;
+        const local = this.loans === null ? null : this.loans.position(root);
+        if (local !== null) return new LoanLocation(null, local);
         if (this.creators === null || !this.captured(root)) return null;
         for (let depth = rowCount(this.creators); depth > 0; depth -= 1) {
             if (!reports.admitWork("access", 1, site)) return null;
             const scope = rowAt(this.creators, depth - 1).locals.writes;
-            if (scope.loans !== null && scope.loans.carries(root)) return scope;
+            const binding = scope.loans === null ? null : scope.loans.position(root);
+            if (binding !== null) return new LoanLocation(depth - 1, binding);
             if (!scope.captured(root)) break;
         }
         return null;
     }
 
+    loanScope(location: owned<LoanLocation>): borrow<Initialization> {
+        if (location.creator === null) return this;
+        if (this.creators === null) throw new Error("Missing loan creator");
+        return rowAt(this.creators, location.creator).locals.writes;
+    }
+
     writingCallback(syntax: Syntax, root: NodeId, site: Span, reports: mut<Reports>): boolean {
-        const scope = this.loanScope(root, site, reports);
-        return scope !== null && scope.loans !== null && scope.loans.writing(syntax, scope, root, site, reports);
+        const location = this.locateLoan(root, site, reports);
+        if (location === null) return false;
+        const scope = this.loanScope(location);
+        if (scope.loans === null) throw new Error("Missing callback loans");
+        return scope.loans.writing(syntax, scope, location.binding, site, reports);
     }
 
     readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field).ready(); }
