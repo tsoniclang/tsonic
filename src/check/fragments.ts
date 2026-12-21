@@ -51,7 +51,10 @@ export class Fragment {
     readonly terminal: boolean;
     position: uint32 | null = null;
 
-    constructor(place: Place, origin: Span, terminal: boolean) {
+    readonly boundary: NodeId;
+
+    constructor(place: Place, origin: Span, terminal: boolean, boundary: NodeId) {
+        this.boundary = boundary;
         this.terminal = terminal;
         this.place = place;
         this.origin = origin;
@@ -80,15 +83,18 @@ export class Holes {
 
     count(): uint32 { return this.active.count(); }
 
-    place(index: uint32): Place { return this.active.at(index).place; }
+    leaving(index: uint32, boundary: NodeId): Fragment | null {
+        const fragment = this.active.at(index);
+        return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment : null;
+    }
 
     first(): Span | null { return this.active.count() === 0 ? null : this.active.at(0).origin; }
 
     outstanding(boundary: NodeId, site: Span, reports: mut<Reports>): Span | null {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
-            const fragment = this.active.at(index);
-            if (!fragment.terminal && fragment.place.root.index() >= boundary.index()) return fragment.origin;
             if (!reports.admitWork("flow", 1, site)) return null;
+            const fragment = this.leaving(index, boundary);
+            if (fragment !== null) return fragment.origin;
         }
         return null;
     }

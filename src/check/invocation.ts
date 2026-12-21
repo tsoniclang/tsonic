@@ -6,7 +6,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { applyCaptures, capturesRestored, summarizeCaptures } from "./captures.js";
+import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./contexts.js";
 import { Control } from "./control.js";
 import { Handler, abandoned, intercept } from "./handlers.js";
@@ -79,15 +79,19 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
             if (arrow === null && bindings.decorator(owner)?.kind === "DropDecorator"
                 && !builder.failures.protect(syntax, root, syntax.span(definition), "Drop", reports)) return false;
         }
-        const valid = frame.scan === null
-            ? checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
-                reports, arrow === null ? requests : null) !== null
-                && (arrow === null || checkResult(syntax, builder, headers.types(),
-                    syntax.arrowResult(arrow.site) ?? arrow.site, frame.root, arrow.result, reports))
-                && capturesRestored(syntax, bindings, frame.locals, frame.root, reports)
-                && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
-                    arrow?.site ?? definition, frame.root, reports, null))
-            : checkBlock(syntax, bindings, headers, builder, owner, frame, frame.scan, scopes, reports);
+        let valid: boolean;
+        if (frame.scan === null) {
+            const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
+                reports, arrow === null ? requests : null);
+            valid = exit !== null && (arrow === null || checkResult(syntax, builder, headers.types(),
+                syntax.arrowResult(arrow.site) ?? arrow.site, frame.root, arrow.result, reports));
+            if (valid && exit !== "NoReturn") {
+                const boundary = arrow?.site ?? definition;
+                valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)
+                    && (frame.locals.resources === null || frame.locals.resources.check(syntax, frame.locals.writes,
+                        boundary, frame.root, reports, null));
+            }
+        } else valid = checkBlock(syntax, bindings, headers, builder, owner, frame, frame.scan, scopes, reports);
         if (reports.stopped() || builder.preparation.pending()) return false;
         const next = frame.cursor.suspended;
         if (next !== null) {
@@ -136,7 +140,6 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     }
     if (exit.kind === "Return" && (!writes.complete(syntax, bindings, exit.source, reports)
         || (writes.loans !== null && !writes.loans.require(syntax, writes, exit.source, site, reports)))) scan.reject();
-    if (!capturesRestored(syntax, bindings, locals, exit.source, reports)) scan.reject();
     return !reports.stopped();
 }
 
@@ -298,8 +301,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         } else control.advance(terminator !== "Normal", null);
     }
     if (control.live()) {
-        if (!writes.complete(syntax, bindings, block, reports)
-            || !capturesRestored(syntax, bindings, locals, block, reports)) scan.reject();
+        if (!writes.complete(syntax, bindings, block, reports)) scan.reject();
         if (reports.stopped()) return false;
     }
     if (control.provesFallthrough() && resultKind !== "Void") {

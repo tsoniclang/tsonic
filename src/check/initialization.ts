@@ -174,6 +174,7 @@ export class Initialization {
     private dependencies: Dependencies | null = null;
     private reachable = true;
     private transfers = false;
+    private movedCaptures: List<NodeId> | null = null;
     private reach: InputId | null = null;
     private readyFields: uint32 = 0;
     private fields: uint32 = 0;
@@ -531,7 +532,10 @@ export class Initialization {
         if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports)) return false;
         const next = this.cells.count();
         const prior = this.indices.insert(place.ordinal, 4, next);
-        if (prior === null) this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal)));
+        if (prior === null) {
+            const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
+            this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal, boundary)));
+        }
         this.transition(prior ?? next, "Empty");
         if (this.vacant !== null) this.installCases(place, this.vacant);
         return true;
@@ -558,9 +562,22 @@ export class Initialization {
         this.transfers = true;
         const next = this.cells.count();
         const previous = this.indices.insert(local.index(), 0, next);
-        if (previous === null) this.cells.append(new Cell(local.index(), "Ready"));
+        if (previous === null) {
+            this.cells.append(new Cell(local.index(), "Ready"));
+            if (this.captured(local)) (this.movedCaptures ??= new List<NodeId>()).append(local);
+        }
         this.transition(previous ?? next, "Empty");
         return true;
+    }
+
+    missingCapture(site: Span, reports: mut<Reports>): NodeId | null {
+        const roots = this.movedCaptures;
+        if (roots === null || !reports.admitWork("flow", roots.count(), site)) return null;
+        for (let index: uint32 = 0; index < roots.count(); index += 1) {
+            const root = roots.at(index);
+            if (this.ownerState(root, true) !== "Ready") return root;
+        }
+        return null;
     }
 
     installLocal(this: mut<Initialization>, local: NodeId, initialized: boolean): State {
@@ -595,9 +612,9 @@ export class Initialization {
         if (this.holes.complete(block, site, reports)) return true;
         if (reports.stopped() || !reports.admitWork("flow", this.holes.count(), site)) return false;
         for (let index = this.holes.count(); index > 0; index -= 1) {
-            const place = this.holes.place(index - 1);
-            if (place.root.index() < block.index()) continue;
-            const slot = this.indices.lookup(place.ordinal, 4);
+            const fragment = this.holes.leaving(index - 1, block);
+            if (fragment === null) continue;
+            const slot = this.indices.lookup(fragment.place.ordinal, 4);
             if (slot === null) throw new Error("Missing expired field");
             this.transition(slot, this.cells.at(slot).initial);
         }

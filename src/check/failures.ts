@@ -93,7 +93,7 @@ class Summary {
     constructor(body: NodeId) { this.body = body; }
 }
 
-type Risk = "Hole" | "Disposal" | "Drop" | "Loan";
+type Risk = "Hole" | "Capture" | "Disposal" | "Drop" | "Loan";
 
 class Boundary {
     readonly node: NodeId;
@@ -237,6 +237,7 @@ class FailureGraph {
             if (item.target !== null && !item.target.failing) continue;
             const site = syntax.span(item.boundary.node);
             const issue = item.boundary.reason === "Hole" ? Finding.access("MOVE02", site, item.boundary.origin)
+                : item.boundary.reason === "Capture" ? Finding.access("ARROW02", site, item.boundary.origin)
                 : item.boundary.reason === "Loan" ? Finding.access("LOAN02", site, item.boundary.origin)
                 : Finding.release(item.boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, item.boundary.origin);
             if (!reports.report(issue)) return false;

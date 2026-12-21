@@ -46,6 +46,13 @@ value and separately to the callable's eventual result.
    on every exit. Captured ownership is not authority to make the function
    single-use. An invocation cannot use an expired parent, including when
    hidden under a stored callback, nor re-enter an exclusive grant.
+   Use the arrow's invocation boundary for a hole in a capture, retaining
+   its lexical root for place identity. Check a moved whole capture at
+   that same boundary. A failure intercepted inside the callback can
+   still restore the environment. For a failure reaching its caller use
+   the selected operation's failure query even when no explicit throw
+   appears in the callback. An expression body of type `never` has no
+   successful exit to check. Its escaping failures still count.
 7. At delivery, install the captured places and the loans carried by
    moved captures as supports of the destination. Their lifetime follows
    the actual backing across block exits, branches and loop iterations.

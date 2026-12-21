@@ -60,6 +60,9 @@ infer either from a target exception table.
   erase earlier releases. Record normal finalizer resumption separately
   from normal continuation of the entire try: a normally completing
   finalizer can resume a throw even when no normal continuation exists.
+  At a callback exit require restored captures on that continuation.
+  A possible failure with a missing capture creates a pending check on
+  the original operation. A nonfailing operation imposes no such exit.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed

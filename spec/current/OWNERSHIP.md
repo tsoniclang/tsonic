@@ -365,7 +365,10 @@ can survive the block that created it. Its own borrowed parts still obey
 their individual lifetimes, including any use by cleanup.
 
 Function values are repeatable. Every invocation must leave captured state
-initialized. Calling a writing closure needs exclusive access to the
+initialized on success and on escaping failure. For example, after
+moving a field out of an owned capture, restore it even if a later call
+throws. A restoring `finally` can do this before the error escapes.
+Calling a writing closure needs exclusive access to the
 environment: a mutable local, fresh owner or `mut<() => R>` parameter.
 A shared function input or ordinary exported arrow type promises read-call
 access; do not erase a stronger invocation requirement into it. Do not

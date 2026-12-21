@@ -486,6 +486,16 @@ export class Resources {
         failure: mut<BodyBuilder> | null, operand: mut<OperandExit> | null = null): boolean {
         const span = syntax.span(site);
         const leaving = boundary.index() === this.root.index();
+        if (leaving && syntax.kind(this.root) === "Arrow") {
+            const missing = writes.missingCapture(span, reports);
+            if (reports.stopped()) return false;
+            if (missing !== null) {
+                const origin = syntax.span(missing);
+                if (failure !== null) return failure.failures.protect(syntax, site, origin, "Capture", reports);
+                reports.report(Finding.access("ARROW02", span, origin));
+                return false;
+            }
+        }
         if (leaving && failure !== null) {
             if (this.constructorOwner && writes.readableReceiver()) {
                 return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);

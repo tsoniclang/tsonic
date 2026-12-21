@@ -242,26 +242,6 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     return true;
 }
 
-export function capturesRestored(syntax: Syntax, bindings: Bindings, locals: LocalFlow, site: NodeId, reports: mut<Reports>): boolean {
-    const arrow = locals.arrow?.site;
-    const writes = locals.writes;
-    if (arrow === undefined) return true;
-    const span = syntax.span(site);
-    const cause = writes.holes.first();
-    if (cause !== null) {
-        reports.report(Finding.access("MOVE02", span, cause));
-        return false;
-    }
-    if (!writes.hasTransfers()) return true;
-    const count = bindings.captureCount(arrow);
-    if (!reports.admitWork("flow", count, span)) return false;
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const root = bindings.capture(arrow, slot).root;
-        if (!writes.readableLocal(root, true)) return invalid(syntax, site, root, reports);
-    }
-    return true;
-}
-
 export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, arrow: NodeId, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
     const closure = builder.action(arrow);
