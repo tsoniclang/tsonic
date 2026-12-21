@@ -153,6 +153,14 @@ successful acquisition within the full expression. Keep prepared arguments
 until the call boundary; a later failed argument releases only those
 prepared, not those already transferred.
 
+Reserve the release role `Installation` for a field acquired directly
+on the receiver being constructed. Refilling an extracted field of an
+existing owner preserves the owner's acquisition order. This includes
+a field held in a capture slot. A definite refill has no old value to
+release. A conditional refill has the `Overwrite` role for any displaced
+owner. Keep the selected field-write action in both cases, including
+when the closed storage needs no cleanup.
+
 Leave just the scopes crossed, inner first. Release installed owners within
 a scope in reverse binding order. GuardRelease names the actual Using
 declaration. The lexical checker drops its active grant when it pops the

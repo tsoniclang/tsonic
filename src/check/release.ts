@@ -441,16 +441,17 @@ export class Resources {
             case "InitializeField": case "ConditionalFieldWrite": case "OperatorUpdate": {
                 const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
                 if (left === null) return false;
-                const installation = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite";
                 if (left.kind === "FieldPlace" && left.installation !== "Value") return true;
+                const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
+                    && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
+                    && left.place?.root.index() === this.root.index() && left.place.depth === 1;
+                if (!installation && action.kind === "InitializeField") return true;
                 if (!this.register(syntax, bindings, headers, builder, node, left.type,
                     installation ? "Installation" : "Overwrite", region, reports)) return false;
-                if (installation && left.kind === "FieldPlace" && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
+                if (installation && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
                     if (action.kind === "ConditionalFieldWrite") return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
-                    if (syntax.kind(this.root) === "Constructor" && left.place?.root.index() === this.root.index() && left.place.depth === 1) {
-                        if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.place);
-                        if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
-                    }
+                    if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.place);
+                    if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
                 }
                 return true;
             }
