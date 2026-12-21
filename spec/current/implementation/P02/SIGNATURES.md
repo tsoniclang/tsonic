@@ -579,7 +579,13 @@ Closed value arguments need no pending record.
 
 Compute a class schema's set of **stored** formal slots with an explicit
 depth-first stack, independent of the instantiated type table. A field of
-type T records its slot. A union contributes each arm. A reference handle
+type T records its slot. For a direct loan field the class stores the
+loan, so end this projection after charging the field. Consult the bound
+access before using the referent type. A field with an origin map still
+stores its own value and contributes that value's inline projections.
+Thus a loan of the containing type has finite extent even though storing
+that type itself would be recursive. The origin and lifetime checks
+apply independently. A union contributes each arm. A reference handle
 or function does not inline its referent or signature. For a nested value
 instance, first finish the callee schema, then examine only its stored
 actuals in the caller. Memoize visited projections by schema and canonical
@@ -592,6 +598,12 @@ to be diagnosed. Charge a storage step on each examined projection,
 including a resumed one, and reserve the actual expansion width before
 queuing children. This test decides only finite inline containment; it
 does not establish copy, transfer or cleanup capabilities.
+
+Give each schema a position in the storage table. A pending frame
+retains this position and its field cursor. Read the current owner and
+instance before discovering nested schemas, then resolve any updates by
+position. Keep active and finished state and the stored formal list on
+the table row through table growth.
 
 Constructor arguments can change which fields contain storage. For
 `Hold<F,T>` storing `F<T>`, identity stores T, an ignoring alias may

@@ -1,8 +1,8 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -11,9 +11,14 @@ import { Substitutions } from "../types/substitution.js";
 import { TypeList, type Types } from "../types/formation.js";
 import type { Annotations } from "./annotations.js";
 
+class SchemaId implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+}
+
 class Schema {
     readonly owner: DeclarationId;
-    readonly stored: Uint32Vector;
+    stored: Uint32Vector;
     readonly instance: TypeId;
     readonly specialized: boolean;
     started: boolean;
@@ -29,13 +34,12 @@ class Schema {
     }
 }
 
-class Projection {
+class Projection implements ImplicitlyCopyable {
     readonly field: DeclarationId;
-    readonly type: TypeId;
-
+    readonly type: TypeId | null;
     readonly instantiate: boolean;
 
-    constructor(field: DeclarationId, type: TypeId, instantiate: boolean) {
+    constructor(field: DeclarationId, type: TypeId | null, instantiate: boolean) {
         this.instantiate = instantiate;
         this.field = field;
         this.type = type;
@@ -43,25 +47,27 @@ class Projection {
 }
 
 class Frame {
-    readonly schema: Schema;
+    readonly schema: SchemaId;
     pending: List<Projection>;
     private next: uint32;
 
-    constructor(schema: Schema) {
+    constructor(schema: SchemaId, owner: DeclarationId) {
         this.pending = createList<Projection>();
         this.schema = schema;
-        this.next = schema.owner.index() + 1;
+        this.next = owner.index() + 1;
     }
 
-    take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations): Projection | null {
+    take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
         if (rowCount(this.pending) !== 0) return popRow(this.pending);
-        while (this.next < bindings.count() && syntax.containingDeclaration(this.next) === this.schema.owner.index()) {
+        while (this.next < bindings.count() && syntax.containingDeclaration(this.next) === schema.owner.index()) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
             if (syntax.kind(node) !== "Field") continue;
             const type = annotations.get(node);
-            if (type !== null) return new Projection(field, type, this.schema.specialized);
+            if (type === null) continue;
+            const access = annotations.loans.access(syntax, bindings, syntax.fieldType(node));
+            return new Projection(field, access === "Value" ? type : null, schema.specialized);
         }
         return null;
     }
@@ -81,7 +87,7 @@ export class Storage {
     }
 
     private project(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
-        type: TypeId, reports: mut<Reports>): Schema | null {
+        type: TypeId, reports: mut<Reports>): SchemaId | null {
         const owner = types.nominalOwner(type);
         const definition = bindings.definition(owner);
         const template = annotations.get(definition);
@@ -90,7 +96,7 @@ export class Storage {
         const fixed = types.specializedStorage(type);
         if (fixed) {
             const previous = this.known.lookup(owner.index(), type.index());
-            if (previous !== null) return rowAt(this.schemas, previous);
+            if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork("storage", width, syntax.span(definition))) return null;
             let argumentsList = new TypeList();
@@ -103,11 +109,10 @@ export class Storage {
         const next = rowCount(this.schemas);
         const prior = this.known.insert(owner.index(), instance.index(), next);
         if (fixed && instance.index() !== type.index()) this.known.insert(owner.index(), type.index(), prior ?? next);
-        if (prior !== null) return rowAt(this.schemas, prior);
+        if (prior !== null) return new SchemaId(prior);
         if (fixed && !reports.admitWork("storage", syntax.childCount(definition), syntax.span(definition))) return null;
-        const schema = new Schema(owner, instance, fixed);
-        appendRow(this.schemas, schema);
-        return schema;
+        appendRow(this.schemas, new Schema(owner, instance, fixed));
+        return new SchemaId(next);
     }
 
     declare(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
@@ -138,24 +143,28 @@ export class Storage {
         if (bindings.hasDecorator(types.nominalOwner(instance), "ReferenceDecorator")) return true;
         const initial = this.project(syntax, bindings, types, annotations, instance, reports);
         if (initial === null) return false;
-        if (initial.finished) return true;
-        initial.started = true;
+        let root = editRow(this.schemas, initial.position);
+        if (root.finished) return true;
+        root.started = true;
         let pending = createList<Frame>();
-        appendRow(pending, new Frame(initial));
+        appendRow(pending, new Frame(initial, root.owner));
         while (rowCount(pending) !== 0) {
             let frame = editLast(pending);
-            const item = frame.take(syntax, bindings, annotations);
+            const position = frame.schema.position;
+            const schema = rowAt(this.schemas, position);
+            const item = frame.take(syntax, bindings, annotations, schema);
             if (item === null) {
-                frame.schema.finished = true;
+                editRow(this.schemas, position).finished = true;
                 popRow(pending);
                 continue;
             }
             const origin = syntax.span(syntax.fieldType(bindings.definition(item.field)));
             if (!reports.admitWork("storage", 1, origin)) return false;
-            const schema = frame.schema;
+            if (item.type === null) continue;
+            const current = schema.instance;
             let type = item.type;
             if (item.instantiate) {
-                const projected = this.substitutions.member(types, schema.instance, type, reports, origin);
+                const projected = this.substitutions.member(types, current, type, reports, origin);
                 if (projected === null) {
                     if (reports.stopped()) return false;
                     continue;
@@ -166,29 +175,30 @@ export class Storage {
             if (kind === "Nominal") {
                 const next = types.nominalOwner(type);
                 if (bindings.hasDecorator(next, "ReferenceDecorator")) continue;
-                const target = this.project(syntax, bindings, types, annotations, type, reports);
-                if (target === null) return false;
+                const id = this.project(syntax, bindings, types, annotations, type, reports);
+                if (id === null) return false;
+                let target = editRow(this.schemas, id.position);
                 if (!target.started) {
                     target.started = true;
                     appendRow(frame.pending, item.instantiate ? new Projection(item.field, type, false) : item);
-                    appendRow(pending, new Frame(target));
+                    appendRow(pending, new Frame(id, target.owner));
                     continue;
                 }
                 if (!target.finished) {
                     if (!reports.report(Finding.member("SIG06", origin, syntax.span(bindings.nameNode(next))))) return false;
                     continue;
                 }
-                if (this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 const count = target.stored.count();
                 if (!reports.admitWork("storage", count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
             } else if (kind === "FixedArray") {
-                if (types.size(types.extent(type)) === 0 || this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
+                if (types.size(types.extent(type)) === 0 || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
             } else if (kind === "Union") {
-                if (this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork("storage", count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
@@ -197,7 +207,9 @@ export class Storage {
             } else if (kind === "Variable") {
                 const variable = types.variable(type);
                 if (variable.declaration.index() !== schema.owner.index()) throw new Error("Foreign field variable");
-                if (this.visited.insert(schema.instance.index(), type.index(), 0) === null) schema.stored.append(variable.position);
+                if (this.visited.insert(current.index(), type.index(), 0) === null) {
+                    editRow(this.schemas, position).stored.append(variable.position);
+                }
             }
         }
         return true;
