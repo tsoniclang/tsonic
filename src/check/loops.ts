@@ -6,7 +6,7 @@ import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Control } from "./control.js";
-import { type BodyBuilder, type BodyMark, type CheckedScopes, Completion, type ExitStreamId } from "./contexts.js";
+import { type BodyBuilder, type BodyMark, Completion, type ExitStreamId } from "./contexts.js";
 import { checkStatement, type Statement } from "./statements.js";
 import { Incoming, type Iteration } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
@@ -21,16 +21,15 @@ class Round {
     readonly streams: uint32;
     readonly transfers: uint32;
 
-    constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>,
-        scopes: CheckedScopes, locals: LocalFlow) {
+    constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>, locals: LocalFlow) {
         const handler = locals.handlers.intercept(null);
         this.transfers = handler === null ? 0 : rowCount(locals.handlers.at(handler).transfers);
         this.iteration = iteration;
         this.decisions = builder.mark();
         this.obligations = headers.mark();
         this.diagnostics = reports.beginFlow();
-        this.releases = scopes.releaseCount();
-        this.streams = scopes.streamCount();
+        this.releases = builder.activeScopes().releaseCount();
+        this.streams = builder.activeScopes().streamCount();
     }
 }
 
@@ -56,7 +55,7 @@ export class Repetition {
     }
 
     start(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, cursor: mut<Statement>, ranges: mut<CheckedScopes>,
+        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, cursor: mut<Statement>,
         reports: mut<Reports>): boolean {
         const node = this.node;
         const site = syntax.span(node);
@@ -75,18 +74,18 @@ export class Repetition {
         const reached = control.live() && this.initialStop === null;
         if (this.round === null) {
             this.valid = this.initialValid;
-            if (this.initialStop !== null && control.live()) ranges.record(this.exits, new Completion("NoReturn", this.initialStop,
+            if (this.initialStop !== null && control.live()) builder.editScopes().record(this.exits, new Completion("NoReturn", this.initialStop,
                 null));
             const iteration = locals.writes.beginIteration(syntax.loopBody(node), site, reports);
             if (iteration === null) return false;
-            this.round = new Round(iteration, builder, headers, reports, ranges, locals);
+            this.round = new Round(iteration, builder, headers, reports, locals);
             locals.writes.enter(reached);
         }
         const iteration = this.round.iteration;
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports, null);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
-        if (result === "NoReturn" && reached) ranges.record(this.exits, new Completion("NoReturn", node, null));
+        if (result === "NoReturn" && reached) builder.editScopes().record(this.exits, new Completion("NoReturn", node, null));
         const action = builder.action(node);
         const branch = action !== null && action.kind === "Branch" ? action : null;
         control.open(syntax, this.initialStop !== null, branch === null ? "Either" : branch.outcome, locals.pendingTruth());
@@ -109,7 +108,7 @@ export class Repetition {
     }
 
     finish(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, cursor: mut<Statement>, ranges: mut<CheckedScopes>,
+        control: mut<Control>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, cursor: mut<Statement>,
         reports: mut<Reports>): "Repeat" | "Done" | null {
         const round = this.round;
         if (round === null) throw new Error("Missing iteration");
@@ -128,7 +127,7 @@ export class Repetition {
             if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
             if (backLive && completion === "NoReturn") {
-                ranges.record(this.exits, new Completion("NoReturn", step, null));
+                builder.editScopes().record(this.exits, new Completion("NoReturn", step, null));
                 backLive = false;
             }
         }
@@ -150,27 +149,28 @@ export class Repetition {
             builder.rewind(round.decisions);
             headers.rewind(round.obligations);
             locals.forgetConstants();
-            if (!builder.preparation.trial()) ranges.rewind(syntax, bindings, this.node, round.releases);
+            if (!builder.preparation.trial()) builder.editScopes().rewind(syntax, bindings, this.node, round.releases);
             const handler = locals.handlers.intercept(null);
             if (handler !== null) locals.handlers.edit(handler).rewind(round.transfers);
-            ranges.restart(this.exits, round.streams);
+            builder.editScopes().restart(this.exits, round.streams);
             this.round = null;
             control.close(true);
             return "Repeat";
         }
         this.round = null;
-        if (!reports.admitWork("flow", ranges.terminalCount(this.exits), site)) return null;
-        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? ranges.openStream() : null;
-        for (let index: uint32 = 0; index < ranges.terminalCount(this.exits); index += 1) {
-            const edge = ranges.terminal(this.exits, index);
+        const terminals = builder.activeScopes().terminalCount(this.exits);
+        if (!reports.admitWork("flow", terminals, site)) return null;
+        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
+        for (let index: uint32 = 0; index < terminals; index += 1) {
+            const edge = builder.activeScopes().terminal(this.exits, index);
             if (edge.kind === "Continue") continue;
-            if (scope !== null) ranges.record(scope, edge);
-            if (edge.kind !== "Break") ranges.record(this.previous, edge);
+            if (scope !== null) builder.editScopes().record(scope, edge);
+            if (edge.kind !== "Break") builder.editScopes().record(this.previous, edge);
         }
         if (scope !== null) {
-            if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, locals.writes,
+            if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, types, locals.writes,
                 this.node, this.node, reports, null, null)) this.valid = false;
-            ranges.store(bindings.scopeOf(this.node), this.node, 0, scope, control.skips(),
+            builder.editScopes().store(bindings.scopeOf(this.node), this.node, 0, scope, control.skips(),
                 locals.resources === null ? null : locals.resources.leave(this.node));
         }
         control.close(false);

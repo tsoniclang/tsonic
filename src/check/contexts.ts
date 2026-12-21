@@ -14,7 +14,7 @@ import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -519,7 +519,7 @@ export class BodyBuilder {
     replacements: Replacements;
     readonly continuations: Continuations;
     readonly releases: Releases;
-    checking: CheckedScopes | null;
+    private checking: CheckedScopes | null;
     releaseRoots: DeclarationList | null;
     private payloads: NodeList;
     readonly substitutions: Substitutions;
@@ -908,16 +908,39 @@ export class BodyBuilder {
         return definition === null ? null : definition.body;
     }
 
-    checkedScopes(declaration: DeclarationId): CheckedScopes | null {
+    openScopes(this: mut<BodyBuilder>, declaration: DeclarationId, first: ScopeId | null): void {
+        if (this.checking !== null) throw new Error("Unfinished scope inventory");
+        this.checking = new CheckedScopes(declaration, first);
+    }
+
+    activeScopes(): borrow<CheckedScopes> {
+        if (this.checking === null) throw new Error("Missing scope inventory");
+        return this.checking;
+    }
+
+    editScopes(this: mut<BodyBuilder>): mut<CheckedScopes> {
+        if (this.checking === null) throw new Error("Missing scope inventory");
+        return this.checking;
+    }
+
+    takeScopes(this: mut<BodyBuilder>): CheckedScopes {
+        if (this.checking === null) throw new Error("Missing scope inventory");
+        const scopes = this.checking;
+        this.checking = null;
+        return scopes;
+    }
+
+    checkedScopes(declaration: DeclarationId): borrow<CheckedScopes> | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const definition = rowAt(this.definitions, declaration.index());
         return definition === null || definition.inventory === null ? null : rowAt(this.inventories, definition.inventory.index());
     }
 
-    private scopesAt(site: NodeId): CheckedScopes | null {
+    private scopesAt(site: NodeId): borrow<CheckedScopes> | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
-        if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
+        if (this.checking !== null && !this.preparation.checkingArrow()
+            && this.checking.declaration.index() + 1 === owner) return this.checking;
         return owner === 0 ? null : this.checkedScopes(new DeclarationId(owner - 1));
     }
 

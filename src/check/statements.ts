@@ -1,7 +1,7 @@
 import { type NodeList } from "../model/id-lists.js";
 import { OperandExits, type OperandExit } from "./operand-exits.js";
 import { recordWrite } from "./retention.js";
-import { PreparedInputs, releaseFailure } from "./release.js";
+import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
 import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
@@ -387,7 +387,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (cursor.exits === null) cursor.exits = new OperandExits();
                 const close = cursor.exits.record(node, boundary, true);
                 if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
-                    || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null, close)) return null;
+                    || !locals.resources.check(syntax, headers.types(), locals.writes, boundary, node, reports, null, close)) return null;
                 if (target !== null && !locals.handlers.edit(target).route(syntax, headers, locals.writes, new Completion("Close", node, null), reports, close)) return null;
             }
             if (!trial && visit.inactiveRoot !== null && (action.kind === "Closure" || action.kind === "Await"
@@ -408,7 +408,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                     if (cursor.exits === null) cursor.exits = new OperandExits();
                     failure = cursor.exits.record(node, boundary, false);
                 }
-                if (!releaseFailure(syntax, builder, locals, node, boundary, reports, failure)) return null;
+                if (!releaseFailure(syntax, headers.types(), builder, locals, node, boundary, reports, failure)) return null;
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && headers.protectsReceivers() && !builder.replacements.observe(syntax, bindings, headers, owner, locals.writes, node, action, reports)) return null;
@@ -448,7 +448,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             ? headers.types().resultType(action.signature) : action.type;
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
-            const obligation = locals.resources.produced(node) ? node : visit.obligation;
+            const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
             if (obligation !== null && kind === "Member" && (decision === null || decision.kind !== "Methods")) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;

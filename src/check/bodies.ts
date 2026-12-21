@@ -19,7 +19,7 @@ import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Bodies, BodyBuilder, type BodyMark, CheckedBody, CheckedScopes } from "./contexts.js";
+import { type Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts.js";
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
@@ -269,8 +269,9 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         builder.preparation.resumeArrows(trial ?? new ArrowTrials(true));
         trial = null;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
-        let trialScopes = new CheckedScopes(id, null);
-        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, trialScopes, null, reports);
+        builder.openScopes(id, null);
+        const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, null, reports);
+        builder.takeScopes();
         if (reports.stopped()) return false;
         if (builder.preparation.waitingArrow()) continue;
         if (builder.preparation.pending()) return true;
@@ -301,11 +302,10 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     const requirements = headers.mark();
     while (true) {
         const findings = reports.bodyCheckpoint();
-        let scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
-        builder.checking = scopes;
+        builder.openScopes(id, first === null ? null : bindings.scopeOf(first));
         const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
-            && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
-        builder.checking = null;
+            && checkInvocation(syntax, bindings, headers, builder, id, root, null, initializer === null ? null : values.requests, reports);
+        const scopes = builder.takeScopes();
         if (reports.stopped()) return false;
         if (!builder.preparation.pending()) {
             builder.preparation.clearArrows();

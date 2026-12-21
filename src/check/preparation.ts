@@ -208,7 +208,9 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.nested); }
+    checkingArrow(): boolean { return this.arrows !== null && this.arrows.nested; }
+
+    trial(): boolean { return this.inspectingArguments || this.checkingArrow(); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
         if (this.arrows === null) this.arrows = new ArrowTrials(false);

@@ -109,6 +109,14 @@ other invocations use their own checked inventory. A loop retry drops
 both the suffix and its index entries to the same mark, independently of
 which lexical rows were filled. A failed body attempt contributes neither.
 
+Keep the current inventory in the body builder for the duration of the
+attempt. Paused invocations retain stream positions and their own live
+owners. Resource tracking consults the active inventory and the current
+types at the operation. Transfer the inventory out exactly once before
+publication or discard. A detached arrow trial has its own temporary
+inventory, invisible to evaluator queries. An argument preview in an
+actual body leaves that body's current inventory available.
+
 The exit range provides lexical cleanup order, once per scope, not an
 empty or duplicated list on each exit. Each checked use with a release
 exposes the slot's kind, role (binding, temporary, installation or
