@@ -576,23 +576,27 @@ export class Resources {
             const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (left === null) return false;
             if (left.kind === "FieldPlace" && !left.installation.value()) return true;
-            const installation = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
+            const type = left.type;
+            const conditional = action.kind === "ConditionalFieldWrite";
+            const installation = (action.kind === "InitializeField" || conditional)
                 && syntax.kind(this.root) === "Constructor" && left.kind === "FieldPlace"
-                && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1;
-            if (!installation && action.kind === "InitializeField") return true;
+                && left.place !== null && left.place.root.index() === this.root.index() && left.place.depth === 1 ? left.place : null;
+            if (installation === null && action.kind === "InitializeField") return true;
             const field = left.kind === "FieldPlace" && action.kind !== "OperatorUpdate"
-                && this.cases !== null && headers.types().kind(left.type) === "Union" ? left.place : null;
-            const previous = field === null ? left.type : writes.installedCases(field);
-            if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
-                installation ? installationRelease : overwriteRelease, region, reports)) return false;
-            if (installation && mustFinish(builder.activeScopes(), node)) {
-                if (action.kind === "ConditionalFieldWrite" && this.owes(headers.types(), left.type, previous, syntax.span(node), reports)) {
-                    return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
+                && this.cases !== null && headers.types().kind(type) === "Union" ? left.place : null;
+            const previous = field === null ? type : writes.installedCases(field);
+            if (!this.register(syntax, bindings, headers, builder, node, installation === null ? previous : type,
+                installation === null ? overwriteRelease : installationRelease, region, reports)) return false;
+            if (installation !== null && mustFinish(builder.activeScopes(), node)) {
+                const member = installation.field;
+                if (member === null) throw new Error("Missing installation field");
+                if (conditional && this.owes(headers.types(), type, previous, syntax.span(node), reports)) {
+                    return abandon(syntax.span(node), syntax.span(bindings.nameNode(member)), reports);
                 }
                 if (reports.stopped()) return false;
-                if (this.installations.insert(left.field.index(), 0, 0) === null) appendRow(this.fields, left.place);
+                if (this.installations.insert(member.index(), 0, 0) === null) appendRow(this.fields, installation);
                 const installed = installedType(syntax, builder, node);
-                if (!this.track(syntax, headers, builder, writes, left.place, installed, reports)) return false;
+                if (!this.track(syntax, headers, builder, writes, installation, installed, reports)) return false;
             } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
             return true;
         }
