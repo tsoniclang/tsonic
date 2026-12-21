@@ -61,7 +61,8 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
             continue;
         }
         if ((base?.kind !== "FieldRead" && base?.kind !== "FieldPlace")
-            || syntax.readonlyField(bindings.definition(base.field))) return false;
+            || syntax.readonlyField(bindings.definition(base.field))
+            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(base.field))) === "Read") return false;
         node = syntax.ungroup(syntax.child(node, 0));
     }
 }
@@ -172,7 +173,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             return null;
         }
         if (!builder.preparation.trial() && (state !== "Empty" || destination === "Update")
-            && (syntax.readonlyField(declaration) || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
+            && (syntax.readonlyField(declaration) || headers.loanAccess(bindings, syntax.fieldType(declaration)) === "Read"
+                || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
             return null;
         }

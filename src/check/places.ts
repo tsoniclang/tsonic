@@ -8,11 +8,13 @@ export class Place {
     readonly root: NodeId;
     readonly storage: TypeId;
     readonly parent: Place | null;
+    readonly field: DeclarationId | null;
     readonly depth: uint32;
     readonly uncertain: Place | null;
     readonly indexed: boolean;
 
-    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null) {
+    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null) {
+        this.field = field;
         this.ordinal = ordinal;
         this.root = root;
         this.storage = storage;
@@ -62,7 +64,7 @@ export class Places {
     }
 
     project(this: mut<Places>, parent: Place, field: DeclarationId, storage: TypeId): Place {
-        return this.projected(parent, this.fields, field.index(), storage, null);
+        return this.projected(parent, this.fields, field.index(), storage, null, field);
     }
 
     payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
@@ -81,13 +83,13 @@ export class Places {
     }
 
     private projected(this: mut<Places>, parent: Place, table: mut<PairIndex>, key: uint32, storage: TypeId,
-        element: uint32 | null): Place {
+        element: uint32 | null, field: DeclarationId | null = null): Place {
         const step = table.insert(key, storage.index(), this.steps) ?? this.steps;
         if (step === this.steps) this.steps += 1;
         const position = this.records.count();
         const previous = this.projections.insert(parent.ordinal, step, position);
         if (previous !== null) return this.records.at(previous);
-        const place = new Place(position, parent.root, storage, parent, element);
+        const place = new Place(position, parent.root, storage, parent, element, field);
         this.records.append(place);
         return place;
     }

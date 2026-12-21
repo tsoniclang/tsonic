@@ -33,13 +33,33 @@ the same selected callable through different enclosing types: compare
 only the selected signatures for body trials, the actual formal types
 for ranking. A body never selects among arms of a single union.
 
-During inference, before substitution, only a unique structural callable
-head can supply equations. Check arity, written grants and already closed
-positions; unknown heads and multiple compatible open shapes contribute
-no equations. Apply this equally to an established callable and a partly
-written literal. Recheck the substituted destination itself: fixing a
-variable elsewhere may reveal, eliminate or merge arms. No free variable
-can be guessed from a missing annotation or unexecuted body.
+During inference, only a unique structural callable head can supply
+equations. Collect ordinary exact equations first, regardless of operand
+order. Defer callable inputs at open unions, preserving the actual argument
+and its original formal. For each arm use the same structural matcher on a
+private set of proposed bindings. Check arity, written grants, result
+origins, known types, constructor identities and repeated binder agreement.
+An explicit or already inferred variable is rigid here, even if its type
+is an open parameter of the caller. A bare unknown arm can still denote a
+callable; do not invert it. A nested union cannot supply equations; compare
+its normalized type where closed. Treat an established callable and the
+written positions of a partly annotated literal alike.
+
+Commit proposals only for a single compatible arm. Retry outstanding
+sites while the number of solved binders grows. Each round pays its
+actual sites and arm walks; each solved binder is written once. At a
+fixed point a tie supplies nothing. Apply ordinary literal defaults to
+free input parameters, then repeat only if that fixed additional inputs.
+Missing solutions remain CALL06. Recheck the substituted destination
+after constraints: fixing a variable elsewhere may reveal, eliminate
+or merge arms. No missing annotation or unexecuted body is an anchor.
+
+For `f<T,U>(fn: ((x:T)=>int32) | ((x:boolean)=>U), seed:T)`,
+`f((x:boolean):int32=>1, int8(2))` fixes T from the later operand, excludes
+the first arm, then fixes U to int32. Reordering operands and their
+parameters does not change the result. With a boolean seed both arms
+fit, so U remains unknown. A chain of such sites can require more than
+one round before reaching the same answer in either order.
 
 For `type Opt = ((x:int32)=>int32) | undefined`, `const f: Opt = x=>x`
 has a single expectation. Adding `((x:boolean)=>boolean)` to Opt makes

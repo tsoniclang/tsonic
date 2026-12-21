@@ -1,3 +1,4 @@
+import { Continuations } from "./continuations.js";
 import { Retention } from "./retention.js";
 import { Releases, type ReleaseSlot } from "./release.js";
 import type { CapturePlan } from "./environment.js";
@@ -11,6 +12,7 @@ import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
@@ -171,17 +173,9 @@ export class CheckedScopes {
 
     recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
         this.releases ??= new List<ReleaseSlot>();
+        this.bySite ??= new PairIndex();
+        if (this.bySite.insert(slot.source.index(), 0, this.releases.count()) !== null) throw new Error("Duplicate release site");
         this.releases.append(slot);
-    }
-
-    sealReleases(this: mut<CheckedScopes>): void {
-        if (this.releases === null) return;
-        const positions = new PairIndex();
-        for (let index: uint32 = 0; index < this.releases.count(); index += 1) {
-            const slot = this.releases.at(index);
-            if (positions.insert(slot.source.index(), 0, index) !== null) throw new Error("Duplicate release site");
-        }
-        this.bySite = positions;
     }
 
     releaseAtSource(site: NodeId): ReleaseSlot | null {
@@ -207,7 +201,11 @@ export class CheckedScopes {
     }
 
     rewind(this: mut<CheckedScopes>, syntax: Syntax, bindings: Bindings, loop: NodeId, releases: uint32): void {
-        if (this.releases !== null) while (this.releases.count() > releases) this.releases.pop();
+        while (this.releases !== null && this.releases.count() > releases) {
+            if (this.bySite === null) throw new Error("Missing release index");
+            this.bySite.pop();
+            this.releases.pop();
+        }
         const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
         const end = syntax.subtreeEnd(loop);
         for (let position = start.index(); position < end; position += 1) {
@@ -389,8 +387,11 @@ export class BodyMark {
     readonly skips: uint32;
     readonly checks: uint32;
     readonly retention: uint32;
+    readonly holdings: uint32;
 
-    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32, retention: uint32) {
+    constructor(sites: uint32, roots: uint32, payloads: uint32, failures: FailureChecks, arrows: uint32, retention: uint32,
+        holdings: uint32) {
+        this.holdings = holdings;
         this.retention = retention;
         this.arrows = arrows;
         this.skips = failures.skips();
@@ -405,7 +406,10 @@ export class BodyBuilder {
     readonly preparation = new Preparation();
     readonly failures = new FailureChecks();
     readonly retention = new Retention();
+    readonly continuations = new Continuations();
     readonly releases = new Releases();
+    checking: CheckedScopes | null = null;
+    releaseRoots: List<DeclarationId> | null = null;
     private payloads = new List<NodeId>();
     readonly substitutions = new Substitutions(null);
     readonly instances = new Instances();
@@ -617,13 +621,14 @@ export class BodyBuilder {
 
     mark(): BodyMark {
         return new BodyMark(this.sites.mark(), this.roots.count(), this.payloads.count(), this.failures,
-            this.arrows.count(), this.retention.mark());
+            this.arrows.count(), this.retention.mark(), this.continuations.mark());
     }
 
     rewind(this: mut<BodyBuilder>, mark: BodyMark, first: uint32, end: uint32): void {
         this.sites.rewind(mark.sites, first, end);
         this.failures.rewind(mark.skips, mark.checks);
         this.retention.rewind(mark.retention);
+        this.continuations.rewind(mark.holdings);
         while (this.roots.count() > mark.roots) this.roots.pop();
         while (this.payloads.count() > mark.payloads) this.payloads.pop();
         while (this.arrows.count() > mark.arrows) this.arrows.pop();
@@ -687,6 +692,25 @@ export class BodyBuilder {
         return this.definitions.at(declaration.index())?.scopes ?? null;
     }
 
+    scopesAt(site: NodeId): CheckedScopes | null {
+        if (this.definitions === null) throw new Error("Closed bodies");
+        const owner = this.declarations.at(site.index());
+        if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
+        return owner === 0 ? null : this.definitions.at(owner - 1)?.scopes ?? null;
+    }
+
+    cleanup(scope: NodeId): ScopeExits | null {
+        return this.scopesAt(scope)?.exits(this.bindings.scopeOf(scope)) ?? null;
+    }
+
+    formalSlot(source: NodeId): uint32 | null {
+        return this.sites.parameterAt(source);
+    }
+
+    borrowedField(syntax: Syntax, headers: Headers, field: DeclarationId): boolean {
+        return headers.loanAccess(this.bindings, syntax.fieldType(this.bindings.definition(field))) !== "Value";
+    }
+
     needsBody(declaration: DeclarationId): boolean {
         if (this.definitions === null) throw new Error("Closed bodies");
         return this.definitions.at(declaration.index()) === null;
@@ -695,13 +719,18 @@ export class BodyBuilder {
     complete(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, checked: CheckedBody | CheckedScopes | null): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         if (this.definitions.at(declaration.index()) !== null) throw new Error("Already completed body");
-        if (checked !== null) (checked.kind === "Body" ? checked.scopes : checked).sealReleases();
+        const scopes = checked?.kind === "Body" ? checked.scopes : checked;
+        if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
+            this.releaseRoots ??= new List<DeclarationId>();
+            this.releaseRoots.append(declaration);
+        }
         this.definitions.replace(declaration.index(), new Definition(syntax, declaration, checked));
     }
 
     finish(this: mut<BodyBuilder>, reports: mut<Reports>): Bodies | null {
         const definitions = this.definitions;
         if (definitions === null) throw new Error("Closed bodies");
+        if (!reports.hasErrors()) this.continuations.publish(this);
         this.definitions = null;
         const instances = reports.hasErrors() ? new Instances() : this.instances;
         if (!instances.seal(reports)) return null;

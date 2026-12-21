@@ -6,7 +6,7 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Aggregate, aggregate, type ConstantValue, Fields, isConstant, type RuntimeValue } from "../types/value.js";
+import { Aggregate, aggregate, type ConstantValue, Fields, isConstant, type Location, location, type RuntimeValue } from "../types/value.js";
 
 export class Layouts {
     private owners = new PairIndex();
@@ -34,6 +34,7 @@ export class Layouts {
         } else layout = this.layouts.at(known);
         if (!reports.admitEvaluationBytes(site, 16)) return null;
         const value = new Aggregate(type, layout.count(), null, layout);
+        value.begin();
         for (let index: uint32 = 0; index < layout.count(); index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
             value.append(null);
@@ -52,10 +53,10 @@ class Traversal {
         this.target = duplicate ? new Aggregate(source.type, source.count, source.fill, source.fields) : null;
     }
 
-    install(this: mut<Traversal>, value: ConstantValue): void {
+    install(this: mut<Traversal>, value: ConstantValue | Location): void {
         if (this.target === null) return;
         if (this.source.fill === null) this.target.append(value);
-        else this.target.write(this.source.key(this.next - 1), value);
+        else this.target.write(this.source.key(this.next - 1), value, false);
     }
 }
 
@@ -69,7 +70,7 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSi
     while (stack.count() !== 0) {
         const current = stack.at(stack.count() - 1);
         const source = current.source;
-        if (source.fields?.materializable === false || (source.fill === null && source.stored() !== source.count)) return null;
+        if (!source.complete() || source.fields?.materializable === false || (source.fill === null && source.stored() !== source.count)) return null;
         if (current.next === source.stored()) {
             stack.pop();
             const finished = current.target ?? source;
@@ -81,6 +82,11 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSi
         if (duplicate && !reports.admitEvaluationBytes(site, source.fill === null ? 16 : 32)) return null;
         const child = source.storedAt(current.next);
         current.next += 1;
+        if (location(child)) {
+            if (!duplicate) return null;
+            current.install(child);
+            continue;
+        }
         if (child === null || !isConstant(child)) return null;
         if (!aggregate(child)) current.install(child);
         else {

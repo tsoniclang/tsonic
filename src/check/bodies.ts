@@ -137,7 +137,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (!linked) {
             if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(reports)) return null;
             if (reports.hasErrors()) break;
-            if (!linkRoots(syntax, headers, builder, reports)) {
+            if (!linkRoots(syntax, bindings, headers, builder, reports)) {
                 if (!reports.stopped() && !reports.hasErrors()) throw new Error("Unresolved body demand");
                 break;
             }
@@ -305,9 +305,11 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     while (true) {
         const findings = reports.bodyCheckpoint();
         const scopes = new CheckedScopes(id, first === null ? null : bindings.scopeOf(first));
+        builder.checking = scopes;
         const valid = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, scopes, initializer === null ? null : values.requests, reports);
         const complete = checkArrows(syntax, bindings, headers, builder, id, mark.arrows, scopes, reports) && valid;
+        builder.checking = null;
         if (reports.stopped()) return false;
         if (!preparation.pending()) {
             preparation.arrows = null;

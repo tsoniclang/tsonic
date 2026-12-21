@@ -240,7 +240,6 @@ export class CheckedExit {
     block(): NodeRef { return this.#block; }
     scope(): ScopeRef { return this.#scope; }
     context(): ContextRef { return this.#context; }
-    cleanupCount(): uint32 { return 0; }
 }
 
 export class ExitRange {

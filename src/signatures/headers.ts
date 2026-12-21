@@ -223,7 +223,7 @@ export class Headers {
 
     inputDomain(binder: NodeId | "Extent"): TypeId | null { return this.annotations.inputDomain(this.table, binder); }
     arrowOrigins(bindings: Bindings, arrow: NodeId, parameters: ParameterList, result: TypeId, reports: mut<Reports>): ResultBinding | null {
-        return resultBinding(this.syntax, bindings, this.table, this.annotations.loans, arrow, null, parameters, this.table.kind(result) === "Callable", reports);
+        return resultBinding(this.syntax, bindings, this.table, this.annotations.loans, arrow, null, parameters, result, null, reports);
     }
 
     loanAccess(bindings: Bindings, annotation: NodeId): "Read" | "Mut" | "Value" {
@@ -265,6 +265,9 @@ export function resolveHeaders(syntax: Syntax, bindings: Bindings, reports: mut<
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         if (syntax.kind(definition) === "ExternalFunction" && !headers.external.bind(syntax, definition, reports)) return null;
+        if (syntax.kind(definition) === "Field") {
+            formation.annotations.loans.authorize(syntax, bindings, syntax.fieldType(definition), true);
+        }
         formation.binders(syntax, definition, id, types);
         if (syntax.kind(definition) === "Class" || syntax.kind(definition) === "Interface") {
             formation.declareAggregate(syntax, definition, id, types);

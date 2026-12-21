@@ -1,6 +1,7 @@
 import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
-import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType, CheckedUse } from "./observations.js";
+import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
+import { CheckedUse } from "./use.js";
 import { ExitRange } from "./exits.js";
 import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, type ScopeRef, type TypeRef } from "./references.js";

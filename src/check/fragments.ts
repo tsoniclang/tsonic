@@ -39,7 +39,8 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
                 || ((action.kind === "LocalRead" || action.kind === "ParameterRead") && action.type.index() === action.storage.index()));
         }
         if ((current.index() !== leaf.index() && action.type.index() !== action.storage.index())
-            || syntax.readonlyField(bindings.definition(action.field))) return false;
+            || syntax.readonlyField(bindings.definition(action.field))
+            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) !== "Value") return false;
         current = syntax.ungroup(syntax.child(current, 0));
     }
 }

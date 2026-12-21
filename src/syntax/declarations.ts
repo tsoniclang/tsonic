@@ -270,6 +270,7 @@ class Parser {
             if (!keyword(this.scanner, "class")) return failure(this.scanner, reports, "Word", "Decorator", true);
         }
         if (!this.scanner.scan(reports)) return false;
+        if (contract && this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Interface", false);
         if (!this.typeHead(events, reports)) return false;
         if (!contract && keyword(this.scanner, "implements") && !this.implementations(events, reports)) return false;
         if (this.scanner.kind() !== "LBrace") return failure(this.scanner, reports, "LBrace", form, false);
@@ -312,12 +313,14 @@ class Parser {
         if (exported && this.scanner.kind() === "LBrace") {
             return readModuleList(this.scanner, this.builder, start, types ? "TypeExport" : "ExportList", reports);
         }
-        if (types) return this.alias(start, exported, reports);
+        if (types) {
+            if (this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Declaration", false);
+            return this.alias(start, exported, reports);
+        }
         const external = keyword(this.scanner, "declare");
-        if (external && !this.scanner.scan(reports)) return false;
         let modifier: FunctionModifier | null = null;
-        if (!external && keyword(this.scanner, "async")) {
-            modifier = new FunctionModifier("Async", this.scanner.span(), exported);
+        if (external || keyword(this.scanner, "async")) {
+            if (!external) modifier = new FunctionModifier("Async", this.scanner.span(), exported);
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration", false);
         }
@@ -343,7 +346,7 @@ class Parser {
             const kind = this.scanner.kind();
             if (kind === "End" || kind === "Other") return false;
             if (depth === 0 && (keyword(this.scanner, "const") || kind === "Export" || kind === "Function" || keyword(this.scanner, "type")
-                || keyword(this.scanner, "async")
+                || kind === "At" || keyword(this.scanner, "async") || keyword(this.scanner, "declare")
                 || keyword(this.scanner, "import") || keyword(this.scanner, "class") || keyword(this.scanner, "interface"))) return true;
             if (depth === 0 && kind === "Semicolon") return this.scanner.scan(reports);
             if (kind === "LBrace") depth += 1;

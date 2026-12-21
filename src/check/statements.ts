@@ -173,11 +173,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 : visit.update && visit.next === 0 ? "Update"
                 : kind === "GroupedExpression" ? visit.position
                 : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
+            const left = kind === "Assign" && visit.next === 1 && locals.writes.owner !== null
+                ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
+            const loanField = left?.kind === "FieldPlace" && left.place?.root.index() === definition.index()
+                && left.place.depth === 1 && locals.writes.field(left.field) === "Empty"
+                && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(left.field))) !== "Value";
             const result = visit.construction?.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
                 || kind === "Throw" || (kind === "Return" && cursor.contract?.access === "Value")
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
-                || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
+                || (kind === "Assign" && visit.next === 1 && !loanField) || (visit.resultPosition
                 && (visit.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             let expected = visit.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;

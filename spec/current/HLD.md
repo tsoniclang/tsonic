@@ -94,6 +94,14 @@ is required to implement another backend's intermediate representation.
    effects monotonically. Reject circular evaluation, self-dependent overload
    choices or unresolved storage instead of letting partial observations
    escape. Repeated checking does not extend an already published program.
+7. **Decide at the source, consume at the point of need.** An enclosing
+   body is not a prerequisite for every fact inside it. Flow owns the
+   lifetime of an acquired value; evaluation can need that lifetime while
+   checking the same expression. Distinguish a private candidate, a
+   selected use inside the current check, and a published decision.
+   Retrying a check discards its private consequences together. No
+   consumer may reconstruct a missing decision from the syntax or from
+   a target's storage conventions.
 
 The frontend fixes ordinary overloads at definition using independently
 proved types. A generic requirement can acquire a concrete implementation;

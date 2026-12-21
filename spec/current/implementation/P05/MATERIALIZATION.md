@@ -56,8 +56,25 @@ The selected declaration and receiver/argument environment drive the call
 and its ordinary checked body. A constructor returns the initialized
 receiver, not its body result. A view or provider is not a value by default.
 
-Locations have one owner and position: an activation slot or an aggregate
-element. A slot holding a loan forwards the original location directly.
+Locations have one owner and position: an activation slot, a capture or an
+aggregate element. A slot holding a loan forwards the original location
+directly. A constructor's signature describes the resulting product even
+though the body returns void. A loan-bearing result must preserve actual
+source locations; reading a parameter's current value is insufficient.
+Opening a field in a borrowed, owned or explicitly moved view reaches the
+same checked referent. The input contract is permission to keep that
+location, not a recipe to choose one origin at runtime.
+
+Bind a loan field only on its selected initialization. Later reads, writes
+through an exclusive field and closure projections use the bound location;
+no write replaces the location itself. Release never owns the referent.
+An authorized private copy of a shared-only view preserves each location
+without copying its referent. A value containing a location cannot become
+a public constant, even through an array or a nested view.
+For example, after constructing a two-input view of cells `a` and `b`,
+writing through the second exclusive field must change `b`, not a
+temporary and not `a`. A readonly path gives no write permission.
+
 Taking a local binding on a loop back edge installs the next binding;
 an assignment through a loan instead updates its referent. For a loan
 result, carry the actual location selected on the reached return through
@@ -132,6 +149,13 @@ call link. In a template with no demand, check the hook definition but
 invent no receiver. A required call before ordinary linking requests the
 same specialization and resumes only when prepared.
 
+An explicit request inside a nontemplate body can run before that body's
+exit ranges close. Index each admitted release at registration, not at
+publication. The current body can observe its own checked prefix; other
+declarations require completed bodies. A loop rewind retracts exactly the
+speculative suffix from both the ordered rows and the site index. A trial
+or rejected signature cannot install a cleanup in a published context.
+
 At execution, act on the actual active payload and storage, never on all
 possible types. Keep a pending exit until the relevant reverse-ordered
 cleanup finishes. Consume installed elements and fields in reverse order;
@@ -143,6 +167,14 @@ successful handoff removes that debt. Only a completely initialized owner
 runs its own hook, before releasing remaining fields. A failed partial
 constructor releases just the installed fields, not a fabricated whole.
 Never repeat consumed slots or release a borrowed referent as an owner.
+In particular, a grouped or conditional owner returned to a caller leaves
+its expression's cleanup chain before that chain drains. A call does not
+take ownership of its prepared operands until entry. On early failure
+release those operands in reverse acquisition order, before the caller's
+handler. If finally supersedes a pending owned result, release that result
+instead of delivering it. Preserve the active exit, the next cleanup
+position and any pending installation while a hook body is being obtained.
+
 For example, two actual owners of `Lease<4>` and one of `Lease<8>` require
 two closed hook entries but three releases. An explicit early return
 does not skip them. A zero-width array of those owners invokes none.

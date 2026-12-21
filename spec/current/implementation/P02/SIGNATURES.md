@@ -87,8 +87,22 @@ permit line breaks, unlike expression arrows.
 
 An opening parenthesis pays one level and one node (group or callable).
 Hold the level through the output. Each signature input has the same
-three-node cost as a function parameter. The first pipe pays for UnionType
-and one more leaf, subsequent pipes for one leaf each.
+three-node cost as a function parameter. A single leading `|` is ordinary
+union punctuation. Preserve it in the UnionType span and charge that node
+before scanning its first arm. The first arm already has the ordinary
+type admission. Without a leading pipe, the first separator pays for
+UnionType. Each separator pays for one more arm. This does not add a
+nesting level. Apply this rule in all type slots, including grouped types,
+origins, function signatures and explicit arguments. The ordinary angle
+trial commits or discards the whole occurrence. An initial pipe cannot
+prefix a parameter name or admit an ungrouped callable as a union arm.
+
+After `extends` only, allow a single introductory `&` before the first
+requirement. Its parent already represents the ordered conjunction;
+there is no extra occurrence, depth, bound or access. Keep the usual
+per-requirement charge. Neither a union of requirements nor an intersection
+at a value type, argument or `implements` site is legal. Require a member
+after every delimiter, including one at the front.
 
 Bind inputs within their own signature. Traverse each header's contiguous
 preorder range in reverse so every child precedes its immediate consumer.
@@ -99,7 +113,8 @@ an invented Void or empty list. Keep independent diagnostics.
 SIG02 points at a no-value union arm. Never contributes no inhabited
 alternative. If none remain the result is Never. Flatten nested unions,
 remove duplicates, collapse singletons and intern other sets by sorted
-local type identity. A callable returning a union remains one callable.
+local type identity. A sole written arm in `| T` undergoes the same value
+checks, then denotes T directly. A callable returning a union remains one callable.
 Source order stays in syntax. alternativeCount() and alternative(position)
 expose distinct semantic arms, not copies of the source children.
 

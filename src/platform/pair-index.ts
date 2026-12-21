@@ -36,6 +36,18 @@ export class PairIndex {
         this.heads[index] = row + 1;
     }
 
+    pop(this: mut<PairIndex>): void {
+        const count = this.count();
+        if (count === 0) throw new RangeError("Empty pair index");
+        const row = count - 1;
+        const index = bucket(this.lefts.at(row), this.rights.at(row), this.heads.length);
+        if (this.heads[index] !== count) throw new Error("Crossed bucket head");
+        this.heads[index] = this.links.pop();
+        this.lefts.pop();
+        this.rights.pop();
+        this.values.pop();
+    }
+
     insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null {
         if (!isUint32(value)) throw new RangeError("Invalid pair value");
         const existing = this.lookup(left, right);

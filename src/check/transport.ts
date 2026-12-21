@@ -54,12 +54,19 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
 
 function carried(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
     writes: mut<Initialization>, node: NodeId, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
-    if (!writes.crossed(source)) return true;
+    let crossed = writes.crossings(source);
+    if (crossed === null) return true;
     if (writes.loans?.carries(source)) {
         reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(source)));
         return false;
     }
-    return checkTransfer(syntax, bindings, headers, builder, owner, node, source, storage, reports);
+    if (!checkTransfer(syntax, bindings, headers, builder, owner, node, source, storage, reports)) return false;
+    while (crossed !== null) {
+        if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
+        builder.continuations.retain(crossed.cut, source, "Binding");
+        crossed = crossed.previous;
+    }
+    return true;
 }
 
 export function continuation(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -72,7 +79,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
                 reports.report(Finding.suspension("SUSPEND03", syntax.span(node), syntax.span(guard)));
                 return false;
             }
-            return writes.suspend(syntax.span(node), reports);
+            return writes.suspend(node, syntax.span(node), reports);
         }
         case "BindLocal":
         case "ReplaceLocal": case "InitializeLocal": case "ConditionalLocalWrite":
@@ -99,7 +106,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: Header
             if (!reports.admitWork("access", captures.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
                 const root = captures.at(slot).root;
-                if (!writes.crossed(root)) continue;
+                if (writes.crossings(root) === null) continue;
                 const binding = builder.action(root);
                 const storage = binding?.kind === "BindLocal" || binding?.kind === "DeclareLocal"
                     ? binding.storage : headers.typeAt(root);

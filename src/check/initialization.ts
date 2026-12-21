@@ -1,3 +1,4 @@
+import { Crossing, joinCuts } from "./continuations.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { Fragment, Holes } from "./fragments.js";
@@ -16,10 +17,14 @@ import type { Syntax } from "../syntax/tree.js";
 
 type State = "Empty" | "Partial" | "Ready";
 
-type Fact = State | View;
+type Fact = State | View | Crossing;
 
 function isState(fact: Fact): fact is State {
     return fact === "Ready" || fact === "Empty" || fact === "Partial";
+}
+
+function isView(fact: Fact): fact is View {
+    return !isState(fact) && fact.kind === "View";
 }
 
 class Cell {
@@ -69,7 +74,13 @@ function mergeFact(dependencies: mut<Dependencies> | null, cell: Cell, first: Fa
     reports: mut<Reports>): Fact | null {
     if (first === second) return first;
     if (isState(first) && isState(second)) return "Partial";
-    if (isState(first) || isState(second) || isState(cell.initial)) throw new Error("Crossed flow domains");
+    if (!isView(first) && !isView(second)) {
+        if (first === "Ready") return second;
+        if (second === "Ready") return first;
+        if (isState(first) || isState(second)) throw new Error("Invalid suspension state");
+        return joinCuts(first, second, site, reports);
+    }
+    if (!isView(first) || !isView(second) || !isView(cell.initial)) throw new Error("Crossed flow domains");
     const type = types.joinCases(cell.initial.type, first.type, second.type, reports, site);
     if (type === null) return null;
     if (type.index() === cell.initial.type.index()) return cell.initial;
@@ -180,7 +191,7 @@ export class Initialization {
 
     establish(this: mut<Initialization>, source: NodeId): void {
         const slot = this.cells.count();
-        const existing = this.indices.insert(source.index(), 6, slot);
+        const existing = this.indices.insert(source.index(), 5, slot);
         if (existing === null) {
             this.cells.append(new Cell(source.index(), "Ready"));
             this.continuation ??= new List<uint32>();
@@ -188,34 +199,42 @@ export class Initialization {
         } else this.transition(existing, "Ready");
     }
 
-    suspend(this: mut<Initialization>, site: Span, reports: mut<Reports>): boolean {
+    suspend(this: mut<Initialization>, cut: NodeId, site: Span, reports: mut<Reports>): boolean {
         if (this.continuation === null) return true;
         if (!reports.admitWork("flow", this.continuation.count(), site)) return false;
         for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
-            this.transition(this.continuation.at(index), "Empty");
+            const slot = this.continuation.at(index);
+            const previous = this.cells.at(slot).state;
+            if (previous === "Ready") this.transition(slot, new Crossing(cut, null));
+            else if (!isState(previous) && previous.kind === "Crossing") this.transition(slot, new Crossing(cut, previous));
+            else throw new Error("Invalid continuation holding");
         }
         return true;
     }
 
-    crossed(source: NodeId): boolean {
-        const slot = this.indices.lookup(source.index(), 6);
-        return slot !== null && this.cells.at(slot).state !== "Ready";
+    crossings(source: NodeId): Crossing | null {
+        const slot = this.indices.lookup(source.index(), 5);
+        if (slot === null) return null;
+        const state = this.cells.at(slot).state;
+        if (state === "Ready") return null;
+        if (isState(state) || state.kind !== "Crossing") throw new Error("Invalid continuation holding");
+        return state;
     }
 
-    grant(this: mut<Initialization>, local: NodeId): void {
+    grant(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
         const next = this.cells.count();
-        const existing = this.indices.insert(local.index(), 5, next);
+        const existing = this.indices.insert(local.index(), 6 + ordinal, next);
         if (existing === null) this.cells.append(new Cell(local.index(), "Empty"));
         this.transition(existing ?? next, "Ready");
     }
 
-    expire(this: mut<Initialization>, local: NodeId): void {
-        const slot = this.indices.lookup(local.index(), 5);
+    expire(this: mut<Initialization>, local: NodeId, ordinal: uint32): void {
+        const slot = this.indices.lookup(local.index(), 6 + ordinal);
         if (slot !== null) this.transition(slot, "Empty");
     }
 
-    granted(local: NodeId): boolean {
-        const slot = this.indices.lookup(local.index(), 5);
+    granted(local: NodeId, ordinal: uint32): boolean {
+        const slot = this.indices.lookup(local.index(), 6 + ordinal);
         return slot !== null && this.cells.at(slot).state === "Ready";
     }
 
@@ -229,7 +248,7 @@ export class Initialization {
     releaseGuard(this: mut<Initialization>, binding: NodeId): void {
         if (this.locks === null) throw new Error("No guard held");
         this.locks.release(binding);
-        this.expire(binding);
+        this.expire(binding, 0);
     }
 
     hasTransfers(): boolean { return this.transfers; }
@@ -295,7 +314,7 @@ export class Initialization {
         flow.paths = this.paths;
         for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
             const view = this.cells.at(this.refinedSlot(index)).state;
-            if (!isState(view) && view.test !== null) flow.refine(this.refined.at(index), view.type, view.test, site);
+            if (isView(view) && view.test !== null) flow.refine(this.refined.at(index), view.type, view.test, site);
         }
         return flow;
     }
@@ -304,7 +323,7 @@ export class Initialization {
         const slot = this.indices.lookup(place.ordinal, 2);
         if (slot === null) return place.storage;
         const fact = this.cells.at(slot).state;
-        if (isState(fact)) throw new Error("Expected a type refinement");
+        if (!isView(fact)) throw new Error("Expected a type refinement");
         return fact.type;
     }
 
@@ -343,7 +362,7 @@ export class Initialization {
         const slot = this.indices.lookup(place.ordinal, 2);
         if (slot === null) return;
         const state = this.cells.at(slot).state;
-        if (!isState(state) && state.inputs !== null) loop.observe(node, state);
+        if (isView(state) && state.inputs !== null) loop.observe(node, state);
     }
 
     refine(this: mut<Initialization>, place: Place, current: TypeId, proof: Span | null, site: Span): void {
@@ -360,7 +379,7 @@ export class Initialization {
         }
         const slot = previous ?? next;
         const original = this.cells.at(slot).state;
-        if (isState(original)) throw new Error("Expected tested value");
+        if (!isView(original)) throw new Error("Expected tested value");
         this.transition(slot, new View(current, proof ?? original.test ?? site, proof === null ? original.inputs : null));
     }
 
@@ -373,7 +392,7 @@ export class Initialization {
             return;
         }
         const view = cell.state;
-        if (isState(view) || this.dependencies === null) throw new Error("Unknown conditional write");
+        if (!isView(view) || this.dependencies === null) throw new Error("Unknown conditional write");
         if (view.type.index() === place.storage.index()) return;
         this.transition(slot, new View(view.type, view.test, this.dependencies.join(view.inputs, effect)));
     }
@@ -477,7 +496,7 @@ export class Initialization {
 
     private transition(this: mut<Initialization>, slot: uint32, after: Fact): void {
         const cell = this.cells.at(slot);
-        if (cell.state === after || (!isState(cell.state) && !isState(after) && cell.state.type.index() === after.type.index()
+        if (cell.state === after || (isView(cell.state) && isView(after) && cell.state.type.index() === after.type.index()
             && cell.state.inputs?.slot === after.inputs?.slot)) return;
         if (this.iterations.count() !== 0 || (this.boundary !== 0 && (cell.fragment !== null || cell.local === null || cell.local < this.boundary))) {
             this.changes.append(new Change(slot, cell.state, after));
@@ -500,12 +519,12 @@ export class Initialization {
 
     private contribution(this: mut<Initialization>, cell: Cell, before: Fact, after: Fact, reach: InputId | null,
         types: mut<Types>, site: Span, reports: mut<Reports>): Fact | null {
-        if (reach === null || before === after || isState(before) || isState(after) || before.test === null
+        if (reach === null || before === after || !isView(before) || !isView(after) || before.test === null
             || before.type.index() === after.type.index()) return after;
         const dependencies = this.dependencies;
         if (dependencies === null) throw new Error("Unknown conditional exit");
         const merged = mergeFact(dependencies, cell, before, after, types, site, reports);
-        if (merged === null || isState(merged)) return null;
+        if (merged === null || !isView(merged)) return null;
         if (merged.type.index() === before.type.index()) return after;
         return new View(before.type, before.test, dependencies.join(before.inputs, reach));
     }
@@ -592,7 +611,7 @@ export class Initialization {
             const slot = this.refinedSlot(index);
             const cell = this.cells.at(slot);
             const value = cell.state;
-            if (isState(value) || value.test === null) continue;
+            if (!isView(value) || value.test === null) continue;
             this.transition(slot, new View(value.type, value.test, dependencies.header(value.inputs)));
         }
         loop.mark = this.mark();
@@ -668,11 +687,11 @@ export class Initialization {
             const entry = cell.state;
             const merged = mergeFact(dependencies, cell, entry, row.value, types, site, reports);
             if (merged === null) return null;
-            if (isState(entry) || isState(merged)) {
+            if (!isView(entry) || !isView(merged)) {
                 if (entry !== merged) widened.append(new Change(row.slot, entry, merged));
             } else if (entry.type.index() !== merged.type.index()) {
                 widened.append(new Change(row.slot, entry, merged));
-            } else if (entry.inputs !== null && !isState(row.value)) dependencies.link(entry.inputs, row.value.inputs);
+            } else if (entry.inputs !== null && isView(row.value)) dependencies.link(entry.inputs, row.value.inputs);
         }
         const result = widened.count() !== 0 ? "Repeat" : this.iterations.count() === 1 ? dependencies.solve(reports) : "Ready";
         if (result !== "Repeat") return result;
@@ -683,9 +702,9 @@ export class Initialization {
             const change = widened.at(index);
             const previous = this.cells.at(change.slot).state;
             const next = change.after;
-            if (isState(next) || next.test === null) this.transition(change.slot, next);
+            if (!isView(next) || next.test === null) this.transition(change.slot, next);
             else {
-                if (isState(previous)) throw new Error("Invalid refinement input");
+                if (!isView(previous)) throw new Error("Invalid refinement input");
                 this.transition(change.slot, new View(next.type, previous.test, previous.inputs));
             }
         }
@@ -699,7 +718,7 @@ export class Initialization {
             for (let index: uint32 = 0; index < this.refined.count(); index += 1) {
                 const slot = this.refinedSlot(index);
                 const state = this.cells.at(slot).state;
-                if (!isState(state) && state.inputs !== null) this.transition(slot, new View(state.type, state.test, null));
+                if (isView(state) && state.inputs !== null) this.transition(slot, new View(state.type, state.test, null));
             }
             this.dependencies = null;
             this.reach = null;

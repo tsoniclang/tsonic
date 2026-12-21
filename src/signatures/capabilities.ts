@@ -80,7 +80,8 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
             const type = annotations.get(field);
             if (type === null) continue;
             const site = syntax.span(syntax.fieldType(field));
-            if (!supportsCopy(types, type, claim.requirement, reports, site)) {
+            const mode = annotations.loans.access(syntax, bindings, syntax.fieldType(field));
+            if (mode === "Mut" || (mode === "Value" && !supportsCopy(types, type, claim.requirement, reports, site))) {
                 if (reports.stopped() || !reports.report(Finding.capability("CAP03", site, syntax.span(claim.name)))) return false;
             }
         }

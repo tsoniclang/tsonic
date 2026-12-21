@@ -9,7 +9,12 @@ export class Origin {
     private readonly path: List<DeclarationId>;
     readonly parameter: uint32 | null;
 
-    constructor(path: List<DeclarationId>, parameter: uint32 | null) {
+    readonly access: ResultAccess;
+    readonly carried: boolean;
+
+    constructor(path: List<DeclarationId>, parameter: uint32 | null, access: ResultAccess, carried: boolean) {
+        this.access = access;
+        this.carried = carried;
         this.path = path;
         this.parameter = parameter;
     }
@@ -52,6 +57,8 @@ export class ResultBindings {
         let prefix: uint32 = 0;
         for (let slot: uint32 = 0; slot < origins.count(); slot += 1) {
             const origin = origins.at(slot);
+            prefix = this.extend(prefix, origin.carried ? 1 : 0);
+            prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
                 prefix = this.extend(prefix, origin.field(step).index());

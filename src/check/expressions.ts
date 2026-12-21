@@ -1,3 +1,4 @@
+import { Suspension } from "./continuations.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
 import { partition } from "../types/patterns.js";
@@ -501,17 +502,17 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (form === "Yield") {
                 const element = types.argument(headers.resultType(owner), 0);
                 return checkResult(syntax, builder, types, headers.annotation(owner), node, element, reports)
-                    ? new EvaluationAction("Yield", types.primitive("Void")) : null;
+                    ? new Suspension("Yield", types.primitive("Void")) : null;
             }
             const child = syntax.child(node, 0);
             const task = builder.action(child);
             if (task === null) return null;
-            if (types.kind(task.type) === "Never") return new EvaluationAction("Await", task.type);
+            if (types.kind(task.type) === "Never") return new Suspension("Await", task.type);
             if (types.kind(task.type) !== "Task") {
                 reports.report(Finding.suspension("SUSPEND02", syntax.span(child), modifier.span));
                 return null;
             }
-            return new EvaluationAction("Await", types.argument(task.type, 0));
+            return new Suspension("Await", types.argument(task.type, 0));
         }
         case "Return": {
             const arrow = locals.arrow;

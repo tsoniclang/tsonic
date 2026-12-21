@@ -36,6 +36,14 @@ the member name itself. A line break, including in a comment, stops a
 visibility or readonly modifier, not static. Never interpret an escaped
 spelling as a modifier.
 
+At declaration start, a contextual head must introduce its own following
+token on the same line: the name after `interface` or type-alias `type`,
+or `function` after `async` or `declare`. Comments containing a line
+terminator also separate these tokens. A type-only export list is a
+different production. Ordinary `class` and `function` do not require a
+same-line name. Recover at the next complete module-item start at brace
+depth zero, retaining a leading decorator, modifier or export.
+
 Never intern the raw prefix. A raw name keeps its range until storage
 admission. Decode escaped segments once. Intern one spelling per distinct
 name and carry the original range independently. A raw and escaped

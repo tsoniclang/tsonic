@@ -120,6 +120,25 @@ receiver, callable or explicit array element waiting for a later operand.
 A live grant is checked independently of the stored value. No additional
 runtime lifetime or continuation representation is introduced.
 
+## From flow to the checked use
+
+Keep the crossed suspension sites on the binding's current initialization
+cell. A join unions the sites by source identity. Retain the incoming
+state when no site is new: a loop revisiting one await cannot create an
+unbounded sequence of distinct states. A fresh installation clears that
+binding's crossings, not another binding's or a prepared operand's.
+
+At a later reached use, retain the declaration for each cut it crossed.
+Cleanup can demand the same declaration independently of a later read.
+At operand preparation, retain the *expression* delivering an earlier
+value still held by the call at the cut. Roll back both sorts of demand
+with the decision mark. After successful checking, publish one row per
+(suspension, source) on that Await or Yield. The two source domains are
+disjoint: `Binding` denotes a declaration and `Prepared` an operand.
+Read these through `liveCount`, `liveRole` and `liveSource`; never expose
+checker flow cells, prescribe a frame layout or infer a live value from
+its lexical extent alone.
+
 ## Required controls
 
 Exercise a scalar copied before await versus a later use of the original

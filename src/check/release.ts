@@ -245,6 +245,8 @@ export class Resources {
                 const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
                 if (left === null) return false;
                 const installation = action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite";
+                if (action.kind === "InitializeField"
+                    && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(action.field))) !== "Value") return true;
                 return this.register(syntax, bindings, headers, builder, node, left.type,
                     installation ? "Installation" : "Overwrite", region, reports);
             }
@@ -326,6 +328,7 @@ export class Resources {
             const slot = this.slots.at(index);
             if (!unspent(syntax, writes, slot)) continue;
             if (!checkTransfer(syntax, bindings, headers, builder, owner, site, slot.source, slot.storage, reports)) return false;
+            builder.continuations.retain(site, slot.source, "Binding");
         }
         return true;
     }

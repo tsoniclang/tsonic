@@ -133,6 +133,7 @@ class Grants {
             const actual = builder.action(builder.delivered(syntax, source));
             if (actual === null || !checkTransfer(syntax, bindings, headers, builder, owner, node, source,
                 actual.type, reports)) return false;
+            builder.continuations.retain(node, source, "Prepared");
         }
         return true;
     }
@@ -153,7 +154,7 @@ class Grants {
         while (this.active.count() > mark) {
             const grant = this.active.pop();
             if (this.writes.loans !== null && this.writes.live() && grant.region === null
-                && !this.writes.loans.require(syntax, this.writes, grant.place.root, syntax.span(grant.site), reports)) return false;
+                && !this.writes.loans.require(syntax, this.writes, grant.place.root, syntax.span(grant.site), reports, grant.place)) return false;
         }
         if (this.firstExclusive !== null && mark <= this.firstExclusive) this.firstExclusive = null;
         return true;

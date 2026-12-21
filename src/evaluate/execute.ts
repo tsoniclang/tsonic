@@ -8,36 +8,12 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, type LanguageError, type RuntimeValue } from "../types/value.js";
+import { aggregate, type Aggregate, type LanguageError, Location, location, type RuntimeValue,
+    type SlotOwner, type Stored } from "../types/value.js";
 import type { Action, Jump } from "../check/operations.js";
 
-type Stored = RuntimeValue | Location | null;
-
-export class Location {
-    readonly kind: "Location" = "Location";
-    private readonly owner: Activation | Aggregate | Captures;
-    private readonly position: uint32;
-
-    constructor(owner: Activation | Aggregate | Captures, position: uint32) {
-        this.owner = owner;
-        this.position = position;
-    }
-
-    read(): RuntimeValue | null { return this.owner.read(this.position); }
-
-    write(this: mut<Location>, value: RuntimeValue | null): void {
-        if (this.owner.kind === "Activation") this.owner.writeSlot(this.position, value);
-        else if (this.owner.kind === "Captures") this.owner.write(this.position, value);
-        else this.owner.write(this.position, value);
-    }
-}
-
-function location(slot: Stored): slot is Location {
-    return slot !== null && slot !== true && slot !== false && slot !== "Absence" && slot.kind === "Location";
-}
-
-export class Captures {
-    readonly kind: "Captures" = "Captures";
+export class Captures implements SlotOwner {
+    readonly kind = "Captures";
     readonly plan: CapturePlan;
     private readonly slots = new List<Stored>();
 
@@ -48,7 +24,7 @@ export class Captures {
         if (capture.grant === "Owned") {
             const value = source.read();
             if (value === null) throw new Error("Missing moved capture");
-            source.write(null);
+            source.write(null, false);
             this.slots.append(value);
         } else this.slots.append(source);
     }
@@ -58,13 +34,21 @@ export class Captures {
         return location(value) ? value : new Location(this, slot);
     }
 
+    take(this: mut<Captures>, slot: uint32): RuntimeValue | null {
+        if (this.plan.at(slot).grant !== "Owned") return null;
+        const value = this.read(slot);
+        this.slots.replace(slot, null);
+        return value;
+    }
+
     read(slot: uint32): RuntimeValue | null {
         const value = this.slots.at(slot);
         if (location(value)) throw new Error("Indirect capture");
         return value;
     }
 
-    write(this: mut<Captures>, slot: uint32, value: RuntimeValue | null): void {
+    write(this: mut<Captures>, slot: uint32, value: Stored, retain: boolean): void {
+        if (retain || location(value)) throw new Error("Field initialization in capture");
         this.slots.replace(slot, value);
     }
 }
@@ -86,6 +70,7 @@ class Resume {
 class Cursor {
     readonly site: NodeId;
     position: uint32 = 0;
+    released: uint32 = 0;
     phase: "Start" | "Test" | "Body" | "Step" | "Protected" | "Catch" | Resume = "Start";
 
     constructor(site: NodeId) { this.site = site; }
@@ -93,8 +78,7 @@ class Cursor {
 
 type Awaiting = "Statement" | "Test" | "Return";
 
-export class Activation {
-    readonly kind: "Activation" = "Activation";
+export class Activation implements SlotOwner {
     instance: Instance | null = null;
     captures: Captures | null = null;
     private readonly control = new List<Cursor>();
@@ -108,6 +92,11 @@ export class Activation {
     private jump: NodeId | null = null;
     private regions: uint32 = 0;
     private throwing: NodeId | null = null;
+    private obligations = false;
+    private releasedInput: uint32 = 0;
+    private arrow: NodeId | null = null;
+    release: RuntimeValue | null = null;
+    source: NodeId | null = null;
     private result: Stored = null;
     loan = false;
 
@@ -130,7 +119,9 @@ export class Activation {
     enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: Captures | null,
         site: ChargeSite, reports: mut<Reports>): boolean {
         this.captures = captures;
+        this.arrow = arrow;
         const count = syntax.parameterCount(arrow);
+        this.releasedInput = count;
         if (this.slots.count() !== count) throw new Error("Crossed arrow arguments");
         if (count === 0) return true;
         this.locals = new PairIndex();
@@ -173,9 +164,10 @@ export class Activation {
         return location(value) ? value.read() : value;
     }
 
-    writeSlot(this: mut<Activation>, slot: uint32, value: RuntimeValue | null): void {
+    write(this: mut<Activation>, slot: uint32, value: Stored, retain: boolean): void {
+        if (retain || location(value)) throw new Error("Field initialization in activation");
         const target = this.slots.at(slot);
-        if (location(target)) target.write(value);
+        if (location(target)) target.write(value, false);
         else this.slots.replace(slot, value);
     }
 
@@ -186,7 +178,7 @@ export class Activation {
     }
 
     replace(this: mut<Activation>, slot: uint32, value: RuntimeValue): void {
-        this.writeSlot(this.firstParameter + slot, value);
+        this.write(this.firstParameter + slot, value, false);
     }
 
     bind(this: mut<Activation>, node: NodeId, value: Stored): void {
@@ -197,7 +189,19 @@ export class Activation {
     }
 
     assign(this: mut<Activation>, node: NodeId, value: RuntimeValue): void {
-        this.writeSlot(this.localSlot(node), value);
+        this.write(this.localSlot(node), value, false);
+    }
+
+    prior(action: Action): RuntimeValue | null {
+        if (action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite") {
+            const slot = this.locals?.lookup(action.local.index(), 0);
+            return slot === null || slot === undefined ? null : this.read(slot);
+        }
+        if (action.kind === "ParameterPlace" || action.kind === "LocalPlace") return this.read(this.direct(action));
+        if (action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite") {
+            return this.read(this.firstParameter + action.parameter);
+        }
+        throw new Error("Missing replaced owner");
     }
 
     local(node: NodeId): RuntimeValue {
@@ -211,7 +215,7 @@ export class Activation {
     outputLocation(): Location | null { return location(this.result) ? this.result : null; }
     returning(): boolean { return this.awaiting === "Return"; }
     throwSite(): NodeId | null { return this.throwing; }
-    protected(): boolean { return this.regions !== 0; }
+    protected(): boolean { return this.regions !== 0 || this.obligations; }
 
     failure(): LanguageError | null {
         return this.exit !== "Return" && this.exit?.kind === "Error" ? this.exit : null;
@@ -277,12 +281,54 @@ export class Activation {
                 this.jump = null;
                 return this.enter(syntax, finalizer, origin, depth, reports);
             }
-        } else if (typeof cursor.phase !== "string" && this.exit === null) {
-            this.exit = cursor.phase.exit;
-            this.result = cursor.phase.result;
-            this.jump = cursor.phase.jump;
+        } else if (typeof cursor.phase !== "string") {
+            if (this.exit === null) {
+                this.exit = cursor.phase.exit;
+                this.result = cursor.phase.result;
+                this.jump = cursor.phase.jump;
+            } else if (cursor.phase.result !== null && !location(cursor.phase.result)) {
+                this.release = cursor.phase.result;
+                this.source = cursor.site;
+            }
         }
         this.regions -= 1;
+        this.control.pop();
+        return true;
+    }
+
+    private withdraw(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, source: NodeId): void {
+        const kind = syntax.kind(source);
+        let slot: uint32;
+        if (kind === "Method") slot = 0;
+        else if (kind === "Parameter") {
+            const parameter = builder.formalSlot(source);
+            if (parameter === null) throw new Error("Missing cleanup parameter");
+            slot = this.firstParameter + parameter;
+        } else {
+            const index = this.locals?.lookup(source.index(), 0);
+            if (index === undefined || index === null) return;
+            slot = index;
+        }
+        const value = this.slots.at(slot);
+        if (location(value)) throw new Error("Cannot release borrowed storage");
+        this.slots.replace(slot, null);
+        this.source = source;
+        this.release = value;
+    }
+
+    private leave(this: mut<Activation>, syntax: Syntax, builder: BodyBuilder, cursor: mut<Cursor>,
+        reports: mut<Reports>): boolean {
+        const kind = syntax.kind(cursor.site);
+        if (this.obligations && (kind === "Block" || kind === "For")) {
+            const scope = builder.cleanup(cursor.site);
+            while (scope !== null && cursor.released < scope.cleanupCount()) {
+                if (!reports.admitWork("constant", 1, syntax.span(cursor.site))) return false;
+                const slot = scope.cleanup(cursor.released);
+                cursor.released += 1;
+                this.withdraw(syntax, builder, slot.source);
+                if (this.release !== null) return false;
+            }
+        }
         this.control.pop();
         return true;
     }
@@ -291,18 +337,32 @@ export class Activation {
         reports: mut<Reports>): NodeId | null {
         if (!this.started) {
             this.started = true;
+            this.obligations = (builder.scopesAt(body)?.releaseCount() ?? 0) !== 0;
             if (syntax.kind(body) !== "Block") {
                 this.awaiting = "Return";
                 return body;
             }
             if (!this.enter(syntax, body, origin, depth, reports)) return null;
         }
+        if (this.obligations && syntax.kind(body) !== "Block") {
+            const arrow = this.arrow;
+            if (arrow === null) throw new Error("Missing expression owner");
+            const scopes = builder.scopesAt(arrow);
+            while (this.releasedInput > 0) {
+                if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
+                this.releasedInput -= 1;
+                const parameter = syntax.parameter(arrow, this.releasedInput);
+                if (scopes?.releaseAtSource(parameter)?.role !== "Binding") continue;
+                this.withdraw(syntax, builder, parameter);
+                if (this.release !== null) return null;
+            }
+        }
         while (this.control.count() !== 0) {
             const cursor = this.control.at(this.control.count() - 1);
             const site = cursor.site;
             const kind = syntax.kind(site);
             if (kind === "Try") {
-                if (!this.region(cursor, syntax, origin, depth, reports)) return null;
+                if (!this.region(cursor, syntax, origin, depth, reports) || this.release !== null) return null;
                 continue;
             }
             if (this.exit !== null) {
@@ -310,7 +370,7 @@ export class Activation {
                     if (!this.protected()) return null;
                 } else {
                     if (site.index() === this.exit.target.index()) {
-                        if (this.exit.kind === "Break") this.control.pop();
+                        if (this.exit.kind === "Break" && !this.leave(syntax, builder, cursor, reports)) return null;
                         this.exit = null;
                         this.jump = null;
                         continue;
@@ -318,11 +378,13 @@ export class Activation {
                     if (this.jump === null) throw new Error("Missing checked jump");
                 }
                 if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
-                this.control.pop();
+                if (!this.leave(syntax, builder, cursor, reports)) return null;
                 continue;
             }
             if (kind === "Block") {
-                if (cursor.position === syntax.childCount(site)) this.control.pop();
+                if (cursor.position === syntax.childCount(site)) {
+                    if (!this.leave(syntax, builder, cursor, reports)) return null;
+                }
                 else {
                     const child = syntax.child(site, cursor.position);
                     cursor.position += 1;
@@ -357,7 +419,9 @@ export class Activation {
                     this.taken = true;
                 }
                 if (cursor.phase === "Body") {
-                    if (!this.taken) this.control.pop();
+                    if (!this.taken) {
+                        if (!this.leave(syntax, builder, cursor, reports)) return null;
+                    }
                     else {
                         cursor.phase = "Step";
                         if (!this.enter(syntax, syntax.loopBody(site), origin, depth, reports)) return null;

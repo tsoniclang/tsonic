@@ -42,6 +42,23 @@ infer either from a target exception table.
 
 ## Owner inventory
 
+Use one inventory per checked source owner, including a module initializer
+without a block. Index each slot by its source when recorded. For example,
+in `comptime(f(new R()))` with a borrowing `f`, evaluation may finish
+before the surrounding function has been checked. The temporary is already
+owed a release, even though the body is not published. Find that slot in
+the current scope inventory **only** when the use belongs to that owner;
+other invocations use their own checked inventory. A loop retry drops
+both the suffix and its index entries to the same mark, independently of
+which lexical rows were filled. A failed body attempt contributes neither.
+
+The exit range provides lexical cleanup order, once per scope, not an
+empty or duplicated list on each exit. Each checked use with a release
+exposes the slot's kind, role (binding, temporary, installation or
+overwrite), storage in this instance and region. The exit tells the
+consumer which scopes it leaves. A slot is a possible obligation, not
+proof that acquisition succeeded or that ownership has not moved.
+
 Install a named owner only after successful evaluation and transfer of its
 initializer. An uninitialized binding reserves its position but not a
 release. A move empties its position; assignment reinstalls there without

@@ -80,13 +80,16 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!reports.admitNodes("type", 2, name) || !binding(scanner, events, reports)) return false;
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
-            do {
-                if (!scanner.scan(reports) || scanner.kind() === "Error") return false;
+            if (!scanner.scan(reports)) return false;
+            if (scanner.kind() === "Amp" && !scanner.scan(reports)) return false;
+            while (true) {
                 if (scanner.kind() !== "Word" || reserved(scanner) || builtin(scanner) !== null) {
                     return failure(scanner, reports, "Type", "Constraint", false);
                 }
                 if (!reports.admitNodes("type", 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
-            } while (scanner.kind() === "Amp");
+                if (scanner.kind() !== "Amp") break;
+                if (!scanner.scan(reports)) return false;
+            }
         }
         const end = events.at(events.count() - 1).span.end();
         events.close("TypeParameter", scanner.range(name.start(), end), parameter);
@@ -106,6 +109,10 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
     let needAtom = true;
     while (true) {
         if (needAtom) {
+            if (!frame.union && scanner.kind() === "Pipe") {
+                if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return false;
+                frame.union = true;
+            }
             if (scanner.kind() === "LBrace") {
                 if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
                 const map = new TypeFrame("Field", events.count(), scanner.start());
@@ -137,7 +144,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 : argument && keyword(scanner, "false") ? "FalseArgument" : builtin(scanner);
             const span = scanner.span();
             const decoded = scanner.decodedName();
-            if (frame.container === "Group" && frame.first === events.count() && word(scanner.kind())) {
+            if (frame.container === "Group" && !frame.union && frame.first === events.count() && word(scanner.kind())) {
                 const illegal = reserved(scanner) ? scanner.spelling() : null;
                 const kind = scanner.kind();
                 if (!scanner.scan(reports)) return false;

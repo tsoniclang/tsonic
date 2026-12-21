@@ -179,6 +179,15 @@ comparing printed text.
   the actual caller location for a loan and detaches only a selected
   copy, never because the host representation happens to alias. The same
   rule holds when a destination is selected after checking the operand.
+- A constructor's body has a void return destination, but the selected
+  construction produces the object. Its signature maps each borrowed
+  field path to formal sources, distinguishing a loan **of** the
+  argument from a dependency carried **by** it. The caller substitutes
+  the actual argument. Initialization installs that reference; a later
+  write through a mutable field changes the referent, not the source
+  relation. A read-only field cannot be used to write through it.
+  Evaluation and the checked reader use the same field access and
+  path relation. Never copy or discharge a borrowed field as an owner.
 - A contract-only declaration is not an executable entry. The literal
   arrow in the resolved unsafe operation is an inline acknowledgement,
   not a closure or control-flow boundary. Use the ordinary selected call
@@ -204,7 +213,12 @@ comparing printed text.
   decisions. Do not manufacture a loan for a transferred fresh value.
   Scope and temporary cleanup come from one inventory, with lexical
   release order and executable closed hooks as distinct observations.
-  See [unwind](implementation/P07/UNWIND.md).
+  An actual required evaluation may inspect the selected prefix of the
+  body currently being checked. The operation, its release slot and any
+  continuation demands belong to the same attempt. Remove all three
+  on retry, not just the operation; no trial may execute a user hook.
+  See [unwind](implementation/P07/UNWIND.md) and
+  [materialization](implementation/P05/MATERIALIZATION.md).
 - A read-result operator used for compound assignment must deliver an
   independent value to the saved place. Use the selected signature's
   result, not the statement's void type, for that decision.

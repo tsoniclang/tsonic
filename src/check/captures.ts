@@ -231,7 +231,8 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         const part = builder.action(site);
         if (part?.kind === "PayloadRead" || part?.kind === "PayloadPlace" || part?.kind === "PayloadCopy") return false;
         if (part?.kind !== "FieldRead" && part?.kind !== "FieldPlace" && part?.kind !== "FieldCopy") break;
-        if (syntax.readonlyField(bindings.definition(part.field))) return false;
+        if (syntax.readonlyField(bindings.definition(part.field))
+            || headers.loanAccess(bindings, syntax.fieldType(bindings.definition(part.field))) !== "Value") return false;
         site = syntax.ungroup(syntax.child(site, 0));
     }
     return true;

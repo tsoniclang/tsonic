@@ -60,7 +60,7 @@ function visit(program: CheckedProgram, reference: EntryRef, name: string, expor
     assert.equal(exit.scope().same(entry.scope()), true);
     assert.equal(exit.block().same(entry.body()), true);
     assert.equal(exit.context().same(entry.context()), true);
-    assert.equal(exit.cleanupCount(), 0);
+    assert.equal(exits.cleanupCount(), 0);
 }
 
 test("root, preorder syntax and executable uses agree independently of query order", () => {

@@ -7,8 +7,8 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, Callable } from "../types/value.js";
-import { type Activation, Captures, Location } from "./execute.js";
+import { aggregate, Callable, type Location } from "../types/value.js";
+import { type Activation, Captures } from "./execute.js";
 import { decision, type Frame } from "./frame.js";
 
 function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Activation,
@@ -32,12 +32,12 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
         if (value === null || !aggregate(value)) throw new Error("Missing capture owner");
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
             if (value.fields === null) throw new Error("Missing captured field");
-            place = new Location(value, value.fields.position(step.field));
+            place = value.address(value.fields.position(step.field));
         } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
             && typeof step.index === "number") {
             if (step.index >= value.count) throw new Error("Unvalidated fixed index");
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
-            place = new Location(value, step.index);
+            place = value.address(step.index);
         } else throw new Error("Missing retained projection");
     }
     return place;
@@ -75,35 +75,4 @@ export class Functions {
         if (this.instances === null) throw new Error("Missing capture storage");
         return this.instances.at(position);
     }
-}
-
-function replacement(action: Action): boolean {
-    return action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "InitializeLocal"
-        || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter";
-}
-
-export function captured(syntax: Syntax, stack: mut<List<Frame>>, frame: mut<Frame>, reports: mut<Reports>): boolean {
-    const cells = frame.environment?.captures;
-    if (cells === null || cells === undefined) return true;
-    const site = replacement(frame.action) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
-    const slot = cells.plan.position(site);
-    if (slot === null) return true;
-    if (!reports.admitEvaluationBytes(frame.site, 16)) return false;
-    let depth: uint32 = cells.plan.at(slot).depth;
-    while (depth !== 0) {
-        const parent = stack.at(stack.count() - 2);
-        if (!reports.admitOperation(parent.site)) return false;
-        if (parent.action.kind !== "Group") {
-            if (parent.action.kind !== "IndexRead" && parent.action.kind !== "IndexCopy" && parent.action.kind !== "IndexPlace"
-                && parent.action.kind !== "FieldRead" && parent.action.kind !== "FieldCopy" && parent.action.kind !== "FieldPlace") {
-                throw new Error("Crossed capture prefix");
-            }
-            depth -= 1;
-        }
-        stack.pop();
-        frame = parent;
-    }
-    if (replacement(frame.action)) frame.cell = cells.address(slot);
-    else frame.captured = cells.address(slot);
-    return true;
 }

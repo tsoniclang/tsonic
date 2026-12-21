@@ -11,6 +11,7 @@ export class InputId {
 }
 
 export class View {
+    readonly kind: "View" = "View";
     readonly type: TypeId;
     readonly test: Span | null;
     readonly inputs: InputId | null;

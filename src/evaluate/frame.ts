@@ -1,6 +1,6 @@
 import type { Instance } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
-import { Activation, Location } from "./execute.js";
+import { Activation } from "./execute.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/operations.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -13,7 +13,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../types/numbers.js";
-import { aggregate, type Callable, ConstantNumber, ConstantText, LanguageError, type RuntimeValue } from "../types/value.js";
+import { aggregate, type Callable, ConstantNumber, ConstantText, LanguageError, type Location, type RuntimeValue } from "../types/value.js";
 
 export type Fact = RuntimeValue | "Dynamic" | "Fault";
 type Demand = "Value" | "Owned" | "Projection" | "Location";
@@ -73,7 +73,37 @@ export function at(syntax: Syntax, node: NodeId, request: ChargeSite | null): Ch
     return new ChargeSite(span.key(), span, "constant", request);
 }
 
+export class Temporary {
+    readonly source: NodeId;
+    value: RuntimeValue | null;
+    readonly prior: Temporary | null;
+    prepared: Temporary | null = null;
+
+    constructor(source: NodeId, value: RuntimeValue, prior: Temporary | null) {
+        this.source = source;
+        this.value = value;
+        this.prior = prior;
+    }
+}
+
+export class Delivery {
+    readonly kind = "Delivery";
+    readonly value: RuntimeValue | null;
+    readonly replace: boolean;
+
+    constructor(value: RuntimeValue | null, replace: boolean) {
+        this.value = value;
+        this.replace = replace;
+    }
+}
+
 export class Frame {
+    readonly kind = "Expression";
+    region: Frame | null = null;
+    temporaries: Temporary | null = null;
+    private prepared: Temporary | null = null;
+    forwarded: Temporary | null = null;
+    pending: Delivery | LanguageError | null = null;
     readonly site: ChargeSite;
     readonly node: NodeId;
     readonly action: Action;
@@ -83,7 +113,8 @@ export class Frame {
     readonly instance: Instance | null;
     readonly environment: Activation | null;
     readonly invocation: Activation | null;
-    borrowing: "Mut" | "Read" | null = null;
+    borrowing: "Mut" | "Read" | "Bind" | null = null;
+    private referent: Location | null = null;
     cell: Location | null = null;
     captured: Location | null = null;
     indirect: Callable | null = null;
@@ -118,6 +149,40 @@ export class Frame {
     request(): ChargeSite | null {
         return this.invocation !== null || this.action.kind === "ConstantRead" || this.action.kind === "LocalRead" || this.action.kind === "LocalCopy"
             ? this.site : this.site.request();
+    }
+
+    handoff(this: mut<Frame>, receipt: Temporary): void {
+        const kind = this.action.kind;
+        if (this.running) receipt.value = null;
+        else if (kind === "Group" || kind === "Coalesce" || kind === "Conditional") {
+            if (this.region === null) receipt.value = null;
+            else this.forwarded = receipt;
+        }
+        else if (!this.running && (this.invocation !== null || kind === "FixedArrayElements")) {
+            receipt.prepared = this.prepared;
+            this.prepared = receipt;
+        } else receipt.value = null;
+    }
+
+    commit(this: mut<Frame>, reports: mut<Reports>): boolean {
+        while (this.prepared !== null) {
+            if (!reports.admitOperation(this.site)) return false;
+            this.prepared.value = null;
+            this.prepared = this.prepared.prepared;
+        }
+        return true;
+    }
+
+    record(this: mut<Frame>, builder: BodyBuilder, value: RuntimeValue, reports: mut<Reports>): boolean {
+        if (this.forwarded !== null || value === true || value === false || value === "Absence"
+            || (value.kind !== "Callable" && !aggregate(value))) return true;
+        if (builder.scopesAt(this.node)?.releaseAtSource(this.node)?.role !== "Temporary") return true;
+        if (this.region === null && this.demand === "Owned") return true;
+        if (!reports.admitEvaluationBytes(this.site, 32)) return false;
+        const owner = this.region ?? this;
+        this.forwarded = new Temporary(this.node, value, owner.temporaries);
+        owner.temporaries = this.forwarded;
+        return true;
     }
 
     input(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, required: boolean, initializers: boolean): NodeId | null {
@@ -174,7 +239,11 @@ export class Frame {
     }
 
     take(this: mut<Frame>, value: Fact | null, cell: Location | null = null): void {
-        if (!this.running && needsCell(this.delivery())
+        if (this.borrowing === "Bind") {
+            if (cell === null || this.action.kind !== "InitializeField") throw new Error("Missing checked field origin");
+            this.referent = cell;
+        }
+        else if (!this.running && needsCell(this.delivery())
             && (this.borrowing === null || (this.action.kind === "OperatorUpdate" && this.next === 1))) this.cell = cell;
         if (this.action.kind === "FixedArrayElements") {
             const array = this.first;
@@ -222,12 +291,45 @@ export class Frame {
 
     update(syntax: Syntax, builder: BodyBuilder, value: RuntimeValue): null {
         if (this.environment === null) throw new Error("Missing update activation");
+        const action = this.action;
+        if (this.cell !== null) {
+            const install = (action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite")
+                && builder.scopesAt(this.node)?.releaseAtSource(this.node)?.role === "Installation";
+            this.cell.write(this.referent ?? value, install);
+            return null;
+        }
+        if (action.kind === "ReplaceLocal" || action.kind === "InitializeLocal" || action.kind === "ConditionalLocalWrite") {
+            this.environment.assign(action.local, value);
+            return null;
+        }
+        if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter" || action.kind === "ConditionalParameterWrite") {
+            this.environment.replace(action.parameter, value);
+            return null;
+        }
         const place = decision(builder, syntax.ungroup(syntax.child(this.node, 0)));
-        if (this.cell !== null) this.cell.write(value);
-        else if (place.kind === "ParameterPlace") this.environment.replace(place.parameter, value);
+        if (place.kind === "ParameterPlace") this.environment.replace(place.parameter, value);
         else if (place.kind === "LocalPlace") this.environment.assign(place.local, value);
         else throw new Error("Missing update destination");
         return null;
+    }
+
+    prior(syntax: Syntax, builder: BodyBuilder): RuntimeValue | null {
+        if (this.cell !== null) return this.cell.read();
+        if (this.environment === null) throw new Error("Missing replacement activation");
+        const action = this.action.kind === "OperatorUpdate"
+            ? decision(builder, syntax.ungroup(syntax.child(this.node, 0))) : this.action;
+        return this.environment.prior(action);
+    }
+
+    replacement(): boolean {
+        switch (this.action.kind) {
+            case "OperatorUpdate":
+            case "InitializeField": case "ReplaceField": case "ConditionalFieldWrite":
+            case "ReplaceIndex": case "InitializeLocal": case "ConditionalLocalWrite":
+            case "ReplaceLocal": case "InitializeParameter": case "ConditionalParameterWrite":
+            case "ReplaceParameter": return true;
+            default: return false;
+        }
     }
 
     copies(): boolean {
@@ -289,7 +391,7 @@ export class Frame {
                 }
                 if (needsCell(this.demand)) {
                     if (!reports.admitEvaluationBytes(this.site, left.fill === null ? 16 : 48)) return null;
-                    this.cell = new Location(left, position);
+                    this.cell = left.address(position);
                 }
                 return left.read(position);
             }
@@ -297,9 +399,12 @@ export class Frame {
             case "ReplaceField":
             case "ConditionalFieldWrite":
             case "ReplaceIndex":
-                if (right === null || this.cell === null) throw new Error("Missing projected assignment");
-                this.cell.write(right);
-                return null;
+            case "InitializeLocal":
+            case "ConditionalLocalWrite":
+            case "ReplaceLocal":
+            case "InitializeParameter":
+            case "ConditionalParameterWrite":
+            case "ReplaceParameter": return right;
             case "OperatorUpdate": return this.invocation?.output() ?? null;
             case "FixedArrayElements":
             case "FixedArrayZero": return left;
@@ -321,7 +426,7 @@ export class Frame {
             case "ExplicitMove": {
                 const operand = decision(builder, syntax.ungroup(syntax.argument(this.node, 0)));
                 if (this.environment === null) throw new Error("Missing move activation");
-                if (this.cell !== null) this.cell.write(null);
+                if (this.cell !== null) this.cell.write(null, false);
                 else this.environment.consume(operand);
                 return right;
             }
@@ -332,21 +437,6 @@ export class Frame {
                 this.environment.bind(action.local, action.access === "Value" ? right : this.cell);
                 return null;
             }
-            case "InitializeLocal":
-            case "ConditionalLocalWrite":
-            case "ReplaceLocal": {
-                if (this.environment === null || right === null) throw new Error("Missing local replacement");
-                if (this.cell !== null) this.cell.write(right);
-                else this.environment.assign(action.local, right);
-                return null;
-            }
-            case "InitializeParameter":
-            case "ConditionalParameterWrite":
-            case "ReplaceParameter":
-                if (this.environment === null || right === null) throw new Error("Missing replacement");
-                if (this.cell !== null) this.cell.write(right);
-                else this.environment.replace(action.parameter, right);
-                return null;
             case "ParameterPlace":
             case "ParameterCopy":
             case "ParameterRead": {

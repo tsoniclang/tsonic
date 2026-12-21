@@ -6,7 +6,7 @@ import { ProjectLimits } from "../../dist/model/project.js";
 import { parseModule } from "../../dist/syntax/declarations.js";
 import { evaluation, good } from "../fixtures/consumer.ts";
 import { parsed } from "../fixtures/declarations.ts";
-import { unitOf } from "../fixtures/unit.ts";
+import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
 function expression(value: string) {
     const text = "function read():void{return " + value + ";}";
@@ -133,6 +133,75 @@ test("restricted breaks, missing bodies and chained operations fail without cons
         assert.equal(reports.hasErrors(), true, item);
         assert.equal(syntax.definitionCount(), 1, item);
         assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(0))), "main", item);
+    }
+});
+
+test("contextual declaration heads respect line boundaries without capturing the following declaration", () => {
+    for (const newline of ["\n", "/*\r*/", "\u2028", "\u2029"]) {
+        for (const [keyword, tail] of [
+            ["type", "Thing=int32;"],
+            ["interface", "Thing{}"],
+            ["async", "function read():void{}"],
+            ["declare", "function read():void;"],
+        ] as const) {
+            for (const prefix of ["", "export "]) {
+                const { reports, syntax } = parsed(prefix + keyword + newline + tail + good);
+                assert.equal(reports.hasErrors(), true, keyword);
+                assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(syntax.definitionCount() - 1))), "main");
+            }
+        }
+        parsed("class" + newline + "Shape{}function" + newline + "run():void{}", 0);
+    }
+});
+
+test("module recovery preserves contextual and decorated declaration starts", () => {
+    for (const tail of ["declare function read():void;", "@reference class Ref{}", "async function read():void{}"]) {
+        const prefix = "function missing():void ";
+        const { reports, syntax } = parsed(prefix + tail);
+        assert.equal(reports.errorCount(), 1, tail);
+        assert.equal(syntax.definitionCount(), 1, tail);
+        const site = syntax.span(syntax.definition(0));
+        assert.equal(site.start(), prefix.length, tail);
+        assert.equal(site.end(), prefix.length + tail.length, tail);
+    }
+});
+
+test("leading delimiters retain ordered obligations and exact paid union spans", () => {
+    const text = "type Alias<T extends & A & B> = | (| T) | ((n:| T)=>| boolean);";
+    const { syntax, reports } = parsed(text, 0);
+    const alias = syntax.definition(0);
+    const binder = syntax.child(syntax.child(alias, 1), 0);
+    assert.equal(syntax.childCount(binder), 3);
+    assert.equal(syntax.spelling(syntax.child(binder, 1)), "A");
+    assert.equal(syntax.spelling(syntax.child(binder, 2)), "B");
+    const union = syntax.child(alias, 2);
+    const nested = syntax.child(syntax.child(union, 0), 0);
+    const signature = syntax.child(syntax.child(union, 1), 0);
+    const parameter = syntax.child(syntax.parameter(signature, 0), 1);
+    const result = syntax.result(signature);
+    for (const member of [union, nested, parameter, result]) {
+        assert.equal(syntax.kind(member), "UnionType");
+        assert.equal(text[syntax.span(member).start()], "|");
+        assert.equal(syntax.childCount(member), member === union ? 2 : 1);
+    }
+    assert.equal(syntax.count(), reports.nodeCount());
+    const unit = unitOf(text);
+    const limited = reportsFor(unit, syntax.count() - 1);
+    assert.equal(parseModule(unit, limited) === null, true);
+    assert.equal(limited.limit().dimension(), "nodes");
+    const call = expression("read<| Box<| A | B> | undefined>(item)");
+    const inputs = call.syntax.typeArguments(call.root);
+    assert.ok(inputs);
+    assert.equal(call.syntax.kind(call.syntax.child(inputs, 0)), "UnionType");
+});
+
+test("leading separators neither create empty types nor enable intersections or unnamed parameters", () => {
+    for (const invalid of [
+        "type X=|;", "type X=| |A;", "type X=|A|;", "type X=| (x:A)=>A;", "type X=(| x:A)=>A;",
+        "type X=& A;", "type X=A & B;", "type X<T extends &> = T;", "type X<T extends & & A>=T;",
+        "type X<T extends |A | B>=T;", "class X implements & A{}", "type X=Container<&A>;",
+    ]) {
+        assert.equal(parsed(invalid).reports.hasErrors(), true, invalid);
     }
 });
 

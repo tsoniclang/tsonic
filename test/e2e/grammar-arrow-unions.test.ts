@@ -94,3 +94,76 @@ test("one structural callable head exposes only written generic equations", () =
     assert.equal(unresolved.kind(), Rejected);
     assert.equal(unresolved.diagnostics().at(0).code(), "CALL06");
 });
+
+test("explicit, later and defaulted anchors filter union equations before contextual typing", () => {
+    const input = "((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>U)";
+    const families = "function direct<T,U>(fn:" + input + "):void{}" +
+        "function call<T,U>(fn:" + input + ", seed:T):void{}" +
+        "function reverse<T,U>(seed:T, fn:" + input + "):void{}";
+    const arrow = "(x:boolean,y):int32=>y";
+    const result = check(families + "function run():void{" +
+        "direct<int8>(" + arrow + ");" +
+        "call(" + arrow + ",int8(2));" +
+        "reverse(int8(2)," + arrow + ");" +
+        "call(" + arrow + ",2);}" + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { item, child, use } = observe(program);
+    const body = program.entry(use(item(3)).entry()).value().body();
+    for (let index = 0; index < 4; index += 1) {
+        const call = use(child(child(body, index), 0));
+        if (index < 3) assert.equal(program.type(call.typeArgument(0)).value().kind(), "Int8");
+        assert.equal(program.type(call.typeArgument(1)).value().kind(), "Int32");
+        const closure = program.type(use(call.argumentAt(index === 2 ? 1 : 0)).type()).value();
+        assert.equal(program.type(closure.parameterType(1)).value().kind(), "Int32");
+    }
+    for (const args of ["call(" + arrow + ",true)", "reverse(true," + arrow + ")", "direct<boolean>(" + arrow + ")"]) {
+        const refusal = check(families + "function run():void{" + args + ";}" + good);
+        assert.equal(refusal.kind(), Rejected, args);
+        assert.equal(refusal.diagnostics().at(0).code(), "CALL06");
+    }
+});
+
+test("a later callable supplies the missing arm discriminator for an earlier established value", () => {
+    const first = "first:((x:U)=>int32)|((x:boolean)=>V)";
+    const second = "second:((x:T)=>int8)|((x:boolean)=>U)";
+    for (const reverse of [false, true]) {
+        const parameters = reverse ? second + "," + first : first + "," + second;
+        const argumentsList = reverse ? "b,a" : "a,b";
+        const result = check("function run<T,U,V>(" + parameters + ",seed:T):void{}" +
+            "function apply():void{const a=(x:boolean):int32=>1;const b=(x:boolean):int8=>1;" +
+            "run(" + argumentsList + ",int32(2));}" + good);
+        assert.equal(result.kind(), Accepted);
+        const program = result.program();
+        const { item, child, use } = observe(program);
+        const body = program.entry(use(item(1)).entry()).value().body();
+        const call = use(child(child(body, 2), 0));
+        assert.equal(program.type(call.typeArgument(0)).value().kind(), "Int32");
+        assert.equal(program.type(call.typeArgument(1)).value().kind(), "Int8");
+        assert.equal(program.type(call.typeArgument(2)).value().kind(), "Int32");
+    }
+});
+
+test("leading union punctuation keeps semantic membership, component checks and origin slots", () => {
+    const source = `type Single = | int32;
+        function first(a:Single,b:int32):borrow<int32, | a | b>{return a;}
+        function same<T extends & ImplicitlyCopyable>(arg:T):T {return arg;}
+        function useValue():void{
+            const callback: | ((v:Single)=>int32) | undefined = x=>x;
+            same<| int32>(1);
+        }`;
+    const result = check(source + good);
+    assert.equal(result.kind(), Accepted);
+    const program = result.program();
+    const { item, use, child } = observe(program);
+    const signature = program.type(use(item(1)).callableType()).value();
+    assert.equal(signature.originCount(), 2);
+    assert.equal(signature.originParameter(0), 0);
+    assert.equal(signature.originParameter(1), 1);
+    const body = program.entry(use(item(3)).entry()).value().body();
+    const call = use(child(child(body, 1), 0));
+    assert.equal(program.type(call.typeArgument(0)).value().kind(), "Int32");
+    const invalid = check("type Illegal=|void;" + good);
+    assert.equal(invalid.kind(), Rejected);
+    assert.equal(invalid.diagnostics().at(0).code(), "SIG02");
+});

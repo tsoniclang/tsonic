@@ -15,6 +15,7 @@ import type { BodyBuilder } from "./contexts.js";
 import { Destination, type Instance } from "./instances.js";
 import { checkArrayShape } from "./collections.js";
 import { type Action, selectedSignature } from "./operations.js";
+import { walkReleases } from "./release.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
     actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span): Destination | null {
@@ -116,6 +117,30 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
         reports, syntax.span(application.site))?.instance ?? null;
 }
 
+function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    declaration: DeclarationId, instance: mut<Instance> | null, reports: mut<Reports>): boolean {
+    const scopes = builder.checkedScopes(declaration);
+    if (scopes === null) return true;
+    const types = headers.types();
+    for (let index: uint32 = 0; index < scopes.releaseCount(); index += 1) {
+        const slot = scopes.releaseAt(index);
+        const site = syntax.span(slot.source);
+        if (!reports.admitWork("specialization", 1, site)) return false;
+        if (instance !== null && !instance.prepare(types, builder.substitutions, slot.storage, reports, site)) return false;
+        const actual = instance === null ? slot.storage : instance.type(types, slot.storage);
+        const releases = walkReleases(syntax, bindings, headers, builder, actual, slot.source, reports);
+        if (releases === null) return false;
+        for (let hook: uint32 = 0; hook < releases.count(); hook += 1) {
+            const drop = releases.at(hook);
+            if (!syntax.isTemplate(drop.hook.index())) continue;
+            if (!reports.admitWork("specialization", 1, site)) return false;
+            const signature = headers.callableType(drop.hook);
+            if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site) === null) return false;
+        }
+    }
+    return true;
+}
+
 export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     expansion: mut<Expansion>, reports: mut<Reports>): boolean {
     const instance = expansion.instance;
@@ -188,17 +213,22 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
     if (instance.type(types, headers.callableType(declaration)).index() !== instance.signature.index()) {
         throw new Error("Inconsistent instance signature");
     }
+    if (!linkReleases(syntax, bindings, headers, builder, declaration, instance, reports)) return false;
     expansion.prepared = true;
     return true;
 }
 
-export function linkRoots(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
+export function linkRoots(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
     for (let position: uint32 = 0; position < builder.roots.count(); position += 1) {
         const node = builder.roots.at(position);
         const action = builder.action(node);
         if (action === null) throw new Error("Missing root invocation");
         if (!link(syntax, headers, builder, null, node, action, reports)) return false;
+    }
+    const releases = builder.releaseRoots;
+    for (let index: uint32 = 0; releases !== null && index < releases.count(); index += 1) {
+        if (!linkReleases(syntax, bindings, headers, builder, releases.at(index), null, reports)) return false;
     }
     return true;
 }
