@@ -7,6 +7,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
+import { inputPosition } from "../types/substitution.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
 import { ArrayBuild, CollectionHead, EvaluationAction, FinFrom } from "./operations.js";
@@ -34,7 +35,7 @@ export function arrayTarget(syntax: Syntax, headers: Headers, builder: mut<BodyB
     const first = syntax.child(target, 1);
     const element = headers.typeAt(first);
     const extent = headers.typeAt(syntax.child(target, 2));
-    if (element === null || extent === null || !headers.requirements().value(types, element, "SIG01", reports, syntax.span(first))) return null;
+    if (element === null || extent === null || !headers.requirements().value(types, element, inputPosition, reports, syntax.span(first))) return null;
     const count = syntax.argumentCount(node);
     const kind = types.kind(element);
     const implicit = count === 0 && types.size(extent) !== 0 && (numeric(kind) !== null || kind === "Boolean"

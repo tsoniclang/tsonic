@@ -421,7 +421,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
                 return chooseRight<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
             }
             const reason = headers.requirements().get(declaration, slot);
-            if (reason !== null && types.kind(actual) === "Void") return chooseRight<Candidate, Finding>(Finding.simple(reason, syntax.span(node)));
+            if (reason !== null && types.kind(actual) === "Void") return chooseRight<Candidate, Finding>(reason.missing(syntax.span(node)));
             if (arity > 0) hasConstructor = true;
             solution.assign(new Solution(slot, actual, syntax.span(node), false));
             parameters.append(arity > 0 ? actual : types.parameter(declaration, slot));
@@ -479,7 +479,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
         }
         const reason = headers.requirements().get(declaration, slot);
-        if (types.kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(Finding.simple(reason, solution.site(slot)));
+        if (types.kind(actual) === "Void" && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
         argumentsList.append(actual);
     }
     const context = substitutions.bind(types, declaration, argumentsList, reports, site);

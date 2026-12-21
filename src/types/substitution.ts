@@ -6,7 +6,24 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } fr
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, ParameterList, TypeList, type Environment, type Types } from "./formation.js";
 
-type ValuePosition = "SIG01" | "SIG02" | "SIG05";
+class ValuePosition implements ImplicitlyCopyable {
+    private readonly role: uint32;
+
+    constructor(role: uint32) {
+        if (role > 2) throw new Error("Invalid value position");
+        this.role = role;
+    }
+
+    missing(site: Span): Finding {
+        if (this.role === 0) return Finding.simple("SIG01", site);
+        if (this.role === 1) return Finding.simple("SIG02", site);
+        return Finding.simple("SIG05", site);
+    }
+}
+
+export const inputPosition = new ValuePosition(0);
+export const armPosition = new ValuePosition(1);
+export const storagePosition = new ValuePosition(2);
 
 export class SubstitutionMark implements ImplicitlyCopyable {
     readonly images: uint32;
@@ -54,7 +71,7 @@ export class ValueRequirements {
         reports: mut<Reports>, site: Span): boolean {
         const kind = types.kind(type);
         if (kind === "Void") {
-            reports.report(Finding.simple(reason, site));
+            reports.report(reason.missing(site));
             return false;
         }
         if (kind === "Variable") {
@@ -134,31 +151,31 @@ class Forward implements ImplicitlyCopyable {
     }
 }
 
-class Step {
-    readonly kind: "Visit" | "Build";
+class Step implements ImplicitlyCopyable {
     readonly context: Environment;
     readonly type: TypeId;
+    readonly build: boolean;
+    readonly sourceScope: uint32;
+    readonly sourceTemplate: TypeId | null;
 
-    constructor(context: Environment, type: TypeId, kind: "Visit" | "Build") {
+    private constructor(context: Environment, type: TypeId, build: boolean, sourceScope: uint32, sourceTemplate: TypeId | null) {
         this.context = context;
         this.type = type;
-        this.kind = kind;
+        this.build = build;
+        this.sourceScope = sourceScope;
+        this.sourceTemplate = sourceTemplate;
     }
-}
 
-class Resume {
-    readonly kind: "Resume";
-    readonly context: Environment;
-    readonly type: TypeId;
-    readonly scope: uint32;
-    readonly template: TypeId;
+    static visit(context: Environment, type: TypeId): Step {
+        return new Step(context, type, false, context.scope, null);
+    }
 
-    constructor(context: Environment, type: TypeId, scope: uint32, template: TypeId) {
-        this.kind = "Resume";
-        this.context = context;
-        this.type = type;
-        this.scope = scope;
-        this.template = template;
+    static rebuild(context: Environment, type: TypeId): Step {
+        return new Step(context, type, true, context.scope, null);
+    }
+
+    static resume(context: Environment, type: TypeId, scope: uint32, template: TypeId): Step {
+        return new Step(context, type, false, scope, template);
     }
 }
 
@@ -327,7 +344,7 @@ export class Substitutions {
     }
 
     private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
-        pending: mut<List<Step | Resume>>, reports: mut<Reports>, site: Span): boolean {
+        pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
         const head = mapped(this.cache, context.scope, types.applicationHead(type));
         const argumentsList = new TypeList();
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
@@ -351,8 +368,8 @@ export class Substitutions {
         if (prior !== null) {
             this.cache.insert(context.scope, type.index(), prior);
         } else {
-            appendRow(pending, new Resume(context, type, scope, target.template));
-            appendRow(pending, new Step(environment, target.template, "Visit"));
+            appendRow(pending, Step.resume(context, type, scope, target.template));
+            appendRow(pending, Step.visit(environment, target.template));
         }
         return true;
     }
@@ -363,38 +380,40 @@ export class Substitutions {
         if (!reports.admitWork("substitution", 1, site)) return null;
         const previous = this.cache.lookup(key, template.index());
         if (previous !== null) return new TypeId(previous);
-        let pending = createList<Step | Resume>();
-        appendRow(pending, new Step(environment, template, "Visit"));
+        let pending = createList<Step>();
+        appendRow(pending, Step.visit(environment, template));
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             const type = step.type;
             const context = step.context;
             const scope = context.scope;
             if (this.cache.lookup(scope, type.index()) !== null) continue;
-            const kind = types.kind(type);
-            if (step.kind === "Resume") {
-                const result = mapped(this.cache, step.scope, step.template);
+            if (step.sourceTemplate !== null) {
+                const result = mapped(this.cache, step.sourceScope, step.sourceTemplate);
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (step.kind === "Build") {
+                continue;
+            }
+            const kind = types.kind(type);
+            if (step.build) {
                 if (kind === "Application") {
                     if (!this.expand(types, context, type, pending, reports, site)) return null;
                     continue;
                 }
-                const result = rebuild(types, type, scope, this.cache, this.items, reports, site);
+                const result = rebuild(types, type, step.sourceScope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
             } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Interface" || kind === "Application" || libraryKind(kind) !== null) {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
-                appendRow(pending, new Step(context, type, "Build"));
+                appendRow(pending, Step.rebuild(context, type));
                 if (kind === "Callable" || kind === "Application") {
                     if (!reports.admitWork("substitution", 1, site)) return null;
                     const extra = kind === "Callable" ? types.resultType(type) : types.applicationHead(type);
-                    appendRow(pending, new Step(context, extra, "Visit"));
+                    appendRow(pending, Step.visit(context, extra));
                 }
                 for (let end = width; end > 0; end -= 1) {
                     const child = childAt(types, type, end - 1);
-                    appendRow(pending, new Step(context, child, "Visit"));
+                    appendRow(pending, Step.visit(context, child));
                 }
             } else if (kind === "Self" && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
                 this.cache.insert(scope, type.index(), context.self.index());

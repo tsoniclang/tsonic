@@ -194,6 +194,10 @@ may copy the environment descriptor without retaining the input list.
 Discard the interning directory at body closure. The checked program
 can read the argument ranges without opening a substitution cache.
 
+Keep a value requirement's original role as it passes through binders.
+Distinguish ordinary input, union arm and storage until reporting at
+the supplying application.
+
 Check value positions **before** normalization. A variable in an input or
 union arm must eventually denote a value. Propagate the requirement to
 another variable passed into that slot. For example, `T | never` may
@@ -274,7 +278,10 @@ the head as well as the operands. For a new variable, retain an open
 application. For a concrete family, enter its own substitution with the
 already-substituted arguments, and resume the enclosing operation with
 the exact result. Keep the continuation and both environments on the
-iterative stack. Charge the head edge as well as the arguments, even
+iterative stack. A suspended application records the outer image it
+must fill and the inner scope and template whose image it will read.
+Resume only after that inner image has been installed.
+Charge the head edge as well as the arguments, even
 for a family that later discards them. Share subtrees by the same
 substitution cache as ordinary applications.
 

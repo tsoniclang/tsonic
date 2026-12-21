@@ -73,7 +73,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
             if (headers.types().constructorArity(argument) !== headers.types().binderArity(value.owner, index)) return null;
             const reason = headers.requirements().get(value.owner, index);
             if (reason !== null && headers.types().kind(argument) === "Void") {
-                reports.report(Finding.simple(reason, syntax.span(syntax.child(target, index + 1))));
+                reports.report(reason.missing(syntax.span(syntax.child(target, index + 1))));
                 return null;
             }
             headers.requirements().forward(headers.types(), value.owner, index, argument, syntax.span(syntax.child(target, index + 1)));
