@@ -332,6 +332,11 @@ export class Initialization {
 
     field(id: DeclarationId): State { return this.at(id.index(), true, empty); }
 
+    loanTable(): borrow<Loans> {
+        if (this.loans === null) throw new Error("Missing invocation loans");
+        return this.loans;
+    }
+
     ensureLoans(this: mut<Initialization>): mut<Loans> {
         if (this.loans === null) this.loans = new Loans();
         return this.loans;

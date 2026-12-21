@@ -8,7 +8,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { readAccess } from "./operands.js";
-import { dependencies, Requirements } from "./loans.js";
+import { Loans, dependencies, Requirements } from "./loans.js";
 import type { Place } from "./places.js";
 
 class Held {
@@ -68,12 +68,12 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (base === null) throw new Error("Missing lock receiver");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, base.type, reports, Requirements.lock());
     if (sources === null) return false;
-    let loans = writes.ensureLoans();
+    writes.ensureLoans();
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
-        if (!loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, null)) return false;
+        if (!Loans.touch(syntax, writes, rowAt(sources, index).place, readAccess, syntax.span(receiver), reports, null)) return false;
     }
     const place = writes.locate(syntax, bindings.definition(owner), base);
     if (!writes.guards().acquire(syntax, node, place, reports)) return false;
-    loans.bind(writes, node, false, sources, node);
+    Loans.bind(writes, node, false, sources, node);
     return true;
 }

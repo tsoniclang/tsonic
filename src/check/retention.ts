@@ -12,7 +12,7 @@ import type { BodyBuilder } from "./contexts.js";
 import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Place } from "./places.js";
-import { carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
+import { Loans, carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
 import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge implements ImplicitlyCopyable {
@@ -257,18 +257,18 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             Requirements.storage(access));
         if (incoming === null) return false;
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
-        let loans = writes.ensureLoans();
+        writes.ensureLoans();
         if (lifetime.installation()) {
             const contract = headers.types().resultBinding(headers.callableType(syntax, owner));
             let result = ResultDestination.installation(place);
-            if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
+            if (!Loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
         }
         const kind = syntax.kind(place.root);
         const mutableCallback = place.depth === 0 && (kind === "Let" || kind === "UninitializedLet")
             && headers.types().kind(target.storage) === "Callable";
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
-        return loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
-            && loans.install(writes, place, incoming, syntax.span(node), reports);
+        return Loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
+            && Loans.install(writes, place, incoming, syntax.span(node), reports);
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, target.storage, reports, Requirements.replace(place.root));
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)

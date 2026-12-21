@@ -358,6 +358,14 @@ than just the declaration initializer. No runtime test selects a lifetime.
 
 ## Liveness and teardown
 
+The invocation owns both the support graph and the flow journal. For an
+operation changing both, take exclusive access to the invocation once.
+Use binding positions and revisions to find graph entries. Finish reading
+or editing an entry before changing a validity cell or extending a path.
+Reacquire the entry by position if another source needs it. Keep a
+displaced source in the graph for other paths, and retire only the
+overlapping grants on the current path.
+
 Inferred local binding of a returned loan preserves it. A use through a
 derived loan also needs all its supporting origins. The deciding condition
 is a reached path from grant to conflicting event to another demand for

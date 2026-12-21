@@ -249,35 +249,51 @@ export class Loans {
         return position !== null && (!cleanupOnly || this.binding(position).cleanup);
     }
 
-    acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
+    static acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
         destination: NodeId | null): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
             if (source.carried) continue;
-            if (!this.touch(syntax, writes, source.place, source.exclusive ? mutAccess : readAccess, site, reports, destination)) return false;
+            if (!Loans.touch(syntax, writes, source.place, source.exclusive ? mutAccess : readAccess, site, reports, destination)) return false;
             if (source.exclusive && !writes.invalidate(source.place, true, site, reports, null)) return false;
         }
         return true;
     }
 
-    install(this: mut<Loans>, writes: mut<Initialization>, target: Place, sources: List<Support>,
-        site: Span, reports: mut<Reports>): boolean {
-        const next = rowCount(this.bindings);
-        const priorBinding = this.roots.insert(target.root.index(), 0, next);
-        if (priorBinding === null) appendRow(this.bindings, new Loan(target.root, 0, false, createList<Support>(), false));
-        const position = priorBinding ?? next;
+    private remember(this: mut<Loans>, position: uint32, stored: Support, key: uint32): uint32 {
         let loan = editRow(this.bindings, position);
+        if (loan.positions === null) throw new Error("Missing installed support index");
+        const slot = rowCount(loan.sources);
+        const previous = loan.positions.insert(stored.place.id.index(), key, slot);
+        if (previous !== null) return previous;
+        if (stored.cleanup) loan.cleanup = true;
+        if (!stored.carried) appendChild(this.roots, this.children, stored.place.root, new Child(position, loan.revision, slot));
+        appendRow(loan.sources, stored);
+        return slot;
+    }
+
+    static install(writes: mut<Initialization>, target: Place, sources: List<Support>,
+        site: Span, reports: mut<Reports>): boolean {
+        let graph = writes.ensureLoans();
+        const next = rowCount(graph.bindings);
+        const priorBinding = graph.roots.insert(target.root.index(), 0, next);
+        if (priorBinding === null) appendRow(graph.bindings, new Loan(target.root, 0, false, createList<Support>(), false));
+        const position = priorBinding ?? next;
+        let loan = editRow(graph.bindings, position);
         const first = loan.positions === null;
         if (loan.positions === null) loan.positions = new PairIndex();
-        if (!reports.admitWork("access", rowCount(loan.sources) + rowCount(sources), site)) return false;
-        for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
-            const prior = rowAt(loan.sources, index);
+        const count = rowCount(loan.sources);
+        if (!reports.admitWork("access", count + rowCount(sources), site)) return false;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const prior: Support = rowAt(writes.loanTable().binding(position).sources, index);
             const length = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork("access", target.depth + length, site)) return false;
             if (first) {
                 const key = writes.places().supportKey(prior.path, prior.cleanup, prior.carried, prior.exclusive);
-                loan.positions.insert(prior.place.id.index(), key, index);
+                let current = editRow(writes.ensureLoans().bindings, position);
+                if (current.positions === null) throw new Error("Missing installed support index");
+                current.positions.insert(prior.place.id.index(), key, index);
             }
             if (target.depth <= length && projects(writes.placeTable(), prior.path, target)) writes.retire(target.root, index);
         }
@@ -285,36 +301,34 @@ export class Loans {
             const source = rowAt(sources, index);
             if (!reports.admitWork("access", target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const stored = installed(writes.places(), source, target);
-            const slot = rowCount(loan.sources);
             const key = writes.places().supportKey(stored.path, stored.cleanup, stored.carried, stored.exclusive);
-            const previous = loan.positions.insert(stored.place.id.index(), key, slot);
+            const slot = writes.ensureLoans().remember(position, stored, key);
             const backing = stored.place.root;
             const borrowed = !stored.carried && backing.index() > target.root.index();
-            if (previous === null) {
-                if (stored.cleanup) loan.cleanup = true;
-                if (!stored.carried) appendChild(this.roots, this.children, backing, new Child(position, loan.revision, slot));
-                appendRow(loan.sources, stored);
-            }
-            writes.grant(target.root, previous ?? slot, target.root, borrowed ? backing : null);
+            writes.grant(target.root, slot, target.root, borrowed ? backing : null);
         }
         return true;
     }
 
-    bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, exclusive: boolean, sources: owned<List<Support>>,
+    static bind(writes: mut<Initialization>, local: NodeId, exclusive: boolean, sources: owned<List<Support>>,
         lifetime: NodeId): void {
-        const next = rowCount(this.bindings);
-        const prior = this.roots.insert(local.index(), 0, next);
-        const revision: uint32 = prior === null ? 0 : rowAt(this.bindings, prior).revision + 1;
+        let graph = writes.ensureLoans();
+        const next = rowCount(graph.bindings);
+        const prior = graph.roots.insert(local.index(), 0, next);
+        const revision: uint32 = prior === null ? 0 : graph.binding(prior).revision + 1;
         let cleanup = false;
         for (let slot: uint32 = 0; slot < rowCount(sources); slot += 1) {
             const source = rowAt(sources, slot);
             if (source.cleanup) cleanup = true;
-            if (!source.carried) appendChild(this.roots, this.children, source.place.root, new Child(prior ?? next, revision, slot));
+            if (!source.carried) {
+                let current = writes.ensureLoans();
+                appendChild(current.roots, current.children, source.place.root, new Child(prior ?? next, revision, slot));
+            }
             writes.grant(local, slot, lifetime, null);
         }
         const loan = new Loan(local, revision, exclusive, sources, cleanup);
-        if (prior === null) appendRow(this.bindings, loan);
-        else replaceRow(this.bindings, prior, loan);
+        if (prior === null) appendRow(writes.ensureLoans().bindings, loan);
+        else replaceRow(writes.ensureLoans().bindings, prior, loan);
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,
@@ -363,18 +377,20 @@ export class Loans {
         return null;
     }
 
-    touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Access, site: Span, reports: mut<Reports>,
+    static touch(syntax: Syntax, writes: mut<Initialization>, place: Place, access: Access, site: Span, reports: mut<Reports>,
         destination: NodeId | null): boolean {
         // A store displaces children here. The write checks whether the
         // location or its cleanup actually needs the previous backing.
-        if (!access.same(storeAccess) && !this.check(syntax, writes, place.root, site, reports, place, false, destination)) return false;
-        const position = this.roots.lookup(place.root.index(), 1);
+        const graph = writes.loanTable();
+        if (!access.same(storeAccess) && !graph.check(syntax, writes, place.root, site, reports, place, false, destination)) return false;
+        const position = graph.roots.lookup(place.root.index(), 1);
         if (position === null) return true;
-        const children = rowAt(this.children, position);
-        if (!reports.admitWork("access", rowCount(children), site)) return false;
-        for (let index: uint32 = 0; index < rowCount(children); index += 1) {
-            const child = rowAt(children, index);
-            const loan = rowAt(this.bindings, child.binding);
+        const count = rowCount(rowAt(graph.children, position));
+        if (!reports.admitWork("access", count, site)) return false;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const current = writes.loanTable();
+            const child: Child = rowAt(rowAt(current.children, position), index);
+            const loan = current.binding(child.binding);
             if (loan.revision !== child.revision) continue;
             const source = rowAt(loan.sources, child.slot);
             if (!access.exclusive() && !source.exclusive) continue;
@@ -385,12 +401,13 @@ export class Loans {
                 reports.report(Finding.access("LOAN02", site, syntax.span(loan.local)));
                 return false;
             }
-            writes.expire(loan.local, child.slot);
+            const local = loan.local;
+            writes.expire(local, child.slot);
         }
         return true;
     }
 
-    within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: mut<Initialization>, owner: NodeId, contract: ResultBinding,
+    static within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: mut<Initialization>, owner: NodeId, contract: ResultBinding,
         sources: List<Support>, site: Span, reports: mut<Reports>, destination: mut<ResultDestination>): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
         const target = destination.target;
@@ -430,7 +447,8 @@ export class Loans {
                         || matchesPath(writes.placeTable(), contract, position, expected.fieldCount() - depth, incoming)))) permitted = true;
                 }
                 if (permitted) continue;
-                const binding = this.position(root);
+                const graph = writes.loanTable();
+                const binding = graph.position(root);
                 const local = builder.action(root);
                 const alias = local !== null && local.kind === "BindLocal" && !local.access.value();
                 if (current.carried || binding === null || syntax.kind(root) === "Using"
@@ -438,7 +456,7 @@ export class Loans {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
-                const loan = this.binding(binding);
+                const loan = graph.binding(binding);
                 if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
                 for (let slot: uint32 = 0; slot < rowCount(loan.sources); slot += 1) {
                     if (!writes.holds(root, slot)) continue;
@@ -853,18 +871,18 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, storage, reports, Requirements.storage(access));
     if (sources === null) return false;
     if (environment && rowCount(sources) === 0) return true;
-    let loans = writes.ensureLoans();
+    writes.ensureLoans();
     let protection: List<Support> | null = null;
     if (contract !== null) {
         let result = ResultDestination.returning(intercepted && action.kind === "Return");
-        if (!loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports, result)) return false;
+        if (!Loans.within(syntax, builder, headers, writes, scope, contract, sources, syntax.span(operand), reports, result)) return false;
         protection = result.takeProtection();
     }
     const mutableCallback = action.kind === "BindLocal" && syntax.kind(node) === "Let" && headers.types().kind(action.storage) === "Callable";
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
-    if (!loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
-    if (action.kind === "BindLocal") loans.bind(writes, node, access.mutable(), sources, node);
-    else if (action.kind === "Return" && contract !== null) loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
+    if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
+    if (action.kind === "BindLocal") Loans.bind(writes, node, access.mutable(), sources, node);
+    else if (action.kind === "Return" && contract !== null) Loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
     return true;
 }

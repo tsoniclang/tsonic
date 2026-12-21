@@ -5,7 +5,7 @@ import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { resultNeedsCopy, dependencies, exclusiveInvocation, Requirements, Support } from "./loans.js";
+import { Loans, resultNeedsCopy, dependencies, exclusiveInvocation, Requirements, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -226,7 +226,7 @@ class Grants {
         const site = syntax.span(operand.site);
         const exclusive = operand.access.exclusive();
         if (writes.loans !== null && writes.live() && region === null && !operand.access.same(addressAccess)
-            && !writes.loans.touch(syntax, writes, place, operand.access, site, reports, null)) return false;
+            && !Loans.touch(syntax, writes, place, operand.access, site, reports, null)) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
@@ -337,8 +337,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (reports.stopped()) return false;
     }
     if (region === null && writes.live() && rowCount(sources) !== 0) {
-        let loans = writes.ensureLoans();
-        loans.bind(writes, arrow, writing, sources, arrow);
+        Loans.bind(writes, arrow, writing, sources, arrow);
         if (moving && !task.access.same(evaluateAccess)) {
             const prepared = new Operand(arrow, transferAccess, null, null, task.delivery, null, false);
             const environment = writes.places().root(arrow, type);
