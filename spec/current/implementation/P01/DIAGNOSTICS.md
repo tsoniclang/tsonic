@@ -75,6 +75,14 @@ primary and related locations and the published scalar facts. Discard
 the original finding and pending span trail with the session. An empty
 related range needs no backing list.
 
+After a specialization attempt, retain its nonempty request chain
+once for the contiguous group of new findings. Charge each finding for
+the incoming sites and its existing trail in that order before attaching
+the chain. At publication retain the original related location, then the
+existing trail, then the inducing calls nearest first. Omit the first
+call if it is already the original related location. The association
+must survive sorting and ends when the locations have been resolved.
+
 ## Counter ownership
 
 `model/limits` defines `LimitIssue`, the charge site (including the

@@ -1,7 +1,7 @@
 import type { NumericFault } from "./operators.js";
 import { unreachable, type NonVoidKind } from "./core.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
 import { OrderedPositions } from "./order.js";
@@ -19,6 +19,7 @@ export class Finding {
     readonly span: Span;
     readonly related: Span | null;
     readonly trail: List<Span> | null;
+    private requests: uint32 | null;
     readonly expected: Expected | null;
     readonly actual: Actual | null;
     readonly production: Production | null;
@@ -26,6 +27,7 @@ export class Finding {
 
     private constructor(code: SourceCode, span: Span, related: Span | null, expected: Expected | null,
         actual: Actual | null, production: Production | null, spelling: string | null, trail: List<Span> | null) {
+        this.requests = null;
         this.code = code;
         this.span = span;
         this.related = related;
@@ -177,14 +179,13 @@ export class Finding {
         return new Finding(code, count, operand, limit, actual, null, null, null);
     }
 
-    requestedFrom(sites: List<Span>): Finding {
-        let trail = createList<Span>();
-        if (this.trail !== null) {
-            for (let slot: uint32 = 0; slot < rowCount(this.trail); slot += 1) appendRow(trail, rowAt(this.trail, slot));
-        }
-        const first = this.related !== null && compareSpans(this.related, rowAt(sites, 0)) === 0 ? 1 : 0;
-        for (let slot: uint32 = first; slot < rowCount(sites); slot += 1) appendRow(trail, rowAt(sites, slot));
-        return new Finding(this.code, this.span, this.related, this.expected, this.actual, this.production, this.spelling, trail);
+    trailCount(): uint32 { return this.trail === null ? 0 : rowCount(this.trail); }
+
+    requestPosition(): uint32 | null { return this.requests; }
+
+    attach(this: mut<Finding>, position: uint32): void {
+        if (this.requests !== null) throw new Error("Repeated specialization chain");
+        this.requests = position;
     }
 
     static mismatch(code: "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
@@ -229,9 +230,9 @@ export interface SourceIndex {
 export class RelatedSites {
     readonly #items: List<Location> | null;
 
-    constructor(finding: Finding, lines: SourceIndex) {
+    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
         const trail = finding.trail;
-        if (finding.related === null && (trail === null || rowCount(trail) === 0)) {
+        if (finding.related === null && finding.trailCount() === 0 && requests === null) {
             this.#items = null;
         } else {
             let items = createList<Location>();
@@ -239,6 +240,12 @@ export class RelatedSites {
             if (trail !== null) {
                 for (let index: uint32 = 0; index < rowCount(trail); index += 1) {
                     appendRow(items, lines.location(rowAt(trail, index)));
+                }
+            }
+            if (requests !== null) {
+                const first = finding.related !== null && compareSpans(finding.related, rowAt(requests, 0)) === 0 ? 1 : 0;
+                for (let slot: uint32 = first; slot < rowCount(requests); slot += 1) {
+                    appendRow(items, lines.location(rowAt(requests, slot)));
                 }
             }
             this.#items = items;
@@ -262,14 +269,14 @@ export class Diagnostic {
     readonly #primary: Location;
     readonly #related: RelatedSites;
 
-    constructor(finding: Finding, lines: SourceIndex) {
+    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
         this.#code = finding.code;
         this.#expected = finding.expected;
         this.#actual = finding.actual;
         this.#production = finding.production;
         this.#spelling = finding.spelling;
         this.#primary = lines.location(finding.span);
-        this.#related = new RelatedSites(finding, lines);
+        this.#related = new RelatedSites(finding, lines, requests);
     }
 
     code(): SourceCode { return this.#code; }
@@ -452,6 +459,7 @@ export class Reports {
     private allocated: Counter;
     private nestingFailure: LimitIssue | null;
     private findings: List<Finding>;
+    private requests: List<List<Span>> | null;
     private flowDepth: uint32;
 
     beginTrial(this: mut<Reports>): TrialFindings {
@@ -505,6 +513,7 @@ export class Reports {
         this.suspended = 0;
         this.nestingFailure = null;
         this.findings = createList<Finding>();
+        this.requests = null;
         this.flowDepth = 0;
         this.nodes = new Counter("nodes", limits.nodes());
         this.diagnostics = new Counter("diagnostics", limits.diagnostics());
@@ -524,13 +533,20 @@ export class Reports {
     hasErrors(): boolean { return rowCount(this.findings) !== 0; }
     findingCount(): uint32 { return rowCount(this.findings); }
 
-    attachRequests(this: mut<Reports>, first: uint32, sites: List<Span>): boolean {
-        for (let position = first; position < rowCount(this.findings); position += 1) {
-            const finding = rowAt(this.findings, position);
-            if (!this.admitWork("specialization", rowCount(sites), finding.span)
-                || !this.admitWork("specialization", finding.trail === null ? 0 : rowCount(finding.trail), finding.span)) return false;
-            replaceRow(this.findings, position, finding.requestedFrom(sites));
+    attachRequests(this: mut<Reports>, first: uint32, sites: owned<List<Span>>): boolean {
+        const count = rowCount(sites);
+        const end = rowCount(this.findings);
+        if (first === end) return true;
+        if (first > end || count === 0 || this.flowDepth !== 0) throw new Error("Invalid specialization findings");
+        for (let position = first; position < end; position += 1) {
+            const span = rowAt(this.findings, position).span;
+            const previous = rowAt(this.findings, position).trailCount();
+            if (!this.admitWork("specialization", count, span) || !this.admitWork("specialization", previous, span)) return false;
         }
+        if (this.requests === null) this.requests = createList<List<Span>>();
+        const slot = rowCount(this.requests);
+        appendRow(this.requests, sites);
+        for (let position = first; position < end; position += 1) editRow(this.findings, position).attach(slot);
         return true;
     }
 
@@ -619,7 +635,7 @@ export class Reports {
         return this.report(Finding.simple(code, span));
     }
 
-    report(this: mut<Reports>, finding: Finding): boolean {
+    report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0 && !this.diagnostics.admitAt(1, finding.code, finding.span)) return false;
@@ -633,7 +649,13 @@ export class Reports {
             compareFindings(rowAt(this.findings, first), rowAt(this.findings, second)));
         let items = createList<Diagnostic>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
-            appendRow(items, new Diagnostic(rowAt(this.findings, order.at(index)), lines));
+            const finding = rowAt(this.findings, order.at(index));
+            const slot = finding.requestPosition();
+            if (slot === null) appendRow(items, new Diagnostic(finding, lines, null));
+            else {
+                if (this.requests === null) throw new Error("Missing specialization chain");
+                appendRow(items, new Diagnostic(finding, lines, rowAt(this.requests, slot)));
+            }
         }
         return new Diagnostics(items);
     }
