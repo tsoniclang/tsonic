@@ -13,18 +13,26 @@ export type ModuleTarget = uint32 | StandardModule | null;
 
 export class Closure {
     readonly syntax: Syntax;
-    readonly roots: Uint32Vector;
     private readonly edges: List<List<ModuleTarget>>;
 
-    constructor(syntax: owned<Syntax>, roots: owned<Uint32Vector>, edges: owned<List<List<ModuleTarget>>>) {
+    constructor(syntax: owned<Syntax>, edges: owned<List<List<ModuleTarget>>>) {
         if (rowCount(edges) !== syntax.fileCount()) throw new Error("Incomplete dependency graph");
         this.syntax = syntax;
-        this.roots = roots;
         this.edges = edges;
     }
 
     target(file: uint32, edge: uint32): ModuleTarget {
         return rowAt(rowAt(this.edges, file), edge);
+    }
+}
+
+export class DiscoveredProject {
+    readonly closure: Closure;
+    readonly roots: Uint32Vector;
+
+    constructor(closure: owned<Closure>, roots: owned<Uint32Vector>) {
+        this.closure = closure;
+        this.roots = roots;
     }
 }
 
@@ -86,7 +94,7 @@ class Discovery {
 }
 
 export function discover(input: AdmittedProject, roots: Uint32Vector, paths: ModulePaths,
-    reports: mut<Reports>): Closure | null {
+    reports: mut<Reports>): DiscoveredProject | null {
     if (reports.stopped()) return null;
     let discovery = new Discovery(input, roots);
     let files = createList<ParsedFile>();
@@ -118,5 +126,5 @@ export function discover(input: AdmittedProject, roots: Uint32Vector, paths: Mod
         appendRow(edges, row);
     }
     const positions = discovery.close(roots, input.rootCount(), files, edges);
-    return new Closure(new Syntax(files), positions, edges);
+    return new DiscoveredProject(new Closure(new Syntax(files), edges), positions);
 }

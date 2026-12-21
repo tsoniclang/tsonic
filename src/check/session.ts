@@ -29,23 +29,22 @@ export function checkSource(project: SourceProject): Outcome {
     const paths = ModulePaths.create(input, problems);
     if (paths === null) return failedInput(problems);
     let reports = new Reports(input.limits(), problems.takeWork());
-    const closure = discover(input, roots, paths, reports);
-    if (closure === null) return Outcome.limited(reports.limit());
-    const syntax = closure.syntax;
-    const positions = closure.roots;
-    const bindings = bindProject(closure, input.prelude, reports);
+    const discovered = discover(input, roots, paths, reports);
+    if (discovered === null) return Outcome.limited(reports.limit());
+    const bindings = bindProject(discovered.closure, input.prelude, reports);
     if (bindings === null) return Outcome.limited(reports.limit());
+    const syntax = bindings.syntax();
     let headers = resolveHeaders(syntax, bindings, reports);
     if (headers === null) return Outcome.limited(reports.limit());
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) return Outcome.limited(reports.limit());
     let selected: DeclarationId | null = null;
     if (input.isApplication()) {
-        selected = selectApplication(syntax, syntax.file(positions.at(0)), bindings, headers, reports);
+        selected = selectApplication(syntax, syntax.file(discovered.roots.at(0)), bindings, headers, reports);
         if (reports.stopped()) return Outcome.limited(reports.limit());
         if (selected === null) return Outcome.rejected(reports.rejection(syntax));
     }
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
     if (!syntax.admitPass("publication", reports)) return Outcome.limited(reports.limit());
-    return Outcome.accepted(finish(closure, bindings, headers, bodies, selected));
+    return Outcome.accepted(finish(discovered.roots, bindings, headers, bodies, selected));
 }

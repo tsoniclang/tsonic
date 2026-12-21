@@ -283,31 +283,31 @@ export class CheckedUse {
     }
 
     #requireLoop(): void {
-        const form = this.#data.syntax.kind(this.#node);
+        const form = this.#data.bindings.syntax().kind(this.#node);
         if (form !== "While" && form !== "For") throw new Error("Not a loop");
     }
 
     loopInitializer(): NodeRef | null {
         this.#requireLoop();
-        const init = this.#data.syntax.loopInitializer(this.#node);
+        const init = this.#data.bindings.syntax().loopInitializer(this.#node);
         return init === null ? null : issueCredential(this.#data.refs.node, init.index());
     }
 
     loopTest(): NodeRef | null {
         this.#requireLoop();
-        const test = this.#data.syntax.loopTest(this.#node);
+        const test = this.#data.bindings.syntax().loopTest(this.#node);
         return test === null ? null : issueCredential(this.#data.refs.node, test.index());
     }
 
     loopStep(): NodeRef | null {
         this.#requireLoop();
-        const step = this.#data.syntax.loopStep(this.#node);
+        const step = this.#data.bindings.syntax().loopStep(this.#node);
         return step === null ? null : issueCredential(this.#data.refs.node, step.index());
     }
 
     loopBody(): NodeRef {
         this.#requireLoop();
-        return issueCredential(this.#data.refs.node, this.#data.syntax.loopBody(this.#node).index());
+        return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().loopBody(this.#node).index());
     }
 
     jumpTarget(): NodeRef {
@@ -490,7 +490,7 @@ export class CheckedUse {
         if (this.#role !== "ExplicitMove" && this.#role !== "MoveClosure" && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ExternalCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
             && this.#role !== "ResourceBuild" && this.#role !== "ResourceCall" && this.#role !== "FinFrom") throw new Error("Not an invocation");
-        return issueCredential(this.#data.refs.node, this.#data.syntax.child(this.#node, 0).index());
+        return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().child(this.#node, 0).index());
     }
 
     resourceOperation(): ResourceOperation {
@@ -539,7 +539,7 @@ export class CheckedUse {
             && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ExternalCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct" && this.#role !== "FixedArrayZero" && this.#role !== "FixedArrayElements"
             && this.#role !== "ResourceBuild" && this.#role !== "ResourceCall" && this.#role !== "FinFrom") throw new Error("Not an invocation");
-        return this.#data.syntax.argumentCount(this.#node);
+        return this.#data.bindings.syntax().argumentCount(this.#node);
     }
 
     #closure(): borrow<Closure> {
@@ -624,7 +624,7 @@ export class CheckedUse {
                 && action.kind !== "FieldPlace" && action.kind !== "ConditionalFieldWrite"
                 && action.kind !== "InitializeField" && action.kind !== "ReplaceField")) throw new Error("Not a field selection");
         const field = this.#data.bindings.definition(action.field);
-        return this.#data.headers.loanAccess(this.#data.bindings, this.#data.syntax.fieldType(field));
+        return this.#data.headers.loanAccess(this.#data.bindings, this.#data.bindings.syntax().fieldType(field));
     }
 
     originArgument(position: uint32): NodeRef {
@@ -640,7 +640,7 @@ export class CheckedUse {
 
     argumentAt(slot: uint32): NodeRef {
         if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
-        return issueCredential(this.#data.refs.node, this.#data.syntax.argument(this.#node, slot).index());
+        return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().argument(this.#node, slot).index());
     }
 
     receiverPlace(): "Whole" | "Payload" {
@@ -651,13 +651,13 @@ export class CheckedUse {
 
     updatePlace(): "Whole" | "Payload" {
         if (this.#role !== "Compound" && this.#role !== "OperatorUpdate") throw new Error("Not an update");
-        const actual = this.#data.syntax.child(this.#node, 0);
+        const actual = this.#data.bindings.syntax().child(this.#node, 0);
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
     argumentPlace(slot: uint32): "Whole" | "Payload" {
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
-        const actual = this.#data.syntax.argument(this.#node, slot);
+        const actual = this.#data.bindings.syntax().argument(this.#node, slot);
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
@@ -760,7 +760,7 @@ export class CheckedUse {
     }
 
     scope(): ScopeRef {
-        if ((this.#role !== "Block" && this.#data.syntax.kind(this.#node) !== "For") || this.#owner.inventory === null) {
+        if ((this.#role !== "Block" && this.#data.bindings.syntax().kind(this.#node) !== "For") || this.#owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
         return issueCredential(this.#data.refs.scope, this.#data.bindings.scopeOf(this.#node).index());

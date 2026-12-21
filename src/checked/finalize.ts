@@ -1,20 +1,19 @@
 import { checkOperations } from "./operations.js";
-import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
-import { Error, type uint32 } from "../platform/core.js";
+import { Error, type owned, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
 import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./declarations.js";
 import { CheckedProgram } from "./program.js";
 
-export function finish(closure: Closure, bindings: Bindings, headers: Headers, bodies: Bodies,
+export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>,
     selected: DeclarationId | null): CheckedProgram {
-    const syntax = closure.syntax;
+    const syntax = bindings.syntax();
     if (syntax.definitionCount() !== bindings.count() || headers.count() !== bindings.count()
         || bodies.contextCount() !== bindings.count() + bodies.instanceCount()) throw new Error("Unclosed module");
     for (let index: uint32 = 0; index < syntax.fileCount(); index += 1) {
@@ -308,19 +307,19 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     }
     if (scopes + syntax.fileCount() !== bindings.scopeCount() || entries !== bodies.count()) throw new Error("Unclosed module");
     if (selected === null) {
-        const roots = closure.roots;
         if (roots.count() === 0) throw new Error("No library root");
         for (let position: uint32 = 0; position < roots.count(); position += 1) syntax.file(roots.at(position));
-        return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies, chooseRight<ApplicationEntry, Uint32Vector>(roots)));
+        const library = chooseRight<ApplicationEntry, Uint32Vector>(roots);
+        return new CheckedProgram(new ProgramData(bindings, headers, bodies, library));
     }
     const root = bodies.entryFor(selected);
     if (root === null) throw new Error("No published application entry");
-    const file = syntax.file(closure.roots.at(0));
+    const file = syntax.file(roots.at(0));
     const name = file.findName("main");
-    const family = closure.roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
+    const family = roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
     if (family === null || family.first.index() !== selected.index()) {
         throw new Error("Crossed application root");
     }
-    return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies,
-        chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root))));
+    const application = chooseLeft<ApplicationEntry, Uint32Vector>(new ApplicationEntry(file.position, root));
+    return new CheckedProgram(new ProgramData(bindings, headers, bodies, application));
 }

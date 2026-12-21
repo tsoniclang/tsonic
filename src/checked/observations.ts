@@ -109,27 +109,27 @@ export class CheckedDeclaration {
 
     module(): ModuleRef {
         const definition = this.#data.bindings.definition(this.#id);
-        return issueCredential(this.#data.refs.module, this.#data.syntax.fileOf(definition).position);
+        return issueCredential(this.#data.refs.module, this.#data.bindings.syntax().fileOf(definition).position);
     }
     definition(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.definition(this.#id).index()); }
     functionKind(): "Ordinary" | "Async" | "Generator" {
-        return this.#data.syntax.functionKind(this.#data.bindings.definition(this.#id));
+        return this.#data.bindings.syntax().functionKind(this.#data.bindings.definition(this.#id));
     }
     external(): ExternalContract | null {
         const definition = this.#data.bindings.definition(this.#id);
         const position = this.#data.headers.external.position(definition);
         if (position === null) return null;
-        return new ExternalContract(this.#data.headers.external.at(this.#data.syntax, definition, position));
+        return new ExternalContract(this.#data.headers.external.at(this.#data.bindings.syntax(), definition, position));
     }
     declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#id).index()); }
     typeParameterCount(): uint32 {
-        return this.#data.syntax.typeParameterCount(this.#data.bindings.definition(this.#id));
+        return this.#data.bindings.syntax().typeParameterCount(this.#data.bindings.definition(this.#id));
     }
 
     typeParameter(position: uint32): NodeRef {
-        const list = this.#data.syntax.typeParameters(this.#data.bindings.definition(this.#id));
+        const list = this.#data.bindings.syntax().typeParameters(this.#data.bindings.definition(this.#id));
         if (list === null) invalidRange("No type parameters");
-        return issueCredential(this.#data.refs.node, this.#data.syntax.child(list, position).index());
+        return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().child(list, position).index());
     }
 
     containingDeclaration(): DeclarationRef | null {
@@ -137,17 +137,17 @@ export class CheckedDeclaration {
         return parent === null ? null : issueCredential(this.#data.refs.declaration, parent.index());
     }
 
-    isPrivate(): boolean { return this.#data.syntax.restricted(this.#data.bindings.definition(this.#id)); }
+    isPrivate(): boolean { return this.#data.bindings.syntax().restricted(this.#data.bindings.definition(this.#id)); }
 
-    isReadonlyField(): boolean { return this.#data.syntax.readonlyField(this.#data.bindings.definition(this.#id)); }
+    isReadonlyField(): boolean { return this.#data.bindings.syntax().readonlyField(this.#data.bindings.definition(this.#id)); }
 
     decorator(): NodeRef | null {
-        const site = this.#data.syntax.decorator(this.#data.bindings.definition(this.#id));
+        const site = this.#data.bindings.syntax().decorator(this.#data.bindings.definition(this.#id));
         return site === null ? null : issueCredential(this.#data.refs.node, site.index());
     }
 
     nameNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.nameNode(this.#id).index()); }
-    name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
+    name(): string { return this.#data.bindings.syntax().spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#id); }
     resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#id).index()); }
 }
@@ -180,7 +180,7 @@ export class CheckedType {
         if (hook === null || types.open(this.#id)) return null;
         const bodies = this.#data.bodies;
         let entry = bodies.entryFor(hook);
-        if (this.#data.syntax.isTemplate(hook.index())) {
+        if (this.#data.bindings.syntax().isTemplate(hook.index())) {
             const key = types.sequence(null, this.#id);
             entry = key === null ? null : bodies.instanceEntry(hook, key);
         }
@@ -331,7 +331,7 @@ export class CheckedEntry {
 
     name(): string {
         const name = this.#data.bindings.nameNode(this.#record.declaration());
-        return this.#data.syntax.spelling(name);
+        return this.#data.bindings.syntax().spelling(name);
     }
 
     declaration(): DeclarationRef { return issueCredential(this.#data.refs.declaration, this.#record.declaration().index()); }
@@ -358,7 +358,7 @@ export class CheckedEntry {
     containingType(): TypeRef | null {
         const declaration = this.#record.declaration();
         const parent = this.#data.bindings.parent(declaration);
-        if (parent === null || this.#data.syntax.kind(this.#record.functionNode()) === "StaticMethod") return null;
+        if (parent === null || this.#data.bindings.syntax().kind(this.#record.functionNode()) === "StaticMethod") return null;
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const key = context.specialization;
         const receiver = key === null ? this.#data.headers.declaredType(parent) : this.#data.bodies.instance(key).receiver;

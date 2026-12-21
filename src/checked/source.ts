@@ -18,10 +18,10 @@ export class ChildRange {
         this.#node = node;
     }
 
-    count(): uint32 { return this.#data.syntax.childCount(this.#node); }
+    count(): uint32 { return this.#data.bindings.syntax().childCount(this.#node); }
 
     at(position: uint32): NodeRef {
-        const child = this.#data.syntax.child(this.#node, position);
+        const child = this.#data.bindings.syntax().child(this.#node, position);
         return issueCredential(this.#data.refs.node, child.index());
     }
 }
@@ -35,16 +35,16 @@ export class CheckedNode {
         this.#node = node;
     }
 
-    kind(): NodeKind { return this.#data.syntax.kind(this.#node); }
-    span(): Span { return this.#data.syntax.span(this.#node); }
+    kind(): NodeKind { return this.#data.bindings.syntax().kind(this.#node); }
+    span(): Span { return this.#data.bindings.syntax().span(this.#node); }
     functionModifier(): Span | null {
-        const modifier = this.#data.syntax.functionModifier(this.#node);
+        const modifier = this.#data.bindings.syntax().functionModifier(this.#node);
         return modifier === null ? null : modifier.span;
     }
     children(): ChildRange { return new ChildRange(this.#data, this.#node); }
-    exported(): boolean { return this.#data.syntax.isExported(this.#node); }
-    stringValue(): string { return this.#data.syntax.stringValue(this.#node); }
-    name(): string { return this.#data.syntax.spelling(this.#node); }
+    exported(): boolean { return this.#data.bindings.syntax().isExported(this.#node); }
+    stringValue(): string { return this.#data.bindings.syntax().stringValue(this.#node); }
+    name(): string { return this.#data.bindings.syntax().spelling(this.#node); }
 }
 
 export class SourceUnit {
@@ -69,10 +69,10 @@ export class SourceUnit {
     }
 
     node(reference: NodeRef): Read<CheckedNode> {
-        const position = validate(this.#data.refs.node, reference, this.#data.syntax.count());
+        const position = validate(this.#data.refs.node, reference, this.#data.bindings.syntax().count());
         if (!position.ok()) return Read.failure<CheckedNode>(position.issue());
         const node = new NodeId(position.value());
-        if (this.#data.syntax.fileOf(node).position !== this.#file.position) return Read.crossed<CheckedNode>();
+        if (this.#data.bindings.syntax().fileOf(node).position !== this.#file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(this.#data, node));
     }
 }

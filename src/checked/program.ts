@@ -1,3 +1,4 @@
+import type { owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
 import { ContextId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
@@ -11,21 +12,21 @@ import { SourceUnit } from "./source.js";
 export class CheckedProgram {
     readonly #data: ProgramData;
 
-    constructor(data: ProgramData) {
+    constructor(data: owned<ProgramData>) {
         this.#data = data;
     }
 
     root(): CheckedRoot { return new CheckedRoot(this.#data); }
-    modules(): ModuleRange { return new ReferenceRange<ModuleId>(this.#data.refs.module, 0, this.#data.syntax.fileCount()); }
+    modules(): ModuleRange { return new ReferenceRange<ModuleId>(this.#data.refs.module, 0, this.#data.bindings.syntax().fileCount()); }
 
     source(module: ModuleRef): Read<SourceUnit> {
-        const result = validate(this.#data.refs.module, module, this.#data.syntax.fileCount());
+        const result = validate(this.#data.refs.module, module, this.#data.bindings.syntax().fileCount());
         if (!result.ok()) return Read.failure<SourceUnit>(result.issue());
-        return Read.success(new SourceUnit(this.#data, this.#data.syntax.file(result.value())));
+        return Read.success(new SourceUnit(this.#data, this.#data.bindings.syntax().file(result.value())));
     }
 
     link(reference: NodeRef): Read<CheckedLink> {
-        const position = validate(this.#data.refs.node, reference, this.#data.syntax.count());
+        const position = validate(this.#data.refs.node, reference, this.#data.bindings.syntax().count());
         if (!position.ok()) return Read.failure<CheckedLink>(position.issue());
         const node = new NodeId(position.value());
         const binding = this.#data.bindings.link(node);
@@ -48,7 +49,7 @@ export class CheckedProgram {
     }
 
     implementation(head: NodeRef, requirement: DeclarationRef): Read<DeclarationRef> {
-        const site = validate(this.#data.refs.node, head, this.#data.syntax.count());
+        const site = validate(this.#data.refs.node, head, this.#data.bindings.syntax().count());
         if (!site.ok()) return Read.failure<DeclarationRef>(site.issue());
         const bindings = this.#data.bindings;
         const member = validate(this.#data.refs.declaration, requirement, bindings.count());
@@ -75,7 +76,7 @@ export class CheckedProgram {
     }
 
     contexts(reference: NodeRef): Read<ContextRange> {
-        const result = validate(this.#data.refs.node, reference, this.#data.syntax.count());
+        const result = validate(this.#data.refs.node, reference, this.#data.bindings.syntax().count());
         if (!result.ok()) return Read.failure<ContextRange>(result.issue());
         const context = this.#data.bodies.contextFor(new NodeId(result.value()));
         if (context === null) return Read.success(new ReferenceRange<ContextId>(this.#data.refs.context, 0, 0));
@@ -83,7 +84,7 @@ export class CheckedProgram {
     }
 
     use(node: NodeRef, context: ContextRef): Read<CheckedUse> {
-        const position = validate(this.#data.refs.node, node, this.#data.syntax.count());
+        const position = validate(this.#data.refs.node, node, this.#data.bindings.syntax().count());
         if (!position.ok()) return Read.failure<CheckedUse>(position.issue());
         const owner = validate(this.#data.refs.context, context, this.#data.bodies.contextCount());
         if (!owner.ok()) return Read.failure<CheckedUse>(owner.issue());
