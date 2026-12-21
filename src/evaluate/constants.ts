@@ -1,11 +1,11 @@
 import { linkInterface } from "../check/specialize.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import { selectedSignature } from "../check/operations.js";
+import { type BranchOutcome, selectedSignature } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import { ChargeSite } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -13,14 +13,13 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, type ConstantValue, InterfaceValue, isConstant, Location } from "../types/value.js";
+import { aggregate, type ConstantNumber, type ConstantValue, InterfaceValue, isConstant, Location } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { Functions } from "./functions.js";
 import { at, decision, Delivery, eligible, type Fact, Frame, frameBytes, scalarBytes, scratchBytes } from "./frame.js";
 import { drain, leave, release, type Step } from "./release.js";
 import { Layouts, transfer } from "./storage.js";
-
 
 
 const answer: uint32 = 0;
@@ -37,6 +36,30 @@ class Demand {
         this.source = source;
         this.headers = headers;
     }
+}
+
+class Operand implements ImplicitlyCopyable {
+    readonly value: ConstantNumber | boolean | null;
+
+    constructor(value: ConstantNumber | boolean | null) {
+        this.value = value;
+    }
+
+    number(): ConstantNumber | null {
+        if (this.value === true || this.value === false) throw new Error("Expected numeric operand");
+        return this.value;
+    }
+}
+
+const unknownOperand = new Operand(null);
+const trueOperand = new Operand(true);
+const falseOperand = new Operand(false);
+
+function operandOf(fact: Fact): Operand {
+    if (fact === true) return trueOperand;
+    if (fact === false) return falseOperand;
+    if (fact === "Dynamic" || fact === "Fault" || fact === "Absence" || fact.kind !== "Number") return unknownOperand;
+    return new Operand(fact);
 }
 
 export class ScalarFacts {
@@ -417,9 +440,9 @@ export class ScalarFacts {
                         && (this.initializers || this.owner !== null)) {
                         const input = syntax.child(frame.node, 1);
                         reports.suspendEvaluation(frame.active);
-                        const fact = this.query(syntax, builder, types, input, reports, "Operand");
+                        const fact = this.operand(syntax, builder, types, input, reports);
                         reports.resumeEvaluation(frame.active);
-                        if (fact === null || (fact !== "Dynamic" && fact !== "Fault")) return null;
+                        if (fact === null || fact.value !== null) return null;
                     }
                     if (!propagateFault(syntax, types, request, frame.node, stack, value, reports)) return null;
                     continue;
@@ -550,21 +573,34 @@ export class ScalarFacts {
         return value;
     }
 
-    query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
-        reports: mut<Reports>, purpose: "Truth" | "Operand"): Fact | null {
+    truth(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+        reports: mut<Reports>): BranchOutcome | null {
+        const answer = this.query(syntax, builder, types, node, reports, true);
+        if (answer === null) return null;
+        return answer.value === true ? "Then" : answer.value === false ? "Else" : "Either";
+    }
+
+    operand(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+        reports: mut<Reports>): Operand | null {
+        return this.query(syntax, builder, types, node, reports, false);
+    }
+
+    private query(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,
+        reports: mut<Reports>, truth: boolean): Operand | null {
         const site = at(syntax, node, null);
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior !== null) {
             if (builder.preparation.trial() && this.index.lookup(node.index(), deferred) !== null) this.pendingTest = true;
-            return rowAt(this.values, prior);
+            return operandOf(rowAt(this.values, prior));
         }
-        const value = this.read(syntax, builder, types, node, reports, null, site, purpose === "Truth");
+        const value = this.read(syntax, builder, types, node, reports, null, site, truth);
         if (value === null) {
             if (!reports.stopped() && !builder.preparation.pending() && !reports.hasErrors()) throw new Error("Unresolved constant");
             return null;
         }
-        this.remember(node, value);
-        return value;
+        const result = operandOf(value);
+        if (!truth || value !== "Dynamic") this.remember(node, value);
+        return result;
     }
 }

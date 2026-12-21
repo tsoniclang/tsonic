@@ -8,6 +8,12 @@ source function or publish a value. An explicit request or module demand
 runs the selected operations in the exact instance. A nested request
 does not inherit ordinary runtime inputs.
 
+Keep evaluator values, dynamic inputs and faults inside the evaluator.
+Project a branch outcome for flow. For numeric and static operand checks
+return only a proved scalar number or boolean, or an inconclusive answer.
+A stopped or suspended query has no answer. Preserve the separate trial
+record of pending tests even when both edges of a condition remain open.
+
 ## Identity and observation
 
 Only a completed demand has a checked constant. Read it through

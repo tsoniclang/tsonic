@@ -124,12 +124,11 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
 export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<ScalarFacts>, site: NodeId,
     action: Arithmetic, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);
-    const value = facts.query(syntax, builder, types, count, reports, "Operand");
-    if (value === null) return false;
-    if (value === "Dynamic" || value === "Fault") return true;
-    if (value === true || value === false || value === "Absence" || value.kind !== "Number") {
-        throw new Error("Expected a uint32 count");
-    }
+    const fact = facts.operand(syntax, builder, types, count, reports);
+    if (fact === null) return false;
+    const value = fact.number();
+    if (value === null) return true;
+    if (value.domain !== "UInt32") throw new Error("Expected a uint32 count");
     const width = widthOf(action.domain);
     if (value.bits.low < width) return true;
     reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));

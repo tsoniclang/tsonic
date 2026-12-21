@@ -76,9 +76,9 @@ export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, t
     if (action === null || types.kind(action.type) !== "Boolean") return null;
     const result = partitionEdges(syntax, builder, owner, types, test, composed, locals.writes, reports);
     if (result !== null || reports.stopped() || !locals.writes.live()) return result;
-    const truth = locals.constants().query(syntax, builder, types, test, reports, "Truth");
+    const truth = locals.constants().truth(syntax, builder, types, test, reports);
     if (truth === null) return null;
-    return new Edges(truth === true ? "Then" : truth === false ? "Else" : "Either", null);
+    return new Edges(truth, null);
 }
 
 export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinement | null, first: boolean,

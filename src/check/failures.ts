@@ -243,12 +243,10 @@ class FailureGraph {
         }
         if (action.kind === "Arithmetic" || action.kind === "Compound") {
             if (shift(action.operator) || action.operator === "Divide" || action.operator === "Remainder") {
-                const operand = this.facts.query(syntax, builder, types, syntax.child(node, 1), reports, "Operand");
-                if (operand === null) return null;
-                if (operand === "Dynamic" || operand === "Fault") return directFailure;
-                if (operand === true || operand === false || operand === "Absence" || operand.kind !== "Number") {
-                    throw new Error("Expected integer operand");
-                }
+                const fact = this.facts.operand(syntax, builder, types, syntax.child(node, 1), reports);
+                if (fact === null) return null;
+                const operand = fact.number();
+                if (operand === null) return directFailure;
                 const zero = operand.bits.low === 0 && operand.bits.high === 0;
                 if (shift(action.operator)) {
                     if (action.operator === "ShiftRight" || action.policy !== "Checked" || zero) return null;
@@ -261,8 +259,8 @@ class FailureGraph {
             }
             if (action.kind === "Compound") return directFailure;
         }
-        const result = this.facts.query(syntax, builder, types, node, reports, "Operand");
-        return result === "Dynamic" || result === "Fault" ? directFailure : null;
+        const result = this.facts.operand(syntax, builder, types, node, reports);
+        return result !== null && result.value === null ? directFailure : null;
     }
 
     solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, obligations: List<Boundary>,

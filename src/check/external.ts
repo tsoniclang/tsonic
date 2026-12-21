@@ -28,11 +28,12 @@ export function checkConditions(syntax: Syntax, builder: BodyBuilder, headers: H
     for (let index: uint32 = 0; index < count; index += 1) {
         if (contract.parameter(index).condition() !== "ExcludeSignedMinimum") continue;
         const input = syntax.argument(site, index);
-        const operand = facts.query(syntax, builder, types, input, reports, "Operand");
-        if (operand === null) return false;
-        if (operand === "Dynamic" || operand === "Fault") continue;
+        const fact = facts.operand(syntax, builder, types, input, reports);
+        if (fact === null) return false;
+        const operand = fact.number();
+        if (operand === null) continue;
         const domain = numeric(types.kind(types.parameterType(action.target.type, index)));
-        if (domain === null || operand === true || operand === false || operand === "Absence" || operand.kind !== "Number") {
+        if (domain === null) {
             throw new Error("Expected signed input");
         }
         const width = widthOf(domain);

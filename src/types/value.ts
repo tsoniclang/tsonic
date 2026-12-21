@@ -4,7 +4,7 @@ import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { NumericBits } from "../platform/bits.js";
 
@@ -17,7 +17,7 @@ export class ConstantText {
     }
 }
 
-export class ConstantNumber {
+export class ConstantNumber implements ImplicitlyCopyable {
     readonly kind: "Number";
     readonly domain: NumericKind;
     readonly bits: NumericBits;

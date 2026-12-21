@@ -71,10 +71,9 @@ export function namedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
             local = action.local;
             continue;
         }
-        const fact = locals.constants().query(syntax, builder, types, root, reports, "Operand");
+        const fact = locals.constants().operand(syntax, builder, types, root, reports);
         if (fact === null) return "Unavailable";
-        if (fact === "Dynamic" || fact === "Fault" || fact === "Absence") return null;
-        return fact === true || fact === false || fact.kind === "Number" ? types.constant(fact) : null;
+        return fact.value === null ? null : types.constant(fact.value);
     }
 }
 

@@ -295,7 +295,9 @@ A flow truth query cannot assume the result it helps compute. For
 `const result = test(false)`, a read of result behind a runtime
 parameter may be unexecuted. Keep both possibilities while checking
 such a test with no independent answer. An actual execution that reads
-that pending result instead reports CONST02. An explicit static input or
+that pending result instead reports CONST02. Keep the provisional flow
+answer out of the ordinary operand cache. A later demand must still
+observe the producer or diagnose the dependency. An explicit static input or
 a mandatory operand check cannot substitute an unknown value. Ordinary
 recursive calls need only a header for selection; recursion during
 evaluation executes distinct activations and spends the ordinary

@@ -1,6 +1,6 @@
 import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Fact } from "../evaluate/frame.js";
+import type { ConstantNumber } from "../types/value.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -14,9 +14,9 @@ import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";
 import { IndexSelection } from "./operations.js";
 
-function ordinal(fact: Fact): uint32 | null {
-    if (fact === "Dynamic" || fact === "Fault") return null;
-    if (fact === true || fact === false || fact === "Absence" || fact.kind !== "Number" || fact.domain !== "UInt32") {
+function ordinal(fact: ConstantNumber | null): uint32 | null {
+    if (fact === null) return null;
+    if (fact.domain !== "UInt32") {
         throw new Error("Expected a uint32 index");
     }
     return fact.bits.low;
@@ -41,9 +41,9 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Typ
     const base = instance === null ? source : builder.instances.request(instance).type(types, source);
     const extent = types.extent(base);
     if (action.index !== null) return within(syntax, types, node, extent, action.index, reports);
-    const fact = facts.query(syntax, builder, types, syntax.child(node, 1), reports, "Operand");
+    const fact = facts.operand(syntax, builder, types, syntax.child(node, 1), reports);
     if (fact === null) return false;
-    const value = ordinal(fact);
+    const value = ordinal(fact.number());
     if (value === null) return true;
     if (!within(syntax, types, node, extent, value, reports)) return false;
     if (instance === null) builder.settleIndex(node, value);
@@ -71,9 +71,9 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const bounded = domain === "Fin" && types.extent(input.type).index() === extent.index();
     let index: uint32 | null = null;
     if (domain === "UInt32" || domain === "Never") {
-        const fact = locals.constants().query(syntax, builder, types, subscript, reports, "Operand");
+        const fact = locals.constants().operand(syntax, builder, types, subscript, reports);
         if (fact === null) return null;
-        index = ordinal(fact);
+        index = ordinal(fact.number());
         if (index !== null && !within(syntax, types, node, extent, index, reports)) return null;
     } else if (!bounded) {
         reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", domain));
