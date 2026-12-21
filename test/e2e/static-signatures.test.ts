@@ -5,6 +5,22 @@ import { check, good, observe } from "../fixtures/consumer.ts";
 
 const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
 
+test("a suspended callable header contextualizes its operand before literal selection", () => {
+    for (const slot of ["size", "4"]) {
+        const text = "type Probe=Dim<result>;const result:uint32=read(4294967295+0);" + dim +
+            "type Word<N extends comptime<uint32>>=uint32;function read(value:Word<" + slot +
+            ">):uint32{return value;}const size=uint32(4);" + good;
+        const result = check(text);
+        assert.equal(result.kind(), Accepted);
+        const { use, item } = observe(result.program());
+        assert.equal(use(item(1)).constantLow(), 4294967295);
+        const outside = check(text.replace("4294967295", "4294967296"));
+        assert.equal(outside.kind(), Rejected);
+        assert.equal(outside.diagnostics().at(0).code(), "NUM01");
+        assert.equal(outside.diagnostics().at(0).span().start(), text.indexOf("4294967295"));
+    }
+});
+
 test("a module value hides an alias only in a static slot", () => {
     const text = "type size=Dim<size>;const size:uint32=4;";
     const result = check(text + dim + good);

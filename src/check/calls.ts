@@ -2,7 +2,7 @@ import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type ComptimeOperation, type CopyOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
+import { conversionRule, type ComptimeOperation, type CopyOperation, type MoveOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -13,9 +13,9 @@ import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, candidateType, type Methods, commitArguments, mismatch, select, wrongArgument } from "./selection.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
+import { Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, SourceCall, ValueCall } from "./operations.js";
 
-export type NamedCallee = ComptimeOperation | Methods | PatternOperation | Family | CopyOperation | Scalar | OverflowScope;
+export type NamedCallee = ComptimeOperation | Methods | PatternOperation | Family | CopyOperation | MoveOperation | Scalar | OverflowScope;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: Headers,
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | null {
@@ -108,8 +108,8 @@ export function namedCallee(syntax: Syntax, bindings: Bindings, owner: Declarati
     return binding;
 }
 
-export function fixedInput(syntax: Syntax, headers: Headers, builder: BodyBuilder, call: NodeId, callee: NamedCallee | null,
-    child: uint32): TypeId | null {
+export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId, callee: NamedCallee | null,
+    child: uint32, reports: mut<Reports>): TypeId | null {
     if (child === 0) return null;
     const types = headers.types();
     let signature: TypeId;
@@ -120,7 +120,9 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: BodyBuilde
     } else {
         if ((callee.kind !== "Family" && callee.kind !== "Methods") || callee.count() !== 1) return null;
         const only = callee.at(0);
-        if (!headers.resolved(only) || syntax.typeParameterCount(syntax.definition(only.index())) !== 0) return null;
+        const definition = syntax.definition(only.index());
+        if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
+        if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(only), call, reports) || !headers.resolved(only)) return null;
         signature = candidateType(headers, callee, 0);
     }
     if (types.parameterCount(signature) !== syntax.argumentCount(call)) return null;
@@ -230,7 +232,7 @@ function typeTest(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, c
 
 export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, call: NodeId,
     named: NamedCallee | null, literals: PendingOperands | null, expected: TypeId | null, checked: boolean, protectedOperation: boolean,
-    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | Conversion | OverflowAction | null {
+    alternatives: mut<Alternatives> | null, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | Conversion | OverflowAction | null {
     if (!argumentsReady(syntax, call, builder, literals)) return null;
     if (named?.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
     const explicit = syntax.typeArguments(call);
@@ -244,7 +246,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         if (value === null || !commitArguments(syntax, call, builder, headers.types(), value.signature, literals, reports)) return null;
         return value;
     }
-    if (named.kind === "OverflowScope" || named.kind === "ComptimeOperation") {
+    if (named.kind === "OverflowScope" || named.kind === "ComptimeOperation" || named.kind === "MoveOperation") {
         const count = syntax.argumentCount(call);
         if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
         if (count !== 1) {
@@ -252,6 +254,17 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
             return null;
         }
         const input = syntax.argument(call, 0);
+        if (named.kind === "MoveOperation") {
+            const operand = builder.action(syntax.ungroup(input));
+            if (operand?.kind !== "LocalRead") {
+                reports.report(Finding.access("MOVE01", syntax.span(input), syntax.span(syntax.child(call, 0))));
+                return null;
+            }
+            if (!locals.writes.consumeLocal(operand.local, operand.storage, syntax.span(input), reports)) return null;
+            const target = new MoveTarget(operand.type, named);
+            commitCallee(syntax, call, builder, target);
+            return new ExplicitMove(target);
+        }
         if (named.kind === "ComptimeOperation") {
             const literal = literals?.at(syntax.firstArgument(call)) ?? null;
             if (literal !== null && !literal.commit(syntax, builder, headers.types(), input, expected, reports)) return null;
@@ -306,7 +319,7 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,
-    target: ComptimeTarget | MethodSelection | PatternTarget | CopyTarget | ConversionTarget | NamedFunction | OverflowAction): void {
+    target: ComptimeTarget | MethodSelection | PatternTarget | CopyTarget | MoveTarget | ConversionTarget | NamedFunction | OverflowAction): void {
     let callee = syntax.child(call, 0);
     while (syntax.kind(callee) === "GroupedExpression") {
         builder.decide(callee, new EvaluationAction("Group", target.type));

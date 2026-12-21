@@ -57,7 +57,9 @@ class Visit {
         this.update = update !== null;
         this.operator = update ?? numericOperator(syntax.kind(node));
         this.dependent = null;
-        if (this.operator !== null && overloadable(this.operator)) {
+        const form = syntax.kind(node);
+        if (form === "StrictEqual" || form === "StrictNotEqual"
+            || (this.operator !== null && !shift(this.operator) && syntax.childCount(node) === 2)) {
             const left = !this.update && syntax.literalOnly(syntax.child(node, 0));
             const right = syntax.literalOnly(syntax.child(node, 1));
             if (left !== right) this.dependent = left ? 0 : 1;
@@ -66,8 +68,7 @@ class Visit {
         this.checked = checked;
         this.node = node;
         this.resultPosition = resultPosition;
-        this.callee = syntax.kind(node) === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
-        const form = syntax.kind(node);
+        this.callee = form === "Call" ? namedCallee(syntax, bindings, owner, node, reports) : null;
         this.next = form === "For" ? syntax.loopInitializer(node) === null ? 0 : 1
             : form === "UninitializedLet" ? syntax.childCount(node)
             : form === "Let" || form === "Const" ? syntax.childCount(node) - 1
@@ -80,18 +81,18 @@ class Visit {
 
     slot(index: uint32): uint32 { return this.dependent === 0 ? 1 - index : index; }
 
-    childType(this: mut<Visit>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
+    childType(this: mut<Visit>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         reports: mut<Reports>): TypeId | null {
         const kind = syntax.kind(this.node);
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope" || this.callee?.kind === "ComptimeOperation") return this.expected;
-        if (this.operator !== null && overloadable(this.operator)) {
-            if (this.dependent === null) return syntax.literalOnly(this.node) ? this.expected : null;
-            if (this.next === 0) return null;
+        if (this.dependent !== null && this.next === 1) {
             const types = headers.types();
-            this.candidates = candidatesFor(syntax, bindings, types, builder, this.node, this.operator, reports);
-            if (reports.stopped()) return null;
+            if (this.operator !== null && overloadable(this.operator)) {
+                this.candidates = candidatesFor(syntax, bindings, types, builder, this.node, this.operator, reports);
+                if (reports.stopped()) return null;
+            }
             if (this.candidates === null) {
                 const peer = builder.action(syntax.child(this.node, 1 - this.dependent));
                 return peer !== null && numeric(types.kind(peer.type)) !== null ? peer.type : null;
@@ -102,13 +103,14 @@ class Visit {
             if (!headers.resolved(only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
             return types.parameterType(headers.callableType(only), this.dependent);
         }
+        if (this.operator !== null && overloadable(this.operator) && !syntax.literalOnly(this.node)) return null;
         if ((kind === "Assign" || this.update) && this.next === 1) {
             if (this.operator !== null && shift(this.operator)) return headers.types().primitive("UInt32");
             return builder.action(syntax.child(this.node, 0))?.type ?? null;
         }
         const initializer = this.construction?.initializer;
         if (initializer) return headers.types().parameterType(initializer.signature, this.next - 1);
-        if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.callee, this.next);
+        if (kind === "Call") return fixedInput(syntax, headers, builder, this.node, this.callee, this.next, reports);
         if (this.operator === null || comparison(this.operator)) return null;
         if (shift(this.operator) && this.next === 1) return headers.types().primitive("UInt32");
         return this.expected;
@@ -464,7 +466,21 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
         const visit = pending.at(pending.count() - 1);
         const node = visit.node;
         const kind = syntax.kind(node);
-        if (kind === "Call" && visit.next === 1) visit.next = syntax.firstArgument(node);
+        if (kind === "Call" && visit.next === 1) {
+            visit.next = syntax.firstArgument(node);
+            const list = locals.writes.hasTransfers() ? syntax.typeArguments(node) : null;
+            if (list !== null) {
+                const count = syntax.childCount(list);
+                if (!reports.admitWork("flow", count, syntax.span(list))) return null;
+                for (let slot: uint32 = 0; slot < count; slot += 1) {
+                    const term = syntax.child(list, slot);
+                    const source = builder.inputSource(term);
+                    if (source?.kind === "Local" && syntax.kind(source.declaration) === "Const") {
+                        locals.writes.observeInput(term, source.declaration);
+                    }
+                }
+            }
+        }
         const end = kind === "For" ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
             : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
         if (visit.next < end) {
@@ -481,7 +497,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: Head
             const result = kind === "Return" || kind === "Let" || kind === "Const" || (kind === "Assign" && visit.next === 1) || (visit.resultPosition
                 && (kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
             const expected = visit.childType(syntax, bindings, headers, builder, reports);
-            if (reports.stopped()) return null;
+            if (reports.stopped() || builder.preparation.pending()) return null;
             visit.next += 1;
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             pending.append(new Visit(syntax, bindings, owner, child, result, expected,

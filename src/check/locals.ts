@@ -53,7 +53,7 @@ export class LocalFlow {
         destination: "Write" | "Update" | null, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
-        if (binding === null || (binding.kind === "DeclareLocal" && destination !== "Write" && !this.writes.readableLocal(local))) {
+        if (binding === null || (destination !== "Write" && !this.writes.readableLocal(local, binding.kind === "BindLocal"))) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -81,7 +81,7 @@ export class LocalFlow {
                 syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
             return null;
         }
-        const state = builder.action(local)?.kind === "DeclareLocal" ? this.writes.installLocal(local) : "Ready";
+        const state = this.writes.installLocal(local, builder.action(local)?.kind === "BindLocal");
         const action = state === "Empty" ? "InitializeLocal" : state === "Partial" ? "ConditionalLocalWrite" : "ReplaceLocal";
         if (!this.writes.invalidateBinding(local, place.storage, syntax.span(node), reports)) return null;
         return new LocalAction(action, types.primitive("Void"), local, place.storage);

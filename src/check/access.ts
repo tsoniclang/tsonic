@@ -11,7 +11,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { type Action, selectedSignature } from "./operations.js";
 
-type Access = "Evaluate" | "Read" | "Mut" | "Address";
+type Access = "Evaluate" | "Read" | "Mut" | "Move" | "Address";
 
 class Operand {
     readonly kind: "Operand" = "Operand";
@@ -63,7 +63,7 @@ class Grants {
 
     acquire(this: mut<Grants>, syntax: Syntax, operand: Operand, place: Place, reports: mut<Reports>): boolean {
         const site = syntax.span(operand.site);
-        const exclusive = operand.access === "Mut";
+        const exclusive = operand.access === "Mut" || operand.access === "Move";
         const start = exclusive ? 0 : this.firstExclusive ?? this.active.count();
         for (let index = start; index < this.active.count(); index += 1) {
             if (!reports.admitWork("access", 1, site)) return false;
@@ -78,6 +78,7 @@ class Grants {
                 return false;
             }
         }
+        if (operand.access === "Move") return true;
         if (exclusive && this.firstExclusive === null) this.firstExclusive = this.active.count();
         if (operand.access !== "Evaluate") this.active.append(new Grant(operand, place));
         return true;
@@ -134,7 +135,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
 }
 
 export function needsAccessCheck(headers: Headers, action: Action): boolean {
-    if (action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
+    if (action.kind === "ExplicitMove" || action.kind === "OperatorUpdate" || action.kind === "Compound" || (action.kind === "MethodCall" && action.target.access === "Mut")) return true;
     const signature = selectedSignature(action);
     return signature !== null && headers.types().hasMutableInput(signature);
 }
@@ -198,7 +199,9 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         const count = syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
-        if (signature !== null) {
+        if (action.kind === "ExplicitMove") {
+            pending.append(new Operand(syntax.argument(node, 0), "Move", null, null));
+        } else if (signature !== null) {
             pending.append(held.untilReturn());
             scheduleCall(syntax, bindings, headers, pending, node, action, signature);
         } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {

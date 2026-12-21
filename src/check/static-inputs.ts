@@ -83,6 +83,12 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         const formal = headers.typeAt(binder);
         const domain = formal === null ? null : types.staticDomain(formal);
         if (domain === null) return false;
+        const source = builder.inputSource(input);
+        if (source?.kind === "Local" && syntax.kind(source.declaration) === "Const"
+            && !locals.writes.readableLocal(source.declaration, true)) {
+            reports.report(Finding.local("LOCAL01", syntax.span(input), syntax.span(syntax.child(source.declaration, 0))));
+            return false;
+        }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
         if (term === "Unavailable") return false;
         if (term === null) {

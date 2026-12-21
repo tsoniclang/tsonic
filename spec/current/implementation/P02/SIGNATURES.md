@@ -308,6 +308,13 @@ annotations and obligations together. Check application bounds on the
 completed arguments before closing domain obligations. A named argument
 retains its source and its normalized type in the actual checked context.
 
+For a unique, non-generic callable of matching arity, finish a suspended
+header before contextualizing its operands. An unresolved input domain
+is not evidence that an operand has no context. For example, when a
+named static argument selects an alias of uint32, `4294967295 + 0` must
+fit that domain even if checking this call supplies another declaration.
+If no unique signature applies, do not guess an input domain.
+
 ## Declaration inputs
 
 Bind the argument against the original declaration before following

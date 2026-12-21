@@ -133,7 +133,7 @@ export class Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
-    static access(code: "ACCESS01" | "ACCESS02" | "ACCESS03", site: Span, related: Span | null): Finding {
+    static access(code: "ACCESS01" | "ACCESS02" | "ACCESS03" | "MOVE01", site: Span, related: Span | null): Finding {
         return new Finding(code, site, related, null, null, null, null);
     }
 
@@ -344,6 +344,7 @@ function rank(code: SourceCode): uint32 {
         case "CONST03": return 79;
         case "CONST04": return 80;
         case "KIND03": return 81;
+        case "MOVE01": return 82;
     }
 }
 

@@ -94,6 +94,12 @@ The same rule applies within expressions: `x !== null && x > 0 ? x : 0`
 uses the present case in both the comparison and the selected result.
 A whole-slot write between the test and the read needs a fresh test.
 
+`move(value)` transfers a local owner, even when the value is a scalar.
+Reading it again requires reinitialization on every path that reaches the
+read. A plain write to a mutable binding after a move reinstalls the owner.
+The checked operation distinguishes transfer from a copy and records the
+original binding. A borrowed parameter cannot be moved.
+
 An `if`/`else` checks both arms but only combines facts from the ones
 that can continue. For example, after `if (flag) return 0; else x = 1;`,
 a later read of `x` is initialized. Each block has its own scope and exit
@@ -104,8 +110,7 @@ can return to the test and binds each `break` and `continue` to its
 actual enclosing loop. A loop cannot select an overload on the assumption
 that its own choice preserved an earlier presence check.
 
-An open
-template has a checked body, not an executable entry. Functions can return
+An open template has a checked body, not an executable entry. Functions can return
 boolean, text and absence expressions with strict equality, logical
 short-circuiting and conditionals, or a named concrete function. The checker
 distinguishes parameter reads from copies into owned results. A function

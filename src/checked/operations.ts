@@ -267,6 +267,19 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Wrong source endpoint");
             }
         }
+        if (operation.kind === "MoveTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
+            throw new Error("Crossed move intrinsic");
+        }
+        if (operation.kind === "ExplicitMove") {
+            if (form !== "Call" || syntax.childCount(site) !== 2
+                || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target) {
+                throw new Error("Wrong move target");
+            }
+            const operand = bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)));
+            if (operand?.kind !== "LocalRead" || operand.type.index() !== operation.type.index()) {
+                throw new Error("Wrong move operand");
+            }
+        }
         if (operation.kind === "ComptimeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
             throw new Error("Crossed comptime intrinsic");
         }

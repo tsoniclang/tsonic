@@ -325,8 +325,8 @@ export class CheckedUse {
         if (action?.kind === "ComptimeTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "Comptime" || action?.kind === "TypeTest") return this.#data.refs.issue("core", action.target.operation.position);
         if (action?.kind === "PatternTarget") return this.#data.refs.issue("core", action.operation.position);
-        if (action?.kind === "ExplicitCopy") return this.#data.refs.issue("core", action.target.operation.position);
-        if (action?.kind === "CopyTarget") return this.#data.refs.issue("core", action.operation.position);
+        if (action?.kind === "ExplicitCopy" || action?.kind === "ExplicitMove") return this.#data.refs.issue("core", action.target.operation.position);
+        if (action?.kind === "CopyTarget" || action?.kind === "MoveTarget") return this.#data.refs.issue("core", action.operation.position);
         if (action?.kind === "Convert") return this.#data.refs.issue("core", action.target.scalar.position);
         if (action?.kind === "ConversionTarget") return this.#data.refs.issue("core", action.scalar.position);
         return null;
@@ -601,7 +601,7 @@ export class CheckedUse {
     }
 
     callee(): NodeRef {
-        if (this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
+        if (this.#role !== "ExplicitMove" && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.refs.issue("node", this.#data.syntax.child(this.#node, 0).index());
     }
@@ -625,7 +625,7 @@ export class CheckedUse {
     }
 
     argumentCount(): uint32 {
-        if (this.#role !== "OperatorCall" && this.#role !== "OperatorUpdate"
+        if (this.#role !== "OperatorCall" && this.#role !== "OperatorUpdate" && this.#role !== "ExplicitMove"
             && this.#role !== "MethodCall" && this.#role !== "SourceCall" && this.#role !== "ValueCall" && this.#role !== "TypeTest" && this.#role !== "ExplicitCopy" && this.#role !== "Convert"
             && this.#role !== "Construct") throw new Error("Not an invocation");
         return this.#data.syntax.argumentCount(this.#node);
@@ -654,10 +654,11 @@ export class CheckedUse {
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    argumentAccess(slot: uint32): ArgumentAccess {
+    argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {
         if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
         const action = this.#data.bodies.actionAt(this.#node);
         const signature = action === null ? null : selectedSignature(action);
+        if (action?.kind === "ExplicitMove") return "MoveArgument";
         if (signature === null) throw new Error("Missing invocation signature");
         return this.#data.headers.types().parameterAccess(signature, slot);
     }

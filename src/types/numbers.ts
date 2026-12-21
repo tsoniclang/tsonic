@@ -1,5 +1,5 @@
 import type { NumericKind } from "../model/core.js";
-import type { int32, uint32 } from "../platform/core.js";
+import type { uint32 } from "../platform/core.js";
 import { Wide } from "../platform/wide.js";
 import type { Literal } from "./literals.js";
 
@@ -35,16 +35,19 @@ export function signedInteger(domain: NumericKind): boolean {
     return domain === "Int8" || domain === "Int16" || domain === "Int32" || domain === "Int64";
 }
 
-function binaryExponent(numerator: Wide, denominator: Wide): int32 {
-    const difference: int32 = numerator.bits() - denominator.bits();
-    const comparison = difference < 0 ? numerator.shift(-difference).compare(denominator)
-        : numerator.compare(denominator.shift(difference));
-    return comparison < 0 ? difference - 1 : difference;
+function biasedExponent(value: Literal, numeratorBits: uint32, bias: uint32): uint32 {
+    const denominatorBits = value.denominator.bits();
+    if (numeratorBits + bias <= denominatorBits + 1) return 1;
+    const upper = numeratorBits + bias - denominatorBits;
+    const comparison = numeratorBits < denominatorBits
+        ? value.numerator.shift(denominatorBits - numeratorBits).compare(value.denominator)
+        : value.numerator.compare(value.denominator.shift(numeratorBits - denominatorBits));
+    return comparison < 0 ? upper - 1 : upper;
 }
 
-function roundEven(value: Literal, shift: int32): Wide {
-    const above = shift > 0 ? value.numerator.shift(shift) : value.numerator;
-    const below = shift < 0 ? value.denominator.shift(-shift) : value.denominator;
+function roundEven(value: Literal, exponent: uint32, scale: uint32): Wide {
+    const above = scale > exponent ? value.numerator.shift(scale - exponent) : value.numerator;
+    const below = scale < exponent ? value.denominator.shift(exponent - scale) : value.denominator;
     const base = above.quotient(below);
     const midpoint = above.remainder(below).shift(1).compare(below);
     if (midpoint > 0 || (midpoint === 0 && (value.sticky || (base.low() & 1) !== 0))) return base.add(one);
@@ -52,15 +55,15 @@ function roundEven(value: Literal, shift: int32): Wide {
 }
 
 function floatBits(value: Literal, negative: boolean, width: uint32): NumericBits | null {
-    const fraction: int32 = width === 32 ? 23 : 52;
-    const bias: int32 = width === 32 ? 127 : 1023;
+    const fraction: uint32 = width === 32 ? 23 : 52;
+    const bias: uint32 = width === 32 ? 127 : 1023;
     const sign = negative ? one.shift(width - 1) : Wide.of(0);
-    if (value.numerator.bits() === 0) return new NumericBits(sign);
-    const exponent = binaryExponent(value.numerator, value.denominator);
-    if (exponent > bias) return null;
-    const normal = exponent < 1 - bias ? 1 - bias : exponent;
-    const significand = roundEven(value, fraction - normal);
-    const offset = Wide.of(normal + bias - 1).shift(fraction);
+    const numeratorBits = value.numerator.bits();
+    if (numeratorBits === 0) return new NumericBits(sign);
+    const exponent = biasedExponent(value, numeratorBits, bias);
+    if (exponent > 2 * bias) return null;
+    const significand = roundEven(value, exponent, fraction + bias);
+    const offset = Wide.of(exponent - 1).shift(fraction);
     const bits = offset.add(significand);
     if (bits.compare(Wide.of(2 * bias + 1).shift(fraction)) >= 0) return null;
     return new NumericBits(sign.add(bits));

@@ -166,11 +166,15 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
             const node = syntax.child(supplied, slot);
             const domain = types.binderDomain(declaration, slot);
             const literal = syntax.staticLiteral(node);
-            const named = builder.inputSource(node) !== null;
+            const source = builder.inputSource(node);
+            const named = source !== null;
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, types, node, domain, reports);
             else if (named && domain !== null) {
                 if (locals === null) throw new Error("Missing explicit argument scope");
+                if (source.kind === "Local" && !locals.writes.readableInput(node)) {
+                    return Choice.right(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.child(source.declaration, 0))));
+                }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === "Unavailable") return null;
                 actual = input;

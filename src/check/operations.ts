@@ -4,7 +4,7 @@ import type { ScalarValue } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
-import type { ComptimeOperation, PatternOperation, CopyOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -28,7 +28,7 @@ type NamedUse = "FunctionValue" | "FunctionTarget";
 export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
-    | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
+    | Branch | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
     | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
     | SourceCall | ValueCall | ConversionTarget | Conversion;
 
@@ -387,6 +387,28 @@ export class TypeTest {
     constructor(type: TypeId, target: PatternTarget, partition: Partition) {
         this.partition = partition;
         this.type = type;
+        this.target = target;
+    }
+}
+
+export class MoveTarget {
+    readonly kind: "MoveTarget" = "MoveTarget";
+    readonly type: TypeId;
+    readonly operation: MoveOperation;
+
+    constructor(type: TypeId, operation: MoveOperation) {
+        this.type = type;
+        this.operation = operation;
+    }
+}
+
+export class ExplicitMove {
+    readonly kind: "ExplicitMove" = "ExplicitMove";
+    readonly type: TypeId;
+    readonly target: MoveTarget;
+
+    constructor(target: MoveTarget) {
+        this.type = target.type;
         this.target = target;
     }
 }

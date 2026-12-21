@@ -99,7 +99,7 @@ class Frame {
         this.staticInput = staticInput;
         this.next = this.invocation !== null || action.kind === "TypeTest" || action.kind === "InitializeLocal"
             || action.kind === "ReplaceLocal" || action.kind === "ConditionalLocalWrite" || action.kind === "ReplaceParameter"
-            || action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy"
+            || action.kind === "Comptime" || action.kind === "Convert" || action.kind === "ExplicitCopy" || action.kind === "ExplicitMove"
             || action.kind === "CheckOverflow" ? 1 : 0;
     }
 
@@ -163,6 +163,12 @@ class Frame {
             case "MethodCall":
             case "SourceCall": return this.invocation?.output() ?? null;
             case "Discard": return null;
+            case "ExplicitMove": {
+                const operand = decision(builder, syntax.ungroup(syntax.argument(this.node, 0)));
+                if (this.environment === null || operand.kind !== "LocalRead") throw new Error("Missing move source");
+                this.environment.bind(operand.local, null);
+                return right;
+            }
             case "BindLocal":
             case "DeclareLocal":
             case "InitializeLocal":
@@ -250,6 +256,7 @@ function eligible(syntax: Syntax, types: Types, action: Action, required: boolea
     if (executing) {
         switch (action.kind) {
             case "Discard":
+            case "ExplicitMove":
             case "BindLocal":
             case "DeclareLocal":
             case "InitializeLocal":

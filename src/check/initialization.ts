@@ -139,6 +139,7 @@ export class Initialization {
     private readonly refined = new List<uint32>();
     private dependencies: Dependencies | null = null;
     private reachable = true;
+    private transfers = false;
     private reach: InputId | null = null;
     private readyFields: uint32 = 0;
     private fields: uint32 = 0;
@@ -160,13 +161,32 @@ export class Initialization {
 
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
 
-    readableLocal(local: NodeId): boolean { return !this.reachable || this.at(local.index(), false) === "Ready"; }
+    readableLocal(local: NodeId, initialized: boolean): boolean {
+        return !this.reachable || this.at(local.index(), false, initialized ? "Ready" : "Empty") === "Ready";
+    }
+
+    hasTransfers(): boolean { return this.transfers; }
+
+    observeInput(this: mut<Initialization>, site: NodeId, local: NodeId): void {
+        const slot = this.indices.lookup(site.index(), 3);
+        const state = this.readableLocal(local, true) ? "Ready" : "Empty";
+        if (slot !== null) this.cells.at(slot).state = state;
+        else if (state === "Empty") {
+            this.indices.insert(site.index(), 3, this.cells.count());
+            this.cells.append(new Cell(local.index(), state));
+        }
+    }
+
+    readableInput(site: NodeId): boolean {
+        const slot = this.indices.lookup(site.index(), 3);
+        return slot === null || this.cells.at(slot).state === "Ready";
+    }
 
     readableField(field: DeclarationId): boolean { return !this.reachable || this.field(field) === "Ready"; }
 
-    private at(index: uint32, field: boolean): State {
+    private at(index: uint32, field: boolean, initial: State = "Empty"): State {
         const slot = this.indices.lookup(index, field ? 1 : 0);
-        const state = slot === null ? "Empty" : this.cells.at(slot).state;
+        const state = slot === null ? initial : this.cells.at(slot).state;
         if (!isState(state)) throw new Error("Expected initialization fact");
         return state;
     }
@@ -297,7 +317,21 @@ export class Initialization {
 
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
 
-    installLocal(this: mut<Initialization>, local: NodeId): State { return this.install(local.index(), false); }
+    consumeLocal(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
+        if (!this.reachable) return true;
+        if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
+        this.transfers = true;
+        const next = this.cells.count();
+        const previous = this.indices.insert(local.index(), 0, next);
+        if (previous === null) this.cells.append(new Cell(local.index(), "Ready"));
+        this.transition(previous ?? next, "Empty");
+        return true;
+    }
+
+    installLocal(this: mut<Initialization>, local: NodeId, initialized: boolean): State {
+        if (initialized && this.indices.lookup(local.index(), 0) === null) return "Ready";
+        return this.install(local.index(), false);
+    }
 
     private install(this: mut<Initialization>, index: uint32, field: boolean): State {
         const next = this.cells.count();
