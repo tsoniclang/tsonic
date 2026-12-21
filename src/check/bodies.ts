@@ -23,7 +23,7 @@ import { type Bodies, BodyBuilder, CheckedBody, Completion, ScopeExits } from ".
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
     if (!syntax.admitPass("bodies", reports)) return null;
-    const builder = new BodyBuilder(syntax.count());
+    const builder = new BodyBuilder(syntax.count(), bindings);
     const constants = new List<DeclarationId>();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);

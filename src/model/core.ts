@@ -11,7 +11,7 @@ export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "Tr
 
 export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
 export type NonVoidKind = AtomKind | "Callable" | "Union" | "Variable" | "Nominal"
-    | "Self" | "TypeConstructor" | "Application" | "Wildcard";
+    | "StaticValue" | "Self" | "TypeConstructor" | "Application" | "Wildcard";
 
 export function floating(kind: NumericKind): boolean {
     return kind === "Float32" || kind === "Float64";
@@ -117,13 +117,13 @@ export class CopyOperation {
     constructor(position: uint32) { this.position = position; }
 }
 
-export type CoreType = ConstructorBound | Scalar | MutableAccess | Capability;
+export type CoreType = ComptimeOperation | ConstructorBound | Scalar | MutableAccess | Capability;
 export type CoreDeclaration = CoreValue | CoreType;
 export type CoreValue = ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | Scalar | OverflowScope | ReferenceDecorator;
 
 export function typeRole(binding: CoreDeclaration | null): CoreType | null {
     if (binding === null) return null;
-    return binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
+    return binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "Capability" ? binding : null;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreValue | null {

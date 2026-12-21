@@ -107,7 +107,11 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (scanner.kind() === "RParen" && !output(frame, scanner, events, reports)) return false;
                 continue;
             }
-            const form = production === "Bound" && scanner.kind() === "Integer" ? "ArityLiteral" : builtin(scanner);
+            const argument = frame.container === "Argument" || (frame.container === "Top" && production === "Expression");
+            const form = argument && scanner.kind() === "Minus" ? "NegativeArgument"
+                : argument && scanner.kind() === "Integer" ? "IntegerArgument"
+                : argument && keyword(scanner, "true") ? "TrueArgument"
+                : argument && keyword(scanner, "false") ? "FalseArgument" : builtin(scanner);
             const span = scanner.span();
             const decoded = scanner.decodedName();
             if (frame.container === "Group" && frame.first === events.count() && word(scanner.kind())) {
@@ -132,9 +136,15 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (form === null && (scanner.kind() !== "Word" || reserved(scanner))) {
                     return failure(scanner, reports, production === "Result" ? "Result" : "Type", production, word(scanner.kind()));
                 }
+                if (form === "NegativeArgument" && !reports.admitNodes("type", 1, span)) return false;
                 if (!scanner.scan(reports)) return false;
             }
-            if (form !== null) events.leaf(form, span);
+            if (form === "NegativeArgument") {
+                if (scanner.kind() !== "Integer") return failure(scanner, reports, "Type", production, false);
+                events.leaf("Magnitude", scanner.span());
+                events.close(form, scanner.range(span.start(), scanner.end()), events.count() - 1);
+                if (!scanner.scan(reports)) return false;
+            } else if (form !== null) events.leaf(form, span);
             else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
                 if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
                 parents.append(frame);

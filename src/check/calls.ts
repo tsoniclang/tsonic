@@ -26,6 +26,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         const original = value === "Absence" ? null : value.kind === "Family" ? bindings.nameNode(value.at(0))
             : value.kind === "Constant" ? bindings.nameNode(value.owner)
             : value.kind === "Local" ? syntax.child(value.declaration, 0)
+            : value.kind === "StaticParameter" ? syntax.child(value.binder, 0)
             : value.kind === "Parameter" ? syntax.child(syntax.parameter(bindings.definition(owner), value.slot), 0) : null;
         reports.report(Finding.notConstructible(syntax.span(name), original === null ? null : syntax.span(original),
             syntax.spelling(name)));
@@ -99,7 +100,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, types: mut
 export function namedCallee(syntax: Syntax, bindings: Bindings, owner: DeclarationId, call: NodeId,
     reports: mut<Reports>): NamedCallee | null {
     const binding = bindings.callTarget(owner, call);
-    if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "Local"
+    if (binding === null || binding === "Absence" || binding.kind === "Parameter" || binding.kind === "StaticParameter" || binding.kind === "Local"
         || binding.kind === "Constructor" || binding.kind === "Constant" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator") return null;
     if (binding.kind === "Family" && !reports.admitWork("candidate", binding.count(), syntax.span(call))) return null;
     return binding;
@@ -270,6 +271,13 @@ export function checkCall(syntax: Syntax, headers: Headers, builder: mut<BodyBui
         const declaration = named.at(winner.position);
         const signature = winner.signature;
         if (!commitArguments(syntax, call, builder, headers.types(), signature, literals, reports)) return null;
+        const supplied = syntax.typeArguments(call);
+        if (supplied !== null && winner.actuals !== null) {
+            for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {
+                const term = syntax.child(supplied, slot);
+                if (syntax.staticLiteral(term)) builder.decide(term, new EvaluationAction("StaticArgument", winner.actuals.at(slot)));
+            }
+        }
         if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
         if (named.kind === "Methods") {
             const method = named.method(winner.position);

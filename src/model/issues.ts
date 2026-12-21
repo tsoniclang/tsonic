@@ -97,6 +97,10 @@ export class Finding {
         return new Finding(code, span, origin, null, null, null, null);
     }
 
+    static staticArgument(span: Span, binder: Span | null): Finding {
+        return new Finding("KIND03", span, binder, null, null, null, null);
+    }
+
     static kindBound(span: Span): Finding {
         return new Finding("KIND01", span, null, null, null, null, null);
     }
@@ -339,6 +343,7 @@ function rank(code: SourceCode): uint32 {
         case "CONST02": return 78;
         case "CONST03": return 79;
         case "CONST04": return 80;
+        case "KIND03": return 81;
     }
 }
 

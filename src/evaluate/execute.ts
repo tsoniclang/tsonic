@@ -7,7 +7,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ScalarValue } from "./value.js";
+import type { ScalarValue } from "../types/value.js";
 
 class Location {
     readonly kind: "Location" = "Location";

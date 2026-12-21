@@ -20,7 +20,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignField, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, Branch, ClassQualifier, Coalesce, ConstantRead, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess } from "./operations.js";
+import { type Action, Branch, ClassQualifier, Coalesce, ConstantRead, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
 type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
 
@@ -180,6 +180,17 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (target.kind === "Local") {
         return locals.access(syntax, types, builder, node, target.declaration,
             visit.destination(), visit.resultPosition, reports);
+    }
+    if (target.kind === "StaticParameter") {
+        const variable = headers.typeAt(target.binder);
+        if (variable === null) return null;
+        const domain = types.staticDomain(variable);
+        if (domain === null) return null;
+        if (visit.destination() !== null) {
+            reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(syntax.child(target.binder, 0))));
+            return null;
+        }
+        return new StaticRead(domain, variable);
     }
     if (target.kind === "Constant") {
         if (!headers.resolved(target.owner)) return null;

@@ -1,4 +1,4 @@
-import type { ScalarValue } from "../evaluate/value.js";
+import type { ScalarValue } from "../types/value.js";
 import type { NumericBits } from "../types/numbers.js";
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody, CheckedContext } from "../check/contexts.js";
@@ -152,6 +152,26 @@ export class CheckedType {
         const variable = types.variable(this.#id);
         return types.transferBound(variable.declaration, variable.position);
     }
+
+    staticDomain(): TypeRef | null {
+        const domain = this.#data.headers.types().staticDomain(this.#id);
+        return domain === null ? null : this.#data.refs.issue("type", domain.index());
+    }
+
+    staticBoolean(): boolean {
+        const value = this.#data.headers.types().staticValue(this.#id);
+        if (value !== true && value !== false) throw new Error("Not a static boolean");
+        return value;
+    }
+
+    #staticBits(): NumericBits {
+        const value = this.#data.headers.types().staticValue(this.#id);
+        if (value === true || value === false) throw new Error("Not a static integer");
+        return value.bits;
+    }
+
+    staticLow(): uint32 { return this.#staticBits().low; }
+    staticHigh(): uint32 { return this.#staticBits().high; }
 
     constructorArity(): uint32 { return this.#data.headers.types().constructorArity(this.#id); }
 
@@ -363,8 +383,18 @@ export class CheckedUse {
         return action.policy;
     }
 
+    staticParameter(): TypeRef {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "StaticRead") throw new Error("Not a static read");
+        return this.#data.refs.issue("type", action.variable.index());
+    }
+
     #constant(): ScalarValue {
         const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind === "StaticRead" && this.#owner.instance !== null) {
+            const types = this.#data.headers.types();
+            return types.staticValue(this.#owner.instance.type(types, action.variable));
+        }
         const value = action?.kind === "Comptime" ? action.ready(this.#owner.instance?.ordinal ?? 0)
             : action?.kind === "ModuleConstant" ? action.value : null;
         if (value === null) throw new Error("Not a materialized constant");

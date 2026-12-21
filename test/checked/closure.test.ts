@@ -9,7 +9,7 @@ import { resolved } from "../fixtures/declarations.ts";
 
 test("a body builder transfers its stores only once and cannot append after closure", () => {
     const { syntax, bindings, headers, reports } = resolved("export function main(): void {}");
-    const builder = new BodyBuilder(syntax.count());
+    const builder = new BodyBuilder(syntax.count(), bindings);
     const closed = builder.finish(reports);
     assert.throws(() => builder.finish(reports), /Closed bodies/);
     const bodies = checkBodies(syntax, bindings, headers, reports);

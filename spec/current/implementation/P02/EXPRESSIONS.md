@@ -185,6 +185,15 @@ its angle brackets and direct type roots in order. It has a checked use
 but no value type. The invocation reader indexes **only** runtime operands.
 Use the same first-operand rule for checking, ranking, access and publication.
 
+For a literal in a generic slot of a call, defer its domain to candidate
+selection. A speculative fit cannot publish a StaticArgument. Commit only
+the winner's typed term and preserve the argument node. Inside the body,
+StaticRead refers to the lexical binder and has its ordinary scalar type;
+the template cannot supply a concrete value. Resolve a closed read from
+that exact instance's substitution. A static input introduces no runtime
+parameter, implicit evaluation of the call, or new operand. For example,
+`scale<3>(sample())` fixes the shift, not the result of `sample()`.
+
 After an operand, a single opening angle may start a list or be less-than.
 Find a possible matched closer followed by an opening parenthesis using
 tokens (including separate right angles), not a search through raw text.

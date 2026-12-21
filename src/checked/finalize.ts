@@ -58,7 +58,17 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 if (variable.declaration.index() !== declaration.index() || variable.position !== slot) {
                     throw new Error("Crossed type variable");
                 }
-                if (headers.types().constructorArity(type) !== 0) {
+                const domain = headers.types().staticDomain(type);
+                if (domain !== null) {
+                    const bound = syntax.child(binder, 1);
+                    const head = syntax.constraintHead(bound);
+                    const argument = syntax.child(bound, 1);
+                    if (syntax.childCount(binder) !== 2 || syntax.childCount(bound) !== 2
+                        || bodies.useAt(bound, context) !== "StaticBound" || bodies.useAt(head, context) !== "TypeHead"
+                        || bindings.typeBinding(head)?.kind !== "ComptimeOperation"
+                        || headers.typeAt(argument)?.index() !== domain.index()) throw new Error("Invalid static binder");
+                    checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(bound), context, null, domain);
+                } else if (headers.types().constructorArity(type) !== 0) {
                     if (syntax.childCount(binder) !== 2) throw new Error("Missing constructor bound");
                     const bound = syntax.child(binder, 1);
                     const head = syntax.constraintHead(bound);

@@ -246,7 +246,8 @@ export class Substitutions {
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
-            if (types.constructorArity(actual) !== types.binderArity(owner, slot)) return false;
+            if (types.constructorArity(actual) !== types.binderArity(owner, slot)
+                || types.staticDomain(actual)?.index() !== types.binderDomain(owner, slot)?.index()) return false;
             if (this.obligations === null) continue;
             const reason = this.obligations.get(owner, slot);
             if (reason === null) this.obligations.forward(types, owner, slot, actual, site);

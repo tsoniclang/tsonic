@@ -16,7 +16,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
 import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../types/numbers.js";
-import { ConstantNumber, ConstantText, type ScalarValue as Scalar } from "./value.js";
+import { ConstantNumber, ConstantText, type ScalarValue as Scalar } from "../types/value.js";
 
 type Fact = Scalar | "Dynamic" | "Fault";
 
@@ -184,6 +184,9 @@ class Frame {
             }
             case "Comptime": return action.ready(this.instance?.ordinal ?? 0) ?? right ?? "Dynamic";
             case "Numeric": return result(types, action, action.bits);
+            case "StaticRead":
+                if (this.instance === null) return "Dynamic";
+                return types.staticValue(this.instance.type(types, action.variable));
             case "ConstantRead": {
                 if (right !== null) return right;
                 const constant = builder.action(action.definition);
@@ -270,6 +273,7 @@ function eligible(syntax: Syntax, types: Types, action: Action, required: boolea
             return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
         }
         case "Comptime":
+        case "StaticRead":
         case "ConstantRead":
         case "Numeric":
         case "True":

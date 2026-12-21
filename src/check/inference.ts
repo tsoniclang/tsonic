@@ -1,3 +1,4 @@
+import { staticLiteral } from "../signatures/static.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -161,8 +162,14 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
             const node = syntax.child(supplied, slot);
-            const actual = headers.typeAt(node);
-            if (actual === null) return null;
+            const domain = types.binderDomain(declaration, slot);
+            const literal = syntax.staticLiteral(node);
+            const actual = literal ? domain === null ? null : staticLiteral(syntax, types, node, domain, reports) : headers.typeAt(node);
+            if (reports.stopped()) return null;
+            if (actual === null && !literal) return null;
+            if (actual === null || types.staticDomain(actual)?.index() !== domain?.index()) {
+                return Choice.right(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
+            }
             const expected = types.binderArity(declaration, slot);
             const arity = types.constructorArity(actual);
             if (arity !== expected) {
@@ -211,6 +218,9 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
         if (actual === null) return Choice.right(Finding.member("CALL06", site, binder));
+        if (types.staticDomain(actual)?.index() !== types.binderDomain(declaration, slot)?.index()) {
+            return Choice.right(Finding.staticArgument(solution.site(slot), binder));
+        }
         const reason = headers.requirements().get(declaration, slot);
         if (types.kind(actual) === "Void" && reason !== null) return Choice.right(Finding.simple(reason, solution.site(slot)));
         argumentsList.append(actual);

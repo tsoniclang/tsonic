@@ -23,7 +23,18 @@ class Parameter {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-export type ValueBinding = Local | Parameter | ModuleValue | "Absence";
+class StaticParameter {
+    readonly kind: "StaticParameter" = "StaticParameter";
+    readonly owner: DeclarationId;
+    readonly binder: NodeId;
+
+    constructor(owner: DeclarationId, binder: NodeId) {
+        this.owner = owner;
+        this.binder = binder;
+    }
+}
+
+export type ValueBinding = StaticParameter | Local | Parameter | ModuleValue | "Absence";
 
 function operatorPosition(slot: SlotOperator): uint32 {
     switch (slot) {
@@ -54,6 +65,7 @@ class BindingRows {
     owners: Uint32Vector;
     heads: Heads;
     resolutions: Uint32Vector;
+    variables = new PairIndex();
     members = new PairIndex();
     staticMembers = new PairIndex();
     decorators = new PairIndex();
@@ -170,6 +182,32 @@ export class Bindings {
         return owner === null ? null : new NodeId(owner);
     }
 
+    variable(owner: uint32, name: NameId): uint32 | null {
+        const syntax = this.rows.syntax;
+        const local = this.rows.variables.lookup(owner, name.index());
+        if (local !== null) return local;
+        const parent = syntax.containingDeclaration(owner);
+        if (parent === null || syntax.kind(syntax.definition(owner)) === "StaticMethod") return null;
+        return this.rows.variables.lookup(parent, name.index());
+    }
+
+    staticParameter(owner: DeclarationId, name: NameId): StaticParameter | null {
+        const code = this.variable(owner.index(), name);
+        if (code === null) return null;
+        const variable = this.rows.heads.sourceType(code);
+        const syntax = this.rows.syntax;
+        if (syntax.childCount(variable.site) !== 2) return null;
+        const head = syntax.constraintHead(syntax.child(variable.site, 1));
+        return this.typeBinding(head)?.kind === "ComptimeOperation" ? new StaticParameter(variable.owner, variable.site) : null;
+    }
+
+    valueParameter(owner: DeclarationId, name: NameId): NodeId | null {
+        const slot = this.signaturePosition(owner, name);
+        if (slot !== null) return this.rows.syntax.parameter(this.definition(owner), slot);
+        const input = this.staticParameter(owner, name);
+        return input?.owner.index() === owner.index() ? input.binder : null;
+    }
+
     typeBinding(site: NodeId): TypeBinding | CoreType | null {
         const form = this.rows.syntax.kind(site);
         if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
@@ -227,7 +265,7 @@ export class Bindings {
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return new Parameter(position);
-        return this.moduleValue(node);
+        return this.staticParameter(owner, name) ?? this.moduleValue(node);
     }
 
     moduleValue(node: NodeId): ModuleValue | "Absence" | null {
@@ -341,7 +379,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
     const syntax = closure.syntax;
     if (!syntax.admitPass("binding", reports)) return null;
     const rows = new BindingRows(syntax, closure.core);
-    const variables = new PairIndex();
+    const variables = rows.variables;
     const locals = new LexicalNames(syntax.nameCount());
     if (!heads(syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
@@ -361,11 +399,18 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         }
         locals.leave(position);
         if (kind === "Block" || kind === "For") {
-            if (!locals.enter(syntax, syntax.definition(next - 1), node, rows.parameters, reports)) return null;
+            if (!locals.enter(syntax, bindings.declarationAt(next - 1), node, bindings, reports)) return null;
             rows.resolutions.append(syntax.fileCount() + rows.blocks.count());
             rows.owners.append(next - 1);
             rows.blocks.append(position);
             continue;
+        }
+        if (kind === "Parameter") {
+            const owner = bindings.declarationAt(next - 1);
+            const name = syntax.child(node, 0);
+            const binder = bindings.staticParameter(owner, syntax.nameId(name));
+            if (binder?.owner.index() === owner.index()
+                && !reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(binder.binder, 0))))) return null;
         }
         if (kind === "OperatorBase" && !bindOperator(syntax, bindings, rows,
             bindings.declarationAt(next - 1), node, reports)) return null;
@@ -411,12 +456,7 @@ export function bindProject(closure: Closure, reports: mut<Reports>): Bindings |
         if (kind === "TypeName" || kind === "TypeHead") {
             const name = syntax.nameId(node);
             const declaration = next - 1;
-            const parent = syntax.containingDeclaration(declaration);
-            let local = variables.lookup(declaration, name.index());
-            if (local === null && parent !== null && syntax.kind(syntax.definition(declaration)) !== "StaticMethod") {
-                local = variables.lookup(parent, name.index());
-            }
-            let target = local ?? symbols.type(name);
+            let target = bindings.variable(declaration, name) ?? symbols.type(name);
             if (target === 0 && !symbols.broken(name, false) && closure.core.prelude) {
                 const core = typeRole(closure.core.lookup(syntax.spelling(node)));
                 if (core !== null) target = core.position + 1;

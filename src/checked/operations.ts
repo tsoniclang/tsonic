@@ -24,6 +24,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const last = syntax.subtreeEnd(site);
             for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
                 const root = syntax.child(site, slot);
+                if (syntax.staticLiteral(root)) {
+                    const argument = bodies.actionAt(root);
+                    if (argument?.kind !== "StaticArgument" || headers.types().kind(argument.type) !== "StaticValue"
+                        || (syntax.kind(root) === "NegativeArgument" && bodies.useAt(syntax.child(root, 0), context) !== "Magnitude")) {
+                        throw new Error("Missing static argument");
+                    }
+                    continue;
+                }
                 const type = headers.typeAt(root);
                 if (type === null) throw new Error("Missing call annotation");
                 checkAnnotation(bindings, headers, bodies, root, syntax.subtreeEnd(root), context, null, type);
@@ -59,6 +67,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 index = after - 1;
             }
             continue;
+        }
+        if (operation.kind === "StaticRead") {
+            const value = bindings.expressionValue(syntax, declaration, site);
+            if (value === "Absence" || value?.kind !== "StaticParameter"
+                || headers.typeAt(value.binder)?.index() !== operation.variable.index()
+                || headers.types().staticDomain(operation.variable)?.index() !== operation.type.index()) {
+                throw new Error("Crossed static parameter");
+            }
         }
         if (operation.kind === "ConstantRead") {
             const binding = bindings.expressionValue(syntax, declaration, site);
@@ -222,6 +238,17 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || headers.types().parameterCount(signature) !== syntax.argumentCount(site)
                 || headers.types().resultType(signature).index() !== operation.type.index()) {
                 throw new Error("Crossed invocation signature");
+            }
+            if (operation.kind === "MethodCall" || operation.kind === "SourceCall") {
+                const list = syntax.typeArguments(site);
+                if (list !== null) {
+                    for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                        const node = syntax.child(list, slot);
+                        const actual = operation.target.actuals?.at(slot);
+                        const term = syntax.staticLiteral(node) ? bodies.actionAt(node)?.type : headers.typeAt(node);
+                        if (actual === undefined || term?.index() !== actual.index()) throw new Error("Crossed explicit argument");
+                    }
+                }
             }
             if (operation.kind !== "ValueCall" && bodies.actionAt(syntax.ungroup(callee)) !== operation.target) {
                 throw new Error("Wrong source endpoint");

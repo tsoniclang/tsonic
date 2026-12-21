@@ -11,6 +11,18 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
     for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
+        if (role === "StaticArgument") {
+            const term = headers.typeAt(site);
+            if (term === null || headers.types().kind(term) !== "StaticValue" || bodies.parameterAt(site) !== slot) {
+                throw new Error("Missing literal term");
+            }
+            continue;
+        }
+        if (role === "Magnitude") {
+            const parent = headers.typeAt(new NodeId(position - 1));
+            if (parent === null || headers.types().kind(parent) !== "StaticValue") throw new Error("Unbound literal magnitude");
+            continue;
+        }
         if (role === "TypeHead" || role === "TypeName") {
             const owner = bindings.wildcardOwner(site);
             if (owner !== null) {

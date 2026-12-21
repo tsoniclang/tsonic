@@ -1,3 +1,4 @@
+import type { ConstantNumber } from "./value.js";
 import type { AtomKind, NonVoidKind, NumericKind, TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -21,6 +22,7 @@ export function numeric(kind: TypeKind): NumericKind | null {
         case "Nominal":
         case "Application":
         case "Wildcard":
+        case "StaticValue":
         case "TypeConstructor":
         case "Self":
         case "Variable":
@@ -179,7 +181,18 @@ class Wildcard {
     readonly kind: "Wildcard" = "Wildcard";
 }
 
-type TypeRow = Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
+class StaticValue {
+    readonly kind: "StaticValue" = "StaticValue";
+    readonly domain: TypeId;
+    readonly value: ConstantNumber | boolean;
+
+    constructor(domain: TypeId, value: ConstantNumber | boolean) {
+        this.domain = domain;
+        this.value = value;
+    }
+}
+
+type TypeRow = StaticValue | Wildcard | Application | ConstructorType | Self | Primitive | Signature | Variable | Union | Nominal;
 
 export class Types {
     private rows = new List<TypeRow>();
@@ -189,6 +202,9 @@ export class Types {
     private constructors = new PairIndex();
     private applications = new PairIndex();
     private kinds = new PairIndex();
+    private staticDomains = new PairIndex();
+    private bitPatterns = new PairIndex();
+    private constants = new PairIndex();
     private prefixes = new PairIndex();
     private signatures = new PairIndex();
     private modePrefixes = new PairIndex();
@@ -256,6 +272,39 @@ export class Types {
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
         return this.kinds.lookup(owner.index(), position) ?? 0;
+    }
+
+    declareStatic(this: mut<Types>, owner: DeclarationId, position: uint32, domain: TypeId): void {
+        if (this.staticDomains.insert(owner.index(), position, domain.index()) !== null) throw new Error("Duplicate static binder");
+    }
+
+    binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
+        const index = this.staticDomains.lookup(owner.index(), position);
+        return index === null ? null : new TypeId(index);
+    }
+
+    staticDomain(term: TypeId): TypeId | null {
+        const row = this.rows.at(term.index());
+        if (row.kind === "Variable") return this.binderDomain(row.declaration, row.position);
+        return row.kind === "StaticValue" ? row.domain : null;
+    }
+
+    staticValue(term: TypeId): ConstantNumber | boolean {
+        const row = this.rows.at(term.index());
+        if (row.kind !== "StaticValue") throw new Error("Not a closed static argument");
+        return row.value;
+    }
+
+    constant(this: mut<Types>, value: ConstantNumber | boolean): TypeId {
+        const domain = this.primitive(value === true || value === false ? "Boolean" : value.domain);
+        const next = this.bitPatterns.count();
+        const key = value === true || value === false ? value ? 1 : 0
+            : this.bitPatterns.insert(value.bits.low, value.bits.high, next) ?? next;
+        const index = this.count();
+        const prior = this.constants.insert(domain.index(), key, index);
+        if (prior !== null) return new TypeId(prior);
+        this.rows.append(new StaticValue(domain, value));
+        return new TypeId(index);
     }
 
     wildcard(this: mut<Types>): TypeId {

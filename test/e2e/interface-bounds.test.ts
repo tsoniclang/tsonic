@@ -110,7 +110,8 @@ test("an application checks every exact declared contract even when both the ali
     assert.equal(wrong.related().at(0).span().start(), families.indexOf("I<string>"));
     refuse(families + "type Repeated<T extends I<T> & I<T>>=T;", "BIND01");
     refuse(families + "type Bad<T extends I>=T;", "SIG03");
-    refuse(families + "type Bad<T extends I<1>>=T;", "KIND01");
+    const wrongKind = families + "type Bad<T extends I<1>>=T;";
+    assert.equal(refuse(wrongKind, "KIND03").span().start(), wrongKind.indexOf("1>"));
 });
 
 test("recursive and dependent bounds use the full vector and earlier claims without asking a body", () => {

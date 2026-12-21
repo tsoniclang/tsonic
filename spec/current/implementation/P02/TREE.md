@@ -49,6 +49,15 @@ The committed module and its six descendants are 0–6. The function's
 direct children are **2, 3 and 6**, not 2, 3 and 4. Check both intermediate
 groups' exact ranges and uses, not just the leaf and exit.
 
+## Literal generic inputs
+
+An argument position can carry an IntegerArgument, TrueArgument or
+FalseArgument leaf. A NegativeArgument spans the sign through the last
+digit and owns one separately admitted Magnitude leaf for the unsigned
+token. This keeps intervening comments out of the literal decoder.
+The parser never guesses the domain or whether an integer is a constructor
+arity. The binder and the selected declaration own that distinction.
+
 ## Limits
 
 The fifth required `ProjectLimits` argument is the maximum active syntax

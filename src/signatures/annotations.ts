@@ -1,3 +1,4 @@
+import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -90,9 +91,6 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 function resolve(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
     switch (syntax.kind(node)) {
-        case "ArityLiteral":
-            reports.report(Finding.kindBound(syntax.span(node)));
-            return null;
         case "VoidType": return types.primitive("Void");
         case "BooleanType": return types.primitive("Boolean");
         case "StringType": return types.primitive("String");
@@ -132,6 +130,8 @@ export class SignatureFormation {
         if (list === null) return;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
+            const domain = types.binderDomain(id, slot);
+            if (domain !== null) this.annotations.assign(syntax.child(syntax.child(binder, 1), 1), domain);
             const parameter = types.parameter(id, slot);
             this.annotations.assign(binder, parameter);
             this.annotations.assign(syntax.child(binder, 0), parameter);
@@ -182,7 +182,7 @@ export class SignatureFormation {
         const head = application ? syntax.child(node, 0) : node;
         const target = bindings.typeBinding(head);
         if (target === null) return null;
-        if (target.kind === "ConstructorBound" || target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
+        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability" || (target.kind === "Source" && syntax.kind(target.site) === "Interface")) {
             reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
             return null;
         }
@@ -199,6 +199,11 @@ export class SignatureFormation {
             return null;
         }
         const declared = syntax.span(syntax.definitionName(target.site));
+        if (target.position !== null && types.binderDomain(target.owner, target.position) !== null
+            && !directInput && this.kinds.staticBinder(node) === null) {
+            reports.report(Finding.staticArgument(syntax.span(node), declared));
+            return null;
+        }
         const supplied = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null
             ? syntax.typeParameterCount(target.site) : types.binderArity(target.owner, target.position);
@@ -255,7 +260,29 @@ export class SignatureFormation {
         for (let after = end; after > start; after -= 1) {
             const node = new NodeId(after - 1);
             const kind = syntax.kind(node);
-            if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead") continue;
+            if (kind === "BindingName" || kind === "ReceiverName" || kind === "TypeHead" || kind === "Magnitude") continue;
+            const binder = this.kinds.staticBinder(node);
+            if (binder !== null) {
+                if (bindings.wildcardOwner(node) !== null) {
+                    this.annotations.assign(node, types.wildcard());
+                    continue;
+                }
+                const formal = this.annotations.get(binder);
+                if (formal === null) throw new Error("Missing static binder");
+                const domain = types.staticDomain(formal);
+                if (domain === null) throw new Error("Missing static domain");
+                const target = kind === "TypeName" ? bindings.typeBinding(node) : null;
+                const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
+                    : target?.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
+                if (reports.stopped()) return false;
+                if (term !== null && types.staticDomain(term)?.index() === domain.index()) this.annotations.assign(node, term);
+                else if (!reports.report(Finding.staticArgument(syntax.span(node), syntax.span(binder)))) return false;
+                continue;
+            }
+            if (syntax.staticLiteral(node)) {
+                if (direct?.index() !== node.index() && !reports.report(Finding.staticArgument(syntax.span(node), null))) return false;
+                continue;
+            }
             if (kind === "SelfType") {
                 if (self !== null) this.annotations.assign(node, self);
                 else if (!reports.report(Finding.simple("SIG09", syntax.span(node)))) return false;
@@ -327,7 +354,8 @@ export class SignatureFormation {
                 while (syntax.kind(direct) === "GroupedType") direct = syntax.child(direct, 0);
                 const after = syntax.subtreeEnd(argument);
                 if (!this.resolveRange(syntax, bindings, types, argument.index(), after, self, reports,
-                    form === "TypeArguments" && pattern?.index() !== target.index() ? direct : null)) return false;
+                    form === "TypeArguments" && pattern?.index() !== target.index()
+                        && (argument.index() === direct.index() || !syntax.staticLiteral(direct)) ? direct : null)) return false;
                 if (pattern?.index() === target.index()) {
                     const term = this.annotations.get(argument);
                     if (term !== null && types.kind(term) === "Variable") {

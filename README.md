@@ -32,6 +32,14 @@ calls outside that request stay ordinary. Aggregate materialization and
 additional call forms remain open; a prohibited operation on the executed
 path rejects rather than running at import time.
 
+A static generic parameter fixes a typed integer or boolean, not a runtime
+operand. For example, `function scale<N extends comptime<uint32>>(x:int32):int32
+{return x << N;}` shares one checked instance for `scale<3>(x)` and
+`scale<0x3>(y)`. The arguments `x` and `y` are still evaluated at their
+respective calls. Literal arguments, forwarding an outer static parameter
+and inferring it from a nominal input are supported. Named constant
+arguments and fixed arrays are separate steps.
+
 A class introduces a distinct nominal type and a constructor binding.
 A higher-kinded parameter accepts a type constructor. For example,
 `type Twice<F extends typefn<1>,T> = F<F<T>>` turns

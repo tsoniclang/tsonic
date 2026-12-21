@@ -219,7 +219,8 @@ not allocate an array of that arity: compare it against the number of
 supplied arguments. KIND01 rejects a malformed kind or a look-alike
 declaration. Bind the actual core declaration even under a renamed import.
 Record each declaration's ordered kind signature before projecting
-members or aliases. Arity zero denotes an ordinary parameter.
+members or aliases. A positive arity denotes a constructor. For arity
+zero distinguish an ordinary parameter from a static value by its domain.
 
 For `Twice<Box,int32>`, use Twice's first binder to check Box **as a
 constructor**, not as a value type with missing arguments. Inspect exactly
@@ -243,6 +244,32 @@ the exact result. Keep the continuation and both environments on the
 iterative stack. Charge the head edge as well as the arguments, even
 for a family that later discards them. Share subtrees by the same
 substitution cache as ordinary applications.
+
+## Static value parameters
+
+Bind `N extends comptime<uint32>` by declaration, including under a
+renamed import. The same core identity supplies the expression intrinsic
+and the type bound. A static binder takes exactly one boolean or fixed
+integer domain and no additional bound (KIND01). Include that domain in
+the ordered kind signature for overload and implementation matching.
+An instance member sees enclosing class slots; a static member does not.
+Reject redeclaring the slot as a positional parameter or root local.
+
+The generic term store interns a closed StaticValue by scalar domain and
+exact bits, never a text key, untyped integer or runtime singleton type.
+An open Variable keeps its declaration and position. Its staticDomain
+identifies the required domain. The closed term supplies that same domain
+and either staticBoolean or the two integer words. The ordinary scalar
+type itself has no staticDomain. Ordinary substitution and instance keys
+use these terms, including in a nested nominal argument and an alias.
+
+Associate a declared application with the actual binder of each argument
+before resolving the child. A typed static input must have that exact
+domain. Fit literals to the selected slot, with the same width and sign
+rules used for expressions. A mismatched input or a static term used in
+an ordinary type position reports KIND03, relating the binder when known.
+Do not infer a value from a runtime operand or a return type. A structural
+match of an input such as `Dim<N>` against `Dim<4>` can bind N directly.
 
 ## Open function headers
 

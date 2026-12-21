@@ -1,6 +1,6 @@
 import { PairIndex } from "../platform/pair-index.js";
 import { List } from "../platform/list.js";
-import type { ScalarValue } from "../evaluate/value.js";
+import type { ScalarValue } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { Partition, TypeList } from "../types/formation.js";
@@ -13,12 +13,12 @@ import type { NumericBits } from "../types/numbers.js";
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
     | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
 export type DeclarationUse = "Interface" | "Requirement" | "Field" | "Class" | "TypeAlias" | CallableUse;
-export type HeaderUse = "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
+export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
     | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
 type JumpKind = "Break" | "Continue";
-type Evaluation = "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
@@ -27,7 +27,7 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace" | "ReplacePar
 type NamedUse = "FunctionValue" | "FunctionTarget";
 export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
-export type Action = ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
+export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
     | Branch | CopyTarget | ExplicitCopy | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
     | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
     | SourceCall | ValueCall | ConversionTarget | Conversion;
@@ -86,6 +86,17 @@ export class Branch {
         this.refinement = refinement;
         this.type = type;
         this.outcome = outcome;
+    }
+}
+
+export class StaticRead {
+    readonly kind: "StaticRead" = "StaticRead";
+    readonly type: TypeId;
+    readonly variable: TypeId;
+
+    constructor(type: TypeId, variable: TypeId) {
+        this.type = type;
+        this.variable = variable;
     }
 }
 

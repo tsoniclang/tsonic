@@ -146,6 +146,9 @@ function prepare(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
         const signature = selectedSignature(action);
         if (signature !== null && !instance.prepare(types, substitutions, signature, reports, site)) return false;
         switch (action.kind) {
+            case "StaticRead":
+                if (!instance.prepare(types, substitutions, action.variable, reports, site)) return false;
+                break;
             case "Comptime":
                 expansion.requests.append(node);
                 break;

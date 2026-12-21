@@ -1,5 +1,5 @@
 import type { NumericKind } from "../model/core.js";
-import type { NumericBits } from "../types/numbers.js";
+import type { NumericBits } from "./numbers.js";
 
 export class ConstantText {
     readonly kind: "Text" = "Text";

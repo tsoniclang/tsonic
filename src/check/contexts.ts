@@ -1,3 +1,4 @@
+import type { Bindings } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance } from "./instances.js";
@@ -280,8 +281,10 @@ export class BodyBuilder {
     private definitions: List<Definition | null> | null = new List<Definition | null>();
     private declarations: Uint32Vector;
     private sites: Sites;
+    private readonly bindings: Bindings;
 
-    constructor(nodes: uint32) {
+    constructor(nodes: uint32, bindings: Bindings) {
+        this.bindings = bindings;
         this.declarations = new Uint32Vector(nodes);
         this.sites = new Sites(nodes);
     }
@@ -306,7 +309,8 @@ export class BodyBuilder {
         for (let index = start.index(); index < end; index += 1) {
             const type = new NodeId(index);
             const kind = syntax.kind(type);
-            if (kind === "TypeName" || kind === "TypeHead") this.associate(type, kind, declaration, slot);
+            if (kind === "TypeName" || kind === "TypeHead" || kind === "Magnitude") this.associate(type, kind, declaration, slot);
+            else if (syntax.staticLiteral(type)) this.associate(type, "StaticArgument", declaration, slot);
             else if (kind === "SignatureInput") this.associate(type, "SignatureInput", declaration, slot);
             else if (kind === "BindingName") this.associate(type, "SignatureName", declaration, slot);
             else this.associate(type, "Annotation", declaration, slot);
@@ -349,8 +353,10 @@ export class BodyBuilder {
                         continue;
                     }
                     const first = syntax.child(bound, 1);
-                    const constructor = syntax.kind(first) === "ArityLiteral";
-                    this.associate(bound, constructor ? "ConstructorBound" : "ConstraintApplication", declaration, null);
+                    const role = this.bindings.typeBinding(syntax.child(bound, 0));
+                    const constructor = role?.kind === "ConstructorBound";
+                    this.associate(bound, constructor ? "ConstructorBound" : role?.kind === "ComptimeOperation" ? "StaticBound"
+                        : "ConstraintApplication", declaration, null);
                     this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
                     if (constructor) this.associate(first, "ArityLiteral", declaration, null);
                     this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
@@ -445,7 +451,15 @@ export class BodyBuilder {
                 }
             } else if (form === "TypeArguments") {
                 position = syntax.subtreeEnd(node);
-                this.annotation(syntax, syntax.child(node, 0), position, declaration, null);
+                for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
+                    const argument = syntax.child(node, index);
+                    if (syntax.staticLiteral(argument)) {
+                        this.associate(argument, null, declaration, null);
+                        if (syntax.kind(argument) === "NegativeArgument") {
+                            this.associate(syntax.child(argument, 0), "Magnitude", declaration, null);
+                        }
+                    } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
+                }
             } else if (form === "ConstructorTarget") {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;

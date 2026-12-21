@@ -294,6 +294,11 @@ export class Syntax {
         return file.parsed.rows.payloads.at(node.index() - file.start) === 1;
     }
 
+    staticLiteral(site: NodeId): boolean {
+        const form = this.kind(site);
+        return form === "IntegerArgument" || form === "NegativeArgument" || form === "TrueArgument" || form === "FalseArgument";
+    }
+
     typeArguments(call: NodeId): NodeId | null {
         if (this.kind(call) !== "Call" || this.childCount(call) < 2) return null;
         const second = this.child(call, 1);

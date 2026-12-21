@@ -1,8 +1,8 @@
-import { NodeId } from "../model/ids.js";
+import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
-import type { PairIndex } from "../platform/pair-index.js";
+import type { Bindings } from "./scopes.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -37,8 +37,9 @@ export class LexicalNames {
         return name < this.visible.count() ? this.visible.at(name) : 0;
     }
 
-    enter(this: mut<LexicalNames>, syntax: Syntax, definition: NodeId, block: NodeId,
-        parameters: PairIndex, reports: mut<Reports>): boolean {
+    enter(this: mut<LexicalNames>, syntax: Syntax, owner: DeclarationId, block: NodeId,
+        bindings: Bindings, reports: mut<Reports>): boolean {
+        const definition = bindings.definition(owner);
         const outer = syntax.body(definition).index() === block.index();
         const end = syntax.subtreeEnd(block);
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
@@ -48,9 +49,9 @@ export class LexicalNames {
             const name = syntax.child(item, 0);
             const key = syntax.nameId(name).index();
             const previous = this.resolve(key);
-            const slot = outer ? parameters.lookup(definition.index(), key) : null;
-            if (slot !== null || previous > block.index()) {
-                const prior = slot === null ? new NodeId(previous - 1) : syntax.parameter(definition, slot);
+            const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
+            if (parameter !== null || previous > block.index()) {
+                const prior = parameter ?? new NodeId(previous - 1);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }

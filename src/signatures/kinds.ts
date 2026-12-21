@@ -1,3 +1,4 @@
+import { readDomain } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { List } from "../platform/list.js";
@@ -15,7 +16,7 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
     if (binding === null) return 0;
     if (binding.kind === "ConstructorBound" && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
-        if (syntax.kind(argument) === "ArityLiteral") {
+        if (syntax.kind(argument) === "IntegerArgument") {
             const span = syntax.span(argument);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return 0;
             const value = readLiteral(syntax.fileOf(argument).parsed.unit().text(), span, "Integer");
@@ -40,10 +41,12 @@ export class Kinds {
     readonly applications = new List<Application>();
     private constrained = new PairIndex();
     private first = new PairIndex();
+    private arguments = new PairIndex();
     private shapes = new PairIndex();
     private declarations = new PairIndex();
     private restricted = new PairIndex();
     private requests = new PairIndex();
+    private statics = new PairIndex();
 
     declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
@@ -61,6 +64,12 @@ export class Kinds {
                     const head = syntax.constraintHead(bound);
                     const role = bindings.typeBinding(head);
                     if (role === null) continue;
+                    if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) {
+                        const domain = readDomain(syntax, bindings, types, bound);
+                        if (domain !== null) types.declareStatic(owner, position, domain);
+                        else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        continue;
+                    }
                     if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;
@@ -84,8 +93,11 @@ export class Kinds {
                     types.declareTransfer(owner, position, transfer);
                 }
             }
-            const next = this.shapes.count() + 1;
-            shape = this.shapes.insert(shape, arity, next) ?? next;
+            const domain = types.binderDomain(owner, position);
+            const next = this.arguments.count();
+            const input = this.arguments.insert(arity, domain === null ? 0 : domain.index() + 1, next) ?? next;
+            const step = this.shapes.count() + 1;
+            shape = this.shapes.insert(shape, input, step) ?? step;
         }
         this.declarations.insert(owner.index(), 0, shape);
         return true;
@@ -101,6 +113,10 @@ export class Kinds {
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
         if (this.constrained.lookup(owner.index(), 0) !== null) this.applications.append(new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
+            if (types.binderDomain(owner, slot) !== null) {
+                this.statics.insert(syntax.child(target, slot + 1).index(), 0, syntax.child(parameters, slot).index());
+                continue;
+            }
             const arity = types.binderArity(owner, slot);
             if (arity === 0) continue;
             const binder = syntax.child(parameters, slot);
@@ -110,6 +126,11 @@ export class Kinds {
             else if (!reports.report(Finding.kindArgument(syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;
+    }
+
+    staticBinder(node: NodeId): NodeId | null {
+        const index = this.statics.lookup(node.index(), 0);
+        return index === null ? null : new NodeId(index);
     }
 
     binder(node: NodeId): NodeId | null {
