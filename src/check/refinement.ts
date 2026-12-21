@@ -9,13 +9,13 @@ import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
-import { type BranchOutcome, Refinement } from "./operations.js";
+import { type BranchOutcome, Refinement, Refinements } from "./operations.js";
 
 export class Edges {
     readonly outcome: BranchOutcome;
-    readonly refinement: Refinement | null;
+    readonly refinement: Refinements | null;
 
-    constructor(outcome: BranchOutcome, refinement: Refinement | null) {
+    constructor(outcome: BranchOutcome, refinement: Refinements | null) {
         this.outcome = outcome;
         this.refinement = refinement;
     }
@@ -27,7 +27,9 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
     const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
-    return new Edges(outcome, place === null || place.uncertain !== null ? null : new Refinement(place, whenTrue, whenFalse, syntax.span(subject), syntax.span(subject), null));
+    if (place === null || place.uncertain !== null) return new Edges(outcome, null);
+    const proof = syntax.span(subject);
+    return new Edges(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
@@ -41,10 +43,14 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     const action = builder.action(node);
     if (composed !== null) {
         if (positive) return composed;
-        let reversed: Refinement | null = null;
-        for (let fact = composed.refinement; fact !== null; fact = fact.next) {
+        let reversed: Refinements | null = null;
+        const facts = composed.refinement;
+        for (let i: uint32 = 0; facts !== null && i < facts.count(); i += 1) {
+            const fact = facts.at(i);
             if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
-            reversed = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof, reversed);
+            const opposite = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof);
+            if (reversed === null) reversed = new Refinements(opposite);
+            else reversed.prepend(opposite);
         }
         const truth = composed.outcome;
         return new Edges(truth === "Then" ? "Else" : truth === "Else" ? "Then" : truth, reversed);
@@ -81,9 +87,10 @@ export function testEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, t
     return new Edges(truth, null);
 }
 
-export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinement | null, first: boolean,
+export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinements | null, first: boolean,
     site: Span, reports: mut<Reports>): boolean {
-    for (let fact = refinement; fact !== null; fact = fact.next) {
+    for (let i: uint32 = 0; refinement !== null && i < refinement.count(); i += 1) {
+        const fact = refinement.at(i);
         if (!reports.admitWork("flow", 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
         if (types.kind(type) !== "Never") writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
@@ -122,41 +129,54 @@ function allows(outcome: BranchOutcome, truth: boolean): boolean {
     return outcome === "Either" || outcome === (truth ? "Then" : "Else");
 }
 
-function evaluated(left: Refinement | null, right: Refinement | null, writes: Initialization, site: Span,
-    reports: mut<Reports>): Refinement | null {
-    if (left === null) return right;
-    const known = new PairIndex();
-    for (let fact = right; fact !== null; fact = fact.next) {
+function evaluatedLeft(left: Refinements | null, right: Refinements | null, writes: Initialization, site: Span,
+    reports: mut<Reports>): Refinements | null {
+    if (left === null) return null;
+    let known: PairIndex | null = null;
+    for (let i: uint32 = 0; right !== null && i < right.count(); i += 1) {
+        const fact = right.at(i);
+        if (known === null) known = new PairIndex();
         if (!reports.admitWork("flow", 1, site)) return null;
         known.insert(fact.place.id.index(), 0, 0);
     }
-    let result = right;
-    for (let fact: Refinement | null = left; fact !== null; fact = fact.next) {
+    let result: Refinements | null = null;
+    for (let i: uint32 = 0; i < left.count(); i += 1) {
+        const fact = left.at(i);
         if (!reports.admitWork("flow", 1, site)) return null;
-        if (known.lookup(fact.place.id.index(), 0) !== null) continue;
+        if (known !== null && known.lookup(fact.place.id.index(), 0) !== null) continue;
         const current = writes.view(fact.place);
-        result = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof, result);
+        const addition = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof);
+        if (result === null) result = new Refinements(addition);
+        else result.prepend(addition);
     }
     return result;
 }
 
-function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, evaluatedFacts: Refinement | null,
-    right: BranchOutcome, runs: boolean, skips: boolean, site: Span, reports: mut<Reports>): Edges | null {
+function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, additions: Refinements | null,
+    rightFacts: Refinements | null, right: BranchOutcome, runs: boolean, skips: boolean, site: Span,
+    reports: mut<Reports>): Edges | null {
     const direct = runs && allows(right, and);
     const indirect = runs && allows(right, !and);
-    let combined: Refinement | null = null;
-    for (let fact = evaluatedFacts; fact !== null; fact = fact.next) {
-        if (!reports.admitWork("flow", 1, site)) return null;
-        const conditional = and ? fact.whenTrue : fact.whenFalse;
-        const negative = and ? fact.whenFalse : fact.whenTrue;
-        const skipped = writes.view(fact.place);
-        const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
-            : indirect ? negative : skipped;
-        if (other === null) return null;
-        const yes = direct ? conditional : types.primitive("Never");
-        const no = skips || indirect ? other : types.primitive("Never");
-        combined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
-            and ? fact.trueProof : null, and ? null : fact.falseProof, combined);
+    let combined: Refinements | null = null;
+    for (let group: uint32 = 0; group < 2; group += 1) {
+        const facts = group === 0 ? additions : rightFacts;
+        if (facts === null) continue;
+        for (let i: uint32 = 0; i < facts.count(); i += 1) {
+            const fact = facts.at(i);
+            if (!reports.admitWork("flow", 1, site)) return null;
+            const conditional = and ? fact.whenTrue : fact.whenFalse;
+            const negative = and ? fact.whenFalse : fact.whenTrue;
+            const skipped = writes.view(fact.place);
+            const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
+                : indirect ? negative : skipped;
+            if (other === null) return null;
+            const yes = direct ? conditional : types.primitive("Never");
+            const no = skips || indirect ? other : types.primitive("Never");
+            const joined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
+                and ? fact.trueProof : null, and ? null : fact.falseProof);
+            if (combined === null) combined = new Refinements(joined);
+            else combined.prepend(joined);
+        }
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
@@ -167,7 +187,7 @@ export class ExpressionChoice {
     private readonly live: boolean;
     private readonly split: Split;
     private readonly runs: boolean;
-    private readonly test: Refinement | null;
+    private readonly test: Refinements | null;
     private readonly site: Span;
     readonly order: ArmOrder;
     private first: boolean;
@@ -223,10 +243,11 @@ export class ExpressionChoice {
         if (this.order.logical()) {
             const right = testEdges(syntax, builder, owner, types, syntax.child(node, 1), composed, locals, reports);
             if (reports.stopped()) return false;
-            const facts = evaluated(this.test, right === null ? null : right.refinement, writes, this.site, reports);
+            const facts = right === null ? null : right.refinement;
+            const additions = evaluatedLeft(this.test, facts, writes, this.site, reports);
             if (reports.stopped() || !this.alternate(writes, types, reports)) return false;
-            this.result = logicalResult(types, writes, this.order.firstWhenTrue(), facts, right === null ? "Either" : right.outcome,
-                this.first, this.second, this.site, reports);
+            this.result = logicalResult(types, writes, this.order.firstWhenTrue(), additions, facts,
+                right === null ? "Either" : right.outcome, this.first, this.second, this.site, reports);
             if (this.result === null) return false;
         } else if (this.order.coalescing() && !this.alternate(writes, types, reports)) return false;
         writes.enter(this.live);

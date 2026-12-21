@@ -11,7 +11,7 @@ import type { ArgumentAccess, Partition, ReceiverAccess, Environment } from "../
 import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
-import { Error, type ImplicitlyCopyable, invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
 type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
@@ -86,16 +86,38 @@ export class Refinement {
     readonly whenFalse: TypeId;
     readonly trueProof: Span | null;
     readonly falseProof: Span | null;
-    readonly next: Refinement | null;
 
     constructor(place: Place, whenTrue: TypeId, whenFalse: TypeId, trueProof: Span | null,
-        falseProof: Span | null, next: Refinement | null) {
+        falseProof: Span | null) {
         this.trueProof = trueProof;
         this.falseProof = falseProof;
-        this.next = next;
         this.place = place;
         this.whenTrue = whenTrue;
         this.whenFalse = whenFalse;
+    }
+}
+
+export class Refinements {
+    private readonly first: Refinement;
+    private additional: List<Refinement> | null;
+
+    constructor(first: owned<Refinement>) {
+        this.first = first;
+        this.additional = null;
+    }
+
+    prepend(this: mut<Refinements>, fact: owned<Refinement>): void {
+        if (this.additional === null) this.additional = createList<Refinement>();
+        appendRow(this.additional, fact);
+    }
+
+    count(): uint32 { return this.additional === null ? 1 : rowCount(this.additional) + 1; }
+
+    at(index: uint32): borrow<Refinement> {
+        const extra = this.additional === null ? 0 : rowCount(this.additional);
+        if (index === extra) return this.first;
+        if (this.additional === null || index > extra) invalidRange("Invalid branch fact");
+        return rowAt(this.additional, extra - index - 1);
     }
 }
 
@@ -121,9 +143,9 @@ export class Branch {
     readonly kind: "Branch";
     readonly type: TypeId;
     readonly outcome: BranchOutcome;
-    readonly refinement: Refinement | null;
+    readonly refinement: Refinements | null;
 
-    constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinement | null) {
+    constructor(type: TypeId, outcome: BranchOutcome, refinement: Refinements | null) {
         this.kind = "Branch";
         this.refinement = refinement;
         this.type = type;

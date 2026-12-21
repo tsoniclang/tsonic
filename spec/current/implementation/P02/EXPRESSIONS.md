@@ -655,6 +655,14 @@ possibly nothing. Equality to the canonical absence value and negation
 use the same two edges. A tested call result can make an edge impossible
 without turning a later call into a narrowed access.
 
+Keep branch facts in a finite sequence, with room for the first fact
+and separate storage only for additional facts. Apply newest first.
+For a logical expression, the right operand supplies the final fact for
+each place that it tests. Before restoring the skipped edge, record the
+evaluated type of each remaining left place. Process those additions
+then the right facts against the skipped state. Negation exchanges both
+the types and their proof spans. Charge each visited fact in order.
+
 A stable place begins at an actual binding, parameter or receiver.
 Intern projections under their parent using the selected field declaration
 and the instantiated storage type. Use this same identity in conditional
