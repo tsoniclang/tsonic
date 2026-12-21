@@ -384,6 +384,12 @@ installations can produce a separate list of the active supports. Even
 an empty filtered list is the complete answer. A missing binding is a
 different result. Read any reuse revision from the same binding.
 
+For replacement analysis the first saved observation owns its backing
+records. A repeat of a stable revision refers to the first observation
+by position. Index each use site directly to that owner when building
+the graph. Keep the demanding site for propagation and diagnostics.
+Rewinding a repeat leaves its owner and revision index intact.
+
 Select the destination before checking a result bound. A constructor
 installation qualifies paths by the field being installed. An intercepted
 return collects the actual backing places reached through parent grants

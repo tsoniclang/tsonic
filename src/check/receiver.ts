@@ -3,7 +3,7 @@ import type { Span } from "../model/span.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
@@ -103,7 +103,7 @@ class Observation {
     readonly saved: Backings | null;
     readonly prior: uint32 | null;
 
-    constructor(owner: DeclarationId, site: NodeId, saved: Backings | null, prior: uint32 | null) {
+    constructor(owner: DeclarationId, site: NodeId, saved: owned<Backings | null>, prior: uint32 | null) {
         this.owner = owner;
         this.site = site;
         this.saved = saved;
@@ -205,7 +205,7 @@ class ReplacementGraph {
     record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Observation,
         position: uint32, reports: mut<Reports>): boolean {
         if (source.saved !== null || source.prior !== null) {
-            this.uses.insert(source.site.index(), 0, position);
+            this.uses.insert(source.site.index(), 0, source.prior ?? position);
             return true;
         }
         const node = source.site;
@@ -292,8 +292,7 @@ class ReplacementGraph {
             if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
             const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
             if (holding !== null) {
-                const use = rowAt(operations, holding);
-                const saved = use.prior === null ? use.saved : rowAt(operations, use.prior).saved;
+                const saved = rowAt(operations, holding).saved;
                 if (saved === null) throw new Error("Missing receiver backing");
                 if (!this.trace(syntax, owner, site, saved, path, reports)) return false;
                 continue;
