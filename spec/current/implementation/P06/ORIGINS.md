@@ -271,6 +271,15 @@ on which it depends. Ordinary overlapping arguments remain ACCESS03.
 A write through a child uses the child authority and reaches the actual
 place even if an error is raised afterwards.
 
+Keep one current binding per local. In the reverse index for a backing,
+store the binding position, its revision and the source slot. Installing
+another projection extends the same binding. A fresh bind at the same
+local advances its revision once per admitted visit. Skip retired
+revisions before reading any slot, including when a new list reuses
+that slot number. Charge the complete reverse scan in insertion order.
+Only the current binding owns its source list and determines exclusivity,
+the overlapping place and pending-return protection.
+
 During construction, an empty loan field takes a location, not an owned
 value. A ready mutable field receives a value through that location.
 A read field cannot be updated. These are different operations even

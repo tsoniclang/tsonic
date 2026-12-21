@@ -4,7 +4,7 @@ import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -101,6 +101,7 @@ function throughLoan(syntax: Syntax, builder: BodyBuilder, headers: Headers, pla
 }
 
 class Loan {
+    readonly revision: uint32;
     readonly local: NodeId;
     readonly mode: Permission;
     readonly sources: List<Support>;
@@ -108,9 +109,10 @@ class Loan {
     cleanup: boolean;
     pending: boolean;
 
-    constructor(local: NodeId, mode: Permission, sources: List<Support>) {
+    constructor(local: NodeId, revision: uint32, mode: Permission, sources: List<Support>, cleanup: boolean) {
+        this.revision = revision;
         this.positions = null;
-        this.cleanup = false;
+        this.cleanup = cleanup;
         this.pending = false;
         this.local = local;
         this.mode = mode;
@@ -119,17 +121,14 @@ class Loan {
 }
 
 class Child {
-    readonly loan: Loan;
-    readonly source: Place;
-    readonly exclusive: boolean;
-
+    readonly binding: uint32;
+    readonly revision: uint32;
     readonly slot: uint32;
 
-    constructor(loan: Loan, source: Place, exclusive: boolean, slot: uint32) {
+    constructor(binding: uint32, revision: uint32, slot: uint32) {
+        this.binding = binding;
+        this.revision = revision;
         this.slot = slot;
-        this.exclusive = exclusive;
-        this.loan = loan;
-        this.source = source;
     }
 }
 
@@ -159,51 +158,52 @@ export function readCallable(syntax: Syntax, sources: List<Support>, site: Span,
 }
 
 class Demand {
-    readonly loan: Loan;
+    readonly binding: uint32;
     readonly part: Place | null;
 
-    constructor(loan: Loan, part: Place | null) {
-        this.loan = loan;
+    constructor(binding: uint32, part: Place | null) {
+        this.binding = binding;
         this.part = part;
     }
 }
 
-class Family {
-    binding: Loan | null;
-    children: List<Child>;
-
-    constructor() {
-        this.binding = null;
-        this.children = createList<Child>();
+function supportKey(positions: mut<PairIndex>, source: Support): uint32 {
+    let key: uint32 = (source.cleanup ? 4 : 0) + (source.carried ? 2 : 0) + (source.exclusive ? 1 : 0);
+    const path = source.path;
+    if (path !== null) {
+        for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
+            const next = positions.count() + 8;
+            key = positions.insert(key, path.field(index).index(), next) ?? next;
+        }
     }
+    return key;
+}
+
+// Root key 0 selects the local binding, key 1 its dependents as backing.
+// No row in either list holds a reference into the other.
+function appendChild(roots: mut<PairIndex>, children: mut<List<List<Child>>>, backing: NodeId, child: Child): void {
+    const next = rowCount(children);
+    const prior = roots.insert(backing.index(), 1, next);
+    if (prior === null) appendRow(children, createList<Child>());
+    appendRow(editRow(children, prior ?? next), child);
 }
 
 export class Loans {
-    private readonly roots: PairIndex;
+    private roots: PairIndex;
     private paths: PairIndex | null;
-    private families: List<Family>;
+    private bindings: List<Loan>;
+    private children: List<List<Child>>;
 
     constructor() {
         this.roots = new PairIndex();
         this.paths = null;
-        this.families = createList<Family>();
-    }
-
-    private family(this: mut<Loans>, root: NodeId): mut<Family> {
-        const next = rowCount(this.families);
-        const prior = this.roots.insert(root.index(), 0, next);
-        if (prior === null) appendRow(this.families, new Family());
-        return editRow(this.families, prior ?? next);
-    }
-
-    private lookup(root: NodeId): Family | null {
-        const position = this.roots.lookup(root.index(), 0);
-        return position === null ? null : rowAt(this.families, position);
+        this.bindings = createList<Loan>();
+        this.children = createList<List<Child>>();
     }
 
     private binding(root: NodeId): Loan | null {
-        const family = this.lookup(root);
-        return family === null ? null : family.binding;
+        const position = this.roots.lookup(root.index(), 0);
+        return position === null ? null : rowAt(this.bindings, position);
     }
 
     writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
@@ -220,8 +220,7 @@ export class Loans {
     pendingReturn(this: mut<Loans>, local: NodeId, active: boolean): void {
         const position = this.roots.lookup(local.index(), 0);
         if (position === null) return;
-        let family = editRow(this.families, position);
-        if (family.binding !== null) family.binding.pending = active;
+        editRow(this.bindings, position).pending = active;
     }
 
     carries(local: NodeId): boolean { return this.binding(local) !== null; }
@@ -249,18 +248,6 @@ export class Loans {
         return active;
     }
 
-    private key(positions: mut<PairIndex>, source: Support): uint32 {
-        let key: uint32 = (source.cleanup ? 4 : 0) + (source.carried ? 2 : 0) + (source.exclusive ? 1 : 0);
-        const path = source.path;
-        if (path !== null) {
-            for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
-                const next = positions.count() + 8;
-                key = positions.insert(key, path.field(index).index(), next) ?? next;
-            }
-        }
-        return key;
-    }
-
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
         need: Need): boolean {
         if (!reports.admitWork("access", rowCount(sources), site)) return false;
@@ -275,17 +262,20 @@ export class Loans {
 
     install(this: mut<Loans>, writes: mut<Initialization>, target: Place, sources: List<Support>,
         site: Span, reports: mut<Reports>): boolean {
-        const family = this.family(target.root);
-        const loan = family.binding ??= new Loan(target.root, "Read", createList<Support>());
-        const keys = this.paths ??= new PairIndex();
-        const existing = loan.positions;
-        const positions = loan.positions ??= new PairIndex();
+        const next = rowCount(this.bindings);
+        const priorBinding = this.roots.insert(target.root.index(), 0, next);
+        if (priorBinding === null) appendRow(this.bindings, new Loan(target.root, 0, "Read", createList<Support>(), false));
+        const position = priorBinding ?? next;
+        let loan = editRow(this.bindings, position);
+        if (this.paths === null) this.paths = new PairIndex();
+        const first = loan.positions === null;
+        if (loan.positions === null) loan.positions = new PairIndex();
         if (!reports.admitWork("access", rowCount(loan.sources) + rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
             const prior = rowAt(loan.sources, index);
             const length = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork("access", target.depth + length, site)) return false;
-            if (existing === null) positions.insert(prior.place.ordinal, this.key(keys, prior), index);
+            if (first) loan.positions.insert(prior.place.ordinal, supportKey(this.paths, prior), index);
             if (target.depth <= length && projects(prior.path, target)) writes.retire(target.root, index);
         }
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
@@ -293,14 +283,14 @@ export class Loans {
             if (!reports.admitWork("access", target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
             const stored = rebase(source, null, target);
             const slot = rowCount(loan.sources);
-            const previous = positions.insert(stored.place.ordinal, this.key(keys, stored), slot);
-            if (previous === null) {
-                appendRow(loan.sources, stored);
-                if (stored.cleanup) loan.cleanup = true;
-                if (!stored.carried) appendRow(this.family(stored.place.root).children, new Child(loan, stored.place, stored.exclusive, slot));
-            }
+            const previous = loan.positions.insert(stored.place.ordinal, supportKey(this.paths, stored), slot);
             const backing = stored.place.root;
             const borrowed = !stored.carried && backing.index() > target.root.index();
+            if (previous === null) {
+                if (stored.cleanup) loan.cleanup = true;
+                if (!stored.carried) appendChild(this.roots, this.children, backing, new Child(position, loan.revision, slot));
+                appendRow(loan.sources, stored);
+            }
             writes.grant(target.root, previous ?? slot, target.root, borrowed ? backing : null);
         }
         return true;
@@ -308,14 +298,19 @@ export class Loans {
 
     bind(this: mut<Loans>, writes: mut<Initialization>, local: NodeId, mode: Permission, sources: List<Support>,
         lifetime: NodeId): void {
-        const loan = new Loan(local, mode, sources);
-        this.family(local).binding = loan;
+        const next = rowCount(this.bindings);
+        const prior = this.roots.insert(local.index(), 0, next);
+        const revision: uint32 = prior === null ? 0 : rowAt(this.bindings, prior).revision + 1;
+        let cleanup = false;
         for (let slot: uint32 = 0; slot < rowCount(sources); slot += 1) {
             const source = rowAt(sources, slot);
-            if (source.cleanup) loan.cleanup = true;
-            if (!source.carried) appendRow(this.family(source.place.root).children, new Child(loan, source.place, source.exclusive, slot));
+            if (source.cleanup) cleanup = true;
+            if (!source.carried) appendChild(this.roots, this.children, source.place.root, new Child(prior ?? next, revision, slot));
             writes.grant(local, slot, lifetime, null);
         }
+        const loan = new Loan(local, revision, mode, sources, cleanup);
+        if (prior === null) appendRow(this.bindings, loan);
+        else replaceRow(this.bindings, prior, loan);
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null,
@@ -332,14 +327,14 @@ export class Loans {
         const destination = need === "Value" || need === "Cleanup" ? null : need.index();
         if (root.index() === destination) return root;
         const cleanupOnly = need === "Cleanup";
-        const loan = this.binding(root);
-        if (loan === null || (cleanupOnly && !loan.cleanup)) return null;
+        const position = this.roots.lookup(root.index(), 0);
+        if (position === null || (cleanupOnly && !rowAt(this.bindings, position).cleanup)) return null;
         let pending = createList<Demand>();
         const seen = new PairIndex();
-        appendRow(pending, new Demand(loan, part));
+        appendRow(pending, new Demand(position, part));
         while (rowCount(pending) !== 0) {
             const demand = popRow(pending);
-            const next = demand.loan;
+            const next = rowAt(this.bindings, demand.binding);
             if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.ordinal + 1, 0) !== null) continue;
             if (!reports.admitWork("access", rowCount(next.sources), site)) return null;
             for (let index: uint32 = 0; index < rowCount(next.sources); index += 1) {
@@ -350,7 +345,7 @@ export class Loans {
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
                 if (source.place.root.index() === destination) return source.place.root;
-                const parent = this.binding(source.place.root);
+                const parent = this.roots.lookup(source.place.root.index(), 0);
                 if (parent !== null) appendRow(pending, new Demand(parent, source.place));
             }
         }
@@ -362,20 +357,24 @@ export class Loans {
         // A store displaces children here. The write checks whether the
         // location or its cleanup actually needs the previous backing.
         if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place, need)) return false;
-        const family = this.lookup(place.root);
-        if (family === null) return true;
-        if (!reports.admitWork("access", rowCount(family.children), site)) return false;
-        for (let index: uint32 = 0; index < rowCount(family.children); index += 1) {
-            const child = rowAt(family.children, index);
-            if (access === "Read" && !child.exclusive) continue;
-            if (this.binding(child.loan.local) !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
-            if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
-            if (!place.overlaps(child.source)) continue;
-            if (child.loan.pending || syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Constructor") {
-                reports.report(Finding.access("LOAN02", site, syntax.span(child.loan.local)));
+        const position = this.roots.lookup(place.root.index(), 1);
+        if (position === null) return true;
+        const children = rowAt(this.children, position);
+        if (!reports.admitWork("access", rowCount(children), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(children); index += 1) {
+            const child = rowAt(children, index);
+            const loan = rowAt(this.bindings, child.binding);
+            if (loan.revision !== child.revision) continue;
+            const source = rowAt(loan.sources, child.slot);
+            if (access === "Read" && !source.exclusive) continue;
+            if (!writes.granted(loan.local, child.slot)) continue;
+            if (!reports.admitWork("access", place.depth + source.place.depth, site)) return false;
+            if (!place.overlaps(source.place)) continue;
+            if (loan.pending || syntax.kind(loan.local) === "Using" || syntax.kind(loan.local) === "Constructor") {
+                reports.report(Finding.access("LOAN02", site, syntax.span(loan.local)));
                 return false;
             }
-            writes.expire(child.loan.local, child.slot);
+            writes.expire(loan.local, child.slot);
         }
         return true;
     }
