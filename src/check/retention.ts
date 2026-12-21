@@ -68,8 +68,7 @@ export class Retention {
             const source = edge.source;
             const kind = syntax.kind(source);
             if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method") {
-                reports.report(Finding.access("ORIGIN02", syntax.span(edge.argument), syntax.span(source)));
-                return false;
+                return reports.report(Finding.access("ORIGIN02", syntax.span(edge.argument), syntax.span(source)));
             }
             if (this.required.insert(source.index(), 0, 0) !== null) continue;
             const slot = positions.lookup(source.index(), 0);

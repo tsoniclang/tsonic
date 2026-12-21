@@ -207,8 +207,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                     continue;
                 }
                 if (target !== "Dynamic" && headers.external.at(syntax, target)?.affinity() === "Independent") continue;
-                reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
-                return false;
+                return reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
             }
         }
     }
