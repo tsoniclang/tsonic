@@ -2,12 +2,12 @@ import type { Bindings } from "../binding/scopes.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
-import { Aggregate, aggregate, type ConstantValue, constantValue, Fields, type Location, type RuntimeValue, storedLocation } from "../types/value.js";
+import { Aggregate, type ConstantValue, Fields, type Location, type RuntimeValue } from "../types/value.js";
 
 export class Layouts {
     private owners: PairIndex;
@@ -49,7 +49,7 @@ export class Layouts {
 }
 
 class Traversal {
-    readonly source: Aggregate;
+    readonly source: borrow<Aggregate>;
     private target: Aggregate | null;
     next: uint32;
 
@@ -68,20 +68,19 @@ class Traversal {
     }
 
     finish(this: owned<Traversal>): Aggregate {
-        return this.target ?? this.source;
+        if (this.target === null) throw new Error("Missing copy destination");
+        return this.target;
     }
 
     install(this: mut<Traversal>, value: owned<ConstantValue | Location>): void {
-        if (this.target === null) return;
+        if (this.target === null) throw new Error("Install during validation");
         if (this.source.fill === null) this.target.append(value);
         else this.target.write(this.source.key(this.next - 1), value, false);
     }
 }
 
-export function transfer(value: RuntimeValue, duplicate: boolean, site: EvaluationSite, active: uint32,
-    reports: mut<Reports>): ConstantValue | null {
-    const root = aggregate(value);
-    if (root === null) return constantValue(value);
+function traverse(root: Aggregate, duplicate: boolean, site: EvaluationSite, active: uint32,
+    reports: mut<Reports>): Traversal | null {
     const first = Traversal.open(root, duplicate, site, active, reports);
     if (first === null) return null;
     let stack = createList<Traversal>();
@@ -90,30 +89,46 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: Evaluati
         let current = editLast(stack);
         const source = current.source;
         if (current.next === source.stored()) {
-            const finished = popRow(stack).finish();
+            const finished = popRow(stack);
             if (rowCount(stack) === 0) return finished;
-            editLast(stack).install(finished);
+            if (duplicate) editLast(stack).install(finished.finish());
             continue;
         }
         if (!reports.admitOperation(site)) return null;
         if (duplicate && !reports.admitEvaluationBytes(site, source.fill === null ? 16 : 32)) return null;
-        const slot = source.storedAt(current.next);
+        const index = current.next;
         current.next += 1;
-        const binding = storedLocation(slot);
-        if (binding !== null) {
-            if (!duplicate) return null;
-            current.install(binding);
+        const slot = source.storedAt(index);
+        if (slot === null) return null;
+        if (slot === true || slot === false || slot === "Absence"
+            || slot.kind === "Number" || slot.kind === "Fin" || slot.kind === "Text") {
+            if (duplicate) current.install(slot);
             continue;
         }
-        const child = constantValue(slot);
-        if (child === null) return null;
-        const nested = aggregate(child);
-        if (nested === null) current.install(child);
-        else {
-            const next = Traversal.open(nested, duplicate, site, active + rowCount(stack), reports);
-            if (next === null) return null;
-            appendRow(stack, next);
+        if (slot.kind === "Location") {
+            if (!duplicate) return null;
+            current.install(slot);
+            continue;
         }
+        if (slot.kind !== "FixedArray" && slot.kind !== "Nominal") return null;
+        const next = Traversal.open(slot, duplicate, site, active + rowCount(stack), reports);
+        if (next === null) return null;
+        appendRow(stack, next);
     }
-    throw new Error("Missing transferred value");
+    throw new Error("Missing traversal root");
+}
+
+export function materializable(value: RuntimeValue, site: EvaluationSite, active: uint32, reports: mut<Reports>): boolean {
+    if (value === true || value === false || value === "Absence") return true;
+    if (value.kind === "FixedArray" || value.kind === "Nominal") return traverse(value, false, site, active, reports) !== null;
+    return value.kind === "Number" || value.kind === "Fin" || value.kind === "Text";
+}
+
+export function duplicateValue(value: RuntimeValue, site: EvaluationSite, active: uint32,
+    reports: mut<Reports>): ConstantValue | null {
+    if (value === true || value === false || value === "Absence"
+        || value.kind === "Number" || value.kind === "Fin" || value.kind === "Text") return value;
+    if (value.kind !== "FixedArray" && value.kind !== "Nominal") return null;
+    const complete = traverse(value, true, site, active, reports);
+    return complete === null ? null : complete.finish();
 }

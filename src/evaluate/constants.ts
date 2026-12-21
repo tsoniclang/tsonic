@@ -23,7 +23,7 @@ import {
 } from "./frame.js";
 import { Calls } from "./slots.js";
 import { drain, leave, liveDepth, popStep, release, type Step } from "./release.js";
-import { Layouts, transfer } from "./storage.js";
+import { duplicateValue, Layouts, materializable } from "./storage.js";
 
 
 const answer: uint32 = 0;
@@ -527,15 +527,15 @@ export class ScalarFacts {
                 : failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             if (materialize && value !== null) {
                 if (value === "Fault") throw new Error("Fault cannot be materialized");
-                value = transfer(value, false, frame.site, frame.active, reports);
-                if (value === null) {
+                value = constantValue(value);
+                if (value === null || !materializable(value, frame.site, frame.active, reports)) {
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 }
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 builder.resolveComptime(frame.node, frame.specialization, value);
             }
             if (copies && value !== null && value !== "Fault") {
-                value = transfer(value, true, frame.site, frame.active, reports);
+                value = duplicateValue(value, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
             const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
@@ -596,7 +596,7 @@ export class ScalarFacts {
             return true;
         }
         if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && frame.role !== "Comptime"
-            && (depth === 1 || readsConstant) && transfer(value, false, frame.site, frame.active, reports) === null) {
+            && (depth === 1 || readsConstant) && !materializable(value, frame.site, frame.active, reports)) {
             failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             return false;
         }

@@ -165,6 +165,14 @@ elements and returning an owner. No clone for a mere read or the request's
 own immutable publication. This is isolation of a fresh materialization,
 not authority to copy a user-owned array.
 
+Use one iterative traversal of borrowed source slots. Validation answers
+whether the value can be published. It creates no destination and never
+returns the inspected storage as a new owner. When a checked copy needs
+storage, build one independent destination per reached aggregate. Install
+each completed child at its original position before advancing the parent.
+A retained location can travel through a permitted copy of a view, but
+prevents publication of that value as a constant.
+
 An executed dynamic bound or shift failure is CONST04 (Bounds or
 ShiftRange). A statically invalid index or shift count is INDEX01 or
 NUM04, including in unreachable code. When required execution reaches a

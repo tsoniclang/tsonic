@@ -161,7 +161,7 @@ export class Aggregate implements SlotOwner {
 
     stored(): uint32 { return rowCount(this.values); }
     key(slot: uint32): uint32 { return this.changed === null ? slot : this.changed.leftAt(slot); }
-    storedAt(slot: uint32): Stored { return rowAt(this.values, slot); }
+    storedAt(slot: owned<uint32>): borrow<Stored> { return rowAt(this.values, slot); }
 
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
     complete(): boolean { return this.outstanding === 0; }
@@ -183,11 +183,6 @@ export class Aggregate implements SlotOwner {
         return this.fill.value();
     }
 
-    private slot(position: uint32): Stored {
-        const slot = this.storedPosition(position);
-        return slot === null ? this.defaultElement() : rowAt(this.values, slot);
-    }
-
     constantAt(position: owned<uint32>): ConstantProjection {
         const slot = this.storedPosition(position);
         if (slot === null) return this.defaultElement();
@@ -201,11 +196,14 @@ export class Aggregate implements SlotOwner {
     }
 
     address(position: uint32): Location {
-        return storedLocation(this.slot(position)) ?? new Location(this, position);
+        const slot = this.storedPosition(position);
+        const binding = slot === null ? null : storedLocation(rowAt(this.values, slot));
+        return binding ?? new Location(this, position);
     }
 
     read(position: uint32): RuntimeValue | null {
-        return readStored(this.slot(position));
+        const slot = this.storedPosition(position);
+        return slot === null ? this.defaultElement() : readStored(rowAt(this.values, slot));
     }
 
     take(this: mut<Aggregate>, position: uint32): RuntimeValue | null {
@@ -329,7 +327,7 @@ export class InterfaceValue implements SlotOwner {
 
 export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
 
-export function constantValue(value: Stored): ConstantValue | null {
+export function constantValue(value: owned<Stored>): ConstantValue | null {
     if (value === null || value === true || value === false || value === "Absence") return value;
     if (value.kind === "Location" || value.kind === "Callable" || value.kind === "Error" || value.kind === "Interface") return null;
     return value;
