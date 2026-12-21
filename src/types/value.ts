@@ -231,7 +231,8 @@ export class Aggregate implements SlotOwner {
     }
 }
 
-export type ConstantValue = ConstantNumber | ConstantText | boolean | "Absence" | ConstantFin | Aggregate;
+export type FinResult = ConstantFin | "Absence";
+export type ConstantValue = ConstantNumber | ConstantText | boolean | FinResult | Aggregate;
 
 export class Callable {
     readonly kind: "Callable";

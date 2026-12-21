@@ -21,9 +21,10 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
     | "OriginTerm" | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
+export type ReturnKind = "Return";
 export type JumpKind = "Break" | "Continue";
 type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
-    | "Equal" | "NotEqual" | "Return" | "Discard";
+    | "Equal" | "NotEqual" | ReturnKind | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
 type LocalUse = "CatchParameter" | "ConditionalLocalWrite" | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal" | "ReplaceLocal";
@@ -32,7 +33,7 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
 type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
 export type ActionKind = Action["kind"];
 export type UseKind = HeaderUse | ActionKind;
-export type ExitKind = "Throw" | "Close" | JumpKind | "Normal" | "Return" | "NoReturn";
+export type ExitKind = "Throw" | "Close" | JumpKind | "Normal" | ReturnKind | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
     | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection
     | ArrayBuild | CollectionHead | FinFrom
@@ -42,7 +43,7 @@ export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | C
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 
-export class Jump {
+export class Jump implements ImplicitlyCopyable {
     readonly kind: JumpKind;
     readonly type: TypeId;
     readonly target: NodeId;

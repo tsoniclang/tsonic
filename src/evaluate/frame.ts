@@ -5,7 +5,7 @@ import type { CallId, Calls } from "./slots.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action, ActionKind, LocalAction } from "../check/operations.js";
 import type { InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import type { OperationFault, Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -394,7 +394,7 @@ export class Frame {
     }
 
     complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
-        reports: mut<Reports>): Fact | NumericFault | "Bounds" | null {
+        reports: mut<Reports>): Fact | OperationFault | null {
         const action = decision(builder, this.node);
         if (!this.enabled) return null;
         if (this.captured !== null) {

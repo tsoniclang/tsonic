@@ -12,7 +12,8 @@ import type { LineLookup } from "./source.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
-export type EvaluationFault = NumericFault | "Bounds" | "Throw";
+export type OperationFault = NumericFault | "Bounds";
+export type EvaluationFault = OperationFault | "Throw";
 export type Actual = EvaluationFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
 export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 

@@ -8,10 +8,10 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type LanguageError, type Location, readStored, releaseStored, type RuntimeValue, type Stored,
     storedLocation } from "../types/value.js";
-import type { Jump } from "../check/operations.js";
+import type { Jump, ReturnKind } from "../check/operations.js";
 import type { CallId, Calls, CallStorage } from "./slots.js";
 
-type Exit = "Return" | LanguageError | Jump | null;
+type Exit = ReturnKind | LanguageError | Jump | null;
 
 class Resume {
     readonly exit: Exit;
@@ -355,7 +355,7 @@ export class Activation {
                 return syntax.child(site, 0);
             } else if (kind === "Continue" || kind === "Break") {
                 const jump = builder.action(site);
-                if ((jump === null || jump.kind !== kind)) throw new Error("Missing checked loop edge");
+                if (jump === null || jump.kind !== kind) throw new Error("Missing checked loop edge");
                 this.exit = jump;
                 this.jump = site;
             } else return site;

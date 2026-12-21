@@ -3,8 +3,7 @@ import type { ActionKind } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { EvaluationFailureCode } from "../model/limits.js";
 import type { Span } from "../model/span.js";
-import { type EvaluationFault, Finding, type Reports } from "../model/issues.js";
-import type { NumericFault } from "../model/operators.js";
+import { type EvaluationFault, Finding, type OperationFault, type Reports } from "../model/issues.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
@@ -59,7 +58,7 @@ export function propagate(syntax: Syntax, types: mut<Types>, request: NodeId, si
 }
 
 export function propagateFault(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId, stack: mut<List<Step>>,
-    calls: mut<Calls>, temporaries: uint32, reason: NumericFault | "Bounds", reports: mut<Reports>): boolean {
+    calls: mut<Calls>, temporaries: uint32, reason: OperationFault, reports: mut<Reports>): boolean {
     return unwind(syntax, types, request, site, stack, calls, temporaries, reason, null, reports);
 }
 

@@ -3,7 +3,7 @@ import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { numeric, type Types } from "../types/formation.js";
-import { Aggregate, ConstantFin, DefaultValue } from "../types/value.js";
+import { Aggregate, ConstantFin, DefaultValue, type FinResult } from "../types/value.js";
 
 const falseFill = new DefaultValue(null, true);
 const absentFill = new DefaultValue(null, false);
@@ -24,7 +24,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
 }
 
 export function fromIndex(types: Types, result: TypeId, index: uint32, site: EvaluationSite,
-    reports: mut<Reports>): ConstantFin | "Absence" | null {
+    reports: mut<Reports>): FinResult | null {
     const first = types.alternative(result, 0);
     const bounded = types.kind(first) === "Fin" ? first : types.alternative(result, 1);
     const count = types.size(types.extent(bounded));
