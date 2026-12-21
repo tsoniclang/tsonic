@@ -5,8 +5,9 @@ import type { Headers } from "../signatures/headers.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
@@ -83,15 +84,37 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
     }
 }
 
+class FailureTarget implements ImplicitlyCopyable {
+    readonly position: uint32 | null;
+
+    constructor(position: uint32 | null) { this.position = position; }
+}
+
+const directFailure = new FailureTarget(null);
+
 class Summary {
     readonly body: NodeId;
-    callers: List<Summary>;
+    readonly target: FailureTarget;
+    private callers: Uint32Vector | null;
     failing: boolean;
 
-    constructor(body: NodeId) {
-        this.callers = createList<Summary>();
-        this.failing = false;
+    constructor(body: NodeId, position: uint32) {
         this.body = body;
+        this.target = new FailureTarget(position);
+        this.callers = null;
+        this.failing = false;
+    }
+
+    link(this: mut<Summary>, caller: uint32): void {
+        if (this.callers === null) this.callers = new Uint32Vector(0xffff_ffff);
+        this.callers.append(caller);
+    }
+
+    count(): uint32 { return this.callers === null ? 0 : this.callers.count(); }
+
+    caller(index: uint32): uint32 {
+        if (this.callers === null) throw new Error("Missing failure dependency");
+        return this.callers.at(index);
     }
 }
 
@@ -110,11 +133,11 @@ class Boundary {
     }
 }
 
-class Pending {
-    readonly boundary: Boundary;
-    readonly target: Summary | null;
+class Pending implements ImplicitlyCopyable {
+    readonly boundary: uint32;
+    readonly target: FailureTarget;
 
-    constructor(boundary: Boundary, target: Summary | null) {
+    constructor(boundary: uint32, target: FailureTarget) {
         this.boundary = boundary;
         this.target = target;
     }
@@ -123,43 +146,45 @@ class Pending {
 class FailureGraph {
     private positions: PairIndex;
     private reached: List<Summary>;
-    private failures: List<Summary>;
+    private failures: Uint32Vector;
     private pending: List<Pending>;
     private facts: ScalarFacts;
 
-    constructor() {
+    constructor(nodes: uint32) {
         this.positions = new PairIndex();
         this.reached = createList<Summary>();
-        this.failures = createList<Summary>();
+        this.failures = new Uint32Vector(nodes);
         this.pending = createList<Pending>();
         this.facts = new ScalarFacts("Body", null);
     }
 
-    private summary(this: mut<FailureGraph>, id: NodeId): mut<Summary> {
+    private summary(this: mut<FailureGraph>, id: NodeId): FailureTarget {
         const next = rowCount(this.reached);
         const existing = this.positions.insert(id.index(), 0, next);
-        if (existing === null) appendRow(this.reached, new Summary(id));
-        return editRow(this.reached, existing ?? next);
+        if (existing === null) appendRow(this.reached, new Summary(id, next));
+        return rowAt(this.reached, existing ?? next).target;
     }
 
-    private fail(this: mut<FailureGraph>, summary: mut<Summary>): void {
+    private fail(this: mut<FailureGraph>, position: uint32): void {
+        let summary = editRow(this.reached, position);
         if (summary.failing) return;
         summary.failing = true;
-        appendRow(this.failures, summary);
+        this.failures.append(position);
     }
 
     private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
-        action: Action, reports: mut<Reports>): Summary | "Failure" | null {
+        action: Action, reports: mut<Reports>): FailureTarget | null {
         const target = effect(syntax, headers, action);
-        if (target === null || target === "Failure") return target;
+        if (target === null) return null;
+        if (target === "Failure") return directFailure;
         if (target === "Invocation") {
             const source = invokedDefinition(syntax, builder, node, action, reports);
             if (source === null) return null;
-            if (source === "Dynamic") return "Failure";
+            if (source === "Dynamic") return directFailure;
             const kind = syntax.kind(source);
             if (kind === "ExternalFunction") {
                 const position = headers.external.position(source);
-                return position !== null && headers.external.at(syntax, source, position).failure() === "Never" ? null : "Failure";
+                return position !== null && headers.external.at(syntax, source, position).failure() === "Never" ? null : directFailure;
             }
             if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
             return syntax.functionKind(source) === "Ordinary" ? this.summary(syntax.body(source)) : null;
@@ -176,7 +201,7 @@ class FailureGraph {
             if (shift(action.operator) || action.operator === "Divide" || action.operator === "Remainder") {
                 const operand = this.facts.query(syntax, builder, types, syntax.child(node, 1), reports, "Operand");
                 if (operand === null) return null;
-                if (operand === "Dynamic" || operand === "Fault") return "Failure";
+                if (operand === "Dynamic" || operand === "Fault") return directFailure;
                 if (operand === true || operand === false || operand === "Absence" || operand.kind !== "Number") {
                     throw new Error("Expected integer operand");
                 }
@@ -184,16 +209,16 @@ class FailureGraph {
                 if (shift(action.operator)) {
                     if (action.operator === "ShiftRight" || action.policy !== "Checked" || zero) return null;
                 } else {
-                    if (zero) return "Failure";
+                    if (zero) return directFailure;
                     if (action.operator === "Remainder" || action.policy !== "Checked" || !signedInteger(action.domain)) return null;
                     const divisor = signedWide(wideInteger(operand.bits), widthOf(action.domain));
                     if (compareWide(divisor, negateWide(wideWord(1))) !== 0) return null;
                 }
             }
-            if (action.kind === "Compound") return "Failure";
+            if (action.kind === "Compound") return directFailure;
         }
         const result = this.facts.query(syntax, builder, types, node, reports, "Operand");
-        return result === "Dynamic" || result === "Fault" ? "Failure" : null;
+        return result === "Dynamic" || result === "Fault" ? directFailure : null;
     }
 
     solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, obligations: List<Boundary>,
@@ -201,18 +226,18 @@ class FailureGraph {
         for (let index: uint32 = 0; index < rowCount(obligations); index += 1) {
             const boundary = rowAt(obligations, index);
             if (boundary.reason === "Drop") {
-                appendRow(this.pending, new Pending(boundary, this.summary(boundary.node)));
+                const target = this.summary(boundary.node);
+                appendRow(this.pending, new Pending(index, target));
                 continue;
             }
             const action = builder.action(boundary.node);
             if (action === null) throw new Error("Missing selected boundary");
             const target = this.resolve(syntax, builder, headers, boundary.node, action, reports);
             if (reports.stopped()) return false;
-            if (target !== null) appendRow(this.pending, new Pending(boundary, target === "Failure" ? null : target));
+            if (target !== null) appendRow(this.pending, new Pending(index, target));
         }
         for (let index: uint32 = 0; index < rowCount(this.reached); index += 1) {
-            let caller = editRow(this.reached, index);
-            const block = caller.body;
+            const block = rowAt(this.reached, index).body;
             const end = syntax.subtreeEnd(block);
             if (!reports.admitWork("flow", end - block.index(), syntax.span(block))) return false;
             for (let position = block.index(); position < end; position += 1) {
@@ -232,27 +257,34 @@ class FailureGraph {
                 if (action === null || skipped.lookup(position, 0) !== null) continue;
                 const target = this.resolve(syntax, builder, headers, node, action, reports);
                 if (reports.stopped()) return false;
-                if (target === "Failure") {
-                    this.fail(caller);
+                if (target === null) continue;
+                if (target.position === null) {
+                    this.fail(index);
                     break;
                 }
-                if (target !== null) appendRow(target.callers, caller);
+                editRow(this.reached, target.position).link(index);
             }
         }
-        for (let index: uint32 = 0; index < rowCount(this.failures); index += 1) {
-            const summary = rowAt(this.failures, index);
-            const callers = summary.callers;
-            if (!reports.admitWork("flow", rowCount(callers), syntax.span(summary.body))) return false;
-            for (let slot: uint32 = 0; slot < rowCount(callers); slot += 1) this.fail(editRow(callers, slot));
+        for (let index: uint32 = 0; index < this.failures.count(); index += 1) {
+            const failed = this.failures.at(index);
+            const summary = rowAt(this.reached, failed);
+            const count = summary.count();
+            if (!reports.admitWork("flow", count, syntax.span(summary.body))) return false;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                const caller = rowAt(this.reached, failed).caller(slot);
+                this.fail(caller);
+            }
         }
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const item = rowAt(this.pending, index);
-            if (item.target !== null && !item.target.failing) continue;
-            const site = syntax.span(item.boundary.node);
-            const issue = item.boundary.reason === "Hole" ? Finding.access("MOVE02", site, item.boundary.origin)
-                : item.boundary.reason === "Capture" ? Finding.access("ARROW02", site, item.boundary.origin)
-                : item.boundary.reason === "Loan" ? Finding.access("LOAN02", site, item.boundary.origin)
-                : Finding.release(item.boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, item.boundary.origin);
+            const target = item.target.position;
+            if (target !== null && !rowAt(this.reached, target).failing) continue;
+            const boundary = rowAt(obligations, item.boundary);
+            const site = syntax.span(boundary.node);
+            const issue = boundary.reason === "Hole" ? Finding.access("MOVE02", site, boundary.origin)
+                : boundary.reason === "Capture" ? Finding.access("ARROW02", site, boundary.origin)
+                : boundary.reason === "Loan" ? Finding.access("LOAN02", site, boundary.origin)
+                : Finding.release(boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, boundary.origin);
             if (!reports.report(issue)) return false;
         }
         return true;
@@ -305,6 +337,8 @@ export class FailureChecks {
     close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {
         if (this.count() === 0 || reports.hasErrors()) return true;
         const skipped = this.inactive(syntax.span(rowAt(this.obligations, 0).node), reports);
-        return skipped !== null && new FailureGraph().solve(syntax, builder, headers, this.obligations, skipped, reports);
+        if (skipped === null) return false;
+        let graph = new FailureGraph(syntax.count());
+        return graph.solve(syntax, builder, headers, this.obligations, skipped, reports);
     }
 }

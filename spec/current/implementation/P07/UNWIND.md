@@ -86,6 +86,12 @@ infer either from a target exception table.
   At a callback exit require restored captures on that continuation.
   A possible failure with a missing capture creates a pending check on
   the original operation. A nonfailing operation imposes no such exit.
+  Distinguish a direct failure from one that depends on a selected body.
+  Give each reached body one position. Save caller positions on the
+  callee as bodies are discovered, then enqueue each failing position
+  once and propagate to its callers. A cycle alone establishes no failure.
+  Revisit pending obligations in source discovery order by position.
+  Never hold a mutable summary across discovery or propagation.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed
