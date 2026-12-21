@@ -14,7 +14,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
-import { PendingChoice, type PendingOperands } from "./literals.js";
+import { ChoiceArms, type PendingOperands } from "./literals.js";
 
 export class ViableCandidates {
     private positions: Uint32Vector;
@@ -128,12 +128,13 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const formal = types.parameterType(signature, slot);
         const node = syntax.argument(call, slot);
-        let choice = literals === null ? null : literals.choice(first + slot);
+        const pending = literals === null ? null : literals.choice(first + slot);
+        let choice = pending === null ? null : pending.arms(builder);
         if (literals === null || !literals.has(first + slot)) {
             const actual = argumentType(builder, node);
             if (builder.fit(syntax, node, formal, actual, null, reports)) continue;
             if (reports.stopped() || builder.preparation.pending()) return null;
-            choice = PendingChoice.joined(syntax, builder, types, node, actual, formal);
+            choice = ChoiceArms.joined(syntax, builder, types, node, actual, formal);
             if (choice === null) return prior ?? wrongArgument(syntax, call, builder, types, signature, slot, definition, literals);
         }
         if (choice !== null) {

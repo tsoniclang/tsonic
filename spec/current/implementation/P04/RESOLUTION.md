@@ -148,6 +148,12 @@ from updating requirement signatures and implementation answers.
    In `flag ? new Tile() : null`, prefer an exact `Tile | null` parameter.
    A `Shape | null` parameter can also take those two arms individually.
    A stored `Tile | null` has no such arm expressions to contextualize.
+   Store each unresolved pair once in its argument preview. Refer to a
+   nested pair by position and a typed leaf by its site and type. Visit
+   the left arm first, charging each pair and leaf. Open an already
+   joined union expression only for the candidate being considered.
+   Discard the pairs when the preview ends, including on failure or
+   a dependency request. A winning signature retains no preview position.
    Check the actual argument under the winner after rewinding the trial.
    Keep the preview result on the inquiry statement, outside the temporary
    operand stack. After rollback transfer it to the actual call visit.

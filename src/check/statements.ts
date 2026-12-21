@@ -83,11 +83,11 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     suffix.literals = call.literals === null ? null : call.literals.prefix();
     inquiry.preview = new Alternatives();
     appendRow(inquiry.pending, suffix);
-    builder.preparation.inspectingArguments = true;
+    builder.preparation.beginArguments();
     let trial = new LocalFlow(flow, locals.arrow);
     const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
     if (established) locals.writes.restorePlaces(trial.writes);
-    builder.preparation.inspectingArguments = false;
+    builder.preparation.endArguments();
     if (reports.stopped() || builder.preparation.pending()) return false;
     if (!reports.admitWork("candidate", builder.since(mark), site)) return false;
     builder.rewind(mark);

@@ -3,7 +3,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
@@ -106,7 +106,7 @@ export class PendingLiteral {
     }
 }
 
-export class ChoiceArm {
+export class ChoiceArm implements ImplicitlyCopyable {
     readonly kind: "Arm";
     readonly site: NodeId;
     readonly type: TypeId;
@@ -118,19 +118,35 @@ export class ChoiceArm {
     }
 }
 
-export class PendingChoice {
+export class PendingChoice implements ImplicitlyCopyable {
     readonly kind: "PendingChoice";
-    readonly left: ChoiceArm | PendingChoice;
-    readonly right: ChoiceArm | PendingChoice;
+    private readonly index: uint32;
 
-    constructor(left: ChoiceArm | PendingChoice, right: ChoiceArm | PendingChoice) {
+    private constructor(index: uint32) {
         this.kind = "PendingChoice";
+        this.index = index;
+    }
+
+    static from(syntax: Syntax, builder: mut<BodyBuilder>, node: NodeId, present: TypeId | null,
+        operands: PendingOperands | null): PendingChoice | null {
+        const pair = ChoiceArms.from(syntax, builder, node, present, operands);
+        return pair === null ? null : new PendingChoice(builder.preparation.retainChoice(pair));
+    }
+
+    arms(builder: BodyBuilder): ChoiceArms { return builder.preparation.choice(this.index); }
+}
+
+export class ChoiceArms implements ImplicitlyCopyable {
+    private readonly left: ChoiceArm | PendingChoice;
+    private readonly right: ChoiceArm | PendingChoice;
+
+    private constructor(left: ChoiceArm | PendingChoice, right: ChoiceArm | PendingChoice) {
         this.left = left;
         this.right = right;
     }
 
     static from(syntax: Syntax, builder: BodyBuilder, node: NodeId, present: TypeId | null,
-        operands: PendingOperands | null): PendingChoice | null {
+        operands: PendingOperands | null): ChoiceArms | null {
         const slot = syntax.childCount(node) - 2;
         const first = syntax.child(node, slot);
         const second = syntax.child(node, slot + 1);
@@ -140,35 +156,41 @@ export class PendingChoice {
         const other = builder.actionType(second);
         const firstArm = left ?? (supplied === null ? null : new ChoiceArm(first, supplied));
         const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
-        return firstArm === null || secondArm === null ? null : new PendingChoice(firstArm, secondArm);
+        return firstArm === null || secondArm === null ? null : new ChoiceArms(firstArm, secondArm);
     }
 
     static joined(syntax: Syntax, builder: BodyBuilder, types: Types, site: NodeId, actual: TypeId,
-        formal: TypeId): PendingChoice | null {
-        if (!builder.preparation.inspectingArguments || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
+        formal: TypeId): ChoiceArms | null {
+        if (!builder.preparation.inspectingArguments() || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
         const node = syntax.ungroup(site);
         const action = builder.action(node);
         if ((action === null || (action.kind !== "Conditional" && action.kind !== "Coalesce")) || action.type.index() !== actual.index()) return null;
-        return PendingChoice.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
+        return ChoiceArms.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
+    }
+
+    private queue(pending: mut<List<ChoiceArm | PendingChoice>>): void {
+        appendRow(pending, this.right);
+        appendRow(pending, this.left);
     }
 
     mismatch(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
+        if (!reports.admitWork("candidate", 1, site)) return null;
         let pending = createList<ChoiceArm | PendingChoice>();
-        appendRow<ChoiceArm | PendingChoice>(pending, this);
+        this.queue(pending);
         while (rowCount(pending) !== 0) {
             if (!reports.admitWork("candidate", 1, site)) return null;
             const arm = popRow(pending);
-            if (arm.kind === "Arm") {
-                if (builder.fit(syntax, arm.site, formal, arm.type, null, reports)) continue;
-                if (reports.stopped() || builder.preparation.pending()) return null;
-                const joined = PendingChoice.joined(syntax, builder, types, arm.site, arm.type, formal);
-                if (joined === null) return arm;
-                appendRow<ChoiceArm | PendingChoice>(pending, joined);
-            } else {
-                appendRow(pending, arm.right);
-                appendRow(pending, arm.left);
+            if (arm.kind === "PendingChoice") {
+                arm.arms(builder).queue(pending);
+                continue;
             }
+            if (builder.fit(syntax, arm.site, formal, arm.type, null, reports)) continue;
+            if (reports.stopped() || builder.preparation.pending()) return null;
+            const joined = ChoiceArms.joined(syntax, builder, types, arm.site, arm.type, formal);
+            if (joined === null) return arm;
+            if (!reports.admitWork("candidate", 1, site)) return null;
+            joined.queue(pending);
         }
         return null;
     }

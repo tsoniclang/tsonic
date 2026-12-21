@@ -1,5 +1,6 @@
 import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
+import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
 import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Environment } from "../types/formation.js";
@@ -218,7 +219,8 @@ export class ArrowTrials {
 export class Preparation {
     private arrows: ArrowTrials | null;
     private independent: PairIndex | null;
-    inspectingArguments: boolean;
+    private inspecting: boolean;
+    private choices: List<ChoiceArms> | null;
     private stack: List<Request>;
     private states: PairIndex;
     private waiting: Request | null;
@@ -227,7 +229,8 @@ export class Preparation {
     constructor() {
         this.arrows = null;
         this.independent = null;
-        this.inspectingArguments = false;
+        this.inspecting = false;
+        this.choices = null;
         this.stack = createList<Request>();
         this.states = new PairIndex();
         this.waiting = null;
@@ -257,7 +260,33 @@ export class Preparation {
 
     checkingArrow(): boolean { return this.arrows !== null && this.arrows.nested; }
 
-    trial(): boolean { return this.inspectingArguments || this.checkingArrow(); }
+    beginArguments(this: mut<Preparation>): void {
+        if (this.inspecting) throw new Error("Nested argument preview");
+        this.inspecting = true;
+    }
+
+    endArguments(this: mut<Preparation>): void {
+        if (!this.inspecting) throw new Error("Missing argument preview");
+        this.choices = null;
+        this.inspecting = false;
+    }
+
+    inspectingArguments(): boolean { return this.inspecting; }
+
+    retainChoice(this: mut<Preparation>, pair: ChoiceArms): uint32 {
+        if (!this.inspecting) throw new Error("Deferred choice outside argument preview");
+        if (this.choices === null) this.choices = createList<ChoiceArms>();
+        const index = rowCount(this.choices);
+        appendRow(this.choices, pair);
+        return index;
+    }
+
+    choice(index: uint32): ChoiceArms {
+        if (this.choices === null) throw new Error("Missing preview choice");
+        return rowAt(this.choices, index);
+    }
+
+    trial(): boolean { return this.inspecting || this.checkingArrow(); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
         if (this.arrows === null) this.arrows = new ArrowTrials(false);
