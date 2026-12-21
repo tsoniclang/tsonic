@@ -1,21 +1,18 @@
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder, Completion, ExitStreamId } from "./contexts.js";
 import type { Control } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
 import type { OperandExit } from "./operand-exits.js";
-import type { LocalFlow } from "./locals.js";
 import { EvaluationAction, LocalAction, Protection } from "./operations.js";
 
-type Phase = "Body" | "Catch" | "Finally";
-
-export class Transfer {
+class Transfer {
     readonly exit: Completion;
-    readonly state: Incoming;
+    state: Incoming;
 
     constructor(exit: Completion) {
         this.state = new Incoming();
@@ -23,24 +20,27 @@ export class Transfer {
     }
 }
 
-export class Handler {
-    readonly parent: Handler | null;
+class Handler {
+    private readonly position: uint32;
+    readonly recipient: uint32 | null;
+    readonly pending: uint32 | null;
     readonly site: NodeId;
     readonly outer: ExitStreamId;
     readonly split: Split;
     transfers: List<Transfer>;
-    readonly normal: Incoming;
-    private readonly combined: Incoming;
-    private readonly changed: Incoming;
+    private normal: Incoming;
+    private combined: Incoming;
+    private changed: Incoming;
     private finalMark: uint32;
     private catches: boolean;
     private finalizes: boolean;
-    private phase: Phase;
-    private readonly hasFinally: boolean;
+    private section: NodeId;
+    private readonly finalizer: NodeId | null;
     private closing: boolean;
     private pendingOwner: NodeId | null;
 
-    constructor(syntax: Syntax, site: NodeId, locals: mut<LocalFlow>, outer: ExitStreamId) {
+    constructor(syntax: Syntax, site: NodeId, writes: mut<Initialization>, outer: ExitStreamId,
+        position: uint32, recipient: uint32 | null, pending: uint32 | null) {
         this.transfers = createList<Transfer>();
         this.normal = new Incoming();
         this.combined = new Incoming();
@@ -48,60 +48,54 @@ export class Handler {
         this.finalMark = 0;
         this.catches = false;
         this.finalizes = false;
-        this.phase = "Body";
+        this.section = syntax.tryBody(site);
         this.closing = false;
         this.pendingOwner = null;
         this.site = site;
-        this.parent = locals.handler;
+        this.position = position;
+        this.recipient = recipient;
+        this.pending = pending;
         this.outer = outer;
-        this.split = locals.writes.split(site);
-        this.hasFinally = syntax.finallyBody(site) !== null;
-    }
-
-    private save(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, state: mut<Incoming>,
-        source: NodeId, reports: mut<Reports>): boolean {
-        return writes.collect(this.split.mark, this.site.index(), state, headers.types(), syntax.span(source), reports)
-            && (!this.hasFinally || writes.collect(this.split.mark, this.site.index(), this.combined,
-                headers.types(), syntax.span(source), reports));
+        this.split = writes.split(site);
+        this.finalizer = syntax.finallyBody(site);
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
         reports: mut<Reports>, operand: mut<OperandExit> | null): boolean {
-        if (this.phase === "Finally") throw new Error("Superseded handler");
+        if (this.finalizing()) throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
-        const transfer = new Transfer(exit);
-        appendRow(this.transfers, transfer);
-        if (operand !== null) operand.state = transfer.state;
-        return writes.collect(this.split.mark, this.site.index(), transfer.state, headers.types(), syntax.span(exit.source), reports);
+        const slot = rowCount(this.transfers);
+        appendRow(this.transfers, new Transfer(exit));
+        if (operand !== null) operand.route(this.position, slot);
+        return writes.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
+            headers.types(), syntax.span(exit.source), reports);
     }
 
     rewind(this: mut<Handler>, mark: uint32): void {
         while (rowCount(this.transfers) > mark) popRow(this.transfers);
     }
 
-    intercepts(loop: NodeId | null): boolean {
-        return this.phase !== "Finally" && (loop === null || loop.index() < this.site.index());
-    }
-
     boundary(syntax: Syntax, block: NodeId): NodeId {
-        const body = this.phase === "Catch" ? syntax.catchBody(this.site) : null;
-        if (body !== null && body.index() === block.index()) {
+        const body = syntax.catchBody(this.site);
+        if (body !== null && body.index() === this.section.index() && body.index() === block.index()) {
             return syntax.catchParameter(this.site) ?? block;
         }
         return block;
     }
 
-    protectedOwner(): NodeId | null { return this.phase === "Finally" ? this.pendingOwner : null; }
+    protectedOwner(): NodeId | null { return this.finalizing() ? this.pendingOwner : null; }
 
-    finalizing(): boolean { return this.phase === "Finally"; }
+    finalizing(): boolean {
+        return this.finalizer !== null && this.section.index() === this.finalizer.index();
+    }
 
-    onClose(): boolean { return this.closing && this.phase === "Finally"; }
+    onClose(): boolean { return this.closing && this.finalizing(); }
 
     beginSection(this: mut<Handler>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,
-        control: mut<Control>, reports: mut<Reports>): "Continue" | "Exit" | null {
+        control: mut<Control>, reports: mut<Reports>): boolean | null {
         const types = headers.types();
         const span = syntax.span(this.site);
-        if (this.phase === "Finally") {
+        if (this.finalizing()) {
             if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, types, span, reports)) return null;
             if (writes.loans !== null) {
                 if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
@@ -110,15 +104,18 @@ export class Handler {
                     if (exit.kind === "Return") writes.loans.pendingReturn(exit.source, false);
                 }
             }
-            return "Exit";
+            return false;
         }
-        if (control.live() && !this.save(syntax, headers, writes, this.normal, this.site, reports)) return null;
+        if (control.live()) {
+            if (!writes.collect(this.split.mark, this.site.index(), this.normal, types, span, reports)) return null;
+            if (this.finalizer !== null && !writes.collect(this.split.mark, this.site.index(), this.combined, types, span, reports)) return null;
+        }
         if (!writes.rewind(this.split.mark, span, reports)) return null;
         const clause = syntax.catchClause(this.site);
         const body = syntax.catchBody(this.site);
-        if (this.phase === "Body" && clause !== null && body !== null) {
-            this.phase = "Catch";
-            const failures = new Incoming();
+        if (clause !== null && body !== null && this.section.index() !== body.index()) {
+            this.section = body;
+            let failures = new Incoming();
             const count = rowCount(this.transfers);
             if (!reports.admitWork("flow", count, span)) return null;
             let kept: uint32 = 0;
@@ -127,7 +124,7 @@ export class Handler {
                 if (transfer.exit.kind === "Throw") {
                     if (!writes.include(failures, transfer.state, types, span, reports)) return null;
                 } else {
-                    if (kept !== index) replaceRow(this.transfers, kept, transfer);
+                    if (kept !== index) swapRows(this.transfers, kept, index);
                     kept += 1;
                 }
             }
@@ -142,11 +139,11 @@ export class Handler {
                 builder.decide(syntax.child(parameter, 0), new LocalAction("LocalName", error, parameter, error, "Value"));
             }
             control.section(syntax, body, this.catches);
-            return "Continue";
+            return true;
         }
-        const finalizer = syntax.finallyBody(this.site);
-        if (finalizer === null) return "Exit";
-        this.phase = "Finally";
+        const finalizer = this.finalizer;
+        if (finalizer === null) return false;
+        this.section = finalizer;
         if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
         for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
             const transfer = rowAt(this.transfers, index);
@@ -160,21 +157,20 @@ export class Handler {
         this.finalMark = writes.mark();
         builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), new EvaluationAction("Finally", types.primitive("Void")));
         control.section(syntax, finalizer, this.finalizes);
-        return "Continue";
+        return true;
     }
 
-    resumes(): boolean { return !this.hasFinally || this.changed.paths !== 0; }
+    resumes(): boolean { return this.finalizer === null || this.changed.paths !== 0; }
 
     resume(syntax: Syntax, headers: Headers, writes: mut<Initialization>, state: Incoming, reports: mut<Reports>): boolean {
         const span = syntax.span(this.site);
         return writes.rewind(this.split.mark, span, reports) && writes.resume(state, headers.types(), span, reports)
-            && (!this.hasFinally || writes.resume(this.changed, headers.types(), span, reports));
+            && (this.finalizer === null || writes.resume(this.changed, headers.types(), span, reports));
     }
 
-    finish(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, control: mut<Control>,
+    finish(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>, control: mut<Control>,
         reports: mut<Reports>): boolean {
         const live = this.resumes() && this.normal.paths !== 0;
-        const writes = locals.writes;
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
@@ -184,19 +180,57 @@ export class Handler {
     }
 }
 
-export function abandoned(handler: Handler | null, loop: NodeId | null): NodeId | null {
-    let current = handler;
-    while (current !== null && !current.intercepts(loop)) {
-        if (loop !== null && loop.index() > current.site.index()) break;
-        const owner = current.protectedOwner();
-        if (owner !== null) return owner;
-        current = current.parent;
-    }
-    return null;
-}
+export class Handlers {
+    private frames: List<Handler> | null;
 
-export function intercept(handler: Handler | null, target: NodeId | null): Handler | null {
-    let current = handler;
-    while (current !== null && !current.intercepts(target)) current = current.parent;
-    return current;
+    constructor() { this.frames = null; }
+
+    count(): uint32 { return this.frames === null ? 0 : rowCount(this.frames); }
+
+    at(position: uint32): borrow<Handler> {
+        if (this.frames === null) throw new Error("Missing handler");
+        return rowAt(this.frames, position);
+    }
+
+    edit(this: mut<Handlers>, position: uint32): mut<Handler> {
+        if (this.frames === null) throw new Error("Missing handler");
+        return editRow(this.frames, position);
+    }
+
+    open(this: mut<Handlers>, syntax: Syntax, site: NodeId, writes: mut<Initialization>, outer: ExitStreamId): void {
+        if (this.frames === null) this.frames = createList<Handler>();
+        const position = rowCount(this.frames);
+        const recipient = this.intercept(null);
+        const pending = this.pending();
+        appendRow(this.frames, new Handler(syntax, site, writes, outer, position, recipient, pending));
+    }
+
+    close(this: mut<Handlers>): Handler {
+        if (this.frames === null) throw new Error("Missing handler");
+        return popRow(this.frames);
+    }
+
+    private pending(): uint32 | null {
+        const depth = this.count();
+        if (depth === 0) return null;
+        const top = this.at(depth - 1);
+        if (!top.finalizing()) return null;
+        return top.protectedOwner() === null ? top.pending : depth - 1;
+    }
+
+    abandoned(loop: NodeId | null): NodeId | null {
+        const position = this.pending();
+        if (position === null) return null;
+        const frame = this.at(position);
+        return loop !== null && loop.index() > frame.site.index() ? null : frame.protectedOwner();
+    }
+
+    intercept(target: NodeId | null): uint32 | null {
+        const depth = this.count();
+        if (depth === 0) return null;
+        const top = this.at(depth - 1);
+        const position = top.finalizing() ? top.recipient : depth - 1;
+        if (position === null || (target !== null && target.index() >= this.at(position).site.index())) return null;
+        return position;
+    }
 }

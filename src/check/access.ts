@@ -16,6 +16,7 @@ import { supportsCopy } from "../types/relations.js";
 import { writable } from "./members.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
+import type { Handlers } from "./handlers.js";
 import type { OperandExit, OperandExits } from "./operand-exits.js";
 import { type Action, type BranchOutcome, type Closure, type FieldSelection, type IndexSelection, type PayloadSelection, selectedSignature } from "./operations.js";
 
@@ -385,10 +386,10 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 }
 
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
-    builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>, exits: OperandExits | null): boolean {
-    const held = new Grants(writes, exits !== null && exits.suspends());
-    const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, root, inactive, reports, held, exits);
+    builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
+    reports: mut<Reports>, exits: mut<OperandExits> | null): boolean {
+    let held = new Grants(writes, exits !== null && exits.suspends());
+    const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, handlers, root, inactive, reports, held, exits);
     if (!valid) {
         while (held.branch !== null && held.branch.split !== null) {
             const split = held.branch.split;
@@ -401,8 +402,8 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
 }
 
 function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
-    builder: mut<BodyBuilder>, writes: mut<Initialization>, root: NodeId, inactive: PairIndex | null,
-    reports: mut<Reports>, held: mut<Grants>, exits: OperandExits | null): boolean {
+    builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
+    reports: mut<Reports>, held: mut<Grants>, exits: mut<OperandExits> | null): boolean {
     const mark = writes.mark();
     const suspension = held.prepared !== null;
     const definition = bindings.definition(owner);
@@ -412,7 +413,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         let task = popRow(pending);
         if (task.kind === "OperandExit") {
             if (task.close && !held.suspend(syntax, bindings, headers, builder, owner, task.node, reports)) return false;
-            if (!task.complete(syntax, builder, writes, mark, reports)) return false;
+            if (!task.complete(syntax, builder, writes, handlers, mark, reports)) return false;
             continue;
         }
         if (task.kind === "Arms") {
@@ -613,7 +614,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (!reports.admitWork("access", 1, site)) return false;
             let protect: Delivery | null = null;
             if (syntax.kind(node) === "Index") {
-                const fault = exits === null ? null : exits.at(node, false);
+                const fault = exits === null ? null : exits.take(node, false);
                 if (fault !== null) appendRow(pending, fault);
                 if (place === null && guards === null) {
                     guards = new Delivery(task.site);
@@ -641,10 +642,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         const count = syntax.childCount(node);
         if (!reports.admitWork("access", count, site)) return false;
         const signature = action.kind === "OperatorUpdate" ? null : selectedSignature(action);
-        const fault = exits === null ? null : exits.at(node, false);
+        const fault = exits === null ? null : exits.take(node, false);
         if (fault !== null && signature === null) appendRow(pending, fault);
         if (exits !== null && (action.kind === "Await" || action.kind === "Yield")) {
-            const close = exits.at(node, true);
+            const close = exits.take(node, true);
             if (close !== null) appendRow(pending, close);
         }
         if (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "AndThen" || action.kind === "OrElse") {

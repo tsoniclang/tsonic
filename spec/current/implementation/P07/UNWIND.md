@@ -31,6 +31,18 @@ infer either from a target exception table.
   for cleanup demands. Neither a later operand nor a sibling conditional
   arm may contribute a conflict to this edge. A suspension can have
   separate close and failure continuations at the same source occurrence.
+  The invocation owns its stack of handlers. At entry remember the nearest
+  enclosing recipient and the nearest pending owner inside that recipient.
+  These positions remain stable until this handler leaves. Crossing a
+  finalizer can then select the recipient and check for a displaced owner
+  in constant time. A jump still stops at its target loop. Suspension
+  separately visits every active finalizer under the flow budget.
+  A pending operand identifies its handler and transfer by position.
+  Both stay in place until ordered access takes that operand and completes
+  the same edge. Resolve the row after any growth. Never retain an address
+  into either buffer. Compact surviving transfers in source order at catch
+  entry. Remove the completed handler before routing its outgoing transfers
+  to the enclosing stack.
   Keep one sparse contribution per pending continuation. Combine caught
   failures at catch entry and the remaining transfers at finally entry,
   not during a provisional loop iteration. A loop round marks the pending

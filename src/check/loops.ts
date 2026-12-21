@@ -6,7 +6,6 @@ import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Control } from "./control.js";
-import { intercept } from "./handlers.js";
 import { type BodyBuilder, type BodyMark, type CheckedScopes, Completion, type ExitStreamId } from "./contexts.js";
 import { checkStatement, type Statement } from "./statements.js";
 import { Incoming, type Iteration } from "./initialization.js";
@@ -24,8 +23,8 @@ class Round {
 
     constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>,
         scopes: CheckedScopes, locals: LocalFlow) {
-        const handler = intercept(locals.handler, null);
-        this.transfers = handler === null ? 0 : rowCount(handler.transfers);
+        const handler = locals.handlers.intercept(null);
+        this.transfers = handler === null ? 0 : rowCount(locals.handlers.at(handler).transfers);
         this.iteration = iteration;
         this.decisions = builder.mark();
         this.obligations = headers.mark();
@@ -152,8 +151,8 @@ export class Repetition {
             headers.rewind(round.obligations);
             locals.forgetConstants();
             if (!builder.preparation.trial()) ranges.rewind(syntax, bindings, this.node, round.releases);
-            const handler = intercept(locals.handler, null);
-            if (handler !== null) handler.rewind(round.transfers);
+            const handler = locals.handlers.intercept(null);
+            if (handler !== null) locals.handlers.edit(handler).rewind(round.transfers);
             ranges.restart(this.exits, round.streams);
             this.round = null;
             control.close(true);

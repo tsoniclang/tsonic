@@ -9,7 +9,7 @@ import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Capture } from "./environment.js";
 import { callableSource, invokedDefinition } from "./failures.js";
-import type { Handler } from "./handlers.js";
+import type { Handlers } from "./handlers.js";
 import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -99,9 +99,10 @@ export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: Head
 }
 
 export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    owner: DeclarationId, writes: Initialization, cut: NodeId, handler: Handler | null, reports: mut<Reports>): boolean {
+    owner: DeclarationId, writes: Initialization, cut: NodeId, handlers: Handlers, reports: mut<Reports>): boolean {
     const site = syntax.span(cut);
-    for (let current = handler; current !== null; current = current.parent) {
+    for (let depth = handlers.count(); depth > 0; depth -= 1) {
+        const current = handlers.at(depth - 1);
         if (!reports.admitWork("flow", 1, site)) return false;
         if (!current.finalizing()) continue;
         if (current.onClose()) {

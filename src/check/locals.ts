@@ -1,5 +1,5 @@
 import type { Resources } from "./release.js";
-import type { Handler } from "./handlers.js";
+import { Handlers } from "./handlers.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -59,14 +59,14 @@ export class ArrowBody {
 }
 
 export class LocalFlow {
-    handler: Handler | null;
+    handlers: Handlers;
     resources: Resources | null;
     readonly arrow: ArrowBody | null;
     writes: Initialization;
     private facts: ScalarFacts | null;
 
     constructor(writes: Initialization, arrow: ArrowBody | null) {
-        this.handler = null;
+        this.handlers = new Handlers();
         this.resources = null;
         this.facts = null;
         this.writes = writes;

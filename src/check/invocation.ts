@@ -12,7 +12,6 @@ import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, type CheckedScopes, Completion, type ExitStreamId } from "./contexts.js";
 import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
     joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
-import { Handler, abandoned, intercept } from "./handlers.js";
 import { releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
@@ -124,21 +123,21 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     definition: NodeId, exit: Completion, reports: mut<Reports>): boolean {
     const jump = exit.kind === "Break" || exit.kind === "Continue";
     const target = jump ? scan.control.loop() : null;
-    const abandonedOwner = abandoned(locals.handler, target);
+    const abandonedOwner = locals.handlers.abandoned(target);
     if (exit.kind === "Throw" && abandonedOwner !== null && locals.resources !== null) {
         if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), "Disposal", reports)) return false;
     } else if (abandonedOwner !== null) {
         reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
         scan.reject();
     }
-    const recipient = intercept(locals.handler, target);
+    const recipient = locals.handlers.intercept(target);
     const boundary = recipient === null ? (target === null ? definition
-        : exit.kind === "Break" ? target : syntax.loopBody(target)) : recipient.site;
+        : exit.kind === "Break" ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
     if (exit.kind === "Throw") {
         if (locals.resources !== null && !releaseFailure(syntax, builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!locals.writes.holes.complete(boundary, syntax.span(exit.source), reports)
         || (locals.resources !== null && !locals.resources.check(syntax, locals.writes, boundary, exit.source, reports, null, null))) scan.reject();
-    if (recipient !== null) return recipient.route(syntax, headers, locals.writes, exit, reports, null);
+    if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, null);
     const site = syntax.span(exit.source);
     if (exit.kind === "Break" || exit.kind === "Continue") {
         let current = editLast(scan.loops);
@@ -152,19 +151,20 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
 
 function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     scan: mut<BlockScan>, ranges: mut<CheckedScopes>, definition: NodeId, reports: mut<Reports>): boolean {
-    const handler = locals.handler;
-    if (handler === null) throw new Error("Missing handler");
+    const depth = locals.handlers.count();
+    if (depth === 0) throw new Error("Missing handler");
     const previous = scan.control.handler().body;
-    const step = handler.beginSection(syntax, headers, builder, locals.writes, scan.control, reports);
-    if (step === null) return false;
-    if (step === "Continue") {
-        const caught = syntax.catchParameter(handler.site);
-        if (caught !== null && previous.index() === syntax.tryBody(handler.site).index() && scan.control.live()
+    const entered = locals.handlers.edit(depth - 1).beginSection(syntax, headers, builder, locals.writes, scan.control, reports);
+    if (entered === null) return false;
+    if (entered) {
+        const site = locals.handlers.at(depth - 1).site;
+        const caught = syntax.catchParameter(site);
+        if (caught !== null && previous.index() === syntax.tryBody(site).index() && scan.control.live()
             && locals.resources !== null && !locals.resources.register(syntax, bindings, headers, builder,
                 caught, headers.types().errorType(), "Binding", scan.control.handler().body, reports)) return false;
         return true;
     }
-    locals.handler = handler.parent;
+    const handler = locals.handlers.close();
     const inner = scan.exits;
     scan.exits = handler.outer;
     if (handler.resumes()) {
@@ -185,7 +185,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: Headers, builder: m
         if (exit.kind !== "NoReturn" && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
         ranges.record(scan.exits, exit);
     }
-    return handler.finish(syntax, headers, builder, locals, scan.control, reports);
+    return handler.finish(syntax, headers, builder, locals.writes, scan.control, reports);
 }
 
 function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, id: DeclarationId,
@@ -197,8 +197,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const point = scan.control.point(syntax);
         if (point.same(endBody)) break;
         if (point.same(startTry)) {
-            const handler = new Handler(syntax, scan.control.statement(), locals, scan.exits);
-            locals.handler = handler;
+            locals.handlers.open(syntax, scan.control.statement(), locals.writes, scan.exits);
             scan.exits = ranges.openStream();
             scan.control.protect(syntax);
             continue;
@@ -232,7 +231,9 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (point.same(leaveBlock)) {
             const closed = scan.control.leave();
             if (builder.preparation.trial()) continue;
-            const boundary = closed.node.index() === block.index() ? definition : locals.handler === null ? closed.node : locals.handler.boundary(syntax, closed.node);
+            const depth = locals.handlers.count();
+            const boundary = closed.node.index() === block.index() ? definition
+                : depth === 0 ? closed.node : locals.handlers.at(depth - 1).boundary(syntax, closed.node);
             if (scan.control.live() && locals.resources !== null
                 && !locals.resources.check(syntax, locals.writes, boundary, closed.node, reports, null, null)) scan.reject();
             const cleanup = locals.resources === null ? null : locals.resources.leave(boundary);

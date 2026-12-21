@@ -1,12 +1,13 @@
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Incoming, Initialization } from "./initialization.js";
+import type { Handlers } from "./handlers.js";
+import type { Initialization } from "./initialization.js";
 
 export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failure: mut<BodyBuilder> | null,
     reports: mut<Reports>): boolean {
@@ -34,15 +35,23 @@ export class OperandExit {
     private readonly boundary: NodeId;
     readonly close: boolean;
     private cleanup: List<Cleanup> | null;
-    state: Incoming | null;
+    private handler: uint32 | null;
+    private transfer: uint32;
 
     constructor(node: NodeId, boundary: NodeId, close: boolean) {
         this.kind = "OperandExit";
         this.cleanup = null;
-        this.state = null;
+        this.handler = null;
+        this.transfer = 0;
         this.node = node;
         this.boundary = boundary;
         this.close = close;
+    }
+
+    route(this: mut<OperandExit>, handler: uint32, transfer: uint32): void {
+        if (this.handler !== null) throw new Error("Duplicate operand route");
+        this.handler = handler;
+        this.transfer = transfer;
     }
 
     retain(this: mut<OperandExit>, source: NodeId, need: "Value" | "Cleanup"): void {
@@ -50,9 +59,18 @@ export class OperandExit {
         appendRow(this.cleanup, new Cleanup(source, need));
     }
 
-    complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, mark: uint32, reports: mut<Reports>): boolean {
+    complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, handlers: mut<Handlers>,
+        mark: uint32, reports: mut<Reports>): boolean {
         const site = syntax.span(this.node);
-        if (this.state !== null && !writes.collectSupports(mark, this.boundary, this.state, site, reports)) return false;
+        if (this.handler !== null) {
+            let handler = handlers.edit(this.handler);
+            if (handler.site.index() !== this.boundary.index()) throw new Error("Mismatched operand handler");
+            let transfer = editRow(handler.transfers, this.transfer);
+            if (transfer.exit.source.index() !== this.node.index() || transfer.exit.kind !== (this.close ? "Close" : "Throw")) {
+                throw new Error("Mismatched operand transfer");
+            }
+            if (!writes.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;
+        }
         if (this.cleanup === null) return true;
         const loans = writes.loans;
         if (loans === null) throw new Error("Missing operand loans");
@@ -70,12 +88,12 @@ export class OperandExit {
 
 export class OperandExits {
     private readonly positions: PairIndex;
-    private entries: List<OperandExit>;
+    private entries: List<OperandExit | null>;
     private cuts: boolean;
 
     constructor() {
         this.positions = new PairIndex();
-        this.entries = createList<OperandExit>();
+        this.entries = createList<OperandExit | null>();
         this.cuts = false;
     }
 
@@ -87,11 +105,16 @@ export class OperandExits {
         }
         if (close) this.cuts = true;
         appendRow(this.entries, new OperandExit(node, boundary, close));
-        return editLast(this.entries);
+        let entry = editLast(this.entries);
+        if (entry === null) throw new Error("Missing operand exit");
+        return entry;
     }
 
-    at(node: NodeId, close: boolean): OperandExit | null {
+    take(this: mut<OperandExits>, node: NodeId, close: boolean): OperandExit | null {
         const slot = this.positions.lookup(node.index(), close ? 1 : 0);
-        return slot === null ? null : rowAt(this.entries, slot);
+        if (slot === null) return null;
+        const exit = exchangeRow(this.entries, slot, null);
+        if (exit === null) throw new Error("Operand exit already taken");
+        return exit;
     }
 }
