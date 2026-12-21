@@ -55,6 +55,9 @@ implicit copy of reference counts. Custom cleanup and mandatory completion
 exclude structural copy. Explicit copy of a view never copies the referent;
 only shared loans may duplicate, retaining all origins. Implicit copying
 is a semantic right, not evidence that a large physical copy is cheap.
+Copying through a direct read alias of a view retains the loans in the
+view. The alias must remain valid for the read. The copy does not
+require the original view's storage to survive that read.
 The compiler may elide unobservable copies, never alias independent mutable
 values. No size or target heuristic changes the capability.
 

@@ -234,7 +234,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         return loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
             && loans.install(writes, place, incoming, syntax.span(node), reports);
     }
-    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, "Replacement");
+    const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, place.root);
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
         || !reports.admitWork("access", sources.count(), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < sources.count(); index += 1) {

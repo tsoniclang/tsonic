@@ -192,6 +192,15 @@ Unrelated and shorter backing must fail at the write, before a later
 throw or return. Apply this rule through aliases and projections. Keep
 initial installation of a constructor's loan field under its declared map.
 
+For a copy through a direct local alias, follow the checked place and
+project the selected part onto it before obtaining its current contents.
+Stop at the protected input when comparing replacement origins. Thus
+`let old: borrow<View> = slot;` followed by `slot = copy(old);` may
+forward the existing shared loans. A new view borrowing the slot itself
+does not meet that condition. Check ordinary alias validity at the read.
+No replay of an index, inference of a particular location returned by a
+call, or redirection of an actual reborrow is permitted.
+
 For a repeatable arrow the captured slots survive each invocation,
 including slots owned by a moving arrow. Treat these as inputs whenever
 their contents can carry loans. Replacing a captured view with one

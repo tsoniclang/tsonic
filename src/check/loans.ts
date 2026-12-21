@@ -187,8 +187,6 @@ export class Loans {
         return position === null ? null : this.families.at(position);
     }
 
-    exclusive(local: NodeId): boolean { return this.lookup(local)?.binding?.mode === "Mut"; }
-
     writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
         const loan = this.lookup(root)?.binding;
         if (loan == null) return false;
@@ -499,13 +497,41 @@ function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
     return null;
 }
 
+// Reborrowing keeps the alias as a parent. Only a value copy can
+// follow the storage it names to obtain the loans in that storage.
+function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initialization>, owner: NodeId,
+    source: Place, target: NodeId | null, site: Span, reports: mut<Reports>): Place | null {
+    let place = source;
+    let suffix: List<Place> | null = null;
+    while (place.root.index() !== target?.index() && !writes.captured(place.root)) {
+        const binding = builder.action(place.root);
+        if (binding?.kind !== "BindLocal" || binding.access === "Value") break;
+        if (!reports.admitWork("access", 1 + place.depth, site)) return null;
+        const value = syntax.child(place.root, syntax.childCount(place.root) - 1);
+        const initial = builder.action(builder.delivered(syntax, value));
+        const direct = writes.locate(syntax, owner, initial);
+        if (direct === null || direct.grant !== null) break;
+        while (place.parent !== null) {
+            (suffix ??= new List<Place>()).append(place);
+            place = place.parent;
+        }
+        place = direct;
+    }
+    if (suffix !== null) {
+        const places = writes.places();
+        while (suffix.count() !== 0) place = places.append(place, suffix.pop());
+    }
+    return place;
+}
+
 export function dependencies(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, source: NodeId, permission: Permission, type: TypeId, reports: mut<Reports>,
-    purpose: "Referent" | "Environment" | "Replacement" | "Guard" | "Immediate" | "Prepared" = "Referent"): List<Support> | null {
+    purpose: "Referent" | "Environment" | "Guard" | "Immediate" | "Prepared" | NodeId = "Referent"): List<Support> | null {
     const definition = bindings.definition(owner);
     const types = headers.types();
-    const environment = purpose === "Environment" || purpose === "Replacement" || purpose === "Prepared";
     const immediate = purpose === "Immediate" || purpose === "Prepared";
+    const replacement = immediate || purpose === "Guard" || purpose === "Referent" || purpose === "Environment" ? null : purpose;
+    const environment = purpose === "Environment" || replacement !== null || purpose === "Prepared";
     const sources = new List<Support>();
     const pending = new List<Requirement>();
     const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
@@ -566,7 +592,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
         }
-        const place = writes.locate(syntax, definition, action);
+        let place = writes.locate(syntax, definition, action);
         if (!carrying && demand.mode === "Read" && types.kind(action.type) === "Callable") {
             const exclusive = exclusiveInvocation(syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
@@ -592,7 +618,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 continue;
             }
             if (carrying) {
-                if (purpose === "Replacement" && writes.loans?.exclusive(place.root)) {
+                place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
+                if (place === null) return null;
+                if (place.root.index() === replacement?.index()) {
                     if (!forward(sources, new Support(place, node, true, false), demand.transfer, site, reports)) return null;
                     continue;
                 }

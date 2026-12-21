@@ -12,6 +12,7 @@ export class Place {
     readonly depth: uint32;
     readonly uncertain: Place | null;
     readonly indexed: boolean;
+    readonly element: uint32 | "Dynamic" | null;
     readonly grant: "Mut" | "Read" | null;
 
     constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null, field: DeclarationId | null = null,
@@ -22,6 +23,7 @@ export class Place {
         this.root = root;
         this.storage = storage;
         this.parent = parent;
+        this.element = element;
         this.indexed = element !== null || parent?.indexed === true;
         this.uncertain = parent?.uncertain ?? (element === "Dynamic" ? parent : null);
         this.depth = parent === null ? 0 : parent.depth + 1;
@@ -83,6 +85,13 @@ export class Places {
         }
         this.elements ??= new PairIndex();
         return this.projected(parent, this.elements, index, storage, index);
+    }
+
+    append(this: mut<Places>, parent: Place, step: Place): Place {
+        if (step.parent === null) throw new Error("Expected a place projection");
+        if (step.field !== null) return this.project(parent, step.field, step.storage);
+        if (step.element !== null) return this.element(parent, step.element, step.storage);
+        return this.payload(parent, step.storage);
     }
 
     private projected(this: mut<Places>, parent: Place, table: mut<PairIndex>, key: uint32, storage: TypeId,
