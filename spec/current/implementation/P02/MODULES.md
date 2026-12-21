@@ -37,6 +37,11 @@ and `entry()` in the former or `libraryCount()` and `libraryModule(i)` in
 the latter. A library can have zero executable entries. No module root has
 an implicit execution context. Entry enumeration does not authorize a call.
 
+For binding, compute strongly connected components over reached source
+edges. Keep the discovery and traversal stacks local. Append each finished
+component directly to its owner's file order and record its exclusive
+end there. This dependency order does not renumber public modules.
+
 ## One syntax owner
 
 Finish the local edge row before transferring it and its parsed file

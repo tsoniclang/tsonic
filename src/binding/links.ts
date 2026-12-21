@@ -7,7 +7,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure, ModuleTarget } from "./closure.js";
-import { components } from "./components.js";
+import { Components } from "./components.js";
 
 export class TypeBinding implements ImplicitlyCopyable {
     readonly kind: "Source";
@@ -322,7 +322,7 @@ export class Links {
 
     static bind(closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
         let links = new Links();
-        const order = components(closure);
+        const order = new Components(closure);
         for (let component: uint32 = 0; component < order.count(); component += 1) {
             const start = rowCount(links.groups);
             for (let index = order.start(component); index < order.end(component); index += 1) {
