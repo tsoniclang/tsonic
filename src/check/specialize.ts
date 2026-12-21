@@ -140,7 +140,7 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
 function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     actual: TypeId, node: NodeId, caller: InstanceId | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
-    const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, node, reports);
+    const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, node, reports);
     if (effects === null || !reports.admitWork("specialization", rowCount(effects.hooks), site)) return false;
     for (let hook: uint32 = 0; hook < rowCount(effects.hooks); hook += 1) {
         const drop = rowAt(effects.hooks, hook);
@@ -207,7 +207,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
 
 function automaticPayload(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, site: NodeId,
     source: TypeId, head: NodeId, reports: mut<Reports>): boolean {
-    const profile = builder.releases.profile(syntax, builder.bindings, headers, builder, source, site, reports);
+    const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, source, site, reports);
     if (profile === null) return false;
     if (!profile.mandatory) return true;
     reports.report(Finding.release("FINISH02", syntax.span(site), syntax.span(head)));
@@ -239,11 +239,11 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
         if (instance !== null && types.open(slot.storage)) {
             if (slot.role === "Binding" && syntax.kind(slot.source) === "Parameter"
                 && syntax.functionKind(slot.region) === "Generator"
-                && !builder.releases.initialClose(syntax, bindings, headers, builder, actual, slot.source, instance.site, reports)) return false;
+                && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
                 && bindings.hasDecorator(declaration, "FinishDecorator");
             const duty = terminal || slot.kind === "GuardRelease" ? slot.kind
-                : builder.releases.duty(syntax, bindings, headers, builder, actual, slot.source, reports);
+                : builder.releases.duty(syntax, bindings, headers, builder.substitutions, actual, slot.source, reports);
             if (duty === null) return false;
             const closed = duty === "Trivial" ? null : new ReleaseSlot(slot.source, actual, slot.role, duty, slot.region);
             instance.recordRelease(slot.source, closed);

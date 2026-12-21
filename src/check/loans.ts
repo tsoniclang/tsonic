@@ -18,12 +18,6 @@ import { type Action, selectedSignature } from "./operations.js";
 import { type Access, mutAccess, readAccess, storeAccess } from "./operands.js";
 import type { Place, Places, SupportPath } from "./places.js";
 
-export function canCarry(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    storage: TypeId, site: NodeId, reports: mut<Reports>, mode: "Potential" | "BorrowedStorage"): boolean {
-    const profile = builder.releases.profile(syntax, bindings, headers, builder, storage, site, reports);
-    return profile === null || profile.borrows || (mode === "Potential" && profile.possible);
-}
-
 export class Support implements ImplicitlyCopyable {
     readonly place: Place;
     readonly site: NodeId;
@@ -653,8 +647,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         }
         const carrying = (environment || demand.transfer !== null) && demand.required !== null;
         if (carrying) {
-            if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports, "Potential")) continue;
-            if (reports.stopped()) return null;
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, delivered, node, reports);
+            if (profile === null || reports.stopped()) return null;
+            if (!profile.canCarry()) continue;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
                 pending.add(new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
                 continue;
@@ -814,10 +809,14 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const operand = action.kind === "Return" || action.kind === "BindLocal"
         ? syntax.child(node, syntax.childCount(node) - 1) : node;
     const sourceAction = builder.action(syntax.ungroup(operand));
-    const environment = access === "Value" && sourceAction !== null && canCarry(syntax, bindings, headers, builder, sourceAction.type, operand, reports,
-        "Potential");
     if (reports.stopped()) return false;
-    if (access === "Value" && !environment) return true;
+    const environment = access === "Value";
+    if (environment) {
+        if (sourceAction === null) return true;
+        const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, sourceAction.type, operand, reports);
+        if (profile === null) return false;
+        if (!profile.canCarry()) return true;
+    }
     const storage = action.kind === "BindLocal" ? action.storage : destination;
     if (storage === null) throw new Error("Missing loan destination");
     const exclusive = access === "Mut";

@@ -274,7 +274,7 @@ class Affinity {
             if (witness !== null) actual = witness.source;
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
-        const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, source, reports);
+        const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
         if (effects === null || !reports.admitWork("flow", rowCount(effects.hooks), syntax.span(source))) return false;
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
         for (let index: uint32 = 0; index < rowCount(effects.hooks); index += 1) {

@@ -14,9 +14,9 @@ import type { Place } from "./places.js";
 // changes their position in the local owner, never that identity.
 export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     writes: mut<Initialization>, source: NodeId, storage: TypeId, reports: mut<Reports>): boolean {
-    const profile = builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports);
+    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
-    if (!profile.borrows && !profile.possible) return true;
+    if (!profile.canCarry()) return true;
     const site = syntax.span(source);
     const types = headers.types();
     let places = writes.places();
@@ -45,9 +45,9 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
             const actual = builder.substitutions.member(types, place.storage, declared, reports, site);
             if (actual === null) return false;
             if (headers.loanAccess(bindings, syntax.fieldType(member)) === "Value") {
-                const part = builder.releases.profile(syntax, bindings, headers, builder, actual, source, reports);
+                const part = builder.releases.profile(syntax, bindings, headers, builder.substitutions, actual, source, reports);
                 if (part === null) return false;
-                if (!part.borrows && !part.possible) continue;
+                if (!part.canCarry()) continue;
             }
             appendRow(pending, places.project(place, bindings.declarationAt(next), actual));
         }

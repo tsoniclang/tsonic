@@ -271,7 +271,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
         }
         if (writes.live() && !writes.available(place, false, site, reports)) return false;
         if (capture.grant === "Owned") {
-            const duty = builder.releases.duty(syntax, bindings, headers, builder, place.storage, arrow, reports);
+            const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, place.storage, arrow, reports);
             if (duty === null) return false;
             if (duty === "MustFinish" || !movable(syntax, bindings, headers, builder, owner, capture, place)) {
                 return invalid(syntax, capture.site, capture.root, reports);

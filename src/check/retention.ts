@@ -12,7 +12,7 @@ import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
-import { canCarry, carriedOrigins, dependencies, readCallable, type Support } from "./loans.js";
+import { carriedOrigins, dependencies, readCallable, type Support } from "./loans.js";
 import type { Action, FieldSelection, IndexSelection, LocalAction, ParameterAccess, PayloadSelection } from "./operations.js";
 
 class Edge {
@@ -107,7 +107,9 @@ function detached(syntax: Syntax, headers: Headers, target: NodeId | "Dynamic", 
 function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, argument: NodeId, formal: NodeId | null,
     type: TypeId, reports: mut<Reports>): boolean {
-    if (!canCarry(syntax, bindings, headers, builder, type, argument, reports, "Potential")) return !reports.stopped();
+    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, argument, reports);
+    if (profile === null) return false;
+    if (!profile.canCarry()) return !reports.stopped();
     const sources = carriedOrigins(syntax, bindings, owner, headers, builder, writes, argument, reports);
     return sources !== null && builder.retention.connect(formal, sources, argument, syntax, reports);
 }
@@ -207,9 +209,10 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     const target = writeTarget(builder, site);
     const value = action.kind === "OperatorUpdate" ? node : syntax.child(node, 1);
     const access = target.kind === "FieldPlace" ? target.installation : "Value";
-    const carries = access !== "Value" || canCarry(syntax, bindings, headers, builder, target.storage, value, reports,
-        "Potential");
-    if (reports.stopped()) return false;
+    const stored = access === "Value"
+        ? builder.releases.profile(syntax, bindings, headers, builder.substitutions, target.storage, value, reports) : null;
+    if (reports.stopped() || (access === "Value" && stored === null)) return false;
+    const carries = stored === null || stored.canCarry();
     if (!carries && writes.loans === null) return true;
     const place = writes.locate(syntax, bindings.definition(owner), target);
     if (place === null) throw new Error("Missing write location");
@@ -221,7 +224,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     if (tracked && writes.loans !== null && action.kind !== "OperatorUpdate") {
         const initializing = action.kind === "InitializeLocal" || action.kind === "InitializeParameter" || action.kind === "InitializeField";
         if (!initializing) {
-            const profile = builder.releases.profile(syntax, bindings, headers, builder, target.storage, node, reports);
+            const profile = stored ?? builder.releases.profile(syntax, bindings, headers, builder.substitutions, target.storage, node, reports);
             if (profile === null || !writes.loans.require(syntax, writes, place.root, syntax.span(node), reports, place,
                 owned && !profile.usesLoans)) return false;
         }
@@ -260,7 +263,9 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
 
 function closedStorage(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, source: NodeId,
     storage: TypeId, instance: Instance, reports: mut<Reports>): boolean {
-    if (!canCarry(syntax, bindings, headers, builder, storage, source, reports, "BorrowedStorage")) return !reports.stopped();
+    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
+    if (profile === null) return false;
+    if (!profile.borrows) return !reports.stopped();
     if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(source), instance.site));
     return false;
 }

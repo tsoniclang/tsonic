@@ -4,7 +4,7 @@ import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Support } from "./loans.js";
+import { checkResultUse, dependencies, exclusiveInvocation, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -305,9 +305,10 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         const demand = new Operand(arrow, access, null, null, task.delivery, null, false);
         if (!held.acquire(syntax, writes, demand, place, region, reports)) return false;
         if (!move) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
-        else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports, "Potential")) {
-            const profile = builder.releases.profile(syntax, bindings, headers, builder, place.storage, capture.site, reports);
-            if (profile === null) return false;
+        else {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, place.storage, capture.site, reports);
+            if (profile === null || reports.stopped()) return false;
+            if (!profile.canCarry()) continue;
             const loan = writes.loans === null ? null : writes.loans.binding(place.root);
             if (loan !== null) {
                 const selected = loan.filtered(writes, place, site, reports);
@@ -510,9 +511,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
         }
         // A copied scalar projected from a view ends its demand at
         // acquisition. The other fields' loans do not travel with it.
-        if (task.access.same(ownedAccess) && action.kind !== "Conditional" && action.kind !== "Coalesce"
-            && !canCarry(syntax, bindings, headers, builder, action.type, node, reports, "Potential")) {
-            task = new Operand(task.site, evaluateAccess, null, null, null, suffix, task.presentOnly);
+        if (task.access.same(ownedAccess) && action.kind !== "Conditional" && action.kind !== "Coalesce") {
+            const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
+            if (profile === null) return false;
+            if (!profile.canCarry()) task = new Operand(task.site, evaluateAccess, null, null, null, suffix, task.presentOnly);
         }
         if (reports.stopped()) return false;
         if (task.access.same(mutAccess)) {
@@ -615,10 +617,17 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 : task.access.same(ownedAccess) && suffix === null ? ownedAccess : delivery !== null ? readAccess : evaluateAccess;
             const invocation = access.same(invokeAccess) ? task.origin : null;
             // Owners can carry grants from either arm. Publish the alternatives together.
-            if (delivery === null && (headers.types().kind(action.type) === "Callable"
-                || (access.same(ownedAccess) && canCarry(syntax, bindings, headers, builder, action.type, node, reports, "Potential")))) {
-                delivery = held.begin(task.site);
-                pending.deliver(delivery);
+            if (delivery === null) {
+                let required = headers.types().kind(action.type) === "Callable";
+                if (!required && access.same(ownedAccess)) {
+                    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
+                    if (profile === null) return false;
+                    required = profile.canCarry();
+                }
+                if (required) {
+                    delivery = held.begin(task.site);
+                    pending.deliver(delivery);
+                }
             }
             const left = new Operand(syntax.child(node, count - 2), access, null, invocation, delivery, suffix,
                 task.presentOnly || action.kind === "Coalesce");
@@ -650,9 +659,12 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const binding = signature === null ? null : headers.types().resultBinding(signature);
             const access = binding === null ? "Value" : binding.access;
             const supplied = task.access.same(readAccess) || task.access.same(mutAccess) || task.access.same(ownedAccess);
-            const carries = access !== "Value" || (binding !== null && binding.count() !== 0)
-                || ((action.kind === "ExplicitCopy" || action.kind === "FixedArrayElements")
-                    && canCarry(syntax, bindings, headers, builder, action.type, node, reports, "Potential"));
+            let carries = access !== "Value" || (binding !== null && binding.count() !== 0);
+            if (!carries && (action.kind === "ExplicitCopy" || action.kind === "FixedArrayElements")) {
+                const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
+                if (profile === null) return false;
+                carries = profile.canCarry();
+            }
             if (reports.stopped()) return false;
             if (carries && (suffix !== null || supplied)) {
                 if (delivery === null && supplied) {

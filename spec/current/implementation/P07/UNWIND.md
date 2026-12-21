@@ -293,6 +293,18 @@ on implicit mandatory abandonment including suspended close and failed
 construction. Include unreachable variants and exact work cut opposites;
 no checked image after a failing edge.
 
+## Storage classification
+
+Classify a checked storage type once for its release duty, unconditional
+completion requirement, definite borrowing, possible carried support
+and cleanup use of that support. Cache only completed answers. A missing
+field type, unresolved substitution or work cut stops that consumer.
+Both definite and possible borrowing require origin analysis. When
+checking a closed storage obligation for retained data, use its definite
+borrowing fact. Keep actual argument and capture origins in their own
+checks. A request for hook dependencies still examines every potential
+owner, including an element at an unresolved extent.
+
 ## Closed cleanup observations
 
 At a nominal type, `dropHook()` identifies the hook declaration,

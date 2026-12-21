@@ -8,6 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
+import type { Substitutions } from "../types/substitution.js";
 import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
@@ -57,20 +58,22 @@ class ReleaseEffects {
     }
 }
 
-class StorageProfile {
-    duty: Duty;
-    mandatory: boolean;
-    borrows: boolean;
-    possible: boolean;
-    usesLoans: boolean;
+class StorageProfile implements ImplicitlyCopyable {
+    readonly duty: Duty;
+    readonly mandatory: boolean;
+    readonly borrows: boolean;
+    private readonly possible: boolean;
+    readonly usesLoans: boolean;
 
-    constructor() {
-        this.duty = "Trivial";
-        this.mandatory = false;
-        this.borrows = false;
-        this.possible = false;
-        this.usesLoans = false;
+    constructor(duty: Duty, mandatory: boolean, borrows: boolean, possible: boolean, usesLoans: boolean) {
+        this.duty = duty;
+        this.mandatory = mandatory;
+        this.borrows = borrows;
+        this.possible = possible;
+        this.usesLoans = usesLoans;
     }
+
+    canCarry(): boolean { return this.borrows || this.possible; }
 }
 
 class StorageWork {
@@ -85,7 +88,7 @@ class StorageWork {
     empty(): boolean { return this.inline.count() === 0 && this.persistent.count() === 0; }
 }
 
-function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, root: TypeId,
+function classify(syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>, root: TypeId,
     origin: NodeId, effects: mut<ReleaseEffects> | null, reports: mut<Reports>): StorageProfile | null {
     const types = headers.types();
     const site = syntax.span(origin);
@@ -93,7 +96,11 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
     let present = new StorageWork();
     let conditional: StorageWork | null = null;
     present.inline.append(root);
-    const result = new StorageProfile();
+    let duty: Duty = "Trivial";
+    let mandatory = false;
+    let borrows = false;
+    let possible = false;
+    let usesLoans = false;
     while (true) {
         const contingent = present.empty();
         const work = contingent ? conditional : present;
@@ -123,14 +130,14 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             const owner = types.nominalOwner(type);
             const hook = headers.dropHook(owner);
             const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
-            if ((reference || hook !== null) && result.duty === "Trivial") result.duty = "Release";
+            if ((reference || hook !== null) && duty === "Trivial") duty = "Release";
             if (hook !== null) {
-                if (!detached) result.usesLoans = true;
+                if (!detached) usesLoans = true;
                 if (effects !== null) appendRow(effects.hooks, new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) {
-                if (!contingent) result.mandatory = true;
-                result.duty = "MustFinish";
+                if (!contingent) mandatory = true;
+                duty = "MustFinish";
             }
             const end = bindings.count();
             for (let index = owner.index() + 1; index < end && syntax.containingDeclaration(index) === owner.index(); index += 1) {
@@ -139,40 +146,40 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
                 if (syntax.kind(field) !== "Field") continue;
                 if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
                     if (!detached && !reference) {
-                        if (contingent) result.possible = true;
-                        else result.borrows = true;
+                        if (contingent) possible = true;
+                        else borrows = true;
                     }
                     continue;
                 }
                 const storage = headers.typeAt(field);
                 if (storage === null) return null;
-                const actual = builder.substitutions.member(types, type, storage, reports, site);
+                const actual = substitutions.member(types, type, storage, reports, site);
                 if (actual === null) return null;
                 if (reference) work.persistent.append(actual);
                 else queue.append(actual);
             }
         } else if (kind === "Variable" || kind === "Application") {
             if (!detached) {
-                result.duty = "MustFinish";
-                result.possible = true;
+                duty = "MustFinish";
+                possible = true;
             }
         } else if (kind === "Guard") {
             if (!detached) {
-                if (contingent) result.possible = true;
-                else result.borrows = true;
+                if (contingent) possible = true;
+                else borrows = true;
             }
         } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
             || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
-            if (!detached && (kind === "Callable" || kind === "Interface")) result.possible = true;
-            if (!detached && kind === "Interface") result.usesLoans = true;
-            if (result.duty === "Trivial") result.duty = "Release";
+            if (!detached && (kind === "Callable" || kind === "Interface")) possible = true;
+            if (!detached && kind === "Interface") usesLoans = true;
+            if (duty === "Trivial") duty = "Release";
             if (effects !== null) {
                 if (kind === "Interface" || kind === "Callable") effects.opaquePayload = true;
                 if (kind === "Shared" || kind === "Mutex") work.persistent.append(types.argument(type, 0));
             }
         }
     }
-    return result;
+    return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
 }
 
 export class Releases {
@@ -184,24 +191,24 @@ export class Releases {
     constructor() {
         this.positions = new PairIndex();
         this.profiles = createList<StorageProfile>();
-        this.scalar = new StorageProfile();
+        this.scalar = new StorageProfile("Trivial", false, false, false, false);
         this.effectsByType = createList<ReleaseEffects>();
     }
 
-    effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
         if (existing !== null) return rowAt(this.effectsByType, existing);
         const effects = new ReleaseEffects();
-        if (classify(syntax, bindings, headers, builder, type, site, effects, reports) === null) return null;
+        if (classify(syntax, bindings, headers, substitutions, type, site, effects, reports) === null) return null;
         this.positions.insert(type.index(), 1, rowCount(this.effectsByType));
         appendRow(this.effectsByType, effects);
         return effects;
     }
 
-    initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    initialClose(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
         storage: TypeId, source: NodeId, site: Span, reports: mut<Reports>): boolean {
-        const profile = this.profile(syntax, bindings, headers, builder, storage, source, reports);
+        const profile = this.profile(syntax, bindings, headers, substitutions, storage, source, reports);
         if (profile === null) return false;
         if (profile.borrows) {
             reports.report(Finding.access("ORIGIN02", syntax.span(source), site));
@@ -215,13 +222,13 @@ export class Releases {
         return true;
     }
 
-    duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): Duty | null {
-        const profile = this.profile(syntax, bindings, headers, builder, storage, site, reports);
+        const profile = this.profile(syntax, bindings, headers, substitutions, storage, site, reports);
         return profile === null ? null : profile.duty;
     }
 
-    profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
+    profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, substitutions: mut<Substitutions>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): StorageProfile | null {
         const kind = headers.types().kind(storage);
         if (kind !== "Nominal" && kind !== "Union" && kind !== "FixedArray" && kind !== "Variable"
@@ -229,7 +236,7 @@ export class Releases {
             && kind !== "Mutex" && kind !== "Task" && kind !== "Sequence" && kind !== "Error" && kind !== "Guard") return this.scalar;
         const prior = this.positions.lookup(storage.index(), 0);
         if (prior !== null) return rowAt(this.profiles, prior);
-        const profile = classify(syntax, bindings, headers, builder, storage, site, null, reports);
+        const profile = classify(syntax, bindings, headers, substitutions, storage, site, null, reports);
         if (profile !== null) {
             this.positions.insert(storage.index(), 0, rowCount(this.profiles));
             appendRow(this.profiles, profile);
@@ -297,7 +304,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
     const kind = types.kind(storage);
     const retained = kind === "Shared" || kind === "Mutex";
     const checked = retained ? types.argument(storage, 0) : storage;
-    const profile = builder.releases.profile(syntax, bindings, headers, builder, checked, site, reports);
+    const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, checked, site, reports);
     if (profile === null) return false;
     if (!profile.mandatory && (types.open(checked) || profile.duty !== "MustFinish")) return true;
     if (!retained && kind === "Nominal" && headers.requiresFinish(types.nominalOwner(storage))) return true;
@@ -357,7 +364,7 @@ export class Resources {
             if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const arm = types.alternative(storage, index);
-                const duty = builder.releases.duty(syntax, builder.bindings, headers, builder, arm, place.root, reports);
+                const duty = builder.releases.duty(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
                 if (duty === null) return false;
                 this.cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
             }
@@ -387,7 +394,7 @@ export class Resources {
     register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, role: ReleaseRole, region: NodeId, reports: mut<Reports>): boolean {
         const guard = syntax.kind(source) === "Using";
-        const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports);
+        const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
         if (!guard && profile === null) return false;
         const duty = profile === null ? "GuardRelease" : profile.duty;
         const usesLoans = profile !== null && profile.usesLoans;
@@ -429,7 +436,7 @@ export class Resources {
                     if (syntax.kind(field) !== "Field" || headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") continue;
                     const storage = headers.typeAt(field);
                     if (storage === null) return false;
-                    const duty = builder.releases.duty(syntax, bindings, headers, builder, storage, field, reports);
+                    const duty = builder.releases.duty(syntax, bindings, headers, builder.substitutions, storage, field, reports);
                     if (duty === null) return false;
                     if (duty === "MustFinish") {
                         const place = writes.places().project(root, bindings.declarationAt(index), storage);
@@ -455,7 +462,7 @@ export class Resources {
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
             }
             if (modifier !== null && modifier.kind === "Generator"
-                && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
+                && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, storage, source, modifier.span, reports)) return false;
         }
         return true;
     }
