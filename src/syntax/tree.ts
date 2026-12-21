@@ -592,7 +592,8 @@ export class Syntax {
     }
 
     functionKind(definition: NodeId): "Ordinary" | "Async" | "Generator" {
-        return this.functionModifier(definition)?.kind ?? "Ordinary";
+        const modifier = this.functionModifier(definition);
+        return modifier === null ? "Ordinary" : modifier.kind;
     }
 
     isExported(node: NodeId): boolean {

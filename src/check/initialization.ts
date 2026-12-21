@@ -440,6 +440,10 @@ export class Initialization {
 
     choices(): mut<Dependencies> | null { return this.dependencies; }
 
+    openChoice(node: NodeId): boolean {
+        return this.dependencies !== null && this.dependencies.open(node);
+    }
+
     hasIteration(): boolean { return rowCount(this.iterations) !== 0; }
 
     iterationRead(node: NodeId): View | null {

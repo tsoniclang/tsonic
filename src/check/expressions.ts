@@ -133,7 +133,7 @@ export class Visit {
         if (this.operator !== null && overloadable(this.operator) && !syntax.literalOnly(this.node)) return null;
         if ((kind === "Assign" || this.update) && this.next === 1) {
             if (this.operator !== null && shift(this.operator)) return headers.types().primitive("UInt32");
-            return builder.action(syntax.child(this.node, 0))?.type ?? null;
+            return builder.actionType(syntax.child(this.node, 0));
         }
         if (this.construction !== null) {
             if (this.construction.kind === "ResourceBuild") return headers.types().parameterType(this.construction.signature, 0);
@@ -235,8 +235,11 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (target.kind === "Constant") {
         if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(target.owner), node, reports)) return null;
         if (!headers.resolved(target.owner)) {
-            if (syntax.localType(bindings.definition(target.owner)) === null && builder.preparation.current()?.kind !== "Initializer") {
-                builder.preparation.needType(syntax, target.owner, node, reports, null);
+            if (syntax.localType(bindings.definition(target.owner)) === null) {
+                const active = builder.preparation.current();
+                if (active === null || active.kind !== "Initializer") {
+                    builder.preparation.needType(syntax, target.owner, node, reports, null);
+                }
             }
             return null;
         }
@@ -347,7 +350,7 @@ function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, type
         return null;
     }
     if (kind !== "Absence" && other !== "Absence" && kind !== "Never" && other !== "Never") {
-        const identity = kind === "Nominal" && bindings.decorator(types.nominalOwner(left.type))?.kind === "ReferenceDecorator";
+        const identity = kind === "Nominal" && bindings.hasDecorator(types.nominalOwner(left.type), "ReferenceDecorator");
         if (!identity && kind !== "String" && kind !== "Boolean" && numeric(kind) === null) {
             reports.report(Finding.mismatch("BODY03", syntax.span(first), null, "Scalar", kind));
             return null;
@@ -428,7 +431,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, types: Ty
     const statement = syntax.kind(node) === "Return" || syntax.kind(node) === "Yield";
     const bare = statement && syntax.childCount(node) === 0;
     const value = statement && !bare ? syntax.child(node, 0) : node;
-    const actual = bare ? types.primitive("Void") : builder.action(value)?.type ?? null;
+    const actual = bare ? types.primitive("Void") : builder.actionType(value);
     if (actual === null) return false;
     if (!builder.fit(syntax, value, expected, actual, access, reports)) {
         if (!reports.stopped()) {
@@ -521,7 +524,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "Conditional") return conditional(syntax, builder, types, visit, reports);
     if (kind === "Call") {
         if ((visit.callee !== null && (visit.callee.kind === "Family" || visit.callee.kind === "Methods")) && visit.callee.count() > 1
-            && locals.writes.live() && locals.writes.choices()?.open(node)) visit.alternatives ??= new Alternatives();
+            && locals.writes.live() && locals.writes.openChoice(node)) visit.alternatives ??= new Alternatives();
         return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
             visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
     }

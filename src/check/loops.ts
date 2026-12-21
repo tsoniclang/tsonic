@@ -140,7 +140,8 @@ export class Repetition {
         if (status === null || !reports.settleFlow(round.diagnostics, status === "Ready")) return null;
         if (status === "Cycle") {
             this.valid = false;
-            if (!writes.choices()?.diagnose(reports)) return null;
+            const choices = writes.choices();
+            if (choices === null || !choices.diagnose(reports)) return null;
         }
         if (status === "Ready" && !writes.resume(loop.exits, types, site, reports)) return null;
         if (!writes.endIteration(loop, status === "Repeat", site, reports)) return null;
@@ -152,7 +153,8 @@ export class Repetition {
             headers.rewind(round.obligations);
             locals.forgetConstants();
             if (ranges !== null) ranges.rewind(syntax, bindings, this.node, round.releases);
-            intercept(locals.handler, null)?.rewind(round.transfers);
+            const handler = intercept(locals.handler, null);
+            if (handler !== null) handler.rewind(round.transfers);
             this.exits = createList<Completion>();
             control.close(true);
             return "Repeat";

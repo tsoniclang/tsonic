@@ -402,11 +402,13 @@ export class Links {
     }
 
     broken(name: NameId, external: boolean): boolean {
-        return this.group(name, external)?.failed ?? false;
+        const group = this.group(name, external);
+        return group !== null && group.failed;
     }
 
     type(name: NameId): uint32 {
-        return this.group(name, false)?.answer.type ?? this.heads.typeNames.at(name.index());
+        const group = this.group(name, false);
+        return group === null ? this.heads.typeNames.at(name.index()) : group.answer.type;
     }
 
     value(name: NameId, external: boolean): ModuleValue | null {
@@ -415,6 +417,7 @@ export class Links {
     }
 
     importedType(name: NameId): NodeId | null {
-        return this.group(name, false)?.typeSite ?? null;
+        const group = this.group(name, false);
+        return group === null ? null : group.typeSite;
     }
 }

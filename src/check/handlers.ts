@@ -86,7 +86,8 @@ export class Handler {
     }
 
     boundary(syntax: Syntax, block: NodeId): NodeId {
-        if (this.phase === "Catch" && syntax.catchBody(this.site)?.index() === block.index()) {
+        const body = this.phase === "Catch" ? syntax.catchBody(this.site) : null;
+        if (body !== null && body.index() === block.index()) {
             return syntax.catchParameter(this.site) ?? block;
         }
         return block;

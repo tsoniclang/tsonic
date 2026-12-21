@@ -3,7 +3,7 @@ import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
-import { ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
@@ -158,7 +158,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     const origin = source.kind === "Constant" ? bindings.definition(source.owner)
                         : source.kind === "Local" && syntax.kind(source.declaration) === "Const" ? source.declaration : null;
                     const domain = headers.types().staticDomain(argument.type);
-                    if (origin === null || domain === null || domain.index() !== bodies.actionAt(origin)?.type.index()) {
+                    if (origin === null || domain === null || !sameTypeId(domain, bodies.actionTypeAt(origin))) {
                         throw new Error("Wrong static input");
                     }
                     continue;
@@ -207,7 +207,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         const form = syntax.kind(site);
         if (operation.kind === "Acknowledgement") {
             if (form !== "Arrow" || syntax.parameterCount(site) !== 0 || syntax.arrowResult(site) !== null
-                || bodies.actionAt(syntax.arrowBody(site))?.type.index() !== operation.type.index()) throw new Error("Invalid acknowledgement");
+                || !sameTypeId(bodies.actionTypeAt(syntax.arrowBody(site)), operation.type)) throw new Error("Invalid acknowledgement");
             continue;
         }
         if (operation.kind === "UnsafeTarget" && bindings.expressionValue(syntax, declaration, site) !== operation.operation) {
@@ -217,8 +217,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const input = inlineOperand(syntax, site);
             const target = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
             const selected = input === null ? null : bodies.actionAt(syntax.ungroup(input));
-            if (target === null || target.kind !== "UnsafeTarget" || target.operation !== operation.operation
-                || bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)))?.kind !== "Acknowledgement"
+            if (target === null || target.kind !== "UnsafeTarget" || target.operation !== operation.operation) {
+                throw new Error("Invalid unsafe operation");
+            }
+            const acknowledgement = bodies.actionAt(syntax.ungroup(syntax.argument(site, 0)));
+            if (acknowledgement === null || acknowledgement.kind !== "Acknowledgement"
                 || selected === null || selected.kind !== "ExternalCall" || selected.type.index() !== operation.type.index()
                 || (selected.acknowledgement === null || selected.acknowledgement.index() !== site.index())) throw new Error("Invalid unsafe operation");
         }
@@ -299,8 +302,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind === "StaticRead") {
             const value = bindings.expressionValue(syntax, declaration, site);
             if (value === "Absence" || value === null || value.kind !== "StaticParameter"
-                || headers.typeAt(value.binder)?.index() !== operation.variable.index()
-                || headers.types().staticDomain(operation.variable)?.index() !== operation.type.index()) {
+                || !sameTypeId(headers.typeAt(value.binder), operation.variable)
+                || !sameTypeId(headers.types().staticDomain(operation.variable), operation.type)) {
                 throw new Error("Crossed static parameter");
             }
         }
@@ -363,15 +366,15 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || member.base.index() !== operation.base.index() || member.type.index() !== operation.type.index()
                     || member.access !== operation.access || (base.kind === "ClassQualifier") !== (operation.access === "Static")
                     || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
-                    || bindings.member(owner, selector,
-                        operation.access === "Static" ? "Static" : "Instance")?.index() !== operation.declaration.index()) {
+                    || !sameDeclarationId(bindings.member(owner, selector,
+                        operation.access === "Static" ? "Static" : "Instance"), operation.declaration)) {
                     throw new Error("Crossed method selection");
                 }
             } else if (base === null || member === null || member.kind !== "FieldName" || (operation.kind !== "FieldRead"
                 && operation.kind !== "FieldCopy" && operation.kind !== "FieldPlace")
                 || member.field.index() !== operation.field.index() || member.type.index() !== operation.storage.index()
                 || (operation.place !== null && operation.place.storage.index() !== member.type.index())
-                || bindings.member(headers.types().nominalOwner(base.type), selector, "Instance")?.index() !== operation.field.index()) {
+                || !sameDeclarationId(bindings.member(headers.types().nominalOwner(base.type), selector, "Instance"), operation.field)) {
                 throw new Error("Crossed field selection");
             }
         }
@@ -388,18 +391,18 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 const entry = bodies.selectedEntry(site, owner, method.declaration);
                 if (types.kind(receiver) === "Interface") {
                     if (entry !== null || types.open(receiver) || types.open(signature)
-                        || bindings.parent(method.declaration)?.index() !== types.nominalOwner(receiver).index()) {
+                        || !sameDeclarationId(bindings.parent(method.declaration), types.nominalOwner(receiver))) {
                         throw new Error("Invalid interface endpoint");
                     }
                 } else if (method.bound === null || entry === null || bodies.entry(entry).callableType().index() !== signature.index()
-                    || bindings.parent(bodies.entry(entry).declaration())?.index() !== types.nominalOwner(receiver).index()) {
+                    || !sameDeclarationId(bindings.parent(bodies.entry(entry).declaration()), types.nominalOwner(receiver))) {
                     throw new Error("Unclosed requirement");
                 }
             }
         } else if (operation.kind === "SourceCall" || operation.kind === "MethodCall") {
             const target = operation.target;
             const receiver = operation.kind === "MethodCall" && operation.target.access !== "Static"
-                ? bodies.actionAt(operation.target.base)?.type ?? null : null;
+                ? bodies.actionTypeAt(operation.target.base) : null;
             checkSourceEndpoint(syntax, headers, bodies, context, site, target.declaration, target.type, receiver, target.actuals);
         } else if (operation.kind === "OperatorCall" || operation.kind === "OperatorUpdate") {
             checkSourceEndpoint(syntax, headers, bodies, context, site, operation.declaration, operation.signature, null, operation.actuals);
@@ -579,7 +582,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (syntax.kind(site) !== "Call") throw new Error("Not a call site");
             const callee = syntax.child(site, 0);
             const signature = operation.kind === "ValueCall" ? operation.signature : operation.target.type;
-            if (bodies.actionAt(callee)?.type.index() !== signature.index()
+            if (!sameTypeId(bodies.actionTypeAt(callee), signature)
                 || headers.types().parameterCount(signature) !== syntax.argumentCount(site)
                 || headers.types().resultType(signature).index() !== operation.type.index()) {
                 throw new Error("Crossed invocation signature");
@@ -605,7 +608,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     throw new Error("Invalid Fin factory call");
                 }
                 const node = syntax.child(list, 0);
-                const extent = bodies.actionAt(node)?.type ?? headers.typeAt(node);
+                const extent = bodies.actionTypeAt(node) ?? headers.typeAt(node);
                 const absent = types.kind(types.alternative(operation.type, 0)) === "Absence" ? 0 : 1;
                 const bounded = types.alternative(operation.type, 1 - absent);
                 if (types.kind(types.alternative(operation.type, absent)) !== "Absence" || types.kind(bounded) !== "Fin"
@@ -626,7 +629,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
                         const node = syntax.child(list, slot);
                         const actual = operation.target.actuals === null ? null : operation.target.actuals.at(slot);
-                        const term = bodies.actionAt(node)?.type ?? headers.typeAt(node);
+                        const term = bodies.actionTypeAt(node) ?? headers.typeAt(node);
                         if (actual === null || !sameTypeId(term, actual)) throw new Error("Crossed explicit argument");
                     }
                 }
@@ -685,7 +688,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (form !== "Call" || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
                 || operation.resolvedCount() !== (template ? bodies.width(context) - 1 : 1)
                 || bodies.actionAt(syntax.ungroup(syntax.child(site, 0))) !== operation.target
-                || bodies.actionAt(syntax.argument(site, 0))?.type.index() !== operation.type.index()) {
+                || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), operation.type)) {
                 throw new Error("Unresolved comptime expression");
             }
         }
@@ -696,7 +699,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const callee = syntax.ungroup(syntax.child(site, 0));
             const target = bodies.actionAt(callee);
             if (target === null || target.kind !== "OverflowTarget" || target.scope !== operation.scope
-                || syntax.childCount(site) !== 2 || bodies.actionAt(syntax.child(site, 1))?.type.index() !== operation.type.index()) {
+                || syntax.childCount(site) !== 2 || !sameTypeId(bodies.actionTypeAt(syntax.child(site, 1)), operation.type)) {
                 throw new Error("Wrong checked expression");
             }
         }
@@ -704,10 +707,10 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             const list = syntax.typeArguments(site);
             const signature = operation.target.type;
             if (list === null || syntax.childCount(list) !== 1
-                || headers.typeAt(syntax.child(list, 0))?.index() !== operation.target.pattern.index()
+                || !sameTypeId(headers.typeAt(syntax.child(list, 0)), operation.target.pattern)
                 || headers.types().kind(operation.type) !== "Boolean"
                 || syntax.argumentCount(site) !== 1 || headers.types().parameterAccess(signature, 0) !== "ReadArgument"
-                || bodies.actionAt(syntax.argument(site, 0))?.type.index() !== headers.types().parameterType(signature, 0).index()) {
+                || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), headers.types().parameterType(signature, 0))) {
                 throw new Error("Crossed type test");
             }
         }

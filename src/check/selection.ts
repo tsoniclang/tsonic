@@ -129,8 +129,12 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     const node = syntax.argument(call, slot);
     const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
     const position = syntax.firstArgument(call) + slot;
-    return Finding.mismatch("CALL03", syntax.span(node), related, types.kind(types.parameterType(signature, slot)),
-        literals !== null && literals.arrow(position) !== null ? "Callable" : literals?.at(position)?.form() ?? types.kind(argumentType(builder, node)));
+    const site = syntax.span(node);
+    const expected = types.kind(types.parameterType(signature, slot));
+    if (literals !== null && literals.arrow(position) !== null) return Finding.mismatch("CALL03", site, related, expected, "Callable");
+    const literal = literals === null ? null : literals.at(position);
+    const actual = literal === null ? types.kind(argumentType(builder, node)) : literal.form();
+    return Finding.mismatch("CALL03", site, related, expected, actual);
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, left: TypeId, right: TypeId,

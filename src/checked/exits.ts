@@ -1,3 +1,4 @@
+import { sameDeclarationId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
@@ -115,7 +116,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (syntax.kind(node) === "For") {
                 const scope = bindings.scopeOf(node);
                 if (bindings.blockNode(scope).index() !== node.index()
-                    || bindings.ownerOf(scope)?.index() !== ranges.declaration.index()) throw new Error("Wrong loop binding");
+                    || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong loop binding");
                 count += 1;
             }
             appendRow(loops, new LoopRange(stream, next));
@@ -161,7 +162,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const node = control.statement();
             const scope = bindings.scopeOf(node);
             if (bindings.blockNode(scope).index() !== node.index()
-                || bindings.ownerOf(scope)?.index() !== ranges.declaration.index()) throw new Error("Wrong block binding");
+                || !sameDeclarationId(bindings.ownerOf(scope), ranges.declaration)) throw new Error("Wrong block binding");
             count += 1;
             control.enter(stream);
             continue;
@@ -187,7 +188,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const kind = syntax.kind(statement);
         if (kind === "Break" || kind === "Continue") {
             const action = bodies.actionAt(statement);
-            if ((action === null || action.kind !== kind) || action.target.index() !== control.loop()?.index()) throw new Error("Unbound jump");
+            if (action === null || action.kind !== kind) throw new Error("Unbound jump");
+            const loop = control.loop();
+            if (loop === null || action.target.index() !== loop.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
                 if (region !== null && region.loops === rowCount(loops)) {

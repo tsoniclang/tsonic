@@ -91,7 +91,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     headers.rewind(obligations);
     if (!reports.settleFlow(findings, result === null) || result === null) return false;
     if (suffix.alternatives.selected === null) throw new Error("Missing contextual signature");
-    if (!locals.writes.live() || !locals.writes.choices()?.open(root)) suffix.alternatives.viable = null;
+    if (!locals.writes.live() || !locals.writes.openChoice(root)) suffix.alternatives.viable = null;
     call.alternatives = suffix.alternatives;
     return true;
 }
@@ -302,7 +302,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
             if (visit.operator === null) {
-                const expected = kind === "Assign" ? builder.action(syntax.child(node, 0))?.type ?? null : visit.expected ?? visit.present;
+                const expected = kind === "Assign" ? builder.actionType(syntax.child(node, 0)) : visit.expected ?? visit.present;
                 resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);
                 if (reports.stopped()) return null;
             }

@@ -1,13 +1,13 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
-import { type ContextId, type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
 import type { uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
-    if (headers.typeAt(root)?.index() !== type.index()) throw new Error("Wrong annotation type");
+    if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
     for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
@@ -29,8 +29,8 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 const domain = headers.types().staticDomain(term);
                 const binder = bindings.staticInput(site);
                 if (origin === null || domain === null || binder === null
-                    || headers.inputDomain(binder)?.index() !== domain.index()
-                    || bodies.actionAt(origin)?.type.index() !== domain.index()) throw new Error("Wrong static annotation input");
+                    || !sameTypeId(headers.inputDomain(binder), domain)
+                    || !sameTypeId(bodies.actionTypeAt(origin), domain)) throw new Error("Wrong static annotation input");
             }
             continue;
         }
@@ -71,7 +71,7 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
         const parameter = syntax.parameter(definition, slot);
         const binding = syntax.child(parameter, 0);
         const type = headers.types().parameterType(signature, slot);
-        if (headers.typeAt(binding)?.index() !== type.index() || headers.typeAt(parameter)?.index() !== type.index()
+        if (!sameTypeId(headers.typeAt(binding), type) || !sameTypeId(headers.typeAt(parameter), type)
             || bindings.signaturePosition(declaration, syntax.nameId(binding)) !== slot
             || bodies.useAt(parameter, context) !== "Parameter" || bodies.parameterAt(parameter) !== slot
             || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
@@ -115,7 +115,8 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
             const requirement = bindings.declarationAt(index);
             const method = headers.implementation(head, requirement);
             const name = bindings.nameNode(requirement);
-            if (method === null || bindings.member(declaration, name, "Instance")?.index() !== method
+            const member = method === null ? null : bindings.member(declaration, name, "Instance");
+            if (method === null || member === null || member.index() !== method
                 || syntax.kind(syntax.definition(method)) !== "Method" || syntax.restricted(syntax.definition(method))) {
                 throw new Error("Crossed implementation");
             }

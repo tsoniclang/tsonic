@@ -3,7 +3,7 @@ import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -57,7 +57,9 @@ export class Annotations {
         const application = inputRoot(syntax, parameter);
         if (syntax.kind(application) !== "TypeApplication") return;
         const head = syntax.child(application, 0);
-        const kind = bindings.typeBinding(head)?.kind;
+        const binding = bindings.typeBinding(head);
+        if (binding === null) return;
+        const kind = binding.kind;
         if (kind === "MutableAccess" || kind === "OwnedAccess") {
             this.conventions.insert(application.index(), kind === "MutableAccess" ? 0 : 1, parameter.index());
         }
@@ -475,7 +477,7 @@ export class SignatureFormation {
                 const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && target.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
-                if (term !== null && types.staticDomain(term)?.index() === domain.index()) this.annotations.assign(node, term);
+                if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
                 else if (!reports.report(Finding.staticArgument(syntax.span(node), binder === "Extent" ? null : syntax.span(binder)))) return false;
                 continue;
             }
@@ -592,7 +594,7 @@ export class SignatureFormation {
             const annotation = constant ? syntax.localType(definition) : syntax.fieldType(definition);
             if (annotation === null) return null;
             if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
-                && (bindings.initializer(parent) === null || bindings.decorator(parent)?.kind === "ReferenceDecorator")) {
+                && (bindings.initializer(parent) === null || bindings.hasDecorator(parent, "ReferenceDecorator"))) {
                 reports.report(Finding.access("ORIGIN01", syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
                 return null;
             }

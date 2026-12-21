@@ -57,7 +57,10 @@ export class HeaderInputs {
         return index === null ? null : rowAt(this.tasks, index);
     }
 
-    failed(id: DeclarationId): boolean { return this.lookup(id, false)?.failed === true; }
+    failed(id: DeclarationId): boolean {
+        const input = this.lookup(id, false);
+        return input !== null && input.failed;
+    }
 
     finish(this: mut<HeaderInputs>): void {
         if (rowCount(this.tasks) === 0) return;

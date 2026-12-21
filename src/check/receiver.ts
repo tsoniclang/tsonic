@@ -239,7 +239,8 @@ class ReplacementGraph {
                     continue;
                 }
                 if (action.access !== "Mut") continue;
-                if (builder.action(local)?.kind === "BindLocal") {
+                const binding = builder.action(local);
+                if (binding !== null && binding.kind === "BindLocal") {
                     this.demand(owner, syntax.child(local, syntax.childCount(local) - 1), path);
                 }
                 continue;

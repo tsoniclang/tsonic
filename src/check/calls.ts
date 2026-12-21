@@ -6,7 +6,7 @@ import { partition } from "../types/patterns.js";
 import type { Family } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import { unreachable, conversionRule, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -52,7 +52,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     }
     const initializer = bindings.initializer(value.owner);
     if (initializer !== null && syntax.restricted(bindings.definition(initializer))
-        && bindings.parent(owner)?.index() !== value.owner.index()) {
+        && !sameDeclarationId(bindings.parent(owner), value.owner)) {
         reports.report(Finding.member("FIELD02", syntax.span(name), syntax.span(bindings.nameNode(initializer))));
         return null;
     }
@@ -330,7 +330,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             }
             if (!trial) {
                 const root = operand === null ? null : ownedRoot(syntax, bindings, headers, owner, builder, operand);
-                if (operand !== null && operand.kind === "Receiver" && bindings.decorator(owner)?.kind === "FinishDecorator") {
+                if (operand !== null && operand.kind === "Receiver" && bindings.hasDecorator(owner, "FinishDecorator")) {
                     reports.report(Finding.release("FINISH03", syntax.span(input), syntax.span(bindings.definition(owner))));
                     return null;
                 }

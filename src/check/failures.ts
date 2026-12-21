@@ -157,7 +157,10 @@ class FailureGraph {
             if (source === null) return null;
             if (source === "Dynamic") return "Failure";
             const kind = syntax.kind(source);
-            if (kind === "ExternalFunction") return headers.external.at(syntax, source)?.failure() === "Never" ? null : "Failure";
+            if (kind === "ExternalFunction") {
+        const contract = headers.external.at(syntax, source);
+        return contract !== null && contract.failure() === "Never" ? null : "Failure";
+    }
             if (kind === "Arrow") return this.summary(syntax.arrowBody(source));
             return syntax.functionKind(source) === "Ordinary" ? this.summary(syntax.body(source)) : null;
         }

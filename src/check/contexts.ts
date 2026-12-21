@@ -62,6 +62,11 @@ class Sites {
         return slot === 0 ? null : rowAt(this.actions, slot - 1);
     }
 
+    actionType(node: NodeId): TypeId | null {
+        const action = this.action(node);
+        return action === null ? null : action.type;
+    }
+
     parameterAt(node: NodeId): uint32 | null {
         if (rowAt(this.headers, node.index()) === null) {
             const action = this.action(node);
@@ -119,7 +124,10 @@ class Sites {
     }
 
     role(node: NodeId): UseKind | null {
-        return rowAt(this.headers, node.index()) ?? this.action(node)?.kind ?? null;
+        const header = rowAt(this.headers, node.index());
+        if (header !== null) return header;
+        const action = this.action(node);
+        return action === null ? null : action.kind;
     }
 }
 
@@ -363,11 +371,13 @@ export class Bodies {
     requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.index(), 0) !== null; }
 
     entryFor(declaration: DeclarationId): EntryId | null {
-        return rowAt(this.contexts, this.offsets.at(declaration.index()))?.entry ?? null;
+        const context = rowAt(this.contexts, this.offsets.at(declaration.index()));
+        return context === null ? null : context.entry;
     }
 
     instanceEntry(declaration: DeclarationId, key: uint32): EntryId | null {
-        return this.instances.find(declaration, key)?.entry() ?? null;
+        const instance = this.instances.find(declaration, key);
+        return instance === null ? null : instance.entry();
     }
 
     interfaces(): Interfaces { return this.instances.interfaces; }
@@ -400,6 +410,7 @@ export class Bodies {
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(node); }
     takesPayload(argument: NodeId): boolean { return this.sites.takesPayload(argument); }
     actionAt(node: NodeId): Action | null { return this.sites.action(node); }
+    actionTypeAt(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     useAt(node: NodeId, context: ContextId): UseKind | null {
         const owner = this.context(context);
@@ -414,7 +425,8 @@ export class Bodies {
     }
 
     exitOf(scope: ScopeId, context: ContextId): ScopeExits | null {
-        return this.context(context).scopes?.exits(scope) ?? null;
+        const scopes = this.context(context).scopes;
+        return scopes === null ? null : scopes.exits(scope);
     }
 }
 
@@ -801,10 +813,12 @@ export class BodyBuilder {
     }
 
     action(node: NodeId): Action | null { return this.sites.action(node); }
+    actionType(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     delivered(syntax: Syntax, source: NodeId): NodeId {
         const site = syntax.ungroup(source);
-        if (this.action(site)?.kind !== "Unsafe") return site;
+        const action = this.action(site);
+        if (action === null || action.kind !== "Unsafe") return site;
         const literal = syntax.ungroup(syntax.argument(site, 0));
         return syntax.ungroup(syntax.arrowBody(literal));
     }
@@ -827,32 +841,40 @@ export class BodyBuilder {
 
     checkedBody(declaration: DeclarationId): CheckedBody | null {
         if (this.definitions === null) throw new Error("Closed bodies");
-        return rowAt(this.definitions, declaration.index())?.body ?? null;
+        const definition = rowAt(this.definitions, declaration.index());
+        return definition === null ? null : definition.body;
     }
 
     checkedScopes(declaration: DeclarationId): CheckedScopes | null {
         if (this.definitions === null) throw new Error("Closed bodies");
-        return rowAt(this.definitions, declaration.index())?.scopes ?? null;
+        const definition = rowAt(this.definitions, declaration.index());
+        return definition === null ? null : definition.scopes;
     }
 
     private scopesAt(site: NodeId): CheckedScopes | null {
         if (this.definitions === null) throw new Error("Closed bodies");
         const owner = this.declarations.at(site.index());
         if (this.checking !== null && this.checking.declaration.index() + 1 === owner) return this.checking;
-        return owner === 0 ? null : rowAt(this.definitions, owner - 1)?.scopes ?? null;
+        const definition = owner === 0 ? null : rowAt(this.definitions, owner - 1);
+        return definition === null ? null : definition.scopes;
     }
 
     releaseAt(site: NodeId, instance: Instance | null): ReleaseSlot | null {
-        return this.scopesAt(site)?.releaseAtSource(site, instance) ?? null;
+        const scopes = this.scopesAt(site);
+        return scopes === null ? null : scopes.releaseAtSource(site, instance);
     }
 
     hasReleases(body: NodeId, instance: Instance | null): boolean {
-        const count = this.scopesAt(body)?.releaseCount() ?? 0;
+        const scopes = this.scopesAt(body);
+        const count = scopes === null ? 0 : scopes.releaseCount();
         return instance === null ? count !== 0 : instance.hasReleases(count);
     }
 
     cleanup(scope: NodeId, instance: Instance | null): List<ReleaseSlot> | null {
-        return this.scopesAt(scope)?.exits(this.bindings.scopeOf(scope))?.cleanup(instance) ?? null;
+        const scopes = this.scopesAt(scope);
+        if (scopes === null) return null;
+        const exits = scopes.exits(this.bindings.scopeOf(scope));
+        return exits === null ? null : exits.cleanup(instance);
     }
 
     formalSlot(source: NodeId): uint32 | null {

@@ -58,9 +58,12 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
     if (action === null || (action.kind !== "Equal" && action.kind !== "NotEqual")) return null;
     const first = syntax.ungroup(syntax.child(node, 0));
     const second = syntax.ungroup(syntax.child(node, 1));
-    const subject = builder.action(first)?.kind === "Absence" ? second : builder.action(second)?.kind === "Absence" ? first : null;
-    if (subject === null) return null;
-    const read = builder.action(subject);
+    const left = builder.action(first);
+    const right = builder.action(second);
+    const testLeft = left !== null && left.kind === "Absence";
+    if (!testLeft && (right === null || right.kind !== "Absence")) return null;
+    const subject = testLeft ? second : first;
+    const read = testLeft ? right : left;
     if (read === null) throw new Error("Missing tested operand");
     const cases = partition(types, read.type, types.primitive("Absence"), reports, syntax.span(node));
     if (cases === null) return null;

@@ -122,7 +122,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
         } else if (kind === "Nominal") {
             const owner = types.nominalOwner(type);
             const hook = headers.dropHook(owner);
-            const reference = bindings.decorator(owner)?.kind === "ReferenceDecorator";
+            const reference = bindings.hasDecorator(owner, "ReferenceDecorator");
             if ((reference || hook !== null) && result.duty === "Trivial") result.duty = "Release";
             if (hook !== null) {
                 if (!detached) result.usesLoans = true;
@@ -217,7 +217,8 @@ export class Releases {
 
     duty(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): Duty | null {
-        return this.profile(syntax, bindings, headers, builder, storage, site, reports)?.duty ?? null;
+        const profile = this.profile(syntax, bindings, headers, builder, storage, site, reports);
+        return profile === null ? null : profile.duty;
     }
 
     profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -308,7 +309,8 @@ function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId)
     const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
     const actual = builder.action(source);
     if (actual === null) throw new Error("Missing installation source");
-    return builder.instances.interfaces.supply(source)?.destination ?? actual.type;
+    const supply = builder.instances.interfaces.supply(source);
+    return supply === null ? actual.type : supply.destination;
 }
 
 export class Resources {
@@ -378,17 +380,17 @@ export class Resources {
     register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, role: ReleaseRole, region: NodeId, reports: mut<Reports>): boolean {
         const guard = syntax.kind(source) === "Using";
-        const duty = guard ? "GuardRelease" : builder.releases.duty(syntax, bindings, headers, builder, storage, source, reports);
-        if (duty === null) return false;
+        const profile = guard ? null : builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports);
+        if (!guard && profile === null) return false;
+        const duty = profile === null ? "GuardRelease" : profile.duty;
+        const usesLoans = profile !== null && profile.usesLoans;
         if (duty === "Trivial") return true;
         if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
         const slot = new ReleaseSlot(source, storage, role, duty, region);
         this.inventory.recordRelease(slot);
         if (role === "Binding") {
             appendRow(this.slots, slot);
-            if (!guard && builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports)?.usesLoans) {
-                this.interested.insert(source.index(), 0, 0);
-            }
+            if (usesLoans) this.interested.insert(source.index(), 0, 0);
         }
         if (role === "Overwrite" && duty === "MustFinish") return abandon(syntax.span(source), syntax.span(region), reports);
         return true;
@@ -407,7 +409,7 @@ export class Resources {
             if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, this.root, receiver, reports)) return false;
             if (kind === "Constructor") {
                 this.constructorOwner = headers.requiresFinish(parent);
-            } else if (bindings.decorator(owner)?.kind === "FinishDecorator") {
+            } else if (bindings.hasDecorator(owner, "FinishDecorator")) {
                 if (!reports.admitWork("flow", 1, syntax.span(this.root))) return false;
                 const slot = new ReleaseSlot(this.root, receiver, "Binding", "Release", this.root);
                 this.inventory.recordRelease(slot);
@@ -441,12 +443,17 @@ export class Resources {
             const storage = types.parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
-            if (types.kind(storage) === "Union" && this.inventory.releaseAtSource(source, null)?.kind === "MustFinish"
+            if (types.kind(storage) === "Union" && this.mustFinish(source)
                 && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage, null), storage, reports)) return false;
             if (modifier !== null && modifier.kind === "Generator"
                 && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
         }
         return true;
+    }
+
+    private mustFinish(node: NodeId): boolean {
+        const slot = this.inventory.releaseAtSource(node, null);
+        return slot !== null && slot.kind === "MustFinish";
     }
 
     produced(node: NodeId): boolean {
@@ -459,7 +466,7 @@ export class Resources {
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (action.access !== "Value") return true;
             if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
-            if (this.types.kind(action.storage) !== "Union" || this.inventory.releaseAtSource(node, null)?.kind !== "MustFinish") return true;
+            if (this.types.kind(action.storage) !== "Union" || !this.mustFinish(node)) return true;
             const actual = action.kind === "DeclareLocal" ? this.types.primitive("Never") : installedType(syntax, builder, node);
             return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage, null), actual, reports);
         }
@@ -491,7 +498,7 @@ export class Resources {
             const previous = field === null ? left.type : writes.installedCases(field);
             if (!this.register(syntax, bindings, headers, builder, node, installation ? left.type : previous,
                 installation ? "Installation" : "Overwrite", region, reports)) return false;
-            if (installation && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
+            if (installation && this.mustFinish(node)) {
                 if (action.kind === "ConditionalFieldWrite" && this.owes(left.type, previous, syntax.span(node), reports)) {
                     return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
                 }

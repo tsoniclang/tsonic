@@ -201,9 +201,14 @@ export class Loans {
         return position === null ? null : rowAt(this.families, position);
     }
 
+    private binding(root: NodeId): Loan | null {
+        const family = this.lookup(root);
+        return family === null ? null : family.binding;
+    }
+
     writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
-        const loan = this.lookup(root)?.binding;
-        if (loan == null) return false;
+        const loan = this.binding(root);
+        if (loan === null) return false;
         if (loan.mode === "Mut") return true;
         if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
         for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
@@ -213,20 +218,22 @@ export class Loans {
     }
 
     pendingReturn(this: mut<Loans>, local: NodeId, active: boolean): void {
-        const loan = this.lookup(local)?.binding;
-        if (loan != null) loan.pending = active;
+        const position = this.roots.lookup(local.index(), 0);
+        if (position === null) return;
+        let family = editRow(this.families, position);
+        if (family.binding !== null) family.binding.pending = active;
     }
 
-    carries(local: NodeId): boolean { return this.lookup(local)?.binding != null; }
+    carries(local: NodeId): boolean { return this.binding(local) !== null; }
 
     required(local: NodeId, need: "Cleanup" | "Value"): boolean {
-        const loan = this.lookup(local)?.binding;
-        return loan != null && (need === "Value" || loan.cleanup);
+        const loan = this.binding(local);
+        return loan !== null && (need === "Value" || loan.cleanup);
     }
 
     carried(writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null): List<Support> | null {
-        const loan = this.lookup(root)?.binding;
-        if (loan == null) return null;
+        const loan = this.binding(root);
+        if (loan === null) return null;
         if (loan.positions === null && (part === null || part.depth === 0)) return loan.sources;
         if (!reports.admitWork("access", rowCount(loan.sources), site)) return null;
         let active = createList<Support>();
@@ -325,8 +332,8 @@ export class Loans {
         const destination = need === "Value" || need === "Cleanup" ? null : need.index();
         if (root.index() === destination) return root;
         const cleanupOnly = need === "Cleanup";
-        const loan = this.lookup(root)?.binding;
-        if (loan === undefined || loan === null || (cleanupOnly && !loan.cleanup)) return null;
+        const loan = this.binding(root);
+        if (loan === null || (cleanupOnly && !loan.cleanup)) return null;
         let pending = createList<Demand>();
         const seen = new PairIndex();
         appendRow(pending, new Demand(loan, part));
@@ -343,8 +350,8 @@ export class Loans {
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
                 if (source.place.root.index() === destination) return source.place.root;
-                const parent = this.lookup(source.place.root)?.binding;
-                if (parent !== null && parent !== undefined) appendRow(pending, new Demand(parent, source.place));
+                const parent = this.binding(source.place.root);
+                if (parent !== null) appendRow(pending, new Demand(parent, source.place));
             }
         }
         return null;
@@ -361,7 +368,7 @@ export class Loans {
         for (let index: uint32 = 0; index < rowCount(family.children); index += 1) {
             const child = rowAt(family.children, index);
             if (access === "Read" && !child.exclusive) continue;
-            if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
+            if (this.binding(child.loan.local) !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
             if (!place.overlaps(child.source)) continue;
             if (child.loan.pending || syntax.kind(child.loan.local) === "Using" || syntax.kind(child.loan.local) === "Constructor") {
@@ -411,10 +418,10 @@ export class Loans {
                     if (!expected.carried || (current.carried && selects(expected, incoming))) permitted = true;
                 }
                 if (permitted) continue;
-                const loan = this.lookup(root)?.binding;
+                const loan = this.binding(root);
                 const local = builder.action(root);
                 const alias = local !== null && local.kind === "BindLocal" && local.access !== "Value";
-                if (current.carried || loan == null || syntax.kind(root) === "Using"
+                if (current.carried || loan === null || syntax.kind(root) === "Using"
                     || (!alias && !throughLoan(syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;

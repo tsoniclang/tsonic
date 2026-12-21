@@ -508,7 +508,8 @@ export class CheckedUse {
     }
 
     typeArgumentCount(): uint32 {
-        return this.#arguments()?.count() ?? 0;
+        const actuals = this.#arguments();
+        return actuals === null ? 0 : actuals.count();
     }
 
     typeArgument(position: uint32): TypeRef {
@@ -537,7 +538,10 @@ export class CheckedUse {
         return plan.at(position);
     }
 
-    captureCount(): uint32 { return this.#captures()?.count() ?? 0; }
+    captureCount(): uint32 {
+        const plan = this.#captures();
+        return plan === null ? 0 : plan.count();
+    }
 
     captureRoot(position: uint32): NodeRef {
         return issueCredential(this.#data.refs.node, this.#capture(position).root.index());
@@ -652,7 +656,10 @@ export class CheckedUse {
     liveRole(position: uint32): "Binding" | "Prepared" { return this.#suspension().at(position).role; }
 
     releaseKind(): "Release" | "GuardRelease" | "MustFinish" | null {
-        return this.#owner.scopes?.releaseAtSource(this.#node, this.#owner.instance)?.kind ?? null;
+        const scopes = this.#owner.scopes;
+        if (scopes === null) return null;
+        const slot = scopes.releaseAtSource(this.#node, this.#owner.instance);
+        return slot === null ? null : slot.kind;
     }
 
     #release() {
@@ -719,7 +726,7 @@ export class CheckedUse {
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") throw new Error("Use callableType for functions");
-        const type = this.#data.bodies.actionAt(this.#node)?.type ?? this.#data.headers.typeAt(this.#node);
+        const type = this.#data.bodies.actionTypeAt(this.#node) ?? this.#data.headers.typeAt(this.#node);
         if (type === null) throw new Error("Expected a typed use");
         return this.#type(type);
     }

@@ -3,7 +3,7 @@ import { checkOperations } from "./operations.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
-import { ContextId, type DeclarationId, NodeId } from "../model/ids.js";
+import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
 import type { uint32 } from "../platform/core.js";
@@ -49,7 +49,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const entry = bodies.entry(bodies.targetEntry(target));
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner
                 || headers.implementation(claim.head, slot.requirement) !== target.declaration.index()
-                || bindings.parent(target.declaration)?.index() !== receiver.index()
+                || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
                 || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
@@ -81,7 +81,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 const binder = syntax.child(list, slot);
                 const binding = syntax.child(binder, 0);
                 const type = headers.typeAt(binder);
-                if (type === null || headers.typeAt(binding)?.index() !== type.index()
+                if (type === null || !sameTypeId(headers.typeAt(binding), type)
                     || bodies.useAt(binder, context) !== "TypeParameter"
                     || bodies.useAt(binding, context) !== "TypeParameterName") throw new Error("Invalid type parameter");
                 const variable = headers.types().variable(type);
@@ -94,17 +94,23 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                     const head = syntax.constraintHead(bound);
                     const argument = syntax.child(bound, 1);
                     if (syntax.childCount(binder) !== 2 || syntax.childCount(bound) !== 2
-                        || bodies.useAt(bound, context) !== "StaticBound" || bodies.useAt(head, context) !== "TypeHead"
-                        || bindings.typeBinding(head)?.kind !== "ComptimeOperation"
-                        || headers.typeAt(argument)?.index() !== domain.index()) throw new Error("Invalid static binder");
+                        || bodies.useAt(bound, context) !== "StaticBound" || bodies.useAt(head, context) !== "TypeHead") {
+                        throw new Error("Invalid static binder");
+                    }
+                    const operation = bindings.typeBinding(head);
+                    if (operation === null || operation.kind !== "ComptimeOperation"
+                        || !sameTypeId(headers.typeAt(argument), domain)) throw new Error("Invalid static binder");
                     checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(bound), context, null, domain);
                 } else if (headers.types().constructorArity(type) !== 0) {
                     if (syntax.childCount(binder) !== 2) throw new Error("Missing constructor bound");
                     const bound = syntax.child(binder, 1);
                     const head = syntax.constraintHead(bound);
                     const argument = syntax.child(bound, 1);
-                    if (bodies.useAt(bound, context) !== "ConstructorBound" || bodies.useAt(head, context) !== "TypeHead"
-                        || bindings.typeBinding(head)?.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
+                    if (bodies.useAt(bound, context) !== "ConstructorBound" || bodies.useAt(head, context) !== "TypeHead") {
+                        throw new Error("Invalid constructor binder");
+                    }
+                    const operation = bindings.typeBinding(head);
+                    if (operation === null || operation.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
                         || headers.types().threadConstrained(declaration, slot) || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
                 } else {
                     for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
@@ -148,7 +154,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 || types.argumentCount(template) !== syntax.typeParameterCount(definition)) throw new Error("Invalid class header");
             if (list !== null) {
                 for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-                    if (types.argument(template, slot).index() !== headers.typeAt(syntax.child(list, slot))?.index()) {
+                    if (!sameTypeId(types.argument(template, slot), headers.typeAt(syntax.child(list, slot)))) {
                         throw new Error("Crossed class argument");
                     }
                 }
@@ -168,7 +174,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const root = syntax.constantValue(definition);
             if (id !== null || body !== null || constant === null || constant.kind !== "ModuleConstant"
                 || bodies.useAt(definition, context) !== constant.kind || headers.declaredType(declaration).index() !== constant.type.index()
-                || headers.typeAt(name)?.index() !== constant.type.index()) throw new Error("Invalid constant declaration");
+                || !sameTypeId(headers.typeAt(name), constant.type)) throw new Error("Invalid constant declaration");
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
             const nested = checkOperations(syntax, bindings, headers, bodies, declaration, context, root.index(), bindings.extent(declaration));
@@ -195,15 +201,15 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
         }
         if (syntax.kind(definition) === "Field") {
-            if (parent === null || bindings.member(parent, name, "Instance")?.index() !== position
+            if (parent === null || !sameDeclarationId(bindings.member(parent, name, "Instance"), declaration)
                 || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
-                || headers.typeAt(name)?.index() !== headers.declaredType(declaration).index()) throw new Error("Invalid field");
+                || !sameTypeId(headers.typeAt(name), headers.declaredType(declaration))) throw new Error("Invalid field");
             checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
                 context, null, headers.declaredType(declaration));
             continue;
         }
         const constructor = syntax.kind(definition) === "Constructor";
-        if (constructor && (parent === null || bindings.initializer(parent)?.index() !== position
+        if (constructor && (parent === null || !sameDeclarationId(bindings.initializer(parent), declaration)
             || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
         const key = syntax.operatorKey(definition);
@@ -214,7 +220,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 || bindings.moduleValue(base) !== slot.table || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
         } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
-            || bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance")?.index() !== position)) {
+            || !sameDeclarationId(bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance"), declaration))) {
             throw new Error("Crossed method");
         }
         const receiver = syntax.receiver(definition);
@@ -222,8 +228,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             const binding = syntax.child(receiver, 0);
             const type = parent === null ? null : headers.typeAt(bindings.definition(parent));
             if (type === null || bodies.useAt(receiver, context) !== "ReceiverParameter"
-                || bodies.useAt(binding, context) !== "ReceiverName" || headers.typeAt(binding)?.index() !== type.index()
-                || headers.typeAt(receiver)?.index() !== type.index()) throw new Error("Wrong explicit receiver");
+                || bodies.useAt(binding, context) !== "ReceiverName" || !sameTypeId(headers.typeAt(binding), type)
+                || !sameTypeId(headers.typeAt(receiver), type)) throw new Error("Wrong explicit receiver");
             checkAnnotation(bindings, headers, bodies, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), context, null, type);
         }
         const annotation = constructor ? null : syntax.result(definition);
@@ -300,7 +306,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
     if (root === null) throw new Error("No published application entry");
     const file = syntax.file(closure.roots.at(0));
     const name = file.findName("main");
-    if (closure.roots.count() !== 1 || name === null || bindings.exportedValue(name)?.at(0).index() !== selected.index()) {
+    const family = closure.roots.count() === 1 && name !== null ? bindings.exportedValue(name) : null;
+    if (family === null || family.at(0).index() !== selected.index()) {
         throw new Error("Crossed application root");
     }
     return new CheckedProgram(new ProgramData(syntax, bindings, headers, bodies,

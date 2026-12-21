@@ -136,8 +136,8 @@ export class PendingChoice {
         const second = syntax.child(node, slot + 1);
         const left = operands === null ? null : operands.choice(slot);
         const right = operands === null ? null : operands.choice(slot + 1);
-        const supplied = present ?? builder.action(first)?.type ?? null;
-        const other = builder.action(second)?.type ?? null;
+        const supplied = present ?? builder.actionType(first);
+        const other = builder.actionType(second);
         const firstArm = left ?? (supplied === null ? null : new ChoiceArm(first, supplied));
         const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
         return firstArm === null || secondArm === null ? null : new PendingChoice(firstArm, secondArm);

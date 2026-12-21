@@ -145,7 +145,10 @@ class Solutions {
         this.solved += 1;
     }
 
-    at(slot: uint32): TypeId | null { return rowAt(this.values, slot)?.type ?? null; }
+    at(slot: uint32): TypeId | null {
+        const entry = rowAt(this.values, slot);
+        return entry === null ? null : entry.type;
+    }
 
     site(slot: uint32): Span {
         const solution = rowAt(this.values, slot);

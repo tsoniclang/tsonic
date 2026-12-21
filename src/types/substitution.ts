@@ -1,4 +1,4 @@
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -271,7 +271,7 @@ export class Substitutions {
             const actual = actuals.at(slot);
             if (types.kind(actual) === "Wildcard") continue;
             if (types.constructorArity(actual) !== types.binderArity(owner, slot)
-                || types.staticDomain(actual)?.index() !== types.binderDomain(owner, slot)?.index()) return false;
+                || !sameTypeId(types.staticDomain(actual), types.binderDomain(owner, slot))) return false;
             if (this.obligations === null) continue;
             const reason = this.obligations.get(owner, slot);
             if (reason === null) this.obligations.forward(types, owner, slot, actual, site);

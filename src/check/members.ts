@@ -1,7 +1,7 @@
 import { rowAt, rowCount } from "../platform/list.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameDeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Methods } from "./selection.js";
@@ -133,11 +133,11 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     const related = syntax.span(bindings.nameNode(member));
-    if (bindings.decorator(member)?.kind === "DropDecorator") {
+    if (bindings.hasDecorator(member, "DropDecorator")) {
         reports.report(Finding.release("DROP02", syntax.span(name), related));
         return null;
     }
-    if (syntax.restricted(bindings.definition(member)) && bindings.parent(caller)?.index() !== owner.index()) {
+    if (syntax.restricted(bindings.definition(member)) && !sameDeclarationId(bindings.parent(caller), owner)) {
         reports.report(Finding.member("FIELD02", syntax.span(name), related));
         return null;
     }
@@ -228,8 +228,9 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: He
     if (!writes.invalidateAssignment(place.place, syntax.span(node), reports)) return null;
     if (place.kind === "PayloadPlace") return new EvaluationAction("ReplacePayload", types.primitive("Void"));
     if (field === null) return new EvaluationAction("ReplaceIndex", types.primitive("Void"));
-    const constructing = writes.owner !== null && builder.action(base)?.kind === "Receiver" ? writes : null;
-    const state = constructing === null ? writes.refill(place.place, syntax.span(left), reports) : constructing.installField(field);
+    const receiver = writes.owner === null ? null : builder.action(base);
+    const state = receiver !== null && receiver.kind === "Receiver" ? writes.installField(field)
+        : writes.refill(place.place, syntax.span(left), reports);
     if (state === null) return null;
     const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";
     return new FieldAction(action, types.primitive("Void"), field);

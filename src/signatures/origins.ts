@@ -1,7 +1,7 @@
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { loanPaths, type LoanPath } from "./origin-paths.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -46,7 +46,8 @@ export class LoanPositions {
         const application = conventionRoot(syntax, annotation);
         const position = this.positions.lookup(application.index(), 0);
         if (position === null || position === 2) return "Value";
-        return bindings.typeBinding(syntax.child(application, 0))?.kind === "MutableAccess" ? "Mut" : "Read";
+        const binding = bindings.typeBinding(syntax.child(application, 0));
+    return binding !== null && binding.kind === "MutableAccess" ? "Mut" : "Read";
     }
 }
 
@@ -134,7 +135,7 @@ function inputDepth(bindings: Bindings, types: Types, owner: DeclarationId | nul
     if (owner === null) return null;
     const length = path.fields.count();
     for (let index: uint32 = 0; index < length; index += 1) {
-        if (bindings.parent(path.fields.at(index))?.index() === owner.index()) return length - index;
+        if (sameDeclarationId(bindings.parent(path.fields.at(index)), owner)) return length - index;
     }
     return null;
 }

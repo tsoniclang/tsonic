@@ -209,7 +209,8 @@ export class Instances {
         const parent = caller === null ? 0 : caller.ordinal;
         if (parent > position) throw new Error("Invalid instance requester");
         const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site, parent);
-        this.argumentsCount += row.argumentsList()?.count() ?? 0;
+        const actuals = row.argumentsList();
+        if (actuals !== null) this.argumentsCount += actuals.count();
         appendRow(this.requests, row);
         return row;
     }

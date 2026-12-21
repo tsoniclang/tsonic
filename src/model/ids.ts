@@ -65,6 +65,10 @@ export class ScopeId implements ImplicitlyCopyable {
     }
 }
 
+export function sameDeclarationId(left: DeclarationId | null, right: DeclarationId): boolean {
+    return left !== null && left.index() === right.index();
+}
+
 export class TypeId implements ImplicitlyCopyable {
     private readonly ordinal: uint32;
 

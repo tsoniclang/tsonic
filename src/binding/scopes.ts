@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
+import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, type OperatorTable, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -240,7 +240,8 @@ export class Bindings {
         const syntax = this.rows.syntax;
         if (syntax.childCount(binder) !== 2) return null;
         const bound = syntax.child(binder, 1);
-        return this.typeBinding(syntax.constraintHead(bound))?.kind === "ComptimeOperation" ? bound : null;
+        const binding = this.typeBinding(syntax.constraintHead(bound));
+        return binding !== null && binding.kind === "ComptimeOperation" ? bound : null;
     }
 
     valueParameter(owner: DeclarationId, name: NameId): NodeId | null {
@@ -292,6 +293,11 @@ export class Bindings {
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
         const group = this.rows.operators.lookup(owner.index(), operatorPosition(operator));
         return group === null ? null : rowAt(this.rows.operatorGroups, group).family;
+    }
+
+    hasDecorator(id: DeclarationId, kind: DecoratorKind): boolean {
+        const binding = this.decorator(id);
+        return binding !== null && binding.kind === kind;
     }
 
     decorator(id: DeclarationId): CoreDecorator | null {

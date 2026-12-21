@@ -339,7 +339,8 @@ export class CheckedEntry {
 
     typeArgumentCount(): uint32 {
         const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
-        return instance?.argumentsList()?.count() ?? 0;
+        const actuals = instance === null ? null : instance.argumentsList();
+        return actuals === null ? 0 : actuals.count();
     }
 
     typeArgument(position: uint32): TypeRef {

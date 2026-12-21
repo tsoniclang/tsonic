@@ -127,8 +127,9 @@ export function applicationInstance(syntax: Syntax, headers: Headers, builder: m
     application: Application, reports: mut<Reports>): Instance | null {
     if (application.instance !== null) return application.instance;
     const active = builder.preparation.current();
-    return request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
-        reports, syntax.span(application.site), active !== null && active.kind === "Expansion" ? active.instance : null)?.instance ?? null;
+    const destination = request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
+        reports, syntax.span(application.site), active !== null && active.kind === "Expansion" ? active.instance : null);
+    return destination === null ? null : destination.instance;
 }
 
 function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -151,7 +152,8 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
     const interfaces = builder.instances.interfaces;
     const node = supply.site;
     const site = syntax.span(node);
-    if (interfaces.witness(caller, node)?.ready) return true;
+    const existing = interfaces.witness(caller, node);
+    if (existing !== null && existing.ready) return true;
     if (!reports.admitWork("specialization", 1, site)) return false;
     if (caller !== null && (!caller.prepare(types, builder.substitutions, supply.source, reports, site)
         || !caller.prepare(types, builder.substitutions, supply.destination, reports, site))) return false;
@@ -232,7 +234,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
                 && syntax.functionKind(slot.region) === "Generator"
                 && !builder.releases.initialClose(syntax, bindings, headers, builder, actual, slot.source, instance.site, reports)) return false;
             const terminal = slot.source.index() === bindings.definition(declaration).index()
-                && bindings.decorator(declaration)?.kind === "FinishDecorator";
+                && bindings.hasDecorator(declaration, "FinishDecorator");
             const duty = terminal || slot.kind === "GuardRelease" ? slot.kind
                 : builder.releases.duty(syntax, bindings, headers, builder, actual, slot.source, reports);
             if (duty === null) return false;

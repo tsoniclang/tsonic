@@ -109,8 +109,10 @@ export class OverflowScope {
     }
 }
 
+export type DecoratorKind = "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
+
 export class CoreDecorator {
-    readonly kind: "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
+    readonly kind: DecoratorKind;
     readonly name: "reference" | "drop" | "finish";
     readonly position: uint32;
 

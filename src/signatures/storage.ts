@@ -135,7 +135,7 @@ export class Storage {
 
     private check(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         instance: TypeId, reports: mut<Reports>): boolean {
-        if (bindings.decorator(types.nominalOwner(instance))?.kind === "ReferenceDecorator") return true;
+        if (bindings.hasDecorator(types.nominalOwner(instance), "ReferenceDecorator")) return true;
         const initial = this.project(syntax, bindings, types, annotations, instance, reports);
         if (initial === null) return false;
         if (initial.finished) return true;
@@ -165,7 +165,7 @@ export class Storage {
             const kind = types.kind(type);
             if (kind === "Nominal") {
                 const next = types.nominalOwner(type);
-                if (bindings.decorator(next)?.kind === "ReferenceDecorator") continue;
+                if (bindings.hasDecorator(next, "ReferenceDecorator")) continue;
                 const target = this.project(syntax, bindings, types, annotations, type, reports);
                 if (target === null) return false;
                 if (!target.started) {

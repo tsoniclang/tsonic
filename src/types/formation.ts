@@ -2,7 +2,7 @@ import { type ResultBinding, type ResultBindingId, ResultBindings } from "./orig
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
@@ -615,7 +615,7 @@ export class Types {
         if (actuals.count() !== width) throw new Error("Wrong library arity");
         if (kind === "FixedArray" || kind === "Fin") {
             const extent = actuals.at(width - 1);
-            if (this.kind(extent) !== "Wildcard" && this.staticDomain(extent)?.index() !== this.primitive("UInt32").index()) {
+            if (this.kind(extent) !== "Wildcard" && !sameTypeId(this.staticDomain(extent), this.primitive("UInt32"))) {
                 throw new Error("Wrong collection extent");
             }
         }

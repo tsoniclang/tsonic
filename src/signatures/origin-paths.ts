@@ -62,7 +62,7 @@ export class LoanPath {
 
 function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actuals: Arguments | null,
     path: Path | null, opaque: boolean, pending: mut<List<Cursor>>, reports: mut<Reports>): boolean {
-    if (bindings.decorator(owner)?.kind === "ReferenceDecorator") return true;
+    if (bindings.hasDecorator(owner, "ReferenceDecorator")) return true;
     const root = bindings.definition(owner);
     const limit = bindings.count();
     const first = owner.index() + 1;

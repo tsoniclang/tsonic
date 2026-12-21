@@ -113,7 +113,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     if (candidate === null) return reports.report(Finding.member("IMPL01", site, syntax.span(name)));
     const member = bindings.definition(candidate);
     if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) return true;
-    if (bindings.decorator(candidate)?.kind === "DropDecorator"
+    if (bindings.hasDecorator(candidate, "DropDecorator")
         || !matches(syntax, types, formation, required, signature, candidate, results.contracts, contract, reports)) {
         return !reports.stopped() && reports.report(Finding.member("IMPL02",
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));

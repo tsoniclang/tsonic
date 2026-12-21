@@ -387,7 +387,8 @@ export class Activation implements SlotOwner {
                 if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
-                if (builder.releaseAt(parameter, this.instance)?.role !== "Binding") continue;
+                const release = builder.releaseAt(parameter, this.instance);
+                if (release === null || release.role !== "Binding") continue;
                 this.withdraw(syntax, builder, parameter);
                 if (this.release !== null) return null;
             }

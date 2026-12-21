@@ -157,7 +157,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (current.kind === "PayloadPlace" || current.kind === "PayloadRead") return "Persistent";
         if (current.kind === "FieldPlace" || current.kind === "FieldRead") {
             const parent = bindings.parent(current.field);
-            if (parent !== null && bindings.decorator(parent)?.kind === "ReferenceDecorator") return "Persistent";
+            if (parent !== null && bindings.hasDecorator(parent, "ReferenceDecorator")) return "Persistent";
             if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(current.field))) === "Mut") {
                 return current.kind === "FieldPlace" && current.installation === "Mut" ? "Constructor" : "Invariant";
             }
