@@ -137,8 +137,15 @@ export class Loans {
     }
 
     require(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>, part: Place | null = null): boolean {
+        const invalid = this.invalid(writes, root, part, site, reports);
+        if (invalid === null) return !reports.stopped();
+        reports.report(Finding.access("LOAN02", site, syntax.span(invalid)));
+        return false;
+    }
+
+    invalid(writes: Initialization, root: NodeId, part: Place | null, site: Span, reports: mut<Reports>): NodeId | null {
         const loan = this.lookup(root)?.binding;
-        if (loan === undefined || loan === null) return true;
+        if (loan === undefined || loan === null) return null;
         const pending = new List<Demand>();
         const seen = new PairIndex();
         pending.append(new Demand(loan, part));
@@ -146,21 +153,18 @@ export class Loans {
             const demand = pending.pop();
             const next = demand.loan;
             if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.ordinal + 1, 0) !== null) continue;
-            if (!reports.admitWork("access", next.sources.count(), site)) return false;
+            if (!reports.admitWork("access", next.sources.count(), site)) return null;
             for (let index: uint32 = 0; index < next.sources.count(); index += 1) {
                 const source = next.sources.at(index);
-                if (demand.part !== null && source.path !== null && !reports.admitWork("access", demand.part.depth, site)) return false;
+                if (demand.part !== null && source.path !== null && !reports.admitWork("access", demand.part.depth, site)) return null;
                 if (!projects(source.path, demand.part)) continue;
-                if (!writes.granted(next.local, index)) {
-                    reports.report(Finding.access("LOAN02", site, syntax.span(next.local)));
-                    return false;
-                }
+                if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
                 const parent = this.lookup(source.place.root)?.binding;
                 if (parent !== null && parent !== undefined) pending.append(new Demand(parent, source.place));
             }
         }
-        return true;
+        return null;
     }
 
     touch(syntax: Syntax, writes: mut<Initialization>, place: Place, exclusive: boolean, site: Span, reports: mut<Reports>): boolean {

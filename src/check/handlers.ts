@@ -27,14 +27,12 @@ export class Handler {
     readonly exits = new List<Completion>();
     readonly transfers = new List<Transfer>();
     readonly normal = new Incoming();
-    private readonly failures = new Incoming();
     private readonly combined = new Incoming();
     private readonly changed = new Incoming();
     private finalMark: uint32 = 0;
     private catches = false;
     private finalizes = false;
     private phase: Phase = "Body";
-    private readonly catchesErrors: boolean;
     private readonly hasFinally: boolean;
     private closing = false;
     private pendingOwner: NodeId | null = null;
@@ -45,7 +43,6 @@ export class Handler {
         this.outer = outer;
         this.split = locals.writes.split(site);
         this.hasFinally = syntax.finallyBody(site) !== null;
-        this.catchesErrors = syntax.catchClause(site) !== null;
     }
 
     private save(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, state: mut<Incoming>,
@@ -58,14 +55,14 @@ export class Handler {
     route(this: mut<Handler>, syntax: Syntax, headers: Headers, writes: mut<Initialization>, exit: Completion,
         reports: mut<Reports>): boolean {
         if (this.phase === "Finally") throw new Error("Superseded handler");
-        if (this.catchesErrors && this.phase === "Body" && exit.kind === "Throw") {
-            return writes.collect(this.split.mark, this.site.index(), this.failures, headers.types(), syntax.span(exit.source), reports);
-        }
-        if (exit.kind === "Close") this.closing = true;
-        if (exit.obligation !== null) this.pendingOwner = exit.obligation;
+        if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
         const transfer = new Transfer(exit);
         this.transfers.append(transfer);
-        return this.save(syntax, headers, writes, transfer.state, exit.source, reports);
+        return writes.collect(this.split.mark, this.site.index(), transfer.state, headers.types(), syntax.span(exit.source), reports);
+    }
+
+    rewind(this: mut<Handler>, mark: uint32): void {
+        while (this.transfers.count() > mark) this.transfers.pop();
     }
 
     intercepts(loop: NodeId | null): boolean {
@@ -97,8 +94,22 @@ export class Handler {
         const body = syntax.catchBody(this.site);
         if (this.phase === "Body" && clause !== null && body !== null) {
             this.phase = "Catch";
-            this.catches = this.failures.paths !== 0;
-            if (!writes.resume(this.failures, types, span, reports)) return null;
+            const failures = new Incoming();
+            const count = this.transfers.count();
+            if (!reports.admitWork("flow", count, span)) return null;
+            let kept: uint32 = 0;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                const transfer = this.transfers.at(index);
+                if (transfer.exit.kind === "Throw") {
+                    if (!writes.include(failures, transfer.state, types, span, reports)) return null;
+                } else {
+                    if (kept !== index) this.transfers.replace(kept, transfer);
+                    kept += 1;
+                }
+            }
+            this.rewind(kept);
+            this.catches = failures.paths !== 0;
+            if (!writes.resume(failures, types, span, reports)) return null;
             builder.decide(clause, new EvaluationAction("Catch", types.primitive("Void")));
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
@@ -112,6 +123,13 @@ export class Handler {
         const finalizer = syntax.finallyBody(this.site);
         if (finalizer === null) return "Exit";
         this.phase = "Finally";
+        if (!reports.admitWork("flow", this.transfers.count(), span)) return null;
+        for (let index: uint32 = 0; index < this.transfers.count(); index += 1) {
+            const transfer = this.transfers.at(index);
+            if (transfer.exit.kind === "Close") this.closing = true;
+            if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;
+            if (!writes.include(this.combined, transfer.state, types, span, reports)) return null;
+        }
         this.finalizes = this.combined.paths !== 0;
         if (!writes.resume(this.combined, types, span, reports)) return null;
         this.finalMark = writes.mark();

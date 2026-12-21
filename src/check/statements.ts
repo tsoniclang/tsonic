@@ -346,7 +346,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 }
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = intercept(locals.handler, null);
-                if (!locals.resources.check(syntax, locals.writes, target?.site ?? definition, node, reports)) return null;
+                const boundary = target?.site ?? definition;
+                if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
+                    || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null)) return null;
                 if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node), reports)) return null;
             }
             if (!trial && visit.inactiveRoot !== null && (action.kind === "Closure" || action.kind === "Await"
@@ -356,15 +358,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && failureEdge(syntax, action)) {
+                && action.kind !== "Throw" && failureEdge(syntax, action)) {
                 const pendingOwner = cursor.prepared?.first() ?? abandoned(locals.handler, null);
-                if (pendingOwner !== null && !builder.failures.protect(syntax, node, pendingOwner, "Disposal", reports)) return null;
+                if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), "Disposal", reports)) return null;
                 if (!releaseFailure(syntax, builder, locals, node, intercept(locals.handler, null)?.site ?? locals.arrow?.site ?? definition, reports)) return null;
             }
             if (!trial && visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && headers.protectsReceivers() && !builder.replacements.observe(syntax, headers, owner, node, action, reports)) return null;
-            if (!trial && !builder.failures.observe(syntax, node, action,
-                visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live(), locals.writes.holes.outstanding(syntax.span(node), reports), reports)) return null;
+            if (!trial && (!visit.runtime || visit.blocked || visit.inactiveRoot !== null || !locals.writes.live())) {
+                builder.failures.exclude(syntax, node, action);
+            }
             if (!trial && action.kind === "Comptime") {
                 if (requests !== null) requests.append(node);
                 else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;

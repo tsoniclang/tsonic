@@ -84,25 +84,20 @@ export class Holes {
 
     first(): Span | null { return this.active.count() === 0 ? null : this.active.at(0).origin; }
 
-    outstanding(site: Span, reports: mut<Reports>): Span | null {
+    outstanding(boundary: NodeId, site: Span, reports: mut<Reports>): Span | null {
         for (let index: uint32 = 0; index < this.active.count(); index += 1) {
             const fragment = this.active.at(index);
-            if (!fragment.terminal) return fragment.origin;
+            if (!fragment.terminal && fragment.place.root.index() >= boundary.index()) return fragment.origin;
             if (!reports.admitWork("flow", 1, site)) return null;
         }
         return null;
     }
 
     complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
-            if (!reports.admitWork("flow", 1, site)) return false;
-            const hole = this.active.at(index);
-            if (!hole.terminal && hole.place.root.index() >= boundary.index()) {
-                reports.report(Finding.access("MOVE02", site, hole.origin));
-                return false;
-            }
-        }
-        return true;
+        const origin = this.outstanding(boundary, site, reports);
+        if (origin === null) return !reports.stopped();
+        if (reports.admitWork("flow", 1, site)) reports.report(Finding.access("MOVE02", site, origin));
+        return false;
     }
 
     available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {

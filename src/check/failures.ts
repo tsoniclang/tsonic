@@ -90,13 +90,15 @@ class Summary {
     constructor(body: NodeId) { this.body = body; }
 }
 
+type Risk = "Hole" | "Disposal" | "Drop" | "Loan";
+
 class Boundary {
     readonly node: NodeId;
     readonly origin: Span;
 
-    readonly reason: "Hole" | "Disposal" | "Drop";
+    readonly reason: Risk;
 
-    constructor(node: NodeId, origin: Span, reason: "Hole" | "Disposal" | "Drop") {
+    constructor(node: NodeId, origin: Span, reason: Risk) {
         this.reason = reason;
         this.node = node;
         this.origin = origin;
@@ -232,6 +234,7 @@ class FailureGraph {
             if (item.target !== null && !item.target.failing) continue;
             const site = syntax.span(item.boundary.node);
             const issue = item.boundary.reason === "Hole" ? Finding.access("MOVE02", site, item.boundary.origin)
+                : item.boundary.reason === "Loan" ? Finding.access("LOAN02", site, item.boundary.origin)
                 : Finding.release(item.boundary.reason === "Drop" ? "DROP03" : "FINISH02", site, item.boundary.origin);
             if (!reports.report(issue)) return false;
         }
@@ -265,23 +268,15 @@ export class FailureChecks {
         while (this.obligations.count() > count) this.obligations.pop();
     }
 
-    protect(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, source: NodeId,
-        reason: "Drop" | "Disposal", reports: mut<Reports>): boolean {
+    protect(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, origin: Span, reason: Risk,
+        reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        this.obligations.append(new Boundary(node, syntax.span(source), reason));
+        this.obligations.append(new Boundary(node, origin, reason));
         return true;
     }
 
-    observe(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, action: Action,
-        live: boolean, hole: Span | null, reports: mut<Reports>): boolean {
-        if (live && hole === null) return true;
-        if (effect(syntax, action) === null && (live || (action.kind !== "SourceCall" && action.kind !== "ExternalCall"))) return true;
-        if (!live) this.excluded.append(node);
-        else if (hole !== null) {
-            if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-            this.obligations.append(new Boundary(node, hole, "Hole"));
-        }
-        return true;
+    exclude(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, action: Action): void {
+        if (effect(syntax, action) !== null || action.kind === "SourceCall" || action.kind === "ExternalCall") this.excluded.append(node);
     }
 
     close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {

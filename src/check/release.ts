@@ -367,12 +367,27 @@ export class Resources {
         return result;
     }
 
-    check(syntax: Syntax, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>): boolean {
+    check(syntax: Syntax, writes: Initialization, boundary: NodeId, site: NodeId, reports: mut<Reports>,
+        failure: mut<BodyBuilder> | null): boolean {
         const span = syntax.span(site);
-        if (this.root.index() === boundary.index()) {
+        const leaving = boundary.index() === this.root.index();
+        if (leaving && failure !== null) {
+            if (this.constructorOwner && writes.readableReceiver()) {
+                return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+            }
+            if (!reports.admitWork("flow", this.fields.count(), span)) return false;
+            for (let index: uint32 = 0; index < this.fields.count(); index += 1) {
+                if (writes.field(this.fields.at(index)) !== "Empty") {
+                    return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
+                }
+            }
+        }
+        if (leaving || failure !== null) {
             if (!reports.admitWork("flow", this.children.count(), span)) return false;
             for (let index: uint32 = 0; index < this.children.count(); index += 1) {
-                if (!writes.spent(this.children.at(index))) return abandon(span, syntax.span(this.root), reports);
+                if (writes.spent(this.children.at(index))) continue;
+                if (failure === null) return abandon(span, syntax.span(this.root), reports);
+                return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
         }
         for (let index = this.slots.count(); index !== 0; index -= 1) {
@@ -380,33 +395,17 @@ export class Resources {
             if (slot.source.index() < boundary.index()) break;
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
-            if (slot.kind === "MustFinish") return abandon(span, syntax.span(slot.source), reports);
-            if (writes.loans !== null && this.interested.lookup(slot.source.index(), 0) !== null
-                && !writes.loans.require(syntax, writes, slot.source, span, reports)) return false;
-        }
-        return true;
-    }
-
-    failure(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, boundary: NodeId, site: NodeId,
-        reports: mut<Reports>): boolean {
-        if (boundary.index() === this.root.index()) {
-            if (this.constructorOwner && writes.readableReceiver()) return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
-            if (!reports.admitWork("flow", this.fields.count(), syntax.span(site))) return false;
-            for (let index: uint32 = 0; index < this.fields.count(); index += 1) {
-                if (writes.field(this.fields.at(index)) !== "Empty") return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
+            if (slot.kind === "MustFinish") {
+                if (failure === null) return abandon(span, syntax.span(slot.source), reports);
+                return failure.failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
             }
-        }
-        if (!reports.admitWork("flow", this.children.count(), syntax.span(site))) return false;
-        for (let index: uint32 = 0; index < this.children.count(); index += 1) {
-            if (!writes.spent(this.children.at(index))) return builder.failures.protect(syntax, site, this.root, "Disposal", reports);
-        }
-        for (let index = this.slots.count(); index !== 0; index -= 1) {
-            const slot = this.slots.at(index - 1);
-            if (slot.source.index() < boundary.index()) break;
-            if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
-            if (slot.kind === "MustFinish" && unspent(syntax, writes, slot)) {
-                return builder.failures.protect(syntax, site, slot.source, "Disposal", reports);
-            }
+            if (writes.loans === null || this.interested.lookup(slot.source.index(), 0) === null) continue;
+            const invalid = writes.loans.invalid(writes, slot.source, null, span, reports);
+            if (reports.stopped()) return false;
+            if (invalid === null) continue;
+            if (failure !== null) return failure.failures.protect(syntax, site, syntax.span(invalid), "Loan", reports);
+            reports.report(Finding.access("LOAN02", span, syntax.span(invalid)));
+            return false;
         }
         return true;
     }
@@ -427,5 +426,8 @@ export class Resources {
 export function releaseFailure(syntax: Syntax, builder: mut<BodyBuilder>, locals: LocalFlow, site: NodeId,
     boundary: NodeId, reports: mut<Reports>): boolean {
     const resources = locals.resources;
-    return resources === null || resources.failure(syntax, builder, locals.writes, boundary, site, reports);
+    const hole = locals.writes.holes.outstanding(boundary, syntax.span(site), reports);
+    if (reports.stopped()) return false;
+    if (hole !== null) return builder.failures.protect(syntax, site, hole, "Hole", reports);
+    return resources === null || resources.check(syntax, locals.writes, boundary, site, reports, builder);
 }

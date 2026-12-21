@@ -94,7 +94,7 @@ const modules: [string, readonly string[]][] = [
     ["checked/use.ts", ["../types/origins.js", "./constant.js", "../check/contexts.js", "../check/operations.js",
         "../model/core.js", "../model/ids.js", "../model/operators.js", "../platform/core.js", "../types/formation.js",
         "./data.js", "./references.js"]],
-    ["check/loops.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
+    ["check/loops.ts", ["./handlers.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
         "../signatures/headers.js", "../binding/scopes.js", "../syntax/tree.js", "./control.js", "./contexts.js",
         "./statements.js", "./initialization.js", "./locals.js", "./refinement.js"]],
     ["check/bodies.ts", ["./transport.js", "./external.js", "./initialization.js", "./indexing.js", "../evaluate/constants.js", "./arithmetic.js", "./preparation.js", "./closures.js",

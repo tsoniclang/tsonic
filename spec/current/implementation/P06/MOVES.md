@@ -97,16 +97,30 @@ and operations performed solely during required evaluation. An opaque call
 has no implied safety guarantee. Do not assume that an unfinished recursive
 callee is non-failing. A possible failure before restoration rejects the
 unrestored exit, not all intervening calls. This is the failure projection
-of [recursive effects](../../CHECKER.md#recursive-effects); any future
-handled error must follow its actual handler and cleanup edges.
+of [recursive effects](../../CHECKER.md#recursive-effects). Follow the
+actual [handler and cleanup edges](../P07/UNWIND.md). At each leg of a
+failure consider **only** holes whose owners leave on that leg.
+
+For example, if `p` and `saved = move(p.body)` are outside a try, both
+normal and exceptional paths through `try { mayFail(); } finally {
+p.body = move(saved); }` can restore p. A restoring catch works for its
+own incoming failures if the normal path also restores before destruction.
+Move the declaration of p into the protected block and neither handler
+can repair it: that block releases p **before** reaching either. An
+abrupt exit in finally is a fresh destruction edge even if it suppresses
+the original failure. A resumed failure uses the post-finally state and
+the original operation's effect, not a new synthetic throw.
 
 ### Failure query (first P07 consumer)
 
 Use one failure query at the reached action, not a scan for operation
 spellings or for files that contain transfers. Keep a pending pair only for
-a potentially failing operation with an outstanding hole: the actual selected
-site and a live field origin. Retain reach exclusions for operations checked
-but not executed, including operands past a nonreturning argument. Rewind
+a potentially failing operation that crosses an unrestored owner: the
+actual selected site and a live field origin. Immediate exits and possible
+failures use the same lookup; charge each skipped fragment there and the
+matched one at the immediate finding or pending obligation. Retain reach
+exclusions for operations checked but not executed, including operands
+past a nonreturning argument. Rewind
 both with their owning body on provisional rounds. A stopped branch cannot
 acquire a move grant or consume readiness even though its syntax is checked.
 

@@ -650,12 +650,33 @@ export class Initialization {
                 incoming.rows.append(new Arrival(change.slot, change.before, incoming.paths, value));
                 continue;
             }
-            const merged = mergeFact(this.dependencies, cell, row.value, value, types, site, reports);
-            if (merged === null) return false;
-            row.value = merged;
-            row.latest = incoming.paths;
-            row.count += 1;
+            if (!this.merge(incoming, row, value, types, site, reports)) return false;
         }
+        return true;
+    }
+
+    include(this: mut<Initialization>, incoming: mut<Incoming>, path: Incoming, types: mut<Types>, site: Span,
+        reports: mut<Reports>): boolean {
+        if (path.paths !== 1) throw new Error("Expected one handler continuation");
+        if (!reports.admitWork("flow", path.rows.count(), site)) return false;
+        incoming.reach = incoming.paths === 0 ? path.reach : this.either(incoming.reach, path.reach);
+        incoming.paths += 1;
+        for (let index: uint32 = 0; index < path.rows.count(); index += 1) {
+            const row = path.rows.at(index);
+            const prior = incoming.positions.insert(row.slot, 0, incoming.rows.count());
+            if (prior === null) incoming.rows.append(new Arrival(row.slot, row.before, incoming.paths, row.value));
+            else if (!this.merge(incoming, incoming.rows.at(prior), row.value, types, site, reports)) return false;
+        }
+        return true;
+    }
+
+    private merge(this: mut<Initialization>, incoming: Incoming, row: mut<Arrival>, value: Fact,
+        types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+        const merged = mergeFact(this.dependencies, this.cells.at(row.slot), row.value, value, types, site, reports);
+        if (merged === null) return false;
+        row.value = merged;
+        row.latest = incoming.paths;
+        row.count += 1;
         return true;
     }
 

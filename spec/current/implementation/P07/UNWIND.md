@@ -24,6 +24,16 @@ infer either from a target exception table.
   operation, after completed operands and handoffs. Calls and scalar faults
   take their failure classification from the shared checked effect owner.
   Unreached operands still check, but do not contribute a transfer.
+  Keep one sparse contribution per pending continuation. Combine caught
+  failures at catch entry and the remaining transfers at finally entry,
+  not during a provisional loop iteration. A loop round marks the pending
+  transfer count of its intercepting handler after the single execution
+  of the initializer. A retry removes exactly that suffix, including
+  outgoing failure, pending ownership and close contributions, with the
+  decision and release marks. Rejection from an exit belongs to the
+  innermost active loop round just like its finding; propagate it to the
+  enclosing round or invocation only when the round settles. No snapshots
+  of unaffected cells.
 * Check a finally body against the common permission of all its incoming
   paths, retaining separate continuations for normal, return, each jump,
   escaping failure and terminal close. Apply its normal transfer to each
@@ -34,6 +44,15 @@ infer either from a target exception table.
   with mandatory completion to disappear. A returned loan is live until
   the last intervening cleanup. A new suspension during terminal close is
   forbidden. Close never enters a catch.
+* At each actual unwind boundary check only the owners destroyed there,
+  including [partial moves](../P06/MOVES.md). An outer owner remains
+  available to eligible handlers. Resume each escaping failure with its
+  original action, checking obligations again at the **next** boundary,
+  including mandatory fields installed in a constructor. Unconditional
+  finalizer exits replace a pending failure for the caller but do not
+  erase earlier releases. Record normal finalizer resumption separately
+  from normal continuation of the entire try: a normally completing
+  finalizer can resume a throw even when no normal continuation exists.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed
