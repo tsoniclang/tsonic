@@ -1,8 +1,8 @@
 import type { CoreDeclaration } from "../model/core.js";
 import type { ContextId, DeclarationId, EntryId, ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { type borrow, invalidRange, isUint32, type uint32 } from "../platform/core.js";
-import { Authority, type Credential } from "../platform/identity.js";
+import { type borrow, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";
+import { type Authority, createAuthority, type Credential, inspectCredential, issueCredential } from "../platform/identity.js";
 
 export type CoreRef = Credential<CoreDeclaration>;
 export type ModuleRef = Credential<ModuleId>;
@@ -60,21 +60,22 @@ export class References {
     readonly context: Authority<ContextId>;
 
     constructor() {
-        this.core = new Authority<CoreDeclaration>("core");
-        this.module = new Authority<ModuleId>("module");
-        this.node = new Authority<NodeId>("node");
-        this.declaration = new Authority<DeclarationId>("declaration");
-        this.type = new Authority<TypeId>("type");
-        this.entry = new Authority<EntryId>("entry");
-        this.scope = new Authority<ScopeId>("scope");
-        this.context = new Authority<ContextId>("context");
+        this.core = createAuthority<CoreDeclaration>("core");
+        this.module = createAuthority<ModuleId>("module");
+        this.node = createAuthority<NodeId>("node");
+        this.declaration = createAuthority<DeclarationId>("declaration");
+        this.type = createAuthority<TypeId>("type");
+        this.entry = createAuthority<EntryId>("entry");
+        this.scope = createAuthority<ScopeId>("scope");
+        this.context = createAuthority<ContextId>("context");
     }
 }
 
 export function validate<Key>(authority: Authority<Key>, reference: Credential<Key>, count: uint32): Read<uint32> {
-    const credential = authority.read(reference);
+    const credential = inspectCredential(authority, reference);
     if (!isLeft(credential)) {
-        return Read.failure<uint32>(new ReferenceIssue(rightValue(credential) === "domain" ? "REF01" : "REF02"));
+        const otherOwner = rightValue(credential);
+        return Read.failure<uint32>(new ReferenceIssue(otherOwner ? "REF02" : "REF01"));
     }
     const position = leftValue(credential);
     if (position >= count) return Read.failure<uint32>(new ReferenceIssue("REF03"));
@@ -82,11 +83,11 @@ export function validate<Key>(authority: Authority<Key>, reference: Credential<K
 }
 
 export class ReferenceRange<Key> {
-    readonly #issuer: Authority<Key>;
+    readonly #issuer: borrow<Authority<Key>>;
     readonly #start: uint32;
     readonly #count: uint32;
 
-    constructor(issuer: Authority<Key>, start: uint32, count: uint32) {
+    constructor(issuer: Authority<Key>, start: owned<uint32>, count: owned<uint32>) {
         this.#issuer = issuer;
         this.#start = start;
         this.#count = count;
@@ -94,9 +95,9 @@ export class ReferenceRange<Key> {
 
     count(): uint32 { return this.#count; }
 
-    at(position: uint32): Credential<Key> {
+    at(position: owned<uint32>): Credential<Key> {
         if (!isUint32(position) || position >= this.#count) invalidRange("Invalid reference position");
-        return this.#issuer.issue(this.#start + position);
+        return issueCredential(this.#issuer, this.#start + position);
     }
 }
 

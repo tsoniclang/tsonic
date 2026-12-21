@@ -1,3 +1,4 @@
+import { issueCredential } from "../platform/identity.js";
 import { NodeId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
 import type { Span } from "../model/span.js";
@@ -21,7 +22,7 @@ export class ChildRange {
 
     at(position: uint32): NodeRef {
         const child = this.#data.syntax.child(this.#node, position);
-        return this.#data.refs.node.issue(child.index());
+        return issueCredential(this.#data.refs.node, child.index());
     }
 }
 
@@ -58,7 +59,7 @@ export class SourceUnit {
     text(): string { return this.#file.parsed.unit().text().content(); }
     lineAt(offset: uint32): uint32 | null { return this.#file.parsed.lineAt(offset); }
     columnAt(offset: uint32): uint32 | null { return this.#file.parsed.columnAt(offset); }
-    root(): NodeRef { return this.#data.refs.node.issue(this.#file.root().index()); }
+    root(): NodeRef { return issueCredential(this.#data.refs.node, this.#file.root().index()); }
 
     nodes(): NodeRange {
         return new ReferenceRange(this.#data.refs.node, this.#file.start, this.#file.parsed.count());

@@ -1,3 +1,4 @@
+import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } from "../check/contexts.js";
 import type { ReleaseSlot } from "../check/release.js";
@@ -267,7 +268,7 @@ export class ExitRange {
     }
 
     cleanupSource(index: uint32): NodeRef {
-        return this.#data.refs.node.issue(this.#cleanup(index).source.index());
+        return issueCredential(this.#data.refs.node, this.#cleanup(index).source.index());
     }
 
     cleanupKind(index: uint32): "Release" | "GuardRelease" | "MustFinish" {
@@ -278,8 +279,8 @@ export class ExitRange {
 
     at(position: uint32): CheckedExit {
         const exit = this.#body.exit(position);
-        const source = this.#data.refs.node.issue(exit.source.index());
-        const block = this.#data.refs.node.issue(this.#body.block.index());
+        const source = issueCredential(this.#data.refs.node, exit.source.index());
+        const block = issueCredential(this.#data.refs.node, this.#body.block.index());
         return new CheckedExit(exit.kind, source, block, this.#scope, this.#context);
     }
 }

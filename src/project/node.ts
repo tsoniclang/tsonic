@@ -32,11 +32,34 @@ const write = new ExternalParameter("Contents", "None", false, "Never", "None", 
 
 export function coreBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32 } from "tsonic/core";\n'
-        + 'export type { uint32, int32, float64, borrow, mut, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export type { uint32, int32, float64, borrow, mut, owned, ImplicitlyCopyable } from "tsonic/core";\n'
         + 'export { Error } from "tsonic/resources";\n');
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
-    return library.input(packageInstance, "platform/core.ts", "platform-core-2");
+    return library.input(packageInstance, "platform/core.ts", "platform-core-3");
+}
+
+export function identityBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { ImplicitlyCopyable, borrow, owned, uint32 } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'import type { Choice } from "./choice.js";\n'
+        + 'export @reference class Authority<Key> { private constructor() {} }\n'
+        + 'export class Credential<Key> implements ImplicitlyCopyable {\n'
+        + '    private readonly issuer: borrow<Authority<Key>, owner>;\n'
+        + '    private readonly position: uint32;\n'
+        + '    private constructor(owner: Authority<Key>, position: owned<uint32>) {\n'
+        + '        this.issuer = owner; this.position = position;\n'
+        + '    }\n'
+        + '    same(other: Credential<Key>): boolean {\n'
+        + '        return this.issuer === other.issuer && this.position === other.position;\n'
+        + '    }\n'
+        + '}\n');
+    library.operation("export declare function createAuthority<Key>(domain: string): Authority<Key>;", [read], "MayFail");
+    library.operation("export declare function issueCredential<Key>(owner: Authority<Key>, position: owned<uint32>): Credential<Key>;",
+        [read, read], "MayFail");
+    library.operation("export declare function inspectCredential<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, boolean>;",
+        [read, read], "Never");
+    return library.input(packageInstance, "platform/identity.ts", "platform-identity-1");
 }
 
 export function choiceBinding(packageInstance: string): SourceInput {

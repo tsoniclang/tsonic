@@ -124,7 +124,15 @@ Bind its invariant key to the corresponding model ID or core catalog
 declaration at construction. Issuance and validation both select this
 same authority. No call site can supply a free domain name or widen the
 key to fit an unrelated reference. The authority carries the domain.
-The credential has only a private authority and ordinal. A copied set
+The credential has only a private authority and ordinal. The
+self-build models the authority as an owned reference and each credential
+as an implicitly copyable value borrowing that issuer. The position is
+an owned scalar. It contributes no origin. Use `createAuthority` once per
+domain, `issueCredential` for a requested position and `inspectCredential`
+for validation. Its left arm holds the position. Its right arm reports
+whether a genuine credential had the expected domain but a different
+owner. Neither the supplied credential nor an exposed constructor may
+intercept the validating authority. A copied set
 of public properties cannot authenticate a JS argument. Keep issuance
 unreachable through the public reader. A credential supplies **identity
 only**. All bounds and relationship checks belong to `checked/references` and the relevant

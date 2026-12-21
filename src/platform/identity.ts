@@ -1,39 +1,40 @@
 import { chooseLeft, chooseRight, type Choice } from "./choice.js";
-import { invalidRange, isUint32, type uint32 } from "./core.js";
+import { type ImplicitlyCopyable, invalidRange, isUint32, type uint32 } from "./core.js";
 
-export type CredentialFailure = "domain" | "owner";
-
-export class Authority<in out Key> {
+class Authority<in out Key> {
     readonly #domain: string;
 
-    constructor(domain: string) {
+    private constructor(domain: string) {
         this.#domain = domain;
     }
 
-    issue(position: uint32): Credential<Key> {
-        return new Credential(this, position);
+    static createAuthority<Key>(domain: string): Authority<Key> {
+        return new Authority<Key>(domain);
     }
 
-    read(value: Credential<Key>): Choice<uint32, CredentialFailure> {
-        return inspectCredential(this, value);
+    #matches(other: Authority<Key>): boolean {
+        return typeof other === "object" && other !== null && #domain in other && this.#domain === other.#domain;
     }
 
     static sameDomain<Key>(left: Authority<Key>, right: Authority<Key>): boolean {
-        return typeof left === "object" && left !== null && #domain in left
-            && typeof right === "object" && right !== null && #domain in right && left.#domain === right.#domain;
+        return typeof left === "object" && left !== null && #domain in left && left.#matches(right);
     }
 }
 
 const sameDomain = Authority.sameDomain;
 
-export class Credential<in out Key> {
+class Credential<in out Key> implements ImplicitlyCopyable {
     readonly #owner: Authority<Key>;
     readonly #position: uint32;
 
-    constructor(owner: Authority<Key>, position: uint32) {
+    private constructor(owner: Authority<Key>, position: uint32) {
         if (!isUint32(position)) invalidRange("Invalid credential position");
         this.#owner = owner;
         this.#position = position;
+    }
+
+    static issueCredential<Key>(owner: Authority<Key>, position: uint32): Credential<Key> {
+        return new Credential<Key>(owner, position);
     }
 
     same(other: Credential<Key>): boolean {
@@ -41,15 +42,19 @@ export class Credential<in out Key> {
             && this.#owner === other.#owner && this.#position === other.#position;
     }
 
-    static inspect<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, CredentialFailure> {
+    // The failure arm answers whether the credential belongs to a peer in this domain.
+    static inspectCredential<Key>(owner: Authority<Key>, value: Credential<Key>): Choice<uint32, boolean> {
         if (typeof value !== "object" || value === null || !(#owner in value) || !sameDomain(owner, value.#owner)) {
-            return chooseRight<uint32, CredentialFailure>("domain");
+            return chooseRight<uint32, boolean>(false);
         }
-        if (value.#owner !== owner) return chooseRight<uint32, CredentialFailure>("owner");
-        return chooseLeft<uint32, CredentialFailure>(value.#position);
+        if (value.#owner !== owner) return chooseRight<uint32, boolean>(true);
+        return chooseLeft<uint32, boolean>(value.#position);
     }
 }
 
-// A reader can reach the credential constructor. Keep the inspection
-// function bound here so replacing a public property cannot intercept an issuer.
-const inspectCredential = Credential.inspect;
+// The public credential can expose its constructor in the seed. Capture the
+// operations here so replacing a static property cannot intercept the issuer.
+export type { Authority, Credential };
+export const createAuthority = Authority.createAuthority;
+export const issueCredential = Credential.issueCredential;
+export const inspectCredential = Credential.inspectCredential;

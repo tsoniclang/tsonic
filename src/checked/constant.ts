@@ -1,3 +1,4 @@
+import { issueCredential } from "../platform/identity.js";
 import type { NumericKind } from "../model/core.js";
 import { isUint32, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -24,7 +25,7 @@ export class CheckedConstant {
 
     type(): TypeRef {
         const type = this.#data.headers.types().valueType(this.#value);
-        return this.#data.refs.type.issue(type.index());
+        return issueCredential(this.#data.refs.type, type.index());
     }
 
     text(): string {

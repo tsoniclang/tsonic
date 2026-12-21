@@ -1,3 +1,4 @@
+import { issueCredential } from "../platform/identity.js";
 import { ContextId, EntryId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
@@ -54,7 +55,7 @@ export class CheckedProgram {
         if (!member.ok()) return Read.failure<DeclarationRef>(member.issue());
         const method = this.#data.headers.implementation(new NodeId(site.value()), bindings.declarationAt(member.value()));
         if (method === null) return Read.crossed<DeclarationRef>();
-        return Read.success(this.#data.refs.declaration.issue(method));
+        return Read.success(issueCredential(this.#data.refs.declaration, method));
     }
 
     type(reference: TypeRef): Read<CheckedType> {

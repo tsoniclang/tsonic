@@ -1,3 +1,4 @@
+import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import type { OriginShape, ResultAccess } from "../types/origins.js";
 import type { ExternalContract } from "../model/external.js";
@@ -21,14 +22,14 @@ export class CheckedRoot {
     kind(): "Application" | "Library" { return isLeft(this.#data.selected) ? "Application" : "Library"; }
 
     module(): ModuleRef {
-        return this.#data.refs.module.issue(leftValue(this.#data.selected).module);
+        return issueCredential(this.#data.refs.module, leftValue(this.#data.selected).module);
     }
 
-    entry(): EntryRef { return this.#data.refs.entry.issue(leftValue(this.#data.selected).entry.index()); }
+    entry(): EntryRef { return issueCredential(this.#data.refs.entry, leftValue(this.#data.selected).entry.index()); }
     libraryCount(): uint32 { return rightValue(this.#data.selected).count(); }
 
     libraryModule(position: uint32): ModuleRef {
-        return this.#data.refs.module.issue(rightValue(this.#data.selected).at(position));
+        return issueCredential(this.#data.refs.module, rightValue(this.#data.selected).at(position));
     }
 }
 
@@ -62,22 +63,22 @@ export class CheckedLink {
 
     source(): ModuleRef {
         if (this.#binding.module === "Core" || this.#binding.module === "Collections" || this.#binding.module === "Resources") throw new Error("Not a source module");
-        return this.#data.refs.module.issue(this.#binding.module);
+        return issueCredential(this.#data.refs.module, this.#binding.module);
     }
 
     typeCore(): CoreRef | null {
         const binding = this.#binding.type;
-        return binding !== null && binding.kind !== "Source" ? this.#data.refs.core.issue(binding.position) : null;
+        return binding !== null && binding.kind !== "Source" ? issueCredential(this.#data.refs.core, binding.position) : null;
     }
 
     valueCore(): CoreRef | null {
         const binding = this.#binding.value;
-        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" || binding.kind === "Constant" ? null : this.#data.refs.core.issue(binding.position);
+        return binding === null || binding.kind === "Family" || binding.kind === "Constructor" || binding.kind === "Constant" ? null : issueCredential(this.#data.refs.core, binding.position);
     }
 
     typeDeclaration(): DeclarationRef | null {
         const target = this.#binding.type;
-        return target?.kind !== "Source" ? null : this.#data.refs.declaration.issue(target.owner.index());
+        return target?.kind !== "Source" ? null : issueCredential(this.#data.refs.declaration, target.owner.index());
     }
 
     valueCount(): uint32 {
@@ -87,9 +88,9 @@ export class CheckedLink {
 
     valueAt(position: uint32): DeclarationRef {
         const family = this.#binding.value;
-        if ((family?.kind === "Constructor" || family?.kind === "Constant") && position === 0) return this.#data.refs.declaration.issue(family.owner.index());
+        if ((family?.kind === "Constructor" || family?.kind === "Constant") && position === 0) return issueCredential(this.#data.refs.declaration, family.owner.index());
         if (family?.kind !== "Family") throw new RangeError("Not a source family");
-        return this.#data.refs.declaration.issue(family.at(position).index());
+        return issueCredential(this.#data.refs.declaration, family.at(position).index());
     }
 }
 
@@ -104,14 +105,14 @@ export class CheckedDeclaration {
 
     module(): ModuleRef {
         const definition = this.#data.bindings.definition(this.#id);
-        return this.#data.refs.module.issue(this.#data.syntax.fileOf(definition).position);
+        return issueCredential(this.#data.refs.module, this.#data.syntax.fileOf(definition).position);
     }
-    definition(): NodeRef { return this.#data.refs.node.issue(this.#data.bindings.definition(this.#id).index()); }
+    definition(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.definition(this.#id).index()); }
     functionKind(): "Ordinary" | "Async" | "Generator" {
         return this.#data.syntax.functionKind(this.#data.bindings.definition(this.#id));
     }
     external(): ExternalContract | null { return this.#data.headers.external.contract(this.#data.syntax, this.#id); }
-    declaredType(): TypeRef { return this.#data.refs.type.issue(this.#data.headers.declaredType(this.#id).index()); }
+    declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#id).index()); }
     typeParameterCount(): uint32 {
         return this.#data.syntax.typeParameterCount(this.#data.bindings.definition(this.#id));
     }
@@ -119,12 +120,12 @@ export class CheckedDeclaration {
     typeParameter(position: uint32): NodeRef {
         const list = this.#data.syntax.typeParameters(this.#data.bindings.definition(this.#id));
         if (list === null) throw new RangeError("No type parameters");
-        return this.#data.refs.node.issue(this.#data.syntax.child(list, position).index());
+        return issueCredential(this.#data.refs.node, this.#data.syntax.child(list, position).index());
     }
 
     containingDeclaration(): DeclarationRef | null {
         const parent = this.#data.bindings.parent(this.#id);
-        return parent === null ? null : this.#data.refs.declaration.issue(parent.index());
+        return parent === null ? null : issueCredential(this.#data.refs.declaration, parent.index());
     }
 
     isPrivate(): boolean { return this.#data.syntax.restricted(this.#data.bindings.definition(this.#id)); }
@@ -133,13 +134,13 @@ export class CheckedDeclaration {
 
     decorator(): NodeRef | null {
         const site = this.#data.syntax.decorator(this.#data.bindings.definition(this.#id));
-        return site === null ? null : this.#data.refs.node.issue(site.index());
+        return site === null ? null : issueCredential(this.#data.refs.node, site.index());
     }
 
-    nameNode(): NodeRef { return this.#data.refs.node.issue(this.#data.bindings.nameNode(this.#id).index()); }
+    nameNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.syntax.spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#data.syntax, this.#id); }
-    resultType(): TypeRef { return this.#data.refs.type.issue(this.#data.headers.resultType(this.#id).index()); }
+    resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#id).index()); }
 }
 
 export class CheckedType {
@@ -161,7 +162,7 @@ export class CheckedType {
     dropHook(): DeclarationRef | null {
         const headers = this.#data.headers;
         const hook = headers.dropHook(headers.types().nominalOwner(this.#id));
-        return hook === null ? null : this.#data.refs.declaration.issue(hook.index());
+        return hook === null ? null : issueCredential(this.#data.refs.declaration, hook.index());
     }
 
     dropEntry(): EntryRef | null {
@@ -174,7 +175,7 @@ export class CheckedType {
             const key = types.sequence(null, this.#id);
             entry = key === null ? null : bodies.instanceEntry(hook, key);
         }
-        return entry === null ? null : this.#data.refs.entry.issue(entry.index());
+        return entry === null ? null : issueCredential(this.#data.refs.entry, entry.index());
     }
 
     nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
@@ -193,7 +194,7 @@ export class CheckedType {
 
     staticDomain(): TypeRef | null {
         const domain = this.#data.headers.types().staticDomain(this.#id);
-        return domain === null ? null : this.#data.refs.type.issue(domain.index());
+        return domain === null ? null : issueCredential(this.#data.refs.type, domain.index());
     }
 
     staticBoolean(): boolean {
@@ -215,34 +216,34 @@ export class CheckedType {
 
     constructorDeclaration(): DeclarationRef {
         const owner = this.#data.headers.types().constructorInfo(this.#id).declaration;
-        return this.#data.refs.declaration.issue(owner.index());
+        return issueCredential(this.#data.refs.declaration, owner.index());
     }
 
     applicationHead(): TypeRef {
         const head = this.#data.headers.types().applicationHead(this.#id);
-        return this.#data.refs.type.issue(head.index());
+        return issueCredential(this.#data.refs.type, head.index());
     }
 
     selfOwner(): DeclarationRef {
         const owner = this.#data.headers.types().selfOwner(this.#id);
-        return this.#data.refs.declaration.issue(owner.index());
+        return issueCredential(this.#data.refs.declaration, owner.index());
     }
 
     nominalDeclaration(): DeclarationRef {
         const owner = this.#data.headers.types().nominalOwner(this.#id);
-        return this.#data.refs.declaration.issue(owner.index());
+        return issueCredential(this.#data.refs.declaration, owner.index());
     }
 
     typeArgumentCount(): uint32 { return this.#data.headers.types().argumentCount(this.#id); }
 
     typeArgument(position: uint32): TypeRef {
         const type = this.#data.headers.types().argument(this.#id, position);
-        return this.#data.refs.type.issue(type.index());
+        return issueCredential(this.#data.refs.type, type.index());
     }
 
     variableOwner(): DeclarationRef {
         const variable = this.#data.headers.types().variable(this.#id);
-        return this.#data.refs.declaration.issue(variable.declaration.index());
+        return issueCredential(this.#data.refs.declaration, variable.declaration.index());
     }
 
     variablePosition(): uint32 { return this.#data.headers.types().variable(this.#id).position; }
@@ -255,14 +256,14 @@ export class CheckedType {
 
     parameterType(position: uint32): TypeRef {
         const parameter = this.#data.headers.types().parameterType(this.#id, position);
-        return this.#data.refs.type.issue(parameter.index());
+        return issueCredential(this.#data.refs.type, parameter.index());
     }
 
     alternativeCount(): uint32 { return this.#data.headers.types().alternativeCount(this.#id); }
 
     alternative(position: uint32): TypeRef {
         const type = this.#data.headers.types().alternative(this.#id, position);
-        return this.#data.refs.type.issue(type.index());
+        return issueCredential(this.#data.refs.type, type.index());
     }
 
     resultAccess(): ResultAccess {
@@ -299,12 +300,12 @@ export class CheckedType {
 
     originField(position: uint32, depth: uint32): DeclarationRef {
         const origin = this.#data.headers.types().resultBinding(this.#id).at(position);
-        return this.#data.refs.declaration.issue(origin.field(depth).index());
+        return issueCredential(this.#data.refs.declaration, origin.field(depth).index());
     }
 
     resultType(): TypeRef {
         const result = this.#data.headers.types().resultType(this.#id);
-        return this.#data.refs.type.issue(result.index());
+        return issueCredential(this.#data.refs.type, result.index());
     }
 }
 
@@ -324,13 +325,13 @@ export class CheckedEntry {
         return this.#data.syntax.spelling(name);
     }
 
-    declaration(): DeclarationRef { return this.#data.refs.declaration.issue(this.#record.declaration().index()); }
-    functionNode(): NodeRef { return this.#data.refs.node.issue(this.#record.functionNode().index()); }
-    body(): NodeRef { return this.#data.refs.node.issue(this.#record.body().index()); }
-    scope(): ScopeRef { return this.#data.refs.scope.issue(this.#record.scopes.first().index()); }
-    context(): ContextRef { return this.#data.refs.context.issue(this.#data.bodies.contextOf(this.#id).index()); }
-    callableType(): TypeRef { return this.#data.refs.type.issue(this.#record.callableType().index()); }
-    resultType(): TypeRef { return this.#data.refs.type.issue(this.#record.resultType().index()); }
+    declaration(): DeclarationRef { return issueCredential(this.#data.refs.declaration, this.#record.declaration().index()); }
+    functionNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#record.functionNode().index()); }
+    body(): NodeRef { return issueCredential(this.#data.refs.node, this.#record.body().index()); }
+    scope(): ScopeRef { return issueCredential(this.#data.refs.scope, this.#record.scopes.first().index()); }
+    context(): ContextRef { return issueCredential(this.#data.refs.context, this.#data.bodies.contextOf(this.#id).index()); }
+    callableType(): TypeRef { return issueCredential(this.#data.refs.type, this.#record.callableType().index()); }
+    resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#record.resultType().index()); }
 
     typeArgumentCount(): uint32 {
         const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
@@ -341,7 +342,7 @@ export class CheckedEntry {
         const instance = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id)).instance;
         const argumentsList = instance?.argumentsList() ?? null;
         if (argumentsList === null) throw new RangeError("No entry arguments");
-        return this.#data.refs.type.issue(argumentsList.at(position).index());
+        return issueCredential(this.#data.refs.type, argumentsList.at(position).index());
     }
 
     containingType(): TypeRef | null {
@@ -351,6 +352,6 @@ export class CheckedEntry {
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const receiver = context.instance === null ? this.#data.headers.declaredType(parent) : context.instance.receiver;
         if (receiver === null) throw new Error("Missing instance receiver");
-        return this.#data.refs.type.issue(receiver.index());
+        return issueCredential(this.#data.refs.type, receiver.index());
     }
 }

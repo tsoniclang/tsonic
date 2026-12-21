@@ -329,6 +329,14 @@ scanned limit of zero.
 Add exact literal magnitudes, work stacks and output storage at their first
 real consumers. They are not dependencies of the cursor or name index.
 
+Supply `identityBinding(packageInstance)` with the choice library for
+the private issuer operations in [Publication](implementation/P01/PUBLICATION.md).
+A credential is a read view of one domain authority with a position.
+Its lifetime follows the authority, never the caller's position argument.
+The program owns the authorities independently of movable row storage.
+The provider validates identity and domain. Bounds, table relationships
+and reference diagnostics remain portable reader decisions.
+
 Use `choiceBinding(packageInstance)` for the closed two-arm result.
 The library exposes one generic value with a private cell. Two nominal
 cell types keep the cases disjoint even when instantiated with the same
