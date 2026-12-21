@@ -5,7 +5,6 @@ import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import { ChargeSite } from "../model/limits.js";
-import type { Span } from "../model/span.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { FloatCodec } from "../platform/ieee.js";
@@ -57,7 +56,6 @@ export class ScalarFacts {
         this.initializers = phase === "Initializers";
     }
 
-    specialization(): Span | null { return this.owner?.site ?? null; }
 
     beginTest(this: mut<ScalarFacts>): void { this.pendingTest = false; }
     pendingTruth(): boolean { return this.pendingTest; }

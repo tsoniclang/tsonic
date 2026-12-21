@@ -13,6 +13,7 @@ import type { ReleaseSlot } from "./release.js";
 
 export class Instance {
     readonly ordinal: uint32;
+    readonly caller: uint32;
     readonly declaration: DeclarationId;
     readonly receiver: TypeId | null;
     readonly signature: TypeId;
@@ -30,7 +31,8 @@ export class Instance {
     private progress: "Cold" | "Checking" | "Ready" | "Failed" = "Cold";
 
     constructor(ordinal: uint32, declaration: DeclarationId, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span) {
+        enclosing: Environment | null, environment: Environment, site: Span, caller: uint32) {
+        this.caller = caller;
         this.ordinal = ordinal;
         this.declaration = declaration;
         this.receiver = receiver;
@@ -166,16 +168,30 @@ export class Instances {
 
     request(position: uint32): Instance { return this.requests.at(position); }
 
+    annotate(instance: Instance, first: uint32, reports: mut<Reports>): boolean {
+        if (first === reports.findingCount()) return true;
+        const sites = new List<Span>();
+        let current = instance;
+        while (true) {
+            if (!reports.admitWork("specialization", 1, current.site)) return false;
+            sites.append(current.site);
+            if (current.caller === 0) return reports.attachRequests(first, sites);
+            current = this.request(current.caller - 1);
+        }
+    }
+
     find(declaration: DeclarationId, key: uint32): Instance | null {
         const position = this.keys.lookup(declaration.index(), key);
         return position === null ? null : this.requests.at(position);
     }
 
     register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
-        enclosing: Environment | null, environment: Environment, site: Span): Instance {
+        enclosing: Environment | null, environment: Environment, site: Span, caller: Instance | null): Instance {
         const position = this.requests.count();
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site);
+        const parent = caller?.ordinal ?? 0;
+        if (parent > position) throw new Error("Invalid instance requester");
+        const row = new Instance(position + 1, declaration, receiver, signature, bodyResult, enclosing, environment, site, parent);
         this.argumentsCount += row.argumentsList()?.count() ?? 0;
         this.requests.append(row);
         return row;

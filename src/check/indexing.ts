@@ -28,8 +28,7 @@ function within(syntax: Syntax, builder: BodyBuilder, types: Types, facts: mut<S
     }
     const size = types.size(extent);
     if (size === null || value < size) return value;
-    reports.report(Finding.bound("INDEX01", syntax.span(input), syntax.span(syntax.child(node, 0)), size, value,
-        facts.specialization()));
+    reports.report(Finding.bound("INDEX01", syntax.span(input), syntax.span(syntax.child(node, 0)), size, value));
     return null;
 }
 

@@ -19,7 +19,7 @@ import { type Action, selectedSignature } from "./operations.js";
 import { checkConstruction, ReleaseSlot } from "./release.js";
 
 function request(headers: Headers, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
-    actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span): Destination | null {
+    actuals: TypeList | null, signature: TypeId, reports: mut<Reports>, site: Span, caller: Instance | null): Destination | null {
     const types = headers.types();
     const instances = builder.instances;
     const domain = actuals === null ? 0 : types.internSequence(actuals);
@@ -35,7 +35,7 @@ function request(headers: Headers, builder: mut<BodyBuilder>, declaration: Decla
     const environment = actuals === null ? owner : builder.substitutions.bind(types, declaration, actuals, reports, site);
     if (environment === null) return null;
     const instance = instances.register(declaration, key, receiver, signature, headers.bodyResult(declaration, signature),
-        actuals === null ? null : owner, environment, site);
+        actuals === null ? null : owner, environment, site, caller);
     return new Destination(declaration, instance);
 }
 
@@ -102,7 +102,7 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
                 }
             }
         }
-        target = request(headers, builder, declaration, receiver, inputs, expected, reports, site);
+        target = request(headers, builder, declaration, receiver, inputs, expected, reports, site, caller);
         if (target === null) return false;
     } else {
         if (headers.callableType(declaration).index() !== expected.index()) throw new Error("Crossed implementation");
@@ -120,12 +120,13 @@ function link(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, calle
 export function applicationInstance(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>,
     application: Application, reports: mut<Reports>): Instance | null {
     if (application.instance !== null) return application.instance;
+    const active = builder.preparation.current();
     return request(headers, builder, application.declaration, application.receiver, application.actuals, application.signature,
-        reports, syntax.span(application.site))?.instance ?? null;
+        reports, syntax.span(application.site), active?.kind === "Expansion" ? active.instance : null)?.instance ?? null;
 }
 
 function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-    actual: TypeId, node: NodeId, reports: mut<Reports>): boolean {
+    actual: TypeId, node: NodeId, caller: Instance | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
     const releases = builder.releases.hooks(syntax, bindings, headers, builder, actual, node, reports);
     if (releases === null) return false;
@@ -134,7 +135,7 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder
         if (!syntax.isTemplate(drop.hook.index())) continue;
         if (!reports.admitWork("specialization", 1, site)) return false;
         const signature = headers.callableType(drop.hook);
-        if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site) === null) return false;
+        if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;
     }
     return true;
 }
@@ -182,7 +183,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
         const signature = builder.substitutions.member(types, destination, headers.callableType(requirement), reports, site);
         if (signature === null) return false;
         const target = syntax.isTemplate(selected)
-            ? request(headers, builder, declaration, source, null, signature, reports, site)
+            ? request(headers, builder, declaration, source, null, signature, reports, site, caller)
             : new Destination(declaration, null);
         if (target === null) return false;
         witness.slots.append(new WitnessSlot(requirement, signature, target));
@@ -202,7 +203,7 @@ function closeSupply(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
         reports.report(Finding.release("FINISH02", syntax.span(supply.site), syntax.span(witness.head)));
         return false;
     }
-    return linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, reports);
+    return linkHooks(syntax, builder.bindings, headers, builder, witness.source, supply.site, caller, reports);
 }
 
 function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -231,7 +232,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: Headers, buil
             if (slot.role === "Binding") bindingsChanged = true;
             if (closed === null) continue;
         }
-        if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, reports)) return false;
+        if (!linkHooks(syntax, bindings, headers, builder, actual, slot.source, instance, reports)) return false;
     }
     return !bindingsChanged || instance === null || scopes.projectOrders(instance, syntax, reports);
 }

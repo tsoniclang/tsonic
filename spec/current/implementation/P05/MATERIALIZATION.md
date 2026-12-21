@@ -236,6 +236,14 @@ Validate pending counts and extents in that instance. Order substitutions
 by their declaration positions and distinguish receiver environments.
 Two library calls can share an instance, not the runtime inputs or effects.
 A static mismatch carries both library operand and demanding use.
+For example, when an application calls `outer<4>()` and its body
+calls `inner<N>()`, an out-of-range index in inner must identify the
+index, its array, the call in outer and the application use fixing N.
+Keep the first requesting edge of each new instance. Reusing the key,
+including recursively, never changes that edge. Append the demand sites
+from nearest to outermost after the operation's own related locations.
+Preserve the execution trail of a required evaluation before these sites.
+Charge the traversal when producing the diagnostic.
 
 ## Language errors and continuations
 

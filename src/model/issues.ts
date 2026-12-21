@@ -172,10 +172,18 @@ export class Finding {
         return new Finding("CALL04", span, declaration, null, null, null, null);
     }
 
-    static bound(code: "NUM04" | "INDEX01", count: Span, operand: Span, limit: uint32, actual: uint32, instance: Span | null): Finding {
+    static bound(code: "NUM04" | "INDEX01", count: Span, operand: Span, limit: uint32, actual: uint32): Finding {
+        return new Finding(code, count, operand, limit, actual, null, null);
+    }
+
+    requestedFrom(sites: List<Span>): Finding {
         const trail = new List<Span>();
-        if (instance !== null) trail.append(instance);
-        return new Finding(code, count, operand, limit, actual, null, null, trail);
+        if (this.trail !== null) {
+            for (let slot: uint32 = 0; slot < this.trail.count(); slot += 1) trail.append(this.trail.at(slot));
+        }
+        const first = this.related !== null && compareSpans(this.related, sites.at(0)) === 0 ? 1 : 0;
+        for (let slot: uint32 = first; slot < sites.count(); slot += 1) trail.append(sites.at(slot));
+        return new Finding(this.code, this.span, this.related, this.expected, this.actual, this.production, this.spelling, trail);
     }
 
     static mismatch(code: "INDEX02" | "NUM01" | "NUM02" | "BODY02" | "BODY03" | "BODY04" | "CALL01" | "CALL03", span: Span, origin: Span | null,
@@ -499,6 +507,18 @@ export class Reports {
             || this.instances.stopped() || this.steps.stopped() || this.allocated.stopped();
     }
     hasErrors(): boolean { return this.findings.count() !== 0; }
+    findingCount(): uint32 { return this.findings.count(); }
+
+    attachRequests(this: mut<Reports>, first: uint32, sites: List<Span>): boolean {
+        for (let position = first; position < this.findings.count(); position += 1) {
+            const finding = this.findings.at(position);
+            if (!this.admitWork("specialization", sites.count(), finding.span)
+                || !this.admitWork("specialization", finding.trail?.count() ?? 0, finding.span)) return false;
+            this.findings.replace(position, finding.requestedFrom(sites));
+        }
+        return true;
+    }
+
     beginSyntaxTrial(this: mut<Reports>): void {
         if (this.stopped() || this.priorNodes !== null) throw new Error("Invalid syntax trial");
         this.priorNodes = this.nodes;

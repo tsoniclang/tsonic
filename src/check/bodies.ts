@@ -74,6 +74,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         const current = preparation.current();
         if (current !== null) {
             if (current.kind === "Expansion") {
+                const first = reports.findingCount();
                 if (!current.prepared && !prepareInstance(syntax, bindings, headers, builder, current, reports)) {
                     if (reports.stopped()) return null;
                     if (!preparation.pending()) {
@@ -81,6 +82,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                         current.valid = false;
                     }
                 } else if (!completeExpansion(syntax, headers, builder, current, reports)) return null;
+                if (!builder.instances.annotate(current.instance, first, reports)) return null;
             } else if (current.kind === "Header" || current.kind === "Witness") {
                 const ready = current.kind === "Header"
                     ? prepareHeader(syntax, bindings, headers, builder, current.task, reports)

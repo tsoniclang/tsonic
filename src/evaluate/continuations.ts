@@ -36,9 +36,6 @@ function origin(syntax: Syntax, primary: Span, site: NodeId, stack: List<Step>, 
         else trail.append(span);
     }
     if (first !== null) trail.append(syntax.span(site));
-    const root = stack.count() === 0 ? null : stack.at(0);
-    const instance = root?.kind === "Expression" ? root.instance : null;
-    if (instance !== null) trail.append(instance.site);
     return new FailureOrigin(first ?? syntax.span(site), trail);
 }
 
