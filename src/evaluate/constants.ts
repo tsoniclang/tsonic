@@ -283,7 +283,7 @@ export class ScalarFacts {
                 if (demand === null) throw new Error("Construction outside required evaluation");
                 const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(types, action.type);
                 if (this.layouts === null) this.layouts = new Layouts();
-                frame.first = this.layouts.create(syntax, demand.headers, type, frame.site, reports);
+                frame.first = this.layouts.create(syntax, builder.bindings, demand.headers, type, frame.site, reports);
                 if (frame.first === null) return null;
                 if (frame.invocation !== null) frame.invocation.storage.installReceiver(frame.first);
             }

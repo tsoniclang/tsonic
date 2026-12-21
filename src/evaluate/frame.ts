@@ -61,11 +61,12 @@ function result(types: Types, action: Action, value: NumericBits | boolean | Num
 }
 
 function equal(types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, codec: mut<FloatCodec>): boolean {
-    if (left === "Absence" || right === "Absence" || left === true || left === false || right === true || right === false) {
-        return left === right;
-    }
+    if (left === "Absence") return right === "Absence";
+    if (left === true) return right === true;
+    if (left === false) return right === false;
+    if (right === "Absence" || right === true || right === false) return false;
     if (left.kind === "Text") return right.kind === "Text" && left.value === right.value;
-    if (left.kind === "Nominal") return left === right;
+    if (left.kind === "Nominal" && right.kind === "Nominal") return left.sameIdentity(right);
     const domain = numeric(types.kind(first.type));
     if (domain === null || left.kind !== "Number" || right.kind !== "Number") throw new Error("Wrong equality operands");
     return equalNumbers(left.bits, right.bits, domain, codec);

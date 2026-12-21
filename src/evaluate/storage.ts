@@ -1,3 +1,4 @@
+import type { Bindings } from "../binding/scopes.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
@@ -12,21 +13,23 @@ import { Aggregate, aggregate, type ConstantValue, constantValue, Fields, type L
 export class Layouts {
     private owners: PairIndex;
     private layouts: List<Fields>;
+    private nextIdentity: uint32;
 
     constructor() {
+        this.nextIdentity = 0;
         this.owners = new PairIndex();
         this.layouts = createList<Fields>();
     }
 
-    create(this: mut<Layouts>, syntax: Syntax, headers: Headers, type: TypeId, site: EvaluationSite,
-        reports: mut<Reports>): Aggregate | null {
+    create(this: mut<Layouts>, syntax: Syntax, bindings: Bindings, headers: Headers, type: TypeId,
+        site: EvaluationSite, reports: mut<Reports>): Aggregate | null {
         const declaration = headers.types().nominalOwner(type);
         const owner = declaration.index();
         const known = this.owners.lookup(owner, 0);
         let layout: Fields;
         if (known === null) {
             if (!reports.admitEvaluationBytes(site, 32)) return null;
-            layout = new Fields(syntax.decorator(syntax.definition(owner)) !== null,
+            layout = new Fields(bindings.hasDecorator(declaration, "ReferenceDecorator"),
                 headers.dropHook(declaration), headers.requiresFinish(declaration));
             for (let index = owner + 1; index < syntax.definitionCount(); index += 1) {
                 if (!reports.admitOperation(site)) return null;
@@ -39,7 +42,10 @@ export class Layouts {
             appendRow(this.layouts, layout);
         } else layout = rowAt(this.layouts, known);
         if (!reports.admitEvaluationBytes(site, 16)) return null;
-        const value = new Aggregate(type, layout.count(), null, layout);
+        // Each new identity is covered by the preceding 16-byte debit.
+        const identity = layout.reference ? this.nextIdentity : null;
+        if (layout.reference) this.nextIdentity += 1;
+        const value = new Aggregate(type, layout.count(), null, layout, identity);
         value.begin();
         for (let index: uint32 = 0; index < layout.count(); index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
@@ -54,10 +60,18 @@ class Traversal {
     readonly target: Aggregate | null;
     next: uint32;
 
-    constructor(source: Aggregate, duplicate: boolean) {
+    private constructor(source: Aggregate, duplicate: boolean) {
         this.next = 0;
         this.source = source;
-        this.target = duplicate ? new Aggregate(source.type, source.count, source.fill, source.fields) : null;
+        this.target = duplicate ? new Aggregate(source.type, source.count, source.fill, source.fields, null) : null;
+    }
+
+    static open(source: Aggregate, duplicate: boolean, site: EvaluationSite, active: uint32,
+        reports: mut<Reports>): Traversal | null {
+        if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
+        if (!source.complete() || (source.fields !== null && !source.fields.materializable)
+            || (source.fill === null && source.stored() !== source.count)) return null;
+        return new Traversal(source, duplicate);
     }
 
     install(this: mut<Traversal>, value: ConstantValue | Location): void {
@@ -71,13 +85,13 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: Evaluati
     reports: mut<Reports>): ConstantValue | null {
     const root = aggregate(value);
     if (root === null) return constantValue(value);
-    if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
+    const first = Traversal.open(root, duplicate, site, active, reports);
+    if (first === null) return null;
     let stack = createList<Traversal>();
-    appendRow(stack, new Traversal(root, duplicate));
+    appendRow(stack, first);
     while (rowCount(stack) !== 0) {
         let current = editLast(stack);
         const source = current.source;
-        if (!source.complete() || source.fields !== null && !source.fields.materializable || (source.fill === null && source.stored() !== source.count)) return null;
         if (current.next === source.stored()) {
             const completed = popRow(stack);
             const finished = completed.target ?? completed.source;
@@ -100,8 +114,9 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: Evaluati
         const nested = aggregate(child);
         if (nested === null) current.install(child);
         else {
-            if (!reports.admitEvaluation(site, active + rowCount(stack), true, duplicate ? 48 : 32)) return null;
-            appendRow(stack, new Traversal(nested, duplicate));
+            const next = Traversal.open(nested, duplicate, site, active + rowCount(stack), reports);
+            if (next === null) return null;
+            appendRow(stack, next);
         }
     }
     throw new Error("Missing transferred value");

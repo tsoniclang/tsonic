@@ -19,7 +19,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
         fill = domain !== null ? new ConstantNumber(domain, new NumericBits(0, 0))
             : kind === "Boolean" ? false : "Absence";
     }
-    return new Aggregate(type, count, fill, null);
+    return new Aggregate(type, count, fill, null, null);
 }
 
 export function fromIndex(types: Types, result: TypeId, index: uint32, site: EvaluationSite,

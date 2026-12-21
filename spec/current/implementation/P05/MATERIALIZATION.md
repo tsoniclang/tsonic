@@ -67,6 +67,14 @@ The selected declaration and receiver/argument environment drive the call
 and its ordinary checked body. A constructor returns the initialized
 receiver, not its body result. A view or provider is not a value by default.
 
+Select identity storage from the bound reference decorator. Each
+construction of such a class gets a fresh ordinal local to the evaluator
+after its storage reservation. The byte budget bounds the number of
+ordinals. Moving the owner and reading through a location preserve that
+identity. Compare ordinals for identity equality. A second construction
+of the same class with identical fields has a different identity.
+Identity owners cannot be copied or published as materialized constants.
+
 Locations have one owner and position: an activation slot, a capture or an
 aggregate element. A slot holding a loan forwards the original location
 directly. Keep the operations on a stored alternative distinct. A read

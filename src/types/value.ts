@@ -45,13 +45,15 @@ export class Fields {
     private positions: PairIndex;
     private width: uint32;
     readonly hook: DeclarationId | null;
+    readonly reference: boolean;
     readonly materializable: boolean;
 
-    constructor(identity: boolean, hook: DeclarationId | null, mustFinish: boolean) {
+    constructor(reference: boolean, hook: DeclarationId | null, mustFinish: boolean) {
         this.positions = new PairIndex();
         this.width = 0;
         this.hook = hook;
-        this.materializable = !identity && hook === null && !mustFinish;
+        this.reference = reference;
+        this.materializable = !reference && hook === null && !mustFinish;
     }
 
     add(this: mut<Fields>, field: uint32): void {
@@ -124,12 +126,15 @@ export class Aggregate implements SlotOwner {
     readonly count: uint32;
     readonly fields: Fields | null;
     readonly fill: DefaultValue | null;
+    private readonly identity: uint32 | null;
     private values: List<Stored>;
     private changed: PairIndex | null;
     private outstanding: uint32;
     private installed: Uint32Vector | null;
 
-    constructor(type: TypeId, count: uint32, fill: DefaultValue | null, fields: Fields | null) {
+    constructor(type: TypeId, count: uint32, fill: DefaultValue | null, fields: Fields | null, identity: uint32 | null) {
+        if ((fields !== null && fields.reference) !== (identity !== null)) throw new Error("Invalid aggregate identity");
+        this.identity = identity;
         this.values = createList<Stored>();
         this.changed = null;
         this.outstanding = 0;
@@ -139,6 +144,11 @@ export class Aggregate implements SlotOwner {
         this.count = count;
         this.fill = fill;
         this.fields = fields;
+    }
+
+    sameIdentity(other: Aggregate): boolean {
+        if (this.identity === null || other.identity === null) throw new Error("Identity comparison needs reference operands");
+        return this.identity === other.identity;
     }
 
     append(this: mut<Aggregate>, value: Stored): void {
