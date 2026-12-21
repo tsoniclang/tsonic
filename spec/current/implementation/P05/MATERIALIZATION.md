@@ -19,6 +19,19 @@ return only a proved scalar number or boolean, or an inconclusive answer.
 A stopped or suspended query has no answer. Preserve the separate trial
 record of pending tests even when both edges of a condition remain open.
 
+Keep only actual runtime values in operand slots. A fault in an ordinary
+inquiry inhibits execution of following inputs on that path and travels
+to its consumer separately. A disabled input still undergoes eligibility
+checking where required. Ignore a cached fault on a disabled edge.
+An enabled static read, module read or explicit request needs a value.
+An unavailable value there makes the inquiry dynamic, subject to module
+initializer lookup and the existing dependency rules.
+
+At a root or cache boundary distinguish a published constant, a dynamic
+answer and an ordinary fault. Only the first carries a value. Keep the
+other two answers distinct from a missing result and from a record of
+eligibility alone. Never cache working storage or a pending continuation.
+
 ## Identity and observation
 
 Only a completed demand has a checked constant. Read it through

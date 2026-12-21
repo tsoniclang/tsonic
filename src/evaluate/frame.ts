@@ -17,9 +17,6 @@ import { numeric, type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue } from "../types/value.js";
 
-export type UnresolvedFact = "Dynamic" | "Fault";
-export type Fact = RuntimeValue | UnresolvedFact;
-
 export class InputMode implements ImplicitlyCopyable {
     private readonly code: uint32;
 
@@ -147,8 +144,9 @@ export class Frame {
     readonly demand: InputMode;
     running: boolean;
     next: uint32;
-    first: Fact | null;
-    private later: Fact | null;
+    first: RuntimeValue | null;
+    private later: RuntimeValue | null;
+    private failedInput: boolean;
 
     constructor(calls: mut<Calls>, node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
         active: uint32, environment: CallId | null, specialization: InstanceId | null, demand: InputMode,
@@ -164,6 +162,7 @@ export class Frame {
         this.witness = null;
         this.demand = demand;
         this.running = false;
+        this.failedInput = false;
         this.first = null;
         this.later = null;
         this.specialization = specialization;
@@ -201,7 +200,7 @@ export class Frame {
     pendingFailure(): LanguageError | null {
         if (this.continuation === null || !this.continuation.escaping()) return null;
         const value = this.first;
-        if (value === null || value === true || value === false || value === "Fault" || value === "Dynamic"
+        if (value === null || value === true || value === false
             || value === "Absence" || value.kind !== "Error") throw new Error("Missing pending failure");
         return value;
     }
@@ -212,7 +211,6 @@ export class Frame {
         this.continuation = null;
         const value = this.first;
         this.first = null;
-        if (value === "Fault" || value === "Dynamic") throw new Error("Unresolved pending delivery");
         if (!replace) return value;
         if (value === null) throw new Error("Missing replacement");
         return this.update(calls, syntax, builder, value);
@@ -321,7 +319,7 @@ export class Frame {
         return valueInput;
     }
 
-    take(this: mut<Frame>, calls: mut<Calls>, value: owned<Fact | null>, cell: owned<Location | null>, mode: InputMode): void {
+    take(this: mut<Frame>, calls: mut<Calls>, value: owned<RuntimeValue | null>, cell: owned<Location | null>, mode: InputMode): void {
         if (mode.installation()) {
             if (cell === null || this.role !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;
@@ -330,15 +328,13 @@ export class Frame {
             && (!mode.argument() || (this.role === "OperatorUpdate" && this.next === 1))) this.cell = cell;
         if (this.role === "FixedArrayElements") {
             if (this.first === null || this.first === true || this.first === false || this.first === "Absence"
-                || this.first === "Fault" || this.first === "Dynamic" || this.first.kind !== "FixedArray"
-                || value === "Dynamic" || value === "Fault" || value === null) {
+                || this.first.kind !== "FixedArray" || value === null) {
                 throw new Error("Unresolved array element");
             }
             calls.products.edit(this.first).append(value);
             return;
         }
         if (this.invocation !== null) {
-            if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved function input");
             if (this.running) this.invocation.receive(value, cell);
             else if (this.role === "ValueCall" && this.next === 1) {
                 if (value === null || value === true || value === false || value === "Absence" || value.kind !== "Callable") {
@@ -368,18 +364,26 @@ export class Frame {
     takeCapture(this: mut<Frame>): RuntimeValue {
         if (this.role !== "Closure" || this.next === 0) throw new Error("Expected static capture");
         const value = this.next === 1 ? this.first : this.later;
-        if (value === null || value === "Fault" || value === "Dynamic") throw new Error("Missing static capture");
+        if (value === null) throw new Error("Missing static capture");
         if (this.next === 1) this.first = null;
         else this.later = null;
         return value;
     }
 
-    faulted(): boolean {
-        return this.first === "Fault" || this.later === "Fault";
+    failInput(this: mut<Frame>): void {
+        if (this.invocation !== null || this.role === "FixedArrayElements") throw new Error("Fault in required input");
+        this.failedInput = true;
+    }
+
+    faulted(): boolean { return this.failedInput; }
+
+    needsValue(): boolean {
+        return this.enabled && !this.failedInput && (this.role === "StaticRead" || this.role === "ConstantRead"
+            || this.role === "Comptime");
     }
 
     executeNext(): boolean {
-        if (!this.enabled || this.first === "Fault") return false;
+        if (!this.enabled || this.failedInput) return false;
         if (this.next === 0) return true;
         if (this.role === "AndThen") return this.first === true;
         if (this.role === "OrElse") return this.first === false;
@@ -446,17 +450,15 @@ export class Frame {
     }
 
     complete(this: mut<Frame>, calls: mut<Calls>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
-        reports: mut<Reports>): Fact | OperationFault | null {
+        reports: mut<Reports>): RuntimeValue | OperationFault | null {
         const action = decision(builder, this.node);
-        if (!this.enabled) return null;
+        if (!this.enabled || this.failedInput) return null;
         if (this.captured !== null) {
             if (this.demand.needsCell()) this.cell = this.captured;
             return calls.readAt(builder.constants, this.captured);
         }
         const left = this.first;
         const right = this.later ?? left;
-        if (left === "Dynamic" || right === "Dynamic") throw new Error("Dynamic subexpression in constant");
-        if (left === "Fault" || right === "Fault") return "Fault";
         if (this.demand.location() && this.environment !== null && (action.kind === "ParameterRead"
             || action.kind === "LocalRead" || action.kind === "Receiver")) {
             if (!reports.admitEvaluationBytes(this.site, scalarBytes)) return null;
@@ -540,16 +542,16 @@ export class Frame {
             if (this.environment === null) throw new Error("Missing parameter activation");
             return calls.parameter(builder.constants, this.environment, action.parameter);
         }
-        if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right ?? "Dynamic";
+        if (action.kind === "Comptime") return action.ready(this.specialization === null ? 0 : this.specialization.key()) ?? right;
         if (action.kind === "Numeric") return result(types, action, action.bits);
         if (action.kind === "StaticRead") {
-            if (this.specialization === null) return "Dynamic";
+            if (this.specialization === null) return null;
             return types.staticValue(builder.instances.request(this.specialization).type(types, action.variable));
         }
         if (action.kind === "ConstantRead") {
             if (right !== null) return right;
             const constant = builder.action(action.definition);
-            return constant !== null && constant.kind === "ModuleConstant" ? constant.value : "Dynamic";
+            return constant !== null && constant.kind === "ModuleConstant" ? constant.value : null;
         }
         if (action.kind === "True") return true;
         if (action.kind === "False") return false;

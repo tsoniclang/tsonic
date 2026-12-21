@@ -12,12 +12,12 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant } from "../types/value.js";
+import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location, publishedConstant, type RuntimeValue } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { prepareCallable } from "./functions.js";
 import {
-    bindingInput, decision, eligible, type Fact, type UnresolvedFact, Frame, frameBytes, type InputMode, mutableInput,
+    bindingInput, decision, eligible, Frame, frameBytes, type InputMode, mutableInput,
     ownerInput, readInput, scalarBytes, scratchBytes, Temporary, temporaryCount, valueInput
 } from "./frame.js";
 import { Calls } from "./slots.js";
@@ -25,7 +25,34 @@ import { drain, leave, liveDepth, release, Steps } from "./release.js";
 import { duplicateValue, Layouts, publishValue } from "./storage.js";
 
 
-type CachedFact = ConstantValue | UnresolvedFact;
+class Fact implements ImplicitlyCopyable {
+    readonly value: ConstantValue | null;
+    readonly failed: boolean;
+
+    private constructor(value: ConstantValue | null, failed: boolean) {
+        this.value = value;
+        this.failed = failed;
+    }
+
+    static inconclusive(failed: boolean): Fact { return new Fact(null, failed); }
+    static truth(value: boolean): Fact { return new Fact(value, false); }
+
+    static completed(value: RuntimeValue | null): Fact | null {
+        if (value === null) return null;
+        if (value === true) return trueFact;
+        if (value === false) return falseFact;
+        const constant = constantValue(value);
+        if (constant === null) throw new Error("Live value in constant cache");
+        return new Fact(publishedConstant(constant), false);
+    }
+
+    dynamic(): boolean { return !this.failed && this.value === null; }
+}
+
+const dynamicFact = Fact.inconclusive(false);
+const failedFact = Fact.inconclusive(true);
+const trueFact = Fact.truth(true);
+const falseFact = Fact.truth(false);
 
 const answer: uint32 = 0;
 const eligibleOnly: uint32 = 1;
@@ -51,10 +78,11 @@ const trueOperand = new Operand(true);
 const falseOperand = new Operand(false);
 
 function operandOf(fact: Fact): Operand {
-    if (fact === true) return trueOperand;
-    if (fact === false) return falseOperand;
-    if (fact === "Dynamic" || fact === "Fault" || fact === "Absence" || fact.kind !== "Number") return unknownOperand;
-    return new Operand(fact);
+    const value = fact.value;
+    if (value === true) return trueOperand;
+    if (value === false) return falseOperand;
+    if (value === null || value === "Absence" || value.kind !== "Number") return unknownOperand;
+    return new Operand(value);
 }
 
 class Evaluation {
@@ -79,7 +107,7 @@ export class ScalarFacts {
     private pendingTest: boolean;
     private layouts: Layouts | null;
     private index: PairIndex;
-    private values: List<CachedFact>;
+    private values: List<Fact>;
     private codec: FloatCodec;
     private readonly initializers: boolean;
     private suspended: List<Evaluation>;
@@ -90,7 +118,7 @@ export class ScalarFacts {
         this.pendingTest = false;
         this.layouts = null;
         this.index = new PairIndex();
-        this.values = createList<CachedFact>();
+        this.values = createList<Fact>();
         this.suspended = createList<Evaluation>();
         this.owner = owner;
         this.codec = createFloatCodec();
@@ -109,11 +137,7 @@ export class ScalarFacts {
             this.index.insert(node.index(), eligibleOnly, 0);
             return;
         }
-        const cached = fact === "Dynamic" || fact === "Fault" ? fact : constantValue(fact);
-        if (cached === null) throw new Error("Live value in constant cache");
-        if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) {
-            appendRow<CachedFact>(this.values, cached === "Dynamic" || cached === "Fault" ? cached : publishedConstant(cached));
-        }
+        if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) appendRow(this.values, fact);
     }
 
     private dynamic(this: mut<ScalarFacts>, stack: mut<Steps>, calls: mut<Calls>, trial: boolean, deferredInput: boolean): Fact {
@@ -124,7 +148,7 @@ export class ScalarFacts {
             const consumer = parent.role;
             if (trial && input.role === "Comptime") pending = true;
             if (consumer === "LocalRead" || consumer === "LocalCopy") {
-                this.remember(input.node, "Dynamic");
+                this.remember(input.node, dynamicFact);
                 if (pending) this.index.insert(input.node.index(), deferred, 0);
             }
         }
@@ -133,7 +157,7 @@ export class ScalarFacts {
             this.pendingTest = true;
             this.index.insert(root.node.index(), deferred, 0);
         }
-        return "Dynamic";
+        return dynamicFact;
     }
 
     private resuming(root: NodeId): boolean {
@@ -158,7 +182,7 @@ export class ScalarFacts {
                 if (initial.kind === "Comptime") this.index.insert(root.index(), attempted, request.index());
             }
             if (!eligible(syntax, headers.types(), initial, request !== null, false, builder.instances, this.owner)) {
-                return request === null ? "Dynamic" : failure(syntax, request, root, run.stack, "CONST03", reports);
+                return request === null ? dynamicFact : failure(syntax, request, root, run.stack, "CONST03", reports);
             }
             if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
             run.stack.push(new Frame(run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
@@ -436,12 +460,13 @@ export class ScalarFacts {
                 const slot = environment === null ? this.index.lookup(child.index(), answer) : null;
                 if (slot !== null) {
                     const fact = rowAt(this.values, slot);
-                    if (request !== null && (fact === "Dynamic" || (enabled && fact === "Fault"))) {
+                    if (request !== null && (fact.dynamic() || (enabled && fact.failed))) {
                         return failure(syntax, request, child, run.stack, "CONST03", reports);
                     }
-                    if (fact === "Dynamic") return this.dynamic(run.stack, run.calls, builder.preparation.trial(),
+                    if (fact.dynamic()) return this.dynamic(run.stack, run.calls, builder.preparation.trial(),
                         this.index.lookup(child.index(), deferred) !== null);
-                    frame.take(run.calls, enabled ? fact : null, null, mode);
+                    if (enabled && fact.failed) frame.failInput();
+                    else frame.take(run.calls, enabled ? fact.value : null, null, mode);
                     continue;
                 }
                 if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
@@ -481,7 +506,7 @@ export class ScalarFacts {
             if (frame.enabled && action.kind === "ConstantRead" && !this.initializers
                 && builder.preparation.current() !== null && builder.action(action.definition) === null) {
                 const declaration = action.declaration;
-                if (truth && builder.preparation.active(declaration)) return "Dynamic";
+                if (truth && builder.preparation.active(declaration)) return dynamicFact;
                 builder.preparation.need(syntax, declaration, frame.node, reports, null);
                 return this.suspend(builder, run, reports);
             }
@@ -491,10 +516,22 @@ export class ScalarFacts {
                 && !frame.faulted() && !reports.admitEvaluationBytes(frame.site, scratchBytes)) return null;
             let value = frame.complete(run.calls, syntax, builder, headers.types(), this.codec, reports);
             if (reports.stopped()) return null;
-            if (value === "Dynamic" && action.kind === "ConstantRead" && this.initializers) {
-                const initializer = syntax.constantValue(action.definition);
-                const slot = this.index.lookup(initializer.index(), answer);
-                if (slot !== null) value = rowAt(this.values, slot);
+            let failed = frame.faulted();
+            if (value === null && frame.needsValue()) {
+                if (action.kind === "ConstantRead" && this.initializers) {
+                    const initializer = syntax.constantValue(action.definition);
+                    const slot = this.index.lookup(initializer.index(), answer);
+                    if (slot !== null) {
+                        const fact = rowAt(this.values, slot);
+                        value = fact.value;
+                        failed = fact.failed;
+                    }
+                }
+                if (value === null && !failed) {
+                    if (request === null) return this.dynamic(run.stack, run.calls, builder.preparation.trial(), false);
+                    if (action.kind === "ConstantRead") return null;
+                    return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                }
             }
             const copies = request !== null && frame.copies(action);
             const materialize = request !== null && action.kind === "Comptime"
@@ -514,16 +551,24 @@ export class ScalarFacts {
                     if (!propagateFault(syntax, headers.editTypes(), request, frame.node, run.stack, run.calls, temporaryCount(run.temporaries), value, reports)) return null;
                     continue;
                 }
-                value = "Fault";
+                failed = true;
+                value = null;
+            }
+            if (failed) {
+                if (request !== null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
+                const finished = run.stack.pop(run.calls);
+                if (run.stack.count() === 0) return failedFact;
+                let parent = run.stack.edit();
+                if (parent.role === "ConstantRead" || parent.role === "LocalRead" || parent.role === "LocalCopy") {
+                    this.remember(finished.node, failedFact);
+                }
+                parent.failInput();
+                continue;
             }
             if (value === null && frame.enabled && frame.environment === null && request !== null) {
                 return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
-            if (value === "Dynamic" && request !== null && frame.role === "ConstantRead") return null;
-            if (value === "Dynamic") return request === null ? this.dynamic(run.stack, run.calls, builder.preparation.trial(), false)
-                : failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             if (materialize && value !== null) {
-                if (value === "Fault") throw new Error("Fault cannot be materialized");
                 value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (value === null) {
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
@@ -531,12 +576,12 @@ export class ScalarFacts {
                 if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 builder.resolveComptime(frame.node, frame.specialization, value);
             }
-            if (copies && value !== null && value !== "Fault") {
+            if (copies && value !== null) {
                 value = duplicateValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
                 if (value === null) return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
             }
             const id = supply === null ? null : builder.instances.interfaces.witness(frame.specialization, frame.node);
-            if (id !== null && value !== null && value !== "Fault" && value !== "Absence") {
+            if (id !== null && value !== null && value !== "Absence") {
                 const witness = builder.instances.interfaces.table(id);
                 const payload = aggregate(value);
                 if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
@@ -546,7 +591,7 @@ export class ScalarFacts {
             }
             if (frame.role === "FixedArrayElements" && !frame.commit(run.temporaries, reports)) return null;
             if (frame.replacement()) {
-                if (value === null || value === "Fault") throw new Error("Missing replacement value");
+                if (value === null) throw new Error("Missing replacement value");
                 const slot = builder.releaseAt(frame.node, frame.specialization);
                 if (slot !== null && (slot.role === "Overwrite" || slot.role === "Installation")) {
                     if (slot.role === "Installation" && !reports.admitEvaluationBytes(frame.site, 4)) return null;
@@ -564,7 +609,7 @@ export class ScalarFacts {
                 }
                 value = frame.update(run.calls, syntax, builder, value);
             }
-            if (request !== null && value !== null && value !== "Fault" && frame.needsRelease(builder, value)) {
+            if (request !== null && value !== null && frame.needsRelease(builder, value)) {
                 if (!reports.admitEvaluationBytes(frame.site, 32)) return null;
                 if (run.temporaries === null) run.temporaries = createList<Temporary>();
                 frame.forwarded = rowCount(run.temporaries);
@@ -577,7 +622,7 @@ export class ScalarFacts {
     }
 
     private deliver(this: mut<ScalarFacts>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, reports: mut<Reports>,
-        run: mut<Evaluation>, delivered: owned<Fact | null>, request: NodeId | null): boolean {
+        run: mut<Evaluation>, delivered: owned<RuntimeValue | null>, request: NodeId | null): boolean {
         let value = delivered;
         const depth = run.stack.count();
         const readsConstant = run.stack.readsConstant();
@@ -585,13 +630,12 @@ export class ScalarFacts {
         const task = drain(syntax, run.calls, run.temporaries, frame, reports);
         if (reports.stopped()) return false;
         if (task !== null) {
-            if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved cleanup result");
             if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return false;
             frame.deferResult(value);
             run.stack.schedule(task);
             return true;
         }
-        if (request !== null && value !== null && value !== "Dynamic" && value !== "Fault" && (depth === 1 || readsConstant)) {
+        if (request !== null && value !== null && (depth === 1 || readsConstant)) {
             value = publishValue(run.calls.products, builder.constants, value, frame.site, frame.active, reports);
             if (value === null) {
                 failure(syntax, request, frame.node, run.stack, "CONST03", reports);
@@ -600,18 +644,18 @@ export class ScalarFacts {
         }
         const finished = run.stack.pop(run.calls);
         if (depth === 1) {
-            run.result = value;
+            run.result = Fact.completed(value);
             return true;
         }
         const throwing = run.stack.throwSite();
         if (throwing !== null) {
-            if (request === null || value === null || value === "Dynamic" || value === "Fault" || value === true || value === false
+            if (request === null || value === null || value === true || value === false
                 || value === "Absence" || value.kind !== "Error") throw new Error("Missing checked throw operand");
             return propagate(syntax, headers.editTypes(), request, throwing, run.stack, run.calls, temporaryCount(run.temporaries), value, reports);
         }
         if (run.stack.releasing()) {
             let parent = run.stack.cleanup();
-            if (parent.invocation === null || value === "Fault" || value === "Dynamic") throw new Error("Invalid hook delivery");
+            if (parent.invocation === null) throw new Error("Invalid hook delivery");
             parent.invocation.receive(value, finished.cell);
         } else {
             let parent = run.stack.edit();
@@ -622,7 +666,7 @@ export class ScalarFacts {
                 builder.preparation.answered(declaration);
             }
             if (readsConstant || parent.role === "LocalRead" || parent.role === "LocalCopy") {
-                this.remember(finished.node, value);
+                this.remember(finished.node, Fact.completed(value));
             }
             if (finished.forwarded !== null && finished.demand.owning()) {
                 if (run.temporaries === null) throw new Error("Missing temporary handoff");
@@ -656,13 +700,12 @@ export class ScalarFacts {
         if (!reports.admitOperation(site)) return null;
         const prior = this.index.lookup(node.index(), answer);
         if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
-        const value = prior === null ? this.read(syntax, builder, headers, node, reports, request, site,
-            false)
+        const fact = prior === null ? this.read(syntax, builder, headers, node, reports, request, site, false)
             : rowAt(this.values, prior);
-        if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
-        const result = constantValue(value);
-        if (result === null || !reports.admitEvaluationBytes(site, scalarBytes)) return null;
-        return result;
+        if (fact === null) return null;
+        if (fact.value === null) throw new Error("Unresolved mandatory value");
+        if (!reports.admitEvaluationBytes(site, scalarBytes)) return null;
+        return fact.value;
     }
 
     truth(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
@@ -686,13 +729,12 @@ export class ScalarFacts {
             if (builder.preparation.trial() && this.index.lookup(node.index(), deferred) !== null) this.pendingTest = true;
             return operandOf(rowAt(this.values, prior));
         }
-        const value = this.read(syntax, builder, headers, node, reports, null, site, truth);
-        if (value === null) {
+        const fact = this.read(syntax, builder, headers, node, reports, null, site, truth);
+        if (fact === null) {
             if (!reports.stopped() && !builder.preparation.pending() && !reports.hasErrors()) throw new Error("Unresolved constant");
             return null;
         }
-        const result = operandOf(value);
-        if (!truth || value !== "Dynamic") this.remember(node, value);
-        return result;
+        if (!truth || !fact.dynamic()) this.remember(node, fact);
+        return operandOf(fact);
     }
 }
