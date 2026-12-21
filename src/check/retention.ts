@@ -97,9 +97,9 @@ function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
 function detached(syntax: Syntax, headers: Headers, target: NodeId | "Dynamic", slot: uint32): boolean {
     if (target === "Dynamic") return true;
     if (syntax.kind(target) === "ExternalFunction") {
-        const contract = headers.external.at(syntax, target);
-        if (contract === null) throw new Error("Missing external retention contract");
-        return contract.parameter(slot).retained();
+        const position = headers.external.position(target);
+        if (position === null) throw new Error("Missing external retention contract");
+        return headers.external.at(syntax, target, position).parameter(slot).retained();
     }
     return syntax.functionKind(target) === "Generator";
 }

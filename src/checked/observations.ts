@@ -1,7 +1,7 @@
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import type { OriginShape, ResultAccess } from "../types/origins.js";
-import type { ExternalContract } from "../model/external.js";
+import { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody } from "../check/contexts.js";
@@ -115,7 +115,12 @@ export class CheckedDeclaration {
     functionKind(): "Ordinary" | "Async" | "Generator" {
         return this.#data.syntax.functionKind(this.#data.bindings.definition(this.#id));
     }
-    external(): ExternalContract | null { return this.#data.headers.external.contract(this.#data.syntax, this.#id); }
+    external(): ExternalContract | null {
+        const definition = this.#data.bindings.definition(this.#id);
+        const position = this.#data.headers.external.position(definition);
+        if (position === null) return null;
+        return new ExternalContract(this.#data.headers.external.at(this.#data.syntax, definition, position));
+    }
     declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#id).index()); }
     typeParameterCount(): uint32 {
         return this.#data.syntax.typeParameterCount(this.#data.bindings.definition(this.#id));

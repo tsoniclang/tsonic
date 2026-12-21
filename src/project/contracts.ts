@@ -1,5 +1,5 @@
 import { InputIssue, type Problems } from "../model/admission.js";
-import { ExternalContract, ExternalParameter, type ExternalAffinity, type ExternalFailure, type ExternalWrite } from "../model/external.js";
+import { ExternalRules, ExternalParameter, type ExternalAffinity, type ExternalFailure, type ExternalWrite } from "../model/external.js";
 import { ModuleKey } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
@@ -79,7 +79,7 @@ function readParameter(input: ExternalParameter): ExternalParameter | null {
 }
 
 export function admitContracts(module: ExternalModule, key: ModuleKey, source: SourceText,
-    problems: mut<Problems>): List<ExternalContract> | null {
+    problems: mut<Problems>): List<ExternalRules> | null {
     if (!ExternalModule.present(module)) return problems.invalid(InputIssue.external(key));
     const identity = module.key();
     const revision = module.revision();
@@ -88,7 +88,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         || source.content() !== module.text() || !validInputs(operations)) return problems.invalid(InputIssue.external(key));
     const count = inputCount(operations);
     if (!problems.admitRows(count)) return null;
-    let contracts = createList<ExternalContract>();
+    let contracts = createList<ExternalRules>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = inputAt(operations, position);
         if (item === null || !ExternalOperation.present(item)) return problems.invalid(InputIssue.external(key));
@@ -113,7 +113,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
             if (parameter.condition() !== "None") unsafe = true;
             appendRow(admitted, parameter);
         }
-        appendRow(contracts, new ExternalContract(revision, start, admitted, failure, affinity, reentrant, obligation, unsafe));
+        appendRow(contracts, new ExternalRules(revision, start, admitted, failure, affinity, reentrant, obligation, unsafe));
     }
     return contracts;
 }

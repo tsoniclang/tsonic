@@ -3,7 +3,7 @@ import type { Reports } from "../model/issues.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -179,7 +179,7 @@ export class ParsedFile {
         return rowAt(this.rows.strings, this.rows.payloads.at(this.rows.paths.at(position)));
     }
 
-    unit(): UnitSource { return this.rows.source; }
+    unit(): borrow<UnitSource> { return this.rows.source; }
     count(): uint32 { return rowCount(this.rows.kinds); }
     complete(): boolean { return this.intact; }
     lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
@@ -268,8 +268,8 @@ export class Syntax {
     count(): uint32 { return this.units.count(); }
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
-    file(position: uint32): SyntaxFile { return rowAt(this.files, position); }
-    fileOf(node: NodeId): SyntaxFile { return rowAt(this.files, this.units.at(node.index())); }
+    file(position: uint32): borrow<SyntaxFile> { return rowAt(this.files, position); }
+    fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.index())); }
     containingDeclaration(position: uint32): uint32 | null {
         const parent = this.parents.at(position);
         return parent === 0 ? null : parent - 1;

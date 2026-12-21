@@ -241,9 +241,9 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
         }
         const annotation = constructor ? null : syntax.result(definition);
         if (form === "ExternalFunction") {
-            const contract = headers.external.contract(syntax, declaration);
+            const contract = headers.external.selected(syntax, declaration);
             if (id !== null || body !== null || bodies.useAt(definition, context) !== form || parent !== null
-                || contract === null || contract.start() !== syntax.span(definition).start()
+                || contract.start() !== syntax.span(definition).start()
                 || contract.parameterCount() !== syntax.parameterCount(definition)) throw new Error("Invalid external binding");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;

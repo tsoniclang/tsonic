@@ -383,8 +383,10 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             }
         }
         if (syntax.kind(bindings.definition(declaration)) === "ExternalFunction") {
-            const contract = headers.external.contract(syntax, declaration);
-            if (contract === null) return null;
+            const definition = bindings.definition(declaration);
+            const position = headers.external.position(definition);
+            if (position === null) return null;
+            const contract = headers.external.at(syntax, definition, position);
             if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
                 reports.report(Finding.external(contract.unsafe() ? "UNSAFE01" : "UNSAFE02", syntax.span(call),
                     syntax.span(bindings.nameNode(declaration))));

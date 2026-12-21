@@ -1,5 +1,5 @@
 import type { Family } from "../binding/links.js";
-import type { ExternalContract } from "../model/external.js";
+import type { ExternalWrite } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -67,14 +67,9 @@ const pendingWrite = new ChoiceEffect(1);
 const pendingExit = new ChoiceEffect(2);
 
 function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
-    contract: ExternalContract | null, failure: boolean): Write {
-    if (types.parameterAccess(signature, slot) !== "MutArgument") return read;
-    if (contract !== null) {
-        const parameter = contract.parameter(slot);
-        const writes = failure ? parameter.failureWrite() : parameter.normalWrite();
-        if (writes === "None") return read;
-        if (writes === "Contents") return payload;
-    }
+    writes: ExternalWrite | null): Write {
+    if (writes === "None") return read;
+    if (writes === "Contents") return payload;
     return place.storage.index() === types.parameterType(signature, slot).index() ? whole : payload;
 }
 
@@ -94,13 +89,20 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
     if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
-    const contract = action.kind === "ExternalCall" ? headers.external.selected(syntax, action.target.declaration) : null;
+    const target = action.kind === "ExternalCall" ? syntax.definition(action.target.declaration.index()) : null;
+    const position = target === null ? null : headers.external.position(target);
+    if (target !== null && position === null) throw new Error("Missing external write contract");
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (types.parameterAccess(signature, slot) !== "MutArgument") continue;
         const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
         const place = writes.locate(syntax, owner, argument);
         if (place === null) continue;
-        const mode = mutation(types, signature, slot, place, contract, failure);
+        let rule: ExternalWrite | null = null;
+        if (target !== null && position !== null) {
+            const parameter = headers.external.at(syntax, target, position).parameter(slot);
+            rule = failure ? parameter.failureWrite() : parameter.normalWrite();
+        }
+        const mode = mutation(types, signature, slot, place, rule);
         if (mode.changes() && !writes.invalidate(place, mode.whole(), syntax.span(node), reports, null)) return false;
     }
     return true;
@@ -151,8 +153,14 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
             if (types.kind(types.resultType(signature)) === "Never") continue;
-            const contract = headers.external.contract(syntax, family.at(candidates.position(index)));
-            effect.include(mutation(types, signature, slot, place, contract, false));
+            if (types.parameterAccess(signature, slot) !== "MutArgument") {
+                effect.include(read);
+                continue;
+            }
+            const definition = syntax.definition(family.at(candidates.position(index)).index());
+            const position = headers.external.position(definition);
+            const rule = position === null ? null : headers.external.at(syntax, definition, position).parameter(slot).normalWrite();
+            effect.include(mutation(types, signature, slot, place, rule));
         }
         if (distinct) {
             const input = writes.iterationRead(argument);

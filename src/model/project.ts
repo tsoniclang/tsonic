@@ -1,6 +1,6 @@
-import type { ExternalContract } from "./external.js";
+import type { ExternalRules } from "./external.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import { invalidRange, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
+import { invalidRange, type borrow, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
 
@@ -115,10 +115,10 @@ export class UnitSource {
     private readonly path: string;
     private readonly display: string;
     private readonly content: SourceText;
-    private readonly contracts: List<ExternalContract> | null;
+    private readonly contracts: List<ExternalRules> | null;
 
     constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText,
-        contracts: List<ExternalContract> | null) {
+        contracts: List<ExternalRules> | null) {
         this.identity = id;
         this.name = key;
         this.path = logicalPath;
@@ -145,7 +145,7 @@ export class UnitSource {
 
     externalCount(): uint32 { return this.contracts === null ? 0 : rowCount(this.contracts); }
 
-    external(slot: uint32): ExternalContract {
+    external(slot: uint32): borrow<ExternalRules> {
         if (this.contracts === null) invalidRange("Missing binding package");
         return rowAt(this.contracts, slot);
     }

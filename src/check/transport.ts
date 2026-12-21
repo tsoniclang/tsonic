@@ -39,8 +39,8 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
         if (seen.insert(initializer.index(), 0, 0) !== null) continue;
         const kind = syntax.kind(initializer);
         if (kind === "ExternalFunction") {
-            const contract = headers.external.at(syntax, initializer);
-            if (contract === null || contract.affinity() !== "Independent") return false;
+            const position = headers.external.position(initializer);
+            if (position === null || headers.external.at(syntax, initializer, position).affinity() !== "Independent") return false;
             continue;
         }
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
@@ -339,8 +339,10 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                     graph.call(target, syntax.kind(target) === "Arrow" ? invocation.specialization : null);
                     continue;
                 }
-                const contract = target === "Dynamic" ? null : headers.external.at(syntax, target);
-                if (contract !== null && contract.affinity() === "Independent") continue;
+                if (target !== "Dynamic") {
+                    const position = headers.external.position(target);
+                    if (position !== null && headers.external.at(syntax, target, position).affinity() === "Independent") continue;
+                }
                 return reports.report(Finding.suspension("SEND01", root.site, syntax.span(node)));
             }
             if (graph.unproven !== null) return reports.report(Finding.suspension("SEND01", root.site, syntax.span(graph.unproven)));

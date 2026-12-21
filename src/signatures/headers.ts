@@ -162,8 +162,12 @@ export class Headers {
             const signature = this.formation().header(this.syntax, bindings, id, this.table, reports);
             if (signature !== null && kind === "Method" && !this.hook(bindings, id, reports)) return false;
             if (signature !== null && kind === "ExternalFunction") {
-                const contract = this.external.contract(this.syntax, id);
-                if (contract !== null) return checkExternal(this.syntax, bindings.definition(id), this.table, signature, contract, reports);
+                const definition = bindings.definition(id);
+                const position = this.external.position(definition);
+                if (position !== null) {
+                    const contract = this.external.at(this.syntax, definition, position);
+                    return checkExternal(this.syntax, definition, this.table, signature, contract, reports);
+                }
             }
         }
         return !reports.stopped();

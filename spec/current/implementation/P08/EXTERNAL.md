@@ -61,7 +61,10 @@ Use the same overload family for source and external functions. An
 ExternalTarget selects one declaration and its actuals. ExternalCall
 carries that target and the exact acknowledging call site, if any.
 The target declaration identifies the admitted contract through its
-defining file and bound slot. Read that contract for both exits, condition
+defining file and bound slot. Resolve the optional position before lending
+the admitted rules. A public declaration provides a read-only view of the
+same rules, including the ordered parameters. The defining unit retains
+the parameter storage. Read that contract for both exits, condition
 checking, specialization and closure. A selected external declaration
 without its contract is an internal error. UnsafeTarget identifies the imported core value; Unsafe and
 Acknowledgement retain the user-written call and arrow around the selected

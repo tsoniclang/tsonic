@@ -235,9 +235,12 @@ class ReplacementGraph {
             }
             if (mode !== "MutArgument") continue;
             if (target !== "Dynamic") {
-                const contract = headers.external.at(syntax, target);
-                if (contract !== null && contract.parameter(slot).normalWrite() !== "Replace"
-                    && (contract.failure() === "Never" || contract.parameter(slot).failureWrite() !== "Replace")) continue;
+                const position = headers.external.position(target);
+                if (position !== null) {
+                    const contract = headers.external.at(syntax, target, position);
+                    if (contract.parameter(slot).normalWrite() !== "Replace"
+                        && (contract.failure() === "Never" || contract.parameter(slot).failureWrite() !== "Replace")) continue;
+                }
             }
             this.demand(owner, argument, whole);
         }

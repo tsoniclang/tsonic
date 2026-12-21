@@ -1,4 +1,4 @@
-import type { ExternalContract } from "../model/external.js";
+import type { ExternalRules } from "../model/external.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -43,25 +43,24 @@ export class ExternalBindings {
         return true;
     }
 
-    contract(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalContract> | null {
-        return this.at(syntax, syntax.definition(id.index()));
+    position(node: NodeId): uint32 | null {
+        return this.slots === null ? null : this.slots.lookup(node.index(), 0);
     }
 
-    selected(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalContract> {
-        const contract = this.contract(syntax, id);
-        if (contract === null) throw new Error("Missing selected external contract");
-        return contract;
+    at(syntax: Syntax, node: owned<NodeId>, position: uint32): borrow<ExternalRules> {
+        return syntax.fileOf(node).parsed.unit().external(position);
     }
 
-    at(syntax: Syntax, node: owned<NodeId>): borrow<ExternalContract> | null {
-        const slot = this.slots === null ? null : this.slots.lookup(node.index(), 0);
-        if (slot === null) return null;
-        return syntax.fileOf(node).parsed.unit().external(slot);
+    selected(syntax: Syntax, id: owned<DeclarationId>): borrow<ExternalRules> {
+        const node = syntax.definition(id.index());
+        const slot = this.position(node);
+        if (slot === null) throw new Error("Missing selected external contract");
+        return this.at(syntax, node, slot);
     }
 }
 
 export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signature: TypeId,
-    contract: ExternalContract, reports: mut<Reports>): boolean {
+    contract: ExternalRules, reports: mut<Reports>): boolean {
     const count = types.parameterCount(signature);
     const site = syntax.span(node);
     if (count !== contract.parameterCount()) return reports.report(Finding.external("EXTERNAL02", site, null));

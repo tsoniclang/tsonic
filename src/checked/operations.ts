@@ -783,10 +783,11 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (operation.kind === "FunctionValue" || operation.kind === "FunctionTarget"
             || operation.kind === "ExternalValue" || operation.kind === "ExternalTarget") {
             const value = operation.kind === "FunctionValue" || operation.kind === "ExternalValue";
-            const external = headers.external.contract(syntax, operation.declaration);
+            const definition = bindings.definition(operation.declaration);
+            const external = headers.external.position(definition);
             const target = bindings.expressionValue(syntax, declaration, site);
             if (target === null || target === "Absence" || target.kind !== "Family"
-                || (value && (target.count() !== 1 || external !== null && external.unsafe()))
+                || (value && (target.count() !== 1 || external !== null && headers.external.at(syntax, definition, external).unsafe()))
                 || (external !== null) !== (operation.kind === "ExternalValue" || operation.kind === "ExternalTarget")
                 || target.at(operation.slot).index() !== operation.declaration.index()
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
