@@ -35,6 +35,13 @@ the annotation does not start the expression body. Ignore punctuation
 inside nested delimiters and pair nested conditional colons before
 choosing the outer alternative. Restore the original scanner position.
 
+A pending question has the left operand's start and first event but
+no completed operator form until its colon. An unparenthesized arrow
+parameter produces one binding-name event. On a successful expression
+read an empty operator stack means completion. A nonempty one suspends
+only at the opening brace of an arrow body, with the arrow itself still
+on top. A failed read never requests a block.
+
 ## Literal selection
 
 IntegerLiteral and FloatLiteral retain only their exact source range in

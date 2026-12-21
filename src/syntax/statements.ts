@@ -286,11 +286,14 @@ class Body {
         while (!this.point.same(complete)) {
             if (this.point.same(expressionStep)) {
                 let frame = editLast(this.expressions);
-                const result = readExpression(scanner, events, frame.depth, frame.operators, reports);
-                if (!result) return false;
-                if (result === "Done") this.point = popRow(this.expressions).resume;
+                if (!readExpression(scanner, events, frame.depth, frame.operators, reports)) return false;
+                const pending = rowCount(frame.operators);
+                if (pending === 0) this.point = popRow(this.expressions).resume;
                 else {
-                    const active = frame.depth + rowCount(frame.operators);
+                    if (scanner.kind() !== "LBrace" || rowAt(frame.operators, pending - 1).form !== "Arrow") {
+                        throw new Error("Expected suspended arrow");
+                    }
+                    const active = frame.depth + pending;
                     if (!reports.enter("statement", active, scanner.span())
                         || !this.block(scanner, events, active + 1, expressionStep, reports)) return false;
                 }
