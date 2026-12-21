@@ -463,7 +463,7 @@ export class ResourceCall {
     }
 }
 
-export class PayloadSelection {
+export class PayloadSelection implements ImplicitlyCopyable {
     readonly kind: "PayloadRead" | "PayloadPlace" | "PayloadCopy";
     readonly type: TypeId;
     readonly storage: TypeId;

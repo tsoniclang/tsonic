@@ -112,20 +112,25 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const name = syntax.child(node, 1);
     const kind = headers.types().kind(base.type);
     if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Atomic" || kind === "Guard") {
-        return resourceMember(syntax, headers.editTypes(), bindings.definition(caller), node, base, builder, writes, position, owned, reports);
+        const selected = resourceMember(syntax, headers.editTypes(), bindings.definition(caller), node, base, subject,
+            builder.preparation.trial(), writes, position, owned, reports);
+        if (selected === null) return null;
+        builder.decide(name, selected.kind === "ResourceTarget" ? new EvaluationAction("OperationName", selected.type)
+            : new EvaluationAction("PayloadName", selected.storage));
+        return selected;
     }
-    if (position.callee() && headers.types().kind(base.type) === "Variable" && writes.live() && writes.holes().first() !== null) {
-        const receiver = writes.locate(syntax, bindings.definition(caller), base);
-        if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
-    }
-    if (headers.types().kind(base.type) === "Variable") {
-        const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
-        if (reports.stopped() || builder.preparation.pending()) return null;
-        if (methods !== null) {
-            if (position.callee()) visit.selectMethods(methods);
-            else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(bindings, 0)))));
-            return null;
+    if (kind === "Variable") {
+        if (position.callee() && writes.live() && writes.holes().first() !== null) {
+            const receiver = writes.locate(syntax, bindings.definition(caller), base);
+            if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
         }
+        const subjectType = base.type;
+        const methods = requirements(syntax, bindings, headers, node, subjectType, builder, reports);
+        if (reports.stopped() || builder.preparation.pending()) return null;
+        if (methods === null) reports.report(Finding.member("FIELD04", syntax.span(name), null));
+        else if (position.callee()) visit.selectMethods(methods);
+        else reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(bindings, 0)))));
+        return null;
     }
     const shared = base.kind === "ClassQualifier";
     const owner = shared ? base.declaration : kind === "Nominal" || kind === "Interface" ? headers.types().nominalOwner(base.type) : null;
