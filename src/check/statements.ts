@@ -413,7 +413,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (effect === "Known" && !forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports)) return null;
             }
             if (!trial && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
-                && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, node, action, root, reports)) return null;
+                && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, locals.writes, definition, node, action, root, reports)) return null;
             if (handler !== null && action.kind !== "ExternalCall"
                 && !handler.route(syntax, headers, locals.writes, new Completion("Throw", node), reports, failure)) return null;
         }

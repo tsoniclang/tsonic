@@ -7,6 +7,7 @@ import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
+import type { Types } from "../types/formation.js";
 import type { BodyBuilder, CheckedScopes } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
@@ -58,24 +59,43 @@ class StorageProfile {
     usesLoans = false;
 }
 
+class StorageWork {
+    readonly inline = new List<TypeId>();
+    readonly persistent = new List<TypeId>();
+
+    empty(): boolean { return this.inline.count() === 0 && this.persistent.count() === 0; }
+}
+
 function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, root: TypeId,
     origin: NodeId, effects: mut<ReleaseEffects> | null, reports: mut<Reports>): StorageProfile | null {
     const types = headers.types();
     const site = syntax.span(origin);
     const seen = new PairIndex();
-    const pending = new List<TypeId>();
-    const persistent = new List<TypeId>();
-    pending.append(root);
+    const present = new StorageWork();
+    let conditional: StorageWork | null = null;
+    present.inline.append(root);
     const result = new StorageProfile();
-    while (pending.count() > 0 || persistent.count() > 0) {
+    while (true) {
+        const contingent = present.empty();
+        const work = contingent ? conditional : present;
+        if (work === null || work.empty()) break;
         if (!reports.admitWork("storage", 1, site)) return null;
-        const detached = pending.count() === 0;
-        const queue = detached ? persistent : pending;
+        const detached = work.inline.count() === 0;
+        const queue = detached ? work.persistent : work.inline;
         const type = queue.pop();
-        if (seen.insert(type.index(), 0, 0) !== null) continue;
+        if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
         const kind = types.kind(type);
         if (kind === "FixedArray") {
-            if (types.size(types.extent(type)) !== 0) queue.append(types.argument(type, 0));
+            const extent = types.size(types.extent(type));
+            if (extent === 0) continue;
+            const element = types.argument(type, 0);
+            // The element may owe cleanup but a symbolic array can still
+            // close to empty. Hook discovery visits every potential owner.
+            if (extent === null && !contingent && effects === null) {
+                conditional ??= new StorageWork();
+                if (detached) conditional.persistent.append(element);
+                else conditional.inline.append(element);
+            } else queue.append(element);
         } else if (kind === "Union") {
             const width = types.alternativeCount(type);
             if (!reports.admitWork("storage", width, site)) return null;
@@ -90,7 +110,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
                 effects?.hooks.append(new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) {
-                result.mandatory = true;
+                if (!contingent) result.mandatory = true;
                 result.duty = "MustFinish";
             }
             const end = bindings.count();
@@ -99,14 +119,17 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
                 const field = syntax.definition(index);
                 if (syntax.kind(field) !== "Field") continue;
                 if (headers.loanAccess(bindings, syntax.fieldType(field)) !== "Value") {
-                    if (!detached && !reference) result.borrows = true;
+                    if (!detached && !reference) {
+                        if (contingent) result.possible = true;
+                        else result.borrows = true;
+                    }
                     continue;
                 }
                 const storage = headers.typeAt(field);
                 if (storage === null) return null;
                 const actual = builder.substitutions.member(types, type, storage, reports, site);
                 if (actual === null) return null;
-                if (reference) persistent.append(actual);
+                if (reference) work.persistent.append(actual);
                 else queue.append(actual);
             }
         } else if (kind === "Variable" || kind === "Application") {
@@ -115,7 +138,10 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
                 result.possible = true;
             }
         } else if (kind === "Guard") {
-            if (!detached) result.borrows = true;
+            if (!detached) {
+                if (contingent) result.possible = true;
+                else result.borrows = true;
+            }
         } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
             || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
             if (!detached && (kind === "Callable" || kind === "Interface")) result.possible = true;
@@ -123,7 +149,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             if (result.duty === "Trivial") result.duty = "Release";
             if (effects !== null) {
                 if (kind === "Interface" || kind === "Callable") effects.opaquePayload = true;
-                if (kind === "Shared" || kind === "Mutex") persistent.append(types.argument(type, 0));
+                if (kind === "Shared" || kind === "Mutex") work.persistent.append(types.argument(type, 0));
             }
         }
     }
@@ -237,16 +263,22 @@ export class PreparedInputs {
 export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     storage: TypeId, site: NodeId, reports: mut<Reports>): boolean {
     const types = headers.types();
-    if (types.open(storage)) return true;
     const kind = types.kind(storage);
     const retained = kind === "Shared" || kind === "Mutex";
     const checked = retained ? types.argument(storage, 0) : storage;
-    const duty = builder.releases.duty(syntax, bindings, headers, builder, checked, site, reports);
-    if (duty === null) return false;
-    if (duty !== "MustFinish") return true;
+    const profile = builder.releases.profile(syntax, bindings, headers, builder, checked, site, reports);
+    if (profile === null) return false;
+    if (!profile.mandatory && (types.open(checked) || profile.duty !== "MustFinish")) return true;
     if (!retained && kind === "Nominal" && headers.requiresFinish(types.nominalOwner(storage))) return true;
     const origin = types.kind(checked) === "Nominal" ? bindings.nameNode(types.nominalOwner(checked)) : site;
     return abandon(syntax.span(site), syntax.span(origin), reports);
+}
+
+function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
+    const source = builder.delivered(syntax, syntax.child(assignment, syntax.childCount(assignment) - 1));
+    const actual = builder.action(source);
+    if (actual === null) throw new Error("Missing installation source");
+    return builder.instances.interfaces.supply(source)?.destination ?? actual.type;
 }
 
 export class Resources {
@@ -255,14 +287,48 @@ export class Resources {
     private readonly children = new List<Place>();
     private constructorOwner = false;
     private readonly installations = new PairIndex();
-    private readonly fields = new List<DeclarationId>();
+    private readonly fields = new List<Place>();
+    private readonly types: Types;
+    private cases: PairIndex | null = null;
     private readonly inventory: CheckedScopes;
     private readonly interested = new PairIndex();
     readonly root: NodeId;
 
-    constructor(inventory: CheckedScopes, root: NodeId) {
+    constructor(inventory: CheckedScopes, root: NodeId, types: Types) {
+        this.types = types;
         this.inventory = inventory;
         this.root = root;
+    }
+
+    private track(this: mut<Resources>, syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>, writes: mut<Initialization>,
+        place: Place, actual: TypeId, reports: mut<Reports>): boolean {
+        const storage = place.storage;
+        if (this.types.kind(storage) !== "Union") return true;
+        const cases = this.cases ??= new PairIndex();
+        if (cases.insert(storage.index(), 0, 0) === null) {
+            const count = this.types.alternativeCount(storage);
+            if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                const arm = this.types.alternative(storage, index);
+                const duty = builder.releases.duty(syntax, builder.bindings, headers, builder, arm, place.root, reports);
+                if (duty === null) return false;
+                cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
+            }
+        }
+        writes.trackCases(place, this.types, actual);
+        return true;
+    }
+
+    private owes(storage: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
+        if (storage.index() === actual.index() || this.cases === null) return true;
+        if (this.types.kind(actual) === "Never") return false;
+        if (this.types.kind(actual) !== "Union") return this.cases.lookup(actual.index(), 1) !== 0;
+        const count = this.types.alternativeCount(actual);
+        if (!reports.admitWork("flow", count, site)) return false;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (this.cases.lookup(this.types.alternative(actual, index).index(), 1) !== 0) return true;
+        }
+        return false;
     }
 
     hasBindings(): boolean { return this.slots.count() !== 0; }
@@ -321,6 +387,7 @@ export class Resources {
                         const place = writes.places().project(root, bindings.declarationAt(index), storage);
                         this.mandatory.insert(place.ordinal, 0, this.children.count());
                         this.children.append(place);
+                        if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
                     }
                 }
             } else if (!this.register(syntax, bindings, headers, builder, this.root, receiver,
@@ -334,6 +401,8 @@ export class Resources {
             const source = syntax.parameter(this.root, slot);
             const storage = types.parameterType(signature, slot);
             if (!this.register(syntax, bindings, headers, builder, source, storage, "Binding", this.root, reports)) return false;
+            if (types.kind(storage) === "Union" && this.inventory.releaseAtSource(source, null)?.kind === "MustFinish"
+                && !this.track(syntax, headers, builder, writes, writes.places().root(source, storage), storage, reports)) return false;
             if (modifier?.kind === "Generator"
                 && !builder.releases.initialClose(syntax, bindings, headers, builder, storage, source, modifier.span, reports)) return false;
         }
@@ -346,17 +415,27 @@ export class Resources {
     }
 
     operation(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-        node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
+        writes: mut<Initialization>, definition: NodeId, node: NodeId, action: Action, region: NodeId, reports: mut<Reports>): boolean {
         switch (action.kind) {
             case "BindLocal":
-            case "DeclareLocal":
-                return action.access !== "Value" || this.register(syntax, bindings, headers, builder, node, action.storage,
-                    "Binding", region, reports);
-            case "ReplaceLocal": case "ConditionalLocalWrite":
-            case "ReplaceParameter": case "ConditionalParameterWrite": {
+            case "DeclareLocal": {
+                if (action.access !== "Value") return true;
+                if (!this.register(syntax, bindings, headers, builder, node, action.storage, "Binding", region, reports)) return false;
+                if (this.types.kind(action.storage) !== "Union" || this.inventory.releaseAtSource(node, null)?.kind !== "MustFinish") return true;
+                const actual = action.kind === "DeclareLocal" ? this.types.primitive("Never") : installedType(syntax, builder, node);
+                return this.track(syntax, headers, builder, writes, writes.places().root(node, action.storage), actual, reports);
+            }
+            case "ReplaceLocal": case "ConditionalLocalWrite": case "InitializeLocal":
+            case "ReplaceParameter": case "ConditionalParameterWrite": case "InitializeParameter": {
                 const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
-                return target !== null && this.register(syntax, bindings, headers, builder, node, target.type,
-                    "Overwrite", region, reports);
+                if (target === null) return false;
+                const place = this.cases === null || this.types.kind(target.type) !== "Union"
+                    ? null : writes.locate(syntax, definition, target);
+                const previous = place === null ? target.type : writes.installedCases(place);
+                if (action.kind !== "InitializeLocal" && action.kind !== "InitializeParameter"
+                    && !this.register(syntax, bindings, headers, builder, node, previous, "Overwrite", region, reports)) return false;
+                if (place !== null) writes.installCases(place, installedType(syntax, builder, node));
+                return true;
             }
             case "ReplacePayload": case "ReplaceIndex": case "ReplaceField":
             case "InitializeField": case "ConditionalFieldWrite": case "OperatorUpdate": {
@@ -369,7 +448,8 @@ export class Resources {
                 if (installation && left.kind === "FieldPlace" && this.inventory.releaseAtSource(node, null)?.kind === "MustFinish") {
                     if (action.kind === "ConditionalFieldWrite") return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
                     if (syntax.kind(this.root) === "Constructor" && left.place?.root.index() === this.root.index() && left.place.depth === 1) {
-                        if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.field);
+                        if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.place);
+                        if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
                     }
                 }
                 return true;
@@ -412,15 +492,22 @@ export class Resources {
             }
             if (!reports.admitWork("flow", this.fields.count(), span)) return false;
             for (let index: uint32 = 0; index < this.fields.count(); index += 1) {
-                if (writes.field(this.fields.at(index)) !== "Empty") {
+                const field = this.fields.at(index);
+                if (field.field === null) throw new Error("Missing constructed field");
+                if (writes.field(field.field) !== "Empty" && this.owes(field.storage, writes.installedCases(field), span, reports)) {
                     return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
                 }
+                if (reports.stopped()) return false;
             }
         }
         if (leaving || failure !== null) {
             if (!reports.admitWork("flow", this.children.count(), span)) return false;
             for (let index: uint32 = 0; index < this.children.count(); index += 1) {
-                if (writes.spent(this.children.at(index))) continue;
+                const child = this.children.at(index);
+                if (writes.spent(child) || !this.owes(child.storage, writes.installedCases(child), span, reports)) {
+                    if (reports.stopped()) return false;
+                    continue;
+                }
                 if (failure === null) return abandon(span, syntax.span(this.root), reports);
                 return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
@@ -430,10 +517,11 @@ export class Resources {
             if (slot.source.index() < boundary.index()) break;
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
-            if (slot.kind === "MustFinish") {
+            if (slot.kind === "MustFinish" && this.owes(slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
                 if (failure === null) return abandon(span, syntax.span(slot.source), reports);
                 return failure.failures.protect(syntax, site, syntax.span(slot.source), "Disposal", reports);
             }
+            if (reports.stopped()) return false;
             if (writes.loans === null) continue;
             const need = this.interested.lookup(slot.source.index(), 0) === null ? "Cleanup" : "Value";
             if (!writes.loans.required(slot.source, need)) continue;

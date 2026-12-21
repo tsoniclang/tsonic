@@ -185,6 +185,10 @@ that box is not evidence of terminal disposal. For an alternative, narrow
 and discharge the active mandatory arm; a proven empty arm has no payload
 to complete. The checked owner path is consumed when the selected payload
 is transferred out, including when another arm has no payload.
+After control paths join, only a still-occupied arm can owe completion.
+For example, consuming a transaction on the present path of an optional
+owner discharges it. The absent path contributes no duty. The binding
+can still be unreadable after this join because one path moved it.
 Inside a terminal method, consuming mandatory fields is terminal teardown,
 not an ordinary partial move followed by whole destruction. A spent field
 is unavailable and cannot be spent again. No automatic shared, heap,
@@ -197,6 +201,9 @@ an unknown T is automatically disposable. Formation of a container whose
 shape is parametrically valid may impose this finite storage obligation
 on its concrete construction; this is not permission to defer a missing
 generic operation or undeclared method requirement.
+An unrelated open parameter cannot defer rejection of a known trapped
+obligation. A fixed array with a still-symbolic extent may be empty, so
+its element duty depends on the eventual extent.
 
 ## Shared ownership and mutation
 

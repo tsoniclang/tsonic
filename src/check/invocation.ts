@@ -73,7 +73,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     while (true) {
         const arrow = frame.locals.arrow;
         if (scopes !== null && !builder.preparation.trial() && frame.locals.resources === null) {
-            const resources = new Resources(scopes, arrow?.site ?? definition);
+            const resources = new Resources(scopes, arrow?.site ?? definition, headers.types());
             if (!resources.start(syntax, bindings, headers, builder, owner, frame.locals.writes, reports)) return false;
             frame.locals.resources = resources;
             if (arrow === null && bindings.decorator(owner)?.kind === "DropDecorator"

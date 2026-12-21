@@ -107,6 +107,15 @@ is reclassified as a new obligation to finish the whole receiver.
 The template retains the symbolic obligation. An unknown T may not
 be discarded merely because one concrete caller supplies int32.
 
+For a union owner with a mandatory alternative, keep the occupied
+alternatives separately from readability in the same flow journal.
+Refinement restricts them. A move contributes no value to the join.
+An installation establishes the incoming cases and a possible whole
+write restores the storage bound. Check exit and overwrite duties on
+the remaining occupied cases. A terminal child follows the same rule.
+Keep the declared release slot for consumers that observe a binding
+across its lifetime. The selected overwrite concerns the old payload.
+
 Prepare the image of open slots in the same traversal that links drop
 hooks. Key a changed slot by source in that instance, including a known
 absence for a trivial image. Only changed lexical ranges need an ordered

@@ -169,6 +169,8 @@ export class Initialization {
     private boundary: uint32 = 0;
     private readonly iterations = new List<Iteration>();
     private readonly refined = new List<Place>();
+    private occupied: PairIndex | null = null;
+    private vacant: TypeId | null = null;
     private dependencies: Dependencies | null = null;
     private reachable = true;
     private transfers = false;
@@ -416,7 +418,42 @@ export class Initialization {
         if (isView(state) && state.inputs !== null) loop.observe(node, state);
     }
 
+    // For cleanup a moved arm contributes no payload. Readability still
+    // joins separately and can remain Partial after every duty is gone.
+    trackCases(this: mut<Initialization>, place: Place, types: Types, actual: TypeId): void {
+        const positions = this.occupied ??= new PairIndex();
+        this.vacant ??= types.primitive("Never");
+        const next = this.cells.count();
+        if (positions.insert(place.ordinal, 0, next) === null) {
+            const cell = new Cell(place.root.index(), new View(place.storage, null, null));
+            // A constructor may install this field in just one arm.
+            if (this.owner !== null && place.depth !== 0) cell.state = new View(this.vacant, null, null);
+            this.cells.append(cell);
+            this.places().track(place);
+        }
+        this.installCases(place, actual);
+    }
+
+    installedCases(place: Place): TypeId {
+        const slot = this.occupied?.lookup(place.ordinal, 0) ?? null;
+        if (slot === null) return place.storage;
+        const state = this.cells.at(slot).state;
+        if (!isView(state)) throw new Error("Missing installed alternatives");
+        return state.type;
+    }
+
+    installedRoot(binding: NodeId, storage: TypeId): TypeId {
+        const place = this.occupied === null ? null : this.paths?.lookup(binding, storage) ?? null;
+        return place === null ? storage : this.installedCases(place);
+    }
+
+    installCases(this: mut<Initialization>, place: Place, current: TypeId): void {
+        const slot = this.occupied?.lookup(place.ordinal, 0) ?? null;
+        if (slot !== null) this.transition(slot, new View(current, null, null));
+    }
+
     refine(this: mut<Initialization>, place: Place, current: TypeId, proof: Span | null, site: Span): void {
+        this.installCases(place, current);
         if (place.storage.index() === current.index()) {
             this.restoreType(place, null);
             return;
@@ -449,14 +486,21 @@ export class Initialization {
     }
 
     invalidateBinding(this: mut<Initialization>, binding: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
-        return this.invalidate(this.paths?.lookup(binding, storage) ?? null, true, site, reports);
+        const place = this.paths?.lookup(binding, storage) ?? null;
+        if (place === null) return true;
+        // The selected assignment still needs the previous owner's cases.
+        this.restoreType(place, null);
+        return this.invalidate(place, false, site, reports);
     }
 
     invalidate(this: mut<Initialization>, place: Place | null, whole: boolean, site: Span, reports: mut<Reports>,
         effect: InputId | null = null): boolean {
         if (place === null) return true;
         if (place.uncertain !== null) place = place.uncertain;
-        else if (whole) this.restoreType(place, effect);
+        else if (whole) {
+            this.restoreType(place, effect);
+            this.installCases(place, place.storage);
+        }
         const paths = this.paths;
         if (paths === null || paths.trackedChildren(place) === null) return true;
         const pending = new List<Place>();
@@ -468,6 +512,7 @@ export class Initialization {
             for (let index: uint32 = 0; index < children.count(); index += 1) {
                 const child = children.at(index);
                 this.restoreType(child, effect);
+                this.installCases(child, child.storage);
                 pending.append(child);
             }
         }
@@ -488,6 +533,7 @@ export class Initialization {
         const prior = this.indices.insert(place.ordinal, 4, next);
         if (prior === null) this.cells.append(new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal)));
         this.transition(prior ?? next, "Empty");
+        if (this.vacant !== null) this.installCases(place, this.vacant);
         return true;
     }
 
@@ -505,6 +551,10 @@ export class Initialization {
     consumeRoot(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
+        if (this.vacant !== null) {
+            const place = this.paths?.lookup(local, storage) ?? null;
+            if (place !== null) this.installCases(place, this.vacant);
+        }
         this.transfers = true;
         const next = this.cells.count();
         const previous = this.indices.insert(local.index(), 0, next);
