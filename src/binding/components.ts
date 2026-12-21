@@ -1,5 +1,6 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Closure } from "./closure.js";
 
@@ -35,7 +36,7 @@ function lower(visit: mut<Visit>, candidate: uint32): void {
 
 export function components(closure: Closure): Components {
     const count = closure.syntax.fileCount();
-    const visits = new List<Visit>();
+    let visits = createList<Visit>();
     const pending = new Uint32Vector(count);
     const discovered = new Uint32Vector(count);
     const finished = new Uint32Vector(count);
@@ -51,9 +52,9 @@ export function components(closure: Closure): Components {
         serial += 1;
         discovered.replace(file, serial);
         pending.append(file);
-        visits.append(new Visit(file, serial));
-        while (visits.count() !== 0) {
-            const visit = visits.at(visits.count() - 1);
+        appendRow(visits, new Visit(file, serial));
+        while (rowCount(visits) !== 0) {
+            let visit = editLast(visits);
             if (visit.edge < closure.syntax.file(visit.file).parsed.pathCount()) {
                 const target = closure.target(visit.file, visit.edge);
                 visit.edge += 1;
@@ -63,18 +64,18 @@ export function components(closure: Closure): Components {
                     serial += 1;
                     discovered.replace(target, serial);
                     pending.append(target);
-                    visits.append(new Visit(target, serial));
+                    appendRow(visits, new Visit(target, serial));
                 } else lower(visit, order);
                 continue;
             }
-            visits.pop();
-            if (visits.count() !== 0) lower(visits.at(visits.count() - 1), visit.low);
-            if (visit.low !== discovered.at(visit.file)) continue;
+            const finishedVisit = popRow(visits);
+            if (rowCount(visits) !== 0) lower(editLast(visits), finishedVisit.low);
+            if (finishedVisit.low !== discovered.at(finishedVisit.file)) continue;
             while (true) {
                 const member = pending.pop();
                 finished.replace(member, 1);
                 files.append(member);
-                if (member === visit.file) break;
+                if (member === finishedVisit.file) break;
             }
             limits.append(files.count());
         }

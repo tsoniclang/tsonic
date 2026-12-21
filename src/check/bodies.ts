@@ -16,7 +16,7 @@ import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Bodies, BodyBuilder, type BodyMark, CheckedBody, CheckedScopes } from "./contexts.js";
@@ -256,7 +256,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
 function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     id: DeclarationId, reports: mut<Reports>): boolean {
     const preparation = builder.preparation;
-    const frames = new List<TrialFrame>();
+    let frames = createList<TrialFrame>();
     let trial: ArrowTrials | null = null;
     while (true) {
         const parent = preparation.arrows;
@@ -266,8 +266,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const end = syntax.subtreeEnd(site);
         if (!reports.admitWork("candidate", end - site.index(), syntax.span(site))) return false;
         trial ??= new ArrowTrials(context, parent.independent);
-        const frame = new TrialFrame(parent, trial, builder, headers, reports);
-        frames.append(frame);
+        appendRow(frames, new TrialFrame(parent, trial, builder, headers, reports));
         preparation.arrows = trial;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));
         const valid = checkInvocation(syntax, bindings, headers, builder, id, syntax.arrowBody(site), site, null, null, reports);
@@ -277,7 +276,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             continue;
         }
         if (preparation.pending()) return true;
-        frames.pop();
+        const frame = popRow(frames);
         builder.rewind(frame.decisions);
         headers.rewind(frame.requirements);
         const clean = reports.discardTrial(frame.findings);
@@ -285,8 +284,8 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (reports.stopped()) return false;
         parent.answer(clean && valid, independent);
         preparation.arrows = parent;
-        if (frames.count() === 0) return true;
-        const enclosing = frames.pop();
+        if (rowCount(frames) === 0) return true;
+        const enclosing = popRow(frames);
         builder.rewind(enclosing.decisions);
         headers.rewind(enclosing.requirements);
         reports.discardTrial(enclosing.findings);

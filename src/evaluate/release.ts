@@ -6,7 +6,7 @@ import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { mut, uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
+import { appendRow, popRow, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type RuntimeValue } from "../types/value.js";
@@ -22,7 +22,7 @@ export function leave(syntax: Syntax, functions: Functions | null, stack: mut<Li
     if (call === null || call.release === null || call.source === null) throw new Error("Missing release");
     const child = release(syntax, functions, call.release, call.source, frame.site, frame.active + call.depth(), reports);
     call.release = null;
-    if (child !== null) stack.append(child);
+    if (child !== null) appendRow(stack, child);
     return !reports.stopped();
 }
 
@@ -36,7 +36,7 @@ export function drain(syntax: Syntax, functions: Functions | null, stack: mut<Li
         const child = release(syntax, functions, item.value, item.source, frame.site, frame.active, reports);
         if (reports.stopped()) return false;
         if (child !== null) {
-            stack.append(child);
+            appendRow(stack, child);
             return false;
         }
     }
@@ -110,11 +110,11 @@ export class Release {
             const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
             if (reports.stopped()) return false;
             if (child !== null) {
-                stack.append(child);
+                appendRow(stack, child);
                 return true;
             }
         }
-        stack.pop();
+        popRow(stack);
         return true;
     }
 }

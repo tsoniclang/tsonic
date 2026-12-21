@@ -2,7 +2,7 @@ import { type DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, ParameterList, TypeList, type Types } from "./formation.js";
 
@@ -10,20 +10,20 @@ type ValuePosition = "SIG01" | "SIG02" | "SIG05";
 
 export class ValueRequirements {
     private required = new PairIndex();
-    private reasons = new List<ValuePosition>();
+    private reasons = createList<ValuePosition>();
     private dependencies = new PairIndex();
-    private waiting = new List<List<Forward>>();
+    private waiting = createList<List<Forward>>();
     private ready = new TypeList();
-    private pending = new List<Forward>();
+    private pending = createList<Forward>();
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
         const row = this.required.lookup(owner.index(), slot);
-        return row === null ? null : this.reasons.at(row);
+        return row === null ? null : rowAt(this.reasons, row);
     }
 
     private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
-        if (this.required.insert(owner.index(), slot, this.reasons.count()) !== null) return false;
-        this.reasons.append(reason);
+        if (this.required.insert(owner.index(), slot, rowCount(this.reasons)) !== null) return false;
+        appendRow(this.reasons, reason);
         return true;
     }
 
@@ -45,18 +45,18 @@ export class ValueRequirements {
     forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
         const kind = types.kind(actual);
         if (kind !== "Variable" && kind !== "Void") return;
-        this.pending.append(new Forward(owner, slot, actual, site));
+        appendRow(this.pending, new Forward(owner, slot, actual, site));
     }
 
-    mark(): uint32 { return this.pending.count(); }
+    mark(): uint32 { return rowCount(this.pending); }
 
     rewind(this: mut<ValueRequirements>, mark: uint32): void {
-        while (this.pending.count() > mark) this.pending.pop();
+        while (rowCount(this.pending) > mark) popRow(this.pending);
     }
 
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
-            const edge = this.pending.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
+            const edge = rowAt(this.pending, index);
             const reason = this.get(edge.owner, edge.slot);
             if (reason !== null) {
                 if (!reports.admitWork("substitution", 1, edge.site)) return false;
@@ -64,12 +64,12 @@ export class ValueRequirements {
                 if (reports.stopped()) return false;
                 continue;
             }
-            const position = this.waiting.count();
+            const position = rowCount(this.waiting);
             const previous = this.dependencies.insert(edge.owner.index(), edge.slot, position);
-            if (previous === null) this.waiting.append(new List<Forward>());
-            this.waiting.at(previous ?? position).append(edge);
+            if (previous === null) appendRow(this.waiting, createList<Forward>());
+            appendRow(editRow(this.waiting, previous ?? position), edge);
         }
-        if (this.pending.count() !== 0) this.pending = new List<Forward>();
+        if (rowCount(this.pending) !== 0) this.pending = createList<Forward>();
         for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
             const variable = types.variable(this.ready.at(index));
             const owner = variable.declaration;
@@ -77,9 +77,9 @@ export class ValueRequirements {
             const row = this.dependencies.lookup(owner.index(), slot);
             const reason = this.get(owner, slot);
             if (row === null || reason === null) throw new Error("Missing type obligation");
-            const edges = this.waiting.at(row);
-            for (let position: uint32 = 0; position < edges.count(); position += 1) {
-                const edge = edges.at(position);
+            const edges = rowAt(this.waiting, row);
+            for (let position: uint32 = 0; position < rowCount(edges); position += 1) {
+                const edge = rowAt(edges, position);
                 if (!reports.admitWork("substitution", 1, edge.site)) return false;
                 this.value(types, edge.actual, reason, reports, edge.site);
                 if (reports.stopped()) return false;
@@ -313,8 +313,8 @@ export class Substitutions {
         if (prior !== null) {
             this.cache.insert(context.scope, type.index(), prior);
         } else {
-            pending.append(new Resume(context, type, scope, target.template));
-            pending.append(new Step(new Environment(scope, target.declaration, argumentsList), target.template, "Visit"));
+            appendRow(pending, new Resume(context, type, scope, target.template));
+            appendRow(pending, new Step(new Environment(scope, target.declaration, argumentsList), target.template, "Visit"));
         }
         return true;
     }
@@ -324,10 +324,10 @@ export class Substitutions {
         if (!reports.admitWork("substitution", 1, site)) return null;
         const previous = this.cache.lookup(key, template.index());
         if (previous !== null) return new TypeId(previous);
-        const pending = new List<Step | Resume>();
-        pending.append(new Step(new Environment(key, owner, actuals), template, "Visit"));
-        while (pending.count() !== 0) {
-            const step = pending.pop();
+        let pending = createList<Step | Resume>();
+        appendRow(pending, new Step(new Environment(key, owner, actuals), template, "Visit"));
+        while (rowCount(pending) !== 0) {
+            const step = popRow(pending);
             const type = step.type;
             const context = step.context;
             const scope = context.scope;
@@ -347,15 +347,15 @@ export class Substitutions {
             } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Interface" || kind === "Application" || libraryKind(kind) !== null) {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
-                pending.append(new Step(context, type, "Build"));
+                appendRow(pending, new Step(context, type, "Build"));
                 if (kind === "Callable" || kind === "Application") {
                     if (!reports.admitWork("substitution", 1, site)) return null;
                     const extra = kind === "Callable" ? types.resultType(type) : types.applicationHead(type);
-                    pending.append(new Step(context, extra, "Visit"));
+                    appendRow(pending, new Step(context, extra, "Visit"));
                 }
                 for (let end = width; end > 0; end -= 1) {
                     const child = childAt(types, type, end - 1);
-                    pending.append(new Step(context, child, "Visit"));
+                    appendRow(pending, new Step(context, child, "Visit"));
                 }
             } else if (kind === "Variable") {
                 const variable = types.variable(type);

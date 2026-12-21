@@ -2,7 +2,7 @@ import type { TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, Partition, TypeList, type Types } from "./formation.js";
 
@@ -54,12 +54,12 @@ type Match = "Yes" | "No" | "Unknown";
 
 export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Match | null {
     if (!reports.admitWork("relation", 1, site)) return null;
-    const stack = new List<Pair>();
+    let stack = createList<Pair>();
     const seen = new PairIndex();
-    stack.append(new Pair(subject, pattern));
+    appendRow(stack, new Pair(subject, pattern));
     let result: Match = "Yes";
-    while (stack.count() !== 0) {
-        const pair = stack.pop();
+    while (rowCount(stack) !== 0) {
+        const pair = popRow(stack);
         const source = pair.subject;
         const target = pair.pattern;
         if (source.index() === target.index() || types.kind(target) === "Wildcard" || types.kind(source) === "Wildcard") continue;
@@ -82,7 +82,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         const count = types.argumentCount(target);
         if (!reports.admitWork("relation", count, site)) return null;
         for (let slot = count; slot > 0; slot -= 1) {
-            stack.append(new Pair(types.argument(source, slot - 1), types.argument(target, slot - 1)));
+            appendRow(stack, new Pair(types.argument(source, slot - 1), types.argument(target, slot - 1)));
         }
     }
     return result;

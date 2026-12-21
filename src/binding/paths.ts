@@ -4,7 +4,7 @@ import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import type { UnitSource } from "../model/project.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
 import type { AdmittedProject } from "../project/input.js";
 import { lookupModule } from "./modules.js";
@@ -49,9 +49,9 @@ class Directory {
 
     constructor(rows: List<Address>) {
         this.rows = rows;
-        this.order = new OrderedPositions(rows.count(), (left, right) => {
-            const first = rows.at(left);
-            const second = rows.at(right);
+        this.order = new OrderedPositions(rowCount(rows), (left, right) => {
+            const first = rowAt(rows, left);
+            const second = rowAt(rows, right);
             const order = first.compare(second.owner, second.name);
             if (order !== 0) return order;
             if (first.destination.index() === second.destination.index()) return 0;
@@ -59,19 +59,19 @@ class Directory {
         });
     }
 
-    at(position: uint32): Address { return this.rows.at(this.order.at(position)); }
+    at(position: uint32): Address { return rowAt(this.rows, this.order.at(position)); }
 
     find(owner: string, path: string): Destination {
         let low: uint32 = 0;
-        let high = this.rows.count();
+        let high = rowCount(this.rows);
         while (low < high) {
             const width = high - low;
             const mid = low + (width - width % 2) / 2;
             if (this.at(mid).compare(owner, path) < 0) low = mid + 1;
             else high = mid;
         }
-        if (low === this.rows.count() || this.at(low).compare(owner, path) !== 0) return "LINK01";
-        if (low + 1 < this.rows.count() && this.at(low + 1).compare(owner, path) === 0) return "LINK02";
+        if (low === rowCount(this.rows) || this.at(low).compare(owner, path) !== 0) return "LINK01";
+        if (low + 1 < rowCount(this.rows) && this.at(low + 1).compare(owner, path) === 0) return "LINK02";
         return this.at(low).destination;
     }
 }
@@ -87,17 +87,17 @@ export class ModulePaths {
 
     static create(input: AdmittedProject, issues: mut<Problems>): ModulePaths | null {
         if (issues.stopped()) return null;
-        const routes = new List<Address>();
+        let routes = createList<Address>();
         for (let position: uint32 = 0; position < input.mappingCount(); position += 1) {
             const mapping = input.mapping(position);
             const key = mapping.destination();
             const destination = lookupModule(input, key);
             if (standardModule(mapping.specifier()) !== null || destination === null || !packageExists(input, mapping.packageInstance())
                 || !validPackagePath(mapping.specifier())) return issues.invalid(InputIssue.mapping(key));
-            routes.append(new Address(mapping.packageInstance(), mapping.specifier(), destination));
+            appendRow(routes, new Address(mapping.packageInstance(), mapping.specifier(), destination));
         }
         const packages = new Directory(routes);
-        for (let position: uint32 = 1; position < routes.count(); position += 1) {
+        for (let position: uint32 = 1; position < rowCount(routes); position += 1) {
             const previous = packages.at(position - 1);
             const next = packages.at(position);
             if (next.destination.index() === previous.destination.index()
@@ -105,11 +105,11 @@ export class ModulePaths {
                 return issues.invalid(InputIssue.mapping(input.keyAt(next.destination.index())));
             }
         }
-        const modules = new List<Address>();
+        let modules = createList<Address>();
         for (let position: uint32 = 0; position < input.count(); position += 1) {
             const id = new ModuleId(position);
             const unit = input.unit(id);
-            modules.append(new Address(unit.key().packageInstance(), unit.logicalPath(), id));
+            appendRow(modules, new Address(unit.key().packageInstance(), unit.logicalPath(), id));
         }
         return new ModulePaths(packages, new Directory(modules));
     }

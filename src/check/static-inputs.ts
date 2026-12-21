@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "../platform/list.js";
 import { scalarOwner } from "../evaluate/frame.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -25,8 +26,8 @@ function moduleInput(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder>
 
 export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     task: mut<HeaderTask>, reports: mut<Reports>): boolean {
-    while (task.next < task.inputs.count()) {
-        const input = task.inputs.at(task.next);
+    while (task.next < rowCount(task.inputs)) {
+        const input = rowAt(task.inputs, task.next);
         const site = input.site;
         const target = input.target;
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return false;

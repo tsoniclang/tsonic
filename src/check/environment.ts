@@ -1,6 +1,6 @@
 import type { NodeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
 export class Capture {
@@ -30,8 +30,8 @@ export class CapturePlan {
         this.writes = writes;
     }
 
-    count(): uint32 { return this.entries.count(); }
-    at(position: uint32): Capture { return this.entries.at(position); }
+    count(): uint32 { return rowCount(this.entries); }
+    at(position: uint32): Capture { return rowAt(this.entries, position); }
 
     position(occurrence: NodeId): uint32 | null {
         return this.uses.lookup(occurrence.index(), 0);

@@ -5,7 +5,8 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { aggregate, type Aggregate, type LanguageError, Location, location, type RuntimeValue,
@@ -15,44 +16,44 @@ import type { Action, Jump } from "../check/operations.js";
 export class Captures implements SlotOwner {
     readonly kind = "Captures";
     readonly plan: CapturePlan;
-    private readonly slots = new List<Stored>();
+    private slots = createList<Stored>();
 
     constructor(plan: CapturePlan) { this.plan = plan; }
 
     acquire(this: mut<Captures>, source: Location | RuntimeValue): void {
-        const capture = this.plan.at(this.slots.count());
+        const capture = this.plan.at(rowCount(this.slots));
         if (!location(source)) {
             if (capture.grant !== "Read") throw new Error("Non-reading static capture");
-            this.slots.append(source);
+            appendRow(this.slots, source);
         } else if (capture.grant === "Owned") {
             const value = source.read();
             if (value === null) throw new Error("Missing moved capture");
             source.write(null, false);
-            this.slots.append(value);
-        } else this.slots.append(source);
+            appendRow(this.slots, value);
+        } else appendRow(this.slots, source);
     }
 
     address(slot: uint32): Location {
-        const value = this.slots.at(slot);
+        const value = rowAt(this.slots, slot);
         return location(value) ? value : new Location(this, slot);
     }
 
     take(this: mut<Captures>, slot: uint32): RuntimeValue | null {
         if (this.plan.at(slot).grant !== "Owned") return null;
         const value = this.read(slot);
-        this.slots.replace(slot, null);
+        replaceRow(this.slots, slot, null);
         return value;
     }
 
     read(slot: uint32): RuntimeValue | null {
-        const value = this.slots.at(slot);
+        const value = rowAt(this.slots, slot);
         if (location(value)) throw new Error("Indirect capture");
         return value;
     }
 
     write(this: mut<Captures>, slot: uint32, value: Stored, retain: boolean): void {
         if (this.plan.at(slot).grant !== "Owned" || retain || location(value)) throw new Error("Invalid capture write");
-        this.slots.replace(slot, value);
+        replaceRow(this.slots, slot, value);
     }
 }
 
@@ -84,8 +85,8 @@ type Awaiting = "Statement" | "Test" | "Return";
 export class Activation implements SlotOwner {
     instance: Instance | null = null;
     captures: Captures | null = null;
-    private readonly control = new List<Cursor>();
-    private readonly slots = new List<Stored>();
+    private control = createList<Cursor>();
+    private slots = createList<Stored>();
     private firstParameter: uint32 = 0;
     private locals: PairIndex | null = null;
     private awaiting: Awaiting = "Statement";
@@ -104,8 +105,8 @@ export class Activation implements SlotOwner {
     loan = false;
 
     installReceiver(this: mut<Activation>, receiver: Aggregate | Location): void {
-        if (this.slots.count() !== 0) throw new Error("Receiver follows arguments");
-        this.slots.append(receiver);
+        if (rowCount(this.slots) !== 0) throw new Error("Receiver follows arguments");
+        appendRow(this.slots, receiver);
         this.firstParameter = 1;
     }
 
@@ -116,7 +117,7 @@ export class Activation implements SlotOwner {
     }
 
     argument(this: mut<Activation>, value: RuntimeValue | Location): void {
-        this.slots.append(value);
+        appendRow(this.slots, value);
     }
 
     enterArrow(this: mut<Activation>, syntax: Syntax, arrow: NodeId, captures: Captures | null,
@@ -125,7 +126,7 @@ export class Activation implements SlotOwner {
         this.arrow = arrow;
         const count = syntax.parameterCount(arrow);
         this.releasedInput = count;
-        if (this.slots.count() !== count) throw new Error("Crossed arrow arguments");
+        if (rowCount(this.slots) !== count) throw new Error("Crossed arrow arguments");
         if (count === 0) return true;
         this.locals = new PairIndex();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -150,28 +151,28 @@ export class Activation implements SlotOwner {
 
     consume(this: mut<Activation>, action: Action): void {
         const slot = this.direct(action);
-        const input = this.slots.at(slot);
+        const input = rowAt(this.slots, slot);
         if (input === null || location(input)) throw new Error("Missing owner");
-        this.slots.replace(slot, null);
+        replaceRow(this.slots, slot, null);
     }
 
     address(action: Action): Location {
         const slot = this.direct(action);
-        const value = this.slots.at(slot);
+        const value = rowAt(this.slots, slot);
         if (value === null) throw new Error("Borrow of uninitialized place");
         return location(value) ? value : new Location(this, slot);
     }
 
     read(slot: uint32): RuntimeValue | null {
-        const value = this.slots.at(slot);
+        const value = rowAt(this.slots, slot);
         return location(value) ? value.read() : value;
     }
 
     write(this: mut<Activation>, slot: uint32, value: Stored, retain: boolean): void {
         if (retain || location(value)) throw new Error("Field initialization in activation");
-        const target = this.slots.at(slot);
+        let target = editRow(this.slots, slot);
         if (location(target)) target.write(value, false);
-        else this.slots.replace(slot, value);
+        else replaceRow(this.slots, slot, value);
     }
 
     parameter(slot: uint32): RuntimeValue {
@@ -186,9 +187,9 @@ export class Activation implements SlotOwner {
 
     bind(this: mut<Activation>, node: NodeId, value: Stored): void {
         this.locals ??= new PairIndex();
-        const previous = this.locals.insert(node.index(), 0, this.slots.count());
-        if (previous === null) this.slots.append(value);
-        else this.slots.replace(previous, value);
+        const previous = this.locals.insert(node.index(), 0, rowCount(this.slots));
+        if (previous === null) appendRow(this.slots, value);
+        else replaceRow(this.slots, previous, value);
     }
 
     assign(this: mut<Activation>, node: NodeId, value: RuntimeValue): void {
@@ -213,7 +214,7 @@ export class Activation implements SlotOwner {
         return value;
     }
 
-    depth(): uint32 { return this.control.count(); }
+    depth(): uint32 { return rowCount(this.control); }
     output(): RuntimeValue | null { return location(this.result) ? this.result.read() : this.result; }
     outputLocation(): Location | null { return location(this.result) ? this.result : null; }
     returning(): boolean { return this.awaiting === "Return"; }
@@ -248,7 +249,7 @@ export class Activation implements SlotOwner {
         const span = syntax.span(site);
         const edge = new ChargeSite(span.key(), span, "constant", origin);
         if (!reports.admitOperation(edge) || !reports.admitEvaluation(edge, depth + this.depth(), true, 16)) return false;
-        this.control.append(new Cursor(site));
+        appendRow(this.control, new Cursor(site));
         return true;
     }
 
@@ -295,7 +296,7 @@ export class Activation implements SlotOwner {
             }
         }
         this.regions -= 1;
-        this.control.pop();
+        popRow(this.control);
         return true;
     }
 
@@ -312,9 +313,9 @@ export class Activation implements SlotOwner {
             if (index === undefined || index === null) return;
             slot = index;
         }
-        const value = this.slots.at(slot);
+        const value = rowAt(this.slots, slot);
         if (location(value)) throw new Error("Cannot release borrowed storage");
-        this.slots.replace(slot, null);
+        replaceRow(this.slots, slot, null);
         this.source = source;
         this.release = value;
     }
@@ -324,15 +325,15 @@ export class Activation implements SlotOwner {
         const kind = syntax.kind(cursor.site);
         if (this.obligations && (kind === "Block" || kind === "For")) {
             const scope = builder.cleanup(cursor.site, this.instance);
-            while (scope !== null && cursor.released < scope.count()) {
+            while (scope !== null && cursor.released < rowCount(scope)) {
                 if (!reports.admitWork("constant", 1, syntax.span(cursor.site))) return false;
-                const slot = scope.at(cursor.released);
+                const slot = rowAt(scope, cursor.released);
                 cursor.released += 1;
                 this.withdraw(syntax, builder, slot.source);
                 if (this.release !== null) return false;
             }
         }
-        this.control.pop();
+        popRow(this.control);
         return true;
     }
 
@@ -359,8 +360,8 @@ export class Activation implements SlotOwner {
                 if (this.release !== null) return null;
             }
         }
-        while (this.control.count() !== 0) {
-            const cursor = this.control.at(this.control.count() - 1);
+        while (rowCount(this.control) !== 0) {
+            let cursor = editLast(this.control);
             const site = cursor.site;
             const kind = syntax.kind(site);
             if (kind === "Try") {
@@ -400,7 +401,7 @@ export class Activation implements SlotOwner {
                     this.awaiting = "Test";
                     return syntax.child(site, 0);
                 }
-                this.control.pop();
+                popRow(this.control);
                 const branch = this.taken ? 1 : 2;
                 if (syntax.childCount(site) > branch && !this.enter(syntax, syntax.child(site, branch), origin, depth, reports)) return null;
                 continue;
@@ -435,7 +436,7 @@ export class Activation implements SlotOwner {
                 if (step !== null) return step;
                 continue;
             }
-            this.control.pop();
+            popRow(this.control);
             if (kind === "Return") {
                 if (syntax.childCount(site) === 0) this.exit = "Return";
                 else {

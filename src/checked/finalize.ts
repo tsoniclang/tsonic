@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "../platform/list.js";
 import { checkOperations } from "./operations.js";
 import type { Closure } from "../binding/closure.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -40,10 +41,10 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             || claim.environment.owner.index() !== owner || types.nominalOwner(claim.receiver).index() !== receiver.index()) {
             throw new Error("Invalid closed interface witness");
         }
-        const end = owner + witness.slots.count() + 1;
+        const end = owner + rowCount(witness.slots) + 1;
         if (end < syntax.definitionCount() && syntax.containingDeclaration(end) === owner) throw new Error("Incomplete witness");
         for (let index = owner + 1; index < end; index += 1) {
-            const slot = witness.slots.at(index - owner - 1);
+            const slot = rowAt(witness.slots, index - owner - 1);
             const target = slot.target;
             const entry = bodies.entry(bodies.targetEntry(target));
             if (slot.requirement.index() !== index || syntax.containingDeclaration(index) !== owner

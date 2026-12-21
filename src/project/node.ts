@@ -39,6 +39,25 @@ export function coreBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/core.ts", "platform-core-1");
 }
 
+export function listBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, borrow, mut, owned } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'export @reference class List<Value> { private constructor() {} }\n');
+    const take = new ExternalParameter("None", "None", true, "Never", "None", null);
+    library.operation("export declare function createList<Value>(): List<Value>;", [], "MayFail");
+    library.operation("export declare function rowCount<Value>(rows: List<Value>): uint32;", [read], "Never");
+    library.operation("export declare function rowAt<Value>(rows: List<Value>, position: uint32): borrow<Value, rows>;",
+        [read, read], "MayFail");
+    library.operation("export declare function editRow<Value>(rows: mut<List<Value>>, position: uint32): mut<Value, rows>;",
+        [read, read], "MayFail");
+    library.operation("export declare function appendRow<Value>(rows: mut<List<Value>>, item: owned<Value>): void;",
+        [write, take], "MayFail");
+    library.operation("export declare function replaceRow<Value>(rows: mut<List<Value>>, position: uint32, item: owned<Value>): void;",
+        [write, read, take], "MayFail");
+    library.operation("export declare function popRow<Value>(rows: mut<List<Value>>): Value;", [write], "MayFail");
+    return library.input(packageInstance, "platform/list.ts", "platform-list-1");
+}
+
 export function wideBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32, int32, float64, mut } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'

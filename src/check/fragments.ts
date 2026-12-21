@@ -3,7 +3,7 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Action } from "./operations.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -62,36 +62,36 @@ export class Fragment {
 }
 
 export class Holes {
-    private active = new List<Fragment>();
+    private active = createList<Fragment>();
 
     set(this: mut<Holes>, fragment: mut<Fragment>, ready: boolean): void {
         const index = fragment.position;
         if (index === null) {
             if (!ready) {
-                fragment.position = this.active.count();
-                this.active.append(fragment);
+                fragment.position = rowCount(this.active);
+                appendRow(this.active, fragment);
             }
         } else if (ready) {
-            const last = this.active.pop();
-            if (index < this.active.count()) {
-                this.active.replace(index, last);
+            const last = popRow(this.active);
+            if (index < rowCount(this.active)) {
+                replaceRow(this.active, index, last);
                 last.position = index;
             }
             fragment.position = null;
         }
     }
 
-    count(): uint32 { return this.active.count(); }
+    count(): uint32 { return rowCount(this.active); }
 
     leaving(index: uint32, boundary: NodeId): Fragment | null {
-        const fragment = this.active.at(index);
+        const fragment = rowAt(this.active, index);
         return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment : null;
     }
 
-    first(): Span | null { return this.active.count() === 0 ? null : this.active.at(0).origin; }
+    first(): Span | null { return rowCount(this.active) === 0 ? null : rowAt(this.active, 0).origin; }
 
     outstanding(boundary: NodeId, site: Span, reports: mut<Reports>): Span | null {
-        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+        for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return null;
             const fragment = this.leaving(index, boundary);
             if (fragment !== null) return fragment.origin;
@@ -107,9 +107,9 @@ export class Holes {
     }
 
     available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.active.count(); index += 1) {
+        for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return false;
-            const hole = this.active.at(index);
+            const hole = rowAt(this.active, index);
             const path = hole.place;
             if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.ordinal === place.ordinal)) continue;
             const shorter = place.depth < path.depth ? place : path;

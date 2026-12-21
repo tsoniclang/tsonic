@@ -3,7 +3,7 @@ import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -32,8 +32,8 @@ class Input {
 
 class Requirements {
     readonly declaration: DeclarationId | null;
-    readonly callers = new List<Demand>();
-    readonly inputs = new List<Input>();
+    callers = createList<Demand>();
+    inputs = createList<Input>();
     readonly required = new PairIndex();
     readonly visited = new PairIndex();
 
@@ -62,12 +62,12 @@ class Derivation {
     constructor(uses: mut<List<ThreadUse>>) { this.uses = uses; }
 
     private readonly known = new PairIndex();
-    private readonly classes = new List<Requirements>();
-    private readonly pending = new List<Demand>();
+    private classes = createList<Requirements>();
+    private pending = createList<Demand>();
 
     private demand(this: mut<Derivation>, receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability): void {
         if (receiver.visited.insert(type.index(), key(capability), 0) === null) {
-            this.pending.append(new Demand(receiver, type, capability));
+            appendRow(this.pending, new Demand(receiver, type, capability));
         }
     }
 
@@ -78,18 +78,18 @@ class Derivation {
     private project(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, demand: Demand,
         reports: mut<Reports>, site: Span): boolean {
         const target = types.nominalOwner(demand.type);
-        const slot = this.classes.count();
+        const slot = rowCount(this.classes);
         const previous = this.known.insert(target.index(), key(demand.capability), slot);
         if (previous === null) {
             const next = new Requirements(target);
-            this.classes.append(next);
+            appendRow(this.classes, next);
             for (let member = target.index() + 1; member < syntax.definitionCount()
                 && syntax.containingDeclaration(member) === target.index(); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
                     || annotations.receiverAccess(syntax, field) === "Read")) {
-                    this.uses.append(new ThreadUse(site, field));
+                    appendRow(this.uses, new ThreadUse(site, field));
                 }
                 if (syntax.kind(field) !== "Field") continue;
                 const type = annotations.get(field);
@@ -97,11 +97,11 @@ class Derivation {
                 this.demand(next, type, demand.capability);
             }
         }
-        const schema = this.classes.at(previous ?? slot);
-        if (!reports.admitWork("relation", schema.inputs.count(), site)) return false;
-        schema.callers.append(demand);
-        for (let index: uint32 = 0; index < schema.inputs.count(); index += 1) {
-            this.supply(types, demand, schema.inputs.at(index));
+        let schema = editRow(this.classes, previous ?? slot);
+        if (!reports.admitWork("relation", rowCount(schema.inputs), site)) return false;
+        appendRow(schema.callers, demand);
+        for (let index: uint32 = 0; index < rowCount(schema.inputs); index += 1) {
+            this.supply(types, demand, rowAt(schema.inputs, index));
         }
         return true;
     }
@@ -113,11 +113,11 @@ class Derivation {
             return types.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
-        if (!reports.admitWork("relation", owner.callers.count(), site)) return false;
+        if (!reports.admitWork("relation", rowCount(owner.callers), site)) return false;
         const input = new Input(variable.position, demand.capability);
-        owner.inputs.append(input);
-        for (let index: uint32 = 0; index < owner.callers.count(); index += 1) {
-            this.supply(types, owner.callers.at(index), input);
+        appendRow(owner.inputs, input);
+        for (let index: uint32 = 0; index < rowCount(owner.callers); index += 1) {
+            this.supply(types, rowAt(owner.callers, index), input);
         }
         return true;
     }
@@ -125,9 +125,9 @@ class Derivation {
     derive(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, root: TypeId,
         requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
         this.demand(new Requirements(null), root, requirement);
-        while (this.pending.count() !== 0) {
+        while (rowCount(this.pending) !== 0) {
             if (!reports.admitWork("relation", 1, site)) return false;
-            const demand = this.pending.pop();
+            const demand = popRow(this.pending);
             const type = demand.type;
             const receiver = demand.receiver;
             const capability = demand.capability;

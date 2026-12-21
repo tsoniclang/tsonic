@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { ValueRequirements } from "../types/substitution.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -25,16 +25,16 @@ export class Conformance {
     readonly contracts = new Contracts();
     readonly implementations = new PairIndex();
     readonly requirements = new PairIndex();
-    private pending = new List<MethodPair>();
+    private pending = createList<MethodPair>();
 
     implement(this: mut<Conformance>, head: uint32, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
         this.implementations.insert(head, required.index(), candidate.index());
-        if (generic) this.pending.append(new MethodPair(required, candidate));
+        if (generic) appendRow(this.pending, new MethodPair(required, candidate));
     }
 
     checkDomains(this: mut<Conformance>, syntax: Syntax, types: mut<Types>, values: ValueRequirements, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
-            const pair = this.pending.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
+            const pair = rowAt(this.pending, index);
             const definition = syntax.definition(pair.required.index());
             const count = syntax.typeParameterCount(definition);
             const site = syntax.span(syntax.definitionName(syntax.definition(pair.candidate.index())));
@@ -47,7 +47,7 @@ export class Conformance {
                 break;
             }
         }
-        this.pending = new List<MethodPair>();
+        this.pending = createList<MethodPair>();
         return true;
     }
 }
@@ -120,8 +120,8 @@ export function checkInterfaces(syntax: Syntax, bindings: Bindings, types: mut<T
     const contracts = results.contracts;
     for (let index: uint32 = 0; index < contracts.groupCount(); index += 1) {
         const group = contracts.group(index);
-        for (let slot: uint32 = 0; slot < group.count(); slot += 1) {
-            const contract = group.at(slot);
+        for (let slot: uint32 = 0; slot < rowCount(group); slot += 1) {
+            const contract = rowAt(group, slot);
             const parent = contract.environment.owner.index();
             for (let member = parent + 1; member < bindings.count() && syntax.containingDeclaration(member) === parent; member += 1) {
                 const required = bindings.declarationAt(member);

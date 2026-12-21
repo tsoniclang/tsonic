@@ -6,7 +6,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
@@ -88,7 +88,7 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
 
 class Summary {
     readonly body: NodeId;
-    readonly callers = new List<Summary>();
+    callers = createList<Summary>();
     failing = false;
 
     constructor(body: NodeId) { this.body = body; }
@@ -121,22 +121,22 @@ class Pending {
 
 class FailureGraph {
     private positions = new PairIndex();
-    private reached = new List<Summary>();
-    private failures = new List<Summary>();
-    private pending = new List<Pending>();
+    private reached = createList<Summary>();
+    private failures = createList<Summary>();
+    private pending = createList<Pending>();
     private facts = new ScalarFacts("Body");
 
     private summary(this: mut<FailureGraph>, id: NodeId): mut<Summary> {
-        const next = this.reached.count();
+        const next = rowCount(this.reached);
         const existing = this.positions.insert(id.index(), 0, next);
-        if (existing === null) this.reached.append(new Summary(id));
-        return this.reached.at(existing ?? next);
+        if (existing === null) appendRow(this.reached, new Summary(id));
+        return editRow(this.reached, existing ?? next);
     }
 
     private fail(this: mut<FailureGraph>, summary: mut<Summary>): void {
         if (summary.failing) return;
         summary.failing = true;
-        this.failures.append(summary);
+        appendRow(this.failures, summary);
     }
 
     private resolve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, node: NodeId,
@@ -186,20 +186,20 @@ class FailureGraph {
 
     solve(this: mut<FailureGraph>, syntax: Syntax, builder: BodyBuilder, headers: Headers, obligations: List<Boundary>,
         skipped: PairIndex, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < obligations.count(); index += 1) {
-            const boundary = obligations.at(index);
+        for (let index: uint32 = 0; index < rowCount(obligations); index += 1) {
+            const boundary = rowAt(obligations, index);
             if (boundary.reason === "Drop") {
-                this.pending.append(new Pending(boundary, this.summary(boundary.node)));
+                appendRow(this.pending, new Pending(boundary, this.summary(boundary.node)));
                 continue;
             }
             const action = builder.action(boundary.node);
             if (action === null) throw new Error("Missing selected boundary");
             const target = this.resolve(syntax, builder, headers, boundary.node, action, reports);
             if (reports.stopped()) return false;
-            if (target !== null) this.pending.append(new Pending(boundary, target === "Failure" ? null : target));
+            if (target !== null) appendRow(this.pending, new Pending(boundary, target === "Failure" ? null : target));
         }
-        for (let index: uint32 = 0; index < this.reached.count(); index += 1) {
-            const caller = this.reached.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.reached); index += 1) {
+            let caller = editRow(this.reached, index);
             const block = caller.body;
             const end = syntax.subtreeEnd(block);
             if (!reports.admitWork("flow", end - block.index(), syntax.span(block))) return false;
@@ -224,17 +224,17 @@ class FailureGraph {
                     this.fail(caller);
                     break;
                 }
-                if (target !== null) target.callers.append(caller);
+                if (target !== null) appendRow(target.callers, caller);
             }
         }
-        for (let index: uint32 = 0; index < this.failures.count(); index += 1) {
-            const summary = this.failures.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.failures); index += 1) {
+            const summary = rowAt(this.failures, index);
             const callers = summary.callers;
-            if (!reports.admitWork("flow", callers.count(), syntax.span(summary.body))) return false;
-            for (let slot: uint32 = 0; slot < callers.count(); slot += 1) this.fail(callers.at(slot));
+            if (!reports.admitWork("flow", rowCount(callers), syntax.span(summary.body))) return false;
+            for (let slot: uint32 = 0; slot < rowCount(callers); slot += 1) this.fail(editRow(callers, slot));
         }
-        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
-            const item = this.pending.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
+            const item = rowAt(this.pending, index);
             if (item.target !== null && !item.target.failing) continue;
             const site = syntax.span(item.boundary.node);
             const issue = item.boundary.reason === "Hole" ? Finding.access("MOVE02", site, item.boundary.origin)
@@ -265,20 +265,20 @@ export class FailureChecks {
         this.exclusions = result;
         return result;
     }
-    private obligations = new List<Boundary>();
+    private obligations = createList<Boundary>();
 
     skips(): uint32 { return this.excluded.count(); }
-    count(): uint32 { return this.obligations.count(); }
+    count(): uint32 { return rowCount(this.obligations); }
 
     rewind(this: mut<FailureChecks>, skipped: uint32, count: uint32): void {
         this.excluded.truncate(skipped);
-        while (this.obligations.count() > count) this.obligations.pop();
+        while (rowCount(this.obligations) > count) popRow(this.obligations);
     }
 
     protect(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, origin: Span, reason: Risk,
         reports: mut<Reports>): boolean {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        this.obligations.append(new Boundary(node, origin, reason));
+        appendRow(this.obligations, new Boundary(node, origin, reason));
         return true;
     }
 
@@ -288,7 +288,7 @@ export class FailureChecks {
 
     close(this: mut<FailureChecks>, syntax: Syntax, builder: BodyBuilder, headers: Headers, reports: mut<Reports>): boolean {
         if (this.count() === 0 || reports.hasErrors()) return true;
-        const skipped = this.inactive(syntax.span(this.obligations.at(0).node), reports);
+        const skipped = this.inactive(syntax.span(rowAt(this.obligations, 0).node), reports);
         return skipped !== null && new FailureGraph().solve(syntax, builder, headers, this.obligations, skipped, reports);
     }
 }

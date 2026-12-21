@@ -1,7 +1,7 @@
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder, Completion } from "./contexts.js";
@@ -25,8 +25,8 @@ export class Handler {
     readonly site: NodeId;
     readonly outer: List<Completion>;
     readonly split: Split;
-    readonly exits = new List<Completion>();
-    readonly transfers = new List<Transfer>();
+    exits = createList<Completion>();
+    transfers = createList<Transfer>();
     readonly normal = new Incoming();
     private readonly combined = new Incoming();
     private readonly changed = new Incoming();
@@ -58,13 +58,13 @@ export class Handler {
         if (this.phase === "Finally") throw new Error("Superseded handler");
         if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
         const transfer = new Transfer(exit);
-        this.transfers.append(transfer);
+        appendRow(this.transfers, transfer);
         if (operand !== null) operand.state = transfer.state;
         return writes.collect(this.split.mark, this.site.index(), transfer.state, headers.types(), syntax.span(exit.source), reports);
     }
 
     rewind(this: mut<Handler>, mark: uint32): void {
-        while (this.transfers.count() > mark) this.transfers.pop();
+        while (rowCount(this.transfers) > mark) popRow(this.transfers);
     }
 
     intercepts(loop: NodeId | null): boolean {
@@ -91,9 +91,9 @@ export class Handler {
         if (this.phase === "Finally") {
             if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, types, span, reports)) return null;
             if (writes.loans !== null) {
-                if (!reports.admitWork("flow", this.transfers.count(), span)) return null;
-                for (let index: uint32 = 0; index < this.transfers.count(); index += 1) {
-                    const exit = this.transfers.at(index).exit;
+                if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
+                for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
+                    const exit = rowAt(this.transfers, index).exit;
                     if (exit.kind === "Return") writes.loans.pendingReturn(exit.source, false);
                 }
             }
@@ -106,15 +106,15 @@ export class Handler {
         if (this.phase === "Body" && clause !== null && body !== null) {
             this.phase = "Catch";
             const failures = new Incoming();
-            const count = this.transfers.count();
+            const count = rowCount(this.transfers);
             if (!reports.admitWork("flow", count, span)) return null;
             let kept: uint32 = 0;
             for (let index: uint32 = 0; index < count; index += 1) {
-                const transfer = this.transfers.at(index);
+                const transfer = rowAt(this.transfers, index);
                 if (transfer.exit.kind === "Throw") {
                     if (!writes.include(failures, transfer.state, types, span, reports)) return null;
                 } else {
-                    if (kept !== index) this.transfers.replace(kept, transfer);
+                    if (kept !== index) replaceRow(this.transfers, kept, transfer);
                     kept += 1;
                 }
             }
@@ -134,9 +134,9 @@ export class Handler {
         const finalizer = syntax.finallyBody(this.site);
         if (finalizer === null) return "Exit";
         this.phase = "Finally";
-        if (!reports.admitWork("flow", this.transfers.count(), span)) return null;
-        for (let index: uint32 = 0; index < this.transfers.count(); index += 1) {
-            const transfer = this.transfers.at(index);
+        if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
+        for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
+            const transfer = rowAt(this.transfers, index);
             if (transfer.exit.kind === "Close") this.closing = true;
             if (transfer.exit.kind === "Return") writes.loans?.pendingReturn(transfer.exit.source, true);
             if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;

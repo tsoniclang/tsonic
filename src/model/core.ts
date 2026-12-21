@@ -1,5 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 
 export type StandardModule = "Core" | "Collections" | "Resources";
@@ -226,7 +226,7 @@ export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
 export class CoreCatalog {
     readonly prelude: boolean;
     private names = new TextIndex(0xffff_ffff);
-    private declarations = new List<CoreDeclaration>();
+    private declarations = createList<CoreDeclaration>();
 
     constructor(prelude: boolean) {
         this.prelude = prelude;
@@ -240,26 +240,26 @@ export class CoreCatalog {
         this.scalar("uint64", "UInt64");
         this.scalar("float32", "Float32");
         this.scalar("float64", "Float64");
-        this.declare(new OverflowScope(this.declarations.count()));
-        this.declare(new CoreDecorator(this.declarations.count(), "reference"));
-        this.declare(new CoreDecorator(this.declarations.count(), "drop"));
-        this.declare(new CoreDecorator(this.declarations.count(), "finish"));
-        this.declare(new MutableAccess(this.declarations.count()));
-        this.declare(new Capability(this.declarations.count(), "Movable"));
-        this.declare(new Capability(this.declarations.count(), "Copyable"));
-        this.declare(new Capability(this.declarations.count(), "ImplicitlyCopyable"));
-        this.declare(new CopyOperation(this.declarations.count()));
-        this.declare(new PatternOperation(this.declarations.count()));
-        this.declare(new ConstructorBound(this.declarations.count()));
-        this.declare(new OperatorTable(this.declarations.count()));
-        this.declare(new ComptimeOperation(this.declarations.count()));
-        this.declare(new MoveOperation(this.declarations.count()));
-        this.declare(new Collection(this.declarations.count(), "FixedArray"));
-        this.declare(new Collection(this.declarations.count(), "Fin"));
-        this.declare(new OwnedAccess(this.declarations.count()));
-        this.declare(new BorrowAccess(this.declarations.count()));
-        this.declare(new OriginContract(this.declarations.count()));
-        this.declare(new UnsafeOperation(this.declarations.count()));
+        this.declare(new OverflowScope(rowCount(this.declarations)));
+        this.declare(new CoreDecorator(rowCount(this.declarations), "reference"));
+        this.declare(new CoreDecorator(rowCount(this.declarations), "drop"));
+        this.declare(new CoreDecorator(rowCount(this.declarations), "finish"));
+        this.declare(new MutableAccess(rowCount(this.declarations)));
+        this.declare(new Capability(rowCount(this.declarations), "Movable"));
+        this.declare(new Capability(rowCount(this.declarations), "Copyable"));
+        this.declare(new Capability(rowCount(this.declarations), "ImplicitlyCopyable"));
+        this.declare(new CopyOperation(rowCount(this.declarations)));
+        this.declare(new PatternOperation(rowCount(this.declarations)));
+        this.declare(new ConstructorBound(rowCount(this.declarations)));
+        this.declare(new OperatorTable(rowCount(this.declarations)));
+        this.declare(new ComptimeOperation(rowCount(this.declarations)));
+        this.declare(new MoveOperation(rowCount(this.declarations)));
+        this.declare(new Collection(rowCount(this.declarations), "FixedArray"));
+        this.declare(new Collection(rowCount(this.declarations), "Fin"));
+        this.declare(new OwnedAccess(rowCount(this.declarations)));
+        this.declare(new BorrowAccess(rowCount(this.declarations)));
+        this.declare(new OriginContract(rowCount(this.declarations)));
+        this.declare(new UnsafeOperation(rowCount(this.declarations)));
         this.resource("Shared");
         this.resource("Weak");
         this.resource("Mutex");
@@ -267,26 +267,26 @@ export class CoreCatalog {
         this.resource("Task");
         this.resource("Sequence");
         this.resource("Error");
-        this.declare(new Capability(this.declarations.count(), "Sendable"));
-        this.declare(new Capability(this.declarations.count(), "Shareable"));
+        this.declare(new Capability(rowCount(this.declarations), "Sendable"));
+        this.declare(new Capability(rowCount(this.declarations), "Shareable"));
     }
 
     private resource(this: mut<CoreCatalog>, name: ResourceKind): void {
-        this.declare(new Resource(this.declarations.count(), name));
+        this.declare(new Resource(rowCount(this.declarations), name));
     }
 
     private scalar(this: mut<CoreCatalog>, name: string, domain: NumericKind): void {
-        this.declare(new Scalar(this.declarations.count(), name, domain));
+        this.declare(new Scalar(rowCount(this.declarations), name, domain));
     }
 
     private declare(this: mut<CoreCatalog>, value: CoreDeclaration): void {
         const slot = this.names.intern(value.name);
-        if (slot !== this.declarations.count() || slot !== value.position) throw new Error("Duplicate core declaration");
-        this.declarations.append(value);
+        if (slot !== rowCount(this.declarations) || slot !== value.position) throw new Error("Duplicate core declaration");
+        appendRow(this.declarations, value);
     }
 
-    count(): uint32 { return this.declarations.count(); }
-    at(position: uint32): CoreDeclaration { return this.declarations.at(position); }
+    count(): uint32 { return rowCount(this.declarations); }
+    at(position: uint32): CoreDeclaration { return rowAt(this.declarations, position); }
 
     lookup(module: StandardModule, name: string): CoreDeclaration | null {
         const slot = this.names.lookup(name);

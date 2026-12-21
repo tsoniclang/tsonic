@@ -1,6 +1,6 @@
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
@@ -26,16 +26,16 @@ export class Methods {
     constructor(first: MethodSelection) { this.first = first; }
 
     append(this: mut<Methods>, selection: MethodSelection): void {
-        if (this.rest === null) this.rest = new List<MethodSelection>();
-        this.rest.append(selection);
+        if (this.rest === null) this.rest = createList<MethodSelection>();
+        appendRow(this.rest, selection);
     }
 
-    count(): uint32 { return 1 + (this.rest?.count() ?? 0); }
+    count(): uint32 { return 1 + (this.rest === null ? 0 : rowCount(this.rest)); }
 
     method(slot: uint32): MethodSelection {
         if (slot === 0) return this.first;
         if (this.rest === null) throw new RangeError("Invalid method");
-        return this.rest.at(slot - 1);
+        return rowAt(this.rest, slot - 1);
     }
 
     at(slot: uint32): DeclarationId { return this.method(slot).declaration; }
@@ -149,29 +149,29 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     candidates: mut<List<Candidate>>, family: Candidates, reports: mut<Reports>): boolean {
     const count = syntax.argumentCount(call);
     if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
-    for (let slot: uint32 = 0; slot < count && candidates.count() > 1; slot += 1) {
+    for (let slot: uint32 = 0; slot < count && rowCount(candidates) > 1; slot += 1) {
         const arrow = operands.arrow(syntax.firstArgument(call) + slot);
         if (arrow === null) continue;
         const site = syntax.span(arrow.site);
-        if (!reports.admitWork("candidate", candidates.count(), site)) return false;
-        const first = candidates.at(0);
+        if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
+        const first = rowAt(candidates, 0);
         let expectations = new TypeList();
         let same = true;
-        for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-            const context = arrow.selected(syntax, types.parameterType(candidates.at(index).signature, slot), reports);
+        for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
+            const context = arrow.selected(syntax, types.parameterType(rowAt(candidates, index).signature, slot), reports);
             if (context === null) return false;
             if (index !== 0 && context.index() !== expectations.at(0).index()) same = false;
             expectations.append(context);
         }
         if (same) continue;
-        if (!reports.admitWork("candidate", candidates.count(), site)) return false;
+        if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
         let retained: uint32 = 0;
-        for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-            const candidate = candidates.at(index);
+        for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
+            const candidate = rowAt(candidates, index);
             const matches = builder.preparation.checkArrow(arrow.site, expectations.at(index), arrow.movement !== null);
             if (matches === null) return false;
             if (!matches) continue;
-            candidates.replace(retained, candidate);
+            replaceRow(candidates, retained, candidate);
             retained += 1;
         }
         if (retained === 0) {
@@ -179,7 +179,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             reports.report(wrongArgument(syntax, call, builder, types, first.signature, slot, definition, operands));
             return false;
         }
-        while (candidates.count() > retained) candidates.pop();
+        while (rowCount(candidates) > retained) popRow(candidates);
     }
     return true;
 }
@@ -201,8 +201,8 @@ export function select(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
     }
     if (winner.threadUses !== null) {
         const uses = winner.threadUses;
-        if (!reports.admitWork("candidate", uses.count(), syntax.span(call))) return null;
-        for (let index: uint32 = 0; index < uses.count(); index += 1) headers.threadUses.append(uses.at(index));
+        if (!reports.admitWork("candidate", rowCount(uses), syntax.span(call))) return null;
+        for (let index: uint32 = 0; index < rowCount(uses); index += 1) appendRow(headers.threadUses, rowAt(uses, index));
     }
     if (winner.actuals !== null) {
         const supplied = syntax.typeArguments(call);
@@ -260,10 +260,10 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             continue;
         }
         if (applicable === null) {
-            applicable = new List<Candidate>();
-            applicable.append(winner);
+            applicable = createList<Candidate>();
+            appendRow(applicable, winner);
         }
-        applicable.append(candidate);
+        appendRow(applicable, candidate);
     }
     if (winner === null) {
         const first = syntax.definition(family.at(0).index());
@@ -273,17 +273,17 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     }
     if (applicable !== null && literals?.hasArrows()) {
         if (!checkContexts(syntax, call, builder, types, literals, applicable, family, reports)) return null;
-        winner = applicable.at(0);
-        if (applicable.count() === 1) applicable = null;
+        winner = rowAt(applicable, 0);
+        if (rowCount(applicable) === 1) applicable = null;
     }
     if (applicable !== null) {
-        for (let index: uint32 = 1; index < applicable.count(); index += 1) {
-            const other = applicable.at(index);
+        for (let index: uint32 = 1; index < rowCount(applicable); index += 1) {
+            const other = rowAt(applicable, index);
             if (dominates(syntax, call, builder, types, other.signature, winner.signature, literals, reports)) winner = other;
             if (reports.stopped()) return null;
         }
-        for (let index: uint32 = 0; index < applicable.count(); index += 1) {
-            const other = applicable.at(index);
+        for (let index: uint32 = 0; index < rowCount(applicable); index += 1) {
+            const other = rowAt(applicable, index);
             if (other.position === winner.position) continue;
             if (dominates(syntax, call, builder, types, winner.signature, other.signature, literals, reports)) continue;
             if (!reports.stopped()) {

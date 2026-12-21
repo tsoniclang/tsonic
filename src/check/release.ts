@@ -3,7 +3,7 @@ import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -48,7 +48,7 @@ export class DropSite {
 }
 
 class ReleaseEffects {
-    readonly hooks = new List<DropSite>();
+    hooks = createList<DropSite>();
     opaquePayload = false;
 }
 
@@ -113,7 +113,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             if ((reference || hook !== null) && result.duty === "Trivial") result.duty = "Release";
             if (hook !== null) {
                 if (!detached) result.usesLoans = true;
-                effects?.hooks.append(new DropSite(type, hook));
+                if (effects !== null) appendRow(effects.hooks, new DropSite(type, hook));
             }
             if (headers.requiresFinish(owner)) {
                 if (!contingent) result.mandatory = true;
@@ -164,18 +164,18 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
 
 export class Releases {
     private readonly positions = new PairIndex();
-    private readonly profiles = new List<StorageProfile>();
+    private profiles = createList<StorageProfile>();
     private readonly scalar = new StorageProfile();
-    private readonly effectsByType = new List<ReleaseEffects>();
+    private effectsByType = createList<ReleaseEffects>();
 
     effects(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         type: TypeId, site: NodeId, reports: mut<Reports>): ReleaseEffects | null {
         const existing = this.positions.lookup(type.index(), 1);
-        if (existing !== null) return this.effectsByType.at(existing);
+        if (existing !== null) return rowAt(this.effectsByType, existing);
         const effects = new ReleaseEffects();
         if (classify(syntax, bindings, headers, builder, type, site, effects, reports) === null) return null;
-        this.positions.insert(type.index(), 1, this.effectsByType.count());
-        this.effectsByType.append(effects);
+        this.positions.insert(type.index(), 1, rowCount(this.effectsByType));
+        appendRow(this.effectsByType, effects);
         return effects;
     }
 
@@ -207,11 +207,11 @@ export class Releases {
             && kind !== "Application" && kind !== "Interface" && kind !== "Callable" && kind !== "Shared" && kind !== "Weak"
             && kind !== "Mutex" && kind !== "Task" && kind !== "Sequence" && kind !== "Error" && kind !== "Guard") return this.scalar;
         const prior = this.positions.lookup(storage.index(), 0);
-        if (prior !== null) return this.profiles.at(prior);
+        if (prior !== null) return rowAt(this.profiles, prior);
         const profile = classify(syntax, bindings, headers, builder, storage, site, null, reports);
         if (profile !== null) {
-            this.positions.insert(storage.index(), 0, this.profiles.count());
-            this.profiles.append(profile);
+            this.positions.insert(storage.index(), 0, rowCount(this.profiles));
+            appendRow(this.profiles, profile);
         }
         return profile;
     }
@@ -239,22 +239,22 @@ class PendingInput {
 }
 
 export class PreparedInputs {
-    private readonly held = new List<PendingInput>();
+    private held = createList<PendingInput>();
 
     acquire(this: mut<PreparedInputs>, source: NodeId, call: NodeId, slot: uint32): void {
-        this.held.append(new PendingInput(source, call, slot));
+        appendRow(this.held, new PendingInput(source, call, slot));
     }
 
     first(): NodeId | null {
-        return this.held.count() === 0 ? null : this.held.at(0).source;
+        return rowCount(this.held) === 0 ? null : rowAt(this.held, 0).source;
     }
 
     handoff(this: mut<PreparedInputs>, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
-        while (this.held.count() !== 0) {
-            const input = this.held.at(this.held.count() - 1);
+        while (rowCount(this.held) !== 0) {
+            const input = rowAt(this.held, rowCount(this.held) - 1);
             if (input.call.index() !== site.index()) break;
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
-            this.held.pop();
+            popRow(this.held);
             const first = syntax.firstArgument(site);
             const signature = selectedSignature(action);
             if (input.slot < first) {
@@ -288,12 +288,12 @@ function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId)
 }
 
 export class Resources {
-    private readonly slots = new List<ReleaseSlot>();
+    private slots = createList<ReleaseSlot>();
     private readonly mandatory = new PairIndex();
-    private readonly children = new List<Place>();
+    private children = createList<Place>();
     private constructorOwner = false;
     private readonly installations = new PairIndex();
-    private readonly fields = new List<Place>();
+    private fields = createList<Place>();
     private readonly types: Types;
     private cases: PairIndex | null = null;
     private readonly inventory: CheckedScopes;
@@ -337,7 +337,7 @@ export class Resources {
         return false;
     }
 
-    hasBindings(): boolean { return this.slots.count() !== 0; }
+    hasBindings(): boolean { return rowCount(this.slots) !== 0; }
 
     terminal(place: Place): boolean {
         return this.mandatory.lookup(place.ordinal, 0) !== null;
@@ -353,7 +353,7 @@ export class Resources {
         const slot = new ReleaseSlot(source, storage, role, duty, region);
         this.inventory.recordRelease(slot);
         if (role === "Binding") {
-            this.slots.append(slot);
+            appendRow(this.slots, slot);
             if (!guard && builder.releases.profile(syntax, bindings, headers, builder, storage, source, reports)?.usesLoans) {
                 this.interested.insert(source.index(), 0, 0);
             }
@@ -379,7 +379,7 @@ export class Resources {
                 if (!reports.admitWork("flow", 1, syntax.span(this.root))) return false;
                 const slot = new ReleaseSlot(this.root, receiver, "Binding", "Release", this.root);
                 this.inventory.recordRelease(slot);
-                this.slots.append(slot);
+                appendRow(this.slots, slot);
                 const root = writes.places().root(this.root, receiver);
                 const end = bindings.count();
                 for (let index = parent.index() + 1; index < end && syntax.containingDeclaration(index) === parent.index(); index += 1) {
@@ -392,8 +392,8 @@ export class Resources {
                     if (duty === null) return false;
                     if (duty === "MustFinish") {
                         const place = writes.places().project(root, bindings.declarationAt(index), storage);
-                        this.mandatory.insert(place.ordinal, 0, this.children.count());
-                        this.children.append(place);
+                        this.mandatory.insert(place.ordinal, 0, rowCount(this.children));
+                        appendRow(this.children, place);
                         if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
                     }
                 }
@@ -464,7 +464,7 @@ export class Resources {
                         return abandon(syntax.span(node), syntax.span(bindings.nameNode(left.field)), reports);
                     }
                     if (reports.stopped()) return false;
-                    if (this.installations.insert(left.field.index(), 0, 0) === null) this.fields.append(left.place);
+                    if (this.installations.insert(left.field.index(), 0, 0) === null) appendRow(this.fields, left.place);
                     if (!this.track(syntax, headers, builder, writes, left.place, installedType(syntax, builder, node), reports)) return false;
                 } else if (field !== null) writes.installCases(field, installedType(syntax, builder, node));
                 return true;
@@ -490,9 +490,9 @@ export class Resources {
 
     leave(this: mut<Resources>, boundary: NodeId): List<ReleaseSlot> | null {
         let result: List<ReleaseSlot> | null = null;
-        while (this.slots.count() !== 0 && this.slots.at(this.slots.count() - 1).source.index() >= boundary.index()) {
-            result ??= new List<ReleaseSlot>();
-            result.append(this.slots.pop());
+        while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.index() >= boundary.index()) {
+            result ??= createList<ReleaseSlot>();
+            appendRow(result, popRow(this.slots));
         }
         return result;
     }
@@ -515,9 +515,9 @@ export class Resources {
             if (this.constructorOwner && writes.readableReceiver()) {
                 return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
-            if (!reports.admitWork("flow", this.fields.count(), span)) return false;
-            for (let index: uint32 = 0; index < this.fields.count(); index += 1) {
-                const field = this.fields.at(index);
+            if (!reports.admitWork("flow", rowCount(this.fields), span)) return false;
+            for (let index: uint32 = 0; index < rowCount(this.fields); index += 1) {
+                const field = rowAt(this.fields, index);
                 if (field.field === null) throw new Error("Missing constructed field");
                 if (writes.field(field.field) !== "Empty" && this.owes(field.storage, writes.installedCases(field), span, reports)) {
                     return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
@@ -526,9 +526,9 @@ export class Resources {
             }
         }
         if (leaving || failure !== null) {
-            if (!reports.admitWork("flow", this.children.count(), span)) return false;
-            for (let index: uint32 = 0; index < this.children.count(); index += 1) {
-                const child = this.children.at(index);
+            if (!reports.admitWork("flow", rowCount(this.children), span)) return false;
+            for (let index: uint32 = 0; index < rowCount(this.children); index += 1) {
+                const child = rowAt(this.children, index);
                 if (writes.spent(child) || !this.owes(child.storage, writes.installedCases(child), span, reports)) {
                     if (reports.stopped()) return false;
                     continue;
@@ -537,8 +537,8 @@ export class Resources {
                 return failure.failures.protect(syntax, site, syntax.span(this.root), "Disposal", reports);
             }
         }
-        for (let index = this.slots.count(); index !== 0; index -= 1) {
-            const slot = this.slots.at(index - 1);
+        for (let index = rowCount(this.slots); index !== 0; index -= 1) {
+            const slot = rowAt(this.slots, index - 1);
             if (slot.source.index() < boundary.index()) break;
             if (!reports.admitWork("flow", 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
@@ -564,9 +564,9 @@ export class Resources {
 
     suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>, owner: DeclarationId,
         writes: Initialization, site: NodeId, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", this.slots.count(), syntax.span(site))) return false;
-        for (let index: uint32 = 0; index < this.slots.count(); index += 1) {
-            const slot = this.slots.at(index);
+        if (!reports.admitWork("flow", rowCount(this.slots), syntax.span(site))) return false;
+        for (let index: uint32 = 0; index < rowCount(this.slots); index += 1) {
+            const slot = rowAt(this.slots, index);
             if (!unspent(syntax, writes, slot)) continue;
             if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, site, slot.source, slot.storage, reports)) return false;
             builder.continuations.retain(site, slot.source, "Binding");

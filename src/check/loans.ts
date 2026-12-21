@@ -4,7 +4,7 @@ import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -145,9 +145,9 @@ function writer(syntax: Syntax, source: Support): boolean {
 }
 
 export function readCallable(syntax: Syntax, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
-    if (!reports.admitWork("access", sources.count(), site)) return false;
-    for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        const source = sources.at(index);
+    if (!reports.admitWork("access", rowCount(sources), site)) return false;
+    for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+        const source = rowAt(sources, index);
         if (!writer(syntax, source)) continue;
         reports.report(Finding.access("ARROW02", site, syntax.span(source.place.root)));
         return false;
@@ -167,33 +167,33 @@ class Demand {
 
 class Family {
     binding: Loan | null = null;
-    readonly children = new List<Child>();
+    children = createList<Child>();
 }
 
 export class Loans {
     private readonly roots = new PairIndex();
     private paths: PairIndex | null = null;
-    private readonly families = new List<Family>();
+    private families = createList<Family>();
 
     private family(this: mut<Loans>, root: NodeId): mut<Family> {
-        const next = this.families.count();
+        const next = rowCount(this.families);
         const prior = this.roots.insert(root.index(), 0, next);
-        if (prior === null) this.families.append(new Family());
-        return this.families.at(prior ?? next);
+        if (prior === null) appendRow(this.families, new Family());
+        return editRow(this.families, prior ?? next);
     }
 
     private lookup(root: NodeId): Family | null {
         const position = this.roots.lookup(root.index(), 0);
-        return position === null ? null : this.families.at(position);
+        return position === null ? null : rowAt(this.families, position);
     }
 
     writing(syntax: Syntax, writes: Initialization, root: NodeId, site: Span, reports: mut<Reports>): boolean {
         const loan = this.lookup(root)?.binding;
         if (loan == null) return false;
         if (loan.mode === "Mut") return true;
-        if (!reports.admitWork("access", loan.sources.count(), site)) return false;
-        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
-            if (writes.holds(root, index) && writer(syntax, loan.sources.at(index))) return true;
+        if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
+            if (writes.holds(root, index) && writer(syntax, rowAt(loan.sources, index))) return true;
         }
         return false;
     }
@@ -214,15 +214,15 @@ export class Loans {
         const loan = this.lookup(root)?.binding;
         if (loan == null) return null;
         if (loan.positions === null && (part === null || part.depth === 0)) return loan.sources;
-        if (!reports.admitWork("access", loan.sources.count(), site)) return null;
-        const active = new List<Support>();
-        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
+        if (!reports.admitWork("access", rowCount(loan.sources), site)) return null;
+        let active = createList<Support>();
+        for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
             if (!writes.holds(root, index)) continue;
-            const source = loan.sources.at(index);
-            if (part === null || part.depth === 0) active.append(source);
+            const source = rowAt(loan.sources, index);
+            if (part === null || part.depth === 0) appendRow(active, source);
             else {
                 if (!reports.admitWork("access", part.depth + (source.path?.fieldCount() ?? 0), site)) return null;
-                if (projects(source.path, part)) active.append(rebase(source, part, null));
+                if (projects(source.path, part)) appendRow(active, rebase(source, part, null));
             }
         }
         return active;
@@ -242,9 +242,9 @@ export class Loans {
 
     acquire(syntax: Syntax, writes: mut<Initialization>, sources: List<Support>, site: Span, reports: mut<Reports>,
         need: Need = "Value"): boolean {
-        if (!reports.admitWork("access", sources.count(), site)) return false;
-        for (let index: uint32 = 0; index < sources.count(); index += 1) {
-            const source = sources.at(index);
+        if (!reports.admitWork("access", rowCount(sources), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+            const source = rowAt(sources, index);
             if (source.carried) continue;
             if (!this.touch(syntax, writes, source.place, source.exclusive ? "Mut" : "Read", site, reports, need)) return false;
             if (source.exclusive && !writes.invalidate(source.place, true, site, reports)) return false;
@@ -255,28 +255,28 @@ export class Loans {
     install(this: mut<Loans>, writes: mut<Initialization>, target: Place, sources: List<Support>,
         site: Span, reports: mut<Reports>): boolean {
         const family = this.family(target.root);
-        const loan = family.binding ??= new Loan(target.root, "Read", new List<Support>());
+        const loan = family.binding ??= new Loan(target.root, "Read", createList<Support>());
         const keys = this.paths ??= new PairIndex();
         const existing = loan.positions;
         const positions = loan.positions ??= new PairIndex();
-        if (!reports.admitWork("access", loan.sources.count() + sources.count(), site)) return false;
-        for (let index: uint32 = 0; index < loan.sources.count(); index += 1) {
-            const prior = loan.sources.at(index);
+        if (!reports.admitWork("access", rowCount(loan.sources) + rowCount(sources), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(loan.sources); index += 1) {
+            const prior = rowAt(loan.sources, index);
             const length = prior.path?.fieldCount() ?? 0;
             if (!reports.admitWork("access", target.depth + length, site)) return false;
             if (existing === null) positions.insert(prior.place.ordinal, this.key(keys, prior), index);
             if (target.depth <= length && projects(prior.path, target)) writes.retire(target.root, index);
         }
-        for (let index: uint32 = 0; index < sources.count(); index += 1) {
-            const source = sources.at(index);
+        for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+            const source = rowAt(sources, index);
             if (!reports.admitWork("access", target.depth + (source.path?.fieldCount() ?? 0), site)) return false;
             const stored = rebase(source, null, target);
-            const slot = loan.sources.count();
+            const slot = rowCount(loan.sources);
             const previous = positions.insert(stored.place.ordinal, this.key(keys, stored), slot);
             if (previous === null) {
-                loan.sources.append(stored);
+                appendRow(loan.sources, stored);
                 if (stored.cleanup) loan.cleanup = true;
-                if (!stored.carried) this.family(stored.place.root).children.append(new Child(loan, stored.place, stored.exclusive, slot));
+                if (!stored.carried) appendRow(this.family(stored.place.root).children, new Child(loan, stored.place, stored.exclusive, slot));
             }
             const backing = stored.place.root;
             const borrowed = !stored.carried && backing.index() > target.root.index();
@@ -289,10 +289,10 @@ export class Loans {
         lifetime: NodeId = local): void {
         const loan = new Loan(local, mode, sources);
         this.family(local).binding = loan;
-        for (let slot: uint32 = 0; slot < sources.count(); slot += 1) {
-            const source = sources.at(slot);
+        for (let slot: uint32 = 0; slot < rowCount(sources); slot += 1) {
+            const source = rowAt(sources, slot);
             if (source.cleanup) loan.cleanup = true;
-            if (!source.carried) this.family(source.place.root).children.append(new Child(loan, source.place, source.exclusive, slot));
+            if (!source.carried) appendRow(this.family(source.place.root).children, new Child(loan, source.place, source.exclusive, slot));
             writes.grant(local, slot, lifetime);
         }
     }
@@ -313,16 +313,16 @@ export class Loans {
         const cleanupOnly = need === "Cleanup";
         const loan = this.lookup(root)?.binding;
         if (loan === undefined || loan === null || (cleanupOnly && !loan.cleanup)) return null;
-        const pending = new List<Demand>();
+        let pending = createList<Demand>();
         const seen = new PairIndex();
-        pending.append(new Demand(loan, part));
-        while (pending.count() !== 0) {
-            const demand = pending.pop();
+        appendRow(pending, new Demand(loan, part));
+        while (rowCount(pending) !== 0) {
+            const demand = popRow(pending);
             const next = demand.loan;
             if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.ordinal + 1, 0) !== null) continue;
-            if (!reports.admitWork("access", next.sources.count(), site)) return null;
-            for (let index: uint32 = 0; index < next.sources.count(); index += 1) {
-                const source = next.sources.at(index);
+            if (!reports.admitWork("access", rowCount(next.sources), site)) return null;
+            for (let index: uint32 = 0; index < rowCount(next.sources); index += 1) {
+                const source = rowAt(next.sources, index);
                 if (cleanupOnly && next.local.index() === root.index() && !source.cleanup) continue;
                 if (demand.part !== null && source.path !== null && !reports.admitWork("access", demand.part.depth, site)) return null;
                 if (!writes.holds(next.local, index) || !projects(source.path, demand.part)) continue;
@@ -330,7 +330,7 @@ export class Loans {
                 if (source.carried) continue;
                 if (source.place.root.index() === destination) return source.place.root;
                 const parent = this.lookup(source.place.root)?.binding;
-                if (parent !== null && parent !== undefined) pending.append(new Demand(parent, source.place));
+                if (parent !== null && parent !== undefined) appendRow(pending, new Demand(parent, source.place));
             }
         }
         return null;
@@ -343,9 +343,9 @@ export class Loans {
         if (access !== "Store" && !this.require(syntax, writes, place.root, site, reports, place, need)) return false;
         const family = this.lookup(place.root);
         if (family === null) return true;
-        if (!reports.admitWork("access", family.children.count(), site)) return false;
-        for (let index: uint32 = 0; index < family.children.count(); index += 1) {
-            const child = family.children.at(index);
+        if (!reports.admitWork("access", rowCount(family.children), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(family.children); index += 1) {
+            const child = rowAt(family.children, index);
             if (access === "Read" && !child.exclusive) continue;
             if (this.lookup(child.loan.local)?.binding !== child.loan || !writes.granted(child.loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + child.source.depth, site)) return false;
@@ -362,23 +362,23 @@ export class Loans {
     within(syntax: Syntax, builder: BodyBuilder, headers: Headers, writes: Initialization, owner: NodeId, contract: ResultBinding,
         sources: List<Support>, site: Span, reports: mut<Reports>, target: Place | null = null,
         returning: mut<List<Support>> | null = null): boolean {
-        if (!reports.admitWork("access", sources.count(), site)) return false;
-        const pending = new List<Support>();
-        for (let index: uint32 = 0; index < sources.count(); index += 1) {
-            const source = sources.at(index);
+        if (!reports.admitWork("access", rowCount(sources), site)) return false;
+        let pending = createList<Support>();
+        for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+            const source = rowAt(sources, index);
             if (writer(syntax, source)) continue;
             const seen = new PairIndex();
             if (!reports.admitWork("access", (target?.depth ?? 0) + (source.path?.fieldCount() ?? 0), site)) return false;
             const resultPath = rebase(source, null, target).path;
-            pending.append(source);
-            while (pending.count() !== 0) {
-                const current = pending.pop();
+            appendRow(pending, source);
+            while (rowCount(pending) !== 0) {
+                const current = popRow(pending);
                 const root = current.place.root;
                 if (seen.insert(current.place.ordinal, current.carried ? 1 : 0, 0) !== null) continue;
                 if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
                 // A parent can be scoped to the try body. Its backing
                 // must remain protected even after that local disappears.
-                if (returning !== null && !current.carried) returning.append(current);
+                if (returning !== null && !current.carried) appendRow(returning, current);
                 const incoming = current.carried ? incomingPath(current.place) : null;
                 let previous: Origin | null = null;
                 let permitted = false;
@@ -405,12 +405,12 @@ export class Loans {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
-                if (!reports.admitWork("access", loan.sources.count(), site)) return false;
-                for (let slot: uint32 = 0; slot < loan.sources.count(); slot += 1) {
+                if (!reports.admitWork("access", rowCount(loan.sources), site)) return false;
+                for (let slot: uint32 = 0; slot < rowCount(loan.sources); slot += 1) {
                     if (!writes.holds(root, slot)) continue;
-                    const parent = loan.sources.at(slot);
+                    const parent = rowAt(loan.sources, slot);
                     if (!reports.admitWork("access", current.place.depth, site)) return false;
-                    if (projects(parent.path, current.place)) pending.append(parent);
+                    if (projects(parent.path, current.place)) appendRow(pending, parent);
                 }
             }
         }
@@ -459,7 +459,7 @@ function forward(sources: mut<List<Support>>, source: Support,
         for (let index = depth; index < length; index += 1) fields.append(path.field(index));
         path = new Origin(fields, target.parameter, path.access, source.carried, path.shape, null);
     }
-    sources.append(path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path, source.cleanup));
+    appendRow(sources, path === source.path ? source : new Support(source.place, source.site, source.carried, source.exclusive, path, source.cleanup));
     return true;
 }
 
@@ -493,9 +493,9 @@ function derive(syntax: Syntax, headers: Headers, action: Action, node: NodeId, 
         const mode = origin.access === "Mut" && !origin.carried ? "Mut" : "Read";
         if (parameter !== null) {
             const carrier = origin.carried ? headers.types().parameterType(signature, parameter) : null;
-            pending.append(new Requirement(syntax.argument(node, parameter), mode, carrier, transfer));
+            appendRow(pending, new Requirement(syntax.argument(node, parameter), mode, carrier, transfer));
         } else if (action.kind === "MethodCall") {
-            pending.append(new Requirement(action.target.base, mode, origin.carried ? action.type : null, transfer));
+            appendRow(pending, new Requirement(action.target.base, mode, origin.carried ? action.type : null, transfer));
         } else throw new Error("Missing origin receiver");
     }
     return true;
@@ -521,14 +521,14 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
         const direct = writes.locate(syntax, owner, initial);
         if (direct === null || direct.grant !== null) break;
         while (place.parent !== null) {
-            (suffix ??= new List<Place>()).append(place);
+            appendRow((suffix ??= createList<Place>()), place);
             place = place.parent;
         }
         place = direct;
     }
     if (suffix !== null) {
         const places = writes.places();
-        while (suffix.count() !== 0) place = places.append(place, suffix.pop());
+        while (rowCount(suffix) !== 0) place = places.append(place, popRow(suffix));
     }
     return place;
 }
@@ -541,12 +541,12 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
     const immediate = purpose === "Immediate" || purpose === "Prepared";
     const replacement = immediate || purpose === "Guard" || purpose === "Referent" || purpose === "Environment" ? null : purpose;
     const environment = purpose === "Environment" || replacement !== null || purpose === "Prepared";
-    const sources = new List<Support>();
-    const pending = new List<Requirement>();
+    let sources = createList<Support>();
+    let pending = createList<Requirement>();
     const common = environment && (types.kind(type) === "Union" || types.kind(type) === "Interface");
-    pending.append(new Requirement(source, permission, type, common ? new Transfer(null, null) : null));
-    while (pending.count() !== 0) {
-        const demand = pending.pop();
+    appendRow(pending, new Requirement(source, permission, type, common ? new Transfer(null, null) : null));
+    while (rowCount(pending) !== 0) {
+        const demand = popRow(pending);
         const node = builder.delivered(syntax, demand.node);
         const site = syntax.span(node);
         if (!reports.admitWork("access", 1, site)) return null;
@@ -557,10 +557,10 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (action.kind === "Conditional" || action.kind === "Coalesce") {
             const count = syntax.childCount(node);
             if (action.outcome === "Either" || action.outcome === "Else") {
-                pending.append(new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.transfer));
+                appendRow(pending, new Requirement(syntax.child(node, count - 1), demand.mode, demand.required, demand.transfer));
             }
             if (action.outcome === "Either" || action.outcome === "Then") {
-                pending.append(new Requirement(syntax.child(node, count - 2), demand.mode, demand.required, demand.transfer));
+                appendRow(pending, new Requirement(syntax.child(node, count - 2), demand.mode, demand.required, demand.transfer));
             }
             continue;
         }
@@ -569,17 +569,17 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (!canCarry(syntax, bindings, headers, builder, delivered, node, reports)) continue;
             if (reports.stopped()) return null;
             if (action.kind === "MoveClosure" || action.kind === "ExplicitMove" || action.kind === "ExplicitCopy") {
-                pending.append(new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.transfer));
+                appendRow(pending, new Requirement(syntax.argument(node, 0), demand.mode, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind === "Closure") {
                 const captures = writes.loans?.carried(writes, node, site, reports) ?? null;
                 if (reports.stopped()) return null;
                 if (captures !== null) {
-                    if (!reports.admitWork("access", captures.count(), site)) return null;
+                    if (!reports.admitWork("access", rowCount(captures), site)) return null;
                     const environment = new Transfer(null, demand.transfer);
-                    for (let index: uint32 = 0; index < captures.count(); index += 1) {
-                        if (!forward(sources, captures.at(index), environment, site, reports)) return null;
+                    for (let index: uint32 = 0; index < rowCount(captures); index += 1) {
+                        if (!forward(sources, rowAt(captures, index), environment, site, reports)) return null;
                     }
                 }
                 // A writer needs exclusive invocation even when it owns
@@ -596,7 +596,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 if (!reports.admitWork("access", count, site)) return null;
                 const elements = new Transfer(null, demand.transfer);
                 for (let slot = count; slot > 0; slot -= 1) {
-                    pending.append(new Requirement(syntax.argument(node, slot - 1), demand.mode, demand.required, elements));
+                    appendRow(pending, new Requirement(syntax.argument(node, slot - 1), demand.mode, demand.required, elements));
                 }
                 continue;
             }
@@ -623,7 +623,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             // A returned address is relative to the selected grant. Its
             // possible owners come from the call, never the call node itself.
             if (place.grant !== null) {
-                pending.append(new Requirement(place.root, place.grant, null, demand.transfer));
+                appendRow(pending, new Requirement(place.root, place.grant, null, demand.transfer));
                 continue;
             }
             if (carrying) {
@@ -636,9 +636,9 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                 const retained = writes.loans?.carried(writes, place.root, site, reports, place) ?? null;
                 if (reports.stopped()) return null;
                 if (retained !== null) {
-                    if (!reports.admitWork("access", retained.count(), site)) return null;
-                    for (let index: uint32 = 0; index < retained.count(); index += 1) {
-                        if (!forward(sources, retained.at(index), demand.transfer, site, reports)) return null;
+                    if (!reports.admitWork("access", rowCount(retained), site)) return null;
+                    for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
+                        if (!forward(sources, rowAt(retained, index), demand.transfer, site, reports)) return null;
                     }
                     continue;
                 }
@@ -651,7 +651,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             continue;
         }
         if (action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "PayloadRead") {
-            pending.append(new Requirement(syntax.child(node, 0), demand.mode, null, demand.transfer));
+            appendRow(pending, new Requirement(syntax.child(node, 0), demand.mode, null, demand.transfer));
             continue;
         }
         const signature = selectedSignature(action);
@@ -660,7 +660,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         if (immediate && !carrying && demand.mode === "Read" && (signature === null || types.resultBinding(signature).access === "Value")) {
             const temporary = new Support(writes.places().root(node, delivered), node, false, false);
             if (!forward(sources, temporary, demand.transfer, site, reports)) return null;
-            pending.append(new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
+            appendRow(pending, new Requirement(node, "Read", delivered, demand.transfer ?? new Transfer(null, null)));
             continue;
         }
         if (purpose === "Guard" && demand.mode === "Read" && (action.kind === "ExplicitMove"
@@ -680,11 +680,11 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, "Read", action.type, reports, "Prepared");
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
     let roots = new NodeList();
-    if (sources.count() === 0) return roots;
+    if (rowCount(sources) === 0) return roots;
     const seen = new PairIndex();
-    if (!reports.admitWork("access", sources.count(), syntax.span(source))) return null;
-    for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        const current = sources.at(index);
+    if (!reports.admitWork("access", rowCount(sources), syntax.span(source))) return null;
+    for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+        const current = rowAt(sources, index);
         const root = current.place.root;
         if (seen.insert(root.index(), current.carried ? 1 : 0, 0) !== null) continue;
         // Delivery has already resolved every carried input. Following
@@ -728,9 +728,9 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, access === "Value" ? "Read" : access,
         storage, reports, environment ? "Environment" : "Referent");
     if (sources === null) return false;
-    if (environment && sources.count() === 0) return true;
+    if (environment && rowCount(sources) === 0) return true;
     const loans = writes.loans ??= new Loans();
-    const returning = intercepted && action.kind === "Return" ? new List<Support>() : null;
+    const returning = intercepted && action.kind === "Return" ? createList<Support>() : null;
     if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources,
         syntax.span(operand), reports, null, returning)) return false;
     const mode: Permission = access === "Mut" ? "Mut" : "Read";

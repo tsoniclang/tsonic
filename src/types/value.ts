@@ -5,7 +5,7 @@ import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { NumericBits } from "../platform/bits.js";
 
 export class ConstantText {
@@ -97,7 +97,7 @@ export class Aggregate implements SlotOwner {
     readonly count: uint32;
     readonly fields: Fields | null;
     readonly fill: DefaultValue | null;
-    private readonly values = new List<Stored>();
+    private values = createList<Stored>();
     private changed: PairIndex | null = null;
     private outstanding: uint32 = 0;
     private installed: Uint32Vector | null = null;
@@ -111,13 +111,13 @@ export class Aggregate implements SlotOwner {
     }
 
     append(this: mut<Aggregate>, value: Stored): void {
-        if (this.fill !== null || this.values.count() >= this.count) throw new Error("No pending slot");
-        this.values.append(value);
+        if (this.fill !== null || rowCount(this.values) >= this.count) throw new Error("No pending slot");
+        appendRow(this.values, value);
     }
 
-    stored(): uint32 { return this.values.count(); }
+    stored(): uint32 { return rowCount(this.values); }
     key(slot: uint32): uint32 { return this.changed === null ? slot : this.changed.leftAt(slot); }
-    storedAt(slot: uint32): Stored { return this.values.at(slot); }
+    storedAt(slot: uint32): Stored { return rowAt(this.values, slot); }
 
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
     complete(): boolean { return this.outstanding === 0; }
@@ -129,10 +129,10 @@ export class Aggregate implements SlotOwner {
 
     private slot(position: uint32): Stored {
         if (position >= this.count) throw new RangeError("Invalid slot");
-        if (this.fill === null) return this.values.at(position);
+        if (this.fill === null) return rowAt(this.values, position);
         if (this.changed === null) return this.fill;
         const slot = this.changed.lookup(position, 0);
-        return slot === null ? this.fill : this.values.at(slot);
+        return slot === null ? this.fill : rowAt(this.values, slot);
     }
 
     address(position: uint32): Location {
@@ -147,11 +147,11 @@ export class Aggregate implements SlotOwner {
 
     write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {
         if (position >= this.count) throw new RangeError("Invalid slot");
-        if (location(value) && (this.fields === null || this.complete() || this.values.at(position) !== null)) {
+        if (location(value) && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
             throw new Error("Loan outside field initialization");
         }
         if (this.fill === null) {
-            if (this.outstanding !== 0 && value !== null && this.values.at(position) === null) {
+            if (this.outstanding !== 0 && value !== null && rowAt(this.values, position) === null) {
                 this.outstanding -= 1;
                 if (this.outstanding === 0) this.installed = null;
                 else if (retain && !location(value)) {
@@ -159,13 +159,13 @@ export class Aggregate implements SlotOwner {
                     this.installed.append(position);
                 }
             }
-            this.values.replace(position, value);
+            replaceRow(this.values, position, value);
             return;
         }
         if (this.changed === null) this.changed = new PairIndex();
-        const slot = this.changed.insert(position, 0, this.values.count());
-        if (slot === null) this.values.append(value);
-        else this.values.replace(slot, value);
+        const slot = this.changed.insert(position, 0, rowCount(this.values));
+        if (slot === null) appendRow(this.values, value);
+        else replaceRow(this.values, slot, value);
     }
 }
 

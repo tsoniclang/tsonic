@@ -1,6 +1,6 @@
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { BuiltinForm, Completions } from "./events.js";
 import { binding, failure, keyword, memberName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -104,7 +104,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
 
 export function readType(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
     production: "Bound" | "Constraint" | "Local" | "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression", depth: uint32): boolean {
-    const parents = new List<TypeFrame>();
+    let parents = createList<TypeFrame>();
     let frame = new TypeFrame("Top", events.count(), scanner.start());
     let needAtom = true;
     while (true) {
@@ -114,7 +114,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 frame.union = true;
             }
             if (scanner.kind() === "LBrace") {
-                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
+                if (!reports.enter("type", depth + rowCount(parents), scanner.span())) return false;
                 const map = new TypeFrame("Field", events.count(), scanner.start());
                 if (!scanner.scan(reports)) return false;
                 if (scanner.kind() === "RBrace") {
@@ -122,15 +122,15 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                     if (!scanner.scan(reports)) return false;
                     needAtom = false;
                 } else {
-                    parents.append(frame);
+                    appendRow(parents, frame);
                     frame = map;
                     if (!field(frame, scanner, events, reports)) return false;
                 }
                 continue;
             }
             if (scanner.kind() === "LParen") {
-                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
-                parents.append(frame);
+                if (!reports.enter("type", depth + rowCount(parents), scanner.span())) return false;
+                appendRow(parents, frame);
                 frame = new TypeFrame("Group", events.count(), scanner.start());
                 if (!scanner.scan(reports)) return false;
                 frame.begin("Group", events, scanner);
@@ -176,8 +176,8 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (!scanner.scan(reports)) return false;
             } else if (form !== null) events.leaf(form, span);
             else if (scanner.kind() === "Less" && !scanner.lineBefore()) {
-                if (!reports.enter("type", depth + parents.count(), scanner.span())) return false;
-                parents.append(frame);
+                if (!reports.enter("type", depth + rowCount(parents), scanner.span())) return false;
+                appendRow(parents, frame);
                 frame = new TypeFrame("Argument", events.count(), span.start());
                 events.text("TypeHead", span, decoded);
                 if (!scanner.scan(reports) || !reports.admitNodes("type", 1, scanner.span())) return false;
@@ -250,13 +250,13 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 return failure(scanner, reports, "Colon", "Parameters", false);
             }
         } else {
-            if (parents.at(parents.count() - 1).union) {
+            if (rowAt(parents, rowCount(parents) - 1).union) {
                 reports.report(Finding.token(scanner.range(frame.start, frame.start + 1), "Type", "LParen"));
                 return false;
             }
             events.close("FunctionType", scanner.range(frame.start, end), frame.first);
         }
-        frame = parents.pop();
+        frame = popRow(parents);
         needAtom = false;
     }
 }

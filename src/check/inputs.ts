@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -20,17 +20,17 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
     const site = syntax.span(source);
     const types = headers.types();
     const places = writes.places();
-    const pending = new List<Place>();
-    const origins = new List<Support>();
-    pending.append(places.root(source, storage));
-    while (pending.count() !== 0) {
-        const place = pending.pop();
+    let pending = createList<Place>();
+    let origins = createList<Support>();
+    appendRow(pending, places.root(source, storage));
+    while (rowCount(pending) !== 0) {
+        const place = popRow(pending);
         if (!reports.admitWork("access", 1, site)) return false;
         const field = place.field;
         const loan = field !== null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Value";
         if (loan || types.kind(place.storage) !== "Nominal") {
             if (!reports.admitWork("access", place.depth, site)) return false;
-            origins.append(new Support(place, source, true, false, incomingPath(place)));
+            appendRow(origins, new Support(place, source, true, false, incomingPath(place)));
             continue;
         }
         const owner = types.nominalOwner(place.storage);
@@ -49,9 +49,9 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
                 if (part === null) return false;
                 if (!part.borrows && !part.possible) continue;
             }
-            pending.append(places.project(place, bindings.declarationAt(next), actual));
+            appendRow(pending, places.project(place, bindings.declarationAt(next), actual));
         }
     }
-    if (origins.count() !== 0) (writes.loans ??= new Loans()).bind(writes, source, "Read", origins);
+    if (rowCount(origins) !== 0) (writes.loans ??= new Loans()).bind(writes, source, "Read", origins);
     return true;
 }

@@ -1,6 +1,6 @@
 import { type DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { ReceiverAccess } from "../types/formation.js";
 import type { Destination, Instance } from "./instances.js";
@@ -38,7 +38,7 @@ export class Witness {
     readonly destination: TypeId;
     readonly head: NodeId;
     readonly ordinal: uint32;
-    readonly slots = new List<WitnessSlot>();
+    slots = createList<WitnessSlot>();
     ready = false;
     readonly owner: DeclarationId;
 
@@ -51,7 +51,7 @@ export class Witness {
     }
 
     implementation(requirement: DeclarationId): Destination {
-        const slot = this.slots.at(requirement.index() - this.owner.index() - 1);
+        const slot = rowAt(this.slots, requirement.index() - this.owner.index() - 1);
         if (slot.requirement.index() !== requirement.index()) throw new Error("Crossed interface slot");
         return slot.target;
     }
@@ -59,23 +59,23 @@ export class Witness {
 
 export class Interfaces {
     private readonly positions = new PairIndex();
-    private readonly supplies = new List<InterfaceSupply>();
+    private supplies = createList<InterfaceSupply>();
     private readonly keys = new PairIndex();
-    private readonly witnesses = new List<Witness>();
+    private witnesses = createList<Witness>();
     private readonly links = new PairIndex();
 
-    count(): uint32 { return this.supplies.count(); }
-    at(position: uint32): InterfaceSupply { return this.supplies.at(position); }
+    count(): uint32 { return rowCount(this.supplies); }
+    at(position: uint32): InterfaceSupply { return rowAt(this.supplies, position); }
 
     record(this: mut<Interfaces>, supply: InterfaceSupply): void {
         if (this.positions.insert(supply.site.index(), 0, this.count()) !== null) throw new Error("Repeated delivery");
-        this.supplies.append(supply);
+        appendRow(this.supplies, supply);
     }
 
     rewind(this: mut<Interfaces>, count: uint32): void {
         while (this.count() > count) {
             this.positions.pop();
-            this.supplies.pop();
+            popRow(this.supplies);
         }
     }
 
@@ -84,21 +84,21 @@ export class Interfaces {
         return position === null ? null : this.at(position);
     }
 
-    tableCount(): uint32 { return this.witnesses.count(); }
-    table(ordinal: uint32): Witness { return this.witnesses.at(ordinal); }
+    tableCount(): uint32 { return rowCount(this.witnesses); }
+    table(ordinal: uint32): Witness { return rowAt(this.witnesses, ordinal); }
 
     witness(instance: Instance | null, site: NodeId): Witness | null {
         const key = this.links.lookup(instance?.ordinal ?? 0, site.index());
-        return key === null ? null : this.witnesses.at(key);
+        return key === null ? null : rowAt(this.witnesses, key);
     }
 
     link(this: mut<Interfaces>, instance: Instance | null, site: NodeId, source: TypeId, destination: TypeId,
         head: NodeId, owner: DeclarationId): Witness {
-        const next = this.witnesses.count();
+        const next = rowCount(this.witnesses);
         // A closed receiver and its declared claim head determine exactly one application.
         const key = this.keys.insert(source.index(), head.index(), next) ?? next;
-        if (key === next) this.witnesses.append(new Witness(source, destination, head, owner, key));
-        const witness = this.witnesses.at(key);
+        if (key === next) appendRow(this.witnesses, new Witness(source, destination, head, owner, key));
+        const witness = rowAt(this.witnesses, key);
         if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
         const previous = this.links.insert(instance?.ordinal ?? 0, site.index(), key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");

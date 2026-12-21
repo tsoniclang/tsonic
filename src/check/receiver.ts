@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -35,7 +35,7 @@ class Holding {
         this.sources = sources;
         // The active prefix can grow when a later statement installs
         // a new backing. A use observes only the current alternatives.
-        this.count = sources.count();
+        this.count = rowCount(sources);
     }
 }
 
@@ -80,12 +80,12 @@ class Demand {
 
 class ReplacementGraph {
     private readonly positions = new PairIndex();
-    private readonly actuals = new List<List<Source>>();
+    private actuals = createList<List<Source>>();
     private readonly reached = new PairIndex();
     private readonly paths = new PairIndex();
-    private readonly pending = new List<Demand>();
+    private pending = createList<Demand>();
     private readonly uses = new PairIndex();
-    private readonly holdings = new List<Holding>();
+    private holdings = createList<Holding>();
 
     private field(this: mut<ReplacementGraph>, field: DeclarationId, path: Path): Field {
         const next = this.paths.count() + 2;
@@ -94,33 +94,33 @@ class ReplacementGraph {
     }
 
     private connect(this: mut<ReplacementGraph>, formal: NodeId, source: Source): void {
-        const slot = this.actuals.count();
+        const slot = rowCount(this.actuals);
         const prior = this.positions.insert(formal.index(), 0, slot);
-        if (prior === null) this.actuals.append(new List<Source>());
-        this.actuals.at(prior ?? slot).append(source);
+        if (prior === null) appendRow(this.actuals, createList<Source>());
+        appendRow(editRow(this.actuals, prior ?? slot), source);
     }
 
     private through(this: mut<ReplacementGraph>, syntax: Syntax, formal: NodeId, path: Path,
         reports: mut<Reports>): boolean {
         const slot = this.positions.lookup(formal.index(), 0);
         if (slot === null) return true;
-        const sources = this.actuals.at(slot);
-        if (!reports.admitWork("flow", sources.count(), syntax.span(formal))) return false;
-        for (let index: uint32 = 0; index < sources.count(); index += 1) {
-            this.pending.append(new Demand(sources.at(index), path));
+        const sources = rowAt(this.actuals, slot);
+        if (!reports.admitWork("flow", rowCount(sources), syntax.span(formal))) return false;
+        for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+            appendRow(this.pending, new Demand(rowAt(sources, index), path));
         }
         return true;
     }
 
     private demand(this: mut<ReplacementGraph>, owner: DeclarationId, site: NodeId, path: Path): void {
-        this.pending.append(new Demand(new Source(owner, site), path));
+        appendRow(this.pending, new Demand(new Source(owner, site), path));
     }
 
     record(this: mut<ReplacementGraph>, syntax: Syntax, headers: Headers, builder: BodyBuilder, source: Source | Holding,
         reports: mut<Reports>): boolean {
         if (source.kind === "Holding") {
-            this.uses.insert(source.site.index(), 0, this.holdings.count());
-            this.holdings.append(source);
+            this.uses.insert(source.site.index(), 0, rowCount(this.holdings));
+            appendRow(this.holdings, source);
             return true;
         }
         const node = source.site;
@@ -165,7 +165,7 @@ class ReplacementGraph {
         const site = syntax.span(use.site);
         if (!reports.admitWork("flow", use.count, site)) return false;
         for (let slot: uint32 = 0; slot < use.count; slot += 1) {
-            const source = use.sources.at(slot);
+            let source = editRow(use.sources, slot);
             if (!reports.admitWork("flow", (source.path?.fieldCount() ?? 0) + source.place.depth, site)) return false;
             const rest = remaining(path, source.path);
             if (rest === "Disjoint") continue;
@@ -191,8 +191,8 @@ class ReplacementGraph {
     solve(this: mut<ReplacementGraph>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
         reports: mut<Reports>): boolean {
         const types = headers.types();
-        while (this.pending.count() !== 0) {
-            const demand = this.pending.pop();
+        while (rowCount(this.pending) !== 0) {
+            const demand = popRow(this.pending);
             const owner = demand.source.owner;
             const site = builder.delivered(syntax, demand.source.site);
             if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
@@ -201,7 +201,7 @@ class ReplacementGraph {
             if (this.reached.insert(site.index(), index, 0) !== null) continue;
             const holding = path === null ? null : this.uses.lookup(site.index(), 0);
             if (holding !== null) {
-                if (!this.trace(syntax, owner, this.holdings.at(holding), path, reports)) return false;
+                if (!this.trace(syntax, owner, rowAt(this.holdings, holding), path, reports)) return false;
                 continue;
             }
             const action = builder.action(site);
@@ -288,12 +288,12 @@ class ReplacementGraph {
 }
 
 export class Replacements {
-    private readonly operations = new List<Source | Holding>();
+    private operations = createList<Source | Holding>();
 
-    mark(): uint32 { return this.operations.count(); }
+    mark(): uint32 { return rowCount(this.operations); }
 
     rewind(this: mut<Replacements>, mark: uint32): void {
-        while (this.operations.count() > mark) this.operations.pop();
+        while (rowCount(this.operations) > mark) popRow(this.operations);
     }
 
     private hold(this: mut<Replacements>, syntax: Syntax, writes: Initialization, node: NodeId, root: NodeId,
@@ -304,7 +304,7 @@ export class Replacements {
         if (scope === null || scope.loans === null) return !reports.stopped();
         const sources = scope.loans.carried(scope, root, site, reports);
         if (sources === null || !reports.admitWork("flow", 1, site)) return false;
-        this.operations.append(new Holding(node, sources));
+        appendRow(this.operations, new Holding(node, sources));
         return true;
     }
 
@@ -327,16 +327,16 @@ export class Replacements {
             default: return true;
         }
         if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
-        this.operations.append(new Source(owner, node));
+        appendRow(this.operations, new Source(owner, node));
         return true;
     }
 
     close(this: mut<Replacements>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: BodyBuilder,
         reports: mut<Reports>): boolean {
-        if (this.operations.count() === 0 || reports.hasErrors()) return true;
+        if (rowCount(this.operations) === 0 || reports.hasErrors()) return true;
         const graph = new ReplacementGraph();
-        for (let index: uint32 = 0; index < this.operations.count(); index += 1) {
-            if (!graph.record(syntax, headers, builder, this.operations.at(index), reports)) return false;
+        for (let index: uint32 = 0; index < rowCount(this.operations); index += 1) {
+            if (!graph.record(syntax, headers, builder, rowAt(this.operations, index), reports)) return false;
         }
         this.rewind(0);
         return graph.solve(syntax, bindings, headers, builder, reports);

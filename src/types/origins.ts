@@ -1,7 +1,7 @@
 import { type DeclarationList } from "../model/id-lists.js";
 import type { DeclarationId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
 export type OriginShape = "Leaf" | "Subtree" | "Common";
@@ -41,15 +41,15 @@ export class ResultBinding {
         this.origins = origins;
     }
 
-    count(): uint32 { return this.origins.count(); }
-    at(position: uint32): Origin { return this.origins.at(position); }
+    count(): uint32 { return rowCount(this.origins); }
+    at(position: uint32): Origin { return rowAt(this.origins, position); }
 }
 
 export class ResultBindings {
     private readonly prefixes = new PairIndex();
     private readonly terminals = new PairIndex();
-    private readonly records = new List<ResultBinding>();
-    readonly owned = new ResultBinding("Value", 0, new List<Origin>());
+    private records = createList<ResultBinding>();
+    readonly owned = new ResultBinding("Value", 0, createList<Origin>());
 
     private extend(this: mut<ResultBindings>, prefix: uint32, token: uint32): uint32 {
         const next = this.prefixes.count() + 1;
@@ -57,13 +57,13 @@ export class ResultBindings {
     }
 
     intern(this: mut<ResultBindings>, access: ResultAccess, origins: List<Origin>): ResultBinding {
-        if (origins.count() === 0) {
+        if (rowCount(origins) === 0) {
             if (access !== "Value") throw new Error("Loan without origin");
             return this.owned;
         }
         let prefix: uint32 = 0;
-        for (let slot: uint32 = 0; slot < origins.count(); slot += 1) {
-            const origin = origins.at(slot);
+        for (let slot: uint32 = 0; slot < rowCount(origins); slot += 1) {
+            const origin = rowAt(origins, slot);
             prefix = this.extend(prefix, origin.carried ? 1 : 0);
             prefix = this.extend(prefix, origin.shape === "Leaf" ? 0 : origin.shape === "Common" ? 1 : 2);
             prefix = this.extend(prefix, origin.access === "Read" ? 1 : origin.access === "Mut" ? 2 : 0);
@@ -75,11 +75,11 @@ export class ResultBindings {
             prefix = this.extend(prefix, origin.parameter === null ? 0 : origin.parameter + 1);
         }
         const mode = access === "Value" ? 0 : access === "Read" ? 1 : 2;
-        const position = this.records.count();
+        const position = rowCount(this.records);
         const previous = this.terminals.insert(prefix, mode, position);
-        if (previous !== null) return this.records.at(previous);
+        if (previous !== null) return rowAt(this.records, previous);
         const binding = new ResultBinding(access, position + 1, origins);
-        this.records.append(binding);
+        appendRow(this.records, binding);
         return binding;
     }
 }

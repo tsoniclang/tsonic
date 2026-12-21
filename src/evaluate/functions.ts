@@ -5,7 +5,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { aggregate, Callable, type Location } from "../types/value.js";
@@ -14,11 +14,11 @@ import { decision, type Frame } from "./frame.js";
 
 function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Activation,
     site: ChargeSite, reports: mut<Reports>): Location | null {
-    const path = new List<Action>();
+    let path = createList<Action>();
     let node = capture.site;
-    while (path.count() < capture.depth) {
+    while (rowCount(path) < capture.depth) {
         if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
-        path.append(decision(builder, node));
+        appendRow(path, decision(builder, node));
         node = syntax.ungroup(syntax.child(node, 0));
     }
     const outer = owner.captures;
@@ -29,7 +29,7 @@ function root(syntax: Syntax, builder: BodyBuilder, capture: Capture, owner: Act
     for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
         if (!reports.admitOperation(site)) return null;
         const value = place.read();
-        const step = path.at(rest - 1);
+        const step = rowAt(path, rest - 1);
         if (value === null || !aggregate(value)) throw new Error("Missing capture owner");
         if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
             if (value.fields === null) throw new Error("Missing captured field");
@@ -65,9 +65,9 @@ export class Functions {
             if (place === null) return null;
             environment.acquire(place);
         }
-        this.instances ??= new List<Captures>();
-        const key = this.instances.count();
-        this.instances.append(environment);
+        this.instances ??= createList<Captures>();
+        const key = rowCount(this.instances);
+        appendRow(this.instances, environment);
         return new Callable(type, frame.node, creator, key);
     }
 
@@ -97,6 +97,6 @@ export class Functions {
     environment(position: uint32 | null): Captures | null {
         if (position === null) return null;
         if (this.instances === null) throw new Error("Missing capture storage");
-        return this.instances.at(position);
+        return rowAt(this.instances, position);
     }
 }

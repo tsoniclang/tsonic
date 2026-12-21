@@ -12,7 +12,8 @@ import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -32,7 +33,7 @@ import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
 export class Statement {
-    readonly pending = new List<Visit>();
+    pending = createList<Visit>();
     checkPlaces = false;
     prepared: PreparedInputs | null = null;
     exits: OperandExits | null = null;
@@ -41,7 +42,7 @@ export class Statement {
     inactive: PairIndex | null = null;
     suspended: NodeId | null = null;
     failed = false;
-    inspect: Visit | null = null;
+    inspect = false;
 }
 
 function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
@@ -63,7 +64,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     suffix.blocked = call.blocked;
     suffix.literals = call.literals?.prefix() ?? null;
     suffix.alternatives = new Alternatives();
-    inquiry.pending.append(suffix);
+    appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
     const result = walk(syntax, bindings, headers, owner, builder, root, new LocalFlow(flow, locals.arrow), inquiry, null, reports);
     builder.preparation.inspectingArguments = false;
@@ -84,7 +85,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
     if (cursor.failed) {
         cursor.failed = false;
         cursor.suspended = null;
-        while (cursor.pending.count() !== 0) cursor.pending.pop();
+        while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
         return null;
     }
     if (cursor.suspended === null) {
@@ -110,31 +111,30 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const statement = new Visit(syntax, bindings, owner, root, requests !== null || (expressionBody && cursor.contract?.access === "Value"),
             destination, false, "Value", headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
-        cursor.pending.append(statement);
+        appendRow(cursor.pending, statement);
     }
     while (true) {
         const result = walk(syntax, bindings, headers, owner, builder, root, locals, cursor, requests, reports);
         if (cursor.suspended !== null) return null;
-        const call = cursor.inspect;
-        if (call === null) {
-            if (result === null) while (cursor.pending.count() !== 0) cursor.pending.pop();
+        if (!cursor.inspect) {
+            if (result === null) while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
             return result;
         }
-        cursor.inspect = null;
-        if (!inspectArguments(syntax, bindings, headers, owner, builder, call, locals, reports)) {
-            while (cursor.pending.count() !== 0) cursor.pending.pop();
+        cursor.inspect = false;
+        if (!inspectArguments(syntax, bindings, headers, owner, builder, editLast(cursor.pending), locals, reports)) {
+            while (rowCount(cursor.pending) !== 0) popRow(cursor.pending);
             return null;
         }
     }
 }
 
-function deliver(syntax: Syntax, cursor: mut<Statement>, pending: List<Visit>, source: NodeId, reports: mut<Reports>): boolean {
-    if (pending.count() === 0) {
+function deliver(syntax: Syntax, cursor: mut<Statement>, pending: mut<List<Visit>>, source: NodeId, reports: mut<Reports>): boolean {
+    if (rowCount(pending) === 0) {
         if (cursor.contract?.access === "Value") return true;
         reports.report(Finding.release("FINISH02", syntax.span(source), syntax.span(source)));
         return false;
     }
-    const parent = pending.at(pending.count() - 1);
+    let parent = editLast(pending);
     const kind = syntax.kind(parent.node);
     if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
         || parent.callee?.kind === "UnsafeOperation") {
@@ -159,7 +159,7 @@ function deliver(syntax: Syntax, cursor: mut<Statement>, pending: List<Visit>, s
 function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, requests: mut<NodeList> | null,
     reports: mut<Reports>): ExitKind | null {
-    const pending = cursor.pending;
+    let pending = cursor.pending;
     const definition = bindings.definition(owner);
     const initializer = requests !== null;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
@@ -167,18 +167,19 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
     const inspecting = builder.preparation.inspectingArguments;
     const form = syntax.kind(root);
     const annotation = form === "Let" || form === "Const" ? syntax.localType(root) : null;
-    const destination = pending.at(0).expected;
-    while (pending.count() !== 0) {
-        const visit = pending.at(pending.count() - 1);
-        const node = visit.node;
+    const destination = rowAt(pending, 0).expected;
+    while (rowCount(pending) !== 0) {
+        const depth = rowCount(pending);
+        let current = editLast(pending);
+        const node = current.node;
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
-        if (kind === "Call" && visit.next === 1) {
-            if (visit.callee?.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
+        if (kind === "Call" && current.next === 1) {
+            if (current.callee?.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
                 reports.report(Finding.external("UNSAFE02", syntax.span(node), null));
                 return null;
             }
-            visit.next = syntax.firstArgument(node);
+            current.next = syntax.firstArgument(node);
             const list = locals.writes.hasTransfers() ? syntax.typeArguments(node) : null;
             if (list !== null) {
                 const count = syntax.childCount(list);
@@ -194,79 +195,79 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         const end = kind === "For" ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
             : kind === "Member" || kind === "If" || kind === "While" ? 1 : syntax.childCount(node);
-        if (visit.next < end) {
-            if (visit.next === 1 || visit.next === 2) {
-                visit.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
+        if (current.next < end) {
+            if (current.next === 1 || current.next === 2) {
+                current.beforeArm(syntax, builder, definition, headers.types(), locals, reports);
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
-            const child = visit.callee?.kind === "UnsafeOperation"
-                ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, visit.slot(visit.next));
+            const child = current.callee?.kind === "UnsafeOperation"
+                ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind === "Member" ? "Receiver"
-                : kind === "Assign" && visit.next === 0 ? "Write"
-                : visit.update && visit.next === 0 ? "Update"
-                : kind === "GroupedExpression" ? visit.position
-                : kind === "Call" && visit.next === 0 ? "Callee" : "Value";
-            const left = kind === "Assign" && visit.next === 1 && locals.writes.owner !== null
+                : kind === "Assign" && current.next === 0 ? "Write"
+                : current.update && current.next === 0 ? "Update"
+                : kind === "GroupedExpression" ? current.position
+                : kind === "Call" && current.next === 0 ? "Callee" : "Value";
+            const left = kind === "Assign" && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
             const loanField = left?.kind === "FieldPlace" && left.installation !== "Value";
-            const result = visit.construction?.kind === "FixedArrayElements"
+            const result = current.construction?.kind === "FixedArrayElements"
                 || kind === "Await" || kind === "Yield"
                 || kind === "Throw" || (kind === "Return" && cursor.contract?.access === "Value")
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation) === "Value"))
-                || (kind === "Assign" && visit.next === 1 && !loanField) || (visit.resultPosition
-                && (visit.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && visit.next !== 0)));
-            let expected = visit.childType(syntax, bindings, headers, builder, reports);
+                || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
+                && (current.callee?.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
+            let expected = current.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
-            visit.next += 1;
-            let deferJoin = visit.deferJoin && (kind === "GroupedExpression"
-                || ((kind === "Conditional" || kind === "Coalesce") && visit.next > 1));
-            if (expected === null && (visit.callee?.kind === "Family" || visit.callee?.kind === "Methods")) {
+            current.next += 1;
+            let deferJoin = current.deferJoin && (kind === "GroupedExpression"
+                || ((kind === "Conditional" || kind === "Coalesce") && current.next > 1));
+            if (expected === null && (current.callee?.kind === "Family" || current.callee?.kind === "Methods")) {
                 const arrow = contextualArrow(syntax, bindings, owner, child, headers);
                 const expression = syntax.kind(syntax.ungroup(child));
                 const choice = expression === "Conditional" || expression === "Coalesce";
                 if (arrow !== null || choice) {
-                    const winner = visit.alternatives?.selected ?? null;
+                    const winner = current.alternatives?.selected ?? null;
                     if (winner !== null) {
-                        expected = headers.types().parameterType(winner.signature, visit.next - 1 - syntax.firstArgument(node));
+                        expected = headers.types().parameterType(winner.signature, current.next - 1 - syntax.firstArgument(node));
                     } else if (!inspecting) {
-                        visit.next -= 1;
-                        cursor.inspect = visit;
+                        current.next -= 1;
+                        cursor.inspect = true;
                         return null;
                     } else if (arrow !== null) {
                         if (!prepareInputs(syntax, bindings, headers, builder, locals, arrow.site, reports)) return null;
-                        visit.defer(arrow);
+                        current.defer(arrow);
                         continue;
-                    } else if (pending.count() === 1) deferJoin = true;
+                    } else if (depth === 1) deferJoin = true;
                 }
             }
-            if (visit.blocked) locals.writes.enter(false);
+            if (current.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             const operand = new Visit(syntax, bindings, owner, child, result, expected,
-                visit.checked || visit.callee?.kind === "OverflowScope", position, headers, builder, reports);
+                current.checked || current.callee?.kind === "OverflowScope", position, headers, builder, reports);
             operand.deferJoin = deferJoin;
-            operand.moving = visit.callee?.kind === "MoveOperation" || (kind === "GroupedExpression" && visit.moving);
-            if (visit.callee?.kind === "UnsafeOperation") operand.acknowledgement = node;
-            else if (kind === "GroupedExpression") operand.acknowledgement = visit.acknowledgement;
-            operand.inactiveRoot = visit.operandRegion(child);
-            operand.runtime = visit.runtime && !visit.blocked && visit.callee?.kind !== "ComptimeOperation";
-            pending.append(operand);
+            operand.moving = current.callee?.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
+            if (current.callee?.kind === "UnsafeOperation") operand.acknowledgement = node;
+            else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
+            operand.inactiveRoot = current.operandRegion(child);
+            operand.runtime = current.runtime && !current.blocked && current.callee?.kind !== "ComptimeOperation";
+            appendRow(pending, operand);
             if (reports.stopped()) return null;
             continue;
         }
-        pending.pop();
+        let visit = popRow(pending);
         if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
             const span = syntax.span(node);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
             let literal = new PendingLiteral(kind === "FloatLiteral");
             if (!literal.read(syntax, node, reports)) {
-                if (reports.stopped() || pending.count() === 0) return null;
+                if (reports.stopped() || rowCount(pending) === 0) return null;
                 continue;
             }
             let outer = node;
             let signed = false;
-            while (pending.count() !== 0) {
-                const wrapper = pending.at(pending.count() - 1).node;
+            while (rowCount(pending) !== 0) {
+                const wrapper = rowAt(pending, rowCount(pending) - 1).node;
                 const operation = syntax.kind(wrapper);
                 if (operation !== "GroupedExpression") {
                     if (signed || (operation !== "UnaryMinus" && operation !== "UnaryPlus")) break;
@@ -275,10 +276,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 }
                 if (inspecting && !reports.admitWork("candidate", 1, syntax.span(wrapper))) return null;
                 outer = wrapper;
-                pending.pop();
+                popRow(pending);
             }
-            if (pending.count() === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
-            pending.at(pending.count() - 1).defer(literal);
+            if (rowCount(pending) === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
+            editLast(pending).defer(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
@@ -298,7 +299,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 return visit.blocked ? "NoReturn" : "Normal";
             }
         }
-        if (inspecting && pending.count() === 0) {
+        if (inspecting && rowCount(pending) === 0) {
             if ((visit.callee?.kind !== "Family" && visit.callee?.kind !== "Methods") || visit.alternatives === null) {
                 throw new Error("Missing previewed call");
             }
@@ -314,8 +315,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         cursor.suspended = null;
         if (decision?.kind === "PendingChoice") {
-            if (!inspecting || pending.count() === 0) throw new Error("Choice outside argument preview");
-            const parent = pending.at(pending.count() - 1);
+            if (!inspecting || rowCount(pending) === 0) throw new Error("Choice outside argument preview");
+            let parent = editLast(pending);
             parent.defer(decision);
             parent.completeChild(syntax, visit.edges, visit.blocked);
             continue;
@@ -341,7 +342,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (!resumed) builder.decide(node, action);
             if (!inspecting && !resumed && action.kind === "Closure") {
                 cursor.suspended = node;
-                pending.append(visit);
+                appendRow(pending, visit);
                 return null;
             }
             if (cursor.prepared !== null && !visit.blocked
@@ -430,7 +431,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             if (obligation !== null && !deliver(syntax, cursor, pending, obligation, reports)) return null;
         }
-        if (pending.count() === 0) {
+        if (rowCount(pending) === 0) {
             if (action === null) return null;
             if (cursor.contract !== null) {
                 if (destination === null) throw new Error("Missing result destination");
@@ -466,7 +467,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             if (blocked) return "NoReturn";
             return kind === "Return" ? "Return" : "Normal";
         }
-        const parent = pending.at(pending.count() - 1);
+        let parent = editLast(pending);
         if (decision?.kind === "Methods") parent.callee = decision;
         if (visit.callee?.kind !== "OverflowScope" && (visit.protectedOperation
             || ((action?.kind === "Arithmetic" || action?.kind === "Convert") && action.policy === "Checked"))) {

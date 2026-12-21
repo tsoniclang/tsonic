@@ -4,7 +4,7 @@ import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -70,12 +70,12 @@ class BindingRows {
     variables = new PairIndex();
     inputs = new PairIndex();
     inputBinders = new PairIndex();
-    sources = new List<InputSource>();
+    sources = createList<InputSource>();
     members = new PairIndex();
     staticMembers = new PairIndex();
     decorators = new PairIndex();
     operators = new PairIndex();
-    operatorGroups = new List<OperatorGroup>();
+    operatorGroups = createList<OperatorGroup>();
     operatorMethods = new PairIndex();
     parameters = new PairIndex();
     wildcards = new PairIndex();
@@ -104,12 +104,15 @@ export class Bindings {
 
     core(): CoreCatalog { return this.rows.heads.core; }
 
-    captureCount(arrow: NodeId): uint32 { return this.rows.captures.uses(arrow)?.count() ?? 0; }
+    captureCount(arrow: NodeId): uint32 {
+        const uses = this.rows.captures.uses(arrow);
+        return uses === null ? 0 : rowCount(uses);
+    }
 
     capture(arrow: NodeId, index: uint32): CaptureUse {
         const uses = this.rows.captures.uses(arrow);
         if (uses === null) throw new RangeError("Missing capture");
-        return uses.at(index);
+        return rowAt(uses, index);
     }
 
     link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
@@ -243,7 +246,7 @@ export class Bindings {
         const index = this.rows.inputs.lookup(site.index(), 0);
         if (index === null) return null;
         if (this.rows.inputBinders.lookup(site.index(), 0) !== null && this.staticInput(site) === null) return null;
-        return this.rows.sources.at(index);
+        return rowAt(this.rows.sources, index);
     }
 
     originTerm(site: NodeId): boolean {
@@ -263,12 +266,12 @@ export class Bindings {
 
     operatorMethod(id: DeclarationId): OperatorGroup | null {
         const group = this.rows.operatorMethods.lookup(id.index(), 0);
-        return group === null ? null : this.rows.operatorGroups.at(group);
+        return group === null ? null : rowAt(this.rows.operatorGroups, group);
     }
 
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
         const group = this.rows.operators.lookup(owner.index(), operatorPosition(operator));
-        return group === null ? null : this.rows.operatorGroups.at(group).family;
+        return group === null ? null : rowAt(this.rows.operatorGroups, group).family;
     }
 
     decorator(id: DeclarationId): CoreDecorator | null {
@@ -427,10 +430,10 @@ function bindOperator(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>
     }
     const slot = operatorKey(syntax.spelling(name));
     if (slot === null) return reports.report(Finding.operator("OP01", syntax.span(name), syntax.span(base)));
-    const next = rows.operatorGroups.count();
+    const next = rowCount(rows.operatorGroups);
     const known = rows.operators.insert(owner.index(), operatorPosition(slot), next);
-    if (known === null) rows.operatorGroups.append(new OperatorGroup(table, slot, method));
-    else rows.operatorGroups.at(known).family.append(method, bindings.count());
+    if (known === null) appendRow(rows.operatorGroups, new OperatorGroup(table, slot, method));
+    else editRow(rows.operatorGroups, known).family.append(method, bindings.count());
     rows.operatorMethods.insert(method.index(), 0, known ?? next);
     return true;
 }
@@ -463,8 +466,8 @@ function bindInputs(syntax: Syntax, bindings: Bindings, rows: mut<BindingRows>, 
             source = value;
         }
         if (binder !== null) rows.inputBinders.insert(site.index(), 0, binder.index());
-        rows.inputs.insert(site.index(), 0, rows.sources.count());
-        rows.sources.append(source);
+        rows.inputs.insert(site.index(), 0, rowCount(rows.sources));
+        appendRow(rows.sources, source);
     }
 }
 

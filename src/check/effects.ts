@@ -4,7 +4,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -74,17 +74,16 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     reports: mut<Reports>): "Known" | "PendingWrite" | "PendingExit" | null {
     const types = headers.types();
     if (family === null) throw new Error("Missing overload family");
-    const iteration = writes.iteration();
     const dependencies = writes.choices();
-    if (iteration === null || dependencies === null) throw new Error("Unbound selection dependencies");
+    if (!writes.hasIteration() || dependencies === null) throw new Error("Unbound selection dependencies");
     const site = syntax.span(node);
-    const inputs = new List<View>();
-    const effects = new List<Effects>();
-    if (!reports.admitWork("flow", candidates.count(), site)) return null;
+    let inputs = createList<View>();
+    let effects = createList<Effects>();
+    if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
     let stops = false;
     let continues = false;
-    for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-        if (types.kind(types.resultType(candidates.at(index).signature)) === "Never") stops = true;
+    for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
+        if (types.kind(types.resultType(rowAt(candidates, index).signature)) === "Never") stops = true;
         else continues = true;
     }
     if (!continues) return "Known";
@@ -93,43 +92,43 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         const receiver = writes.locate(syntax, owner, builder.action(syntax.ungroup(action.target.base)));
         if (receiver !== null) {
             const effect = new Effects(receiver);
-            if (!reports.admitWork("flow", candidates.count(), site)) return null;
-            for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-                if (types.kind(types.resultType(candidates.at(index).signature)) === "Never") continue;
-                const method = family.method(candidates.at(index).position);
+            if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
+            for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
+                if (types.kind(types.resultType(rowAt(candidates, index).signature)) === "Never") continue;
+                const method = family.method(rowAt(candidates, index).position);
                 effect.include(method.access === "Mut" ? "Payload" : "Read");
             }
             varies = effect.common !== effect.possible;
-            effects.append(effect);
+            appendRow(effects, effect);
         }
     }
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
-        if (!reports.admitWork("flow", candidates.count(), site)) return null;
+        if (!reports.admitWork("flow", rowCount(candidates), site)) return null;
         const argument = syntax.ungroup(syntax.argument(node, slot));
         const place = writes.locate(syntax, owner, builder.action(argument));
         if (place === null) continue;
         const effect = new Effects(place);
-        const domain = types.parameterType(candidates.at(0).signature, slot);
+        const domain = types.parameterType(rowAt(candidates, 0).signature, slot);
         let distinct = false;
-        for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-            const signature = candidates.at(index).signature;
+        for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
+            const signature = rowAt(candidates, index).signature;
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
             if (types.kind(types.resultType(signature)) === "Never") continue;
-            const contract = headers.external.contract(syntax, family.at(candidates.at(index).position));
+            const contract = headers.external.contract(syntax, family.at(rowAt(candidates, index).position));
             effect.include(mutation(types, signature, slot, place, contract, false));
         }
         if (distinct) {
-            const read = iteration.read(argument);
-            if (read !== null) inputs.append(read);
+            const read = writes.iterationRead(argument);
+            if (read !== null) appendRow(inputs, read);
         }
         if (effect.common !== effect.possible) varies = true;
-        if (effect.possible !== "Read") effects.append(effect);
+        if (effect.possible !== "Read") appendRow(effects, effect);
     }
-    if ((!varies && !stops) || inputs.count() === 0) return "Known";
+    if ((!varies && !stops) || rowCount(inputs) === 0) return "Known";
     const source = dependencies.defer(node, site, inputs);
-    for (let index: uint32 = 0; index < effects.count(); index += 1) {
-        const effect = effects.at(index);
+    for (let index: uint32 = 0; index < rowCount(effects); index += 1) {
+        const effect = rowAt(effects, index);
         if (effect.common !== "Read" && !writes.invalidate(effect.place, effect.common === "Whole", site, reports)) return null;
         if (effect.common !== effect.possible && !writes.invalidate(effect.place, effect.possible === "Whole",
             site, reports, source)) return null;

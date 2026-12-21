@@ -4,7 +4,8 @@ import type { ReleaseSlot } from "../check/release.js";
 import { Control } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
 import type { uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import type { ContextRef, NodeRef, ScopeRef } from "./references.js";
@@ -25,7 +26,7 @@ class ProtectedRange {
     readonly next: uint32;
     readonly stream: uint32;
     readonly loops: uint32;
-    readonly pending = new List<Completion>();
+    pending = createList<Completion>();
     normal = false;
 
     constructor(outer: ScopeExits, next: uint32, stream: uint32, loops: uint32) {
@@ -41,17 +42,17 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     let count: uint32 = 0;
     let next: uint32 = 0;
     let stream: uint32 = 0;
-    const loops = new List<LoopRange>();
-    const protectedRanges = new List<ProtectedRange>();
+    let loops = createList<LoopRange>();
+    let protectedRanges = createList<ProtectedRange>();
     while (true) {
         const point = control.point();
         if (point === "End") break;
-        const region = protectedRanges.count() === 0 ? null : protectedRanges.at(protectedRanges.count() - 1);
+        let region = rowCount(protectedRanges) === 0 ? null : editLast(protectedRanges);
         if (point === "Protect") {
             const statement = control.statement();
             const child = ranges.exits(bindings.scopeOf(syntax.tryBody(statement)));
             if (child === null) throw new Error("Missing protected exits");
-            protectedRanges.append(new ProtectedRange(root, next, stream, loops.count()));
+            appendRow(protectedRanges, new ProtectedRange(root, next, stream, rowCount(loops)));
             root = child;
             next = 0;
             stream = 0;
@@ -62,7 +63,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const frame = control.handler();
             const action = bodies.actionAt(frame.node);
             if (region === null || action?.kind !== "Try" || frame.body.index() !== root.block.index()
-                || next !== root.after - root.first || region.loops !== loops.count()) throw new Error("Invalid protected range");
+                || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
             const caught = syntax.catchBody(frame.node);
             const finalizer = syntax.finallyBody(frame.node);
             const first = frame.body.index() === syntax.tryBody(frame.node).index();
@@ -71,7 +72,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             for (let position: uint32 = 0; position < next; position += 1) {
                 const exit = root.exit(position);
                 if (first && caught !== null && exit.kind === "Throw") continue;
-                region.pending.append(exit);
+                appendRow(region.pending, exit);
             }
             const following = first && caught !== null ? caught : last ? null : finalizer;
             if (following !== null) {
@@ -84,18 +85,18 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             }
             const resumes = !last || control.live();
             if (action.resumes !== resumes || action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
-            protectedRanges.pop();
-            const parent = protectedRanges.count() === 0 ? null : protectedRanges.at(protectedRanges.count() - 1);
-            next = region.next;
-            root = region.outer;
-            stream = region.stream;
-            for (let index: uint32 = 0; index < region.pending.count(); index += 1) {
-                const exit = region.pending.at(index);
+            const completed = popRow(protectedRanges);
+            const parent = rowCount(protectedRanges) === 0 ? null : rowAt(protectedRanges, rowCount(protectedRanges) - 1);
+            next = completed.next;
+            root = completed.outer;
+            stream = completed.stream;
+            for (let index: uint32 = 0; index < rowCount(completed.pending); index += 1) {
+                const exit = rowAt(completed.pending, index);
                 if (!resumes && finalizer !== null && exit.kind !== "NoReturn" && exit.source.index() < finalizer.index()) continue;
                 stream += 1;
-                if ((exit.kind === "Break" || exit.kind === "Continue") && parent?.loops !== loops.count()) {
+                if ((exit.kind === "Break" || exit.kind === "Continue") && parent?.loops !== rowCount(loops)) {
                     control.resumeJump(exit.kind);
-                    if (exit.kind === "Break") loops.at(loops.count() - 1).breaks += 1;
+                    if (exit.kind === "Break") editLast(loops).breaks += 1;
                     continue;
                 }
                 const observed = root.exit(next);
@@ -113,7 +114,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                     || bindings.ownerOf(scope)?.index() !== ranges.declaration.index()) throw new Error("Wrong loop binding");
                 count += 1;
             }
-            loops.append(new LoopRange(stream, next));
+            appendRow(loops, new LoopRange(stream, next));
             stream = 0;
             const initial = syntax.loopInitializer(node);
             const stop = initial !== null && next < root.exitCount() && root.exit(next).source.index() === initial.index();
@@ -136,7 +137,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (point === "Back") {
             const node = control.loop();
             if (node === null) throw new Error("Missing loop");
-            const range = loops.pop();
+            const range = popRow(loops);
             const step = syntax.loopStep(node);
             if (step !== null && next < root.exitCount() && root.exit(next).source.index() === step.index()) {
                 if (!control.stepLive() || root.exit(next).kind !== "NoReturn") throw new Error("Invalid loop update exit");
@@ -185,12 +186,12 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (action?.kind !== kind || action.target.index() !== control.loop()?.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
-                if (region !== null && region.loops === loops.count()) {
+                if (region !== null && region.loops === rowCount(loops)) {
                     const jump = root.exit(next);
                     if (jump.source.index() !== statement.index() || jump.kind !== kind) throw new Error("Crossed protected jump");
                     next += 1;
                 } else {
-                    if (kind === "Break") loops.at(loops.count() - 1).breaks += 1;
+                    if (kind === "Break") editLast(loops).breaks += 1;
                     control.jump(kind);
                 }
             }
@@ -258,11 +259,11 @@ export class ExitRange {
         this.#context = context;
     }
 
-    cleanupCount(): uint32 { return this.#cleanups?.count() ?? 0; }
+    cleanupCount(): uint32 { return this.#cleanups === null ? 0 : rowCount(this.#cleanups); }
 
     #cleanup(index: uint32): ReleaseSlot {
         if (this.#cleanups === null) throw new RangeError("Invalid cleanup");
-        return this.#cleanups.at(index);
+        return rowAt(this.#cleanups, index);
     }
 
     cleanupSource(index: uint32): NodeRef {

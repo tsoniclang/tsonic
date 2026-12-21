@@ -1,6 +1,7 @@
 import { NodeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BranchOutcome } from "./operations.js";
 
@@ -86,8 +87,8 @@ export class Control {
     private readonly syntax: Syntax;
     private readonly end: uint32;
     private index: uint32;
-    private pending = new List<Block | Fork | Loop | Protection>();
-    private loops = new List<Loop>();
+    private pending = createList<Block | Fork | Loop | Protection>();
+    private loops = createList<Loop>();
     private reachable = true;
     private proof: uint32 = nextStatement | nextOrBreak;
 
@@ -102,14 +103,14 @@ export class Control {
     provesFallthrough(): boolean { return (this.proof & nextStatement) !== 0; }
 
     private branch(): Fork {
-        const frame = this.pending.at(this.pending.count() - 1);
+        const frame = rowAt(this.pending, rowCount(this.pending) - 1);
         if (frame.kind !== "Fork") throw new Error("Expected pending branch");
         return frame;
     }
 
     point(): "Protect" | "Handler" | "Enter" | "Leave" | "Open" | "Back" | "Statement" | "Alternate" | "Join" | "End" {
-        if (this.pending.count() !== 0) {
-            const frame = this.pending.at(this.pending.count() - 1);
+        if (rowCount(this.pending) !== 0) {
+            const frame = rowAt(this.pending, rowCount(this.pending) - 1);
             const first = frame.kind === "Fork" && frame.leavesThen === null;
             const boundary = first ? frame.alternate : frame.end;
             if (this.index > boundary) throw new Error("Skipped control edge");
@@ -125,23 +126,23 @@ export class Control {
 
     protect(this: mut<Control>): void {
         const region = new Protection(this.syntax, this.statement(), this.proof);
-        this.pending.append(region);
+        appendRow(this.pending, region);
         this.index = region.body.index();
     }
 
     handler(this: mut<Control>): mut<Protection> {
-        const frame = this.pending.at(this.pending.count() - 1);
+        let frame = editLast(this.pending);
         if (frame.kind !== "Protection") throw new Error("Missing protected region");
         return frame;
     }
 
     section(this: mut<Control>, body: NodeId | null, live: boolean): void {
-        const region = this.handler();
+        let region = this.handler();
         this.reachable = live;
         this.proof = (live ? region.priorProof : terminalProof(region.priorProof)) | terminalProof(this.proof);
         if (body === null) {
-            this.pending.pop();
             this.index = this.syntax.subtreeEnd(region.node);
+            popRow(this.pending);
         } else {
             region.body = body;
             region.end = this.syntax.subtreeEnd(body);
@@ -150,7 +151,7 @@ export class Control {
     }
 
     loop(): NodeId | null {
-        return this.loops.count() === 0 ? null : this.loops.at(this.loops.count() - 1).node;
+        return rowCount(this.loops) === 0 ? null : rowAt(this.loops, rowCount(this.loops) - 1).node;
     }
 
     open(this: mut<Control>, initialStop: boolean, outcome: BranchOutcome, pending: boolean = false): void {
@@ -158,8 +159,8 @@ export class Control {
         const reached = this.reachable && !initialStop;
         const loop = new Loop(this.syntax, node, this.reachable, reached && (outcome === "Either" || outcome === "Else"),
             pending && outcome === "Either", this.proof);
-        this.pending.append(loop);
-        this.loops.append(loop);
+        appendRow(this.pending, loop);
+        appendRow(this.loops, loop);
         this.reachable = reached && (outcome === "Either" || outcome === "Then");
         this.proof = this.reachable ? nextStatement | nextOrBreak : 0;
         this.index = this.syntax.loopBody(node).index();
@@ -171,19 +172,19 @@ export class Control {
     }
 
     resumeJump(this: mut<Control>, kind: "Break" | "Continue"): void {
-        const loop = this.loops.at(this.loops.count() - 1);
+        let loop = editLast(this.loops);
         if (kind === "Break") {
             loop.exits = true;
             if ((this.proof & nextOrBreak) !== 0) this.proof = loopBreak | nextOrBreak;
         } else loop.steps = true;
     }
 
-    stepLive(): boolean { return this.reachable || this.loops.at(this.loops.count() - 1).steps; }
-    skips(): boolean { return this.loops.at(this.loops.count() - 1).skips; }
+    stepLive(): boolean { return this.reachable || rowAt(this.loops, rowCount(this.loops) - 1).steps; }
+    skips(): boolean { return rowAt(this.loops, rowCount(this.loops) - 1).skips; }
 
     close(this: mut<Control>, repeat: boolean): void {
-        const loop = this.loops.pop();
-        const frame = this.pending.pop();
+        const loop = popRow(this.loops);
+        const frame = popRow(this.pending);
         if (frame.kind !== "Loop" || loop.node.index() !== frame.node.index()) throw new Error("Wrong loop");
         this.reachable = repeat ? loop.entered : loop.skips || loop.exits;
         const exits = (loop.skips && !loop.pending) || (this.proof & loopBreak) !== 0;
@@ -193,12 +194,12 @@ export class Control {
 
     enter(this: mut<Control>, first: uint32): void {
         const block = this.statement();
-        this.pending.append(new Block(block, this.syntax.subtreeEnd(block), first));
+        appendRow(this.pending, new Block(block, this.syntax.subtreeEnd(block), first));
         this.index += 1;
     }
 
     leave(this: mut<Control>): Block {
-        const block = this.pending.pop();
+        const block = popRow(this.pending);
         if (block.kind !== "Block" || block.end !== this.index) throw new Error("Expected closing block");
         return block;
     }
@@ -216,7 +217,7 @@ export class Control {
             this.index = this.syntax.subtreeEnd(node);
             return;
         }
-        this.pending.append(new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither",
+        appendRow(this.pending, new Fork(this.syntax, node, this.reachable && outcome !== "Then" && outcome !== "Neither",
             pending && outcome === "Either", this.proof));
         this.reachable = this.reachable && outcome !== "Else" && outcome !== "Neither";
         if (!this.reachable) this.proof = terminalProof(this.proof);
@@ -241,6 +242,6 @@ export class Control {
         const branch = this.branch();
         this.proof = branch.pending ? branch.thenProof & this.proof : branch.thenProof | this.proof;
         this.reachable = this.thenContinues() || this.reachable;
-        this.pending.pop();
+        popRow(this.pending);
     }
 }

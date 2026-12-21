@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -21,7 +21,7 @@ export class HeaderTask {
     readonly kind: "Header" = "Header";
     readonly declaration: DeclarationId;
     readonly domain: boolean;
-    readonly inputs = new List<Prerequisite>();
+    inputs = createList<Prerequisite>();
     next: uint32 = 0;
     done = false;
     failed = false;
@@ -34,28 +34,28 @@ export class HeaderTask {
 }
 
 export class HeaderInputs {
-    private tasks = new List<HeaderTask>();
+    private tasks = createList<HeaderTask>();
     private byOwner = new PairIndex();
 
-    count(): uint32 { return this.tasks.count(); }
+    count(): uint32 { return rowCount(this.tasks); }
 
-    at(position: uint32): HeaderTask { return this.tasks.at(position); }
+    at(position: uint32): HeaderTask { return rowAt(this.tasks, position); }
 
     private lookup(id: DeclarationId, domain: boolean): HeaderTask | null {
         const index = this.byOwner.lookup(id.index(), domain ? 1 : 0);
-        return index === null ? null : this.tasks.at(index);
+        return index === null ? null : rowAt(this.tasks, index);
     }
 
     failed(id: DeclarationId): boolean { return this.lookup(id, false)?.failed === true; }
 
     finish(this: mut<HeaderInputs>): void {
-        if (this.tasks.count() === 0) return;
-        this.tasks = new List<HeaderTask>();
+        if (rowCount(this.tasks) === 0) return;
+        this.tasks = createList<HeaderTask>();
         this.byOwner = new PairIndex();
     }
 
     pending(id: DeclarationId): HeaderTask | null {
-        if (this.tasks.count() === 0) return null;
+        if (rowCount(this.tasks) === 0) return null;
         const task = this.lookup(id, false);
         return task === null || task.done ? null : task;
     }
@@ -65,10 +65,10 @@ export class HeaderInputs {
         let task = this.lookup(id, domain);
         if (task === null) {
             task = new HeaderTask(id, domain);
-            this.byOwner.insert(id.index(), domain ? 1 : 0, this.tasks.count());
-            this.tasks.append(task);
+            this.byOwner.insert(id.index(), domain ? 1 : 0, rowCount(this.tasks));
+            appendRow(this.tasks, task);
         }
-        task.inputs.append(new Prerequisite(site, target));
+        appendRow(task.inputs, new Prerequisite(site, target));
     }
 
     private collect(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId,

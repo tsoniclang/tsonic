@@ -1,33 +1,54 @@
-import { isUint32, type mut, type uint32 } from "./core.js";
+import { invalidRange, isUint32, type mut, type uint32 } from "./core.js";
 
-export class List<Value> {
+class List<in out Value> {
     readonly #values: Value[] = [];
 
-    count(): uint32 {
-        return this.#values.length;
+    private constructor() {}
+
+    static createList<Value>(): List<Value> {
+        return new List<Value>();
     }
 
-    append(this: mut<List<Value>>, item: Value): void {
-        if (this.count() === 0xffff_ffff) throw new RangeError("No admitted row remaining");
-        this.#values.push(item);
+    static rowCount<Value>(rows: List<Value>): uint32 {
+        return rows.#values.length;
     }
 
-    replace(this: mut<List<Value>>, position: uint32, item: Value): void {
-        if (!isUint32(position) || position >= this.count()) throw new RangeError("Invalid list position");
-        this.#values[position] = item;
+    static appendRow<Value>(rows: mut<List<Value>>, item: Value): void {
+        if (rows.#values.length === 0xffff_ffff) invalidRange("No admitted row remaining");
+        if (item === undefined) invalidRange("Missing row");
+        rows.#values.push(item);
     }
 
-    pop(this: mut<List<Value>>): Value {
-        if (this.count() === 0) throw new RangeError("Empty list");
-        const value = this.#values.pop();
+    static replaceRow<Value>(rows: mut<List<Value>>, position: uint32, item: Value): void {
+        if (!isUint32(position) || position >= rows.#values.length) invalidRange("Invalid list position");
+        if (item === undefined) invalidRange("Missing row");
+        rows.#values[position] = item;
+    }
+
+    static popRow<Value>(rows: mut<List<Value>>): Value {
+        if (rows.#values.length === 0) invalidRange("Empty list");
+        const value = rows.#values.pop();
         if (value === undefined) throw new Error("Missing admitted item");
         return value;
     }
 
-    at(position: uint32): Value {
-        if (!isUint32(position) || position >= this.count()) throw new RangeError("Invalid list position");
-        const value = this.#values[position];
+    static rowAt<Value>(rows: List<Value>, position: uint32): Value {
+        if (!isUint32(position) || position >= rows.#values.length) invalidRange("Invalid list position");
+        const value = rows.#values[position];
         if (value === undefined) throw new Error("Missing admitted item");
         return value;
+    }
+
+    static editRow<Value>(rows: mut<List<Value>>, position: uint32): mut<Value> {
+        return rowAt(rows, position);
     }
 }
+
+export type { List };
+export const createList = List.createList;
+export const rowCount = List.rowCount;
+export const appendRow = List.appendRow;
+export const replaceRow = List.replaceRow;
+export const popRow = List.popRow;
+export const rowAt = List.rowAt;
+export const editRow = List.editRow;

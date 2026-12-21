@@ -1,7 +1,7 @@
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -23,7 +23,8 @@ class Round {
 
     constructor(iteration: Iteration, builder: BodyBuilder, headers: Headers, reports: mut<Reports>,
         scopes: CheckedScopes | null, locals: LocalFlow) {
-        this.transfers = intercept(locals.handler, null)?.transfers.count() ?? 0;
+        const handler = intercept(locals.handler, null);
+        this.transfers = handler === null ? 0 : rowCount(handler.transfers);
         this.iteration = iteration;
         this.decisions = builder.mark();
         this.obligations = headers.mark();
@@ -35,7 +36,7 @@ class Round {
 export class Repetition {
     readonly node: NodeId;
     readonly previous: List<Completion>;
-    exits = new List<Completion>();
+    exits = createList<Completion>();
     private initialStop: NodeId | null = null;
     private before = true;
     private initialValid = true;
@@ -67,7 +68,7 @@ export class Repetition {
         const reached = control.live() && this.initialStop === null;
         if (this.round === null) {
             this.valid = this.initialValid;
-            if (this.initialStop !== null && control.live()) this.exits.append(new Completion("NoReturn", this.initialStop));
+            if (this.initialStop !== null && control.live()) appendRow(this.exits, new Completion("NoReturn", this.initialStop));
             const iteration = writes.beginIteration(syntax.loopBody(node), site, reports);
             if (iteration === null) return false;
             this.round = new Round(iteration, builder, headers, reports, ranges, locals);
@@ -77,7 +78,7 @@ export class Repetition {
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports);
         if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
-        if (result === "NoReturn" && reached) this.exits.append(new Completion("NoReturn", node));
+        if (result === "NoReturn" && reached) appendRow(this.exits, new Completion("NoReturn", node));
         const action = builder.action(node);
         const branch = action?.kind === "Branch" ? action : null;
         control.open(this.initialStop !== null, branch?.outcome ?? "Either", locals.pendingTruth());
@@ -120,7 +121,7 @@ export class Repetition {
             if (cursor.suspended !== null || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
             if (backLive && completion === "NoReturn") {
-                this.exits.append(new Completion("NoReturn", step));
+                appendRow(this.exits, new Completion("NoReturn", step));
                 backLive = false;
             }
         }
@@ -144,17 +145,17 @@ export class Repetition {
             locals.forgetConstants();
             ranges?.rewind(syntax, bindings, this.node, round.releases);
             intercept(locals.handler, null)?.rewind(round.transfers);
-            this.exits = new List<Completion>();
+            this.exits = createList<Completion>();
             control.close(true);
             return "Repeat";
         }
-        if (!reports.admitWork("flow", this.exits.count(), site)) return null;
-        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? new List<Completion>() : null;
-        for (let index: uint32 = 0; index < this.exits.count(); index += 1) {
-            const edge = this.exits.at(index);
+        if (!reports.admitWork("flow", rowCount(this.exits), site)) return null;
+        const scope = syntax.kind(this.node) === "For" && !builder.preparation.trial() ? createList<Completion>() : null;
+        for (let index: uint32 = 0; index < rowCount(this.exits); index += 1) {
+            const edge = rowAt(this.exits, index);
             if (edge.kind === "Continue") continue;
-            if (scope !== null) scope.append(edge);
-            if (edge.kind !== "Break") this.previous.append(edge);
+            if (scope !== null) appendRow(scope, edge);
+            if (edge.kind !== "Break") appendRow(this.previous, edge);
         }
         if (scope !== null) {
             if (ranges === null) throw new Error("Missing loop scope");

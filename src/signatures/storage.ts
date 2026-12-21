@@ -2,7 +2,8 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -40,7 +41,7 @@ class Projection {
 
 class Frame {
     readonly schema: Schema;
-    readonly pending = new List<Projection>();
+    pending = createList<Projection>();
     private next: uint32;
 
     constructor(schema: Schema) {
@@ -49,7 +50,7 @@ class Frame {
     }
 
     take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations): Projection | null {
-        if (this.pending.count() !== 0) return this.pending.pop();
+        if (rowCount(this.pending) !== 0) return popRow(this.pending);
         while (this.next < bindings.count() && syntax.containingDeclaration(this.next) === this.schema.owner.index()) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
@@ -64,7 +65,7 @@ class Frame {
 
 export class Storage {
     private known = new PairIndex();
-    private schemas = new List<Schema>();
+    private schemas = createList<Schema>();
     private visited = new PairIndex();
     private substitutions = new Substitutions(null);
 
@@ -78,7 +79,7 @@ export class Storage {
         const fixed = types.specializedStorage(type);
         if (fixed) {
             const previous = this.known.lookup(owner.index(), type.index());
-            if (previous !== null) return this.schemas.at(previous);
+            if (previous !== null) return rowAt(this.schemas, previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork("storage", width, syntax.span(definition))) return null;
             const argumentsList = new TypeList();
@@ -88,13 +89,13 @@ export class Storage {
             }
             instance = types.nominal(owner, argumentsList, "Nominal");
         }
-        const next = this.schemas.count();
+        const next = rowCount(this.schemas);
         const prior = this.known.insert(owner.index(), instance.index(), next);
         if (fixed && instance.index() !== type.index()) this.known.insert(owner.index(), type.index(), prior ?? next);
-        if (prior !== null) return this.schemas.at(prior);
+        if (prior !== null) return rowAt(this.schemas, prior);
         if (fixed && !reports.admitWork("storage", syntax.childCount(definition), syntax.span(definition))) return null;
         const schema = new Schema(owner, instance, fixed);
-        this.schemas.append(schema);
+        appendRow(this.schemas, schema);
         return schema;
     }
 
@@ -128,14 +129,14 @@ export class Storage {
         if (initial === null) return false;
         if (initial.finished) return true;
         initial.started = true;
-        const pending = new List<Frame>();
-        pending.append(new Frame(initial));
-        while (pending.count() !== 0) {
-            const frame = pending.at(pending.count() - 1);
+        let pending = createList<Frame>();
+        appendRow(pending, new Frame(initial));
+        while (rowCount(pending) !== 0) {
+            let frame = editLast(pending);
             const item = frame.take(syntax, bindings, annotations);
             if (item === null) {
                 frame.schema.finished = true;
-                pending.pop();
+                popRow(pending);
                 continue;
             }
             const origin = syntax.span(syntax.fieldType(bindings.definition(item.field)));
@@ -158,8 +159,8 @@ export class Storage {
                 if (target === null) return false;
                 if (!target.started) {
                     target.started = true;
-                    frame.pending.append(item.instantiate ? new Projection(item.field, type, false) : item);
-                    pending.append(new Frame(target));
+                    appendRow(frame.pending, item.instantiate ? new Projection(item.field, type, false) : item);
+                    appendRow(pending, new Frame(target));
                     continue;
                 }
                 if (!target.finished) {
@@ -170,17 +171,17 @@ export class Storage {
                 const count = target.stored.count();
                 if (!reports.admitWork("storage", count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
-                    frame.pending.append(new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
+                    appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
             } else if (kind === "FixedArray") {
                 if (types.size(types.extent(type)) === 0 || this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
-                frame.pending.append(new Projection(item.field, types.argument(type, 0), false));
+                appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
             } else if (kind === "Union") {
                 if (this.visited.insert(schema.instance.index(), type.index(), 0) !== null) continue;
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork("storage", count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
-                    frame.pending.append(new Projection(item.field, types.alternative(type, end - 1), false));
+                    appendRow(frame.pending, new Projection(item.field, types.alternative(type, end - 1), false));
                 }
             } else if (kind === "Variable") {
                 const variable = types.variable(type);

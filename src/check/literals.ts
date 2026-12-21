@@ -4,7 +4,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { Literal, readLiteral } from "../types/literals.js";
@@ -151,20 +151,20 @@ export class PendingChoice {
 
     mismatch(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
-        const pending = new List<ChoiceArm | PendingChoice>();
-        pending.append(this);
-        while (pending.count() !== 0) {
+        let pending = createList<ChoiceArm | PendingChoice>();
+        appendRow(pending, this);
+        while (rowCount(pending) !== 0) {
             if (!reports.admitWork("candidate", 1, site)) return null;
-            const arm = pending.pop();
+            const arm = popRow(pending);
             if (arm.kind === "Arm") {
                 if (builder.fit(syntax, arm.site, formal, arm.type, null, reports)) continue;
                 if (reports.stopped() || builder.preparation.pending()) return null;
                 const joined = PendingChoice.joined(syntax, builder, types, arm.site, arm.type, formal);
                 if (joined === null) return arm;
-                pending.append(joined);
+                appendRow(pending, joined);
             } else {
-                pending.append(arm.right);
-                pending.append(arm.left);
+                appendRow(pending, arm.right);
+                appendRow(pending, arm.left);
             }
         }
         return null;
@@ -174,13 +174,13 @@ export class PendingChoice {
 export type PendingOperand = PendingLiteral | PendingArrow | PendingChoice;
 
 export class PendingOperands {
-    private values = new List<PendingOperand | null>();
+    private values = createList<PendingOperand | null>();
     private contextual = false;
 
     add(this: mut<PendingOperands>, slot: uint32, operand: PendingOperand): void {
-        if (slot < this.values.count()) throw new Error("Repeated pending argument");
-        while (slot > this.values.count()) this.values.append(null);
-        this.values.append(operand);
+        if (slot < rowCount(this.values)) throw new Error("Repeated pending argument");
+        while (slot > rowCount(this.values)) appendRow(this.values, null);
+        appendRow(this.values, operand);
         if (operand.kind === "Arrow") this.contextual = true;
     }
 
@@ -188,30 +188,30 @@ export class PendingOperands {
 
     prefix(): PendingOperands {
         const copy = new PendingOperands();
-        for (let slot: uint32 = 0; slot < this.values.count(); slot += 1) {
-            const value = this.values.at(slot);
+        for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) {
+            const value = rowAt(this.values, slot);
             if (value !== null) copy.add(slot, value);
         }
         return copy;
     }
 
     at(slot: uint32): PendingLiteral | null {
-        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
         return operand?.kind === "Literal" ? operand : null;
     }
 
     arrow(slot: uint32): PendingArrow | null {
-        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
         return operand?.kind === "Arrow" ? operand : null;
     }
 
     choice(slot: uint32): PendingChoice | null {
-        const operand = slot >= this.values.count() ? null : this.values.at(slot);
+        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
         return operand?.kind === "PendingChoice" ? operand : null;
     }
 
     has(slot: uint32): boolean {
-        return slot < this.values.count() && this.values.at(slot) !== null;
+        return slot < rowCount(this.values) && rowAt(this.values, slot) !== null;
     }
 }
 

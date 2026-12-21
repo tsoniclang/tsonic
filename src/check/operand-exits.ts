@@ -1,7 +1,8 @@
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -42,7 +43,7 @@ export class OperandExit {
     }
 
     retain(this: mut<OperandExit>, source: NodeId, need: "Value" | "Cleanup"): void {
-        (this.cleanup ??= new List<Cleanup>()).append(new Cleanup(source, need));
+        appendRow((this.cleanup ??= createList<Cleanup>()), new Cleanup(source, need));
     }
 
     complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, mark: uint32, reports: mut<Reports>): boolean {
@@ -51,9 +52,9 @@ export class OperandExit {
         if (this.cleanup === null) return true;
         const loans = writes.loans;
         if (loans === null) throw new Error("Missing operand loans");
-        if (!reports.admitWork("flow", this.cleanup.count(), site)) return false;
-        for (let index: uint32 = 0; index < this.cleanup.count(); index += 1) {
-            const slot = this.cleanup.at(index);
+        if (!reports.admitWork("flow", rowCount(this.cleanup), site)) return false;
+        for (let index: uint32 = 0; index < rowCount(this.cleanup); index += 1) {
+            const slot = rowAt(this.cleanup, index);
             const invalid = loans.invalid(writes, slot.source, null, site, reports, slot.need);
             if (reports.stopped()) return false;
             if (invalid === null) continue;
@@ -65,23 +66,22 @@ export class OperandExit {
 
 export class OperandExits {
     private readonly positions = new PairIndex();
-    private readonly entries = new List<OperandExit>();
+    private entries = createList<OperandExit>();
     private cuts = false;
 
     suspends(): boolean { return this.cuts; }
 
     record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): mut<OperandExit> {
-        const edge = new OperandExit(node, boundary, close);
-        if (this.positions.insert(node.index(), close ? 1 : 0, this.entries.count()) !== null) {
+        if (this.positions.insert(node.index(), close ? 1 : 0, rowCount(this.entries)) !== null) {
             throw new Error("Duplicate operand exit");
         }
         if (close) this.cuts = true;
-        this.entries.append(edge);
-        return edge;
+        appendRow(this.entries, new OperandExit(node, boundary, close));
+        return editLast(this.entries);
     }
 
     at(node: NodeId, close: boolean): OperandExit | null {
         const slot = this.positions.lookup(node.index(), close ? 1 : 0);
-        return slot === null ? null : this.entries.at(slot);
+        return slot === null ? null : rowAt(this.entries, slot);
     }
 }

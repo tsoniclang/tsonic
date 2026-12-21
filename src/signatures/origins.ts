@@ -4,7 +4,7 @@ import { loanPaths, type LoanPath } from "./origin-paths.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ParameterList, ReceiverAccess, Types } from "../types/formation.js";
@@ -103,7 +103,7 @@ function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeI
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
     const leaves = loanPaths(syntax, bindings, annotation, null, reports);
-    return leaves !== null && leaves.count() > 0;
+    return leaves !== null && rowCount(leaves) > 0;
 }
 
 function eligible(receiver: ReceiverAccess | null, parameters: ParameterList, slot: uint32,
@@ -153,16 +153,16 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
             }
         }
     }
-    const first = origins.count();
+    const first = rowCount(origins);
     for (let slot: uint32 = 0; slot <= count; slot += 1) {
         if (term === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
             const carried = transferable.lookup(slot, 0) !== null;
             if (carried && !reports.admitWork("headers", path.fields.count(), syntax.span(annotation))) return false;
             const depth = carried ? inputDepth(bindings, types, owner, path, slot === 0 ? null : parameters.types.at(slot - 1)) : null;
-            origins.append(new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth));
+            appendRow(origins, new Origin(path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth));
         }
     }
-    const added = origins.count() - first;
+    const added = rowCount(origins) - first;
     if (term === null && added === 0 && path.access === "Value") return true;
     if (added !== 0 && (term !== null || added === 1)) return true;
     invalid(syntax, annotation, reports);
@@ -191,14 +191,14 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     }
     const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, reports);
     if (paths === null) return null;
-    if (paths.count() === 0) return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
+    if (rowCount(paths) === 0) return term === null ? types.bindings.owned : invalid(syntax, annotation, reports);
     const transferable = new PairIndex();
     const count = parameters.types.count();
     if (!reports.admitWork("headers", count, syntax.span(annotation))) return null;
     if (receiver === "Owned" && owner !== null) {
         const fields = loanPaths(syntax, bindings, signature, owner, reports);
         if (fields === null) return null;
-        if (fields.count() !== 0) transferable.insert(0, 0, 0);
+        if (rowCount(fields) !== 0) transferable.insert(0, 0, 0);
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (parameters.access(slot) === "OwnedArgument"
@@ -208,9 +208,9 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         if (reports.stopped()) return null;
     }
     const maps = new OriginMaps();
-    const origins = new List<Origin>();
-    for (let index: uint32 = 0; index < paths.count(); index += 1) {
-        const path = paths.at(index);
+    let origins = createList<Origin>();
+    for (let index: uint32 = 0; index < rowCount(paths); index += 1) {
+        const path = rowAt(paths, index);
         const source = constructing ? syntax.fieldType(bindings.definition(path.fields.at(0))) : annotation;
         let selected = constructing ? written(syntax, positions, source) : term;
         const start = constructing ? 1 : 0;

@@ -1,7 +1,8 @@
 import { assignment, type UpdateToken } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Completions } from "./events.js";
 import { type Operator, readExpression, startsExpression } from "./expressions.js";
 import { binding, failure, keyword, word } from "./grammar.js";
@@ -75,7 +76,7 @@ class Statement {
 class Expression {
     readonly kind: "Expression" = "Expression";
     readonly depth: uint32;
-    operators = new List<Operator>();
+    operators = createList<Operator>();
 
     constructor(depth: uint32) {
         this.depth = depth;
@@ -145,8 +146,8 @@ function statement(scanner: mut<Scanner>, events: mut<Completions>, pending: mut
             && scanner.kind() !== "RBrace" && scanner.kind() !== "End");
         form = returned ? "Return" : part === "Update" ? "ForUpdate" : "ExpressionStatement";
     }
-    pending.append(new Statement(part, depth, first, start, site.end(), form));
-    if (expression) pending.append(new Expression(depth));
+    appendRow(pending, new Statement(part, depth, first, start, site.end(), form));
+    if (expression) appendRow(pending, new Expression(depth));
     return true;
 }
 
@@ -159,7 +160,7 @@ function finish(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<Li
     } else if ((form === "ExpressionStatement" || form === "ForUpdate") && assignment(token)) {
         if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
         current.update = token;
-        pending.append(new Expression(current.depth));
+        appendRow(pending, new Expression(current.depth));
         return true;
     }
     const explicit = token === "Semicolon" && current.part !== "Update";
@@ -173,7 +174,7 @@ function finish(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<Li
     const end = explicit ? scanner.end() : current.first === events.count() ? current.keywordEnd
         : events.at(events.count() - 1).span.end();
     events.close(form, scanner.range(current.start, end), current.first);
-    pending.pop();
+    popRow(pending);
     return !explicit || scanner.scan(reports);
 }
 
@@ -188,7 +189,7 @@ function control(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<L
     }
     if (frame.phase === "Test") {
         frame.phase = "TestEnd";
-        if (frame.kind !== "For" || scanner.kind() !== "Semicolon") pending.append(new Expression(depth));
+        if (frame.kind !== "For" || scanner.kind() !== "Semicolon") appendRow(pending, new Expression(depth));
         return true;
     }
     if (frame.phase === "TestEnd" && frame.kind === "For") {
@@ -207,17 +208,17 @@ function control(scanner: mut<Scanner>, events: mut<Completions>, pending: mut<L
         frame.phase = "Alternative";
         return scanner.scan(reports);
     }
-    pending.pop();
     events.close(frame.kind, scanner.range(frame.start, events.at(events.count() - 1).span.end()), frame.first);
+    popRow(pending);
     return true;
 }
 
 class Body {
-    private pending = new List<Frame>();
+    private pending = createList<Frame>();
     braces: uint32 = 0;
 
     private block(this: mut<Body>, scanner: mut<Scanner>, events: Completions, depth: uint32, reports: mut<Reports>): boolean {
-        this.pending.append(new Enclosing("Block", depth, events.count(), scanner.start()));
+        appendRow(this.pending, new Enclosing("Block", depth, events.count(), scanner.start()));
         this.braces += 1;
         return scanner.scan(reports);
     }
@@ -236,8 +237,8 @@ class Body {
             : frame.clause !== "Finally" && keyword(scanner, "finally") ? "Finally" : null;
         if (clause === null) {
             if (frame.clause === null) return failure(scanner, reports, "CatchOrFinally", "Try", false);
-            this.pending.pop();
             events.close("Try", scanner.range(frame.start, end), frame.first);
+            popRow(this.pending);
             return true;
         }
         frame.clause = clause;
@@ -259,14 +260,14 @@ class Body {
         if (start === null) {
             if (!this.block(scanner, events, 0, reports)) return false;
         } else if (!statement(scanner, events, this.pending, 0, "Module", start, reports)) return false;
-        while (this.pending.count() !== 0) {
-            const frame = this.pending.at(this.pending.count() - 1);
+        while (rowCount(this.pending) !== 0) {
+            let frame = editLast(this.pending);
             if (frame.kind === "Expression") {
                 const result = readExpression(scanner, events, frame.depth, frame.operators, reports);
                 if (!result) return false;
-                if (result === "Done") this.pending.pop();
+                if (result === "Done") popRow(this.pending);
                 else {
-                    const active = frame.depth + frame.operators.count();
+                    const active = frame.depth + rowCount(frame.operators);
                     if (!reports.enter("statement", active, scanner.span())
                         || !this.block(scanner, events, active + 1, reports)) return false;
                 }
@@ -277,10 +278,10 @@ class Body {
             } else if (frame.kind !== "Block" && frame.phase !== "Body" && frame.phase !== "Alternative") {
                 if (!control(scanner, events, this.pending, frame, reports)) return false;
             } else if (frame.kind === "Block" && scanner.kind() === "RBrace") {
-                this.pending.pop();
                 events.close("Block", scanner.range(frame.start, scanner.end()), frame.first);
+                popRow(this.pending);
                 this.braces -= 1;
-                if (this.pending.count() !== 0 && !scanner.scan(reports)) return false;
+                if (rowCount(this.pending) !== 0 && !scanner.scan(reports)) return false;
             } else if (!this.child(scanner, events, frame, reports)) return false;
         }
         return true;
@@ -303,13 +304,13 @@ class Body {
         }
         if (keyword(scanner, "try")) {
             if (!reports.enter("statement", depth, scanner.span())) return false;
-            this.pending.append(new Protected(depth + 1, events.count(), scanner.start()));
+            appendRow(this.pending, new Protected(depth + 1, events.count(), scanner.start()));
             return scanner.scan(reports) && this.protectedBlock(scanner, events, depth + 1, "Try", reports);
         }
         if (keyword(scanner, "if") || keyword(scanner, "while") || keyword(scanner, "for")) {
             const kind = keyword(scanner, "if") ? "If" : keyword(scanner, "while") ? "While" : "For";
             if (!reports.enter("statement", depth, scanner.span())) return false;
-            this.pending.append(new Enclosing(kind, depth + 1, events.count(), scanner.start()));
+            appendRow(this.pending, new Enclosing(kind, depth + 1, events.count(), scanner.start()));
             if (!scanner.scan(reports)) return false;
             if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", kind, false);
             return scanner.scan(reports);

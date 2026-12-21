@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -85,7 +85,7 @@ export function captureStorage(action: Action): TypeId {
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {
     let cursor = site;
-    const steps = new List<Action>();
+    let steps = createList<Action>();
     while (true) {
         if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
@@ -94,8 +94,8 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             && action.kind !== "PayloadRead" && action.kind !== "PayloadCopy" && action.kind !== "PayloadPlace"
             && action.kind !== "IndexRead" && action.kind !== "IndexCopy" && action.kind !== "IndexPlace") {
             let place = places.root(root, captureStorage(action));
-            while (steps.count() !== 0) {
-                const step = steps.pop();
+            while (rowCount(steps) !== 0) {
+                const step = popRow(steps);
                 if (step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace") {
                     place = places.project(place, step.field, step.storage);
                 } else if (step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace") {
@@ -107,7 +107,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
             }
             return place;
         }
-        steps.append(action);
+        appendRow(steps, action);
         cursor = syntax.ungroup(syntax.child(cursor, 0));
     }
 }
@@ -173,7 +173,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     if (!reports.admitWork("access", count, syntax.span(arrow))) return false;
     const uses = count === 0 ? new PairIndex() : writeUses(syntax, headers, builder, arrow, reports);
     if (uses === null) return false;
-    const demands = new List<Demand>();
+    let demands = createList<Demand>();
     const selected = new PairIndex();
     const places = new Places();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -184,33 +184,33 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
             return invalid(syntax, item.site, item.place.root, reports);
         }
         selected.insert(item.place.ordinal, 0, slot);
-        demands.append(item);
+        appendRow(demands, item);
     }
     const slots = new PairIndex();
-    const ordered = new List<Demand>();
+    let ordered = createList<Demand>();
     const occurrences = new PairIndex();
     let writes = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const item = demands.at(slot);
+        let item = editRow(demands, slot);
         if (!reports.admitWork("access", item.place.depth + 1, syntax.span(item.site))) return false;
         let whole = item;
         for (let cursor = item.place.parent; cursor !== null; cursor = cursor.parent) {
             const prefix = selected.lookup(cursor.ordinal, 0);
-            if (prefix !== null) whole = demands.at(prefix);
+            if (prefix !== null) whole = rowAt(demands, prefix);
         }
-        const next = ordered.count();
+        const next = rowCount(ordered);
         const prior = slots.insert(whole.place.ordinal, 0, next);
-        if (prior === null) ordered.append(whole);
+        if (prior === null) appendRow(ordered, whole);
         if (item.writes) {
-            ordered.at(prior ?? next).writes = true;
+            editRow(ordered, prior ?? next).writes = true;
             writes = true;
         }
         occurrences.insert(bindings.capture(arrow, slot).occurrence.index(), 0, prior ?? next);
     }
-    const entries = new List<Capture>();
-    for (let slot: uint32 = 0; slot < ordered.count(); slot += 1) {
-        const item = ordered.at(slot);
-        entries.append(new Capture(item.place.root, item.site, item.place.depth, closure.moving, item.writes));
+    let entries = createList<Capture>();
+    for (let slot: uint32 = 0; slot < rowCount(ordered); slot += 1) {
+        const item = rowAt(ordered, slot);
+        appendRow(entries, new Capture(item.place.root, item.site, item.place.depth, closure.moving, item.writes));
     }
     builder.recordCaptures(arrow, new CapturePlan(entries, occurrences, writes));
     return true;

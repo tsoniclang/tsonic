@@ -1,7 +1,7 @@
 import type { NumericFault } from "./operators.js";
 import type { NonVoidKind } from "./core.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
 import { OrderedPositions } from "./order.js";
@@ -53,8 +53,8 @@ export class Finding {
     }
 
     static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
-        const trail = new List<Span>();
-        trail.append(test);
+        let trail = createList<Span>();
+        appendRow(trail, test);
         return new Finding("LOOP02", call, dependency, null, null, null, null, trail);
     }
 
@@ -177,12 +177,12 @@ export class Finding {
     }
 
     requestedFrom(sites: List<Span>): Finding {
-        const trail = new List<Span>();
+        let trail = createList<Span>();
         if (this.trail !== null) {
-            for (let slot: uint32 = 0; slot < this.trail.count(); slot += 1) trail.append(this.trail.at(slot));
+            for (let slot: uint32 = 0; slot < rowCount(this.trail); slot += 1) appendRow(trail, rowAt(this.trail, slot));
         }
-        const first = this.related !== null && compareSpans(this.related, sites.at(0)) === 0 ? 1 : 0;
-        for (let slot: uint32 = first; slot < sites.count(); slot += 1) trail.append(sites.at(slot));
+        const first = this.related !== null && compareSpans(this.related, rowAt(sites, 0)) === 0 ? 1 : 0;
+        for (let slot: uint32 = first; slot < rowCount(sites); slot += 1) appendRow(trail, rowAt(sites, slot));
         return new Finding(this.code, this.span, this.related, this.expected, this.actual, this.production, this.spelling, trail);
     }
 
@@ -234,20 +234,20 @@ export interface LineIndex {
 }
 
 export class RelatedSites {
-    readonly #items = new List<Location>();
+    readonly #items = createList<Location>();
 
     constructor(finding: Finding, lines: SourceIndex) {
-        if (finding.related !== null) this.#items.append(new Location(finding.related, lines));
+        if (finding.related !== null) appendRow(this.#items, new Location(finding.related, lines));
         const trail = finding.trail;
         if (trail !== null) {
-            for (let index: uint32 = 0; index < trail.count(); index += 1) {
-                this.#items.append(new Location(trail.at(index), lines));
+            for (let index: uint32 = 0; index < rowCount(trail); index += 1) {
+                appendRow(this.#items, new Location(rowAt(trail, index), lines));
             }
         }
     }
 
-    count(): uint32 { return this.#items.count(); }
-    at(position: uint32): Location { return this.#items.at(position); }
+    count(): uint32 { return rowCount(this.#items); }
+    at(position: uint32): Location { return rowAt(this.#items, position); }
 }
 
 export class Diagnostic {
@@ -278,12 +278,12 @@ export class Diagnostics {
     readonly #items: List<Diagnostic>;
 
     constructor(items: List<Diagnostic>) {
-        if (items.count() === 0) throw new Error("Empty rejection");
+        if (rowCount(items) === 0) throw new Error("Empty rejection");
         this.#items = items;
     }
 
-    count(): uint32 { return this.#items.count(); }
-    at(position: uint32): Diagnostic { return this.#items.at(position); }
+    count(): uint32 { return rowCount(this.#items); }
+    at(position: uint32): Diagnostic { return rowAt(this.#items, position); }
 }
 
 function rank(code: SourceCode): uint32 {
@@ -441,7 +441,7 @@ export class Reports {
     private steps: Counter;
     private allocated: Counter;
     private nestingFailure: LimitIssue | null = null;
-    private findings = new List<Finding>();
+    private findings = createList<Finding>();
     private flowDepth: uint32 = 0;
 
     beginTrial(this: mut<Reports>): TrialFindings {
@@ -450,16 +450,16 @@ export class Reports {
     }
 
     discardTrial(this: mut<Reports>, mark: TrialFindings): boolean {
-        if (this.flowDepth <= mark.depth || this.findings.count() < mark.count) throw new Error("Invalid trial boundary");
-        const clean = this.findings.count() === mark.count;
+        if (this.flowDepth <= mark.depth || rowCount(this.findings) < mark.count) throw new Error("Invalid trial boundary");
+        const clean = rowCount(this.findings) === mark.count;
         this.flowDepth = mark.depth;
-        while (this.findings.count() > mark.count) this.findings.pop();
+        while (rowCount(this.findings) > mark.count) popRow(this.findings);
         return clean;
     }
 
     beginFlow(this: mut<Reports>): uint32 {
         this.flowDepth += 1;
-        return this.findings.count();
+        return rowCount(this.findings);
     }
 
     bodyCheckpoint(): Counter {
@@ -471,19 +471,19 @@ export class Reports {
         if (this.stopped() || checkpoint.used() > this.diagnostics.used()) throw new Error("Invalid body boundary");
         this.flowDepth = 0;
         this.diagnostics = checkpoint;
-        while (this.findings.count() > checkpoint.used()) this.findings.pop();
+        while (rowCount(this.findings) > checkpoint.used()) popRow(this.findings);
     }
 
     settleFlow(this: mut<Reports>, mark: uint32, stable: boolean): boolean {
-        if (this.flowDepth === 0 || mark > this.findings.count()) throw new Error("Invalid flow boundary");
+        if (this.flowDepth === 0 || mark > rowCount(this.findings)) throw new Error("Invalid flow boundary");
         this.flowDepth -= 1;
         if (!stable) {
-            while (this.findings.count() > mark) this.findings.pop();
+            while (rowCount(this.findings) > mark) popRow(this.findings);
             return true;
         }
         if (this.flowDepth === 0) {
-            for (let index = mark; index < this.findings.count(); index += 1) {
-                const finding = this.findings.at(index);
+            for (let index = mark; index < rowCount(this.findings); index += 1) {
+                const finding = rowAt(this.findings, index);
                 if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
             }
         }
@@ -506,15 +506,15 @@ export class Reports {
         return this.nestingFailure !== null || this.nodes.stopped() || this.diagnostics.stopped() || this.work.stopped()
             || this.instances.stopped() || this.steps.stopped() || this.allocated.stopped();
     }
-    hasErrors(): boolean { return this.findings.count() !== 0; }
-    findingCount(): uint32 { return this.findings.count(); }
+    hasErrors(): boolean { return rowCount(this.findings) !== 0; }
+    findingCount(): uint32 { return rowCount(this.findings); }
 
     attachRequests(this: mut<Reports>, first: uint32, sites: List<Span>): boolean {
-        for (let position = first; position < this.findings.count(); position += 1) {
-            const finding = this.findings.at(position);
-            if (!this.admitWork("specialization", sites.count(), finding.span)
-                || !this.admitWork("specialization", finding.trail?.count() ?? 0, finding.span)) return false;
-            this.findings.replace(position, finding.requestedFrom(sites));
+        for (let position = first; position < rowCount(this.findings); position += 1) {
+            const finding = rowAt(this.findings, position);
+            if (!this.admitWork("specialization", rowCount(sites), finding.span)
+                || !this.admitWork("specialization", finding.trail === null ? 0 : rowCount(finding.trail), finding.span)) return false;
+            replaceRow(this.findings, position, finding.requestedFrom(sites));
         }
         return true;
     }
@@ -607,19 +607,19 @@ export class Reports {
 
     report(this: mut<Reports>, finding: Finding): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
-        if (this.flowDepth !== 0 && this.findings.count() - this.diagnostics.used() > this.diagnostics.remaining()) return true;
+        if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0 && !this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code))) return false;
-        this.findings.append(finding);
+        appendRow(this.findings, finding);
         return true;
     }
 
     rejection(lines: SourceIndex): Diagnostics {
         if (this.stopped()) throw new Error("Cannot publish a truncated rejection");
-        const order = new OrderedPositions(this.findings.count(), (first, second) =>
-            compareFindings(this.findings.at(first), this.findings.at(second)));
-        const items = new List<Diagnostic>();
+        const order = new OrderedPositions(rowCount(this.findings), (first, second) =>
+            compareFindings(rowAt(this.findings, first), rowAt(this.findings, second)));
+        let items = createList<Diagnostic>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
-            items.append(new Diagnostic(this.findings.at(order.at(index)), lines));
+            appendRow(items, new Diagnostic(rowAt(this.findings, order.at(index)), lines));
         }
         return new Diagnostics(items);
     }

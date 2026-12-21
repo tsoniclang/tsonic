@@ -2,7 +2,7 @@ import { type NodeList } from "../model/id-lists.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Bindings } from "./scopes.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -22,11 +22,11 @@ export class CaptureUse {
 
 export class Captures {
     private readonly slots = new PairIndex();
-    private readonly rows = new List<List<CaptureUse>>();
+    private rows = createList<List<CaptureUse>>();
 
     uses(arrow: NodeId): List<CaptureUse> | null {
         const index = this.slots.lookup(arrow.index(), 0);
-        return index === null ? null : this.rows.at(index);
+        return index === null ? null : rowAt(this.rows, index);
     }
 
     record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,
@@ -38,11 +38,11 @@ export class Captures {
             if (!reports.admitWork("binding", 1, syntax.span(occurrence))) return false;
             let uses = this.uses(arrow);
             if (uses === null) {
-                uses = new List<CaptureUse>();
-                this.slots.insert(arrow.index(), 0, this.rows.count());
-                this.rows.append(uses);
+                uses = createList<CaptureUse>();
+                this.slots.insert(arrow.index(), 0, rowCount(this.rows));
+                appendRow(this.rows, uses);
             }
-            uses.append(new CaptureUse(occurrence, root, through));
+            appendRow(uses, new CaptureUse(occurrence, root, through));
             through = arrow;
         }
         return true;
@@ -63,15 +63,15 @@ class Shadow {
 
 export class LexicalNames {
     private visible: Uint32Vector;
-    private stack = new List<Shadow>();
+    private stack = createList<Shadow>();
 
     constructor(names: uint32) {
         this.visible = new Uint32Vector(names);
     }
 
     leave(this: mut<LexicalNames>, position: uint32): void {
-        while (this.stack.count() !== 0 && this.stack.at(this.stack.count() - 1).end <= position) {
-            const shadow = this.stack.pop();
+        while (rowCount(this.stack) !== 0 && rowAt(this.stack, rowCount(this.stack) - 1).end <= position) {
+            const shadow = popRow(this.stack);
             this.visible.replace(shadow.name, shadow.previous);
         }
     }
@@ -99,7 +99,7 @@ export class LexicalNames {
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }
-            this.stack.append(new Shadow(end, key, previous));
+            appendRow(this.stack, new Shadow(end, key, previous));
             while (this.visible.count() <= key) this.visible.append(0);
             this.visible.replace(key, item.index() + 1);
         }

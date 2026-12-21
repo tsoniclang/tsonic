@@ -3,11 +3,11 @@ import type { NodeId } from "../model/ids.js";
 import type { Span } from "../model/span.js";
 import { type EvaluationFault, Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { FailureOrigin, LanguageError } from "../types/value.js";
-import type { Frame } from "./frame.js";
 import type { Step } from "./release.js";
 
 function inducing(syntax: Syntax, frame: Step, site: NodeId): Span | null {
@@ -16,26 +16,26 @@ function inducing(syntax: Syntax, frame: Step, site: NodeId): Span | null {
 }
 
 export function executionTrail(syntax: Syntax, stack: List<Step>, site: NodeId, reports: mut<Reports>): List<Span> | null {
-    if (!reports.admitWork("constant", stack.count(), syntax.span(site))) return null;
-    const execution = new List<Span>();
-    for (let index: uint32 = 0; index < stack.count(); index += 1) {
-        const span = inducing(syntax, stack.at(index), site);
-        if (span !== null) execution.append(span);
+    if (!reports.admitWork("constant", rowCount(stack), syntax.span(site))) return null;
+    let execution = createList<Span>();
+    for (let index: uint32 = 0; index < rowCount(stack); index += 1) {
+        const span = inducing(syntax, rowAt(stack, index), site);
+        if (span !== null) appendRow(execution, span);
     }
     return execution;
 }
 
 function origin(syntax: Syntax, primary: Span, site: NodeId, stack: List<Step>, reports: mut<Reports>): FailureOrigin | null {
-    if (!reports.admitWork("constant", stack.count(), primary)) return null;
-    const trail = new List<Span>();
+    if (!reports.admitWork("constant", rowCount(stack), primary)) return null;
+    let trail = createList<Span>();
     let first: Span | null = null;
-    for (let position: uint32 = 0; position < stack.count(); position += 1) {
-        const span = inducing(syntax, stack.at(position), site);
+    for (let position: uint32 = 0; position < rowCount(stack); position += 1) {
+        const span = inducing(syntax, rowAt(stack, position), site);
         if (span === null) continue;
         if (first === null) first = span;
-        else trail.append(span);
+        else appendRow(trail, span);
     }
-    if (first !== null) trail.append(syntax.span(site));
+    if (first !== null) appendRow(trail, syntax.span(site));
     return new FailureOrigin(first ?? syntax.span(site), trail);
 }
 
@@ -53,8 +53,8 @@ export function propagate(syntax: Syntax, types: Types, request: NodeId, site: N
     const previous = typeof problem === "string" ? null : problem.origin;
     const trace = previous ?? origin(syntax, primary, site, stack, reports);
     if (trace === null) return false;
-    while (stack.count() !== 0) {
-        const frame = stack.at(stack.count() - 1);
+    while (rowCount(stack) !== 0) {
+        let frame = editLast(stack);
         const call = frame.invocation;
         if (frame.kind === "Expression" && (frame.action.kind === "Comptime" || frame.action.kind === "ConstantRead")) break;
         const running = call !== null && (frame.kind === "Release" || frame.running);
@@ -62,14 +62,14 @@ export function propagate(syntax: Syntax, types: Types, request: NodeId, site: N
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.temporaries !== null
             || (frame.action.kind === "Construct" && frame.running && frame.first !== null)))) {
-            if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + trace.trail.count() * 16)) return false;
+            if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
             const error = typeof problem === "string" ? new LanguageError(types.errorType(), problem, null) : problem;
             error.origin = trace;
             if (handle) call.raise(error);
             else if (frame.kind === "Expression") frame.pending = error;
             return true;
         }
-        stack.pop();
+        popRow(stack);
     }
     const reason = typeof problem === "string" ? problem : problem.reason;
     reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
@@ -81,7 +81,9 @@ function replacement(action: Action): boolean {
         || action.kind === "ReplaceParameter" || action.kind === "ConditionalParameterWrite" || action.kind === "InitializeParameter";
 }
 
-export function captured(syntax: Syntax, stack: mut<List<Step>>, frame: mut<Frame>, reports: mut<Reports>): boolean {
+export function captured(syntax: Syntax, stack: mut<List<Step>>, reports: mut<Reports>): boolean {
+    const frame = rowAt(stack, rowCount(stack) - 1);
+    if (frame.kind !== "Expression") throw new Error("Expected capture expression");
     const cells = frame.environment?.captures;
     if (cells === null || cells === undefined) return true;
     const site = replacement(frame.action) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
@@ -89,8 +91,9 @@ export function captured(syntax: Syntax, stack: mut<List<Step>>, frame: mut<Fram
     if (slot === null) return true;
     if (!reports.admitEvaluationBytes(frame.site, 16)) return false;
     let depth: uint32 = cells.plan.at(slot).depth;
+    const address = cells.address(slot);
     while (depth !== 0) {
-        const parent = stack.at(stack.count() - 2);
+        const parent = rowAt(stack, rowCount(stack) - 2);
         if (parent.kind === "Release") throw new Error("Capture spans an invocation");
         if (!reports.admitOperation(parent.site)) return false;
         if (parent.action.kind !== "Group") {
@@ -100,10 +103,11 @@ export function captured(syntax: Syntax, stack: mut<List<Step>>, frame: mut<Fram
             }
             depth -= 1;
         }
-        stack.pop();
-        frame = parent;
+        popRow(stack);
     }
-    if (replacement(frame.action)) frame.cell = cells.address(slot);
-    else frame.captured = cells.address(slot);
+    let current = editLast(stack);
+    if (current.kind !== "Expression") throw new Error("Expected capture destination");
+    if (replacement(current.action)) current.cell = address;
+    else current.captured = address;
     return true;
 }

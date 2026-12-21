@@ -3,7 +3,7 @@ import { ExternalContract, ExternalParameter, type ExternalAffinity, type Extern
 import { ModuleKey } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { type SourceText, validLabel } from "../platform/text.js";
 
 export class ExternalOperation {
@@ -88,7 +88,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         || source.content() !== module.text() || !validInputs(operations)) return problems.invalid(InputIssue.external(key));
     const count = inputCount(operations);
     if (!problems.admitRows(count)) return null;
-    const contracts = new List<ExternalContract>();
+    let contracts = createList<ExternalContract>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = inputAt(operations, position);
         if (item === null || !ExternalOperation.present(item)) return problems.invalid(InputIssue.external(key));
@@ -98,22 +98,22 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         const affinity = item.affinity();
         const reentrant = item.reentrant();
         const obligation = item.obligation();
-        if (!isUint32(start) || start >= source.length || (position > 0 && contracts.at(position - 1).start() >= start)
+        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start() >= start)
             || !validInputs(parameters) || (failure !== "Never" && failure !== "MayFail")
             || (affinity !== "Independent" && affinity !== "CallingThread") || typeof reentrant !== "boolean"
             || (obligation !== null && !validLabel(obligation))) return problems.invalid(InputIssue.external(key));
         const arity = inputCount(parameters);
         if (!problems.admitRows(arity)) return null;
-        const admitted = new List<ExternalParameter>();
+        let admitted = createList<ExternalParameter>();
         let unsafe = obligation !== null;
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
             const input = inputAt(parameters, slot);
             const parameter = input === null ? null : readParameter(input);
             if (parameter === null) return problems.invalid(InputIssue.external(key));
             if (parameter.condition() !== "None") unsafe = true;
-            admitted.append(parameter);
+            appendRow(admitted, parameter);
         }
-        contracts.append(new ExternalContract(revision, start, admitted, failure, affinity, reentrant, obligation, unsafe));
+        appendRow(contracts, new ExternalContract(revision, start, admitted, failure, affinity, reentrant, obligation, unsafe));
     }
     return contracts;
 }

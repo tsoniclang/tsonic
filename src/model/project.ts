@@ -1,5 +1,5 @@
 import type { ExternalContract } from "./external.js";
-import type { List } from "../platform/list.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { ImplicitlyCopyable, int32, uint32 } from "../platform/core.js";
 import { compareText, type SourceText, validLabel } from "../platform/text.js";
 import type { ModuleId } from "./ids.js";
@@ -143,11 +143,11 @@ export class UnitSource {
         return this.display;
     }
 
-    externalCount(): uint32 { return this.contracts?.count() ?? 0; }
+    externalCount(): uint32 { return this.contracts === null ? 0 : rowCount(this.contracts); }
 
     external(slot: uint32): ExternalContract {
         if (this.contracts === null) throw new RangeError("Missing binding package");
-        return this.contracts.at(slot);
+        return rowAt(this.contracts, slot);
     }
 
     text(): SourceText {

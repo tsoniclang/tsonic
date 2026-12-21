@@ -5,7 +5,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -188,28 +188,28 @@ export class BodyAnnotation {
 }
 
 export class SignatureFormation {
-    private delayed = new List<BodyAnnotation>();
+    private delayed = createList<BodyAnnotation>();
     private byRoot = new PairIndex();
-    private active = new List<BodyAnnotation>();
+    private active = createList<BodyAnnotation>();
 
-    hasDeferred(): boolean { return this.delayed.count() !== 0; }
+    hasDeferred(): boolean { return rowCount(this.delayed) !== 0; }
 
     deferred(root: NodeId): BodyAnnotation | null {
         const index = this.byRoot.lookup(root.index(), 0);
-        return index === null ? null : this.delayed.at(index);
+        return index === null ? null : rowAt(this.delayed, index);
     }
 
-    mark(): uint32 { return this.active.count(); }
+    mark(): uint32 { return rowCount(this.active); }
 
     rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        while (this.active.count() > mark) {
-            const range = this.active.pop();
+        while (rowCount(this.active) > mark) {
+            const range = popRow(this.active);
             this.annotations.forget(range.root.index(), range.end);
         }
     }
 
     open(this: mut<SignatureFormation>, range: BodyAnnotation): void {
-        this.active.append(range);
+        appendRow(this.active, range);
     }
 
     readonly annotations: Annotations;
@@ -423,8 +423,8 @@ export class SignatureFormation {
             if (role !== null && form === "TypeName" && bindings.staticInput(input) !== null) {
                 if (deferred === null) {
                     deferred = new BodyAnnotation(new NodeId(start), end, self, role, direct);
-                    this.byRoot.insert(start, 0, this.delayed.count());
-                    this.delayed.append(deferred);
+                    this.byRoot.insert(start, 0, rowCount(this.delayed));
+                    appendRow(this.delayed, deferred);
                 }
                 deferred.inputs.append(input);
             } else if (form === "Parameter" || form === "ArrowParameter" || form === "ReceiverParameter" || form === "SignatureInput") {

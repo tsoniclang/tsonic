@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "../platform/list.js";
 import { captureStorage } from "../check/captures.js";
 import type { InterfaceSupply, Witness } from "../check/interfaces.js";
 import type { ResultAccess } from "../types/origins.js";
@@ -34,17 +35,17 @@ export class CheckedInterfaceDelivery {
 
     slotCount(): uint32 {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        return this.#witness.slots.count();
+        return rowCount(this.#witness.slots);
     }
 
     requirementAt(slot: uint32): DeclarationRef {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        return this.#data.refs.declaration.issue(this.#witness.slots.at(slot).requirement.index());
+        return this.#data.refs.declaration.issue(rowAt(this.#witness.slots, slot).requirement.index());
     }
 
     implementationAt(slot: uint32): EntryRef {
         if (this.#witness === null) throw new Error("Open interface delivery");
-        const target = this.#witness.slots.at(slot).target;
+        const target = rowAt(this.#witness.slots, slot).target;
         return this.#data.refs.entry.issue(this.#data.bodies.targetEntry(target).index());
     }
 }

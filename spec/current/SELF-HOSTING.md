@@ -175,6 +175,7 @@ compiler operations.
 | `platform/uint32-vector.ts` | Portable bounded packed vector, reservation policy, append, replacement and indexed access | Count and limit plus one owned buffer. |
 | `platform/words.ts` | Packed unsigned buffer allocation, growth, capacity, load and store | Contiguous UInt32 storage. Growth copies just the live prefix. |
 | `platform/text-index.ts` | Portable bounded text interning and lookup | The admitted count limits new keys only. Existing keys still resolve at capacity. |
+| `platform/list.ts` | Typed growable rows and scoped read or exclusive access | One privately constructed buffer, dense order, no projection allocation. |
 | `platform/names.ts` | Exact forward and reverse lookup, first-insertion ordinal | A dictionary and ordered key storage with one owner. Never derive IDs from map iteration. |
 
 For a self-build resolve the relative core import and the selected core
@@ -263,6 +264,31 @@ string and original byte length to the same implicitly copyable SourceText
 used by the cursor. Do not manufacture or re-encode a second copy to
 obtain either length. A decoded length of UINT32_MAX is too large because
 the cursor must have space for an initial line start.
+
+Use `listBinding(packageInstance)` for heterogeneous tables with one
+statically selected element type per list. Construct `List<T>` with
+`createList<T>()`. A count reads the live length. `rowAt` and `editRow`
+lend the actual element from the list, with read and exclusive access
+respectively. The list is the sole origin of either grant. End the grant
+before growth, removal, replacement or any competing access. Hold
+ordinals across structural changes and reacquire the element afterward.
+The ordinary `platform/stack.ts` helper checks the count before asking
+for exclusive access to the last element. It adds no storage or new
+host service.
+An append or replacement takes one independent owner. On success the
+list retains it. Replacement releases the displaced item. A pop removes
+the last live element and transfers it to the caller. Reject an empty
+pop, an out-of-range access or growth past uint32 capacity before
+changing the live rows. Distinguish a stored absence from a missing
+element. The seed uses null for absence in compiler tables.
+
+This host operation family is for ordinary independent compiler data.
+Do not place scoped loans, cleanup requiring an executing callback or
+mandatory obligations in the private storage. A library declaration
+does not grant independent storage to a borrowed actual. No untyped
+array access, per-element wrapper, or provider-controlled traversal
+enters the portable compiler. Admission and work budgets remain with
+the source operation that requests growth.
 
 Use `nameBinding(packageInstance)` for a fresh host-owned text table.
 A new key takes the next zero-based ordinal. The reverse lookup must

@@ -1,6 +1,6 @@
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
 export class Place {
@@ -50,21 +50,21 @@ export class Places {
     private elements: PairIndex | null = null;
     private payloads: PairIndex | null = null;
     private projections = new PairIndex();
-    private records = new List<Place>();
+    private records = createList<Place>();
     private active = new PairIndex();
-    private children = new List<List<Place>>();
+    private children = createList<List<Place>>();
 
     lookup(binding: NodeId, storage: TypeId): Place | null {
         const slot = this.roots.lookup(binding.index(), storage.index());
-        return slot === null ? null : this.records.at(slot);
+        return slot === null ? null : rowAt(this.records, slot);
     }
 
     root(this: mut<Places>, binding: NodeId, storage: TypeId, grant: "Mut" | "Read" | null = null): Place {
-        const position = this.records.count();
+        const position = rowCount(this.records);
         const previous = this.roots.insert(binding.index(), storage.index(), position);
-        if (previous !== null) return this.records.at(previous);
+        if (previous !== null) return rowAt(this.records, previous);
         const place = new Place(position, binding, storage, null, null, null, grant);
-        this.records.append(place);
+        appendRow(this.records, place);
         return place;
     }
 
@@ -79,8 +79,8 @@ export class Places {
 
     element(this: mut<Places>, parent: Place, index: uint32 | "Dynamic" | "Bounded", storage: TypeId): Place {
         if (index === "Dynamic" || index === "Bounded") {
-            const place = new Place(this.records.count(), parent.root, storage, parent, "Dynamic");
-            this.records.append(place);
+            const place = new Place(rowCount(this.records), parent.root, storage, parent, "Dynamic");
+            appendRow(this.records, place);
             return place;
         }
         this.elements ??= new PairIndex();
@@ -98,11 +98,11 @@ export class Places {
         element: uint32 | null, field: DeclarationId | null = null): Place {
         const step = table.insert(key, storage.index(), this.steps) ?? this.steps;
         if (step === this.steps) this.steps += 1;
-        const position = this.records.count();
+        const position = rowCount(this.records);
         const previous = this.projections.insert(parent.ordinal, step, position);
-        if (previous !== null) return this.records.at(previous);
+        if (previous !== null) return rowAt(this.records, previous);
         const place = new Place(position, parent.root, storage, parent, element, field);
-        this.records.append(place);
+        appendRow(this.records, place);
         return place;
     }
 
@@ -111,16 +111,16 @@ export class Places {
         while (current.parent !== null) {
             if (this.active.insert(current.ordinal, 0, 0) !== null) return;
             const parent = current.parent;
-            const next = this.children.count();
+            const next = rowCount(this.children);
             const prior = this.active.insert(parent.ordinal, 1, next);
-            if (prior === null) this.children.append(new List<Place>());
-            this.children.at(prior ?? next).append(current);
+            if (prior === null) appendRow(this.children, createList<Place>());
+            appendRow(editRow(this.children, prior ?? next), current);
             current = parent;
         }
     }
 
     trackedChildren(place: Place): List<Place> | null {
         const slot = this.active.lookup(place.ordinal, 1);
-        return slot === null ? null : this.children.at(slot);
+        return slot === null ? null : rowAt(this.children, slot);
     }
 }

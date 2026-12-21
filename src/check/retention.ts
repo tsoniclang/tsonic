@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -28,13 +28,13 @@ class Edge {
 }
 
 export class Retention {
-    private readonly edges = new List<Edge>();
+    private edges = createList<Edge>();
     readonly required = new PairIndex();
 
-    mark(): uint32 { return this.edges.count(); }
+    mark(): uint32 { return rowCount(this.edges); }
 
     rewind(this: mut<Retention>, mark: uint32): void {
-        while (this.edges.count() > mark) this.edges.pop();
+        while (rowCount(this.edges) > mark) popRow(this.edges);
     }
 
     connect(this: mut<Retention>, formal: NodeId | null, sources: NodeList, argument: NodeId,
@@ -43,29 +43,29 @@ export class Retention {
         if (count === 0) return true;
         if (!reports.admitWork("access", count, syntax.span(argument))) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
-            this.edges.append(new Edge(formal, sources.at(index), argument));
+            appendRow(this.edges, new Edge(formal, sources.at(index), argument));
         }
         return true;
     }
 
     close(this: mut<Retention>, syntax: Syntax, reports: mut<Reports>): boolean {
-        if (this.edges.count() === 0 || reports.hasErrors()) return true;
-        const pending = new List<Edge>();
+        if (rowCount(this.edges) === 0 || reports.hasErrors()) return true;
+        let pending = createList<Edge>();
         const positions = new PairIndex();
-        const actuals = new List<List<Edge>>();
-        for (let index: uint32 = 0; index < this.edges.count(); index += 1) {
-            const edge = this.edges.at(index);
+        let actuals = createList<List<Edge>>();
+        for (let index: uint32 = 0; index < rowCount(this.edges); index += 1) {
+            const edge = rowAt(this.edges, index);
             if (edge.formal === null) {
-                pending.append(edge);
+                appendRow(pending, edge);
                 continue;
             }
-            const slot = actuals.count();
+            const slot = rowCount(actuals);
             const prior = positions.insert(edge.formal.index(), 0, slot);
-            if (prior === null) actuals.append(new List<Edge>());
-            actuals.at(prior ?? slot).append(edge);
+            if (prior === null) appendRow(actuals, createList<Edge>());
+            appendRow(editRow(actuals, prior ?? slot), edge);
         }
-        for (let index: uint32 = 0; index < pending.count(); index += 1) {
-            const edge = pending.at(index);
+        for (let index: uint32 = 0; index < rowCount(pending); index += 1) {
+            const edge = rowAt(pending, index);
             const source = edge.source;
             const kind = syntax.kind(source);
             if (kind !== "Parameter" && kind !== "ArrowParameter" && kind !== "Method") {
@@ -74,9 +74,9 @@ export class Retention {
             if (this.required.insert(source.index(), 0, 0) !== null) continue;
             const slot = positions.lookup(source.index(), 0);
             if (slot === null) continue;
-            const callers = actuals.at(slot);
-            if (!reports.admitWork("access", callers.count(), syntax.span(source))) return false;
-            for (let next: uint32 = 0; next < callers.count(); next += 1) pending.append(callers.at(next));
+            const callers = rowAt(actuals, slot);
+            if (!reports.admitWork("access", rowCount(callers), syntax.span(source))) return false;
+            for (let next: uint32 = 0; next < rowCount(callers); next += 1) appendRow(pending, rowAt(callers, next));
         }
         this.rewind(0);
         return true;
@@ -222,7 +222,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         const incoming = dependencies(syntax, bindings, owner, headers, builder, writes, value, access === "Mut" ? "Mut" : "Read",
             target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;
-        if (incoming.count() === 0 && !writes.loans?.carries(place.root)) return true;
+        if (rowCount(incoming) === 0 && !writes.loans?.carries(place.root)) return true;
         const loans = writes.loans ??= new Loans();
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));
@@ -237,9 +237,9 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, "Read", target.storage, reports, place.root);
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
-        || !reports.admitWork("access", sources.count(), syntax.span(value))) return false;
-    for (let index: uint32 = 0; index < sources.count(); index += 1) {
-        const source = sources.at(index);
+        || !reports.admitWork("access", rowCount(sources), syntax.span(value))) return false;
+    for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
+        const source = rowAt(sources, index);
         if (sameBacking(syntax, bindings, headers, place, source, reports)) continue;
         if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(value), syntax.span(source.site)));
         return false;

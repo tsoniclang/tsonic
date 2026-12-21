@@ -1,7 +1,7 @@
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Bindings } from "./scopes.js";
@@ -56,16 +56,16 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
     if (reports.stopped()) return null;
     const order = new Uint32Vector(bindings.count());
     const state = new Uint32Vector(bindings.count());
-    const path = new List<Expansion>();
+    let path = createList<Expansion>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) state.append(unseen);
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         if (state.at(index) !== unseen) continue;
         const id = bindings.declarationAt(index);
         if (!needed(syntax, bindings.definition(id))) continue;
         state.replace(index, active);
-        path.append(new Expansion(id, bindings, syntax));
-        while (path.count() !== 0) {
-            const frame = path.pop();
+        appendRow(path, new Expansion(id, bindings, syntax));
+        while (rowCount(path) !== 0) {
+            const frame = popRow(path);
             const site = frame.next(syntax, bindings);
             if (site === null) {
                 order.append(frame.id.index());
@@ -73,7 +73,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
                 continue;
             }
             if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
-            path.append(frame);
+            appendRow(path, frame);
             if (bindings.staticInput(site) !== null) continue;
             const binding = bindings.typeBinding(site);
             if (binding === null || binding.kind !== "Source" || binding.position !== null) continue;
@@ -85,7 +85,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
                 if (!reports.report(Finding.cyclicAlias(syntax.span(site), first))) return null;
             } else if (status === unseen) {
                 state.replace(target.index(), active);
-                path.append(new Expansion(target, bindings, syntax));
+                appendRow(path, new Expansion(target, bindings, syntax));
             }
         }
     }

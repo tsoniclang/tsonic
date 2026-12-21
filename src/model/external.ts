@@ -1,5 +1,5 @@
 import type { uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
 
 export type ExternalWrite = "None" | "Contents" | "Replace";
 export type ExternalCallback = "Never" | "DuringCall" | "Retained";
@@ -61,8 +61,8 @@ export class ExternalContract {
 
     revision(): string { return this.#revision; }
     start(): uint32 { return this.#start; }
-    parameterCount(): uint32 { return this.#parameters.count(); }
-    parameter(slot: uint32): ExternalParameter { return this.#parameters.at(slot); }
+    parameterCount(): uint32 { return rowCount(this.#parameters); }
+    parameter(slot: uint32): ExternalParameter { return rowAt(this.#parameters, slot); }
     failure(): ExternalFailure { return this.#failure; }
     affinity(): ExternalAffinity { return this.#affinity; }
     reentrant(): boolean { return this.#reentrant; }

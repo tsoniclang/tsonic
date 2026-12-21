@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -24,7 +24,7 @@ export class Claim {
 
 export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
     const first = new PairIndex();
-    const claims = new List<Claim>();
+    let claims = createList<Claim>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         const owner = bindings.declarationAt(index);
         const definition = bindings.definition(owner);
@@ -64,7 +64,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
         }
         if (claim !== null) {
             types.declareTransfer(owner, null, claim.requirement);
-            claims.append(claim);
+            appendRow(claims, claim);
         }
     }
     return claims;
@@ -72,8 +72,8 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
 
 export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
     claims: List<Claim>, reports: mut<Reports>): boolean {
-    for (let index: uint32 = 0; index < claims.count(); index += 1) {
-        const claim = claims.at(index);
+    for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
+        const claim = rowAt(claims, index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.containingDeclaration(member) === claim.owner; member += 1) {
             const field = syntax.definition(member);
             if (syntax.kind(field) !== "Field") continue;

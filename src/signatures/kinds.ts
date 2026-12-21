@@ -1,6 +1,6 @@
 import type { Bindings } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList } from "../platform/list.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -40,7 +40,7 @@ export class Application {
 }
 
 export class Kinds {
-    readonly applications = new List<Application>();
+    applications = createList<Application>();
     private constrained = new PairIndex();
     private first = new PairIndex();
     private arguments = new PairIndex();
@@ -113,7 +113,7 @@ export class Kinds {
         const parameters = syntax.typeParameters(syntax.definition(owner.index()));
         if (parameters === null) throw new Error("Missing kind parameters");
         if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
-        if (this.constrained.lookup(owner.index(), 0) !== null) this.applications.append(new Application(owner, target));
+        if (this.constrained.lookup(owner.index(), 0) !== null) appendRow(this.applications, new Application(owner, target));
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             if (types.binderDomain(owner, slot) !== null) {
                 this.statics.insert(syntax.child(target, slot + 1).index(), 0, syntax.child(parameters, slot).index());

@@ -2,7 +2,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { invalidRange, type mut, type uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";
 
@@ -54,40 +54,40 @@ export class Suspension {
         this.type = type;
     }
 
-    reach(this: mut<Suspension>): void { this.live = new List<Holding>(); }
+    reach(this: mut<Suspension>): void { this.live = createList<Holding>(); }
     reached(): boolean { return this.live !== null; }
 
     keep(this: mut<Suspension>, holding: Holding): void {
         if (this.live === null) throw new Error("Holding on an unreachable suspension");
-        this.live.append(holding);
+        appendRow(this.live, holding);
     }
 
-    count(): uint32 { return this.live?.count() ?? 0; }
+    count(): uint32 { return this.live === null ? 0 : rowCount(this.live); }
 
     at(index: uint32): Holding {
         if (this.live === null) invalidRange("Unreachable suspension");
-        return this.live.at(index);
+        return rowAt(this.live, index);
     }
 }
 
 export class Continuations {
-    private readonly pending = new List<Holding>();
+    private pending = createList<Holding>();
 
-    mark(): uint32 { return this.pending.count(); }
+    mark(): uint32 { return rowCount(this.pending); }
 
     rewind(this: mut<Continuations>, mark: uint32): void {
-        while (this.pending.count() > mark) this.pending.pop();
+        while (rowCount(this.pending) > mark) popRow(this.pending);
     }
 
     retain(this: mut<Continuations>, cut: NodeId, source: NodeId, role: "Binding" | "Prepared"): void {
-        this.pending.append(new Holding(cut, source, role));
+        appendRow(this.pending, new Holding(cut, source, role));
     }
 
     publish(this: mut<Continuations>, builder: mut<BodyBuilder>): void {
-        if (this.pending.count() === 0) return;
+        if (rowCount(this.pending) === 0) return;
         const seen = new PairIndex();
-        for (let index: uint32 = 0; index < this.pending.count(); index += 1) {
-            const item = this.pending.at(index);
+        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
+            const item = rowAt(this.pending, index);
             if (seen.insert(item.cut.index(), item.source.index(), 0) !== null) continue;
             const operation = builder.action(item.cut);
             if (operation?.kind !== "Await" && operation?.kind !== "Yield") throw new Error("Missing suspension");

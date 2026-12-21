@@ -2,7 +2,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
 export class InputId {
@@ -53,20 +53,20 @@ class Pending {
 
 export class Dependencies {
     private readonly settled = new PairIndex();
-    private readonly waiting = new List<Pending>();
-    private readonly inputs = new List<Inputs>();
+    private waiting = createList<Pending>();
+    private inputs = createList<Inputs>();
 
-    mark(): uint32 { return this.waiting.count(); }
-    size(): uint32 { return this.inputs.count(); }
+    mark(): uint32 { return rowCount(this.waiting); }
+    size(): uint32 { return rowCount(this.inputs); }
 
     rewind(this: mut<Dependencies>, mark: uint32, size: uint32): void {
-        while (this.waiting.count() > mark) this.waiting.pop();
-        while (this.inputs.count() > size) this.inputs.pop();
+        while (rowCount(this.waiting) > mark) popRow(this.waiting);
+        while (rowCount(this.inputs) > size) popRow(this.inputs);
     }
 
     private append(this: mut<Dependencies>, inputs: Inputs): InputId {
-        const key = new InputId(this.inputs.count());
-        this.inputs.append(inputs);
+        const key = new InputId(rowCount(this.inputs));
+        appendRow(this.inputs, inputs);
         return key;
     }
 
@@ -75,7 +75,7 @@ export class Dependencies {
     }
 
     link(this: mut<Dependencies>, header: InputId, back: InputId | null): void {
-        if (back !== null && back.slot !== header.slot) this.inputs.at(header.slot).right = back;
+        if (back !== null && back.slot !== header.slot) editRow(this.inputs, header.slot).right = back;
     }
 
     join(this: mut<Dependencies>, left: InputId | null, right: InputId | null): InputId | null {
@@ -87,21 +87,21 @@ export class Dependencies {
     open(node: NodeId): boolean { return this.settled.lookup(node.index(), 0) === null; }
 
     defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: List<View>): InputId {
-        const ordinal = this.waiting.count();
-        this.waiting.append(new Pending(node, site, reads));
+        const ordinal = rowCount(this.waiting);
+        appendRow(this.waiting, new Pending(node, site, reads));
         return this.append(new Inputs(ordinal, null, null));
     }
 
     private resolve(this: mut<Dependencies>, index: uint32, reports: mut<Reports>): boolean {
-        const choice = this.waiting.at(index);
-        const stack = new List<InputId>();
-        for (let slot: uint32 = 0; slot < choice.reads.count(); slot += 1) {
-            const read = choice.reads.at(slot);
+        let choice = editRow(this.waiting, index);
+        let stack = createList<InputId>();
+        for (let slot: uint32 = 0; slot < rowCount(choice.reads); slot += 1) {
+            const read = rowAt(choice.reads, slot);
             if (read.inputs === null || read.test === null) throw new Error("Unqualified flow dependency");
-            stack.append(read.inputs);
-            while (stack.count() !== 0) {
+            appendRow(stack, read.inputs);
+            while (rowCount(stack) !== 0) {
                 if (!reports.admitWork("flow", 1, choice.site)) return false;
-                const inputs = this.inputs.at(stack.pop().slot);
+                let inputs = editRow(this.inputs, popRow(stack).slot);
                 if (inputs.seen === index) continue;
                 inputs.seen = index;
                 if (inputs.call !== null) {
@@ -109,19 +109,19 @@ export class Dependencies {
                     choice.test = read.test;
                     return true;
                 }
-                if (inputs.left !== null) stack.append(inputs.left);
-                if (inputs.right !== null) stack.append(inputs.right);
+                if (inputs.left !== null) appendRow(stack, inputs.left);
+                if (inputs.right !== null) appendRow(stack, inputs.right);
             }
         }
         return true;
     }
 
     solve(this: mut<Dependencies>, reports: mut<Reports>): "Ready" | "Repeat" | "Cycle" | null {
-        if (this.waiting.count() === 0) return "Ready";
+        if (rowCount(this.waiting) === 0) return "Ready";
         let released = false;
-        for (let index: uint32 = 0; index < this.waiting.count(); index += 1) {
+        for (let index: uint32 = 0; index < rowCount(this.waiting); index += 1) {
             if (!this.resolve(index, reports)) return null;
-            const choice = this.waiting.at(index);
+            const choice = rowAt(this.waiting, index);
             if (choice.cause !== null) continue;
             this.settled.insert(choice.node.index(), 0, 0);
             released = true;
@@ -131,8 +131,8 @@ export class Dependencies {
 
     diagnose(this: mut<Dependencies>, reports: mut<Reports>): boolean {
         let index: uint32 = 0;
-        while (!this.waiting.at(index).entered) {
-            const edge = this.waiting.at(index);
+        while (!rowAt(this.waiting, index).entered) {
+            let edge = editRow(this.waiting, index);
             if (!reports.admitWork("flow", 1, edge.site)) return false;
             edge.entered = true;
             if (edge.cause === null) throw new Error("Missing selection dependency");
@@ -140,9 +140,9 @@ export class Dependencies {
         }
         const first = index;
         do {
-            const edge = this.waiting.at(index);
+            const edge = rowAt(this.waiting, index);
             if (edge.test === null || edge.cause === null) throw new Error("Broken selection cycle");
-            if (!reports.report(Finding.selectionCycle(edge.site, this.waiting.at(edge.cause).site, edge.test))) return false;
+            if (!reports.report(Finding.selectionCycle(edge.site, rowAt(this.waiting, edge.cause).site, edge.test))) return false;
             index = edge.cause;
         } while (index !== first);
         return true;

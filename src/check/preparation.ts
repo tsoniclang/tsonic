@@ -6,7 +6,7 @@ import type { TypeList } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Contract } from "../signatures/contracts.js";
 import type { HeaderTask } from "../signatures/inputs.js";
@@ -155,7 +155,7 @@ export class ArrowTrials {
 export class Preparation {
     arrows: ArrowTrials | null = null;
     inspectingArguments = false;
-    private readonly stack = new List<Request | Expansion>();
+    private stack = createList<Request | Expansion>();
     private readonly states = new PairIndex();
     private waiting: Request | null = null;
     private application: Application | null = null;
@@ -203,10 +203,10 @@ export class Preparation {
         return task;
     }
 
-    expand(this: mut<Preparation>, expansion: Expansion): void { this.stack.append(expansion); }
+    expand(this: mut<Preparation>, expansion: Expansion): void { appendRow(this.stack, expansion); }
 
     current(): Request | Expansion | null {
-        return this.stack.count() === 0 ? null : this.stack.at(this.stack.count() - 1);
+        return rowCount(this.stack) === 0 ? null : rowAt(this.stack, rowCount(this.stack) - 1);
     }
 
     requireWitness(this: mut<Preparation>, contract: Contract, required: DeclarationId, source: NodeId): void {
@@ -222,12 +222,12 @@ export class Preparation {
     }
 
     begin(this: mut<Preparation>, request: Request): void {
-        if (request.kind === "Header") request.task.depth = this.stack.count();
+        if (request.kind === "Header") request.task.depth = rowCount(this.stack);
         else if (request.kind !== "Witness" && this.states.insert(request.declaration.index(),
-            request.kind === "Demand" ? entered : typing, this.stack.count()) !== null) {
+            request.kind === "Demand" ? entered : typing, rowCount(this.stack)) !== null) {
             throw new Error("Duplicate declaration request");
         }
-        this.stack.append(request);
+        appendRow(this.stack, request);
     }
 
     typed(declaration: DeclarationId): boolean {
@@ -259,37 +259,37 @@ export class Preparation {
 
     private cycle(syntax: Syntax, first: uint32, site: NodeId, typeEdge: boolean, reports: mut<Reports>,
         execution: List<Span> | null = null): void {
-        const head = this.stack.at(first);
+        const head = rowAt(this.stack, first);
         let typeCycle = typeEdge && head.kind === "Initializer";
         const root = syntax.span(head.kind === "Initializer"
             ? syntax.definitionName(syntax.definition(head.declaration.index())) : head.source);
-        if (!reports.admitWork("constant", this.stack.count() - first, root)) return;
-        const trail = new List<Span>();
+        if (!reports.admitWork("constant", rowCount(this.stack) - first, root)) return;
+        let trail = createList<Span>();
         let edge: Span | null = null;
-        for (let index: uint32 = first + 1; index < this.stack.count(); index += 1) {
-            const step = this.stack.at(index);
-            const caller = this.stack.at(index - 1);
+        for (let index: uint32 = first + 1; index < rowCount(this.stack); index += 1) {
+            const step = rowAt(this.stack, index);
+            const caller = rowAt(this.stack, index - 1);
             if (step.kind === "Initializer" && caller.kind === "Demand"
                 && step.declaration.index() === caller.declaration.index()) continue;
             if (step.kind !== "Initializer") typeCycle = false;
             if (edge === null) edge = syntax.span(step.source);
-            else trail.append(syntax.span(step.source));
+            else appendRow(trail, syntax.span(step.source));
         }
         if (execution !== null) {
-            for (let index: uint32 = 0; index < execution.count(); index += 1) {
-                if (edge === null) edge = execution.at(index);
-                else trail.append(execution.at(index));
+            for (let index: uint32 = 0; index < rowCount(execution); index += 1) {
+                if (edge === null) edge = rowAt(execution, index);
+                else appendRow(trail, rowAt(execution, index));
             }
         }
         if (edge === null) edge = syntax.span(site);
-        else trail.append(syntax.span(site));
+        else appendRow(trail, syntax.span(site));
         reports.report(Finding.constant(typeCycle ? "CONST01" : "CONST02", root, edge, trail));
     }
 
     advance(this: mut<Preparation>): void {
         if (this.application !== null) return;
         if (this.waiting === null) {
-            const finished = this.stack.pop();
+            const finished = popRow(this.stack);
             if (finished.kind === "Demand") this.states.insert(finished.declaration.index(), settled, 0);
             else if (finished.kind === "Initializer") this.states.insert(finished.declaration.index(), typed, 0);
             else if (finished.kind === "Header") {

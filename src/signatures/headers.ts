@@ -9,7 +9,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -42,7 +42,7 @@ export class Headers {
     private readonly annotations: Annotations;
     readonly conformance = new Conformance();
     readonly inputs = new HeaderInputs();
-    readonly threadUses = new List<ThreadUse>();
+    threadUses = createList<ThreadUse>();
     readonly external = new ExternalBindings();
     private claims: List<Claim> | null = null;
     private readonly domains: Uint32Vector;
@@ -99,10 +99,10 @@ export class Headers {
 
     requirements(): ValueRequirements { return this.formation().requirements; }
 
-    mark(): HeaderMark { return new HeaderMark(this.formation(), this.threadUses.count()); }
+    mark(): HeaderMark { return new HeaderMark(this.formation(), rowCount(this.threadUses)); }
 
     rewind(this: mut<Headers>, mark: HeaderMark): void {
-        while (this.threadUses.count() > mark.threadUses) this.threadUses.pop();
+        while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);
         this.requirements().rewind(mark.obligations);
         this.formation().rewind(mark.annotations);
     }

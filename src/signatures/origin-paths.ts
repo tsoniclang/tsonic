@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { OriginShape, ResultAccess } from "../types/origins.js";
 
@@ -75,33 +75,33 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
         const field = bindings.declarationAt(--end);
         const definition = bindings.definition(field);
         if (syntax.kind(definition) !== "Field") continue;
-        pending.append(new Cursor(syntax.fieldType(definition), opaque ? path : new Path(path, field), actuals, opaque));
+        appendRow(pending, new Cursor(syntax.fieldType(definition), opaque ? path : new Path(path, field), actuals, opaque));
     }
     return true;
 }
 
 export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, constructing: DeclarationId | null,
     reports: mut<Reports>): List<LoanPath> | null {
-    const result = new List<LoanPath>();
-    const pending = new List<Cursor>();
-    if (constructing === null) pending.append(new Cursor(annotation, null, null, false));
+    let result = createList<LoanPath>();
+    let pending = createList<Cursor>();
+    if (constructing === null) appendRow(pending, new Cursor(annotation, null, null, false));
     else if (!descend(syntax, bindings, constructing, null, null, false, pending, reports)) return null;
     const site = syntax.span(annotation);
-    while (pending.count() !== 0) {
+    while (rowCount(pending) !== 0) {
         if (!reports.admitWork("headers", 1, site)) return null;
-        const cursor = pending.pop();
+        const cursor = popRow(pending);
         const node = cursor.node;
         const kind = syntax.kind(node);
         const path = cursor.path;
         const actuals = cursor.actuals;
         if (kind === "GroupedType") {
-            pending.append(new Cursor(syntax.child(node, 0), path, actuals, cursor.opaque));
+            appendRow(pending, new Cursor(syntax.child(node, 0), path, actuals, cursor.opaque));
             continue;
         }
         if (kind === "UnionType") {
             const count = syntax.childCount(node);
             if (!reports.admitWork("headers", count, site)) return null;
-            for (let index = count; index > 0; index -= 1) pending.append(new Cursor(syntax.child(node, index - 1), path, actuals, true));
+            for (let index = count; index > 0; index -= 1) appendRow(pending, new Cursor(syntax.child(node, index - 1), path, actuals, true));
             continue;
         }
         let access: ResultAccess = "Value";
@@ -118,7 +118,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                         scope = scope.outer;
                     }
                     if (scope !== null && kind === "TypeName" && syntax.childCount(scope.application) > target.position + 1) {
-                        pending.append(new Cursor(syntax.child(scope.application, target.position + 1), path, scope.outer, cursor.opaque));
+                        appendRow(pending, new Cursor(syntax.child(scope.application, target.position + 1), path, scope.outer, cursor.opaque));
                         continue;
                     }
                 } else if (syntax.kind(target.site) !== "Interface") {
@@ -133,7 +133,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     if (recursive) continue;
                     const scope = new Arguments(target.owner, node, actuals);
                     if (syntax.kind(target.site) === "TypeAlias") {
-                        pending.append(new Cursor(syntax.aliasTarget(target.site), path, scope, cursor.opaque));
+                        appendRow(pending, new Cursor(syntax.aliasTarget(target.site), path, scope, cursor.opaque));
                     } else if (!descend(syntax, bindings, target.owner, scope, path, cursor.opaque, pending, reports)) return null;
                     continue;
                 }
@@ -142,13 +142,13 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             } else if (target?.kind === "OriginContract" || target?.kind === "OwnedAccess"
                 || (target?.kind === "Collection" && target.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
-                    pending.append(new Cursor(syntax.child(node, 1), path, actuals, cursor.opaque || target.kind === "Collection"));
+                    appendRow(pending, new Cursor(syntax.child(node, 1), path, actuals, cursor.opaque || target.kind === "Collection"));
                 }
                 continue;
             } else continue;
         } else if (kind !== "FunctionType") continue;
         if (!reports.admitWork("headers", path?.depth ?? 0, site)) return null;
-        const previous = result.count() === 0 ? null : result.at(result.count() - 1);
+        const previous = rowCount(result) === 0 ? null : rowAt(result, rowCount(result) - 1);
         if (cursor.opaque && previous !== null && previous.fields.count() === (path?.depth ?? 0)) {
             let same = true;
             for (let step = path; step !== null; step = step.parent) {
@@ -156,13 +156,14 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
             }
             if (same) {
                 if (access === "Mut" || (access === "Read" && previous.access === "Value")) {
-                    result.replace(result.count() - 1, new LoanPath(path, access, "Common"));
+                    const last = rowCount(result) - 1;
+                    replaceRow(result, last, new LoanPath(path, access, "Common"));
                 }
                 continue;
             }
         }
         const shape = cursor.opaque ? "Common" : generic ? "Subtree" : access === "Value" ? "Common" : "Leaf";
-        result.append(new LoanPath(path, access, shape));
+        appendRow(result, new LoanPath(path, access, shape));
     }
     return result;
 }

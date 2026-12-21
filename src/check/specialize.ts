@@ -1,3 +1,4 @@
+import { appendRow, rowAt, rowCount } from "../platform/list.js";
 import { checkDetachedStorage } from "./retention.js";
 import { type Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
@@ -129,9 +130,9 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: Headers, builder
     actual: TypeId, node: NodeId, caller: Instance | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
     const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, node, reports);
-    if (effects === null || !reports.admitWork("specialization", effects.hooks.count(), site)) return false;
-    for (let hook: uint32 = 0; hook < effects.hooks.count(); hook += 1) {
-        const drop = effects.hooks.at(hook);
+    if (effects === null || !reports.admitWork("specialization", rowCount(effects.hooks), site)) return false;
+    for (let hook: uint32 = 0; hook < rowCount(effects.hooks); hook += 1) {
+        const drop = rowAt(effects.hooks, hook);
         if (!syntax.isTemplate(drop.hook.index())) continue;
         const signature = headers.callableType(drop.hook);
         if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;
@@ -170,7 +171,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
     }
     const witness = interfaces.link(caller, node, source, destination, claim.head, owner);
     const limit = syntax.definitionCount();
-    for (let next = owner.index() + 1 + witness.slots.count(); next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
+    for (let next = owner.index() + 1 + rowCount(witness.slots); next < limit && syntax.containingDeclaration(next) === owner.index(); next += 1) {
         if (!reports.admitWork("conformance", 1, site)) return false;
         const requirement = new DeclarationId(next);
         const selected = headers.implementation(claim.head, requirement);
@@ -185,7 +186,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
             ? request(headers, builder, declaration, source, null, signature, reports, site, caller)
             : new Destination(declaration, null);
         if (target === null) return false;
-        witness.slots.append(new WitnessSlot(requirement, signature, target));
+        appendRow(witness.slots, new WitnessSlot(requirement, signature, target));
     }
     witness.ready = true;
     return true;

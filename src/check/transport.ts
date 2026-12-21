@@ -3,7 +3,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
@@ -41,7 +41,7 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
             if (headers.external.at(syntax, initializer)?.affinity() !== "Independent") return false;
             continue;
         }
-        headers.threadUses.append(new ThreadUse(site, initializer));
+        appendRow(headers.threadUses, new ThreadUse(site, initializer));
         if (kind !== "Arrow") continue;
         const action = builder.action(initializer);
         if (action?.kind !== "Closure") throw new Error("Missing closure action");
@@ -67,11 +67,11 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: Heade
     const retained = writes.loans?.carried(writes, source, at, reports) ?? null;
     if (reports.stopped()) return false;
     if (retained !== null) {
-        if (!reports.admitWork("access", retained.count(), at)) return false;
-        for (let index: uint32 = 0; index < retained.count(); index += 1) {
+        if (!reports.admitWork("access", rowCount(retained), at)) return false;
+        for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
             // A symbolic owned input still gets the structural transfer
             // check below. A local grant cannot cross the cut.
-            if (retained.at(index).carried) continue;
+            if (rowAt(retained, index).carried) continue;
             reports.report(Finding.suspension("SUSPEND03", at, origin));
             return false;
         }
@@ -112,10 +112,10 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: H
             reports.report(Finding.release("FINISH02", site, syntax.span(held)));
             return false;
         }
-        const count = current.transfers.count();
+        const count = rowCount(current.transfers);
         if (!reports.admitWork("flow", count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
-            const exit = current.transfers.at(index).exit;
+            const exit = rowAt(current.transfers, index).exit;
             if (exit.kind !== "Return" && (exit.kind !== "Throw" || syntax.kind(exit.source) !== "Throw")) continue;
             if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
                 writes, cut, syntax.child(exit.source, 0), reports)) return false;
@@ -198,16 +198,16 @@ class Invocation {
 }
 
 class Affinity {
-    readonly pending = new List<Invocation>();
+    pending = createList<Invocation>();
     private readonly visited = new PairIndex();
     private readonly released = new PairIndex();
     private readonly environments = new PairIndex();
-    private readonly owned = new List<Capture>();
+    private owned = createList<Capture>();
     unproven: NodeId | null = null;
 
     call(this: mut<Affinity>, definition: NodeId, instance: Instance | null): void {
         if (this.visited.insert(definition.index(), instance?.ordinal ?? 0, 0) === null) {
-            this.pending.append(new Invocation(definition, instance));
+            appendRow(this.pending, new Invocation(definition, instance));
         }
     }
 
@@ -217,8 +217,8 @@ class Affinity {
         if (slot === null || slot.kind === "GuardRelease") return true;
         const types = headers.types();
         if (!this.storage(syntax, bindings, headers, builder, source, slot.storage, instance, reports)) return false;
-        while (this.owned.count() !== 0) {
-            const capture = this.owned.pop();
+        while (rowCount(this.owned) !== 0) {
+            const capture = popRow(this.owned);
             const selected = builder.action(capture.site);
             if (selected === null) throw new Error("Missing captured place");
             const storage = captureStorage(selected);
@@ -247,7 +247,7 @@ class Affinity {
             if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
             for (let index: uint32 = 0; index < captures.count(); index += 1) {
                 const entry = captures.at(index);
-                if (entry.grant === "Owned") this.owned.append(entry);
+                if (entry.grant === "Owned") appendRow(this.owned, entry);
             }
             return true;
         }
@@ -259,10 +259,10 @@ class Affinity {
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, source, reports);
-        if (effects === null || !reports.admitWork("flow", effects.hooks.count(), syntax.span(source))) return false;
+        if (effects === null || !reports.admitWork("flow", rowCount(effects.hooks), syntax.span(source))) return false;
         if (effects.opaquePayload) this.unproven ??= source;
-        for (let index: uint32 = 0; index < effects.hooks.count(); index += 1) {
-            const hook = effects.hooks.at(index);
+        for (let index: uint32 = 0; index < rowCount(effects.hooks); index += 1) {
+            const hook = rowAt(effects.hooks, index);
             const key = types.sequence(null, hook.receiver);
             this.call(bindings.definition(hook.hook), key === null ? null : builder.instances.find(hook.hook, key));
         }
@@ -273,15 +273,15 @@ class Affinity {
 export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     reports: mut<Reports>): boolean {
     const roots = headers.threadUses;
-    if (roots.count() === 0 || reports.hasErrors()) return true;
-    const skipped = builder.failures.inactive(roots.at(0).site, reports);
+    if (rowCount(roots) === 0 || reports.hasErrors()) return true;
+    const skipped = builder.failures.inactive(rowAt(roots, 0).site, reports);
     if (skipped === null) return false;
     const graph = new Affinity();
-    for (let index: uint32 = 0; index < roots.count(); index += 1) {
-        const root = roots.at(index);
+    for (let index: uint32 = 0; index < rowCount(roots); index += 1) {
+        const root = rowAt(roots, index);
         graph.call(root.definition, null);
-        while (graph.pending.count() !== 0) {
-            const invocation = graph.pending.pop();
+        while (rowCount(graph.pending) !== 0) {
+            const invocation = popRow(graph.pending);
             const source = invocation.definition;
             const instance = invocation.instance;
             const body = syntax.kind(source) === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
@@ -327,6 +327,6 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
             if (graph.unproven !== null) return reports.report(Finding.suspension("SEND01", root.site, syntax.span(graph.unproven)));
         }
     }
-    while (roots.count() > 0) roots.pop();
+    while (rowCount(roots) > 0) popRow(roots);
     return true;
 }
