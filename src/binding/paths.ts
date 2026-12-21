@@ -1,9 +1,11 @@
 import { InputIssue, type Problems } from "../model/admission.js";
-import { standardModule, type StandardModule } from "../model/core.js";
+import { standardModule } from "../model/core.js";
+import { Finding, type Reports } from "../model/issues.js";
+import type { Span } from "../model/span.js";
 import { ModuleId } from "../model/ids.js";
 import { OrderedPositions } from "../model/order.js";
 import type { UnitSource } from "../model/project.js";
-import type { int32, mut, uint32 } from "../platform/core.js";
+import type { borrow, int32, mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
 import type { AdmittedProject } from "../project/input.js";
@@ -41,14 +43,11 @@ class Address {
     }
 }
 
-export type Destination = ModuleId | "LINK01" | "LINK02";
-
 class Directory {
     private readonly rows: List<Address>;
     private readonly order: OrderedPositions;
 
-    constructor(rows: List<Address>) {
-        this.rows = rows;
+    constructor(rows: owned<List<Address>>) {
         this.order = new OrderedPositions(rowCount(rows), (left, right) => {
             const first = rowAt(rows, left);
             const second = rowAt(rows, right);
@@ -57,11 +56,14 @@ class Directory {
             if (first.destination.index() === second.destination.index()) return 0;
             return first.destination.index() < second.destination.index() ? -1 : 1;
         });
+        this.rows = rows;
     }
 
-    at(position: uint32): Address { return rowAt(this.rows, this.order.at(position)); }
+    count(): uint32 { return rowCount(this.rows); }
 
-    find(owner: string, path: string): Destination {
+    at(position: owned<uint32>): borrow<Address> { return rowAt(this.rows, this.order.at(position)); }
+
+    find(owner: string, path: string, text: string, site: Span, reports: mut<Reports>): ModuleId | null {
         let low: uint32 = 0;
         let high = rowCount(this.rows);
         while (low < high) {
@@ -70,8 +72,14 @@ class Directory {
             if (this.at(mid).compare(owner, path) < 0) low = mid + 1;
             else high = mid;
         }
-        if (low === rowCount(this.rows) || this.at(low).compare(owner, path) !== 0) return "LINK01";
-        if (low + 1 < rowCount(this.rows) && this.at(low + 1).compare(owner, path) === 0) return "LINK02";
+        if (low === rowCount(this.rows) || this.at(low).compare(owner, path) !== 0) {
+            reports.report(Finding.link("LINK01", site, text, null));
+            return null;
+        }
+        if (low + 1 < rowCount(this.rows) && this.at(low + 1).compare(owner, path) === 0) {
+            reports.report(Finding.link("LINK02", site, text, null));
+            return null;
+        }
         return this.at(low).destination;
     }
 }
@@ -80,7 +88,7 @@ export class ModulePaths {
     private readonly packages: Directory;
     private readonly sources: Directory;
 
-    private constructor(packages: Directory, sources: Directory) {
+    private constructor(packages: owned<Directory>, sources: owned<Directory>) {
         this.packages = packages;
         this.sources = sources;
     }
@@ -97,7 +105,7 @@ export class ModulePaths {
             appendRow(routes, new Address(mapping.packageInstance(), mapping.specifier(), destination));
         }
         const packages = new Directory(routes);
-        for (let position: uint32 = 1; position < rowCount(routes); position += 1) {
+        for (let position: uint32 = 1; position < packages.count(); position += 1) {
             const previous = packages.at(position - 1);
             const next = packages.at(position);
             if (next.destination.index() === previous.destination.index()
@@ -114,14 +122,13 @@ export class ModulePaths {
         return new ModulePaths(packages, new Directory(modules));
     }
 
-    resolve(unit: UnitSource, text: string): Destination | StandardModule {
-        const standard = standardModule(text);
-        if (standard !== null) return standard;
+    resolveSource(unit: UnitSource, text: string, site: Span, reports: mut<Reports>): ModuleId | null {
         const owner = unit.key().packageInstance();
         if (relative(text)) {
             const path = sourcePath(unit.logicalPath(), text);
-            return path === null ? "LINK01" : this.sources.find(owner, path);
-        }
-        return validPackagePath(text) ? this.packages.find(owner, text) : "LINK01";
+            if (path !== null) return this.sources.find(owner, path, text, site, reports);
+        } else if (validPackagePath(text)) return this.packages.find(owner, text, text, site, reports);
+        reports.report(Finding.link("LINK01", site, text, null));
+        return null;
     }
 }

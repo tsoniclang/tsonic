@@ -1,6 +1,6 @@
-import type { CoreCatalog, StandardModule } from "../model/core.js";
+import { type CoreCatalog, standardModule, type StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import type { Reports } from "../model/issues.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -102,12 +102,15 @@ export function discover(input: AdmittedProject, roots: Uint32Vector, paths: Mod
             const site = file.pathSpan(slot);
             if (!reports.admitWork("resolution", 1, site)) return null;
             const text = file.pathText(slot);
-            const destination = paths.resolve(source, text);
-            if (destination === "LINK01" || destination === "LINK02") {
-                if (!reports.report(Finding.link(destination, site, text, null))) return null;
+            const standard = standardModule(text);
+            if (standard !== null) {
+                appendRow(row, standard);
+                continue;
+            }
+            const destination = paths.resolveSource(source, text, site, reports);
+            if (destination === null) {
+                if (reports.stopped()) return null;
                 appendRow(row, null);
-            } else if (destination === "Core" || destination === "Collections" || destination === "Resources") {
-                appendRow(row, destination);
             } else {
                 appendRow(row, destination.index());
                 discovery.enqueue(destination);

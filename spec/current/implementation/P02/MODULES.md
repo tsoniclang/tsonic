@@ -97,6 +97,11 @@ Never use the display path as identity, even when every file has the same path.
   then from the requested path. Skip a dot. A parent removes one part and
   fails at the root. Reject empty directory components and a missing
   basename. All offsets are UTF-16 positions in the original strings.
+  Ask the standard catalog first. For a source path the directory
+  returns an admitted module identity on success. It reports a missing
+  or ambiguous destination at the original path span and spelling,
+  including on normalization failure. Retain an absent edge for a failed
+  occurrence unless reporting was limited.
   A destination enters the queue once. After
   discovery translate edges into reached positions, preserving occurrence
   order. No shared map keyed only by specifier.
