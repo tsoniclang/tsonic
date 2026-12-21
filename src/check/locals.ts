@@ -92,7 +92,7 @@ export class LocalFlow {
     pendingTruth(): boolean { return this.facts === null ? false : this.facts.pendingTruth(); }
 
     constants(this: mut<LocalFlow>): mut<ScalarFacts> {
-        if (this.facts === null) this.facts = new ScalarFacts("Body", null);
+        if (this.facts === null) this.facts = ScalarFacts.forBody(null);
         return this.facts;
     }
 

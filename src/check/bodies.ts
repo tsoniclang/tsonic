@@ -203,7 +203,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
 function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, expansion: mut<Expansion>,
     reports: mut<Reports>): boolean {
     if (expansion.requests.count() === 0 && expansion.counts.count() === 0) return true;
-    if (expansion.facts === null) expansion.facts = new ScalarFacts("Body", expansion.specialization);
+    if (expansion.facts === null) expansion.facts = ScalarFacts.forBody(expansion.specialization);
     while (expansion.next < expansion.requests.count()) {
         const site = expansion.requests.at(expansion.next);
         if (!expansion.facts.request(syntax, builder, headers, site, reports)) {

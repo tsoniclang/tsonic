@@ -198,7 +198,7 @@ class FailureGraph {
         this.reached = createList<Summary>();
         this.failures = new Uint32Vector(nodes);
         this.pending = createList<Pending>();
-        this.facts = new ScalarFacts("Body", null);
+        this.facts = ScalarFacts.forBody(null);
     }
 
     private summary(this: mut<FailureGraph>, id: NodeId): FailureTarget {

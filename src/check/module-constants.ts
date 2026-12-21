@@ -41,7 +41,7 @@ export class ModuleValues {
 
     constructor() {
         this.counts = new NodeList();
-        this.facts = new ScalarFacts("Initializers", null);
+        this.facts = ScalarFacts.forInitializers();
     }
 
     prepare(this: mut<ModuleValues>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
