@@ -1,8 +1,8 @@
 import { digit } from "../model/digits.js";
 import type { SourceCursor } from "../model/source.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
-import { TextPieces } from "../platform/unicode.js";
+import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 
 function fixedHex(source: SourceText, cursor: mut<SourceCursor>, count: uint32): uint32 | null {
@@ -42,16 +42,16 @@ function range(source: SourceText, start: uint32, end: uint32): string {
 }
 
 export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start: uint32): string | null {
-    const output = new TextPieces();
+    let output = createText();
     const slash = cursor.position() - 1;
-    output.append(range(source, start, slash));
+    appendText(output, range(source, start, slash));
     let initial = start === slash;
     while (true) {
         if (source.scalarAt(cursor.position()) !== 0x75) return null;
         cursor.read();
         const scalar = unicode(source, cursor);
         if (scalar === null || !(initial ? identifierStart(scalar) : identifierPart(scalar))) return null;
-        output.appendScalar(scalar);
+        appendScalar(output, scalar);
         initial = false;
         const begin = cursor.position();
         let next = source.scalarAt(begin);
@@ -59,84 +59,77 @@ export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start
             cursor.read();
             next = source.scalarAt(cursor.position());
         }
-        output.append(range(source, begin, cursor.position()));
-        if (next !== 0x5c) return output.finish();
+        appendText(output, range(source, begin, cursor.position()));
+        if (next !== 0x5c) return finishText(output);
         cursor.read();
     }
 }
 
 function stringEscape(source: SourceText, cursor: mut<SourceCursor>, value: uint32): uint32 | null {
-    switch (value) {
-        case 0x78: return fixedHex(source, cursor, 2);
-        case 0x75: return unicode(source, cursor);
-        case 0x6e: return 10;
-        case 0x72: return 13;
-        case 0x74: return 9;
-        case 0x62: return 8;
-        case 0x66: return 12;
-        case 0x76: return 11;
-        case 0x30: return decimal(source.scalarAt(cursor.position())) ? null : 0;
-        default: return decimal(value) ? null : value;
-    }
+    if (value === 0x78) return fixedHex(source, cursor, 2);
+    if (value === 0x75) return unicode(source, cursor);
+    if (value === 0x6e) return 10;
+    if (value === 0x72) return 13;
+    if (value === 0x74) return 9;
+    if (value === 0x62) return 8;
+    if (value === 0x66) return 12;
+    if (value === 0x76) return 11;
+    if (value === 0x30) return decimal(source.scalarAt(cursor.position())) ? null : 0;
+    return decimal(value) ? null : value;
 }
 
 export class QuotedText {
-    private readonly source: SourceText;
-    private readonly quote: uint32;
-    private result: string | null = null;
+    readonly value: string | null;
 
-    constructor(source: SourceText, quote: uint32) {
-        this.source = source;
-        this.quote = quote;
+    constructor(value: string | null) {
+        this.value = value;
     }
+}
 
-    value(): string {
-        if (this.result === null) throw new Error("No string value");
-        return this.result;
+function delimiter(source: SourceText, cursor: mut<SourceCursor>, quote: uint32): uint32 | null {
+    while (true) {
+        const current = source.scalarAt(cursor.position());
+        if (current === null || current === 10 || current === 13) return null;
+        cursor.read();
+        if (current === quote || current === 0x5c) return current;
     }
+}
 
-    read(this: mut<QuotedText>, cursor: mut<SourceCursor>): "SYN09" | "SYN10" | null {
-        let begin = cursor.position();
-        let output: TextPieces | null = null;
-        let malformed = false;
-        let high: uint32 | null = null;
-        while (true) {
-            const position = cursor.position();
-            const current = this.source.scalarAt(position);
-            if (current === null || current === 10 || current === 13) return "SYN09";
-            cursor.read();
-            if (current === this.quote) {
-                if (malformed || high !== null) return "SYN10";
-                const tail = range(this.source, begin, position);
-                if (output === null) this.result = tail;
-                else {
-                    output.append(tail);
-                    this.result = output.finish();
-                }
-                return null;
-            }
-            if (current !== 0x5c) {
-                if (high !== null) malformed = true;
-                continue;
-            }
-            if (output === null) output = new TextPieces();
-            if (!malformed) output.append(range(this.source, begin, position));
-            const escape = cursor.read();
-            if (escape === null) return "SYN09";
-            if (escape === 10 || escape === 13 || escape === 0x2028 || escape === 0x2029) {
-                if (escape === 13 && this.source.scalarAt(cursor.position()) === 10) cursor.read();
-            } else if (!malformed) {
-                const scalar = stringEscape(this.source, cursor, escape);
-                if (scalar === null) malformed = true;
-                else if (high !== null) {
-                    if (scalar < 0xdc00 || scalar > 0xdfff) malformed = true;
-                    else output.appendScalar(0x10000 + (high - 0xd800) * 1024 + (scalar - 0xdc00));
-                    high = null;
-                } else if (scalar >= 0xd800 && scalar < 0xdc00) high = scalar;
-                else if (scalar >= 0xdc00 && scalar <= 0xdfff) malformed = true;
-                else output.appendScalar(scalar);
-            }
-            begin = cursor.position();
+export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote: uint32): QuotedText | null {
+    let begin = cursor.position();
+    const first = delimiter(source, cursor, quote);
+    if (first === null) return null;
+    if (first === quote) return new QuotedText(range(source, begin, cursor.position() - 1));
+
+    let output = createText();
+    let malformed = false;
+    let high: uint32 | null = null;
+    while (true) {
+        if (!malformed) appendText(output, range(source, begin, cursor.position() - 1));
+        const escape = cursor.read();
+        if (escape === null) return null;
+        if (escape === 10 || escape === 13 || escape === 0x2028 || escape === 0x2029) {
+            if (escape === 13 && source.scalarAt(cursor.position()) === 10) cursor.read();
+        } else if (!malformed) {
+            const scalar = stringEscape(source, cursor, escape);
+            if (scalar === null) malformed = true;
+            else if (high !== null) {
+                if (scalar < 0xdc00 || scalar > 0xdfff) malformed = true;
+                else appendScalar(output, 0x10000 + (high - 0xd800) * 1024 + (scalar - 0xdc00));
+                high = null;
+            } else if (scalar >= 0xd800 && scalar < 0xdc00) high = scalar;
+            else if (scalar >= 0xdc00 && scalar <= 0xdfff) malformed = true;
+            else appendScalar(output, scalar);
+        }
+        begin = cursor.position();
+        const next = delimiter(source, cursor, quote);
+        if (next === null) return null;
+        const end = cursor.position() - 1;
+        if (high !== null && end !== begin) malformed = true;
+        if (next === quote) {
+            if (malformed || high !== null) return new QuotedText(null);
+            appendText(output, range(source, begin, end));
+            return new QuotedText(finishText(output));
         }
     }
 }

@@ -60,6 +60,11 @@ one continuation. Reject octal, incomplete escapes and unpaired surrogates;
 two escaped code units that form a scalar are acceptable in a string.
 An actual CR/LF or EOF before the closing quote is SYN09. Keep a malformed
 string opaque to recovery; SYN10 describes invalid escape or scalar data.
+An absent quoted token means the closing quote was never reached.
+A closed token carries its decoded string or absence for a malformed
+escape. An empty string is a successful value. The scanner assigns SYN09
+or SYN10 from these two decisions. Allocate a text buffer only on the
+first escape. Keep the raw substring path for an unescaped token.
 Module specifiers use the same token decision, not a path-specific decoder.
 
 Consume numeric separators only between two digits of the same component

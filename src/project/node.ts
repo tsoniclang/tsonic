@@ -79,6 +79,19 @@ export function nameBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/names.ts", "platform-names-1");
 }
 
+export function unicodeBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, mut } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'export @reference class TextPieces { private constructor() {} }\n');
+    library.operation("export declare function unicodeStart(scalar: uint32): boolean;", [read], "Never");
+    library.operation("export declare function unicodeContinue(scalar: uint32): boolean;", [read], "Never");
+    library.operation("export declare function createText(): TextPieces;", [], "MayFail");
+    library.operation("export declare function appendText(output: mut<TextPieces>, part: string): void;", [write, read], "MayFail");
+    library.operation("export declare function appendScalar(output: mut<TextPieces>, scalar: uint32): void;", [write, read], "MayFail");
+    library.operation("export declare function finishText(output: TextPieces): string;", [read], "MayFail");
+    return library.input(packageInstance, "platform/unicode.ts", "platform-unicode-1");
+}
+
 export class FileInput {
     readonly #key: ModuleKey;
     readonly #logicalPath: string;

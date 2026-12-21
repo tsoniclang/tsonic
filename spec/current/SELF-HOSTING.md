@@ -170,6 +170,7 @@ compiler operations.
 | `platform/utf8.ts` | Host byte admission and strict decoding | Decode the supplied view once, preserving an initial BOM. |
 | `platform/text.ts` | Immutable portable SourceText, scalar and slice boundaries | Share the admitted text by value along with its byte and UTF-16 lengths. |
 | `platform/strings.ts` | Indexed scalar and UTF-16 string operations | Direct UTF-16 access or a contiguous decoded unit buffer or indexed view. Never rescan the prefix on each access. |
+| `platform/unicode.ts` | Unicode identifier property membership and ordered scalar or text append | Unicode property tables and a growable text buffer with a single immutable result. |
 | `platform/uint32-vector.ts` | Portable bounded packed vector, reservation policy, append, replacement and indexed access | Count and limit plus one owned buffer. |
 | `platform/words.ts` | Packed unsigned buffer allocation, growth, capacity, load and store | Contiguous UInt32 storage. Growth copies just the live prefix. |
 | `platform/text-index.ts` | Portable bounded text interning and lookup | The admitted count limits new keys only. Existing keys still resolve at capacity. |
@@ -195,7 +196,8 @@ have no callback and can run on any thread. The width predicate validates
 the host carrier at the seed boundary and succeeds for every admitted
 uint32. The invalid-range operation never returns normally. It reports
 a range failure with the supplied message, preserving the seed's
-RangeError for an out-of-domain ordinal.
+RangeError for an out-of-domain ordinal. Keep range arithmetic and the
+decision to reject an ordinal in the portable owners.
 
 Pass `wordBinding(packageInstance)` for the host storage used by
 `platform/uint32-vector.ts`. The provider owns the representation of
@@ -237,8 +239,16 @@ agree with exact text lookup, including embedded NULs and non-BMP
 scalars. A failed insertion adds neither mapping. Hitting an existing
 entry adds no row and may return zero. The only mutation is the
 exclusive insert operation. It stores the immutable text value without
-retaining a borrow of the supplied location. Keep range arithmetic and the
-decision to reject an ordinal in the portable owners.
+retaining a borrow of the supplied location.
+
+Pass `unicodeBinding(packageInstance)` for identifier property checks and
+text assembly. The predicates test ID_Start and ID_Continue on one scalar.
+Invalid scalars have neither property. The private TextPieces owner starts
+empty. Each exclusive append adds an immutable string or a validated
+scalar without retaining a loan. Failure leaves earlier parts intact.
+Reading the joined text preserves the exact order, including embedded
+NULs, and does not consume the buffer. No operation interprets escapes,
+reserved words, local paths or module identities.
 
 The decoder admits at most UInt32 bytes and leaves room for the initial
 line in the unit count. Each scalar advances by its original UTF-8 width

@@ -8,7 +8,7 @@ import type { Reports } from "../model/issues.js";
 import type { LexicalCode } from "../model/limits.js";
 import { Span } from "../model/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
-import { escapedName, QuotedText } from "./escapes.js";
+import { escapedName, quotedText } from "./escapes.js";
 import { numberToken } from "./numbers.js";
 import { punctuation } from "./punctuation.js";
 
@@ -276,10 +276,10 @@ export class Scanner {
             } else if (scalar === 0) {
                 return this.error(reports, "SYN02");
             } else if (scalar === 0x27 || scalar === 0x22) {
-                const quoted = new QuotedText(this.source, scalar);
-                const issue = quoted.read(this.cursor);
-                if (issue !== null) return this.error(reports, issue);
-                this.decoded = quoted.value();
+                const quoted = quotedText(this.source, this.cursor, scalar);
+                if (quoted === null) return this.error(reports, "SYN09");
+                if (quoted.value === null) return this.error(reports, "SYN10");
+                this.decoded = quoted.value;
                 this.current = "String";
             } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
                 const token = numberToken(this.source, this.cursor, scalar);

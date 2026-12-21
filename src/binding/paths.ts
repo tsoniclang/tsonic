@@ -6,7 +6,7 @@ import type { UnitSource } from "../model/project.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
-import { TextPieces } from "../platform/unicode.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import type { AdmittedProject } from "../project/input.js";
 import { lookupModule } from "./modules.js";
 
@@ -42,14 +42,14 @@ export function sourcePath(importer: string, text: string): string | null {
         || !directories(path, text, basename)) return null;
     const name = text.slice(basename, text.length - 3);
     if (name === "") return null;
-    const output = new TextPieces();
+    let output = createText();
     for (let index: uint32 = 0; index < path.count(); index += 1) {
-        output.append(path.at(index));
-        output.append("/");
+        appendText(output, path.at(index));
+        appendText(output, "/");
     }
-    output.append(name);
-    output.append(".ts");
-    return output.finish();
+    appendText(output, name);
+    appendText(output, ".ts");
+    return finishText(output);
 }
 
 function packageExists(input: AdmittedProject, key: string): boolean {
