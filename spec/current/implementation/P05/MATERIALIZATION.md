@@ -264,6 +264,15 @@ faults and suspension. Take the updated receiver back before leaving the
 call and clear the hook before descending into the remaining fields.
 An incomplete construction does not select a hook.
 
+Keep expression frames in order and allocate a separate cleanup stack
+only at the first release. Each cleanup records the expression count
+at entry. It is active when it is the latest cleanup and no expression
+has been added above it. Several nested cleanups can share a count.
+Always retire the latest one first. Resume a child result at the active
+parent, and leave the matching call storage once on removal. For a
+diagnostic, walk expressions in order and include the cleanups at each
+count in entry order. Charge the combined count before this walk.
+
 An explicit request inside a nontemplate body can run before that body's
 exit ranges close. Index each admitted release at registration, not at
 publication. The current body can observe its own checked prefix; other

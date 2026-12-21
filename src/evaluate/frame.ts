@@ -122,7 +122,6 @@ export class Delivery {
 }
 
 export class Frame {
-    readonly kind: "Expression";
     private readonly cleanupStart: uint32 | null;
     private prepared: uint32 | null;
     forwarded: uint32 | null;
@@ -150,7 +149,6 @@ export class Frame {
     constructor(calls: mut<Calls>, node: NodeId, action: Action, enabled: boolean, site: EvaluationSite, staticInput: boolean,
         active: uint32, environment: CallId | null, specialization: InstanceId | null, demand: InputMode,
         cleanupStart: uint32 | null) {
-        this.kind = "Expression";
         this.cleanupStart = cleanupStart;
         this.prepared = null;
         this.forwarded = null;

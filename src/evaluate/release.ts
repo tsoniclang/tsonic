@@ -3,36 +3,133 @@ import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js"
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
-import { popRow, rowCount, type List } from "../platform/list.js";
+import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { editLast } from "../platform/stack.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { Span } from "../model/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type AggregateId, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
 import { type Frame, frameBytes, type Temporary } from "./frame.js";
 
-export type Step = Frame | Release;
+export class Steps {
+    private expressions: List<Frame>;
+    private releases: List<Release> | null;
 
-export function popStep(stack: mut<List<Step>>, calls: mut<Calls>): Step {
-    const step = popRow(stack);
-    if (step.invocation !== null) calls.leave(step.invocation.id);
-    return step;
-}
-
-export function liveDepth(frame: Step): uint32 {
-    const call = frame.invocation;
-    if (call === null) return frame.active;
-    // Source calls use their expression frame. A hook enters a separate activation.
-    return frame.active + (frame.kind === "Release" ? 1 : 0) + call.depth();
-}
-
-export function leave(syntax: Syntax, calls: Calls, frame: mut<Step>,
-    reports: mut<Reports>): Release | null {
-    if (frame.invocation === null || frame.invocation.release === null || frame.invocation.source === null) {
-        throw new Error("Missing release");
+    constructor() {
+        this.expressions = createList<Frame>();
+        this.releases = null;
     }
-    const child = release(syntax, calls, frame.invocation.release, frame.invocation.source, frame.site, liveDepth(frame), reports);
-    frame.invocation.release = null;
+
+    count(): uint32 {
+        return rowCount(this.expressions) + (this.releases === null ? 0 : rowCount(this.releases));
+    }
+
+    root(): NodeId { return rowAt(this.expressions, 0).node; }
+
+    private cleanupAt(count: uint32): boolean {
+        if (this.releases === null || rowCount(this.releases) === 0) return false;
+        return rowAt(this.releases, rowCount(this.releases) - 1).above === count;
+    }
+
+    releasing(): boolean { return this.cleanupAt(rowCount(this.expressions)); }
+
+    push(this: mut<Steps>, frame: owned<Frame>): void { appendRow(this.expressions, frame); }
+
+    schedule(this: mut<Steps>, task: owned<Release>): void {
+        if (this.releases === null) this.releases = createList<Release>();
+        task.above = rowCount(this.expressions);
+        appendRow(this.releases, task);
+    }
+
+    current(): borrow<Frame> {
+        if (this.releasing()) throw new Error("Expected expression");
+        return rowAt(this.expressions, rowCount(this.expressions) - 1);
+    }
+
+    parent(): borrow<Frame> {
+        const count = rowCount(this.expressions);
+        if (count < 2 || this.releasing() || this.cleanupAt(count - 1)) throw new Error("Expected parent expression");
+        return rowAt(this.expressions, count - 2);
+    }
+
+    readsConstant(): boolean {
+        const count = rowCount(this.expressions);
+        return count >= 2 && !this.cleanupAt(count - 1) && this.parent().role === "ConstantRead";
+    }
+
+    edit(this: mut<Steps>): mut<Frame> {
+        if (this.releasing()) throw new Error("Expected active expression");
+        return editLast(this.expressions);
+    }
+
+    cleanup(this: mut<Steps>): mut<Release> {
+        if (this.releases === null || !this.releasing()) throw new Error("Expected active cleanup");
+        return editLast(this.releases);
+    }
+
+    depth(): uint32 {
+        if (!this.releasing()) return liveDepth(this.current());
+        if (this.releases === null) throw new Error("Missing cleanup");
+        return rowAt(this.releases, rowCount(this.releases) - 1).depth();
+    }
+
+    throwSite(): NodeId | null {
+        if (this.releases !== null && this.releasing()) {
+            const call = rowAt(this.releases, rowCount(this.releases) - 1).invocation;
+            return call === null ? null : call.throwSite();
+        }
+        const call = this.current().invocation;
+        return call === null ? null : call.throwSite();
+    }
+
+    pop(this: mut<Steps>, calls: mut<Calls>): Frame {
+        if (this.releasing()) throw new Error("Expression below active cleanup");
+        const frame = popRow(this.expressions);
+        if (frame.invocation !== null) calls.leave(frame.invocation.id);
+        return frame;
+    }
+
+    finishCleanup(this: mut<Steps>, calls: mut<Calls>): void {
+        if (this.releases === null || !this.releasing()) throw new Error("Missing cleanup");
+        const task = popRow(this.releases);
+        if (task.invocation !== null) calls.leave(task.invocation.id);
+    }
+
+    collect(syntax: Syntax, site: NodeId, trail: mut<List<Span>>, splitFirst: boolean): Span | null {
+        let first: Span | null = null;
+        let release: uint32 = 0;
+        const count = rowCount(this.expressions);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const frame = rowAt(this.expressions, index);
+            if (frame.node.index() !== site.index() && (frame.role === "ConstantRead" || frame.invocation !== null)) {
+                if (splitFirst && first === null) first = syntax.span(frame.node);
+                else appendRow(trail, syntax.span(frame.node));
+            }
+            while (this.releases !== null && release < rowCount(this.releases)) {
+                const task = rowAt(this.releases, release);
+                if (task.above !== index + 1) break;
+                release += 1;
+                if (task.node.index() === site.index()) continue;
+                if (splitFirst && first === null) first = syntax.span(task.node);
+                else appendRow(trail, syntax.span(task.node));
+            }
+        }
+        if (this.releases !== null && release !== rowCount(this.releases)) throw new Error("Unmatched cleanup position");
+        return first;
+    }
+}
+
+export function liveDepth(frame: Frame): uint32 {
+    return frame.invocation === null ? frame.active : frame.active + frame.invocation.depth();
+}
+
+export function leave(syntax: Syntax, calls: Calls, origin: EvaluationSite, active: uint32, call: mut<Activation>,
+    reports: mut<Reports>): Release | null {
+    if (call.release === null || call.source === null) throw new Error("Missing release");
+    const child = release(syntax, calls, call.release, call.source, origin, active, reports);
+    call.release = null;
     return child;
 }
 
@@ -50,7 +147,7 @@ export function drain(syntax: Syntax, calls: Calls, rows: mut<List<Temporary> | 
 }
 
 export class Release {
-    readonly kind: "Release";
+    above: uint32;
     readonly node: NodeId;
     readonly site: EvaluationSite;
     readonly active: uint32;
@@ -62,7 +159,7 @@ export class Release {
 
     constructor(owner: owned<AggregateId | Callable>, node: NodeId, site: EvaluationSite, active: uint32,
         order: owned<OrderedPositions | null>, count: uint32, hook: DeclarationId | null) {
-        this.kind = "Release";
+        this.above = 0;
         this.pendingHook = hook;
         this.invocation = null;
         this.owner = owner;
@@ -71,6 +168,10 @@ export class Release {
         this.active = active;
         this.remaining = count;
         this.order = order;
+    }
+
+    depth(): uint32 {
+        return this.invocation === null ? this.active : this.active + 1 + this.invocation.depth();
     }
 
     hook(): DeclarationId | null { return this.pendingHook; }
