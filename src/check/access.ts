@@ -3,7 +3,7 @@ import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
 import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Support } from "./loans.js";
-import type { Place } from "./places.js";
+import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -115,9 +115,9 @@ class Grant {
 
     transferred(): boolean { return this.access === "Transfer" || this.access === "Owned"; }
 
-    overlaps(other: Place): boolean {
+    overlaps(paths: Places, other: Place): boolean {
         if (this.access === "Address" && other.depth >= this.place.depth) return false;
-        return this.place.overlaps(other);
+        return paths.overlaps(this.place, other);
     }
 }
 
@@ -191,11 +191,12 @@ class Grants {
             const prior = rowAt(this.active, index);
             if (prior.transferred() || (!exclusive && prior.access !== "Mut")) continue;
             if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
-            const earlier = (prior.place.uncertain ?? prior.place).depth;
-            const later = (place.uncertain ?? place).depth;
+            const paths = this.writes.placeTable();
+            const earlier = paths.prefix(prior.place).depth;
+            const later = paths.prefix(place).depth;
             const distance = earlier < later ? later - earlier : earlier - later;
             if (!reports.admitWork("access", distance, site)) return false;
-            if (prior.overlaps(place)) {
+            if (prior.overlaps(paths, place)) {
                 reports.report(Finding.access("ACCESS03", site, syntax.span(prior.site)));
                 return false;
             }

@@ -103,12 +103,12 @@ function evaluated(left: Refinement | null, right: Refinement | null, writes: In
     const known = new PairIndex();
     for (let fact = right; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return null;
-        known.insert(fact.place.ordinal, 0, 0);
+        known.insert(fact.place.id.index(), 0, 0);
     }
     let result = right;
     for (let fact: Refinement | null = left; fact !== null; fact = fact.next) {
         if (!reports.admitWork("flow", 1, site)) return null;
-        if (known.lookup(fact.place.ordinal, 0) !== null) continue;
+        if (known.lookup(fact.place.id.index(), 0) !== null) continue;
         const current = writes.view(fact.place);
         result = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof, result);
     }

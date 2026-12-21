@@ -14,7 +14,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { writable } from "./members.js";
 import { type Action, selectedSignature } from "./operations.js";
-import type { Place } from "./places.js";
+import type { Place, Places } from "./places.js";
 
 type Permission = "Read" | "Mut";
 // A destination identifies the storage being installed. No reached
@@ -46,18 +46,18 @@ export class Support {
     }
 }
 
-function projects(origin: Origin | null, place: Place | null): boolean {
+function projects(places: Places, origin: Origin | null, place: Place | null): boolean {
     if (origin === null) return true;
-    for (let current = place; current !== null && current.depth !== 0; current = current.parent) {
+    for (let current = place; current !== null && current.depth !== 0; current = places.parent(current)) {
         if (current.depth <= origin.fieldCount() && current.field !== null
             && current.field.index() !== origin.field(current.depth - 1).index()) return false;
     }
     return true;
 }
 
-function projection(into: Place | null): DeclarationList {
+function projection(places: Places, into: Place | null): DeclarationList {
     let fields = new DeclarationList();
-    for (let current = into; current !== null && current.parent !== null; current = current.parent) {
+    for (let current = into; current !== null && current.parent !== null; current = places.parent(current)) {
         if (current.field === null) fields.clear();
         else fields.append(current.field);
     }
@@ -65,17 +65,17 @@ function projection(into: Place | null): DeclarationList {
     return fields;
 }
 
-export function incomingPath(place: Place): Origin | null {
-    return place.depth === 0 ? null : new Origin(projection(place), null, "Value", true, "Common", null);
+export function incomingPath(places: Places, place: Place): Origin | null {
+    return place.depth === 0 ? null : new Origin(projection(places, place), null, "Value", true, "Common", null);
 }
 
 // Rebase a carried leaf at the selected subobject. An element or union
 // payload retains the common bound at its enclosing aggregate.
-function rebase(source: Support, from: Place | null, into: Place | null): Support {
+function rebase(places: Places, source: Support, from: Place | null, into: Place | null): Support {
     const path = source.path;
     const skip = from === null ? 0 : from.depth;
     if (skip === 0 && (into === null || into.depth === 0)) return source;
-    let fields = projection(into);
+    let fields = projection(places, into);
     if (path !== null && (into === null || !into.indexed)) {
         for (let index = skip; index < path.fieldCount(); index += 1) fields.append(path.field(index));
     }
@@ -92,8 +92,8 @@ function commonPrefix(left: Origin, right: Origin | null): boolean {
     return true;
 }
 
-function throughLoan(syntax: Syntax, builder: BodyBuilder, headers: Headers, place: Place): boolean {
-    for (let part: Place | null = place; part !== null; part = part.parent) {
+function throughLoan(places: Places, syntax: Syntax, builder: BodyBuilder, headers: Headers, place: Place): boolean {
+    for (let part: Place | null = place; part !== null; part = places.parent(part)) {
         if (part.field !== null && headers.loanAccess(builder.bindings,
             syntax.fieldType(builder.bindings.definition(part.field))) !== "Value") return true;
     }
@@ -247,7 +247,7 @@ export class Loans {
             if (part === null || part.depth === 0) appendRow(active, source);
             else {
                 if (!reports.admitWork("access", part.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return null;
-                if (projects(source.path, part)) appendRow(active, rebase(source, part, null));
+                if (projects(writes.placeTable(), source.path, part)) appendRow(active, rebase(writes.placeTable(), source, part, null));
             }
         }
         return active;
@@ -280,15 +280,15 @@ export class Loans {
             const prior = rowAt(loan.sources, index);
             const length = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork("access", target.depth + length, site)) return false;
-            if (first) loan.positions.insert(prior.place.ordinal, supportKey(this.paths, prior), index);
-            if (target.depth <= length && projects(prior.path, target)) writes.retire(target.root, index);
+            if (first) loan.positions.insert(prior.place.id.index(), supportKey(this.paths, prior), index);
+            if (target.depth <= length && projects(writes.placeTable(), prior.path, target)) writes.retire(target.root, index);
         }
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
             if (!reports.admitWork("access", target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
-            const stored = rebase(source, null, target);
+            const stored = rebase(writes.placeTable(), source, null, target);
             const slot = rowCount(loan.sources);
-            const previous = loan.positions.insert(stored.place.ordinal, supportKey(this.paths, stored), slot);
+            const previous = loan.positions.insert(stored.place.id.index(), supportKey(this.paths, stored), slot);
             const backing = stored.place.root;
             const borrowed = !stored.carried && backing.index() > target.root.index();
             if (previous === null) {
@@ -340,13 +340,13 @@ export class Loans {
         while (rowCount(pending) !== 0) {
             const demand = popRow(pending);
             const next = rowAt(this.bindings, demand.binding);
-            if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.ordinal + 1, 0) !== null) continue;
+            if (seen.insert(next.local.index(), demand.part === null ? 0 : demand.part.id.index() + 1, 0) !== null) continue;
             if (!reports.admitWork("access", rowCount(next.sources), site)) return null;
             for (let index: uint32 = 0; index < rowCount(next.sources); index += 1) {
                 const source = rowAt(next.sources, index);
                 if (cleanupOnly && next.local.index() === root.index() && !source.cleanup) continue;
                 if (demand.part !== null && source.path !== null && !reports.admitWork("access", demand.part.depth, site)) return null;
-                if (!writes.holds(next.local, index) || !projects(source.path, demand.part)) continue;
+                if (!writes.holds(next.local, index) || !projects(writes.placeTable(), source.path, demand.part)) continue;
                 if (!writes.granted(next.local, index)) return next.local;
                 if (source.carried) continue;
                 if (source.place.root.index() === destination) return source.place.root;
@@ -374,7 +374,7 @@ export class Loans {
             if (access === "Read" && !source.exclusive) continue;
             if (!writes.granted(loan.local, child.slot)) continue;
             if (!reports.admitWork("access", place.depth + source.place.depth, site)) return false;
-            if (!place.overlaps(source.place)) continue;
+            if (!writes.placeTable().overlaps(place, source.place)) continue;
             if (loan.pending || syntax.kind(loan.local) === "Using" || syntax.kind(loan.local) === "Constructor") {
                 reports.report(Finding.access("LOAN02", site, syntax.span(loan.local)));
                 return false;
@@ -394,17 +394,17 @@ export class Loans {
             if (writer(syntax, source)) continue;
             const seen = new PairIndex();
             if (!reports.admitWork("access", (target === null ? 0 : target.depth) + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
-            const resultPath = rebase(source, null, target).path;
+            const resultPath = target === null ? source.path : rebase(writes.placeTable(), source, null, target).path;
             appendRow(pending, source);
             while (rowCount(pending) !== 0) {
                 const current = popRow(pending);
                 const root = current.place.root;
-                if (seen.insert(current.place.ordinal, current.carried ? 1 : 0, 0) !== null) continue;
+                if (seen.insert(current.place.id.index(), current.carried ? 1 : 0, 0) !== null) continue;
                 if (!reports.admitWork("access", contract.count() + current.place.depth, site)) return false;
                 // A parent can be scoped to the try body. Its backing
                 // must remain protected even after that local disappears.
                 if (returning !== null && !current.carried) appendRow(returning, current);
-                const incoming = current.carried ? incomingPath(current.place) : null;
+                const incoming = current.carried ? incomingPath(writes.placeTable(), current.place) : null;
                 let previous: Origin | null = null;
                 let permitted = false;
                 for (let position: uint32 = 0; position < contract.count(); position += 1) {
@@ -426,7 +426,7 @@ export class Loans {
                 const local = builder.action(root);
                 const alias = local !== null && local.kind === "BindLocal" && local.access !== "Value";
                 if (current.carried || loan === null || syntax.kind(root) === "Using"
-                    || (!alias && !throughLoan(syntax, builder, headers, current.place))) {
+                    || (!alias && !throughLoan(writes.placeTable(), syntax, builder, headers, current.place))) {
                     reports.report(Finding.access("ORIGIN02", site, syntax.span(root)));
                     return false;
                 }
@@ -435,7 +435,7 @@ export class Loans {
                     if (!writes.holds(root, slot)) continue;
                     const parent = rowAt(loan.sources, slot);
                     if (!reports.admitWork("access", current.place.depth, site)) return false;
-                    if (projects(parent.path, current.place)) appendRow(pending, parent);
+                    if (projects(writes.placeTable(), parent.path, current.place)) appendRow(pending, parent);
                 }
             }
         }
@@ -548,12 +548,12 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
         while (place.parent !== null) {
             if (suffix === null) suffix = createList<Place>();
             appendRow(suffix, place);
-            place = place.parent;
+            place = writes.placeTable().at(place.parent);
         }
         place = direct;
     }
     if (suffix !== null) {
-        const places = writes.places();
+        let places = writes.places();
         while (rowCount(suffix) !== 0) place = places.append(place, popRow(suffix));
     }
     return place;

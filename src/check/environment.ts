@@ -1,5 +1,5 @@
 import type { NodeId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { borrow, owned, uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -24,14 +24,14 @@ export class CapturePlan {
     private readonly uses: PairIndex;
     readonly writes: boolean;
 
-    constructor(entries: mut<List<Capture>>, uses: mut<PairIndex>, writes: boolean) {
+    constructor(entries: owned<List<Capture>>, uses: owned<PairIndex>, writes: boolean) {
         this.entries = entries;
         this.uses = uses;
         this.writes = writes;
     }
 
     count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): Capture { return rowAt(this.entries, position); }
+    at(position: uint32): borrow<Capture> { return rowAt(this.entries, position); }
 
     position(occurrence: NodeId): uint32 | null {
         return this.uses.lookup(occurrence.index(), 0);

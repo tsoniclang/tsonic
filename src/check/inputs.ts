@@ -19,7 +19,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
     if (!profile.borrows && !profile.possible) return true;
     const site = syntax.span(source);
     const types = headers.types();
-    const places = writes.places();
+    let places = writes.places();
     let pending = createList<Place>();
     let origins = createList<Support>();
     appendRow(pending, places.root(source, storage, null));
@@ -30,7 +30,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
         const loan = field !== null && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))) !== "Value";
         if (loan || types.kind(place.storage) !== "Nominal") {
             if (!reports.admitWork("access", place.depth, site)) return false;
-            appendRow(origins, new Support(place, source, true, false, incomingPath(place), false));
+            appendRow(origins, new Support(place, source, true, false, incomingPath(places, place), false));
             continue;
         }
         const owner = types.nominalOwner(place.storage);

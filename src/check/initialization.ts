@@ -419,6 +419,23 @@ export class Initialization {
         return state;
     }
 
+    hasPlaces(): boolean { return this.paths !== null; }
+
+    placeTable(): borrow<Places> {
+        if (this.paths === null) throw new Error("Missing invocation places");
+        return this.paths;
+    }
+
+    availableRoot(this: mut<Initialization>, root: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
+        if (!this.reachable || this.holes.first() === null) return true;
+        const place = this.places().root(root, storage, null);
+        return this.available(place, false, site, reports);
+    }
+
+    available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
+        return this.holes.available(this.placeTable(), place, installing, site, reports);
+    }
+
     places(this: mut<Initialization>): mut<Places> {
         if (this.paths === null) this.paths = new Places();
         return this.paths;
@@ -454,16 +471,17 @@ export class Initialization {
     }
 
     private refinedSlot(position: uint32): uint32 {
-        const slot = this.indices.lookup(rowAt(this.refined, position).ordinal, 2);
+        const slot = this.indices.lookup(rowAt(this.refined, position).id.index(), 2);
         if (slot === null) throw new Error("Lost refined place");
         return slot;
     }
 
-    preview(syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
+    preview(this: mut<Initialization>, syntax: Syntax, site: Span, reports: mut<Reports>): Initialization | null {
         if (!reports.admitWork("candidate", rowCount(this.refined), site)) return null;
-        const flow = new Initialization(null, syntax, this.arrow);
+        let flow = new Initialization(null, syntax, this.arrow);
         flow.reachable = this.reachable;
         flow.paths = this.paths;
+        this.paths = null;
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
             const view = rowAt(this.cells, this.refinedSlot(index)).state;
             if (isView(view) && view.test !== null) flow.refine(rowAt(this.refined, index), view.type, view.test, site);
@@ -471,8 +489,14 @@ export class Initialization {
         return flow;
     }
 
+    restorePlaces(this: mut<Initialization>, preview: mut<Initialization>): void {
+        if (this.paths !== null) throw new Error("Concurrent preview places");
+        this.paths = preview.paths;
+        preview.paths = null;
+    }
+
     view(place: Place): TypeId {
-        const slot = this.indices.lookup(place.ordinal, 2);
+        const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return place.storage;
         const fact = rowAt(this.cells, slot).state;
         if (!isView(fact)) throw new Error("Expected a type refinement");
@@ -517,7 +541,7 @@ export class Initialization {
         if (action.type.index() === action.storage.index()) return;
         const place = this.locate(syntax, owner, action);
         if (place === null) return;
-        const slot = this.indices.lookup(place.ordinal, 2);
+        const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return;
         const state = rowAt(this.cells, slot).state;
         if (isView(state) && state.inputs !== null) editRow(this.iterations, top).observe(node, state);
@@ -529,7 +553,7 @@ export class Initialization {
         if (this.occupied === null) this.occupied = new PairIndex();
         if (this.vacant === null) this.vacant = types.primitive("Never");
         const next = rowCount(this.cells);
-        if (this.occupied.insert(place.ordinal, 0, next) === null) {
+        if (this.occupied.insert(place.id.index(), 0, next) === null) {
             const cell = Cell.storage(place.root.index(), new View(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = new View(this.vacant, null, null);
@@ -540,7 +564,7 @@ export class Initialization {
     }
 
     installedCases(place: Place): TypeId {
-        const slot = this.occupied === null ? null : this.occupied.lookup(place.ordinal, 0);
+        const slot = this.occupied === null ? null : this.occupied.lookup(place.id.index(), 0);
         if (slot === null) return place.storage;
         const state = rowAt(this.cells, slot).state;
         if (!isView(state)) throw new Error("Missing installed alternatives");
@@ -553,7 +577,7 @@ export class Initialization {
     }
 
     installCases(this: mut<Initialization>, place: Place, current: TypeId): void {
-        const slot = this.occupied === null ? null : this.occupied.lookup(place.ordinal, 0);
+        const slot = this.occupied === null ? null : this.occupied.lookup(place.id.index(), 0);
         if (slot !== null) this.transition(slot, new View(current, null, null));
     }
 
@@ -564,7 +588,7 @@ export class Initialization {
             return;
         }
         const next = rowCount(this.cells);
-        const previous = this.indices.insert(place.ordinal, 2, next);
+        const previous = this.indices.insert(place.id.index(), 2, next);
         if (previous === null) {
             appendRow(this.cells, Cell.storage(place.root.index(), new View(place.storage, null, null)));
             appendRow(this.refined, place);
@@ -577,7 +601,7 @@ export class Initialization {
     }
 
     private restoreType(this: mut<Initialization>, place: Place, effect: InputId | null): void {
-        const slot = this.indices.lookup(place.ordinal, 2);
+        const slot = this.indices.lookup(place.id.index(), 2);
         if (slot === null) return;
         const cell = rowAt(this.cells, slot);
         if (effect === null) {
@@ -608,9 +632,9 @@ export class Initialization {
             this.restoreType(place, effect);
             this.installCases(place, place.storage);
         }
-        const root = place.uncertain ?? place;
-        const paths = this.paths;
-        if (paths === null || paths.trackedChildren(root) === null) return true;
+        const paths = this.placeTable();
+        const root = paths.prefix(place);
+        if (paths.trackedChildren(root) === null) return true;
         let pending = createList<Place>();
         appendRow(pending, root);
         while (rowCount(pending) !== 0) {
@@ -618,7 +642,7 @@ export class Initialization {
             if (children === null) continue;
             if (!reports.admitWork("flow", rowCount(children), site)) return false;
             for (let index: uint32 = 0; index < rowCount(children); index += 1) {
-                const child = rowAt(children, index);
+                const child = paths.at(rowAt(children, index));
                 this.restoreType(child, effect);
                 this.installCases(child, child.storage);
                 appendRow(pending, child);
@@ -630,7 +654,7 @@ export class Initialization {
     installField(this: mut<Initialization>, id: DeclarationId): State { return this.install(id.index(), true); }
 
     spent(place: Place): boolean {
-        const slot = this.indices.lookup(place.ordinal, 4);
+        const slot = this.indices.lookup(place.id.index(), 4);
         return slot !== null && rowAt(this.cells, slot).state === "Empty";
     }
 
@@ -638,7 +662,7 @@ export class Initialization {
         if (!this.reachable) return true;
         if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports, null)) return false;
         const next = rowCount(this.cells);
-        const prior = this.indices.insert(place.ordinal, 4, next);
+        const prior = this.indices.insert(place.id.index(), 4, next);
         if (prior === null) {
             const boundary = this.arrow !== null && this.captured(place.root) ? this.arrow : place.root;
             appendRow(this.cells, new Cell(place.root.index(), "Ready", new Fragment(place, origin, terminal, boundary),
@@ -651,8 +675,8 @@ export class Initialization {
 
     refill(this: mut<Initialization>, place: Place | null, site: Span, reports: mut<Reports>): State | null {
         if (place === null || !this.reachable || this.holes.first() === null) return "Ready";
-        if (!this.holes.available(place, true, site, reports)) return null;
-        const slot = this.indices.lookup(place.ordinal, 4);
+        if (!this.available(place, true, site, reports)) return null;
+        const slot = this.indices.lookup(place.id.index(), 4);
         if (slot === null) return "Ready";
         const state = rowAt(this.cells, slot).state;
         if (!isState(state)) throw new Error("Expected field readiness");
@@ -725,7 +749,7 @@ export class Initialization {
         for (let index = this.holes.count(); index > 0; index -= 1) {
             const fragment = this.holes.leaving(index - 1, block);
             if (fragment === null) continue;
-            const slot = this.indices.lookup(fragment.place.ordinal, 4);
+            const slot = this.indices.lookup(fragment.place.id.index(), 4);
             if (slot === null) throw new Error("Missing expired field");
             this.transition(slot, rowAt(this.cells, slot).initial);
         }

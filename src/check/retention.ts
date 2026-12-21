@@ -183,11 +183,11 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
 
 // A source can forward the slot's carried value, or reconstruct a leaf
 // from that very loan field. Borrowing the slot itself is never equivalent.
-function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, target: Place, source: Support,
+function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings, headers: Headers, target: Place, source: Support,
     reports: mut<Reports>): boolean {
     let place = source.place;
     if (place.root.index() !== target.root.index() || place.uncertain !== null) return false;
-    if (source.carried && place.ordinal === target.ordinal) return true;
+    if (source.carried && place.id.index() === target.id.index()) return true;
     const path = source.path;
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
@@ -195,9 +195,9 @@ function sameBacking(syntax: Syntax, bindings: Bindings, headers: Headers, targe
         if (place.parent === null || (place.field === null || place.field.index() !== path.field(end - 1).index())) return false;
         if (end === path.fieldCount() && !source.carried
             && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))) === "Value") return false;
-        place = place.parent;
+        place = writes.placeTable().at(place.parent);
     }
-    return place.ordinal === target.ordinal;
+    return place.id.index() === target.id.index();
 }
 
 export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -251,7 +251,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
         || !reports.admitWork("access", rowCount(sources), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
-        if (sameBacking(syntax, bindings, headers, place, source, reports)) continue;
+        if (sameBacking(writes, syntax, bindings, headers, place, source, reports)) continue;
         if (!reports.stopped()) reports.report(Finding.access("ORIGIN02", syntax.span(value), syntax.span(source.site)));
         return false;
     }

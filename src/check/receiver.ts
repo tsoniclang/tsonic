@@ -65,7 +65,7 @@ class Backings {
         return this.fields.at(index);
     }
 
-    record(this: mut<Backings>, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
+    record(this: mut<Backings>, scope: Initialization, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
         const count = rowCount(sources);
         if (!reports.admitWork("flow", count, site)) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -86,7 +86,7 @@ class Backings {
             }
             const input = this.fields.count();
             if (original) {
-                for (let part = source.place; part.parent !== null; part = part.parent) {
+                for (let part = source.place; part.parent !== null; part = scope.placeTable().at(part.parent)) {
                     if (part.field === null) throw new Error("Missing incoming projection");
                     this.fields.append(part.field);
                 }
@@ -416,7 +416,7 @@ export class Replacements {
         const sources = scope.loans.carried(scope, root, site, reports, null);
         if (sources === null || !reports.admitWork("flow", 1, site)) return false;
         let saved = new Backings(revision !== null);
-        if (!saved.record(sources, site, reports)) return false;
+        if (!saved.record(scope, sources, site, reports)) return false;
         if (revision !== null) {
             if (this.stable === null) this.stable = new PairIndex();
             this.stable.insert(root.index(), revision, rowCount(this.operations));

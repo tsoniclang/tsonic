@@ -2,7 +2,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -15,7 +15,7 @@ import { type Place, Places } from "./places.js";
 class Demand {
     readonly site: NodeId;
     readonly place: Place;
-    writes: boolean;
+    readonly writes: boolean;
 
     constructor(site: NodeId, place: Place, writes: boolean) {
         this.site = site;
@@ -176,8 +176,8 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     const uses = count === 0 ? new PairIndex() : writeUses(syntax, headers, builder, arrow, reports);
     if (uses === null) return false;
     let demands = createList<Demand>();
-    const selected = new PairIndex();
-    const places = new Places();
+    let selected = new PairIndex();
+    let places = new Places();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const item = demand(syntax, bindings, builder, arrow, slot, uses, places, closure.moving, reports);
         if (item === null) return false;
@@ -185,34 +185,35 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
         if (syntax.kind(item.place.root) === "Using" && (item.place.depth === 0 || closure.moving)) {
             return invalid(syntax, item.site, item.place.root, reports);
         }
-        selected.insert(item.place.ordinal, 0, slot);
+        selected.insert(item.place.id.index(), 0, slot);
         appendRow(demands, item);
     }
-    const slots = new PairIndex();
-    let ordered = createList<Demand>();
-    const occurrences = new PairIndex();
+    let slots = new PairIndex();
+    let entries = createList<Capture>();
+    let occurrences = new PairIndex();
     let writes = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        let item = editRow(demands, slot);
+        const item = rowAt(demands, slot);
         if (!reports.admitWork("access", item.place.depth + 1, syntax.span(item.site))) return false;
-        let whole = item;
-        for (let cursor = item.place.parent; cursor !== null; cursor = cursor.parent) {
-            const prefix = selected.lookup(cursor.ordinal, 0);
-            if (prefix !== null) whole = rowAt(demands, prefix);
+        let chosen = slot;
+        for (let cursor = places.parent(item.place); cursor !== null; cursor = places.parent(cursor)) {
+            const prefix = selected.lookup(cursor.id.index(), 0);
+            if (prefix !== null) chosen = prefix;
         }
-        const next = rowCount(ordered);
-        const prior = slots.insert(whole.place.ordinal, 0, next);
-        if (prior === null) appendRow(ordered, whole);
-        if (item.writes) {
-            editRow(ordered, prior ?? next).writes = true;
-            writes = true;
+        const whole = rowAt(demands, chosen);
+        const next = rowCount(entries);
+        const prior = slots.insert(whole.place.id.index(), 0, next);
+        if (prior === null) {
+            appendRow(entries, new Capture(whole.place.root, whole.site, whole.place.depth, closure.moving, item.writes));
+        } else if (item.writes) {
+            const first = rowAt(entries, prior);
+            if (!first.writes) {
+                const writing = new Capture(first.root, first.site, first.depth, closure.moving, true);
+                replaceRow(entries, prior, writing);
+            }
         }
+        if (item.writes) writes = true;
         occurrences.insert(bindings.capture(arrow, slot).occurrence.index(), 0, prior ?? next);
-    }
-    let entries = createList<Capture>();
-    for (let slot: uint32 = 0; slot < rowCount(ordered); slot += 1) {
-        const item = rowAt(ordered, slot);
-        appendRow(entries, new Capture(item.place.root, item.site, item.place.depth, closure.moving, item.writes));
     }
     builder.recordCaptures(arrow, new CapturePlan(entries, occurrences, writes));
     return true;
@@ -268,7 +269,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: Heade
             reports.report(Finding.local("LOCAL01", site, origin));
             return false;
         }
-        if (writes.live() && !writes.holes.available(place, false, site, reports)) return false;
+        if (writes.live() && !writes.available(place, false, site, reports)) return false;
         if (capture.grant === "Owned") {
             const duty = builder.releases.duty(syntax, bindings, headers, builder, place.storage, arrow, reports);
             if (duty === null) return false;

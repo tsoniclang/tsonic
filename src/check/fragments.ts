@@ -8,7 +8,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Action } from "./operations.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Place } from "./places.js";
+import type { Place, Places } from "./places.js";
 
 export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, action: Action): NodeId | null {
     if (action.kind === "LocalRead") {
@@ -111,16 +111,16 @@ export class Holes {
         return false;
     }
 
-    available(place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
+    available(paths: Places, place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("flow", 1, site)) return false;
             const hole = rowAt(this.active, index);
             const path = hole.place;
-            if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.ordinal === place.ordinal)) continue;
+            if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
             const shorter = place.depth < path.depth ? place : path;
             const longer = place.depth < path.depth ? path : place;
             if (!reports.admitWork("flow", longer.depth - shorter.depth, site)) return false;
-            if (shorter.contains(longer)) {
+            if (paths.contains(shorter, longer)) {
                 reports.report(Finding.access("MOVE02", site, hole.origin));
                 return false;
             }

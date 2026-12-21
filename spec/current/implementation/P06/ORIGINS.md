@@ -159,6 +159,18 @@ the called body, insert a runtime origin test, or infer separation from
 different parameter names. The same rule applies to function values. A
 field selection appends actual stored projections. Preserve guard and
 case dependencies and distinguish backing roots from storage of a view.
+
+One invocation owns its place table. Identify a place, its parent and
+its first uncertain prefix by positions in that table. The prefix is
+the containing location immediately before the first dynamic index.
+Only the originating table can resolve those positions. Never retain a
+parent address across an insertion. An unknown index still creates a
+distinct projection. Its possible overlap includes the entire prefix.
+A candidate preview uses the same established positions. Transfer the
+table for that preview and restore it before applying the result.
+An observation that outlives this invocation must save the actual
+field declarations it needs while the table is available.
+
 Represent each support with its original place, precise use, acquisition
 permission and result path. Validity is a flow fact per support. A
 projection needs only overlapping paths; an operation consuming the whole
@@ -308,7 +320,11 @@ live across the back edge.
 
 A returned view preserves separate field mappings; overwriting an
 input/output slot cannot replace its backing with shorter storage.
-Capture formation supplies ordered source places. A borrowed capture
+Capture formation supplies ordered source places. Select the outermost
+captured prefix of each occurrence. The first occurrence fixes its
+position, including when a descendant comes before that outer place.
+A write by any occurrence upgrades that entry without changing either
+its site or the occurrence mapping. A borrowed capture
 inherits the actual read or exclusive support until last invocation or
 escape. A moving arrow consumes eligible owners in first-use order and
 retains carried origins. No transfer from a borrowed referent, inferred

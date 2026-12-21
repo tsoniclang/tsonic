@@ -374,7 +374,7 @@ export class Resources {
     hasBindings(): boolean { return rowCount(this.slots) !== 0; }
 
     terminal(place: Place): boolean {
-        return this.mandatory.lookup(place.ordinal, 0) !== null;
+        return this.mandatory.lookup(place.id.index(), 0) !== null;
     }
 
     register(this: mut<Resources>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
@@ -426,7 +426,7 @@ export class Resources {
                     if (duty === null) return false;
                     if (duty === "MustFinish") {
                         const place = writes.places().project(root, bindings.declarationAt(index), storage);
-                        this.mandatory.insert(place.ordinal, 0, rowCount(this.children));
+                        this.mandatory.insert(place.id.index(), 0, rowCount(this.children));
                         appendRow(this.children, place);
                         if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
                     }

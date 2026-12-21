@@ -29,8 +29,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
             return null;
         }
-        if (!selected && writes.live() && writes.holes.first() !== null
-            && !writes.holes.available(writes.places().root(definition, type, null), false, syntax.span(node), reports)) return null;
+        if (!selected && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
     }
     if (!trial && owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
@@ -114,7 +113,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     }
     if (invoked && types.kind(base.type) === "Variable" && writes.live() && writes.holes.first() !== null) {
         const receiver = writes.locate(syntax, bindings.definition(caller), base);
-        if (receiver !== null && !writes.holes.available(receiver, false, syntax.span(node), reports)) return null;
+        if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
     }
     if (types.kind(base.type) === "Variable") {
         const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
@@ -158,7 +157,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         if (writes.live() && writes.holes.first() !== null) {
             const path = writes.locate(syntax, bindings.definition(caller), base);
-            if (path !== null && !writes.holes.available(path, false, syntax.span(node), reports)) return null;
+            if (path !== null && !writes.available(path, false, syntax.span(node), reports)) return null;
         }
         const receiver = syntax.child(node, 0);
         const access = shared ? "Static" : headers.receiverAccess(member);
@@ -167,7 +166,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const root = writes.projectionBase(syntax, bindings.definition(caller), types, subject, base);
     const place = root === null ? null : writes.places().project(root, member, type);
     if (place !== null && !selected && destination !== "Write" && writes.live()
-        && !writes.holes.available(place, false, syntax.span(node), reports)) return null;
+        && !writes.available(place, false, syntax.span(node), reports)) return null;
     const view = place === null || destination === "Write" ? type : writes.view(place);
     let installation: ResultAccess = "Value";
     if (destination !== null) {

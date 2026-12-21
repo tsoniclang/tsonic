@@ -62,27 +62,30 @@ export class Statement {
 }
 
 function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-    builder: mut<BodyBuilder>, call: mut<Visit>, locals: LocalFlow, reports: mut<Reports>): boolean {
+    builder: mut<BodyBuilder>, call: mut<Visit>, locals: mut<LocalFlow>, reports: mut<Reports>): boolean {
     const root = call.node;
     const site = syntax.span(root);
     if (!reports.admitWork("candidate", call.next, site)) return false;
+    const established = locals.writes.hasPlaces();
     const flow = locals.writes.preview(syntax, site, reports);
     if (flow === null) return false;
     const mark = builder.mark();
     const obligations = headers.mark();
     const findings = reports.beginFlow();
-    const inquiry = new Statement();
-    const suffix = new Visit(syntax, bindings, owner, root, call.resultPosition, call.expected, call.checked,
+    let inquiry = new Statement();
+    let suffix = new Visit(syntax, bindings, owner, root, call.resultPosition, call.expected, call.checked,
         call.position, headers, builder, reports);
     if (reports.stopped()) return false;
     suffix.callee = call.callee;
     suffix.next = call.next;
     suffix.blocked = call.blocked;
     suffix.literals = call.literals === null ? null : call.literals.prefix();
-    const preview = new Alternatives();
+    let preview = new Alternatives();
     appendRow(inquiry.pending, suffix);
     builder.preparation.inspectingArguments = true;
-    const result = walk(syntax, bindings, headers, owner, builder, root, new LocalFlow(flow, locals.arrow), inquiry, null, preview, reports);
+    let trial = new LocalFlow(flow, locals.arrow);
+    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, null, preview, reports);
+    if (established) locals.writes.restorePlaces(trial.writes);
     builder.preparation.inspectingArguments = false;
     if (reports.stopped() || builder.preparation.pending()) return false;
     if (!reports.admitWork("candidate", builder.since(mark), site)) return false;

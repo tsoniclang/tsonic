@@ -4,7 +4,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -48,7 +48,7 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: Header
     return new LocalAction(empty ? "DeclareLocal" : "BindLocal", type, node, type, access);
 }
 
-export class ArrowBody {
+export class ArrowBody implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly result: TypeId;
 
@@ -83,7 +83,7 @@ export class LocalFlow {
         return this.facts;
     }
 
-    access(syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
+    access(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
         destination: "Write" | "Update" | null, selected: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
@@ -109,8 +109,8 @@ export class LocalFlow {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!selected && destination !== "Write" && this.writes.live() && this.writes.holes.first() !== null
-            && !this.writes.holes.available(this.writes.places().root(local, binding.type, null), false, syntax.span(node), reports)) return null;
+        if (!selected && destination !== "Write"
+            && !this.writes.availableRoot(local, binding.type, syntax.span(node), reports)) return null;
         const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
         if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
@@ -131,8 +131,7 @@ export class LocalFlow {
                 syntax.span(syntax.child(local, 0)), types.kind(place.type), types.kind(value.type)));
             return null;
         }
-        if (this.writes.live() && this.writes.holes.first() !== null
-            && !this.writes.holes.available(this.writes.places().root(local, place.storage, null), false, syntax.span(node), reports)) return null;
+        if (!this.writes.availableRoot(local, place.storage, syntax.span(node), reports)) return null;
         const binding = builder.action(local);
         const state = this.writes.installLocal(local, binding !== null && (binding.kind === "CatchParameter" || binding.kind === "BindLocal"
                                                           || binding.kind === "ArrowParameter")
