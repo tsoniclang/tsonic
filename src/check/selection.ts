@@ -119,7 +119,7 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     const related = definition === null ? null : syntax.span(syntax.parameter(definition, slot));
     const position = syntax.firstArgument(call) + slot;
     return Finding.mismatch("CALL03", syntax.span(node), related, types.kind(types.parameterType(signature, slot)),
-        literals?.arrow(position) ? "Callable" : literals?.at(position)?.value.form ?? types.kind(argumentType(builder, node)));
+        literals?.arrow(position) ? "Callable" : literals?.at(position)?.form() ?? types.kind(argumentType(builder, node)));
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: Types, left: TypeId, right: TypeId,

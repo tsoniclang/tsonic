@@ -255,7 +255,7 @@ class Solutions {
         if (known !== null && !known.defaulted) return true;
         const literal = literals.at(position);
         if (literal === null) return true;
-        const inferred = types.primitive(literal.value.defaultDomain());
+        const inferred = types.primitive(literal.defaultDomain());
         if (known !== null) return known.type.index() === inferred.index();
         this.assign(new Solution(slot, inferred, site, true));
         return true;

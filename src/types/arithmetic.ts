@@ -3,23 +3,23 @@ import type { ArithmeticPolicy, NumericFault, NumericOperator } from "../model/o
 import type { NumericBits } from "../platform/bits.js";
 import { Error, type float64, type mut } from "../platform/core.js";
 import { type FloatCodec, packFloat, unpackFloat } from "../platform/ieee.js";
-import { Wide } from "../platform/wide.js";
-import { Literal } from "./literals.js";
-import { encodeLiteral, reducedBits, signedInteger, widthOf } from "./numbers.js";
-
-const zero = Wide.of(0);
-const one = Wide.of(1);
+import { addWide, andWide, compareWide, invertWide, multiplyWide, negateWide, orWide, quotientWide,
+    remainderWide, shiftLeftWide, shiftRightWide, signedWide, subtractWide, truncateWide, unsignedWide,
+    type Wide, wideBits, wideInteger, wideWord, xorWide } from "../platform/wide.js";
+import { floatBits, signedInteger, widthOf } from "./numbers.js";
 
 function integer(bits: NumericBits, domain: NumericKind): Wide {
-    const value = Wide.words(bits.high, bits.low);
-    return signedInteger(domain) ? value.signed(widthOf(domain)) : value;
+    return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
 }
 
 function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits | "Overflow" {
     const width = widthOf(domain);
-    const raw = value.unsigned(width);
-    if (checked && value.compare(signedInteger(domain) ? raw.signed(width) : raw) !== 0) return "Overflow";
-    return reducedBits(raw);
+    const raw = unsignedWide(value, width);
+    if (checked) {
+        const order = signedInteger(domain) ? compareWide(value, signedWide(raw, width)) : compareWide(value, raw);
+        if (order !== 0) return "Overflow";
+    }
+    return wideBits(raw);
 }
 
 export function convert(bits: NumericBits, source: NumericKind, destination: NumericKind,
@@ -28,16 +28,16 @@ export function convert(bits: NumericBits, source: NumericKind, destination: Num
     if (floating(source)) {
         const value = unpackFloat(codec, bits, source === "Float32");
         if (floating(destination)) return packFloat(codec, value, destination === "Float32");
-        const truncated = Wide.truncate(value);
+        const truncated = truncateWide(value);
         if (truncated === null) return "ConversionRange";
         const encoded = store(truncated, destination, true);
         return encoded === "Overflow" ? "ConversionRange" : encoded;
     }
     const value = integer(bits, source);
     if (!floating(destination)) return store(value, destination, mode === "Checked");
-    const negative = value.compare(zero) < 0;
-    const exact = new Literal("Integer", negative ? value.negate() : value, one, false);
-    const result = encodeLiteral(exact, negative, destination);
+    const width = widthOf(destination);
+    const result = compareWide(value, wideWord(0)) < 0 ? floatBits(negateWide(value), wideWord(1), false, true, width)
+        : floatBits(value, wideWord(1), false, false, width);
     if (result === null) throw new Error("Fixed integer exceeds float range");
     return result;
 }
@@ -67,29 +67,29 @@ function floatOperation(operator: NumericOperator, left: float64, right: float64
 
 function integerOperation(operator: NumericOperator, domain: NumericKind, first: NumericBits, second: NumericBits | null):
     Wide | boolean | NumericFault {
+    if (operator === "Positive") return integer(first, domain);
     const left = integer(first, domain);
-    if (operator === "Positive") return left;
-    if (operator === "Negate") return left.negate();
-    if (operator === "Complement") return left.invert();
+    if (operator === "Negate") return negateWide(left);
+    if (operator === "Complement") return invertWide(left);
     if (second === null) throw new Error("Missing binary operand");
     if (operator === "ShiftLeft" || operator === "ShiftRight") {
         if (second.low >= widthOf(domain)) return "ShiftRange";
-        return operator === "ShiftLeft" ? left.shift(second.low) : left.right(second.low);
+        return operator === "ShiftLeft" ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
     }
     const right = integer(second, domain);
     switch (operator) {
-        case "Add": return left.add(right);
-        case "Subtract": return left.subtract(right);
-        case "Multiply": return left.multiply(right);
-        case "Divide": return right.compare(zero) === 0 ? "ZeroDivisor" : left.quotient(right);
-        case "Remainder": return right.compare(zero) === 0 ? "ZeroDivisor" : left.remainder(right);
-        case "BitAnd": return left.and(right);
-        case "BitOr": return left.or(right);
-        case "BitXor": return left.xor(right);
-        case "Less": return left.compare(right) < 0;
-        case "LessEqual": return left.compare(right) <= 0;
-        case "Greater": return left.compare(right) > 0;
-        case "GreaterEqual": return left.compare(right) >= 0;
+        case "Add": return addWide(left, right);
+        case "Subtract": return subtractWide(left, right);
+        case "Multiply": return multiplyWide(left, right);
+        case "Divide": return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : quotientWide(left, right);
+        case "Remainder": return compareWide(right, wideWord(0)) === 0 ? "ZeroDivisor" : remainderWide(left, right);
+        case "BitAnd": return andWide(left, right);
+        case "BitOr": return orWide(left, right);
+        case "BitXor": return xorWide(left, right);
+        case "Less": return compareWide(left, right) < 0;
+        case "LessEqual": return compareWide(left, right) <= 0;
+        case "Greater": return compareWide(left, right) > 0;
+        case "GreaterEqual": return compareWide(left, right) >= 0;
     }
 }
 

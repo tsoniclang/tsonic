@@ -39,6 +39,37 @@ export function coreBinding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/core.ts", "platform-core-1");
 }
 
+export function wideBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { uint32, int32, float64, mut } from "tsonic/core";\n'
+        + 'import { reference } from "tsonic/core";\n'
+        + 'import type { NumericBits } from "./bits.js";\n'
+        + 'export @reference class Wide { private constructor() {} }\n');
+    library.operation("export declare function wideWord(word: uint32): Wide;", [read], "MayFail");
+    library.operation("export declare function wideInteger(bits: NumericBits): Wide;", [read], "MayFail");
+    library.operation("export declare function truncateWide(value: float64): Wide | null;", [read], "MayFail");
+    library.operation("export declare function appendDigit(target: mut<Wide>, radix: uint32, digit: uint32): void;",
+        [write, read, read], "MayFail");
+    library.operation("export declare function addWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function subtractWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function multiplyWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function quotientWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function remainderWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function andWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function orWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function xorWide(left: Wide, right: Wide): Wide;", [read, read], "MayFail");
+    library.operation("export declare function invertWide(value: Wide): Wide;", [read], "MayFail");
+    library.operation("export declare function negateWide(value: Wide): Wide;", [read], "MayFail");
+    library.operation("export declare function shiftLeftWide(value: Wide, count: uint32): Wide;", [read, read], "MayFail");
+    library.operation("export declare function shiftRightWide(value: Wide, count: uint32): Wide;", [read, read], "MayFail");
+    library.operation("export declare function signedWide(value: Wide, width: uint32): Wide;", [read, read], "MayFail");
+    library.operation("export declare function unsignedWide(value: Wide, width: uint32): Wide;", [read, read], "MayFail");
+    library.operation("export declare function compareWide(left: Wide, right: Wide): int32;", [read, read], "Never");
+    library.operation("export declare function wideLength(value: Wide): uint32;", [read], "MayFail");
+    library.operation("export declare function lowWord(value: Wide): uint32;", [read], "Never");
+    library.operation("export declare function wideBits(value: Wide): NumericBits;", [read], "Never");
+    return library.input(packageInstance, "platform/wide.ts", "platform-wide-1");
+}
+
 export function floatBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { float64, mut } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'

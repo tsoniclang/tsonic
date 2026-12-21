@@ -2,7 +2,7 @@ import type { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { Wide } from "../platform/wide.js";
+import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
@@ -33,8 +33,8 @@ export function checkConditions(syntax: Syntax, builder: BodyBuilder, types: Typ
             throw new Error("Expected signed input");
         }
         const width = widthOf(domain);
-        const actual = Wide.words(operand.bits.high, operand.bits.low).signed(width);
-        if (actual.compare(Wide.of(1).shift(width - 1).negate()) === 0) {
+        const actual = signedWide(wideInteger(operand.bits), width);
+        if (compareWide(actual, negateWide(shiftLeftWide(wideWord(1), width - 1))) === 0) {
             const definition = syntax.definition(action.target.declaration.index());
             reports.report(Finding.external("UNSAFE03", syntax.span(input), syntax.span(syntax.parameter(definition, index))));
             return false;

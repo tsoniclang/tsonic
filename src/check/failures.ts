@@ -8,7 +8,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Wide } from "../platform/wide.js";
+import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import { numeric } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -173,8 +173,8 @@ class FailureGraph {
                 } else {
                     if (zero) return "Failure";
                     if (action.operator === "Remainder" || action.policy !== "Checked" || !signedInteger(action.domain)) return null;
-                    const divisor = Wide.words(operand.bits.high, operand.bits.low).signed(widthOf(action.domain));
-                    if (divisor.compare(Wide.of(1).negate()) !== 0) return null;
+                    const divisor = signedWide(wideInteger(operand.bits), widthOf(action.domain));
+                    if (compareWide(divisor, negateWide(wideWord(1))) !== 0) return null;
                 }
             }
             if (action.kind === "Compound") return "Failure";

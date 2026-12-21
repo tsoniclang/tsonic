@@ -200,6 +200,18 @@ a range failure with the supplied message, preserving the seed's
 RangeError for an out-of-domain ordinal. Keep range arithmetic and the
 decision to reject an ordinal in the portable owners.
 
+Pass `wideBinding(packageInstance)` for exact signed integer storage.
+The provider constructs private owners. Arithmetic reads its operands
+and returns a fresh result. Digit append updates the exclusive accumulator
+in place with value × radix + digit, preserving the old value on failure.
+No operation retains a loan. Quotient truncates toward zero, remainder
+has the dividend's sign, right shift extends the sign, bit operations
+use two's complement and extraction returns the low 64 bits. Bit length
+is defined for nonnegative inputs, with zero length for zero. Finite
+float truncation is exact and nonfinite inputs return absence. Literal
+limits, exponent saturation, rounding, destination widths and arithmetic
+faults belong to portable source. No binding executes at module startup.
+
 Pass `floatBinding(packageInstance)` for IEEE reinterpretation. Compile
 `platform/bits.ts` as ordinary source in the same instance. The binding
 creates one privately constructed scratch owner for the evaluator. Both

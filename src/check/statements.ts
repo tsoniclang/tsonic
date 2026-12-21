@@ -21,7 +21,7 @@ import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { applyAlternatives, forgetReplacements } from "./effects.js";
 import { checkResult, decide, Visit } from "./expressions.js";
-import { PendingLiteral, prepareLiteral, resolveOperands } from "./literals.js";
+import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { failureEdge } from "./failures.js";
@@ -255,24 +255,32 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         pending.pop();
         if (!visit.finishArms(syntax, builder, definition, headers.types(), locals, reports) || builder.preparation.pending()) return null;
         if (kind === "IntegerLiteral" || kind === "FloatLiteral") {
-            const literal = prepareLiteral(syntax, node, kind, reports);
-            if (reports.stopped()) return null;
-            if (literal === null) {
-                if (pending.count() === 0) return null;
+            const span = syntax.span(node);
+            if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
+            let literal = new PendingLiteral(kind === "FloatLiteral");
+            if (!literal.read(syntax, node, reports)) {
+                if (reports.stopped() || pending.count() === 0) return null;
                 continue;
             }
-            if (pending.count() === 0) return literal.commit(syntax, builder, headers.types(), node, destination, reports) ? "Normal" : null;
+            let outer = node;
+            let signed = false;
+            while (pending.count() !== 0) {
+                const wrapper = pending.at(pending.count() - 1).node;
+                const operation = syntax.kind(wrapper);
+                if (operation !== "GroupedExpression") {
+                    if (signed || (operation !== "UnaryMinus" && operation !== "UnaryPlus")) break;
+                    signed = true;
+                    literal.negative = operation === "UnaryMinus";
+                }
+                if (inspecting && !reports.admitWork("candidate", 1, syntax.span(wrapper))) return null;
+                outer = wrapper;
+                pending.pop();
+            }
+            if (pending.count() === 0) return literal.commit(syntax, builder, headers.types(), outer, destination, reports) ? "Normal" : null;
             pending.at(pending.count() - 1).defer(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
-            const first = visit.literals.at(0);
-            if (first !== null && (kind === "GroupedExpression" || (first.sign === null && (kind === "UnaryMinus" || kind === "UnaryPlus")))) {
-                const value = kind === "GroupedExpression" ? first : new PendingLiteral(first.value, kind === "UnaryMinus" ? "Minus" : "Plus");
-                if (pending.count() === 0) return value.commit(syntax, builder, headers.types(), node, destination, reports) ? "Normal" : null;
-                pending.at(pending.count() - 1).defer(value);
-                continue;
-            }
             if (visit.operator === null) {
                 const expected = kind === "Assign" ? builder.action(syntax.child(node, 0))?.type ?? null : visit.expected ?? visit.present;
                 resolveOperands(syntax, builder, headers.types(), node, visit.literals, expected, visit.operator, reports);

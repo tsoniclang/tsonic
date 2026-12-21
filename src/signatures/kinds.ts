@@ -7,7 +7,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { readLiteral } from "../types/literals.js";
+import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
 function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
     const head = syntax.constraintHead(bound);
@@ -18,8 +18,11 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
         if (syntax.kind(argument) === "IntegerArgument") {
             const span = syntax.span(argument);
             if (!reports.admitWork("literal", span.end() - span.start(), span)) return 0;
-            const value = readLiteral(syntax.fileOf(argument).parsed.unit().text(), span, "Integer");
-            if (value !== null && value.numerator.bits() <= 32 && value.numerator.low() !== 0) return value.numerator.low();
+            let value = new Literal(false);
+            if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span)) {
+                const arity = positiveWord(value);
+                if (arity !== null) return arity;
+            }
         }
     }
     reports.report(Finding.kindBound(syntax.span(bound)));

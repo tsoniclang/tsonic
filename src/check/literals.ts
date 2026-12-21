@@ -7,7 +7,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
-import { type Literal, readLiteral } from "../types/literals.js";
+import { Literal, readLiteral } from "../types/literals.js";
 import type { NumericBits } from "../platform/bits.js";
 import { encodeLiteral } from "../types/numbers.js";
 import type { PendingArrow } from "./closures.js";
@@ -26,21 +26,31 @@ class Fit {
 
 export class PendingLiteral {
     readonly kind: "Literal" = "Literal";
-    readonly value: Literal;
-    readonly sign: "Plus" | "Minus" | null;
+    private value: Literal;
+    negative: boolean;
 
-    constructor(value: Literal, sign: "Plus" | "Minus" | null) {
-        this.value = value;
-        this.sign = sign;
+    constructor(floating: boolean) {
+        this.value = new Literal(floating);
+        this.negative = false;
     }
 
+    read(this: mut<PendingLiteral>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
+        const span = syntax.span(node);
+        if (readLiteral(this.value, syntax.fileOf(node).parsed.unit().text(), span)) return true;
+        reports.report(Finding.mismatch("NUM01", span, null, "Numeric", this.form()));
+        return false;
+    }
+
+    defaultDomain(): "Int32" | "Float64" { return this.value.floating ? "Float64" : "Int32"; }
+    form(): "Integer" | "Float" { return this.value.floating ? "Float" : "Integer"; }
+
     private fit(domain: NumericKind): Fit | null {
-        const bits = encodeLiteral(this.value, this.sign === "Minus", domain);
+        const bits = encodeLiteral(this.value, this.negative, domain);
         return bits === null ? null : new Fit(domain, bits);
     }
 
     private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span): Fit | "Tie" | null {
-        const preferred = this.value.defaultDomain();
+        const preferred = this.defaultDomain();
         if (destination === null) return this.fit(preferred);
         const kind = types.kind(destination);
         if (kind !== "Union") {
@@ -65,11 +75,11 @@ export class PendingLiteral {
         const selected = this.choose(types, destination, reports, site);
         if (selected === null || selected === "Tie") return null;
         const inclusion = types.kind(destination) === "Union" ? 1 : 0;
-        return selected.domain === this.value.defaultDomain() ? inclusion : 2 + inclusion;
+        return selected.domain === this.defaultDomain() ? inclusion : 2 + inclusion;
     }
 
     conversionInput(domain: NumericKind): NumericKind {
-        return this.value.form === "Float" && !floating(domain) ? "Float64" : domain;
+        return this.value.floating && !floating(domain) ? "Float64" : domain;
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId, expected: TypeId | null,
@@ -78,8 +88,8 @@ export class PendingLiteral {
         const selected = this.choose(types, expected, reports, site);
         if (reports.stopped()) return false;
         if (selected === null || selected === "Tie") {
-            const destination = expected === null ? this.value.defaultDomain() : types.kind(expected);
-            reports.report(Finding.mismatch(selected === "Tie" ? "NUM02" : "NUM01", site, null, destination, this.value.form));
+            const destination = expected === null ? this.defaultDomain() : types.kind(expected);
+            reports.report(Finding.mismatch(selected === "Tie" ? "NUM02" : "NUM01", site, null, destination, this.form()));
             return false;
         }
         const type = types.primitive(selected.domain);
@@ -205,17 +215,6 @@ export class PendingOperands {
     }
 }
 
-export function prepareLiteral(syntax: Syntax, node: NodeId, form: "IntegerLiteral" | "FloatLiteral",
-    reports: mut<Reports>): PendingLiteral | null {
-    const span = syntax.span(node);
-    if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
-    const shape = form === "IntegerLiteral" ? "Integer" : "Float";
-    const value = readLiteral(syntax.fileOf(node).parsed.unit().text(), span, shape);
-    if (value !== null) return new PendingLiteral(value, null);
-    reports.report(Finding.mismatch("NUM01", span, null, "Numeric", shape));
-    return null;
-}
-
 export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, site: NodeId,
     pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
     const kind = syntax.kind(site);
@@ -229,7 +228,7 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
         const left = pending.at(0);
         const right = pending.at(1);
         if (left !== null && right !== null) {
-            if (context === null) context = types.primitive(left.value.form === "Float" || right.value.form === "Float" ? "Float64" : "Int32");
+            if (context === null) context = types.primitive(left.form() === "Float" || right.form() === "Float" ? "Float64" : "Int32");
         } else {
             const other = builder.action(syntax.child(site, left === null ? 0 : 1));
             context = other !== null && numeric(types.kind(other.type)) !== null ? other.type : null;
