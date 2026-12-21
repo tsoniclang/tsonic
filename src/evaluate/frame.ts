@@ -225,7 +225,7 @@ export class Frame {
 
     needsRelease(builder: BodyBuilder, value: RuntimeValue): boolean {
         if (this.forwarded !== null || value === true || value === false || value === "Absence"
-            || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return false;
+            || (value.kind !== "Callable" && value.kind !== "Interface" && aggregate(value) === null)) return false;
         if (this.cleanupStart !== null && this.demand.owning()) return false;
         const release = builder.releaseAt(this.node, this.specialization);
         return release !== null && release.role === "Temporary";
@@ -312,8 +312,9 @@ export class Frame {
                     this.witness = value.witness;
                     this.invocation.installReceiver(value.payload);
                 } else {
-                    if (value === null || !aggregate(value)) throw new Error("Missing instance receiver");
-                    this.invocation.installReceiver(mode.argument() && cell !== null ? cell : value);
+                    const receiver = aggregate(value);
+                    if (receiver === null) throw new Error("Missing instance receiver");
+                    this.invocation.installReceiver(mode.argument() && cell !== null ? cell : receiver);
                 }
             } else {
                 if (value === null || (mode.exclusive() && cell === null)) throw new Error("Missing selected argument");
@@ -422,21 +423,22 @@ export class Frame {
         }
         if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
             || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
-            if (left === null || !aggregate(left)) throw new Error("Missing aggregate owner");
+            const base = aggregate(left);
+            if (base === null) throw new Error("Missing aggregate owner");
             let position: uint32;
             if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
-                if (left.fields === null) throw new Error("Expected declared fields");
-                position = left.fields.position(action.field);
+                if (base.fields === null) throw new Error("Expected declared fields");
+                position = base.fields.position(action.field);
             } else {
                 if (right === null || right === true || right === false || right === "Absence") throw new Error("Missing index");
                 position = right.kind === "Fin" ? right.index : number(right).low;
-                if (position >= left.count) return "Bounds";
+                if (position >= base.count) return "Bounds";
             }
             if (this.demand.needsCell()) {
-                if (!reports.admitEvaluationBytes(this.site, left.fill === null ? 16 : 48)) return null;
-                this.cell = left.address(position);
+                if (!reports.admitEvaluationBytes(this.site, base.fill === null ? 16 : 48)) return null;
+                this.cell = base.address(position);
             }
-            return left.read(position);
+            return base.read(position);
         }
         if (action.kind === "InitializeField" || action.kind === "ReplaceField" || action.kind === "ConditionalFieldWrite"
             || action.kind === "ReplaceIndex" || action.kind === "InitializeLocal"

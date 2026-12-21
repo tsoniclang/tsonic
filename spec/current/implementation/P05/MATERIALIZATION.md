@@ -64,7 +64,12 @@ receiver, not its body result. A view or provider is not a value by default.
 
 Locations have one owner and position: an activation slot, a capture or an
 aggregate element. A slot holding a loan forwards the original location
-directly. A constructor's signature describes the resulting product even
+directly. Keep the operations on a stored alternative distinct. A read
+follows the binding, an owner take requires direct storage, and releasing
+a binding discards the location without touching its referent. Project
+the actual payload for a composite or constant observation. A false
+boolean and source absence are values, distinct from an empty slot.
+A constructor's signature describes the resulting product even
 though the body returns void. A loan-bearing result must preserve actual
 source locations; reading a parameter's current value is insufficient.
 Opening a field in a borrowed, owned or explicitly moved view reaches the

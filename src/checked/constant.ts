@@ -2,7 +2,7 @@ import { issueCredential } from "../platform/identity.js";
 import type { NumericKind } from "../model/core.js";
 import { Error, invalidRange, isUint32, type borrow, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
-import { type Aggregate, aggregate, type ConstantValue, isConstant } from "../types/value.js";
+import { type Aggregate, aggregate, type ConstantValue, constantValue } from "../types/value.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
@@ -56,8 +56,8 @@ export class CheckedConstant {
     }
 
     #elements(): borrow<Aggregate> {
-        const value = this.#value;
-        if (!aggregate(value)) throw new Error("Not a composite constant");
+        const value = aggregate(this.#value);
+        if (value === null) throw new Error("Not a composite constant");
         return value;
     }
 
@@ -65,8 +65,8 @@ export class CheckedConstant {
 
     at(position: uint32): CheckedConstant {
         if (!isUint32(position)) invalidRange("Invalid constant position");
-        const value = this.#elements().read(position);
-        if (value === null || !isConstant(value)) throw new Error("Missing published constant slot");
+        const value = constantValue(this.#elements().read(position));
+        if (value === null) throw new Error("Missing published constant slot");
         return new CheckedConstant(this.#data, value);
     }
 }

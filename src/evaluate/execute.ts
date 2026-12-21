@@ -7,8 +7,8 @@ import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt,
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { aggregate, type Aggregate, type LanguageError, Location, location, type RuntimeValue,
-    type SlotOwner, type Stored } from "../types/value.js";
+import { aggregate, type Aggregate, type LanguageError, Location, readStored, releaseStored, type RuntimeValue,
+    type SlotOwner, type Stored, storedLocation, takeStored } from "../types/value.js";
 import type { Action, Jump } from "../check/operations.js";
 
 type Exit = "Return" | LanguageError | Jump | null;
@@ -144,8 +144,8 @@ export class Activation implements SlotOwner {
     }
 
     receiver(): Aggregate {
-        const receiver = this.firstParameter === 0 ? null : this.read(0);
-        if (receiver === null || !aggregate(receiver)) throw new Error("Missing instance receiver");
+        const receiver = this.firstParameter === 0 ? null : aggregate(this.read(0));
+        if (receiver === null) throw new Error("Missing instance receiver");
         return receiver;
     }
 
@@ -188,27 +188,24 @@ export class Activation implements SlotOwner {
     }
 
     take(this: mut<Activation>, slot: uint32): RuntimeValue | null {
-        const value = exchangeRow(this.slots, slot, null);
-        if (location(value)) throw new Error("Cannot take borrowed storage");
-        return value;
+        return takeStored(exchangeRow(this.slots, slot, null));
     }
 
     address(action: Action): Location {
         const slot = this.direct(action);
         const value = rowAt(this.slots, slot);
         if (value === null) throw new Error("Borrow of uninitialized place");
-        return location(value) ? value : new Location(this, slot);
+        return storedLocation(value) ?? new Location(this, slot);
     }
 
     read(slot: uint32): RuntimeValue | null {
-        const value = rowAt(this.slots, slot);
-        return location(value) ? value.read() : value;
+        return readStored(rowAt(this.slots, slot));
     }
 
     write(this: mut<Activation>, slot: uint32, value: Stored, retain: boolean): void {
-        if (retain || location(value)) throw new Error("Field initialization in activation");
-        let target = editRow(this.slots, slot);
-        if (location(target)) target.write(value, false);
+        if (retain || storedLocation(value) !== null) throw new Error("Field initialization in activation");
+        let target = storedLocation(editRow(this.slots, slot));
+        if (target !== null) target.write(value, false);
         else replaceRow(this.slots, slot, value);
     }
 
@@ -252,8 +249,8 @@ export class Activation implements SlotOwner {
     }
 
     depth(): uint32 { return rowCount(this.control); }
-    output(): RuntimeValue | null { return location(this.result) ? this.result.read() : this.result; }
-    outputLocation(): Location | null { return location(this.result) ? this.result : null; }
+    output(): RuntimeValue | null { return readStored(this.result); }
+    outputLocation(): Location | null { return storedLocation(this.result); }
     returning(): boolean { return this.awaiting.returning(); }
     throwSite(): NodeId | null { return this.throwing; }
     protected(): boolean { return this.regions !== 0 || this.obligations; }
@@ -337,9 +334,9 @@ export class Activation implements SlotOwner {
             this.exit = saved.exit;
             this.result = saved.result;
             this.jump = saved.jump;
-        } else if (saved.result !== null && !location(saved.result)) {
-            this.release = saved.result;
-            this.source = site;
+        } else {
+            this.release = releaseStored(saved.result);
+            if (this.release !== null) this.source = site;
         }
         return true;
     }

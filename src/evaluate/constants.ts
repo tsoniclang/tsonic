@@ -13,7 +13,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, type ConstantNumber, type ConstantValue, InterfaceValue, isConstant, Location } from "../types/value.js";
+import { aggregate, type ConstantNumber, type ConstantValue, constantValue, InterfaceValue, Location } from "../types/value.js";
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { Functions } from "./functions.js";
@@ -498,9 +498,10 @@ export class ScalarFacts {
             }
             const witness = supply === null ? null : interfaces.witness(frame.specialization, frame.node);
             if (witness !== null && value !== null && value !== "Fault" && value !== "Absence") {
-                if (!aggregate(value) || value.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
+                const payload = aggregate(value);
+                if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
                 if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
-                value = new InterfaceValue(witness.destination, value, witness.ordinal);
+                value = new InterfaceValue(witness.destination, payload, witness.ordinal);
                 if (frame.cell !== null) frame.cell = new Location(value, 0);
             }
             if (frame.action.kind === "FixedArrayElements" && !frame.commit(temporaries, reports)) return null;
@@ -610,8 +611,9 @@ export class ScalarFacts {
             false)
             : rowAt(this.values, prior);
         if (value === "Dynamic" || value === "Fault") throw new Error("Unresolved mandatory value");
-        if (value === null || !isConstant(value) || !reports.admitEvaluationBytes(site, scalarBytes)) return null;
-        return value;
+        const result = constantValue(value);
+        if (result === null || !reports.admitEvaluationBytes(site, scalarBytes)) return null;
+        return result;
     }
 
     truth(this: mut<ScalarFacts>, syntax: Syntax, builder: BodyBuilder, types: Types, node: NodeId,

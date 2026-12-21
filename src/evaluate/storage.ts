@@ -7,7 +7,7 @@ import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Aggregate, aggregate, type ConstantValue, Fields, isConstant, type Location, location, type RuntimeValue } from "../types/value.js";
+import { Aggregate, aggregate, type ConstantValue, constantValue, Fields, type Location, type RuntimeValue, storedLocation } from "../types/value.js";
 
 export class Layouts {
     private owners: PairIndex;
@@ -69,11 +69,11 @@ class Traversal {
 
 export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSite, active: uint32,
     reports: mut<Reports>): ConstantValue | null {
-    if (!isConstant(value)) return null;
-    if (!aggregate(value)) return value;
+    const root = aggregate(value);
+    if (root === null) return constantValue(value);
     if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
     let stack = createList<Traversal>();
-    appendRow(stack, new Traversal(value, duplicate));
+    appendRow(stack, new Traversal(root, duplicate));
     while (rowCount(stack) !== 0) {
         let current = editLast(stack);
         const source = current.source;
@@ -87,18 +87,21 @@ export function transfer(value: RuntimeValue, duplicate: boolean, site: ChargeSi
         }
         if (!reports.admitOperation(site)) return null;
         if (duplicate && !reports.admitEvaluationBytes(site, source.fill === null ? 16 : 32)) return null;
-        const child = source.storedAt(current.next);
+        const slot = source.storedAt(current.next);
         current.next += 1;
-        if (location(child)) {
+        const binding = storedLocation(slot);
+        if (binding !== null) {
             if (!duplicate) return null;
-            current.install(child);
+            current.install(binding);
             continue;
         }
-        if (child === null || !isConstant(child)) return null;
-        if (!aggregate(child)) current.install(child);
+        const child = constantValue(slot);
+        if (child === null) return null;
+        const nested = aggregate(child);
+        if (nested === null) current.install(child);
         else {
             if (!reports.admitEvaluation(site, active + rowCount(stack), true, duplicate ? 48 : 32)) return null;
-            appendRow(stack, new Traversal(child, duplicate));
+            appendRow(stack, new Traversal(nested, duplicate));
         }
     }
     throw new Error("Missing transferred value");

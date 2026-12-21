@@ -126,10 +126,11 @@ export function release(syntax: Syntax, functions: Functions | null, input: Runt
     const value = input !== true && input !== false && input !== "Absence" && input.kind === "Interface" ? input.payload : input;
     let owner: Aggregate | Callable;
     let remaining: uint32;
-    if (aggregate(value)) {
-        remaining = value.releaseCount();
-        if (remaining === 0 && (!value.complete() || value.fields === null || value.fields.hook === null)) return null;
-        owner = value;
+    const composite = aggregate(value);
+    if (composite !== null) {
+        remaining = composite.releaseCount();
+        if (remaining === 0 && (!composite.complete() || composite.fields === null || composite.fields.hook === null)) return null;
+        owner = composite;
     } else {
         if (value === true || value === false || value === "Absence" || value.kind !== "Callable"
             || value.environment === null) return null;

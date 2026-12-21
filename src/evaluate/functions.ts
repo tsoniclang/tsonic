@@ -9,7 +9,8 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, Callable, Location, location, type RuntimeValue, type SlotOwner, type Stored } from "../types/value.js";
+import { aggregate, Callable, Location, readStored, type RuntimeValue, type SlotOwner, type Stored,
+    storedLocation, takeStored } from "../types/value.js";
 import type { Activation } from "./execute.js";
 import { decision, type Frame } from "./frame.js";
 
@@ -58,11 +59,12 @@ class CaptureStore implements SlotOwner {
 
     acquire(this: mut<CaptureStore>, id: CaptureId, capture: Capture, source: owned<Location | RuntimeValue>): void {
         let value: RuntimeValue | Location;
-        if (!location(source)) {
+        let address = storedLocation(source);
+        if (address === null) {
             if (capture.grant !== "Read") throw new Error("Non-reading static capture");
             value = source;
         } else if (capture.grant === "Owned") {
-            const moved = source.take();
+            const moved = address.take();
             if (moved === null) throw new Error("Missing moved capture");
             value = moved;
         } else value = source;
@@ -74,7 +76,7 @@ class CaptureStore implements SlotOwner {
     address(id: CaptureId, slot: uint32): Location {
         const position = rowAt(this.creations, id.index()).positions.at(slot);
         const value = rowAt(this.cells, position).value;
-        return location(value) ? value : new Location(this, position);
+        return storedLocation(value) ?? new Location(this, position);
     }
 
     withdraw(this: mut<CaptureStore>, id: CaptureId, slot: uint32): RuntimeValue | null {
@@ -86,20 +88,19 @@ class CaptureStore implements SlotOwner {
         let cell = editRow(this.cells, position);
         if (!cell.moving) return null;
         const value = cell.value;
-        if (location(value)) throw new Error("Indirect owned capture");
         cell.value = null;
-        return value;
+        return takeStored(value);
     }
 
     read(position: uint32): RuntimeValue | null {
         const value = rowAt(this.cells, position).value;
-        if (location(value)) throw new Error("Indirect capture");
-        return value;
+        if (storedLocation(value) !== null) throw new Error("Indirect capture");
+        return readStored(value);
     }
 
     write(this: mut<CaptureStore>, position: uint32, value: Stored, retain: boolean): void {
         let cell = editRow(this.cells, position);
-        if (!cell.moving || retain || location(value)) throw new Error("Invalid capture write");
+        if (!cell.moving || retain || storedLocation(value) !== null) throw new Error("Invalid capture write");
         cell.value = value;
     }
 }
@@ -133,10 +134,10 @@ export class Functions {
             : this.captures.address(outer, inherited);
         for (let rest = capture.depth - skip; rest > 0; rest -= 1) {
             if (!reports.admitOperation(site)) return null;
-            const value = place.read();
+            const value = aggregate(place.read());
             if (this.path === null) throw new Error("Missing capture path");
             const step = decision(builder, this.path.at(rest - 1));
-            if (value === null || !aggregate(value)) throw new Error("Missing capture owner");
+            if (value === null) throw new Error("Missing capture owner");
             if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
                 if (value.fields === null) throw new Error("Missing captured field");
                 place = value.address(value.fields.position(step.field));

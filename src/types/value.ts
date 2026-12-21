@@ -4,7 +4,7 @@ import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { NumericBits } from "../platform/bits.js";
 
@@ -97,8 +97,25 @@ export class Location {
     }
 }
 
-export function location(slot: Stored): slot is Location {
-    return slot !== null && slot !== true && slot !== false && slot !== "Absence" && slot.kind === "Location";
+export function storedLocation(slot: Stored): Location | null {
+    if (slot === null || slot === true || slot === false || slot === "Absence") return null;
+    return slot.kind === "Location" ? slot : null;
+}
+
+export function readStored(slot: Stored): RuntimeValue | null {
+    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
+    return slot.kind === "Location" ? slot.read() : slot;
+}
+
+export function releaseStored(slot: owned<Stored>): RuntimeValue | null {
+    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
+    return slot.kind === "Location" ? null : slot;
+}
+
+export function takeStored(slot: owned<Stored>): RuntimeValue | null {
+    if (slot === null || slot === true || slot === false || slot === "Absence") return slot;
+    if (slot.kind === "Location") throw new Error("Cannot take a borrowed slot");
+    return slot;
 }
 
 export class Aggregate implements SlotOwner {
@@ -139,8 +156,7 @@ export class Aggregate implements SlotOwner {
 
     takeForRelease(this: mut<Aggregate>, slot: uint32): RuntimeValue | null {
         const position = this.installed === null ? slot : this.installed.at(slot);
-        const value = exchangeRow(this.values, position, null);
-        return location(value) ? null : value;
+        return releaseStored(exchangeRow(this.values, position, null));
     }
 
     private slot(position: uint32): Stored {
@@ -152,32 +168,29 @@ export class Aggregate implements SlotOwner {
     }
 
     address(position: uint32): Location {
-        const slot = this.slot(position);
-        return location(slot) ? slot : new Location(this, position);
+        return storedLocation(this.slot(position)) ?? new Location(this, position);
     }
 
     read(position: uint32): RuntimeValue | null {
-        const value = this.slot(position);
-        return location(value) ? value.read() : value;
+        return readStored(this.slot(position));
     }
 
     take(this: mut<Aggregate>, position: uint32): RuntimeValue | null {
         if (this.fields === null) throw new Error("Cannot move an indexed place");
-        const value = exchangeRow(this.values, position, null);
-        if (location(value)) throw new Error("Cannot take a loan field");
-        return value;
+        return takeStored(exchangeRow(this.values, position, null));
     }
 
     write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {
         if (position >= this.count) invalidRange("Invalid slot");
-        if (location(value) && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
+        const binding = storedLocation(value) !== null;
+        if (binding && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
             throw new Error("Loan outside field initialization");
         }
         if (this.fill === null) {
             if (this.outstanding !== 0 && value !== null && rowAt(this.values, position) === null) {
                 this.outstanding -= 1;
                 if (this.outstanding === 0) this.installed = null;
-                else if (retain && !location(value)) {
+                else if (retain && !binding) {
                     if (this.installed === null) this.installed = new Uint32Vector(this.count);
                     this.installed.append(position);
                 }
@@ -263,11 +276,13 @@ export class InterfaceValue implements SlotOwner {
 
 export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;
 
-export function isConstant(value: RuntimeValue): value is ConstantValue {
-    return value === true || value === false || value === "Absence" || (value.kind !== "Callable" && value.kind !== "Error" && value.kind !== "Interface");
+export function constantValue(value: Stored): ConstantValue | null {
+    if (value === null || value === true || value === false || value === "Absence") return value;
+    if (value.kind === "Location" || value.kind === "Callable" || value.kind === "Error" || value.kind === "Interface") return null;
+    return value;
 }
 
-export function aggregate(value: RuntimeValue): value is Aggregate {
-    return value !== true && value !== false && value !== "Absence"
-        && (value.kind === "FixedArray" || value.kind === "Nominal");
+export function aggregate(value: RuntimeValue | null): Aggregate | null {
+    if (value === null || value === true || value === false || value === "Absence") return null;
+    return value.kind === "FixedArray" || value.kind === "Nominal" ? value : null;
 }
