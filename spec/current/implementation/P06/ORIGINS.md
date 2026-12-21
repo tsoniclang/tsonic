@@ -192,6 +192,17 @@ and to the loans carried by elements of an explicit fixed array. Preserve
 independent fields, unrelated constructor inputs and the freedom to
 reuse a moved slot.
 
+The ordered operand walk owns its open flow splits, pending delivery
+buffers and projection steps. Keep a split until the join succeeds.
+On refusal restore the active splits from inner to outer. Only lend
+the current initialization state for the operation using it. A queued
+operand refers to a delivery by position. Check every alternative
+against earlier operands before activating that delivery. Pass only
+the newly selected grants to each pending index guard. Retire the
+buffer when the matching delivery runs, or after forwarding a temporary
+result's grants to its guards. Resolve projection steps by position
+even when both arms use the same suffix.
+
 For a field or element of a borrowed call result, root the projection at
 the selected grant occurrence, with its declared referent type. This
 records where to project the location returned at execution. It does not

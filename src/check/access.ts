@@ -1,3 +1,5 @@
+import type { Span } from "../model/span.js";
+import { editLast } from "../platform/stack.js";
 import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
@@ -7,8 +9,8 @@ import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -22,42 +24,58 @@ import { type Action, type BranchOutcome, type Closure, type FieldSelection, typ
 
 type Access = "Invoke" | "Evaluate" | "Read" | "Mut" | "Owned" | "Move" | "Transfer" | "Address" | "Store";
 
-class Projection {
-    readonly step: FieldSelection | IndexSelection | PayloadSelection;
-    readonly outer: Projection | null;
+class ProjectionId implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+}
+
+class Projection implements ImplicitlyCopyable {
+    readonly field: DeclarationId | null;
+    readonly indexed: boolean;
+    readonly index: uint32 | null;
+    readonly storage: TypeId;
+    readonly outer: ProjectionId | null;
     readonly guards: Delivery | null;
 
-    constructor(step: FieldSelection | IndexSelection | PayloadSelection, outer: Projection | null, guards: Delivery | null) {
-        this.step = step;
+    constructor(step: FieldSelection | IndexSelection | PayloadSelection, outer: ProjectionId | null, guards: Delivery | null) {
+        this.field = step.kind === "FieldRead" || step.kind === "FieldCopy" || step.kind === "FieldPlace" ? step.field : null;
+        if (step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace") {
+            this.indexed = true;
+            this.index = step.index;
+        } else {
+            this.indexed = false;
+            this.index = null;
+        }
+        this.storage = step.storage;
         this.outer = outer;
         this.guards = guards;
     }
 }
 
-class Delivery {
+class Delivery implements ImplicitlyCopyable {
     readonly kind: "Delivery";
     readonly site: NodeId;
-    loans: List<Grant>;
+    readonly position: uint32;
 
-    constructor(site: NodeId) {
+    constructor(site: NodeId, position: uint32) {
         this.kind = "Delivery";
-        this.loans = createList<Grant>();
+        this.position = position;
         this.site = site;
     }
 }
 
-class Operand {
+class Operand implements ImplicitlyCopyable {
     readonly kind: "Operand";
     readonly site: NodeId;
     readonly access: Access;
     readonly required: TypeId | null;
     readonly origin: NodeId | null;
     readonly delivery: Delivery | null;
-    readonly suffix: Projection | null;
+    readonly suffix: ProjectionId | null;
     readonly presentOnly: boolean;
 
     constructor(site: NodeId, access: Access, required: TypeId | null, origin: NodeId | null,
-        delivery: Delivery | null, suffix: Projection | null, presentOnly: boolean) {
+        delivery: Delivery | null, suffix: ProjectionId | null, presentOnly: boolean) {
         this.kind = "Operand";
         this.presentOnly = presentOnly;
         this.delivery = delivery;
@@ -100,7 +118,7 @@ class Selection {
     }
 }
 
-class Grant {
+class Grant implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly access: Access;
     readonly place: Place;
@@ -122,23 +140,98 @@ class Grant {
 }
 
 class Grants {
-    branch: Arms | null;
+    private splits: List<Split> | null;
+    private buffers: List<List<Grant>> | null;
+    private projections: List<Projection> | null;
     private active: List<Grant>;
     private firstExclusive: uint32 | null;
-    private readonly writes: mut<Initialization>;
-
     prepared: NodeList | null;
 
-    constructor(writes: mut<Initialization>, suspension: boolean) {
-        this.branch = null;
+    constructor(suspension: boolean) {
+        this.splits = null;
+        this.buffers = null;
+        this.projections = null;
         this.active = createList<Grant>();
         this.firstExclusive = null;
-        this.writes = writes;
         this.prepared = suspension ? new NodeList() : null;
     }
 
+    start(this: mut<Grants>, writes: mut<Initialization>, node: NodeId): void {
+        if (this.splits === null) this.splits = createList<Split>();
+        appendRow(this.splits, writes.split(node));
+    }
+
+    branch(this: mut<Grants>): mut<Split> {
+        if (this.splits === null) throw new Error("Missing operand split");
+        return editLast(this.splits);
+    }
+
+    joined(this: mut<Grants>): void {
+        if (this.splits === null) throw new Error("Missing operand join");
+        popRow(this.splits);
+    }
+
+    unwind(this: mut<Grants>, writes: mut<Initialization>, site: Span, reports: mut<Reports>): void {
+        if (this.splits === null) return;
+        while (rowCount(this.splits) !== 0) {
+            const split = popRow(this.splits);
+            writes.restoreBoundary(split);
+            if (!reports.stopped() && !writes.rewind(split.mark, site, reports)) return;
+        }
+    }
+
+    project(this: mut<Grants>, step: Projection): ProjectionId {
+        if (this.projections === null) this.projections = createList<Projection>();
+        const id = new ProjectionId(rowCount(this.projections));
+        appendRow(this.projections, step);
+        return id;
+    }
+
+    projection(id: ProjectionId): Projection {
+        if (this.projections === null) throw new Error("Missing operand projection");
+        return rowAt(this.projections, id.position);
+    }
+
+    begin(this: mut<Grants>, site: NodeId): Delivery {
+        if (this.buffers === null) this.buffers = createList<List<Grant>>();
+        const delivery = new Delivery(site, rowCount(this.buffers));
+        appendRow(this.buffers, createList<Grant>());
+        return delivery;
+    }
+
+    count(delivery: Delivery): uint32 {
+        if (this.buffers === null) throw new Error("Missing grant delivery");
+        return rowCount(rowAt(this.buffers, delivery.position));
+    }
+
+    private at(delivery: Delivery, index: uint32): Grant {
+        if (this.buffers === null) throw new Error("Missing grant source");
+        return rowAt(rowAt(this.buffers, delivery.position), index);
+    }
+
+    hold(this: mut<Grants>, delivery: Delivery, grant: Grant): void {
+        if (this.buffers === null) throw new Error("Missing grant destination");
+        appendRow(editRow(this.buffers, delivery.position), grant);
+    }
+
+    forward(this: mut<Grants>, from: Delivery, first: uint32, guard: Delivery, site: Span, reports: mut<Reports>): boolean {
+        if (from.position === guard.position) throw new Error("Invalid grant forwarding");
+        const end = this.count(from);
+        if (!reports.admitWork("access", end - first, site)) return false;
+        for (let index = first; index < end; index += 1) {
+            const grant = this.at(from, index);
+            this.hold(guard, grant);
+        }
+        return true;
+    }
+
+    finish(this: mut<Grants>, delivery: Delivery): List<Grant> {
+        if (this.buffers === null || rowCount(this.buffers) !== delivery.position + 1) throw new Error("Out-of-order delivery");
+        return popRow(this.buffers);
+    }
+
     suspend(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
-        owner: DeclarationId, node: NodeId, reports: mut<Reports>): boolean {
+        owner: DeclarationId, writes: Initialization, node: NodeId, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork("access", 1, syntax.span(node))) return false;
             const grant = rowAt(this.active, index);
@@ -150,40 +243,46 @@ class Grants {
         if (this.prepared === null) return true;
         if (!reports.admitWork("access", this.prepared.count(), syntax.span(node))) return false;
         for (let index: uint32 = 0; index < this.prepared.count(); index += 1) {
-            if (!retainPrepared(syntax, bindings, headers, builder, owner, this.writes, node, this.prepared.at(index), reports)) return false;
+            if (!retainPrepared(syntax, bindings, headers, builder, owner, writes, node, this.prepared.at(index), reports)) return false;
         }
         return true;
     }
 
     deliver(this: mut<Grants>, delivery: Delivery): void {
-        for (let index: uint32 = 0; index < rowCount(delivery.loans); index += 1) {
-            const grant = rowAt(delivery.loans, index);
+        const grants = this.finish(delivery);
+        for (let index: uint32 = 0; index < rowCount(grants); index += 1) {
+            const grant = rowAt(grants, index);
             if (grant.access === "Mut" && this.firstExclusive === null) this.firstExclusive = rowCount(this.active);
             appendRow(this.active, grant);
         }
     }
 
+    complete(): void {
+        if (this.buffers !== null && rowCount(this.buffers) !== 0) throw new Error("Undelivered grants");
+        if (this.splits !== null && rowCount(this.splits) !== 0) throw new Error("Unjoined operand split");
+    }
+
     untilReturn(): Release { return new Release(rowCount(this.active), this.prepared === null ? 0 : this.prepared.count()); }
 
-    release(this: mut<Grants>, syntax: Syntax, task: Release, reports: mut<Reports>): boolean {
+    release(this: mut<Grants>, syntax: Syntax, writes: Initialization, task: Release, reports: mut<Reports>): boolean {
         const mark = task.mark;
         if (this.prepared !== null) this.prepared.truncate(task.prepared);
         while (rowCount(this.active) > mark) {
             const grant = popRow(this.active);
-            if (grant.access !== "Address" && this.writes.loans !== null && this.writes.live() && grant.region === null
-                && !this.writes.loans.require(syntax, this.writes, grant.place.root, syntax.span(grant.site), reports, grant.place,
+            if (grant.access !== "Address" && writes.loans !== null && writes.live() && grant.region === null
+                && !writes.loans.require(syntax, writes, grant.place.root, syntax.span(grant.site), reports, grant.place,
                     "Value")) return false;
         }
         if (this.firstExclusive !== null && mark <= this.firstExclusive) this.firstExclusive = null;
         return true;
     }
 
-    acquire(this: mut<Grants>, syntax: Syntax, operand: Operand, place: Place, region: uint32 | null, reports: mut<Reports>): boolean {
+    acquire(this: mut<Grants>, syntax: Syntax, writes: mut<Initialization>, operand: Operand, place: Place, region: uint32 | null, reports: mut<Reports>): boolean {
         const site = syntax.span(operand.site);
         const moved = operand.access === "Transfer";
         const exclusive = moved || operand.access === "Mut" || operand.access === "Move" || operand.access === "Store";
-        if (this.writes.loans !== null && this.writes.live() && region === null && operand.access !== "Address"
-            && !this.writes.loans.touch(syntax, this.writes, place,
+        if (writes.loans !== null && writes.live() && region === null && operand.access !== "Address"
+            && !writes.loans.touch(syntax, writes, place,
                 operand.access === "Store" ? "Store" : exclusive ? "Mut" : "Read", site, reports, "Value")) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
@@ -191,7 +290,7 @@ class Grants {
             const prior = rowAt(this.active, index);
             if (prior.transferred() || (!exclusive && prior.access !== "Mut")) continue;
             if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
-            const paths = this.writes.placeTable();
+            const paths = writes.placeTable();
             const earlier = paths.prefix(prior.place).depth;
             const later = paths.prefix(place).depth;
             const distance = earlier < later ? later - earlier : earlier - later;
@@ -202,10 +301,10 @@ class Grants {
             }
         }
         if (operand.access === "Move" || operand.access === "Store") return true;
-        if ((moved || operand.access === "Owned") && (this.writes.loans === null || !this.writes.loans.carries(place.root))) return true;
+        if ((moved || operand.access === "Owned") && (writes.loans === null || !writes.loans.carries(place.root))) return true;
         if (operand.access !== "Evaluate") {
             const grant = new Grant(operand.site, operand.access, place, region);
-            if (operand.delivery !== null) appendRow(operand.delivery.loans, grant);
+            if (operand.delivery !== null) this.hold(operand.delivery, grant);
             else {
                 if (operand.access === "Mut" && this.firstExclusive === null) this.firstExclusive = rowCount(this.active);
                 appendRow(this.active, grant);
@@ -218,29 +317,31 @@ class Grants {
 class Result {
     readonly kind: "Result";
     readonly node: NodeId;
-    readonly action: Action;
+    readonly type: TypeId;
     readonly access: "Read" | "Mut" | "Value";
     readonly delivery: Delivery | null;
-    readonly suffix: Projection | null;
+    readonly suffix: ProjectionId | null;
 
-    constructor(node: NodeId, action: Action, access: "Read" | "Mut" | "Value", delivery: Delivery | null, suffix: Projection | null) {
+    constructor(node: NodeId, type: TypeId, access: "Read" | "Mut" | "Value", delivery: Delivery | null, suffix: ProjectionId | null) {
         this.kind = "Result";
         this.node = node;
-        this.action = action;
+        this.type = type;
         this.access = access;
         this.delivery = delivery;
         this.suffix = suffix;
     }
 
-    selects(source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
+    selects(held: Grants, source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
         const path = source.path;
         if (this.access !== "Value" || path === null || this.suffix === null) return true;
         if (!reports.admitWork("access", path.fieldCount(), syntax.span(this.node))) return false;
         let index: uint32 = 0;
-        for (let projection: Projection | null = this.suffix; projection !== null && index < path.fieldCount(); projection = projection.outer) {
-            const step = projection.step;
-            if (step.kind !== "FieldRead" && step.kind !== "FieldCopy" && step.kind !== "FieldPlace") break;
+        let suffix: ProjectionId | null = this.suffix;
+        while (suffix !== null && index < path.fieldCount()) {
+            const step = held.projection(suffix);
+            if (step.field === null) break;
             if (step.field.index() !== path.field(index).index()) return false;
+            suffix = step.outer;
             index += 1;
         }
         return true;
@@ -250,13 +351,11 @@ class Result {
 class Handoff {
     readonly kind: "Handoff";
     readonly node: NodeId;
-    readonly action: Action;
     readonly signature: TypeId;
 
-    constructor(node: NodeId, action: Action, signature: TypeId) {
+    constructor(node: NodeId, signature: TypeId) {
         this.kind = "Handoff";
         this.node = node;
-        this.action = action;
         this.signature = signature;
     }
 }
@@ -277,14 +376,12 @@ class Arms {
     readonly outcome: BranchOutcome;
     readonly left: Operand | null;
     readonly right: Operand;
-    split: Split | null;
-    outer: Arms | null;
+    started: boolean;
     second: boolean;
 
     constructor(node: NodeId, outcome: BranchOutcome, left: Operand | null, right: Operand) {
         this.kind = "Arms";
-        this.split = null;
-        this.outer = null;
+        this.started = false;
         this.second = false;
         this.node = node;
         this.outcome = outcome;
@@ -341,7 +438,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         const move = capture.grant === "Owned";
         const access = move ? "Move" : capture.writes ? "Mut" : "Read";
         const demand = new Operand(arrow, access, null, null, task.delivery, null, false);
-        if (!held.acquire(syntax, demand, place, region, reports)) return false;
+        if (!held.acquire(syntax, writes, demand, place, region, reports)) return false;
         if (!move) appendRow(sources, new Support(place, capture.site, false, capture.writes, null, false));
         else if (canCarry(syntax, bindings, headers, builder, place.storage, capture.site, reports, "Potential")) {
             const profile = builder.releases.profile(syntax, bindings, headers, builder, place.storage, capture.site, reports);
@@ -370,7 +467,8 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources, arrow);
         if (closure.moving && task.access !== "Evaluate") {
             const prepared = new Operand(arrow, "Transfer", null, null, task.delivery, null, false);
-            if (!held.acquire(syntax, prepared, writes.places().root(arrow, closure.type, null), region, reports)) return false;
+            const environment = writes.places().root(arrow, closure.type, null);
+            if (!held.acquire(syntax, writes, prepared, environment, region, reports)) return false;
         }
     }
     return true;
@@ -389,16 +487,10 @@ export function needsAccessCheck(headers: Headers, action: Action): boolean {
 export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId,
     builder: mut<BodyBuilder>, writes: mut<Initialization>, handlers: mut<Handlers>, root: NodeId, inactive: PairIndex | null,
     reports: mut<Reports>, exits: mut<OperandExits> | null): boolean {
-    let held = new Grants(writes, exits !== null && exits.suspends());
+    let held = new Grants(exits !== null && exits.suspends());
     const valid = orderedAccess(syntax, bindings, headers, owner, builder, writes, handlers, root, inactive, reports, held, exits);
-    if (!valid) {
-        while (held.branch !== null && held.branch.split !== null) {
-            const split = held.branch.split;
-            writes.restoreBoundary(split);
-            if (!reports.stopped() && !writes.rewind(split.mark, syntax.span(root), reports)) return false;
-            held.branch = held.branch.outer;
-        }
-    }
+    if (valid) held.complete();
+    else held.unwind(writes, syntax.span(root), reports);
     return valid;
 }
 
@@ -413,27 +505,28 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
     while (rowCount(pending) !== 0) {
         let task = popRow(pending);
         if (task.kind === "OperandExit") {
-            if (task.close && !held.suspend(syntax, bindings, headers, builder, owner, task.node, reports)) return false;
+            if (task.close && !held.suspend(syntax, bindings, headers, builder, owner, writes, task.node, reports)) return false;
             if (!task.complete(syntax, builder, writes, handlers, mark, reports)) return false;
             continue;
         }
         if (task.kind === "Arms") {
             const left = task.outcome === "Then" || task.outcome === "Either";
             const right = task.outcome === "Else" || task.outcome === "Either";
-            if (task.split === null) {
-                task.split = writes.split(task.node);
-                task.outer = held.branch;
-                held.branch = task;
+            if (!task.started) {
+                held.start(writes, task.node);
+                task.started = true;
+                const operand = task.left;
                 appendRow(pending, task);
-                if (task.left !== null) appendRow(pending, task.left);
+                if (operand !== null) appendRow(pending, operand);
             } else if (!task.second) {
-                if (!writes.alternate(task.split, left, syntax.span(task.node), reports)) return false;
+                if (!writes.alternate(held.branch(), left, syntax.span(task.node), reports)) return false;
                 task.second = true;
+                const operand = task.right;
                 appendRow(pending, task);
-                appendRow(pending, task.right);
+                appendRow(pending, operand);
             } else {
-                if (!writes.join(task.split, left, right, headers.types(), syntax.span(task.node), reports)) return false;
-                held.branch = task.outer;
+                if (!writes.join(held.branch(), left, right, headers.types(), syntax.span(task.node), reports)) return false;
+                held.joined();
             }
             continue;
         }
@@ -442,50 +535,54 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             continue;
         }
         if (task.kind === "Handoff") {
-            if (!recordHandoff(syntax, bindings, headers, builder, owner, writes, task.node, task.action,
+            const operation = builder.action(task.node);
+            if (operation === null) throw new Error("Missing handoff operation");
+            if (!recordHandoff(syntax, bindings, headers, builder, owner, writes, task.node, operation,
                 task.signature, reports)) return false;
             continue;
         }
         if (task.kind === "Release") {
-            if (!held.release(syntax, task, reports)) return false;
+            if (!held.release(syntax, writes, task, reports)) return false;
             continue;
         }
         if (task.kind === "Result") {
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
-                task.node, task.access === "Mut" ? "Mut" : "Read", task.action.type, reports,
+                task.node, task.access === "Mut" ? "Mut" : "Read", task.type, reports,
                 task.access === "Value" ? "Prepared" : "Immediate");
             if (sources === null) return false;
             const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);
             // The formal origins are alternatives. Validate them against preceding
             // operands together, then protect them through each pending index.
-            const result = task.delivery ?? new Delivery(task.node);
-            const first = rowCount(result.loans);
+            const result = task.delivery ?? held.begin(task.node);
+            const first = held.count(result);
             if (!reports.admitWork("access", rowCount(sources), syntax.span(task.node))) return false;
             for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
                 const source = rowAt(sources, index);
-                if (source.carried || !task.selects(source, syntax, reports)) {
+                if (source.carried || !task.selects(held, source, syntax, reports)) {
                     if (reports.stopped()) return false;
                     continue;
                 }
                 const mode = task.access === "Value" ? source.exclusive ? "Mut" : "Read" : task.access;
                 const demand = new Operand(task.node, mode, null, null, result, null, false);
-                if (!held.acquire(syntax, demand, source.place, region, reports)) return false;
+                if (!held.acquire(syntax, writes, demand, source.place, region, reports)) return false;
             }
-            for (let step = task.suffix; step !== null; step = step.outer) {
+            let suffix = task.suffix;
+            while (suffix !== null) {
                 if (!reports.admitWork("access", 1, syntax.span(task.node))) return false;
-                if (step.guards === null) continue;
-                if (!reports.admitWork("access", rowCount(result.loans) - first, syntax.span(task.node))) return false;
-                for (let index = first; index < rowCount(result.loans); index += 1) appendRow(step.guards.loans, rowAt(result.loans, index));
+                const step = held.projection(suffix);
+                suffix = step.outer;
+                if (step.guards !== null && !held.forward(result, first, step.guards, syntax.span(task.node), reports)) return false;
             }
+            if (task.delivery === null) held.finish(result);
             continue;
         }
         if (task.kind === "Selection") {
-            if (!held.acquire(syntax, task.operand, task.place, task.region, reports)) return false;
+            if (!held.acquire(syntax, writes, task.operand, task.place, task.region, reports)) return false;
             continue;
         }
         const site = syntax.span(task.site);
         if (task.kind === "Delivery") {
-            if (!reports.admitWork("access", rowCount(task.loans), site)) return false;
+            if (!reports.admitWork("access", held.count(task), site)) return false;
             held.deliver(task);
             continue;
         }
@@ -581,24 +678,20 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             const indexed = place.indexed;
             while (suffix !== null) {
                 if (!reports.admitWork("access", 1, site)) return false;
-                const step = suffix.step;
-                if (step.kind === "IndexRead" || step.kind === "IndexPlace" || step.kind === "IndexCopy") {
-                    place = writes.places().element(place, step.index, step.storage);
-                } else if (step.kind === "PayloadRead" || step.kind === "PayloadPlace" || step.kind === "PayloadCopy") {
-                    place = writes.places().payload(place, step.storage);
-                } else if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
-                    place = writes.places().project(place, step.field, step.storage);
-                }
-                if (suffix.guards !== null) appendRow(suffix.guards.loans, new Grant(task.site, "Address", place, region));
-                suffix = suffix.outer;
+                const step = held.projection(suffix);
+                if (step.indexed) place = writes.places().element(place, step.index, step.storage);
+                else if (step.field !== null) place = writes.places().project(place, step.field, step.storage);
+                else place = writes.places().payload(place, step.storage);
+                if (step.guards !== null) held.hold(step.guards, new Grant(task.site, "Address", place, region));
+                suffix = step.outer;
             }
             if (!indexed || task.access === "Store") {
-                if (!held.acquire(syntax, task, place, region, reports)) return false;
+                if (!held.acquire(syntax, writes, task, place, region, reports)) return false;
                 continue;
             }
             appendRow(pending, new Selection(task, place, region));
             appendRow(pending, held.untilReturn());
-            if (!held.acquire(syntax, Operand.direct(task.site, "Address"), place, region, reports)) return false;
+            if (!held.acquire(syntax, writes, Operand.direct(task.site, "Address"), place, region, reports)) return false;
         }
         let delivery = task.delivery;
         let guards: Delivery | null = null;
@@ -606,7 +699,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             && (action.kind === "Conditional" || action.kind === "Coalesce" || action.kind === "PayloadRead"
                 || action.kind === "FieldRead" || action.kind === "IndexRead" || action.kind === "FieldPlace"
                 || action.kind === "IndexPlace" || action.kind === "PayloadPlace")) {
-            delivery = new Delivery(task.site);
+            delivery = held.begin(task.site);
             appendRow(pending, delivery);
         }
         while (action.kind === "PayloadRead" || action.kind === "PayloadPlace" || action.kind === "PayloadCopy"
@@ -618,13 +711,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
                 const fault = exits === null ? null : exits.take(node, false);
                 if (fault !== null) appendRow(pending, fault);
                 if (place === null && guards === null) {
-                    guards = new Delivery(task.site);
+                    guards = held.begin(task.site);
                     protect = guards;
                     appendRow(pending, held.untilReturn());
                 }
                 appendRow(pending, Operand.direct(syntax.child(node, 1), "Evaluate"));
             }
-            if (place === null) suffix = new Projection(action, suffix, protect);
+            if (place === null) suffix = held.project(new Projection(action, suffix, protect));
             node = builder.delivered(syntax, syntax.child(node, 0));
             action = builder.action(node);
             if (action === null) return false;
@@ -657,7 +750,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             // Owners can carry grants from either arm. Publish the alternatives together.
             if (delivery === null && (headers.types().kind(action.type) === "Callable"
                 || (access === "Owned" && canCarry(syntax, bindings, headers, builder, action.type, node, reports, "Potential")))) {
-                delivery = new Delivery(task.site);
+                delivery = held.begin(task.site);
                 appendRow(pending, delivery);
             }
             const left = new Operand(syntax.child(node, count - 2), access, null, invocation, delivery, suffix,
@@ -697,10 +790,10 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (reports.stopped()) return false;
             if (carries && (suffix !== null || supplied)) {
                 if (delivery === null && supplied) {
-                    delivery = new Delivery(task.site);
+                    delivery = held.begin(task.site);
                     appendRow(pending, delivery);
                 }
-                appendRow(pending, new Result(node, action, access, delivery, suffix));
+                appendRow(pending, new Result(node, action.type, access, delivery, suffix));
             }
             appendRow(pending, held.untilReturn());
             if (signature === null) {
@@ -714,7 +807,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: Headers, own
             if (fault !== null) appendRow(pending, fault);
             if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind === "MethodCall" && action.target.access === "Owned"))) {
-                appendRow(pending, new Handoff(node, action, signature));
+                appendRow(pending, new Handoff(node, signature));
             }
             scheduleCall(syntax, bindings, headers, pending, node, action, signature, suspension);
         } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplacePayload" || action.kind === "ReplaceIndex" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
