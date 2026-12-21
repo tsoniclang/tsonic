@@ -92,6 +92,12 @@ infer either from a target exception table.
   once and propagate to its callers. A cycle alone establishes no failure.
   Revisit pending obligations in source discovery order by position.
   Never hold a mutable summary across discovery or propagation.
+  Use the same selected target for failure, replacement, retention and
+  thread analysis. A target without a known definition still represents
+  a call. Follow immutable callable suppliers to their definitions and
+  keep an unproved dispatch opaque. Do not inspect a requirement as a
+  method body. An operation with no invocation supplies no target.
+  A work cut stops the requesting analysis.
 * The checked scope stream is lexical, not a bag of all descendant terminals.
   Store the protected, handler and finalizer ranges independently. Only
   surviving transfers leave the construct; a caught throw is not a failed

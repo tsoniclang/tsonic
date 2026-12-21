@@ -43,41 +43,48 @@ function effect(syntax: Syntax, headers: Headers, action: Action): Effect {
     return null;
 }
 
+export class InvocationTarget implements ImplicitlyCopyable {
+    readonly definition: NodeId | null;
+
+    constructor(definition: NodeId | null) { this.definition = definition; }
+}
+
+export const opaqueTarget = new InvocationTarget(null);
+
 export function invokedDefinition(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
-    reports: mut<Reports>): NodeId | "Dynamic" | null {
-    if (action.kind === "Construct") return action.initializer === null ? null : syntax.definition(action.initializer.declaration.index());
-    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return syntax.definition(action.declaration.index());
+    reports: mut<Reports>): InvocationTarget | null {
+    if (action.kind === "Construct") {
+        return action.initializer === null ? null : new InvocationTarget(syntax.definition(action.initializer.declaration.index()));
+    }
+    if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") {
+        return new InvocationTarget(syntax.definition(action.declaration.index()));
+    }
     if (action.kind === "MethodCall") {
         const target = syntax.definition(action.target.declaration.index());
-        return syntax.kind(target) === "Requirement" ? "Dynamic" : target;
+        return syntax.kind(target) === "Requirement" ? opaqueTarget : new InvocationTarget(target);
     }
-    if (action.kind === "ExternalCall" || action.kind === "SourceCall") return syntax.definition(action.target.declaration.index());
+    if (action.kind === "ExternalCall" || action.kind === "SourceCall") {
+        return new InvocationTarget(syntax.definition(action.target.declaration.index()));
+    }
     if (action.kind === "ValueCall") return callableSource(syntax, builder, syntax.child(call, 0), reports);
     return null;
 }
 
-export function selectedInvocation(syntax: Syntax, builder: BodyBuilder, call: NodeId, action: Action,
-    reports: mut<Reports>): NodeId | "Dynamic" | null {
-    const source = invokedDefinition(syntax, builder, call, action, reports);
-    if (source === null || source === "Dynamic") return source;
-    const kind = syntax.kind(source);
-    if (kind === "ExternalFunction") return source;
-    return kind === "Arrow" ? syntax.arrowBody(source) : syntax.body(source);
-}
-
 export function callableSource(syntax: Syntax, builder: BodyBuilder, expression: NodeId,
-    reports: mut<Reports>): NodeId | "Dynamic" | null {
+    reports: mut<Reports>): InvocationTarget | null {
     let node = syntax.ungroup(expression);
     while (true) {
         if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
         const action = builder.action(node);
-        if (action !== null && (action.kind === "ExternalValue" || action.kind === "FunctionValue")) return syntax.definition(action.declaration.index());
-        if (action !== null && action.kind === "Closure") return node;
+        if (action !== null && (action.kind === "ExternalValue" || action.kind === "FunctionValue")) {
+            return new InvocationTarget(syntax.definition(action.declaration.index()));
+        }
+        if (action !== null && action.kind === "Closure") return new InvocationTarget(node);
         if (action !== null && (action.kind === "ExplicitMove" || action.kind === "MoveClosure" || action.kind === "ExplicitCopy")) {
             node = syntax.ungroup(syntax.argument(node, 0));
             continue;
         }
-        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy")) || syntax.kind(action.local) !== "Const") return "Dynamic";
+        if ((action === null || (action.kind !== "LocalRead" && action.kind !== "LocalCopy")) || syntax.kind(action.local) !== "Const") return opaqueTarget;
         const source = syntax.child(action.local, syntax.childCount(action.local) - 1);
         if (syntax.subtreeEnd(source) > node.index()) throw new Error("Unbound callable initializer");
         node = syntax.ungroup(source);
@@ -178,9 +185,10 @@ class FailureGraph {
         if (target === null) return null;
         if (target === "Failure") return directFailure;
         if (target === "Invocation") {
-            const source = invokedDefinition(syntax, builder, node, action, reports);
-            if (source === null) return null;
-            if (source === "Dynamic") return directFailure;
+            const selected = invokedDefinition(syntax, builder, node, action, reports);
+            if (selected === null) return null;
+            const source = selected.definition;
+            if (source === null) return directFailure;
             const kind = syntax.kind(source);
             if (kind === "ExternalFunction") {
                 const position = headers.external.position(source);

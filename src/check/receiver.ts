@@ -216,25 +216,26 @@ class ReplacementGraph {
             this.demand(owner, syntax.child(node, 0), whole);
             return true;
         }
-        const target = invokedDefinition(syntax, builder, node, action, reports);
-        if (target === null) return !reports.stopped();
+        const selected = invokedDefinition(syntax, builder, node, action, reports);
+        if (selected === null) return !reports.stopped();
+        const target = selected.definition;
         const types = headers.types();
         const count = types.parameterCount(signature);
         if (!reports.admitWork("flow", count, syntax.span(node))) return false;
         if (action.kind === "MethodCall" && (action.target.access === "Mut" || action.target.access === "Owned")) {
-            if (target !== "Dynamic") this.connect(target, new Source(owner, action.target.base));
+            if (target !== null) this.connect(target, new Source(owner, action.target.base));
             else if (action.target.access === "Mut") this.demand(owner, action.target.base, whole);
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const mode = types.parameterAccess(signature, slot);
             if (mode === "ReadArgument") continue;
             const argument = syntax.argument(node, slot);
-            if (target !== "Dynamic" && syntax.kind(target) !== "ExternalFunction") {
+            if (target !== null && syntax.kind(target) !== "ExternalFunction") {
                 this.connect(syntax.parameter(target, slot), new Source(owner, argument));
                 continue;
             }
             if (mode !== "MutArgument") continue;
-            if (target !== "Dynamic") {
+            if (target !== null) {
                 const position = headers.external.position(target);
                 if (position !== null) {
                     const contract = headers.external.at(syntax, target, position);

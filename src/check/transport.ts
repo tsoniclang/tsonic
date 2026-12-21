@@ -9,7 +9,7 @@ import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Support } from "./loans.js";
 import type { Capture } from "./environment.js";
-import { callableSource, invokedDefinition } from "./failures.js";
+import { callableSource, type InvocationTarget, invokedDefinition } from "./failures.js";
 import type { Handlers } from "./handlers.js";
 import type { Instance } from "./instances.js";
 import type { Headers } from "../signatures/headers.js";
@@ -18,7 +18,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { Action } from "./operations.js";
 
-function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): NodeId | "Dynamic" | null {
+function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): InvocationTarget | null {
     const value = syntax.kind(source) === "Const" ? syntax.child(source, syntax.childCount(source) - 1) : source;
     return callableSource(syntax, builder, value, reports);
 }
@@ -34,8 +34,9 @@ function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuild
     const seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {
-        const initializer = provider(syntax, builder, pending.pop(), reports);
-        if (initializer === null || initializer === "Dynamic") return false;
+        const selected = provider(syntax, builder, pending.pop(), reports);
+        if (selected === null || selected.definition === null) return false;
+        const initializer = selected.definition;
         if (seen.insert(initializer.index(), 0, 0) !== null) continue;
         const kind = syntax.kind(initializer);
         if (kind === "ExternalFunction") {
@@ -250,9 +251,10 @@ class Affinity {
         source: NodeId, storage: TypeId, instance: Instance | null, reports: mut<Reports>): boolean {
         const types = headers.types();
         if (types.kind(storage) === "Callable") {
-            const target = provider(syntax, builder, source, reports);
-            if (target === null) return false;
-            if (target === "Dynamic") {
+            const selected = provider(syntax, builder, source, reports);
+            if (selected === null) return false;
+            const target = selected.definition;
+            if (target === null) {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
@@ -332,14 +334,15 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: Heade
                         continue;
                     }
                 }
-                const target = invokedDefinition(syntax, builder, node, action, reports);
+                const selected = invokedDefinition(syntax, builder, node, action, reports);
                 if (reports.stopped()) return false;
-                if (target === null) continue;
-                if (target !== "Dynamic" && syntax.kind(target) !== "ExternalFunction") {
+                if (selected === null) continue;
+                const target = selected.definition;
+                if (target !== null && syntax.kind(target) !== "ExternalFunction") {
                     graph.call(target, syntax.kind(target) === "Arrow" ? invocation.specialization : null);
                     continue;
                 }
-                if (target !== "Dynamic") {
+                if (target !== null) {
                     const position = headers.external.position(target);
                     if (position !== null && headers.external.at(syntax, target, position).affinity() === "Independent") continue;
                 }

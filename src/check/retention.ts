@@ -8,7 +8,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
-import { invokedDefinition } from "./failures.js";
+import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
@@ -89,13 +89,13 @@ export class Retention {
 }
 
 function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
-    reports: mut<Reports>): NodeId | "Dynamic" | null {
-    if (action.kind === "ResourceBuild") return action.resource.name === "Shared" || action.resource.name === "Mutex" ? "Dynamic" : null;
+    reports: mut<Reports>): InvocationTarget | null {
+    if (action.kind === "ResourceBuild") return action.resource.name === "Shared" || action.resource.name === "Mutex" ? opaqueTarget : null;
     return invokedDefinition(syntax, builder, node, action, reports);
 }
 
-function detached(syntax: Syntax, headers: Headers, target: NodeId | "Dynamic", slot: uint32): boolean {
-    if (target === "Dynamic") return true;
+function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot: uint32): boolean {
+    if (target === null) return true;
     if (syntax.kind(target) === "ExternalFunction") {
         const position = headers.external.position(target);
         if (position === null) throw new Error("Missing external retention contract");
@@ -117,20 +117,21 @@ function store(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mu
 export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, action: Action, signature: TypeId,
     reports: mut<Reports>): boolean {
-    const target = destination(syntax, builder, node, action, reports);
-    if (target === null) return !reports.stopped();
+    const selected = destination(syntax, builder, node, action, reports);
+    if (selected === null) return !reports.stopped();
+    const target = selected.definition;
     const types = headers.types();
     if (action.kind === "MethodCall" && action.target.access === "Owned") {
         const base = action.target.base;
         const receiver = builder.action(builder.delivered(syntax, base));
         if (receiver === null || !store(syntax, bindings, headers, builder, owner, writes, base,
-            target === "Dynamic" ? null : target, receiver.type, reports)) return false;
+            target, receiver.type, reports)) return false;
     }
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (types.parameterAccess(signature, slot) !== "OwnedArgument") continue;
         const escape = detached(syntax, headers, target, slot);
-        if (!escape && target !== "Dynamic" && syntax.kind(target) === "ExternalFunction") continue;
-        const formal = target === "Dynamic" || escape ? null : syntax.parameter(target, slot);
+        if (!escape && target !== null && syntax.kind(target) === "ExternalFunction") continue;
+        const formal = target === null || escape ? null : syntax.parameter(target, slot);
         if (!store(syntax, bindings, headers, builder, owner, writes, syntax.argument(node, slot), formal,
             types.parameterType(signature, slot), reports)) return false;
     }
@@ -284,8 +285,9 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
         return closedStorage(syntax, bindings, headers, builder, syntax.child(node, 1), instance.type(types, storage), instance, reports);
     }
     if (!types.open(signature) || !types.hasNonReadInput(signature)) return true;
-    const target = destination(syntax, builder, node, action, reports);
-    if (target === null) return !reports.stopped();
+    const selected = destination(syntax, builder, node, action, reports);
+    if (selected === null) return !reports.stopped();
+    const target = selected.definition;
     const closed = instance.type(types, signature);
     for (let slot: uint32 = 0; slot < types.parameterCount(closed); slot += 1) {
         if (types.parameterAccess(closed, slot) !== "OwnedArgument"
