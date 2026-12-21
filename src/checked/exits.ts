@@ -5,7 +5,7 @@ import type { Bodies, CheckedContext, CheckedScopes, Completion, ScopeExits } fr
 import type { ReleaseSlot } from "../check/release.js";
 import { Control } from "../check/control.js";
 import type { ExitKind } from "../check/operations.js";
-import type { borrow, owned, uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -278,7 +278,7 @@ export class ExitRange {
     cleanupCount(): uint32 { return this.#cleanups === null ? 0 : rowCount(this.#cleanups); }
 
     #cleanup(index: uint32): ReleaseSlot {
-        if (this.#cleanups === null) throw new RangeError("Invalid cleanup");
+        if (this.#cleanups === null) invalidRange("Invalid cleanup");
         return rowAt(this.#cleanups, index);
     }
 

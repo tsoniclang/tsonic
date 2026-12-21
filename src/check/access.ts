@@ -7,7 +7,7 @@ import type { Place } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";

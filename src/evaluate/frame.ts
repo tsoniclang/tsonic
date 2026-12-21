@@ -7,7 +7,7 @@ import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { ChargeSite } from "../model/limits.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";

@@ -3,7 +3,7 @@ import type { Reports } from "../model/issues.js";
 import type { ModuleKey, UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -361,7 +361,7 @@ export class Syntax {
         const rows = file.parsed.rows;
         const index = node.index() - file.start;
         if (index === 0) return new NodeId(file.start + rows.items.at(position));
-        if (!isUint32(position) || position >= this.childCount(node)) throw new RangeError("Invalid child position");
+        if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
         return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
@@ -540,7 +540,7 @@ export class Syntax {
 
     parameter(definition: NodeId, position: uint32): NodeId {
         const first = this.firstInput(definition);
-        if (!isUint32(position) || position >= this.outputPosition(definition) - first) throw new RangeError("Invalid parameter");
+        if (!isUint32(position) || position >= this.outputPosition(definition) - first) invalidRange("Invalid parameter");
         return this.child(definition, first + position);
     }
 

@@ -1,5 +1,5 @@
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
 import { ChargeSite, Counter, type Dimension, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";

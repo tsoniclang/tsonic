@@ -6,7 +6,7 @@ import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
-import type { uint32 } from "../platform/core.js";
+import { Error, type uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";

@@ -1,6 +1,6 @@
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

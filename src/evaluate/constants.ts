@@ -6,7 +6,7 @@ import { selectedSignature } from "../check/operations.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import { ChargeSite } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { createFloatCodec, type FloatCodec } from "../platform/ieee.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";

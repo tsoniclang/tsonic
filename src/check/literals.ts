@@ -3,7 +3,7 @@ import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";

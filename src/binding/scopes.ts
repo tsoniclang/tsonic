@@ -3,7 +3,7 @@ import { unreachable, type Collection, type CoreCatalog, type CoreDecorator, typ
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -131,7 +131,7 @@ export class Bindings {
 
     capture(arrow: NodeId, index: uint32): CaptureUse {
         const uses = this.rows.captures.uses(arrow);
-        if (uses === null) throw new RangeError("Missing capture");
+        if (uses === null) invalidRange("Missing capture");
         return rowAt(uses, index);
     }
 
@@ -165,7 +165,7 @@ export class Bindings {
     count(): uint32 { return this.rows.syntax.definitionCount(); }
 
     declarationAt(position: uint32): DeclarationId {
-        if (!isUint32(position) || position >= this.count()) throw new RangeError("Invalid declaration");
+        if (!isUint32(position) || position >= this.count()) invalidRange("Invalid declaration");
         return new DeclarationId(position);
     }
 

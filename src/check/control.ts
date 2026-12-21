@@ -1,5 +1,5 @@
 import { NodeId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";

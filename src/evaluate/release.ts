@@ -5,7 +5,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

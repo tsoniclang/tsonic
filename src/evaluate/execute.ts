@@ -3,7 +3,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import type { InstanceId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
-import type { mut, owned, uint32 } from "../platform/core.js";
+import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";

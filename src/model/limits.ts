@@ -1,4 +1,4 @@
-import { isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
@@ -132,11 +132,11 @@ export class ChargeSite {
         request: ChargeSite | null,
     ) {
         if (operation === "inventory") {
-            if (key !== null || span !== null) throw new RangeError("Inventory charge site requires no key or span");
+            if (key !== null || span !== null) invalidRange("Inventory charge site requires no key or span");
         } else if (operation === "decode") {
-            if (key === null || span !== null) throw new RangeError("Decode charge site requires a key and no span");
+            if (key === null || span !== null) invalidRange("Decode charge site requires a key and no span");
         } else if (key === null || span === null || key.compare(span.key()) !== 0) {
-            throw new RangeError("Charge site requires a key and span");
+            invalidRange("Charge site requires a key and span");
         }
         this.#key = key;
         this.#span = span;
@@ -215,7 +215,7 @@ export class Counter {
     #issue: LimitIssue | null;
 
     constructor(dimension: Dimension, ceiling: uint32) {
-        if (!isUint32(ceiling)) throw new RangeError("Invalid counter ceiling");
+        if (!isUint32(ceiling)) invalidRange("Invalid counter ceiling");
         this.#dimension = dimension;
         this.#ceiling = ceiling;
         this.#used = 0;
@@ -243,13 +243,13 @@ export class Counter {
 
     issue(): LimitIssue {
         const issue = this.#issue;
-        if (issue === null) throw new RangeError("No limit issue recorded");
+        if (issue === null) invalidRange("No limit issue recorded");
         return issue;
     }
 
     admit(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
         if (this.#issue !== null) return false;
-        if (!isUint32(request)) throw new RangeError("Invalid counter request");
+        if (!isUint32(request)) invalidRange("Invalid counter request");
         if (!fits(this.#used, request, this.#ceiling)) {
             this.#issue = new LimitIssue("budget", this.#dimension, this.#used, request, this.#ceiling, site);
             return false;
@@ -260,7 +260,7 @@ export class Counter {
 
     capacity(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
         if (this.#issue !== null) return false;
-        if (!isUint32(request)) throw new RangeError("Invalid counter request");
+        if (!isUint32(request)) invalidRange("Invalid counter request");
         this.#issue = new LimitIssue("capacity", this.#dimension, this.#used, request, this.#ceiling, site);
         return false;
     }

@@ -4,7 +4,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies } from "../check/contexts.js";
 import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
-import type { uint32 } from "../platform/core.js";
+import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";

@@ -6,7 +6,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, overloadable, shift } from "../model/operators.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";

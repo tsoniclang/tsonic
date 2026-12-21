@@ -1,7 +1,7 @@
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";

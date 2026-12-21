@@ -3,7 +3,7 @@ import type { ExternalContract } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";

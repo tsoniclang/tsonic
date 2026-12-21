@@ -1,7 +1,7 @@
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { numeric, type Types } from "../types/formation.js";
 import { NumericBits } from "../platform/bits.js";
 import { Aggregate, ConstantFin, ConstantNumber, type DefaultValue } from "../types/value.js";

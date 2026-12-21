@@ -6,7 +6,7 @@ import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import { Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -376,13 +376,13 @@ export class Types {
 
     parameterAccess(id: TypeId, position: uint32): ArgumentAccess {
         const signature = this.signature(id);
-        if (!isUint32(position) || position >= signature.inputs.count) throw new RangeError("Invalid parameter position");
+        if (!isUint32(position) || position >= signature.inputs.count) invalidRange("Invalid parameter position");
         return decodeMode(this.modes.at(signature.accessStart + position));
     }
 
     parameterType(id: TypeId, position: uint32): TypeId {
         const signature = this.signature(id).inputs;
-        if (!isUint32(position) || position >= signature.count) throw new RangeError("Invalid parameter position");
+        if (!isUint32(position) || position >= signature.count) invalidRange("Invalid parameter position");
         return this.slots.at(signature.start + position);
     }
 
@@ -737,7 +737,7 @@ export class Types {
 
     argument(id: TypeId, position: uint32): TypeId {
         const actuals = this.actuals(id);
-        if (!isUint32(position) || position >= actuals.count) throw new RangeError("Invalid type argument");
+        if (!isUint32(position) || position >= actuals.count) invalidRange("Invalid type argument");
         return this.slots.at(actuals.start + position);
     }
 
@@ -751,7 +751,7 @@ export class Types {
 
     alternative(id: TypeId, position: uint32): TypeId {
         const arms = this.alternatives(id);
-        if (!isUint32(position) || position >= arms.count) throw new RangeError("Invalid alternative");
+        if (!isUint32(position) || position >= arms.count) invalidRange("Invalid alternative");
         return this.slots.at(arms.start + position);
     }
 

@@ -1,7 +1,7 @@
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { invalidRange, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { BodyBuilder } from "./contexts.js";

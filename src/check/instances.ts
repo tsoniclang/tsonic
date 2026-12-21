@@ -3,7 +3,7 @@ import { type DeclarationId, type EntryId, InstanceId, type NodeId, TypeId } fro
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
-import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Partition, TypeList, Types } from "../types/formation.js";

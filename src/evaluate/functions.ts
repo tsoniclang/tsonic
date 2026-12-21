@@ -4,7 +4,7 @@ import type { Action } from "../check/operations.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";

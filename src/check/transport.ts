@@ -2,7 +2,7 @@ import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";

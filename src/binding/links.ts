@@ -1,7 +1,7 @@
 import { type StandardModule, type CoreCatalog, type CoreDeclaration, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, type NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -39,7 +39,7 @@ export class Family {
 
     at(position: uint32): DeclarationId {
         if (position === 0) return this.first;
-        if (this.rest === null) throw new RangeError("Invalid overload");
+        if (this.rest === null) invalidRange("Invalid overload");
         return new DeclarationId(this.rest.at(position - 1));
     }
 

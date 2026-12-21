@@ -1,6 +1,6 @@
 import { assignment, type UpdateToken } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Completions } from "./events.js";

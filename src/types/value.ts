@@ -4,7 +4,7 @@ import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { NumericBits } from "../platform/bits.js";
 
@@ -144,7 +144,7 @@ export class Aggregate implements SlotOwner {
     }
 
     private slot(position: uint32): Stored {
-        if (position >= this.count) throw new RangeError("Invalid slot");
+        if (position >= this.count) invalidRange("Invalid slot");
         if (this.fill === null) return rowAt(this.values, position);
         if (this.changed === null) return this.fill;
         const slot = this.changed.lookup(position, 0);
@@ -169,7 +169,7 @@ export class Aggregate implements SlotOwner {
     }
 
     write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {
-        if (position >= this.count) throw new RangeError("Invalid slot");
+        if (position >= this.count) invalidRange("Invalid slot");
         if (location(value) && (this.fields === null || this.complete() || rowAt(this.values, position) !== null)) {
             throw new Error("Loan outside field initialization");
         }

@@ -1,6 +1,6 @@
 import type { NumericFault } from "./operators.js";
 import { unreachable, type NonVoidKind } from "./core.js";
-import type { int32, mut, uint32 } from "../platform/core.js";
+import { Error, type int32, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";

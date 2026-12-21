@@ -14,7 +14,7 @@ import { FailureChecks } from "./failures.js";
 import { Preparation } from "./preparation.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
 import { ContextId, DeclarationId, EntryId, type InstanceId, NodeId, ScopeId, TypeId } from "../model/ids.js";
-import { type ImplicitlyCopyable, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -228,7 +228,7 @@ export class CheckedScopes {
     releaseCount(): uint32 { return this.releases === null ? 0 : rowCount(this.releases); }
 
     releaseAt(index: uint32): ReleaseSlot {
-        if (this.releases === null || !isUint32(index) || index >= rowCount(this.releases)) throw new RangeError("Invalid release");
+        if (this.releases === null || !isUint32(index) || index >= rowCount(this.releases)) invalidRange("Invalid release");
         return rowAt(this.releases, index);
     }
 
@@ -273,7 +273,7 @@ export class CheckedScopes {
     }
 
     exit(range: ScopeExits, position: uint32): Completion {
-        if (!isUint32(position) || position >= range.exitCount()) throw new RangeError("Invalid exit");
+        if (!isUint32(position) || position >= range.exitCount()) invalidRange("Invalid exit");
         const index = range.first + position;
         return index === range.after ? new Completion("Normal", range.block, null) : this.terminal(range.stream, index);
     }

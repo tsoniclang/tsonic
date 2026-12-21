@@ -7,7 +7,7 @@ import { DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/id
 import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { findClaim } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";

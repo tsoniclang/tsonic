@@ -7,7 +7,7 @@ import type { NamedLink } from "../binding/links.js";
 import type { CheckedBody } from "../check/contexts.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
-import { type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, TypeKind } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -93,7 +93,7 @@ export class CheckedLink {
         if (family !== null && (family.kind === "Constructor" || family.kind === "Constant") && position === 0) {
             return issueCredential(this.#data.refs.declaration, family.owner.index());
         }
-        if (family === null || family.kind !== "Family") throw new RangeError("Not a source family");
+        if (family === null || family.kind !== "Family") invalidRange("Not a source family");
         return issueCredential(this.#data.refs.declaration, family.at(position).index());
     }
 }
@@ -123,7 +123,7 @@ export class CheckedDeclaration {
 
     typeParameter(position: uint32): NodeRef {
         const list = this.#data.syntax.typeParameters(this.#data.bindings.definition(this.#id));
-        if (list === null) throw new RangeError("No type parameters");
+        if (list === null) invalidRange("No type parameters");
         return issueCredential(this.#data.refs.node, this.#data.syntax.child(list, position).index());
     }
 
@@ -348,7 +348,7 @@ export class CheckedEntry {
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const instance = this.#data.bodies.instance(context.specialization);
         const argumentsList = instance === null ? null : instance.argumentsList();
-        if (argumentsList === null) throw new RangeError("No entry arguments");
+        if (argumentsList === null) invalidRange("No entry arguments");
         return issueCredential(this.#data.refs.type, argumentsList.at(position).index());
     }
 

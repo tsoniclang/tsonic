@@ -1,6 +1,6 @@
 import { issueCredential } from "../platform/identity.js";
 import type { NumericKind } from "../model/core.js";
-import { type borrow, isUint32, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import { type Aggregate, aggregate, type ConstantValue, isConstant } from "../types/value.js";
 import type { ProgramData } from "./data.js";
@@ -64,7 +64,7 @@ export class CheckedConstant {
     count(): uint32 { return this.#elements().count; }
 
     at(position: uint32): CheckedConstant {
-        if (!isUint32(position)) throw new RangeError("Invalid constant position");
+        if (!isUint32(position)) invalidRange("Invalid constant position");
         const value = this.#elements().read(position);
         if (value === null || !isConstant(value)) throw new Error("Missing published constant slot");
         return new CheckedConstant(this.#data, value);

@@ -224,7 +224,9 @@ the host carrier at the seed boundary and succeeds for every admitted
 uint32. The invalid-range operation never returns normally. It reports
 a range failure with the supplied message, preserving the seed's
 RangeError for an out-of-domain ordinal. Keep range arithmetic and the
-decision to reject an ordinal in the portable owners.
+decision to reject an ordinal in the portable owners. Import `Error`
+from the same core binding for internal invariant violations. Neither
+operation relies on an ambient seed constructor or an enabled prelude.
 
 Pass `wideBinding(packageInstance)` for exact signed integer storage.
 The provider constructs private owners. Arithmetic reads its operands

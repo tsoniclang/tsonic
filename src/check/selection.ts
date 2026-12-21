@@ -8,7 +8,7 @@ import type { MethodSelection } from "./operations.js";
 import type { Family } from "../binding/links.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { TypeList, type Types } from "../types/formation.js";
@@ -70,7 +70,7 @@ export class Methods {
 
     method(slot: uint32): MethodSelection {
         if (slot === 0) return this.first;
-        if (this.rest === null) throw new RangeError("Invalid method");
+        if (this.rest === null) invalidRange("Invalid method");
         return rowAt(this.rest, slot - 1);
     }
 

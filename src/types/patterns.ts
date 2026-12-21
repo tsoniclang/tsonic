@@ -1,7 +1,7 @@
 import type { TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { libraryKind, Partition, TypeList, type Types } from "./formation.js";

@@ -1,5 +1,5 @@
 import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../model/ids.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { ReceiverAccess } from "../types/formation.js";

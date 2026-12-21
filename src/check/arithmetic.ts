@@ -8,7 +8,7 @@ import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, overloadable, shift, type SlotOperator } from "../model/operators.js";
-import type { mut } from "../platform/core.js";
+import { Error, type mut } from "../platform/core.js";
 import type { NodeKind, Syntax } from "../syntax/tree.js";
 import { numeric, type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";

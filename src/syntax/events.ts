@@ -1,7 +1,7 @@
 import type { UpdateToken } from "../model/token.js";
 import { type BinaryOperator, comparison, type NumericOperator } from "../model/operators.js";
 import type { Span } from "../model/span.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 
 export type BuiltinForm = "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" | "UndefinedType";

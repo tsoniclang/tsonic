@@ -1,7 +1,7 @@
 import type { CoreCatalog, StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { AdmittedProject } from "../project/input.js";

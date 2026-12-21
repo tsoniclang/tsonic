@@ -12,7 +12,7 @@ import { type Protection, type IndexSelection, type ResourceOperation, selectedS
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { ArithmeticPolicy, NumericOperator } from "../model/operators.js";
-import { type borrow, isUint32, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ArgumentAccess, ReceiverAccess, TypeList } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -526,7 +526,7 @@ export class CheckedUse {
 
     typeArgument(position: uint32): TypeRef {
         const argumentsList = this.#arguments();
-        if (argumentsList === null) throw new RangeError("No type arguments");
+        if (argumentsList === null) invalidRange("No type arguments");
         return this.#type(argumentsList.at(position));
     }
 
@@ -546,7 +546,7 @@ export class CheckedUse {
 
     #capture(position: owned<uint32>): borrow<Capture> {
         const plan = this.#captures();
-        if (plan === null) throw new RangeError("Invalid capture");
+        if (plan === null) invalidRange("Invalid capture");
         return plan.at(position);
     }
 
@@ -629,7 +629,7 @@ export class CheckedUse {
     }
 
     argumentAt(slot: uint32): NodeRef {
-        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
+        if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
         return issueCredential(this.#data.refs.node, this.#data.syntax.argument(this.#node, slot).index());
     }
 
@@ -692,7 +692,7 @@ export class CheckedUse {
     }
 
     argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {
-        if (!isUint32(slot) || slot >= this.argumentCount()) throw new RangeError("Invalid argument");
+        if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
         const action = this.#data.bodies.actionAt(this.#node);
         if (action !== null && action.kind === "FixedArrayElements") return "OwnedArgument";
         const signature = action === null ? null : selectedSignature(action);
