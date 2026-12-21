@@ -1,7 +1,7 @@
 import type { ExpressionPosition } from "./position.js";
 import { Suspension } from "./continuations.js";
 import { selectIndex } from "./indexing.js";
-import { formClosure } from "./closures.js";
+import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -20,7 +20,7 @@ import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
-import { PendingChoice, type PendingOperand, PendingOperands } from "./literals.js";
+import { PendingChoice, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
@@ -147,10 +147,24 @@ export class Visit {
         return slot === null ? null : candidatesFor(syntax, bindings, types, builder, this.node, slot, reports);
     }
 
-    defer(this: mut<Visit>, operand: owned<PendingOperand>): void {
-        const slot = this.slot(this.next - 1);
+    private pending(this: mut<Visit>): mut<PendingOperands> {
         if (this.literals === null) this.literals = new PendingOperands();
-        this.literals.add(slot, operand);
+        return this.literals;
+    }
+
+    deferLiteral(this: mut<Visit>, literal: owned<PendingLiteral>): void {
+        const slot = this.slot(this.next - 1);
+        this.pending().addLiteral(slot, literal);
+    }
+
+    deferArrow(this: mut<Visit>, arrow: PendingArrow): void {
+        const slot = this.slot(this.next - 1);
+        this.pending().addArrow(slot, arrow);
+    }
+
+    deferChoice(this: mut<Visit>, choice: PendingChoice): void {
+        const slot = this.slot(this.next - 1);
+        this.pending().addChoice(slot, choice);
     }
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,

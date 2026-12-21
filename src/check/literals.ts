@@ -27,12 +27,10 @@ class Fit implements ImplicitlyCopyable {
 }
 
 export class PendingLiteral {
-    readonly kind: "Literal";
     private value: Literal;
     negative: boolean;
 
     constructor(floating: boolean) {
-        this.kind = "Literal";
         this.value = new Literal(floating);
         this.negative = false;
     }
@@ -199,51 +197,104 @@ export class ChoiceArms implements ImplicitlyCopyable {
     }
 }
 
-export type PendingOperand = PendingLiteral | PendingArrow | PendingChoice;
+class OperandRange<Value> {
+    readonly first: uint32;
+    private values: List<Value | null>;
+
+    constructor(first: uint32) {
+        this.first = first;
+        this.values = createList<Value | null>();
+    }
+
+    append(this: mut<OperandRange<Value>>, slot: uint32, value: owned<Value>): void {
+        const index = slot - this.first;
+        while (rowCount(this.values) < index) appendRow<Value | null>(this.values, null);
+        appendRow<Value | null>(this.values, value);
+    }
+
+    rewind(this: mut<OperandRange<Value>>, limit: uint32): void {
+        const length = limit - this.first;
+        while (rowCount(this.values) > length) popRow(this.values);
+    }
+
+    at(slot: owned<uint32>): borrow<Value | null> {
+        if (slot < this.first) return null;
+        const index = slot - this.first;
+        return index < rowCount(this.values) ? rowAt(this.values, index) : null;
+    }
+}
 
 export class PendingOperands {
-    private values: List<PendingOperand | null>;
-    private firstArrow: uint32 | null;
+    private end: uint32;
+    private literals: OperandRange<PendingLiteral> | null;
+    private arrows: OperandRange<PendingArrow> | null;
+    private choices: OperandRange<PendingChoice> | null;
 
     constructor() {
-        this.values = createList<PendingOperand | null>();
-        this.firstArrow = null;
+        this.end = 0;
+        this.literals = null;
+        this.arrows = null;
+        this.choices = null;
     }
 
-    add(this: mut<PendingOperands>, slot: uint32, operand: owned<PendingOperand>): void {
-        if (slot < rowCount(this.values)) throw new Error("Repeated pending argument");
-        while (slot > rowCount(this.values)) appendRow<PendingOperand | null>(this.values, null);
-        if (operand.kind === "Arrow" && this.firstArrow === null) this.firstArrow = slot;
-        appendRow<PendingOperand | null>(this.values, operand);
+    private advance(this: mut<PendingOperands>, slot: uint32): void {
+        if (slot < this.end) throw new Error("Repeated pending argument");
+        this.end = slot + 1;
     }
 
-    hasArrows(): boolean { return this.firstArrow !== null; }
+    addLiteral(this: mut<PendingOperands>, slot: uint32, value: owned<PendingLiteral>): void {
+        this.advance(slot);
+        if (this.literals === null) this.literals = new OperandRange<PendingLiteral>(slot);
+        this.literals.append(slot, value);
+    }
 
-    mark(): uint32 { return rowCount(this.values); }
+    addArrow(this: mut<PendingOperands>, slot: uint32, value: PendingArrow): void {
+        this.advance(slot);
+        if (this.arrows === null) this.arrows = new OperandRange<PendingArrow>(slot);
+        this.arrows.append(slot, value);
+    }
+
+    addChoice(this: mut<PendingOperands>, slot: uint32, value: PendingChoice): void {
+        this.advance(slot);
+        if (this.choices === null) this.choices = new OperandRange<PendingChoice>(slot);
+        this.choices.append(slot, value);
+    }
+
+    hasArrows(): boolean { return this.arrows !== null; }
+
+    mark(): uint32 { return this.end; }
 
     rewind(this: mut<PendingOperands>, limit: uint32): void {
-        if (limit > rowCount(this.values)) throw new Error("Invalid operand prefix");
-        while (rowCount(this.values) > limit) popRow(this.values);
-        if (this.firstArrow !== null && this.firstArrow >= limit) this.firstArrow = null;
+        if (limit > this.end) throw new Error("Invalid operand prefix");
+        if (this.literals !== null) {
+            if (limit <= this.literals.first) this.literals = null;
+            else this.literals.rewind(limit);
+        }
+        if (this.arrows !== null) {
+            if (limit <= this.arrows.first) this.arrows = null;
+            else this.arrows.rewind(limit);
+        }
+        if (this.choices !== null) {
+            if (limit <= this.choices.first) this.choices = null;
+            else this.choices.rewind(limit);
+        }
+        this.end = limit;
     }
 
     at(slot: owned<uint32>): borrow<PendingLiteral | null> {
-        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand !== null && operand.kind === "Literal" ? operand : null;
+        return this.literals === null ? null : this.literals.at(slot);
     }
 
     arrow(slot: uint32): PendingArrow | null {
-        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand !== null && operand.kind === "Arrow" ? operand : null;
+        return this.arrows === null ? null : this.arrows.at(slot);
     }
 
     choice(slot: uint32): PendingChoice | null {
-        const operand = slot >= rowCount(this.values) ? null : rowAt(this.values, slot);
-        return operand !== null && operand.kind === "PendingChoice" ? operand : null;
+        return this.choices === null ? null : this.choices.at(slot);
     }
 
     has(slot: uint32): boolean {
-        return slot < rowCount(this.values) && rowAt(this.values, slot) !== null;
+        return this.at(slot) !== null || this.arrow(slot) !== null || this.choice(slot) !== null;
     }
 }
 

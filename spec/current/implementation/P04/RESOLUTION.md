@@ -171,6 +171,12 @@ from updating requirement signatures and implementation answers.
    while rolling back. Discard the suffix, restore the saved state and
    return the visit with the winner to the caller. A failed or interrupted
    inquiry discards its visit with the unfinished statement.
+   Keep pending literal owners, contextual arrows and unresolved pairs
+   in separate ranges at the visit. Begin each range at its first input
+   position. Use one exclusive end for the visit and save it on preview
+   entry. Restore that end across all three ranges. Discard a range
+   that started in the suffix. An arrow exists exactly when its range
+   remains. Never rescan the retained prefix to find one.
    Rank ordinary calls and operators with the current invocation's flow.
    Only the preview and a visit tracking a loop choice need storage for
    viable alternatives. Filter

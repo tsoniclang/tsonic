@@ -68,7 +68,7 @@ function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     const call = popRow(pending);
     const root = call.node;
     const site = syntax.span(root);
-    // The first deferred argument can fill every preceding empty slot.
+    // A deferred range can span gaps in the saved operand prefix.
     if (!reports.admitWork("candidate", call.next, site)) return false;
     const next = call.next;
     const blocked = call.blocked;
@@ -268,7 +268,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                         return null;
                     } else if (arrow !== null) {
                         if (!prepareInputs(syntax, bindings, headers, builder, locals, arrow.site, reports)) return null;
-                        current.defer(arrow);
+                        current.deferArrow(arrow);
                         continue;
                     } else if (depth === 1) deferJoin = true;
                 }
@@ -320,7 +320,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 popRow(cursor.pending);
             }
             if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.editTypes(), outer, destination, reports) ? "Normal" : null;
-            editLast(cursor.pending).defer(literal);
+            editLast(cursor.pending).deferLiteral(literal);
             continue;
         }
         if (visit.literals !== null && kind !== "Call" && kind !== "Construct") {
@@ -363,7 +363,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (decision !== null && decision.kind === "PendingChoice") {
                 if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
                 let parent = editLast(cursor.pending);
-                parent.defer(decision);
+                parent.deferChoice(decision);
                 parent.completeChild(visit.blocked);
                 continue;
             }

@@ -100,12 +100,10 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
 }
 
 export class PendingArrow implements ImplicitlyCopyable {
-    readonly kind: "Arrow";
     readonly site: NodeId;
     readonly movement: MoveOperation | null;
 
     constructor(site: NodeId, movement: MoveOperation | null) {
-        this.kind = "Arrow";
         this.movement = movement;
         this.site = site;
     }
