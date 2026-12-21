@@ -1,11 +1,12 @@
 import type { NumericFault } from "./operators.js";
 import { unreachable, type NonVoidKind } from "./core.js";
-import { Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
+import type { LineLookup } from "./source.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
@@ -202,11 +203,9 @@ export class Location {
     readonly #line: uint32;
     readonly #column: uint32;
 
-    constructor(span: Span, index: SourceIndex) {
-        const lines = index.fileFor(span.key());
-        const unit = lines.unit();
-        const line = lines.lineAt(span.start());
-        const column = lines.columnAt(span.start());
+    constructor(span: Span, unit: UnitSource, point: LineLookup) {
+        const line = point.ordinal();
+        const column = point.column();
         if (span.key().compare(unit.key()) !== 0 || line === null || column === null || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
@@ -224,67 +223,78 @@ export class Location {
 }
 
 export interface SourceIndex {
-    fileFor(key: ModuleKey): LineIndex;
-}
-
-export interface LineIndex {
-    unit(): UnitSource;
-    lineAt(offset: uint32): uint32 | null;
-    columnAt(offset: uint32): uint32 | null;
+    location(span: Span): Location;
 }
 
 export class RelatedSites {
-    readonly #items: List<Location>;
+    readonly #items: List<Location> | null;
 
     constructor(finding: Finding, lines: SourceIndex) {
-        this.#items = createList<Location>();
-        if (finding.related !== null) appendRow(this.#items, new Location(finding.related, lines));
         const trail = finding.trail;
-        if (trail !== null) {
-            for (let index: uint32 = 0; index < rowCount(trail); index += 1) {
-                appendRow(this.#items, new Location(rowAt(trail, index), lines));
+        if (finding.related === null && (trail === null || rowCount(trail) === 0)) {
+            this.#items = null;
+        } else {
+            let items = createList<Location>();
+            if (finding.related !== null) appendRow(items, lines.location(finding.related));
+            if (trail !== null) {
+                for (let index: uint32 = 0; index < rowCount(trail); index += 1) {
+                    appendRow(items, lines.location(rowAt(trail, index)));
+                }
             }
+            this.#items = items;
         }
     }
 
-    count(): uint32 { return rowCount(this.#items); }
-    at(position: uint32): Location { return rowAt(this.#items, position); }
+    count(): uint32 { return this.#items === null ? 0 : rowCount(this.#items); }
+
+    at(position: owned<uint32>): borrow<Location> {
+        if (this.#items === null) invalidRange("Invalid related site");
+        return rowAt(this.#items, position);
+    }
 }
 
 export class Diagnostic {
-    readonly #finding: Finding;
+    readonly #code: SourceCode;
+    readonly #expected: Expected | null;
+    readonly #actual: Actual | null;
+    readonly #production: Production | null;
+    readonly #spelling: string | null;
     readonly #primary: Location;
     readonly #related: RelatedSites;
 
     constructor(finding: Finding, lines: SourceIndex) {
-        this.#finding = finding;
-        this.#primary = new Location(finding.span, lines);
+        this.#code = finding.code;
+        this.#expected = finding.expected;
+        this.#actual = finding.actual;
+        this.#production = finding.production;
+        this.#spelling = finding.spelling;
+        this.#primary = lines.location(finding.span);
         this.#related = new RelatedSites(finding, lines);
     }
 
-    code(): SourceCode { return this.#finding.code; }
+    code(): SourceCode { return this.#code; }
     key(): ModuleKey { return this.#primary.key(); }
     diagnosticPath(): string { return this.#primary.diagnosticPath(); }
     span(): Span { return this.#primary.span(); }
     line(): uint32 { return this.#primary.line(); }
     column(): uint32 { return this.#primary.column(); }
-    related(): RelatedSites { return this.#related; }
-    expected(): Expected | null { return this.#finding.expected; }
-    actual(): Actual | null { return this.#finding.actual; }
-    production(): Production | null { return this.#finding.production; }
-    spelling(): string | null { return this.#finding.spelling; }
+    related(): borrow<RelatedSites> { return this.#related; }
+    expected(): Expected | null { return this.#expected; }
+    actual(): Actual | null { return this.#actual; }
+    production(): Production | null { return this.#production; }
+    spelling(): string | null { return this.#spelling; }
 }
 
 export class Diagnostics {
     readonly #items: List<Diagnostic>;
 
-    constructor(items: List<Diagnostic>) {
+    constructor(items: owned<List<Diagnostic>>) {
         if (rowCount(items) === 0) throw new Error("Empty rejection");
         this.#items = items;
     }
 
     count(): uint32 { return rowCount(this.#items); }
-    at(position: uint32): Diagnostic { return rowAt(this.#items, position); }
+    at(position: owned<uint32>): borrow<Diagnostic> { return rowAt(this.#items, position); }
 }
 
 function rank(code: SourceCode): uint32 {

@@ -67,6 +67,14 @@ this implementation**, not necessarily illegal in Tsonic. Do not use it
 for a missing component of an otherwise implemented declaration.
 Use the exact precedence in [Syntax](SYNTAX.md) and [Checking](CHECKING.md).
 
+Syntax implements the source index with one operation returning a
+resolved location for a source span. Select its exact file by key,
+validate the span against that unit and obtain line and column together
+from one search of the completed cursor. A diagnostic owns the resolved
+primary and related locations and the published scalar facts. Discard
+the original finding and pending span trail with the session. An empty
+related range needs no backing list.
+
 ## Counter ownership
 
 `model/limits` defines `LimitIssue`, the charge site (including the

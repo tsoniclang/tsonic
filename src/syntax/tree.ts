@@ -1,6 +1,6 @@
 import { NameId, NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { ModuleKey, UnitSource } from "../model/project.js";
+import { Location, type Reports, type SourceIndex } from "../model/issues.js";
+import type { UnitSource } from "../model/project.js";
 import type { SourceCursor } from "../model/source.js";
 import { Span } from "../model/span.js";
 import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -182,6 +182,10 @@ export class ParsedFile {
     unit(): borrow<UnitSource> { return this.rows.source; }
     count(): uint32 { return rowCount(this.rows.kinds); }
     complete(): boolean { return this.intact; }
+    location(span: Span): Location {
+        return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
+    }
+
     lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
     columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
 }
@@ -208,7 +212,7 @@ export class SyntaxFile {
     }
 }
 
-export class Syntax {
+export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
     private readonly units: Uint32Vector;
     private readonly definitions: Uint32Vector;
@@ -289,7 +293,8 @@ export class Syntax {
         return true;
     }
 
-    fileFor(key: ModuleKey): ParsedFile {
+    location(span: Span): Location {
+        const key = span.key();
         let start: uint32 = 0;
         let limit = this.fileCount();
         while (start < limit) {
@@ -297,7 +302,7 @@ export class Syntax {
             const middle = start + (width - width % 2) / 2;
             const file = this.file(middle).parsed;
             const order = file.unit().key().compare(key);
-            if (order === 0) return file;
+            if (order === 0) return file.location(span);
             if (order < 0) start = middle + 1;
             else limit = middle;
         }
