@@ -67,7 +67,7 @@ function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         if (syntax.localType(parameter) !== null) {
             const type = headers.typeAt(parameter);
             if (type === null) return null;
-            inputs.append(type, headers.parameterAccess(parameter));
+            inputs.append(type, headers.parameterAccess(syntax, parameter));
         } else if (context !== null) {
             inputs.append(headers.types().parameterType(context, slot), headers.types().parameterAccess(context, slot));
         } else {

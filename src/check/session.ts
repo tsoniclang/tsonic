@@ -34,7 +34,7 @@ export function checkSource(project: SourceProject): Outcome {
     const bindings = bindProject(discovered.closure, input.prelude, reports);
     if (bindings === null) return Outcome.limited(reports.limit());
     const syntax = bindings.syntax();
-    let headers = resolveHeaders(syntax, bindings, reports);
+    let headers = resolveHeaders(bindings, reports);
     if (headers === null) return Outcome.limited(reports.limit());
     const bodies = checkBodies(syntax, bindings, headers, reports);
     if (bodies === null) return Outcome.limited(reports.limit());

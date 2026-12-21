@@ -195,7 +195,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     block: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, scan: mut<BlockScan>,
     reports: mut<Reports>): boolean {
     const definition = locals.arrow === null ? bindings.definition(id) : locals.arrow.site;
-    const result = locals.arrow === null ? headers.declaredBodyResult(id) : locals.arrow.result;
+    const result = locals.arrow === null ? headers.declaredBodyResult(syntax, id) : locals.arrow.result;
     const resultKind = headers.types().kind(result);
     while (true) {
         const point = scan.control.point(syntax);
@@ -314,7 +314,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
     }
     if (scan.control.provesFallthrough() && resultKind !== "Void") {
         const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
-            : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(id);
+            : syntax.kind(definition) === "Constructor" ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);
         const end = bodySpan.end();
         if (!reports.report(Finding.fallthrough(new Span(bodySpan.key(), end - 1, end), syntax.span(annotation), resultKind))) return false;

@@ -102,7 +102,7 @@ export class Release {
                 }
                 if (!started) {
                     builder.preparation.requireApplication(new Application(hook, value.type, null,
-                        headers.callableType(hook), this.node, instance));
+                        headers.callableType(syntax, hook), this.node, instance));
                     return null;
                 }
             }

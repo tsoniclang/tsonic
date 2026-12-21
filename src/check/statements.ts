@@ -123,11 +123,11 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = form !== "Return" && !expressionBody ? null : headers.types().resultBindingId(
-            callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(owner));
+            callable !== null && callable.kind === "Closure" ? callable.type : headers.callableType(syntax, owner));
         const destination = form === "Throw" ? headers.editTypes().errorType()
-            : form === "Return" || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(owner) : locals.arrow.result
+            : form === "Return" || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
             : form === "Yield" && locals.arrow === null && syntax.functionKind(bindings.definition(owner)) === "Generator"
-                ? headers.types().argument(headers.resultType(owner), 0)
+                ? headers.types().argument(headers.resultType(syntax, owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
         const value = cursor.initializer || (expressionBody && cursor.returnsValue(headers));
         let statement = new Visit(syntax, bindings, owner, root, value,
@@ -477,7 +477,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (destination === null) throw new Error("Missing result destination");
                 const arrow = locals.arrow;
                 const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
-                    : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
+                    : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(syntax, owner);
                 const access = headers.types().binding(cursor.contract).access;
                 if (!checkResult(syntax, builder, headers, result, root, destination, reports, access)) return null;
             }

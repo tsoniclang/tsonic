@@ -16,11 +16,11 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
         const binding = builder.action(action.local);
         return binding !== null && binding.kind === "ArrowParameter" && binding.access !== "OwnedArgument" ? null : action.local;
     }
-    if (action.kind === "ParameterRead" && headers.types().parameterAccess(headers.callableType(owner), action.parameter) === "OwnedArgument") {
+    if (action.kind === "ParameterRead" && headers.types().parameterAccess(headers.callableType(syntax, owner), action.parameter) === "OwnedArgument") {
         return syntax.parameter(bindings.definition(owner), action.parameter);
     }
     if (action.kind === "Receiver" && syntax.kind(bindings.definition(owner)) === "Method"
-        && headers.receiverAccess(owner) === "Owned") return bindings.definition(owner);
+        && headers.receiverAccess(syntax, owner) === "Owned") return bindings.definition(owner);
     return null;
 }
 

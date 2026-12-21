@@ -65,7 +65,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
 export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     declaration: DeclarationId, context: ContextId, annotation: NodeId | null, limit: uint32): void {
     const definition = bindings.definition(declaration);
-    const signature = headers.callableType(declaration);
+    const signature = headers.callableType(syntax, declaration);
     if (headers.types().parameterCount(signature) !== syntax.parameterCount(definition)) throw new Error("Wrong arity");
     for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
         const parameter = syntax.parameter(definition, slot);
@@ -80,7 +80,7 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
         const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
         checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
     }
-    if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(declaration));
+    if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(syntax, declaration));
 }
 
 export function checkContract(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,

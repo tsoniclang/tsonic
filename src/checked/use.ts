@@ -405,7 +405,7 @@ export class CheckedUse {
     receiverAccess(): ReceiverAccess | "Static" {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
-            return this.#data.headers.receiverAccess(this.#owner.declaration);
+            return this.#data.headers.receiverAccess(this.#data.bindings.syntax(), this.#owner.declaration);
         }
         const action = this.#data.bodies.actionAt(this.#node);
         const method = action !== null && action.kind === "MethodCall" ? action.target : action;
@@ -478,7 +478,7 @@ export class CheckedUse {
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"
             || this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") {
-            return this.#type(this.#data.headers.callableType(this.#owner.declaration));
+            return this.#type(this.#data.headers.callableType(this.#data.bindings.syntax(), this.#owner.declaration));
         }
         const action = this.#data.bodies.actionAt(this.#node);
         const signature = action === null ? null : selectedSignature(action);
@@ -749,7 +749,7 @@ export class CheckedUse {
     parameterPosition(): uint32 | null { return this.#data.bodies.parameterAt(this.#node); }
 
     type(): TypeRef {
-        if (this.#role === "Interface") return this.#type(this.#data.headers.declaredType(this.#owner.declaration));
+        if (this.#role === "Interface") return this.#type(this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#owner.declaration));
         if (this.#role === "Requirement" || this.#role === "ExternalFunction" || this.#role === "Function" || this.#role === "FunctionTemplate"
             || this.#role === "Constructor" || this.#role === "ConstructorTemplate"
             || this.#role === "Method" || this.#role === "MethodTemplate"

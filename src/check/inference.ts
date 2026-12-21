@@ -513,7 +513,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         }
         const nominal = headers.types().kind(actual) === "Nominal" ? headers.types().nominalOwner(actual) : null;
         if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs, nominal, call, reports)) return null;
-        const receiver = nominal === null ? actual : headers.declaredType(nominal);
+        const receiver = nominal === null ? actual : headers.declaredType(syntax, nominal);
         const width = headers.contracts.group(group).count();
         for (let index: uint32 = 0; index < width; index += 1) {
             const required = headers.contracts.inGroup(headers.contracts.group(group), index);

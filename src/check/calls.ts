@@ -63,7 +63,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         reports.report(Finding.callArity(syntax.span(node), declared, arity, count));
         return null;
     }
-    let type = headers.declaredType(value.owner);
+    let type = headers.declaredType(syntax, value.owner);
     if (supplied !== 0) {
         if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
         let argumentsList = new TypeList();
@@ -85,8 +85,8 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));
     if (initializer === null) return new Construction(type, null);
     if (!builder.preparation.requireHeader(syntax, headers.inputs, initializer, target, reports)) return null;
-    if (!headers.resolved(initializer)) return null;
-    const declared = headers.callableType(initializer);
+    if (!headers.resolved(syntax, initializer)) return null;
+    const declared = headers.callableType(syntax, initializer);
     const signature = builder.substitutions.member(headers.editTypes(), type, declared, reports, syntax.span(target));
     return signature === null ? null : new Construction(type, new Initializer(initializer, signature));
 }
@@ -153,8 +153,8 @@ export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
         const only = candidateAt(builder.bindings, callee, 0);
         const definition = syntax.definition(only.index());
         if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
-        if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(only)) return null;
-        signature = candidateType(headers, callee, 0, only);
+        if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(syntax, only)) return null;
+        signature = candidateType(syntax, headers, callee, 0, only);
     }
     if (headers.types().parameterCount(signature) !== syntax.argumentCount(call)) return null;
     return headers.types().parameterType(signature, child - syntax.firstArgument(call));

@@ -121,7 +121,7 @@ export class CheckedDeclaration {
         if (position === null) return null;
         return new ExternalContract(this.#data.headers.external.at(this.#data.bindings.syntax(), definition, position));
     }
-    declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#id).index()); }
+    declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#id).index()); }
     typeParameterCount(): uint32 {
         return this.#data.bindings.syntax().typeParameterCount(this.#data.bindings.definition(this.#id));
     }
@@ -149,7 +149,7 @@ export class CheckedDeclaration {
     nameNode(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.nameNode(this.#id).index()); }
     name(): string { return this.#data.bindings.syntax().spelling(this.#data.bindings.nameNode(this.#id)); }
     exported(): boolean { return this.#data.bindings.exported(this.#id); }
-    resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#id).index()); }
+    resultType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.resultType(this.#data.bindings.syntax(), this.#id).index()); }
 }
 
 export class CheckedType {
@@ -361,7 +361,7 @@ export class CheckedEntry {
         if (parent === null || this.#data.bindings.syntax().kind(this.#record.functionNode()) === "StaticMethod") return null;
         const context = this.#data.bodies.context(this.#data.bodies.contextOf(this.#id));
         const key = context.specialization;
-        const receiver = key === null ? this.#data.headers.declaredType(parent) : this.#data.bodies.instance(key).receiver;
+        const receiver = key === null ? this.#data.headers.declaredType(this.#data.bindings.syntax(), parent) : this.#data.bodies.instance(key).receiver;
         if (receiver === null) throw new Error("Missing instance receiver");
         return issueCredential(this.#data.refs.type, receiver.index());
     }

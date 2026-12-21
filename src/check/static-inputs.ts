@@ -20,7 +20,7 @@ const invalidTerm = new InputTerm(null);
 
 function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
-    if (headers.resolved(owner) && headers.declaredType(owner).index() !== domain.index()) return invalidTerm;
+    if (headers.resolved(syntax, owner) && headers.declaredType(syntax, owner).index() !== domain.index()) return invalidTerm;
     const action = builder.action(syntax.definition(owner.index()));
     if (action === null) {
         builder.preparation.need(syntax, owner, site, reports, null);

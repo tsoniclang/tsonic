@@ -50,7 +50,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                 || !sameDeclarationId(bindings.parent(target.declaration), receiver)
                 || entry.declaration().index() !== target.declaration.index()
                 || entry.callableType().index() !== slot.signature.index()
-                || headers.receiverAccess(target.declaration) !== headers.receiverAccess(slot.requirement)
+                || headers.receiverAccess(syntax, target.declaration) !== headers.receiverAccess(syntax, slot.requirement)
                 || (target.specialization !== null && !sameTypeId(bodies.instance(target.specialization).receiver, witness.source))) {
                 throw new Error("Crossed interface implementation");
             }
@@ -148,7 +148,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             }
         }
         if (syntax.kind(definition) === "Class") {
-            const template = headers.declaredType(declaration);
+            const template = headers.declaredType(syntax, declaration);
             const types = headers.types();
             if (id !== null || body !== null || bodies.useAt(definition, context) !== "Class"
                 || types.nominalOwner(template).index() !== position
@@ -174,7 +174,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             const constant = bodies.actionAt(definition);
             const root = syntax.constantValue(definition);
             if (id !== null || body !== null || constant === null || constant.kind !== "ModuleConstant"
-                || bodies.useAt(definition, context) !== constant.kind || headers.declaredType(declaration).index() !== constant.type.index()
+                || bodies.useAt(definition, context) !== constant.kind || headers.declaredType(syntax, declaration).index() !== constant.type.index()
                 || !sameTypeId(headers.typeAt(name), constant.type)) throw new Error("Invalid constant declaration");
             const annotation = syntax.localType(definition);
             if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, root.index(), context, null, constant.type);
@@ -192,7 +192,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                 throw new Error("Invalid alias context");
             }
             checkAnnotation(bindings, headers, bodies, syntax.aliasTarget(definition), bindings.extent(declaration),
-                context, null, headers.declaredType(declaration));
+                context, null, headers.declaredType(syntax, declaration));
             continue;
         }
         const parent = bindings.parent(declaration);
@@ -205,14 +205,14 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (syntax.kind(definition) === "Field") {
             if (parent === null || !sameDeclarationId(bindings.instanceMember(parent, name), declaration)
                 || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
-                || !sameTypeId(headers.typeAt(name), headers.declaredType(declaration))) throw new Error("Invalid field");
+                || !sameTypeId(headers.typeAt(name), headers.declaredType(syntax, declaration))) throw new Error("Invalid field");
             checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
-                context, null, headers.declaredType(declaration));
+                context, null, headers.declaredType(syntax, declaration));
             continue;
         }
         const constructor = syntax.kind(definition) === "Constructor";
         if (constructor && (parent === null || !sameDeclarationId(bindings.initializer(parent), declaration)
-            || headers.types().kind(headers.resultType(declaration)) !== "Void")) throw new Error("Invalid constructor");
+            || headers.types().kind(headers.resultType(syntax, declaration)) !== "Void")) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
         const key = syntax.operatorKey(definition);
         if (key !== null) {
@@ -279,7 +279,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                     || concrete.entry === null || concrete.entry.index() !== entries || instance.entry().index() !== entries
                     || bodies.contextOf(concrete.entry).index() !== context.index() + slot
                     || concrete.body === null || instance.signature.index() !== concrete.body.callableType().index()
-                    || !headers.matchesBodyResult(declaration, instance.signature, concrete.body.resultType())
+                    || !headers.matchesBodyResult(syntax, declaration, instance.signature, concrete.body.resultType())
                     || headers.types().open(instance.signature) || concrete.inventory === null
                     || concrete.inventory.index() !== unit.inventory.index() || concrete.body.declaration().index() !== position
                     || concrete.body.functionNode().index() !== definition.index() || concrete.body.body().index() !== block.index()) {
@@ -289,12 +289,12 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             }
         }
         if (bindings.blockNode(scope).index() !== block.index()
-            || (annotation !== null && headers.annotation(declaration).index() !== annotation.index())
+            || (annotation !== null && headers.annotation(syntax, declaration).index() !== annotation.index())
             || body.declaration().index() !== position || body.functionNode().index() !== definition.index()
             || body.body().index() !== block.index() || ranges.declaration.index() !== position || ranges.first().index() !== scope.index()
             || exits.block.index() !== block.index()
-            || body.callableType().index() !== headers.callableType(declaration).index()
-            || !headers.matchesBodyResult(declaration, headers.callableType(declaration), body.resultType())
+            || body.callableType().index() !== headers.callableType(syntax, declaration).index()
+            || !headers.matchesBodyResult(syntax, declaration, headers.callableType(syntax, declaration), body.resultType())
             || bodies.useAt(definition, context) !== expectedRole
             || bodies.useAt(block, context) !== "Block") {
             throw new Error("Inconsistent checked entry");

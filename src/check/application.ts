@@ -16,12 +16,12 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     const local = name === null ? null : bindings.family(name);
     const candidates = local ?? exported;
     const id = candidates === null ? null : candidates.first;
-    if (id !== null && !headers.resolved(id)) return null;
+    if (id !== null && !headers.resolved(syntax, id)) return null;
     if (id !== null && candidates !== null && candidates.count() > 1) {
         for (let slot: uint32 = 1; slot < candidates.count(); slot += 1) {
             const other = bindings.overload(candidates, slot);
             if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
-            if (!headers.resolved(other)) return null;
+            if (!headers.resolved(syntax, other)) return null;
             if (!headers.sameDomain(id, other)) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));
                 break;
@@ -52,9 +52,9 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         reports.report(Finding.simple("ENTRY03", syntax.span(syntax.parameter(definition, 0))));
         return null;
     }
-    const kind = headers.types().kind(headers.resultType(id));
+    const kind = headers.types().kind(headers.resultType(syntax, id));
     if (kind !== "Void") {
-        reports.report(Finding.entryResult(syntax.span(headers.annotation(id)), kind));
+        reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), kind));
         return null;
     }
     return id;

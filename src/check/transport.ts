@@ -56,7 +56,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
             if (!action.moving || projected === null) return false;
             const storage = captureStorage(projected);
             if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
-            else if (!headers.permitsThread(storage, "Sendable", reports, site)) return false;
+            else if (!headers.permitsThread(syntax, storage, "Sendable", reports, site)) return false;
         }
     }
     return true;
@@ -82,12 +82,12 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
         }
     }
     if (syntax.kind(source) === "Parameter" && syntax.functionKind(bindings.definition(owner)) === "Async"
-        && headers.parameterAccess(source) !== "OwnedArgument") {
+        && headers.parameterAccess(syntax, source) !== "OwnedArgument") {
         reports.report(Finding.suspension("SUSPEND03", at, origin));
         return false;
     }
     if (headers.types().kind(storage) === "Callable" ? independentClosure(syntax, headers, builder, source, reports)
-        : headers.permitsThread(storage, "Sendable", reports, at)) return true;
+        : headers.permitsThread(syntax, storage, "Sendable", reports, at)) return true;
     if (!reports.stopped()) reports.report(Finding.suspension("SEND01", at, origin));
     return false;
 }
@@ -162,12 +162,12 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (action.kind === "ReplaceParameter" || action.kind === "InitializeParameter"
         || action.kind === "ConditionalParameterWrite") {
         const source = syntax.parameter(bindings.definition(owner), action.parameter);
-        if (headers.parameterAccess(source) === "OwnedArgument") writes.establish(source);
+        if (headers.parameterAccess(syntax, source) === "OwnedArgument") writes.establish(source);
         return true;
     }
     if (action.kind === "ParameterRead" || action.kind === "ParameterCopy" || action.kind === "ParameterPlace") {
         const source = syntax.parameter(bindings.definition(owner), action.parameter);
-        if (action.kind === "ParameterPlace" && headers.parameterAccess(source) === "OwnedArgument") return true;
+        if (action.kind === "ParameterPlace" && headers.parameterAccess(syntax, source) === "OwnedArgument") return true;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, action.storage, reports);
     }
     if (action.kind === "LocalPlace") {

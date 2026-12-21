@@ -191,8 +191,8 @@ export function candidateAt(bindings: Bindings, family: Candidates, slot: uint32
     return bindings.overload(family, slot);
 }
 
-export function candidateType(headers: Headers, family: Candidates, slot: uint32, declaration: DeclarationId): TypeId {
-    return family.kind === "Methods" ? family.method(slot).type : headers.callableType(declaration);
+export function candidateType(syntax: Syntax, headers: Headers, family: Candidates, slot: uint32, declaration: DeclarationId): TypeId {
+    return family.kind === "Methods" ? family.method(slot).type : headers.callableType(syntax, declaration);
 }
 
 function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, operands: PendingOperands,
@@ -284,8 +284,8 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         const definition = syntax.definition(declaration.index());
         if (syntax.parameterCount(definition) !== count) continue;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, declaration, call, reports)) return null;
-        if (!headers.resolved(declaration)) return null;
-        const template = candidateType(headers, family, slot, declaration);
+        if (!headers.resolved(syntax, declaration)) return null;
+        const template = candidateType(syntax, headers, family, slot, declaration);
         let candidate: Candidate;
         if (syntax.typeParameterCount(definition) === 0 && syntax.typeArguments(call) === null) {
             candidate = new Candidate(slot, template, null, null);

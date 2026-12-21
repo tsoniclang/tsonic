@@ -469,11 +469,11 @@ export class Resources {
         const kind = syntax.kind(this.root);
         if (kind === "ModuleConstant") return true;
         const arrow = kind === "Arrow" ? builder.action(this.root) : null;
-        const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(owner);
-        if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(owner) === "Owned")) {
+        const signature = arrow !== null && arrow.kind === "Closure" ? arrow.type : headers.callableType(syntax, owner);
+        if (kind === "Constructor" || (kind === "Method" && headers.receiverAccess(syntax, owner) === "Owned")) {
             const parent = bindings.parent(owner);
             if (parent === null) throw new Error("Missing resource class");
-            const receiver = headers.declaredType(parent);
+            const receiver = headers.declaredType(syntax, parent);
             if (kind === "Method" && !bindInput(syntax, bindings, headers, builder, writes, this.root, receiver, reports)) return false;
             if (kind === "Constructor") {
                 this.constructorOwner = headers.requiresFinish(parent);

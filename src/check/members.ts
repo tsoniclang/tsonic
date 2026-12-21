@@ -22,8 +22,8 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         reports.report(Finding.member("FIELD03", syntax.span(node), null));
         return null;
     }
-    const type = headers.declaredType(parent);
-    if (!trial && form === "Method" && headers.receiverAccess(owner) === "Owned") {
+    const type = headers.declaredType(syntax, parent);
+    if (!trial && form === "Method" && headers.receiverAccess(syntax, owner) === "Owned") {
         const definition = bindings.definition(owner);
         if (!writes.readableLocal(definition, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
@@ -46,10 +46,10 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
         const base = builder.action(node);
         if (base !== null && (base.kind === "PayloadRead" || base.kind === "PayloadPlace")) return base.guard !== null;
         if (base !== null && base.kind === "Receiver") {
-            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(caller) !== "Read";
+            return syntax.kind(bindings.definition(caller)) === "Constructor" || headers.receiverAccess(syntax, caller) !== "Read";
         }
         if (base !== null && (base.kind === "ParameterRead" || base.kind === "ParameterPlace")) {
-            return headers.types().parameterAccess(headers.callableType(caller), base.parameter) !== "ReadArgument";
+            return headers.types().parameterAccess(headers.callableType(syntax, caller), base.parameter) !== "ReadArgument";
         }
         if (base !== null && (base.kind === "LocalRead" || base.kind === "LocalPlace")) {
             const binding = builder.action(base.local);
@@ -92,7 +92,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
             if (fixed.insert(member.index(), signature, 0) !== null) continue;
         }
         const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,
-            syntax.child(node, 0), headers.receiverAccess(member), claim.head, null);
+            syntax.child(node, 0), headers.receiverAccess(syntax, member), claim.head, null);
         if (methods === null) methods = new Methods(selection);
         else methods.append(selection);
     }
@@ -141,9 +141,9 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     if (!builder.preparation.requireHeader(syntax, headers.inputs, member, name, reports)) return null;
-    if (!headers.resolved(member)) return null;
+    if (!headers.resolved(syntax, member)) return null;
     const declaration = bindings.definition(member);
-    const declared = headers.declaredType(member);
+    const declared = headers.declaredType(syntax, member);
     const type = shared ? declared : builder.substitutions.member(headers.editTypes(), base.type, declared, reports, syntax.span(name));
     if (type === null) return null;
     if (syntax.kind(declaration) !== "Field") {
@@ -160,7 +160,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             if (path !== null && !writes.available(path, false, syntax.span(node), reports)) return null;
         }
         const receiver = syntax.child(node, 0);
-        const access = shared ? "Static" : headers.receiverAccess(member);
+        const access = shared ? "Static" : headers.receiverAccess(syntax, member);
         return new Methods(new MethodSelection("MethodTarget", type, member, receiver, access, null, null));
     }
     const root = writes.projectionBase(syntax, bindings.definition(caller), headers.types(), subject, base);

@@ -35,14 +35,14 @@ function request(headers: mut<Headers>, builder: mut<BodyBuilder>, declaration: 
     if (actuals !== null && !builder.substitutions.validateInstance(headers.types(), actuals, reports, site)) return null;
     const environment = actuals ?? owner;
     if (environment === null) return null;
-    const instance = builder.instances.register(declaration, key, receiver, signature, headers.bodyResult(declaration, signature),
+    const instance = builder.instances.register(declaration, key, receiver, signature, headers.bodyResult(builder.bindings.syntax(), declaration, signature),
         actuals === null ? null : owner, environment, site, caller);
     return new Destination(declaration, instance);
 }
 
 function implementation(headers: mut<Headers>, builder: mut<BodyBuilder>, caller: Instance, bound: NodeId,
     requirement: DeclarationId, receiver: TypeId, reports: mut<Reports>, site: Span, node: NodeId): DeclarationId | null {
-    const template = headers.declaredType(headers.types().nominalOwner(receiver));
+    const template = headers.declaredType(builder.bindings.syntax(), headers.types().nominalOwner(receiver));
     const required = headers.contracts.atHead(bound);
     const offered = headers.resolveClaim(builder.substitutions, template, receiver, required,
         caller.enclosing, caller.environment, reports, site);
@@ -111,7 +111,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
         target = request(headers, builder, declaration, receiver, inputs, expected, reports, site, specialization);
         if (target === null) return false;
     } else {
-        if (headers.callableType(declaration).index() !== expected.index()) throw new Error("Crossed implementation");
+        if (headers.callableType(syntax, declaration).index() !== expected.index()) throw new Error("Crossed implementation");
         target = new Destination(declaration, null);
     }
     builder.instances.retain(specialization, node, target);
@@ -140,7 +140,7 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     for (let hook: uint32 = 0; hook < effects.count; hook += 1) {
         const drop = builder.releases.hook(effects, hook);
         if (!syntax.isTemplate(drop.hook.index())) continue;
-        const signature = headers.callableType(drop.hook);
+        const signature = headers.callableType(syntax, drop.hook);
         if (request(headers, builder, drop.hook, drop.receiver, null, signature, reports, site, caller) === null) return false;
     }
     return true;
@@ -165,7 +165,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     if (!builder.preparation.requireHeader(syntax, headers.inputs, concrete, node, reports)) return false;
     let head: NodeId | null = supply.head;
     if (caller !== null && headers.types().kind(supply.source) === "Variable") {
-        const template = headers.declaredType(concrete);
+        const template = headers.declaredType(syntax, concrete);
         const required = headers.contracts.atHead(supply.head);
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);
     }
@@ -189,7 +189,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
             return false;
         }
         const declaration = new DeclarationId(selected);
-        const declared = headers.callableType(requirement);
+        const declared = headers.callableType(syntax, requirement);
         const signature = builder.substitutions.member(headers.editTypes(), destination, declared, reports, site);
         if (signature === null) return false;
         const target = syntax.isTemplate(selected)
@@ -326,7 +326,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         }
     }
     const closed = builder.instances.request(id);
-    if (closed.type(headers.types(), headers.callableType(declaration)).index() !== closed.signature.index()) {
+    if (closed.type(headers.types(), headers.callableType(syntax, declaration)).index() !== closed.signature.index()) {
         throw new Error("Inconsistent instance signature");
     }
     if (!linkReleases(syntax, bindings, headers, builder, declaration, id, reports)) return false;

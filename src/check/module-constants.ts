@@ -25,10 +25,10 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
             reports.report(Finding.local("LOCAL03", syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
-        headers.inferConstant(owner, source);
+        headers.inferConstant(syntax, owner, source);
         return true;
     }
-    const destination = headers.declaredType(owner);
+    const destination = headers.declaredType(syntax, owner);
     if (builder.fit(syntax, headers, root, destination, source, "Value", reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
         syntax.span(annotation), headers.types().kind(destination), headers.types().kind(source)));
@@ -62,7 +62,7 @@ export class ModuleValues {
                 continue;
             }
             const target = bindings.expressionValue(owner, site);
-            if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(target.owner)) continue;
+            if (target === "Absence" || target === null || target.kind !== "Constant" || headers.resolved(syntax, target.owner)) continue;
             if (syntax.localType(bindings.definition(target.owner)) !== null) continue;
             builder.preparation.needType(syntax, target.owner, site, reports, null);
             if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
@@ -78,7 +78,7 @@ export class ModuleValues {
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
-        if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(owner), value));
+        if (value !== null) builder.decide(definition, new ModuleConstant(headers.declaredType(syntax, owner), value));
     }
 
     request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, site: NodeId,

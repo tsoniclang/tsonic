@@ -85,7 +85,7 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
         }
         const annotation = syntax.localType(parameter);
         if (annotation !== null) {
-            if (headers.parameterAccess(parameter) !== access) throw new Error("Wrong arrow access");
+            if (headers.parameterAccess(syntax, parameter) !== access) throw new Error("Wrong arrow access");
             checkAnnotation(bindings, headers, bodies, annotation, syntax.subtreeEnd(annotation), context, slot, type);
         }
     }
@@ -369,7 +369,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (form !== "ValueName" || binding === "Absence" || binding === null || binding.kind !== "Constant"
                 || binding.owner.index() !== operation.declaration.index()
                 || bindings.definition(binding.owner).index() !== operation.definition.index()
-                || headers.declaredType(binding.owner).index() !== operation.type.index()) {
+                || headers.declaredType(syntax, binding.owner).index() !== operation.type.index()) {
                 throw new Error("Crossed constant reference");
             }
         }
@@ -419,7 +419,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                     || operation.base.index() !== syntax.child(site, 0).index()
                     || (base.kind === "ClassQualifier") !== (operation.access === "Static")
-                    || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
+                    || (operation.access !== "Static" && headers.receiverAccess(syntax, operation.declaration) !== operation.access)
                     || !sameDeclarationId(operation.access === "Static" ? bindings.staticMember(owner, selector)
                         : bindings.instanceMember(owner, selector), operation.declaration)) {
                     throw new Error("Crossed method selection");
@@ -473,7 +473,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (slot === null || operation.operator !== slot.operator
                 || operation.operator !== (update ? updateOperator(form) : numericOperator(form))
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
-                || (operation.actuals === null && headers.callableType(operation.declaration).index() !== operation.signature.index())
+                || (operation.actuals === null && headers.callableType(syntax, operation.declaration).index() !== operation.signature.index())
                 || types.parameterCount(operation.signature) !== 2 || left === null || right === null
                 || !((types.kind(left.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(left.type), slot))
                     || (types.kind(right.type) === "Nominal" && bindings.hasOperator(types.nominalOwner(right.type), slot)))
@@ -537,7 +537,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         if (form === "This" && ((arrow !== null && !captures(bodies, arrow, site, bindings.definition(declaration)))
             || (operation.kind !== "Receiver" && operation.kind !== "ReceiverCopy") || parent === null
             || (operation.kind === "ReceiverCopy" && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")
-            || operation.type.index() !== headers.declaredType(parent).index())) throw new Error("Invalid receiver");
+            || operation.type.index() !== headers.declaredType(syntax, parent).index())) throw new Error("Invalid receiver");
         if (form === "Construct") {
             const target = syntax.child(site, 0);
             const name = syntax.child(target, 0);
@@ -578,7 +578,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || types.kind(types.resultType(actual.signature)) !== "Void"
                     || (syntax.restricted(bindings.definition(initializer)) && (parent === null || parent.index() !== binding.owner.index()))
                     || (types.argumentCount(operation.type) === 0
-                        && actual.signature.index() !== headers.callableType(initializer).index())) {
+                        && actual.signature.index() !== headers.callableType(syntax, initializer).index())) {
                     throw new Error("Wrong class initializer");
                 }
             }
@@ -622,7 +622,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || (input === "Never" ? operand.type : types.argument(operand.type, 0)).index() !== operation.type.index()) {
                     throw new Error("Wrong completion payload");
                 }
-            } else if (types.kind(operation.type) !== "Void" || types.kind(headers.resultType(declaration)) !== "Sequence") {
+            } else if (types.kind(operation.type) !== "Void" || types.kind(headers.resultType(syntax, declaration)) !== "Sequence") {
                 throw new Error("Wrong generator result");
             }
         }
@@ -713,7 +713,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 selection = bodies.actionAt(node);
             }
             if (selection !== null && selection.kind === "Receiver") {
-                if (syntax.kind(bindings.definition(declaration)) !== "Method" || headers.receiverAccess(declaration) !== "Owned") {
+                if (syntax.kind(bindings.definition(declaration)) !== "Method" || headers.receiverAccess(syntax, declaration) !== "Owned") {
                     throw new Error("Borrowed receiver move");
                 }
             } else {
@@ -792,7 +792,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 || bindings.overload(target, operation.slot).index() !== operation.declaration.index()
                 || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)
                 || (operation.actuals === null && ((external === null && bodies.entryFor(operation.declaration) === null)
-                    || operation.type.index() !== headers.callableType(operation.declaration).index()))
+                    || operation.type.index() !== headers.callableType(syntax, operation.declaration).index()))
                 || (operation.actuals !== null && value)) {
                 throw new Error("Crossed function value");
             }

@@ -123,8 +123,8 @@ export class Visit {
             if (this.candidates.count() !== 1) return null;
             const only = candidateAt(bindings, this.candidates, 0);
             if (!builder.preparation.requireHeader(syntax, headers.inputs, only, this.node, reports)) return null;
-            if (!headers.resolved(only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
-            return types.parameterType(headers.callableType(only), this.dependent);
+            if (!headers.resolved(syntax, only) || syntax.typeParameterCount(bindings.definition(only)) !== 0) return null;
+            return types.parameterType(headers.callableType(syntax, only), this.dependent);
         }
         if (operatorSlot(this.operator) !== null && !syntax.literalOnly(this.node)) return null;
         if ((kind === "Assign" || this.update) && this.next === 1) {
@@ -230,7 +230,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     }
     if (target.kind === "Constant") {
         if (!builder.preparation.requireHeader(syntax, headers.inputs, target.owner, node, reports)) return null;
-        if (!headers.resolved(target.owner)) {
+        if (!headers.resolved(syntax, target.owner)) {
             if (syntax.localType(bindings.definition(target.owner)) === null) {
                 const active = builder.preparation.current();
                 if (active === null || !active.initializing) {
@@ -240,7 +240,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             return null;
         }
         const origin = bindings.nameNode(target.owner);
-        const type = headers.declaredType(target.owner);
+        const type = headers.declaredType(syntax, target.owner);
         if (!builder.preparation.trial() && visit.position.destination()) {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
@@ -267,7 +267,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             return null;
         }
         if (!builder.preparation.requireHeader(syntax, headers.inputs, first, node, reports)) return null;
-        if (!headers.resolved(first)) return null;
+        if (!headers.resolved(syntax, first)) return null;
         if (syntax.kind(bindings.definition(first)) === "ExternalFunction") {
             const definition = bindings.definition(first);
             const position = headers.external.position(definition);
@@ -277,12 +277,12 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
                 reports.report(Finding.external("UNSAFE01", syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;
             }
-            return new NamedFunction("ExternalValue", headers.callableType(first), first, 0, null);
+            return new NamedFunction("ExternalValue", headers.callableType(syntax, first), first, 0, null);
         }
-        return new NamedFunction("FunctionValue", headers.callableType(first), first, 0, null);
+        return new NamedFunction("FunctionValue", headers.callableType(syntax, first), first, 0, null);
     }
     const position = target.slot;
-    const signature = headers.callableType(owner);
+    const signature = headers.callableType(syntax, owner);
     const storage = headers.types().parameterType(signature, position);
     const binding = syntax.parameter(bindings.definition(owner), position);
     const mode = headers.types().parameterAccess(signature, position);
@@ -497,7 +497,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                     syntax.span(binding), headers.types().kind(destination), headers.types().kind(source)));
                 return null;
             }
-            if (headers.types().parameterAccess(headers.callableType(owner), parameter) === "OwnedArgument"
+            if (headers.types().parameterAccess(headers.callableType(syntax, owner), parameter) === "OwnedArgument"
                 && !locals.writes.availableRoot(binding, storage, syntax.span(node), reports)) return null;
             const state = locals.writes.installLocal(binding, true);
             const action = state.empty() ? "InitializeParameter" : state.partial() ? "ConditionalParameterWrite" : "ReplaceParameter";
@@ -544,8 +544,8 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             return null;
         }
         if (kind === "Yield") {
-            const element = headers.types().argument(headers.resultType(owner), 0);
-            const annotation = headers.annotation(owner);
+            const element = headers.types().argument(headers.resultType(syntax, owner), 0);
+            const annotation = headers.annotation(syntax, owner);
             return checkResult(syntax, builder, headers, annotation, node, element, reports, "Value")
                 ? new Suspension("Yield", headers.editTypes().primitive("Void")) : null;
         }
@@ -560,7 +560,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         return new Suspension("Await", headers.types().argument(task.type, 0));
     }
     if (kind === "Return") {
-        return new EvaluationAction("Return", locals.arrow === null ? headers.declaredBodyResult(owner) : locals.arrow.result);
+        return new EvaluationAction("Return", locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result);
     }
     throw new Error("Unexpected body operation");
 }

@@ -224,10 +224,10 @@ function movable(syntax: Syntax, bindings: Bindings, headers: Headers, builder: 
     const root = capture.root;
     const kind = syntax.kind(root);
     if (kind === "Method") {
-        if (headers.receiverAccess(owner) !== "Owned" || bindings.hasDecorator(owner, "FinishDecorator")) return false;
+        if (headers.receiverAccess(syntax, owner) !== "Owned" || bindings.hasDecorator(owner, "FinishDecorator")) return false;
     } else if (kind === "Parameter") {
         const slot = bindings.signaturePosition(owner, syntax.nameId(syntax.child(root, 0)));
-        if (slot === null || headers.types().parameterAccess(headers.callableType(owner), slot) !== "OwnedArgument") return false;
+        if (slot === null || headers.types().parameterAccess(headers.callableType(syntax, owner), slot) !== "OwnedArgument") return false;
     } else {
         const binding = builder.action(root);
         if (binding !== null && binding.kind === "ArrowParameter") {

@@ -188,7 +188,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
                 return current.kind === "FieldPlace" && current.installation === "Mut" ? constructorStorage : invariantStorage;
             }
         } else if (current.kind === "ParameterPlace" || current.kind === "ParameterRead") {
-            return headers.types().parameterAccess(headers.callableType(owner), current.parameter) === "MutArgument"
+            return headers.types().parameterAccess(headers.callableType(syntax, owner), current.parameter) === "MutArgument"
                 ? invariantStorage : localStorage;
         } else if (current.kind === "LocalPlace" || current.kind === "LocalRead") {
             return current.access === "Mut" ? invariantStorage : localStorage;
@@ -256,7 +256,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
         let loans = writes.ensureLoans();
         if (lifetime.installation()) {
-            const contract = headers.types().resultBinding(headers.callableType(owner));
+            const contract = headers.types().resultBinding(headers.callableType(syntax, owner));
             let result = ResultDestination.installation(place);
             if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
         }

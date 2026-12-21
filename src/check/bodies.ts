@@ -41,7 +41,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             new Initialization(id, syntax, null).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
-        const scheduled = headers.resolved(id) || headers.inputs.pending(id);
+        const scheduled = headers.resolved(syntax, id) || headers.inputs.pending(id);
         if (kind === "Class" || kind === "Interface" || kind === "ExternalFunction" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
@@ -49,7 +49,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         if (scheduled && !syntax.isTemplate(id.index()) && !reports.admitInstance(syntax.span(bindings.nameNode(id)))) {
             return null;
         }
-        const annotation = kind === "Constructor" ? null : headers.annotation(id);
+        const annotation = kind === "Constructor" ? null : headers.annotation(syntax, id);
         const scope = bindings.blockScope(id);
         const block = bindings.blockNode(scope);
         builder.begin(syntax, id, definition, annotation, block, bindings.extent(id));
@@ -112,7 +112,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 if (!builder.preparation.typed(current.declaration)) builder.preparation.needType(syntax, current.declaration, current.source, reports,
                     null);
                 else values.evaluate(syntax, bindings, headers, builder, current.declaration, reports);
-            } else if (headers.resolved(current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
+            } else if (headers.resolved(syntax, current.declaration) && !prepareBody(syntax, bindings, headers, builder, current.declaration, values, null, reports)) return null;
             if (reports.stopped()) return null;
             builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
         } else if (header < headers.inputs.count()) {
@@ -141,11 +141,11 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         } else if (declaration < bindings.count()) {
             const id = bindings.declarationAt(declaration);
             declaration += 1;
-            if (!builder.preparation.settled(id) && builder.needsBody(id) && headers.resolved(id) && syntax.kind(bindings.definition(id)) !== "ModuleConstant") {
+            if (!builder.preparation.settled(id) && builder.needsBody(id) && headers.resolved(syntax, id) && syntax.kind(bindings.definition(id)) !== "ModuleConstant") {
                 builder.preparation.begin(syntax, headers.inputs, cursors, Request.demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
-            if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(reports)) return null;
+            if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(syntax, reports)) return null;
             if (reports.hasErrors()) break;
             if (!linkRoots(syntax, bindings, headers, builder, reports)) {
                 if (!reports.stopped() && !reports.hasErrors()) throw new Error("Unresolved body demand");
@@ -322,7 +322,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     while (true) {
         const findings = reports.bodyCheckpoint();
         builder.openScopes(id, first === null ? null : bindings.scopeOf(first));
-        const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(id))
+        const complete = (initializer === null || syntax.localType(definition) === null || headers.resolved(syntax, id))
             && checkInvocation(syntax, bindings, headers, builder, id, root, null, reports);
         const scopes = builder.takeScopes();
         if (reports.stopped()) return false;
@@ -332,8 +332,8 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (complete && settleInitializer(syntax, bindings, headers, builder, id, reports)) builder.complete(syntax, scopes, null);
                 else values.unavailable(root);
             } else if (complete) {
-                const signature = headers.callableType(id);
-                builder.complete(syntax, scopes, new CheckedBody(id, definition, root, signature, headers.bodyResult(id, signature)));
+                const signature = headers.callableType(syntax, id);
+                builder.complete(syntax, scopes, new CheckedBody(id, definition, root, signature, headers.bodyResult(syntax, id, signature)));
             }
             return !reports.stopped();
         }
