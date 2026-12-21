@@ -531,7 +531,10 @@ construction. A private constructor requires access from its own class.
 Bind instance methods in the instance namespace with fields. Keep static
 methods in the class namespace, not the instance or module. An identically
 named instance and static member can select different declarations. A
-method has its own lexical block. Use the same four fixed nodes as a
+method has its own lexical block. Select the instance or static table
+before the lookup. A name ordinal is reusable only within the same
+syntax file position. Across files resolve its decoded spelling in the
+declaring file's name table. Use the same four fixed nodes as a
 function and charge each visibility or static modifier separately.
 
 Only an instance method can declare an explicit receiver. Its first

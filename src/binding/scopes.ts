@@ -199,13 +199,20 @@ export class Bindings {
         return member === null ? null : this.declarationAt(member);
     }
 
-    member(owner: DeclarationId, site: NodeId, space: "Static" | "Instance"): DeclarationId | null {
+    instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
+        return this.lookupMember(owner, site, this.rows.members);
+    }
+
+    staticMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
+        return this.lookupMember(owner, site, this.rows.staticMembers);
+    }
+
+    private lookupMember(owner: DeclarationId, site: NodeId, members: PairIndex): DeclarationId | null {
         const syntax = this.rows.syntax;
-        const source = syntax.fileOf(site);
         const destination = syntax.fileOf(this.definition(owner));
-        const name = source === destination ? syntax.nameId(site) : destination.findName(syntax.spelling(site));
+        const name = syntax.fileOf(site).position === destination.position
+            ? syntax.nameId(site) : destination.findName(syntax.spelling(site));
         if (name === null) return null;
-        const members = space === "Static" ? this.rows.staticMembers : this.rows.members;
         const member = members.lookup(owner.index(), name.index() + 1);
         return member === null ? null : this.declarationAt(member);
     }

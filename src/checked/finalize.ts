@@ -205,7 +205,7 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
             }
         }
         if (syntax.kind(definition) === "Field") {
-            if (parent === null || !sameDeclarationId(bindings.member(parent, name, "Instance"), declaration)
+            if (parent === null || !sameDeclarationId(bindings.instanceMember(parent, name), declaration)
                 || body !== null || id !== null || bodies.useAt(definition, context) !== "Field"
                 || !sameTypeId(headers.typeAt(name), headers.declaredType(declaration))) throw new Error("Invalid field");
             checkAnnotation(bindings, headers, bodies, syntax.fieldType(definition), bindings.extent(declaration),
@@ -226,7 +226,8 @@ export function finish(closure: Closure, bindings: Bindings, headers: Headers, b
                 || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
         } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null
-            || !sameDeclarationId(bindings.member(parent, name, form === "StaticMethod" ? "Static" : "Instance"), declaration))) {
+            || !sameDeclarationId(form === "StaticMethod" ? bindings.staticMember(parent, name)
+                : bindings.instanceMember(parent, name), declaration))) {
             throw new Error("Crossed method");
         }
         const receiver = syntax.receiver(definition);

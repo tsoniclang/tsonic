@@ -108,7 +108,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
         results.requirements.insert(head.index(), index, signature.index());
         return true;
     }
-    const candidate = bindings.member(owner, name, "Instance");
+    const candidate = bindings.instanceMember(owner, name);
     if (candidate === null) return reports.report(Finding.member("IMPL01", site, syntax.span(name)));
     const member = bindings.definition(candidate);
     if (syntax.kind(member) === "Method" && formation.annotations.get(member) === null) return true;

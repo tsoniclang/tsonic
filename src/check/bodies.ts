@@ -190,7 +190,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     if (!builder.preparation.requireHeader(syntax, headers.inputs, member, source, reports)) return false;
     if (nominal) {
         const owner = types.nominalOwner(claim.receiver);
-        const target = bindings.member(owner, bindings.nameNode(member), "Instance");
+        const target = bindings.instanceMember(owner, bindings.nameNode(member));
         if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs, target, source, reports)) return false;
     }
     if (!checkMember(syntax, bindings, types, headers.formation(), headers.contracts, claim, member, headers.conformance, reports)) return false;

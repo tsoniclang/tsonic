@@ -80,7 +80,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
     let methods: Methods | null = null;
     for (let index: uint32 = 0; index < group.count(); index += 1) {
         const claim = headers.contracts.inGroup(group, index);
-        const member = bindings.member(claim.environment.owner, name, "Instance");
+        const member = bindings.instanceMember(claim.environment.owner, name);
         if (member === null) continue;
         const signature = headers.conformance.requirements.lookup(claim.head.index(), member.index());
         if (signature === null) {
@@ -127,7 +127,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     }
     const shared = base.kind === "ClassQualifier";
     const owner = shared ? base.declaration : kind === "Nominal" || kind === "Interface" ? types.nominalOwner(base.type) : null;
-    const member = owner === null ? null : bindings.member(owner, name, shared ? "Static" : "Instance");
+    const member = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (owner === null || member === null) {
         reports.report(Finding.member("FIELD04", syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
         return null;

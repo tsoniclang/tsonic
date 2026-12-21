@@ -420,15 +420,15 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || operation.base.index() !== syntax.child(site, 0).index()
                     || (base.kind === "ClassQualifier") !== (operation.access === "Static")
                     || (operation.access !== "Static" && headers.receiverAccess(operation.declaration) !== operation.access)
-                    || !sameDeclarationId(bindings.member(owner, selector,
-                        operation.access === "Static" ? "Static" : "Instance"), operation.declaration)) {
+                    || !sameDeclarationId(operation.access === "Static" ? bindings.staticMember(owner, selector)
+                        : bindings.instanceMember(owner, selector), operation.declaration)) {
                     throw new Error("Crossed method selection");
                 }
             } else if (base === null || member === null || member.kind !== "FieldName" || (operation.kind !== "FieldRead"
                 && operation.kind !== "FieldCopy" && operation.kind !== "FieldPlace")
                 || member.field.index() !== operation.field.index() || member.type.index() !== operation.storage.index()
                 || (operation.place !== null && operation.place.storage.index() !== member.type.index())
-                || !sameDeclarationId(bindings.member(headers.types().nominalOwner(base.type), selector, "Instance"), operation.field)) {
+                || !sameDeclarationId(bindings.instanceMember(headers.types().nominalOwner(base.type), selector), operation.field)) {
                 throw new Error("Crossed field selection");
             }
         }

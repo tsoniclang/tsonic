@@ -115,7 +115,7 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
             const requirement = bindings.declarationAt(index);
             const method = headers.implementation(head, requirement);
             const name = bindings.nameNode(requirement);
-            const member = method === null ? null : bindings.member(declaration, name, "Instance");
+            const member = method === null ? null : bindings.instanceMember(declaration, name);
             if (method === null || member === null || member.index() !== method
                 || syntax.kind(syntax.definition(method)) !== "Method" || syntax.restricted(syntax.definition(method))) {
                 throw new Error("Crossed implementation");

@@ -80,7 +80,7 @@ class OriginMaps {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const entry = syntax.child(term, slot);
                 const name = syntax.child(entry, 0);
-                const found = bindings.member(owner, name, "Instance");
+                const found = bindings.instanceMember(owner, name);
                 if (found === null || syntax.kind(bindings.definition(found)) !== "Field"
                     || this.terms.insert(term.index(), found.index(), entry.index()) !== null) return invalid(syntax, name, reports);
                 this.entries.append(entry);
