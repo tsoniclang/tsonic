@@ -149,6 +149,10 @@ the chosen arms but not to a conditional test. Resolve names in their
 lexical scope before considering the outer absence spelling.
 
 During selection, use the occurrence to locate its installed operation.
+Transfer each fresh decision into the site table once. A suspended closure
+already has an installed decision. On resumption verify its occurrence
+and read the installed closure directly. Keep unresolved method families
+on their call visits until selection.
 Check copy eligibility before installing a borrowed call result as an
 owned delivery. Record that choice on the installed invocation. A later
 owned input can require replacing a read with its copy operation. Finish

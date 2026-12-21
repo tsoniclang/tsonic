@@ -531,7 +531,7 @@ export class Arithmetic {
     }
 }
 
-export class OverflowAction {
+export class OverflowAction implements ImplicitlyCopyable {
     readonly kind: "OverflowTarget" | "CheckOverflow";
     readonly scope: OverflowScope;
     readonly type: TypeId;
@@ -726,7 +726,7 @@ export class Conversion {
     }
 }
 
-export class UnsafeAction {
+export class UnsafeAction implements ImplicitlyCopyable {
     readonly kind: "Unsafe" | "UnsafeTarget";
     readonly type: TypeId;
     readonly operation: UnsafeOperation;

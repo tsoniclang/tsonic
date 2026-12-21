@@ -27,8 +27,8 @@ import { PendingLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
-import { type ExitKind, selectedSignature } from "./operations.js";
-import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
+import { type Action, type ExitKind, selectedSignature } from "./operations.js";
+import { Alternatives, argumentsReady, type Methods, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
 export class Statement {
@@ -354,50 +354,56 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return "Normal";
         }
         const resumed = cursor.suspended !== null;
-        const decision = resumed ? builder.action(node) : decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
-        if (resumed && (decision === null || decision.kind !== "Closure" || (cursor.suspended === null || cursor.suspended.index() !== node.index()))) {
-            throw new Error("Wrong suspended closure");
+        let methods: Methods | null = null;
+        let fresh: Action | null = null;
+        if (cursor.suspended !== null) {
+            if (cursor.suspended.index() !== node.index()) throw new Error("Wrong suspended closure");
+            cursor.suspended = null;
+        } else {
+            const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
+            if (decision !== null && decision.kind === "PendingChoice") {
+                if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
+                let parent = editLast(cursor.pending);
+                parent.defer(decision);
+                parent.completeChild(visit.blocked);
+                continue;
+            }
+            if (decision !== null && decision.kind === "Methods") methods = decision;
+            else fresh = decision;
         }
-        cursor.suspended = null;
-        if (decision !== null && decision.kind === "PendingChoice") {
-            if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
-            let parent = editLast(cursor.pending);
-            parent.defer(decision);
-            parent.completeChild(visit.blocked);
-            continue;
-        }
-        let action = decision !== null && decision.kind === "Methods" ? null : decision;
-        if (!trial && action !== null && action.kind === "ResourceCall" && action.target.operation === "Lock"
+        if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation === "Lock"
             && (form !== "Using" || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
         }
-        if (action !== null && action.kind === "Comptime" && cursor.checkPlaces
+        if (fresh !== null && fresh.kind === "Comptime" && cursor.checkPlaces
             && !checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers, syntax.argument(node, 0), cursor.inactive, reports,
-                null)) action = null;
-        if (!trial && !initializer && action !== null && action.kind === "ExternalCall"
-            && !checkConditions(syntax, builder, headers, locals.constants(), node, action.target, reports)) action = null;
-        if (!initializer && (action !== null && (action.kind === "Arithmetic" || action.kind === "Compound")) && shift(action.operator)) {
-            if (!checkCount(syntax, builder, headers, locals.constants(), node, action.domain, reports)) action = null;
+                null)) fresh = null;
+        if (!trial && !initializer && fresh !== null && fresh.kind === "ExternalCall"
+            && !checkConditions(syntax, builder, headers, locals.constants(), node, fresh.target, reports)) fresh = null;
+        if (!initializer && (fresh !== null && (fresh.kind === "Arithmetic" || fresh.kind === "Compound")) && shift(fresh.operator)) {
+            if (!checkCount(syntax, builder, headers, locals.constants(), node, fresh.domain, reports)) fresh = null;
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
-        if (action !== null) {
-            if (!resumed) {
-                let copy = false;
-                if (!trial && (visit.resultPosition || action.kind === "OperatorUpdate")) {
-                    const inferred = action.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
-                        && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
-                    if (!inferred) {
-                        const needed = resultNeedsCopy(syntax, headers, node, action, reports);
-                        if (needed === null) return null;
-                        copy = needed;
-                    }
+        const installed = resumed || fresh !== null;
+        if (fresh !== null) {
+            let copy = false;
+            if (!trial && (visit.resultPosition || fresh.kind === "OperatorUpdate")) {
+                const inferred = fresh.kind !== "OperatorUpdate" && annotation === null && (form === "Let" || form === "Const")
+                    && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
+                if (!inferred) {
+                    const needed = resultNeedsCopy(syntax, headers, node, fresh, reports);
+                    if (needed === null) return null;
+                    copy = needed;
                 }
-                builder.decide(node, action);
-                if (copy) builder.copyResult(node);
-                action = builder.action(node);
-                if (action === null) throw new Error("Missing installed decision");
             }
+            builder.decide(node, fresh);
+            if (copy) builder.copyResult(node);
+        }
+        const action = installed ? builder.action(node) : null;
+        if (installed && action === null) throw new Error("Missing installed decision");
+        if (resumed && (action === null || action.kind !== "Closure")) throw new Error("Expected installed closure");
+        if (action !== null) {
             if (!inspecting && !resumed && action.kind === "Closure") {
                 cursor.suspended = node;
                 appendRow(cursor.pending, visit);
@@ -487,7 +493,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
-            if (obligation !== null && kind === "Member" && (decision === null || decision.kind !== "Methods")) {
+            if (obligation !== null && kind === "Member" && methods === null) {
                 reports.report(Finding.release("FINISH02", syntax.span(node), syntax.span(obligation)));
                 return null;
             }
@@ -533,7 +539,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             return kind === "Return" ? "Return" : "Normal";
         }
         let parent = editLast(cursor.pending);
-        if (decision !== null && decision.kind === "Methods") parent.callee = decision;
+        if (methods !== null) parent.callee = methods;
         if ((visit.callee === null || visit.callee.kind !== "OverflowScope") && (visit.protectedOperation
             || ((action !== null && (action.kind === "Arithmetic" || action.kind === "Convert")) && action.policy === "Checked"))) {
             parent.protectedOperation = true;

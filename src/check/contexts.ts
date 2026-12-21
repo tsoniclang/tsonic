@@ -60,7 +60,7 @@ class Sites {
         popRow(this.actions);
     }
 
-    decide(this: mut<Sites>, node: NodeId, action: Action): void {
+    decide(this: mut<Sites>, node: NodeId, action: owned<Action>): void {
         const index = node.index();
         if (rowAt(this.headers, index) !== null || this.details.at(index) !== 0) throw new Error("Unexpected body decision");
         appendRow(this.actions, action);
@@ -919,7 +919,7 @@ export class BodyBuilder {
         return current;
     }
 
-    decide(this: mut<BodyBuilder>, node: NodeId, action: Action): void {
+    decide(this: mut<BodyBuilder>, node: NodeId, action: owned<Action>): void {
         if (this.definitions === null) throw new Error("Closed bodies");
         this.sites.decide(node, action);
         this.decided.append(node.index());
