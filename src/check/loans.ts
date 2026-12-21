@@ -494,9 +494,9 @@ class Transfer implements ImplicitlyCopyable {
 
     grouped(): boolean { return this.binding === null; }
 
-    contract(types: Types): borrow<ResultBinding> {
+    contract(): ResultBindingId {
         if (this.binding === null) throw new Error("Grouped payload has no declared origin");
-        return types.binding(this.binding);
+        return this.binding;
     }
 }
 
@@ -581,7 +581,7 @@ export class Requirements {
             // the same pair must not multiply the two choices at every call.
             if (filter !== null && !filter.grouped()) {
                 if (!reports.admitWork("access", origin.fieldCount(), syntax.span(node))) return false;
-                if (!selects(filter.contract(types), filter.slot, contract, next - 1)) continue;
+                if (!selects(types.binding(filter.contract()), filter.slot, contract, next - 1)) continue;
             }
             const transfer = this.push(new Transfer(binding, next - 1, outer));
             const exclusive = origin.access.mutable() && !origin.carried;
@@ -612,7 +612,7 @@ export class Requirements {
                 path = null;
                 continue;
             }
-            const binding = step.contract(types);
+            const binding = types.binding(step.contract());
             const target = binding.at(step.slot);
             if (!reports.admitWork("access", 1 + length + target.fieldCount(), site)) return false;
             const depth = target.inputDepth;

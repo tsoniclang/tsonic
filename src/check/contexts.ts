@@ -979,10 +979,14 @@ export class BodyBuilder {
         if (supplier !== null) call.requireExclusive(supplier);
     }
 
-    captureAt(arrow: NodeId, slot: uint32): Capture {
+    capturePlan(arrow: owned<NodeId>): borrow<CapturePlan> {
         const closure = this.action(arrow);
         if (closure === null || closure.kind !== "Closure" || closure.captures === null) throw new Error("Missing capture plan");
-        return closure.captures.at(slot);
+        return closure.captures;
+    }
+
+    captureAt(arrow: NodeId, slot: uint32): Capture {
+        return this.capturePlan(arrow).at(slot);
     }
 
     recordCaptures(this: mut<BodyBuilder>, arrow: NodeId, plan: owned<CapturePlan>): void {

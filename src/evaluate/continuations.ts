@@ -105,7 +105,7 @@ export function captured(syntax: Syntax, builder: BodyBuilder, stack: mut<Steps>
     const key = frame.environment === null ? null : calls.at(frame.environment).captures;
     if (key === null) return true;
     if (calls.captures === null) throw new Error("Missing capture storage");
-    const plan = calls.captures.plan(builder, key);
+    const plan = builder.capturePlan(calls.captures.site(key));
     const site = replacement(frame.role) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
     const slot = plan.position(site);
     if (slot === null) return true;

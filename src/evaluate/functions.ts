@@ -51,11 +51,7 @@ export class CaptureStore {
         return id;
     }
 
-    plan(builder: BodyBuilder, id: CaptureId): borrow<CapturePlan> {
-        const action = builder.action(rowAt(this.creations, id.index()).site);
-        if (action === null || action.kind !== "Closure" || action.captures === null) throw new Error("Missing checked capture plan");
-        return action.captures;
-    }
+    site(id: CaptureId): NodeId { return rowAt(this.creations, id.index()).site; }
 
     count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
 
@@ -118,9 +114,13 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
     const owner = calls.at(enclosing);
     const outer = owner.captures;
     if (calls.captures === null) throw new Error("Missing capture store");
-    const plan = outer === null ? null : calls.captures.plan(builder, outer);
-    const inherited = plan === null ? null : plan.position(node);
-    const skip = inherited === null || plan === null ? 0 : plan.at(inherited).depth;
+    let inherited: uint32 | null = null;
+    let skip: uint32 = 0;
+    if (outer !== null) {
+        const plan = builder.capturePlan(calls.captures.site(outer));
+        inherited = plan.position(node);
+        if (inherited !== null) skip = plan.at(inherited).depth;
+    }
     if (skip > capture.depth) throw new Error("Capture exceeds outer prefix");
     let place = inherited === null || outer === null ? owner.address(decision(builder, node))
         : calls.captures.address(outer, inherited);
