@@ -1,3 +1,4 @@
+import { calleePosition, receiverPosition, updatePosition, valuePosition, writePosition } from "./position.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
 import { continuation, suspendFinalizers } from "./transport.js";
@@ -130,7 +131,7 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
                 ? headers.types().argument(headers.resultType(owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
         const statement = new Visit(syntax, bindings, owner, root, cursor.initializer || (expressionBody && cursor.returnsValue(headers)),
-            destination, false, "Value", headers, builder, reports);
+            destination, false, valuePosition, headers, builder, reports);
         if (!locals.writes.live()) statement.inactiveRoot = root;
         appendRow(cursor.pending, statement);
     }
@@ -222,11 +223,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
             }
             const child = current.callee !== null && current.callee.kind === "UnsafeOperation"
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
-            const position = kind === "Member" ? "Receiver"
-                : kind === "Assign" && current.next === 0 ? "Write"
-                : current.update && current.next === 0 ? "Update"
+            const position = kind === "Member" ? receiverPosition
+                : kind === "Assign" && current.next === 0 ? writePosition
+                : current.update && current.next === 0 ? updatePosition
                 : kind === "GroupedExpression" ? current.position
-                : kind === "Call" && current.next === 0 ? "Callee" : "Value";
+                : kind === "Call" && current.next === 0 ? calleePosition : valuePosition;
             const left = kind === "Assign" && current.next === 1 && locals.writes.owner !== null
                 ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
             const loanField = left !== null && left.kind === "FieldPlace" && left.installation !== "Value";
@@ -446,7 +447,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion("Throw", node, null),
                     reports, locals.exits, failure)) return null;
         }
-        const produces = visit.position !== "Write" && kind !== "UninitializedLet";
+        const produces = !visit.position.write() && kind !== "UninitializedLet";
         const producedType = action === null ? null : action.kind === "OperatorUpdate"
             ? headers.types().resultType(action.signature) : action.type;
         const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");

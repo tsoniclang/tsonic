@@ -1,3 +1,4 @@
+import type { ExpressionPosition } from "./position.js";
 import type { Resources } from "./release.js";
 import { OperandExits } from "./operand-exits.js";
 import { Handlers } from "./handlers.js";
@@ -98,16 +99,16 @@ export class LocalFlow {
     }
 
     access(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: BodyBuilder, node: NodeId, local: NodeId,
-        destination: "Write" | "Update" | null, selected: boolean, owned: boolean, reports: mut<Reports>): LocalAction | null {
+        position: ExpressionPosition, owned: boolean, reports: mut<Reports>): LocalAction | null {
         const binding = builder.action(local);
         const origin = syntax.child(local, 0);
         const trial = builder.preparation.trial();
         const captured = this.writes.captured(local);
-        if (!trial && syntax.kind(local) === "Using" && (captured || destination !== null || !selected)) {
+        if (!trial && syntax.kind(local) === "Using" && (captured || position.destination() || !position.receiver())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (binding === null || (!trial && destination !== "Write"
+        if (binding === null || (!trial && !position.write()
             && !this.writes.readableLocal(local, captured || binding.kind === "CatchParameter" || binding.kind === "BindLocal" || binding.kind === "ArrowParameter"))) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(origin)));
             return null;
@@ -115,23 +116,23 @@ export class LocalFlow {
         if (binding.kind !== "BindLocal" && binding.kind !== "DeclareLocal" && binding.kind !== "CatchParameter" && binding.kind !== "ArrowParameter") throw new Error("Missing local binding");
         const mode = binding.access;
         const access = mode === "OwnedArgument" ? "Value" : mode === "MutArgument" ? "Mut" : mode === "ReadArgument" ? "Read" : mode;
-        if (!trial && destination !== null && access === "Read") {
+        if (!trial && position.destination() && access === "Read") {
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!trial && destination !== null && syntax.kind(local) === "Const") {
+        if (!trial && position.destination() && syntax.kind(local) === "Const") {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!selected && destination !== "Write"
+        if (!position.receiver() && !position.write()
             && !this.writes.availableRoot(local, binding.type, syntax.span(node), reports)) return null;
-        const type = destination === "Write" ? binding.type : this.writes.rootView(local, binding.type);
+        const type = position.write() ? binding.type : this.writes.rootView(local, binding.type);
         if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;
         }
-        return new LocalAction(destination !== null ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local, binding.type, access);
+        return new LocalAction(position.destination() ? "LocalPlace" : owned ? "LocalCopy" : "LocalRead", type, local, binding.type, access);
     }
 
     assign(this: mut<LocalFlow>, syntax: Syntax, types: Types, builder: mut<BodyBuilder>, node: NodeId,

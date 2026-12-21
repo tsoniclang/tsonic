@@ -1,3 +1,4 @@
+import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Fact } from "../evaluate/frame.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
@@ -51,7 +52,7 @@ export function checkIndex(syntax: Syntax, builder: mut<BodyBuilder>, types: Typ
 }
 
 export function selectIndex(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
-    builder: BodyBuilder, locals: mut<LocalFlow>, destination: "Write" | "Update" | null, owned: boolean,
+    builder: BodyBuilder, locals: mut<LocalFlow>, position: ExpressionPosition, owned: boolean,
     reports: mut<Reports>): IndexSelection | null {
     const base = syntax.child(node, 0);
     const subscript = syntax.child(node, 1);
@@ -82,9 +83,9 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const writes = locals.writes;
     const root = writes.projectionBase(syntax, bindings.definition(owner), types, receiver, array);
     const place = root === null ? null : writes.places().element(root, index, element);
-    const view = place === null || destination === "Write" ? element : writes.view(place);
+    const view = place === null || position.write() ? element : writes.view(place);
     if (builder.preparation.trial()) return new IndexSelection("IndexRead", view, element, place, index, bounded);
-    if (destination !== null) {
+    if (position.destination()) {
         if (place === null || !writable(syntax, bindings, headers, owner, builder, base)) {
             reports.report(Finding.member("FIELD06", syntax.span(node), syntax.span(base)));
             return null;
@@ -95,6 +96,6 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         }
         return null;
     }
-    return new IndexSelection(destination !== null ? "IndexPlace" : owned ? "IndexCopy" : "IndexRead",
+    return new IndexSelection(position.destination() ? "IndexPlace" : owned ? "IndexCopy" : "IndexRead",
         view, element, place, index, bounded);
 }

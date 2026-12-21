@@ -1,3 +1,4 @@
+import type { ExpressionPosition } from "./position.js";
 import { Suspension } from "./continuations.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure } from "./closures.js";
@@ -23,8 +24,6 @@ import { PendingChoice, type PendingOperand, PendingOperands } from "./literals.
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
-type Position = "Receiver" | "Write" | "Update" | "Callee" | "Value";
-
 export class Visit {
     acknowledgement: NodeId | null;
     inactiveRoot: NodeId | null;
@@ -35,7 +34,7 @@ export class Visit {
     deferJoin: boolean;
     readonly node: NodeId;
     readonly construction: Construction | ArrayBuild | ResourceBuild | null;
-    readonly position: Position;
+    readonly position: ExpressionPosition;
     readonly update: boolean;
     readonly resultPosition: boolean;
     readonly operator: NumericOperator | null;
@@ -54,7 +53,7 @@ export class Visit {
     present: TypeId | null;
 
     constructor(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, resultPosition: boolean,
-        expected: TypeId | null, checked: boolean, position: Position,
+        expected: TypeId | null, checked: boolean, position: ExpressionPosition,
         headers: Headers, builder: mut<BodyBuilder>, reports: mut<Reports>) {
         this.acknowledgement = null;
         this.inactiveRoot = null;
@@ -98,10 +97,6 @@ export class Visit {
 
     operandRegion(child: NodeId): NodeId | null {
         return this.blocked || this.choice !== null && !this.choice.enabled() ? child : this.inactiveRoot;
-    }
-
-    destination(): "Write" | "Update" | null {
-        return this.position === "Write" || this.position === "Update" ? this.position : null;
     }
 
     slot(index: uint32): uint32 { return this.dependent === 0 ? 1 - index : index; }
@@ -220,14 +215,14 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     if (target === "Absence") return new EvaluationAction("Absence", types.primitive("Absence"));
     if (target.kind === "Local") {
         return locals.access(syntax, types, builder, node, target.declaration,
-            visit.destination(), visit.position === "Receiver", visit.resultPosition, reports);
+            visit.position, visit.resultPosition, reports);
     }
     if (target.kind === "StaticParameter") {
         const variable = headers.typeAt(target.binder);
         if (variable === null) return null;
         const domain = types.staticDomain(variable);
         if (domain === null) return null;
-        if (!builder.preparation.trial() && visit.destination() !== null) {
+        if (!builder.preparation.trial() && visit.position.destination()) {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(syntax.child(target.binder, 0))));
             return null;
         }
@@ -246,7 +241,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         const origin = bindings.nameNode(target.owner);
         const type = headers.declaredType(target.owner);
-        if (!builder.preparation.trial() && visit.destination() !== null) {
+        if (!builder.preparation.trial() && visit.position.destination()) {
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
@@ -257,7 +252,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return new ConstantRead(type, target.owner, bindings.definition(target.owner), visit.resultPosition);
     }
-    if (target.kind === "Constructor" && visit.position === "Receiver") {
+    if (target.kind === "Constructor" && visit.position.receiver()) {
         return new ClassQualifier(types.primitive("Void"), target.owner);
     }
     if (target.kind !== "Parameter" && target.kind !== "Family") {
@@ -291,16 +286,16 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const storage = types.parameterType(signature, position);
     const binding = syntax.parameter(bindings.definition(owner), position);
     const mode = types.parameterAccess(signature, position);
-    if (!builder.preparation.trial() && mode === "OwnedArgument" && visit.destination() !== "Write") {
+    if (!builder.preparation.trial() && mode === "OwnedArgument" && !visit.position.write()) {
         if (!locals.writes.readableLocal(binding, true)) {
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(binding)));
             return null;
         }
-        if (visit.position !== "Receiver"
+        if (!visit.position.receiver()
             && !locals.writes.availableRoot(binding, storage, syntax.span(node), reports)) return null;
     }
-    const type = visit.destination() === "Write" ? storage : locals.writes.rootView(binding, storage);
-    if (visit.destination() !== null) {
+    const type = visit.position.write() ? storage : locals.writes.rootView(binding, storage);
+    if (visit.position.destination()) {
         if (!builder.preparation.trial() && mode === "ReadArgument") {
             reports.report(Finding.access("ACCESS01", syntax.span(node), syntax.span(binding)));
             return null;
@@ -473,16 +468,16 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "Construct") return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
     if (kind === "Arrow") return formClosure(syntax, bindings, headers, builder, node, visit.expected, visit.moving, reports);
     if (kind === "This") {
-        return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
+        return receiver(syntax, bindings, owner, headers, node, visit.position,
             visit.resultPosition, locals.writes, builder.preparation.trial(), reports);
     }
     if (kind === "Index") {
         return selectIndex(syntax, bindings, owner, headers, node, builder, locals,
-            visit.destination(), visit.resultPosition, reports);
+            visit.position, visit.resultPosition, reports);
     }
     if (kind === "Member") {
         return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
-            visit.destination(), visit.position === "Callee", visit.position === "Receiver", visit.resultPosition, reports);
+            visit.position, visit.resultPosition, reports);
     }
     if (kind === "Let" || kind === "Const" || kind === "Using" || kind === "UninitializedLet") {
         return declareLocal(syntax, bindings, headers, builder, node, reports);

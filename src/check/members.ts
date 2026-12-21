@@ -1,3 +1,4 @@
+import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, TypeId } from "../model/ids.js";
@@ -14,10 +15,10 @@ import type { BodyBuilder } from "./contexts.js";
 import { type ResourceTarget, type PayloadSelection, EvaluationAction, FieldAction, FieldSelection, MethodSelection, selectedSignature } from "./operations.js";
 
 export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, node: NodeId,
-    selected: boolean, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): EvaluationAction | null {
+    position: ExpressionPosition, owned: boolean, writes: mut<Initialization>, trial: boolean, reports: mut<Reports>): EvaluationAction | null {
     const parent = bindings.parent(owner);
     const form = syntax.kind(bindings.definition(owner));
-    if (parent === null || (form !== "Method" && !(trial && form === "Constructor") && (writes.owner === null || !selected))) {
+    if (parent === null || (form !== "Method" && !(trial && form === "Constructor") && (writes.owner === null || !position.receiver()))) {
         reports.report(Finding.member("FIELD03", syntax.span(node), null));
         return null;
     }
@@ -28,7 +29,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             reports.report(Finding.local("LOCAL01", syntax.span(node), syntax.span(syntax.receiver(definition) ?? definition)));
             return null;
         }
-        if (!selected && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
+        if (!position.receiver() && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
     }
     if (!trial && owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
@@ -99,8 +100,8 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
 }
 
 export function selectMember(syntax: Syntax, bindings: Bindings, caller: DeclarationId, headers: Headers,
-    node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, destination: "Write" | "Update" | null,
-    invoked: boolean, selected: boolean, owned: boolean, reports: mut<Reports>): FieldSelection | Methods | ResourceTarget | PayloadSelection | null {
+    node: NodeId, builder: mut<BodyBuilder>, writes: mut<Initialization>, position: ExpressionPosition,
+    owned: boolean, reports: mut<Reports>): FieldSelection | Methods | ResourceTarget | PayloadSelection | null {
     const initialization = writes.owner === null ? null : writes;
     const subject = builder.delivered(syntax, syntax.child(node, 0));
     const base = builder.action(subject);
@@ -109,9 +110,9 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const types = headers.types();
     const kind = types.kind(base.type);
     if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Atomic" || kind === "Guard") {
-        return resourceMember(syntax, types, bindings.definition(caller), node, base, builder, writes, destination, invoked, owned, reports);
+        return resourceMember(syntax, types, bindings.definition(caller), node, base, builder, writes, position, owned, reports);
     }
-    if (invoked && types.kind(base.type) === "Variable" && writes.live() && writes.holes.first() !== null) {
+    if (position.callee() && types.kind(base.type) === "Variable" && writes.live() && writes.holes.first() !== null) {
         const receiver = writes.locate(syntax, bindings.definition(caller), base);
         if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
     }
@@ -119,7 +120,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         const methods = requirements(syntax, bindings, headers, node, base.type, builder, reports);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (methods !== null) {
-            if (invoked) return methods;
+            if (position.callee()) return methods;
             reports.report(Finding.unselected(syntax.span(name), syntax.span(bindings.nameNode(methods.at(0)))));
             return null;
         }
@@ -147,7 +148,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         : builder.substitutions.member(types, base.type, headers.declaredType(member), reports, syntax.span(name));
     if (type === null) return null;
     if (syntax.kind(declaration) !== "Field") {
-        if (!invoked) {
+        if (!position.callee()) {
             reports.report(Finding.unselected(syntax.span(name), related));
             return null;
         }
@@ -165,23 +166,23 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     }
     const root = writes.projectionBase(syntax, bindings.definition(caller), types, subject, base);
     const place = root === null ? null : writes.places().project(root, member, type);
-    if (place !== null && !selected && destination !== "Write" && writes.live()
+    if (place !== null && !position.receiver() && !position.write() && writes.live()
         && !writes.available(place, false, syntax.span(node), reports)) return null;
-    const view = place === null || destination === "Write" ? type : writes.view(place);
+    const view = place === null || position.write() ? type : writes.view(place);
     let installation: ResultAccess = "Value";
-    if (destination !== null) {
+    if (position.destination()) {
         const state = base.kind === "Receiver" && initialization !== null ? initialization.field(member) : null;
         const access = headers.loanAccess(bindings, syntax.fieldType(declaration));
-        if (destination === "Write" && state !== null && state.empty()) installation = access;
-        if (!builder.preparation.trial() && destination === "Write" && state !== null && state.partial() && access !== "Value") {
+        if (position.write() && state !== null && state.empty()) installation = access;
+        if (!builder.preparation.trial() && position.write() && state !== null && state.partial() && access !== "Value") {
             reports.report(Finding.access("LOAN01", syntax.span(node), related));
             return null;
         }
-        if (base.kind === "Receiver" && initialization !== null && destination === "Update" && !initialization.readableField(member)) {
+        if (base.kind === "Receiver" && initialization !== null && position.update() && !initialization.readableField(member)) {
             reports.report(Finding.member("FIELD05", syntax.span(name), related));
             return null;
         }
-        if (!builder.preparation.trial() && (state === null || !state.empty() || destination === "Update")
+        if (!builder.preparation.trial() && (state === null || !state.empty() || position.update())
             && (syntax.readonlyField(declaration) || access === "Read"
                 || !writable(syntax, bindings, headers, caller, builder, syntax.child(node, 0)))) {
             reports.report(Finding.member("FIELD06", syntax.span(node), related));
@@ -197,7 +198,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     builder.decide(name, new FieldAction("FieldName", type, member));
-    return new FieldSelection(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", view, member, type, place, installation);
+    return new FieldSelection(position.destination() ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", view, member, type, place, installation);
 }
 
 export function assignProjection(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: mut<BodyBuilder>,

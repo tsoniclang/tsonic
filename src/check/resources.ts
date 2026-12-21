@@ -1,3 +1,4 @@
+import type { ExpressionPosition } from "./position.js";
 import type { Resource } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -48,7 +49,7 @@ export function constructResource(syntax: Syntax, headers: Headers, builder: mut
 }
 
 function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, destination: "Write" | "Update" | null, owned: boolean, reports: mut<Reports>): PayloadSelection | null {
+    writes: mut<Initialization>, position: ExpressionPosition, owned: boolean, reports: mut<Reports>): PayloadSelection | null {
     const guarded = types.kind(base.type) === "Guard";
     const name = syntax.child(node, 1);
     const guard = guarded && base.kind === "LocalRead" ? base.local : null;
@@ -57,30 +58,30 @@ function payloadValue(syntax: Syntax, types: Types, owner: NodeId, node: NodeId,
         reports.report(Finding.resource("LOCK01", syntax.span(node), null));
         return null;
     }
-    if (destination !== null && !guarded && !builder.preparation.trial()) {
+    if (position.destination() && !guarded && !builder.preparation.trial()) {
         reports.report(Finding.member("FIELD06", syntax.span(name), syntax.span(syntax.child(node, 0))));
         return null;
     }
     const storage = types.argument(base.type, 0);
     const place = root === null ? null : writes.places().payload(root, storage);
-    const type = place === null || destination === "Write" ? storage : writes.view(place);
+    const type = place === null || position.write() ? storage : writes.view(place);
     if (!builder.preparation.trial() && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(name),
             "ImplicitlyCopyable", types.kind(type)));
         return null;
     }
     builder.decide(name, new EvaluationAction("PayloadName", storage));
-    return new PayloadSelection(destination !== null ? "PayloadPlace" : owned ? "PayloadCopy" : "PayloadRead", type, storage, place, guard);
+    return new PayloadSelection(position.destination() ? "PayloadPlace" : owned ? "PayloadCopy" : "PayloadRead", type, storage, place, guard);
 }
 
 export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId, node: NodeId, base: Action,
-    builder: mut<BodyBuilder>, writes: mut<Initialization>, destination: "Write" | "Update" | null,
-    invoked: boolean, owned: boolean, reports: mut<Reports>): ResourceTarget | PayloadSelection | null {
+    builder: mut<BodyBuilder>, writes: mut<Initialization>, position: ExpressionPosition,
+    owned: boolean, reports: mut<Reports>): ResourceTarget | PayloadSelection | null {
     const name = syntax.child(node, 1);
     const key = syntax.spelling(name);
     const family = types.kind(base.type);
     if (key === "value" && (family === "Guard" || family === "Shared")) {
-        return payloadValue(syntax, types, owner, node, base, builder, writes, destination, owned, reports);
+        return payloadValue(syntax, types, owner, node, base, builder, writes, position, owned, reports);
     }
     const receiver = syntax.child(node, 0);
     const operation: ResourceOperation | null = family === "Shared" && key === "weak" ? "Weaken"
@@ -88,7 +89,7 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
         : family === "Mutex" && key === "lock" ? "Lock"
         : family === "Atomic" && key === "load" ? "Load"
         : family === "Atomic" && key === "store" ? "Store" : null;
-    if (operation === null || !invoked) {
+    if (operation === null || !position.callee()) {
         reports.report(operation === null ? Finding.member("FIELD04", syntax.span(name), null) : Finding.unselected(syntax.span(name), null));
         return null;
     }

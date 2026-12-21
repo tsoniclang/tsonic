@@ -284,6 +284,12 @@ of [overload resolution](../../GENERICS.md#overloads):
    uses ParameterPlace. Its assignment retains the actual slot, never a
    new local. Use ReplaceParameter for ready storage; an owned parameter
    can instead require InitializeParameter or ConditionalParameterWrite.
+   Select the operand position once and preserve it through grouping.
+   A receiver, callee, plain write, compound update and ordinary value are
+   mutually exclusive. Use declared storage for a plain write. An update
+   also reads the current view and needs that value initialized. Keep
+   result ownership separate from position. A destination alone grants
+   no permission to write.
 6. For a statement containing a non-read input, move or compound update,
    check its selected operations in evaluation order on a bounded stack.
    Hold the receiver and addressable arguments until their own call
