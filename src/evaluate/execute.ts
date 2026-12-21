@@ -5,7 +5,7 @@ import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { ChargeSite } from "../model/limits.js";
 import type { mut, owned, uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -30,9 +30,8 @@ export class Captures implements SlotOwner {
             if (capture.grant !== "Read") throw new Error("Non-reading static capture");
             appendRow(this.slots, source);
         } else if (capture.grant === "Owned") {
-            const value = source.read();
+            const value = source.take();
             if (value === null) throw new Error("Missing moved capture");
-            source.write(null, false);
             appendRow(this.slots, value);
         } else appendRow(this.slots, source);
     }
@@ -44,8 +43,8 @@ export class Captures implements SlotOwner {
 
     take(this: mut<Captures>, slot: uint32): RuntimeValue | null {
         if (this.plan.at(slot).grant !== "Owned") return null;
-        const value = this.read(slot);
-        replaceRow(this.slots, slot, null);
+        const value = exchangeRow(this.slots, slot, null);
+        if (location(value)) throw new Error("Indirect owned capture");
         return value;
     }
 
@@ -181,11 +180,15 @@ export class Activation implements SlotOwner {
         throw new Error("Expected direct place");
     }
 
-    consume(this: mut<Activation>, action: Action): void {
+    consume(this: mut<Activation>, action: Action): RuntimeValue | null {
         const slot = this.direct(action);
-        const input = rowAt(this.slots, slot);
-        if (input === null || location(input)) throw new Error("Missing owner");
-        replaceRow(this.slots, slot, null);
+        return this.take(slot);
+    }
+
+    take(this: mut<Activation>, slot: uint32): RuntimeValue | null {
+        const value = exchangeRow(this.slots, slot, null);
+        if (location(value)) throw new Error("Cannot take borrowed storage");
+        return value;
     }
 
     address(action: Action): Location {
@@ -354,9 +357,7 @@ export class Activation implements SlotOwner {
             if (index === null) return;
             slot = index;
         }
-        const value = rowAt(this.slots, slot);
-        if (location(value)) throw new Error("Cannot release borrowed storage");
-        replaceRow(this.slots, slot, null);
+        const value = this.take(slot);
         this.source = source;
         this.release = value;
     }

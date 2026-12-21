@@ -105,10 +105,12 @@ export function listBinding(packageInstance: string): SourceInput {
         [write, take], "MayFail");
     library.operation("export declare function replaceRow<Value>(rows: mut<List<Value>>, position: uint32, item: owned<Value>): void;",
         [write, read, take], "MayFail");
+    library.operation("export declare function exchangeRow<Value>(rows: mut<List<Value>>, position: uint32, item: owned<Value>): Value;",
+        [write, read, take], "MayFail");
     library.operation("export declare function swapRows<Value>(rows: mut<List<Value>>, first: uint32, second: uint32): void;",
         [write, read, read], "MayFail");
     library.operation("export declare function popRow<Value>(rows: mut<List<Value>>): Value;", [write], "MayFail");
-    return library.input(packageInstance, "platform/list.ts", "platform-list-2");
+    return library.input(packageInstance, "platform/list.ts", "platform-list-3");
 }
 
 export function wideBinding(packageInstance: string): SourceInput {

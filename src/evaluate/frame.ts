@@ -436,13 +436,12 @@ export class Frame {
         if (action.kind === "Discard") return null;
         if (action.kind === "ExplicitMove") {
             if (this.environment === null) throw new Error("Missing move activation");
-            if (this.cell === null) {
-                this.environment.consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))));
-            } else {
-                this.cell.write(null, false);
-                this.cell = null;
-            }
-            return right;
+            const owner = this.cell === null
+                ? this.environment.consume(decision(builder, syntax.ungroup(syntax.argument(this.node, 0))))
+                : this.cell.take();
+            if (owner === null) throw new Error("Missing moved owner");
+            this.cell = null;
+            return owner;
         }
         if (action.kind === "BindLocal" || action.kind === "DeclareLocal") {
             if (this.environment === null) throw new Error("Missing binding activation");

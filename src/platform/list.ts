@@ -25,6 +25,13 @@ class List<in out Value> {
         rows.#values[position] = item;
     }
 
+    static exchangeRow<Value>(rows: mut<List<Value>>, position: uint32, item: Value): Value {
+        const previous = rowAt(rows, position);
+        if (item === undefined) invalidRange("Missing row");
+        rows.#values[position] = item;
+        return previous;
+    }
+
     static swapRows<Value>(rows: mut<List<Value>>, first: uint32, second: uint32): void {
         const left = rowAt(rows, first);
         const right = rowAt(rows, second);
@@ -56,6 +63,7 @@ export const createList = List.createList;
 export const rowCount = List.rowCount;
 export const appendRow = List.appendRow;
 export const replaceRow = List.replaceRow;
+export const exchangeRow = List.exchangeRow;
 export const swapRows = List.swapRows;
 export const popRow = List.popRow;
 export const rowAt = List.rowAt;

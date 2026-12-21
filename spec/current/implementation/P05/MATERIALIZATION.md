@@ -70,6 +70,12 @@ Deliver the moved owner without that location, including when a read
 input can lend the received value during this expression. In
 `read(move(packet.body))`, forwarding the emptied field would lose the
 actual value. The owner's internal locations travel with it unchanged.
+Obtain the owner from the operation that empties its slot. Only checked
+owner paths can supply a move. An array index supplies no such authority.
+Cleanup takes each stored child once, leaving the construction and
+installation history intact. On a scalar fill visit only stored slots
+in the selected order. A stored loan never transfers its referent to
+cleanup.
 
 Bind a loan field only on its selected initialization. Later reads, writes
 through an exclusive field and closure projections use the bound location;

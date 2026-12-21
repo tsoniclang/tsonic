@@ -5,7 +5,7 @@ import type { Span } from "../model/span.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { NumericBits } from "../platform/bits.js";
 
 export class ConstantText {
@@ -74,12 +74,13 @@ export type Stored = RuntimeValue | Location | null;
 
 export interface SlotOwner {
     read(position: uint32): RuntimeValue | null;
+    take(this: mut<SlotOwner>, position: uint32): RuntimeValue | null;
     write(this: mut<SlotOwner>, position: uint32, value: Stored, retain: boolean): void;
 }
 
 export class Location {
     readonly kind: "Location";
-    private readonly owner: SlotOwner;
+    private owner: SlotOwner;
     private readonly position: uint32;
 
     constructor(owner: SlotOwner, position: uint32) {
@@ -89,6 +90,7 @@ export class Location {
     }
 
     read(): RuntimeValue | null { return this.owner.read(this.position); }
+    take(this: mut<Location>): RuntimeValue | null { return this.owner.take(this.position); }
 
     write(this: mut<Location>, value: Stored, retain: boolean): void {
         this.owner.write(this.position, value, retain);
@@ -134,8 +136,10 @@ export class Aggregate implements SlotOwner {
     begin(this: mut<Aggregate>): void { this.outstanding = this.count; }
     complete(): boolean { return this.outstanding === 0; }
     releaseCount(): uint32 { return this.complete() ? this.stored() : this.installed === null ? 0 : this.installed.count(); }
-    releaseAt(slot: uint32): RuntimeValue | null {
-        const value = this.storedAt(this.installed === null ? slot : this.installed.at(slot));
+
+    takeForRelease(this: mut<Aggregate>, slot: uint32): RuntimeValue | null {
+        const position = this.installed === null ? slot : this.installed.at(slot);
+        const value = exchangeRow(this.values, position, null);
         return location(value) ? null : value;
     }
 
@@ -155,6 +159,13 @@ export class Aggregate implements SlotOwner {
     read(position: uint32): RuntimeValue | null {
         const value = this.slot(position);
         return location(value) ? value.read() : value;
+    }
+
+    take(this: mut<Aggregate>, position: uint32): RuntimeValue | null {
+        if (this.fields === null) throw new Error("Cannot move an indexed place");
+        const value = exchangeRow(this.values, position, null);
+        if (location(value)) throw new Error("Cannot take a loan field");
+        return value;
     }
 
     write(this: mut<Aggregate>, position: uint32, value: Stored, retain: boolean): void {
@@ -238,12 +249,16 @@ export class InterfaceValue implements SlotOwner {
         this.witness = witness;
     }
 
-    read(position: uint32): InterfaceValue {
+    read(position: uint32): RuntimeValue | null {
         if (position !== 0) throw new Error("Invalid interface view");
         return this;
     }
 
-    write(): void { throw new Error("Read-only interface view"); }
+    take(this: mut<InterfaceValue>, _position: uint32): RuntimeValue | null { throw new Error("Read-only interface view"); }
+
+    write(this: mut<InterfaceValue>, _position: uint32, _value: Stored, _retain: boolean): void {
+        throw new Error("Read-only interface view");
+    }
 }
 
 export type RuntimeValue = ConstantValue | Callable | LanguageError | InterfaceValue;

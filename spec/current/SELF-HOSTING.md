@@ -294,9 +294,11 @@ The ordinary `platform/stack.ts` helper checks the count before asking
 for exclusive access to the last element. It adds no storage or new
 host service.
 An append or replacement takes one independent owner. On success the
-list retains it. Replacement releases the displaced item. Swapping two
-rows checks both indices before exchanging the owners under a single
-exclusive grant. Equal in-range indices leave the row in place. A pop removes
+list retains it. Replacement releases the displaced item. An exchange
+installs the incoming owner and transfers the displaced one to the
+caller. It validates the index and new item before changing storage.
+Swapping two rows checks both indices before exchanging the owners
+under a single exclusive grant. Equal in-range indices leave the row in place. A pop removes
 the last live element and transfers it to the caller. Reject an empty
 pop, an out-of-range access or growth past uint32 capacity before
 changing the live rows. Distinguish a stored absence from a missing

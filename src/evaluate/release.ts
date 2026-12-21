@@ -48,7 +48,7 @@ export class Release {
     readonly node: NodeId;
     readonly site: ChargeSite;
     readonly active: uint32;
-    readonly owner: Aggregate | Captures;
+    owner: Aggregate | Captures;
     private remaining: uint32;
     private readonly order: OrderedPositions | null;
     private called: boolean;
@@ -108,7 +108,7 @@ export class Release {
             if (!reports.admitOperation(this.site)) return false;
             this.remaining -= 1;
             const value = this.owner.kind === "Captures" ? this.owner.take(this.remaining)
-                : this.owner.releaseAt(this.order === null ? this.remaining : this.order.at(this.remaining));
+                : this.owner.takeForRelease(this.order === null ? this.remaining : this.order.at(this.remaining));
             if (value === null) continue;
             const child = release(syntax, functions, value, this.node, this.site, this.active, reports);
             if (reports.stopped()) return false;
