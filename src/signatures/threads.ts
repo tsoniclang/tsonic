@@ -20,7 +20,7 @@ export class ThreadUse implements ImplicitlyCopyable {
     }
 }
 
-class Input {
+class Input implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly capability: ThreadCapability;
 
@@ -30,12 +30,17 @@ class Input {
     }
 }
 
+class ReceiverId implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+}
+
 class Requirements {
     readonly declaration: DeclarationId | null;
     callers: List<Demand>;
     inputs: List<Input>;
-    readonly required: PairIndex;
-    readonly visited: PairIndex;
+    required: PairIndex;
+    visited: PairIndex;
 
     constructor(declaration: DeclarationId | null) {
         this.callers = createList<Demand>();
@@ -46,12 +51,12 @@ class Requirements {
     }
 }
 
-class Demand {
-    readonly receiver: mut<Requirements>;
+class Demand implements ImplicitlyCopyable {
+    readonly receiver: ReceiverId;
     readonly type: TypeId;
     readonly capability: ThreadCapability;
 
-    constructor(receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability) {
+    constructor(receiver: ReceiverId, type: TypeId, capability: ThreadCapability) {
         this.receiver = receiver;
         this.type = type;
         this.capability = capability;
@@ -63,21 +68,19 @@ function key(capability: ThreadCapability): uint32 {
 }
 
 class Derivation {
-    private readonly uses: mut<List<ThreadUse>>;
-
-    constructor(uses: mut<List<ThreadUse>>) {
+    constructor() {
         this.known = new PairIndex();
         this.classes = createList<Requirements>();
         this.pending = createList<Demand>();
-        this.uses = uses;
     }
 
     private known: PairIndex;
     private classes: List<Requirements>;
     private pending: List<Demand>;
 
-    private demand(this: mut<Derivation>, receiver: mut<Requirements>, type: TypeId, capability: ThreadCapability): void {
-        if (receiver.visited.insert(type.index(), key(capability), 0) === null) {
+    private demand(this: mut<Derivation>, receiver: ReceiverId, type: TypeId, capability: ThreadCapability): void {
+        let owner = editRow(this.classes, receiver.position);
+        if (owner.visited.insert(type.index(), key(capability), 0) === null) {
             appendRow(this.pending, new Demand(receiver, type, capability));
         }
     }
@@ -87,20 +90,20 @@ class Derivation {
     }
 
     private project(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, demand: Demand,
-        reports: mut<Reports>, site: Span): boolean {
+        uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
         const target = types.nominalOwner(demand.type);
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.index(), key(demand.capability), slot);
         if (previous === null) {
-            let next = new Requirements(target);
-            appendRow(this.classes, next);
+            const next = new ReceiverId(slot);
+            appendRow(this.classes, new Requirements(target));
             for (let member = target.index() + 1; member < syntax.definitionCount()
                 && syntax.containingDeclaration(member) === target.index(); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field) === "Method" && (demand.capability === "Sendable"
                     || annotations.receiverAccess(syntax, field) === "Read")) {
-                    appendRow(this.uses, new ThreadUse(site, field));
+                    appendRow(uses, new ThreadUse(site, field));
                 }
                 if (syntax.kind(field) !== "Field") continue;
                 const type = annotations.get(field);
@@ -108,34 +111,40 @@ class Derivation {
                 this.demand(next, type, demand.capability);
             }
         }
-        let schema = editRow(this.classes, previous ?? slot);
-        if (!reports.admitWork("relation", rowCount(schema.inputs), site)) return false;
+        const position = previous ?? slot;
+        let schema = editRow(this.classes, position);
+        const count = rowCount(schema.inputs);
+        if (!reports.admitWork("relation", count, site)) return false;
         appendRow(schema.callers, demand);
-        for (let index: uint32 = 0; index < rowCount(schema.inputs); index += 1) {
-            this.supply(types, demand, rowAt(schema.inputs, index));
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const input: Input = rowAt(rowAt(this.classes, position).inputs, index);
+            this.supply(types, demand, input);
         }
         return true;
     }
 
     private need(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
-        const owner = demand.receiver;
+        let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
         if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
             return types.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
-        if (!reports.admitWork("relation", rowCount(owner.callers), site)) return false;
+        const count = rowCount(owner.callers);
+        if (!reports.admitWork("relation", count, site)) return false;
         const input = new Input(variable.position, demand.capability);
         appendRow(owner.inputs, input);
-        for (let index: uint32 = 0; index < rowCount(owner.callers); index += 1) {
-            this.supply(types, rowAt(owner.callers, index), input);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const caller: Demand = rowAt(rowAt(this.classes, demand.receiver.position).callers, index);
+            this.supply(types, caller, input);
         }
         return true;
     }
 
     derive(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, root: TypeId,
-        requirement: ThreadCapability, reports: mut<Reports>, site: Span): boolean {
-        this.demand(new Requirements(null), root, requirement);
+        requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+        appendRow(this.classes, new Requirements(null));
+        this.demand(new ReceiverId(0), root, requirement);
         while (rowCount(this.pending) !== 0) {
             if (!reports.admitWork("relation", 1, site)) return false;
             const demand = popRow(this.pending);
@@ -144,7 +153,7 @@ class Derivation {
             const capability = demand.capability;
             const kind = types.kind(type);
             if (kind === "Nominal") {
-                if (!this.project(syntax, types, annotations, demand, reports, site)) return false;
+                if (!this.project(syntax, types, annotations, demand, uses, reports, site)) return false;
             } else if (kind === "Variable") {
                 if (!this.need(types, demand, reports, site)) return false;
             } else if (kind === "Union") {
@@ -174,5 +183,6 @@ class Derivation {
 
 export function supportsThread(syntax: Syntax, types: Types, annotations: Annotations, type: TypeId,
     requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    return new Derivation(uses).derive(syntax, types, annotations, type, requirement, reports, site);
+    let derivation = new Derivation();
+    return derivation.derive(syntax, types, annotations, type, requirement, uses, reports, site);
 }

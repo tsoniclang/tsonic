@@ -101,6 +101,11 @@ Only the winning candidate publishes its demands. Check value transfer
 separately, without allocating a thread demand list for copy alone.
 
 For a structural query, process a work list of (owner, type, requirement).
+The query owns one indexed table of requirements, starting with its
+root. Queue only the receiver position, type and capability. Store the
+same small record for a caller. Read a caller or formal input into a
+value before queuing further work, including when a cycle leads back to
+the same receiver. No mutable grant into the table survives its growth.
 A nominal declaration and requirement pair has one set of necessary formal
 slots. Encountering a stored variable adds its slot and requirement and
 propagates it to every caller's corresponding actual. Register a new
