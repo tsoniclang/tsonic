@@ -50,6 +50,12 @@ the child or create an implicit module execution. Keep each definition's
 module, header, name and body link. The export relation points to that
 same declaration, not a second declaration or chosen body by name.
 
+While collecting class members assign consecutive positions to instance
+fields in declaration order. Constructors, methods and requirements
+occupy no field positions. Record the class width and each field's
+position in the binding table. A projection must identify a field of the
+requested class. All specializations share this ordering.
+
 Use unit-qualified `NameId` for the dense family index. Store the first
 `DeclarationId` and store the remaining IDs in order only for overloads.
 No additional string-keyed table for exported names. The binder must

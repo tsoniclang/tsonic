@@ -72,7 +72,11 @@ the result and cleanup sequencing stay on the activation. Returning a
 location never makes the result part of its own addressable storage.
 A forwarded exclusive argument keeps the original storage through the
 call. Resolve a field by its selected declaration in the closed
-receiver's class. Resolve the base and subscript before evaluating the
+receiver's class. Use the binding table's declared field positions for
+both execution and captured projections. A value retains the class
+declaration and release and identity properties. It needs no private
+map of the class members or link back to the creating evaluator.
+Resolve the base and subscript before evaluating the
 right side; keep that cell for a write, compound operation or loan.
 Evaluate both operands once in source order even for a right-owned slot.
 The selected declaration and receiver/argument environment drive the call

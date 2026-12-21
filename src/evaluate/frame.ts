@@ -435,7 +435,7 @@ export class Frame {
             let position: uint32;
             if (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
                 if (base.fields === null) throw new Error("Expected declared fields");
-                position = base.fields.position(action.field);
+                position = builder.bindings.fieldPosition(base.fields.declaration, action.field);
             } else {
                 if (right === null || right === true || right === false || right === "Absence") throw new Error("Missing index");
                 position = right.kind === "Fin" ? right.index : number(right).low;

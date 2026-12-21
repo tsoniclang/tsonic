@@ -79,6 +79,7 @@ class OperatorGroup {
 
 class BindingRows {
     names: Uint32Vector;
+    fieldSlots: Uint32Vector;
     blocks: Uint32Vector;
     owners: Uint32Vector;
     heads: Heads;
@@ -115,6 +116,7 @@ class BindingRows {
         this.captures = new Captures();
         const count = syntax.definitionCount();
         this.names = new Uint32Vector(count);
+        this.fieldSlots = new Uint32Vector(count);
         this.blocks = new Uint32Vector(syntax.count());
         this.owners = new Uint32Vector(syntax.count());
         this.heads = new Heads(syntax, prelude);
@@ -193,6 +195,18 @@ export class Bindings {
     parent(id: DeclarationId): DeclarationId | null {
         const position = this.tree.containingDeclaration(id.index());
         return position === null ? null : this.declarationAt(position);
+    }
+
+    fieldCount(owner: DeclarationId): uint32 {
+        if (this.tree.kind(this.definition(owner)) !== "Class") throw new Error("Expected a class layout");
+        return this.rows.fieldSlots.at(owner.index());
+    }
+
+    fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
+        if (this.tree.kind(this.definition(field)) !== "Field" || this.tree.containingDeclaration(field.index()) !== owner.index()) {
+            throw new Error("Field outside receiver class");
+        }
+        return this.rows.fieldSlots.at(field.index());
     }
 
     initializer(owner: DeclarationId): DeclarationId | null {
@@ -693,6 +707,11 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         const kind = syntax.kind(definition);
         const id = new DeclarationId(position);
         const parent = syntax.containingDeclaration(position);
+        if (parent !== null && kind === "Field") {
+            const slot = rows.fieldSlots.at(parent);
+            rows.fieldSlots.append(slot);
+            rows.fieldSlots.replace(parent, slot + 1);
+        } else rows.fieldSlots.append(0);
         if (parent !== null) {
             if (syntax.operatorKey(definition) !== null) continue;
             const slot = kind === "Constructor" ? 0 : syntax.nameId(name).index() + 1;

@@ -41,32 +41,17 @@ export class ConstantFin implements ImplicitlyCopyable {
     }
 }
 
-export class Fields {
-    private positions: PairIndex;
-    private width: uint32;
+export class Fields implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
     readonly hook: DeclarationId | null;
     readonly reference: boolean;
     readonly materializable: boolean;
 
-    constructor(reference: boolean, hook: DeclarationId | null, mustFinish: boolean) {
-        this.positions = new PairIndex();
-        this.width = 0;
+    constructor(declaration: DeclarationId, reference: boolean, hook: DeclarationId | null, mustFinish: boolean) {
+        this.declaration = declaration;
         this.hook = hook;
         this.reference = reference;
         this.materializable = !reference && hook === null && !mustFinish;
-    }
-
-    add(this: mut<Fields>, field: uint32): void {
-        if (this.positions.insert(field, 0, this.width) !== null) throw new Error("Repeated field");
-        this.width += 1;
-    }
-
-    count(): uint32 { return this.width; }
-
-    position(field: DeclarationId): uint32 {
-        const slot = this.positions.lookup(field.index(), 0);
-        if (slot === null) throw new Error("Missing receiver field");
-        return slot;
     }
 }
 

@@ -140,7 +140,7 @@ export class Functions {
             if (value === null) throw new Error("Missing capture owner");
             if (step.kind === "FieldRead" || step.kind === "FieldPlace" || step.kind === "FieldCopy") {
                 if (value.fields === null) throw new Error("Missing captured field");
-                place = value.address(value.fields.position(step.field));
+                place = value.address(builder.bindings.fieldPosition(value.fields.declaration, step.field));
             } else if ((step.kind === "IndexRead" || step.kind === "IndexCopy" || step.kind === "IndexPlace")
                 && step.index !== null) {
                 if (step.index >= value.count) throw new Error("Unvalidated fixed index");

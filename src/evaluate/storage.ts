@@ -7,7 +7,6 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Syntax } from "../syntax/tree.js";
 import { Aggregate, aggregate, type ConstantValue, constantValue, Fields, type Location, type RuntimeValue, storedLocation } from "../types/value.js";
 
 export class Layouts {
@@ -21,7 +20,7 @@ export class Layouts {
         this.layouts = createList<Fields>();
     }
 
-    create(this: mut<Layouts>, syntax: Syntax, bindings: Bindings, headers: Headers, type: TypeId,
+    create(this: mut<Layouts>, bindings: Bindings, headers: Headers, type: TypeId,
         site: EvaluationSite, reports: mut<Reports>): Aggregate | null {
         const declaration = headers.types().nominalOwner(type);
         const owner = declaration.index();
@@ -29,15 +28,8 @@ export class Layouts {
         let layout: Fields;
         if (known === null) {
             if (!reports.admitEvaluationBytes(site, 32)) return null;
-            layout = new Fields(bindings.hasDecorator(declaration, "ReferenceDecorator"),
+            layout = new Fields(declaration, bindings.hasDecorator(declaration, "ReferenceDecorator"),
                 headers.dropHook(declaration), headers.requiresFinish(declaration));
-            for (let index = owner + 1; index < syntax.definitionCount(); index += 1) {
-                if (!reports.admitOperation(site)) return null;
-                if (syntax.containingDeclaration(index) !== owner) break;
-                if (syntax.kind(syntax.definition(index)) !== "Field") continue;
-                if (!reports.admitEvaluationBytes(site, 16)) return null;
-                layout.add(index);
-            }
             this.owners.insert(owner, 0, rowCount(this.layouts));
             appendRow(this.layouts, layout);
         } else layout = rowAt(this.layouts, known);
@@ -45,9 +37,10 @@ export class Layouts {
         // Each new identity is covered by the preceding 16-byte debit.
         const identity = layout.reference ? this.nextIdentity : null;
         if (layout.reference) this.nextIdentity += 1;
-        let value = new Aggregate(type, layout.count(), null, layout, identity);
+        const count = bindings.fieldCount(declaration);
+        let value = new Aggregate(type, count, null, layout, identity);
         value.begin();
-        for (let index: uint32 = 0; index < layout.count(); index += 1) {
+        for (let index: uint32 = 0; index < count; index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
             value.append(null);
         }
