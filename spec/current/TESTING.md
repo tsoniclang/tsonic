@@ -312,6 +312,9 @@ source closure. Their shape opposite must fail **even if unused by main**.
 
 ## G. Compiler construction and self-hosting
 
+Use the [G04 work breakdown](PLAN.md#g04-work-breakdown) to track the
+portable sources, library contracts and the two self-check outcomes.
+
 | ID | Required observation | Opposite or edge |
 | --- | --- | --- |
 | G01 | A small client invokes each real decision owner with typed inputs, without constructing a global checker. Correct output flows into the normal pipeline. | A test of overload ranking must not need IO, a complete checker object, a real backend or a mutation of the winning argument. Test crossed type and declaration IDs. |

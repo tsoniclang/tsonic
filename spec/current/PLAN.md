@@ -338,6 +338,41 @@ Separate source observations from future emitted behavior. Successful
 strict compilation is a checkpoint, not evidence for these gates. No
 G05 rebuild, JS execution or native target is a frontend prerequisite.
 
+### G04 work breakdown
+
+G04 asks whether the frontend can check its own portable source. Track
+each item against the [source rules](SELF-HOSTING.md#3-source-rules-for-the-portable-implementation)
+and keep [G04](TESTING.md#g-compiler-construction-and-self-hosting) as one
+acceptance case. Record the revision and evidence for each item. Distinguish
+source review, strict compilation and actual self-check results. The
+ownership and privacy reviews span several directories, so adding their
+file counts to those of the source owners would double count work.
+
+| ID | Scope | Evidence needed |
+| --- | --- | --- |
+| G04.01 | Source inventory | Classify every production file as portable source, host binding or driver. Include portable helpers under `platform/` and account for each import. |
+| G04.02 | Host declarations | Resolve each host operation to one declaration with its identity, revision, access, effects and failure behavior. Include typed input lists, byte views and decoding. |
+| G04.03 | Common syntax | Review construction, defaults, optional access, control flow and annotations against the common source subset. Account for seed input defaults at the public boundary. |
+| G04.04 | Project admission | Preserve input validation, byte limits, exact decoding and external contracts for the same inventory supplied through either adapter. |
+| G04.05 | Model | Use closed portable values for IDs, spans, core operations, tokens, diagnostics and limits. Preserve exact diagnostics and request order. |
+| G04.06 | Syntax | Migrate the scanner, parser, events and syntax trees. Keep spans, recovery, nesting limits and bounded traversal. |
+| G04.07 | Binding | Keep module links, namespaces and lexical bindings stable across collection growth. |
+| G04.08 | Types and values | Close type formation, relations, origins and value projections. Preserve exact bits, active alternatives, bound loans and absence without erased predicates. |
+| G04.09 | Signatures | Review headers, delayed inputs, substitutions, interface claims and retries for portable calls, inference and storage. |
+| G04.10 | Checker | Cover checked operations, overloads, specializations, control, ownership, effects and cleanup. Preserve decisions through rollback and closure. |
+| G04.11 | Evaluation | Cover scalar queries, mandatory evaluation, captures, calls, unwind and suspension. Preserve ownership, cleanup order, limits and failure trails. |
+| G04.12 | Checked API and entry | Cover the package entry, outcomes, references, observations and all checked variants. Preserve the independent reader contract from F01. |
+| G04.13 | Ownership and generic calls | Check explicit transfers, scoped loans across growth, finite recursive storage, concrete generic arguments and stable reference domains across all owners. |
+| G04.14 | Privacy and seed compatibility | Keep authority and unfinished state inaccessible. Preserve seed inputs and defaults and reject foreign handles at the public boundary. |
+| G04.15 | Assemble the project | Supply every portable implementation body and matching library declaration through the public entry. Resolve the full inventory as one ordinary project. |
+| G04.16 | Positive self-check | Require acceptance of that exact project and a readable checked program. Record the input revision, library revisions and outcome. |
+| G04.17 | Negative self-check | Change a real compiler body to introduce a source error. Keep all other inputs fixed and require rejection at the expected site for that error. |
+
+G04.04 through G04.12 use the common foundations. Apply G04.13 and
+G04.14 as each owner changes. Close G04.15 through G04.17 on the same
+integrated revision as the rest of P09. Emitting and rebuilding the
+compiler belongs to G05.
+
 ## 5. JavaScript through execution
 
 **P10 — Independent first vertical slice.** Owner: JavaScript target.
