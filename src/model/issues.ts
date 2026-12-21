@@ -4,7 +4,7 @@ import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
-import { orderedPositions } from "./order.js";
+import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
@@ -615,7 +615,7 @@ export class Reports {
 
     rejection(lines: SourceIndex): Diagnostics {
         if (this.stopped()) throw new Error("Cannot publish a truncated rejection");
-        const order = orderedPositions(this.findings.count(), (first, second) =>
+        const order = new OrderedPositions(this.findings.count(), (first, second) =>
             compareFindings(this.findings.at(first), this.findings.at(second)));
         const items = new List<Diagnostic>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {

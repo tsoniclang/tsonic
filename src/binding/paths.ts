@@ -1,12 +1,11 @@
 import { InputIssue, type Problems } from "../model/admission.js";
 import { standardModule, type StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
-import { orderedPositions } from "../model/order.js";
+import { OrderedPositions } from "../model/order.js";
 import type { UnitSource } from "../model/project.js";
 import type { int32, mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
 import { TextPieces } from "../platform/unicode.js";
 import type { AdmittedProject } from "../project/input.js";
 import { lookupModule } from "./modules.js";
@@ -88,11 +87,11 @@ export type Destination = ModuleId | "LINK01" | "LINK02";
 
 class Directory {
     private readonly rows: List<Address>;
-    private readonly order: Uint32Vector;
+    private readonly order: OrderedPositions;
 
     constructor(rows: List<Address>) {
         this.rows = rows;
-        this.order = orderedPositions(rows.count(), (left, right) => {
+        this.order = new OrderedPositions(rows.count(), (left, right) => {
             const first = rows.at(left);
             const second = rows.at(right);
             const order = first.compare(second.owner, second.name);

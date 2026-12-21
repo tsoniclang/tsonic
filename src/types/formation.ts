@@ -3,7 +3,7 @@ import type { ConstantNumber, RuntimeValue } from "./value.js";
 import { libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, orderedPositions } from "../model/order.js";
+import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
@@ -710,7 +710,7 @@ export class Types {
             if (!reports.admitWork("ordering", count, span)) return null;
             width = nextMergeWidth(width, count);
         }
-        const order = orderedPositions(flat.count(), (left, right) => {
+        const order = new OrderedPositions(flat.count(), (left, right) => {
             const first = flat.at(left).index();
             const second = flat.at(right).index();
             if (first === second) return 0;

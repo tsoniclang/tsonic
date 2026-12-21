@@ -4,10 +4,9 @@ import { Application } from "../check/preparation.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { ChargeSite } from "../model/limits.js";
-import { nextMergeWidth, orderedPositions } from "../model/order.js";
+import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Aggregate, aggregate, type RuntimeValue } from "../types/value.js";
@@ -51,12 +50,12 @@ export class Release {
     readonly active: uint32;
     readonly owner: Aggregate | Captures;
     private remaining: uint32;
-    private readonly order: Uint32Vector | null;
+    private readonly order: OrderedPositions | null;
     private called = false;
     invocation: Activation | null = null;
 
     constructor(owner: Aggregate | Captures, node: NodeId, site: ChargeSite, active: uint32,
-        order: Uint32Vector | null) {
+        order: OrderedPositions | null) {
         this.owner = owner;
         this.node = node;
         this.site = site;
@@ -136,14 +135,14 @@ export function release(syntax: Syntax, functions: Functions | null, value: Runt
     }
     const site = at(syntax, node, origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
-    let order: Uint32Vector | null = null;
+    let order: OrderedPositions | null = null;
     if (owner.kind === "FixedArray" && owner.fill !== null && owner.stored() > 1) {
         const count = owner.stored();
         if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
         for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
             if (!reports.admitWork("constant", count, syntax.span(node))) return null;
         }
-        order = orderedPositions(count, (first, second) => {
+        order = new OrderedPositions(count, (first, second) => {
             const left = owner.key(first);
             const right = owner.key(second);
             return left < right ? -1 : left === right ? 0 : 1;

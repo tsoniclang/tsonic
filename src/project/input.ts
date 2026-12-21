@@ -2,7 +2,7 @@ import { admitContracts } from "./contracts.js";
 import { InputIssue, type Problems } from "../model/admission.js";
 import { CoreCatalog } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
-import { orderedPositions } from "../model/order.js";
+import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource } from "../model/project.js";
 import { isUint32, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputList } from "../platform/input.js";
@@ -138,7 +138,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     }
     const rows = descriptors(inputs, count, problems);
     if (rows === null) return null;
-    const order = orderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
+    const order = new OrderedPositions(count, (left, right) => rows.at(left).key().compare(rows.at(right).key()));
     for (let index: uint32 = 1; index < count; index += 1) {
         const previous = rows.at(order.at(index - 1)).key();
         const key = rows.at(order.at(index)).key();

@@ -1,12 +1,11 @@
 import { Interfaces } from "./interfaces.js";
 import { type DeclarationId, type EntryId, type NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, orderedPositions } from "../model/order.js";
+import { nextMergeWidth, OrderedPositions } from "../model/order.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Partition, TypeList, Types } from "../types/formation.js";
 import type { Environment, Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release.js";
@@ -162,7 +161,7 @@ export class Instances {
     private edges = new PairIndex();
     private targets = new List<Destination>();
     private argumentsCount: uint32 = 0;
-    private order: Uint32Vector | null = null;
+    private order: OrderedPositions | null = null;
 
     count(): uint32 { return this.requests.count(); }
 
@@ -216,7 +215,7 @@ export class Instances {
             if (!reports.admitWork("ordering", count, site) || !reports.admitWork("ordering", this.argumentsCount, site)) return false;
             width = nextMergeWidth(width, count);
         }
-        this.order = orderedPositions(count, (left, right) => {
+        this.order = new OrderedPositions(count, (left, right) => {
             const first = this.requests.at(left);
             const second = this.requests.at(right);
             if (first.declaration.index() !== second.declaration.index()) {

@@ -89,9 +89,14 @@ language feature.
    Implement the comparison as a text-library operation; no locale,
    normalized spelling or delimiter-joined key. Sort small indices, not
    payloads. Use bottom-up merge of index runs, capped at the remaining
-   count before adding each run length. Alternate two bounded index
-   vectors: drain in order into the empty one, then clear the old one
-   by resetting its used count. Neither is borrowed across the swap.
+   count before adding each run length. Keep two fixed buffers, each
+   with exactly one unsigned word per input. Write ordered pairs of
+   original positions directly on the first pass. Choose the first
+   destination by pass parity. Subsequent passes alternate the read
+   and exclusive output roles with the final run in the result owner.
+   Preserve input order on a tie. No resizing or moving either buffer
+   while a pass has access to it. An empty or singleton index needs
+   only the zero-filled result. A single pair writes directly into it.
    No recursive sort, comparator supplied by a client or joined keys.
    Equal adjacent keys are `Invalid`, even for identical text
    or a non-root row. Do not conflate coincident diagnostic paths with
