@@ -2,7 +2,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import type { CaptureId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -217,7 +217,7 @@ export class Activation {
         }
         const completed = popRow(this.control);
         this.regions -= 1;
-        const saved = completed.resume;
+        const saved: borrow<Resume | null> = completed.resume;
         if (saved === null) return true;
         if (this.exit === null) {
             this.exit = saved.exit;

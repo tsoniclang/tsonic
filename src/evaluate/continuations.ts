@@ -57,9 +57,8 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
         let handle: boolean;
         let originSite: EvaluationSite;
         if (releasing) {
-            const task = stack.cleanup();
-            const call = task.invocation;
-            if (call === null || call.failed() || !call.protected()) break;
+            const task = stack.currentCleanup();
+            if (task.invocation === null || task.invocation.failed() || !task.invocation.protected()) break;
             handle = true;
             originSite = task.site;
         } else {
@@ -81,15 +80,16 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
             error = problem === null ? new LanguageError(types.errorType(), reason, null, id)
                 : new LanguageError(problem.type, reason, problem.text, id);
         }
-        if (handle) {
-            let call = releasing ? stack.cleanup().invocation : stack.edit().invocation;
-            if (call === null) throw new Error("Missing handler activation");
-            call.raise(error);
-        } else stack.edit().deferFailure(error);
+        if (handle) stack.raise(error);
+        else stack.edit().deferFailure(error);
         return true;
     }
-    const trace = previous === null ? fresh : calls.takeFailure(previous);
-    if (trace === null) throw new Error("Missing escaping failure");
+    if (previous !== null) return escaped(primary, calls.takeFailure(previous), reason, reports);
+    if (fresh === null) throw new Error("Missing escaping failure");
+    return escaped(primary, fresh, reason, reports);
+}
+
+function escaped(primary: Span, trace: owned<FailureOrigin>, reason: EvaluationFault, reports: mut<Reports>): boolean {
     reports.report(Finding.constant("CONST04", primary, trace.first, trace.trail, reason));
     return false;
 }

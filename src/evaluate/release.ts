@@ -8,7 +8,7 @@ import { editLast } from "../platform/stack.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../model/span.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type AggregateId, aggregate, type Callable, type RuntimeValue } from "../types/value.js";
+import { type AggregateId, aggregate, type Callable, type LanguageError, type RuntimeValue } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
 import { type Frame, frameBytes, type Temporary } from "./frame.js";
@@ -69,19 +69,24 @@ export class Steps {
         return editLast(this.releases);
     }
 
+    currentCleanup(): borrow<Release> {
+        if (this.releases === null || !this.releasing()) throw new Error("Expected active cleanup");
+        return rowAt(this.releases, rowCount(this.releases) - 1);
+    }
+
     depth(): uint32 {
-        if (!this.releasing()) return liveDepth(this.current());
-        if (this.releases === null) throw new Error("Missing cleanup");
-        return rowAt(this.releases, rowCount(this.releases) - 1).depth();
+        return this.releasing() ? this.currentCleanup().depth() : liveDepth(this.current());
     }
 
     throwSite(): NodeId | null {
-        if (this.releases !== null && this.releasing()) {
-            const call = rowAt(this.releases, rowCount(this.releases) - 1).invocation;
-            return call === null ? null : call.throwSite();
-        }
-        const call = this.current().invocation;
+        const call: borrow<Activation | null> = this.releasing() ? this.currentCleanup().invocation : this.current().invocation;
         return call === null ? null : call.throwSite();
+    }
+
+    raise(this: mut<Steps>, error: owned<LanguageError>): void {
+        let call: mut<Activation | null> = this.releasing() ? this.cleanup().invocation : this.edit().invocation;
+        if (call === null) throw new Error("Missing handler activation");
+        call.raise(error);
     }
 
     pop(this: mut<Steps>, calls: mut<Calls>): Frame {

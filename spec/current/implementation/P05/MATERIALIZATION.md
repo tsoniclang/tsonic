@@ -284,7 +284,11 @@ has been added above it. Several nested cleanups can share a count.
 Always retire the latest one first. Resume a child result at the active
 parent, and leave the matching call storage once on removal. For a
 diagnostic, walk expressions in order and include the cleanups at each
-count in entry order. Charge the combined count before this walk.
+count in entry order. Charge the combined count before this walk. Read
+the active call in place when looking for a handler. Install a caught
+error in that same expression or cleanup activation before resuming.
+When a child starts, carry the call ID across the push. Do not keep a
+loan into a stack across its growth.
 
 Once an expression finishes or unwinds, reuse its first operand slot
 for the result, pending replacement or escaping failure while cleanup

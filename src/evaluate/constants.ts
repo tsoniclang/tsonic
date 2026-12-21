@@ -245,18 +245,18 @@ export class ScalarFacts {
                     if (reports.stopped()) return null;
                     if (task !== null) run.stack.schedule(task);
                 } else if (child !== null) {
-                    const call = frame.invocation;
-                    if (call === null) throw new Error("Missing release invocation");
+                    if (frame.invocation === null) throw new Error("Missing release invocation");
+                    const id = frame.invocation.id;
                     const site = reports.induced(syntax.span(child), frame.site);
                     if (!reports.admitOperation(site)) return null;
                     const action = decision(builder, child);
-                    const specialization = run.calls.at(call.id).specialization;
+                    const specialization = run.calls.at(id).specialization;
                     if (!eligible(syntax, headers.types(), action, true, true, builder.instances, specialization)) {
                         return failure(syntax, request, child, run.stack, "CONST03", reports);
                     }
                     const active = frame.depth();
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
-                    const input = new Frame(run.calls, child, action, true, site, false, active + 1, call.id, specialization,
+                    const input = new Frame(run.calls, child, action, true, site, false, active + 1, id, specialization,
                         valueInput, temporaryCount(run.temporaries));
                     run.stack.push(input);
                 } else {
