@@ -20,23 +20,40 @@ function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports:
     return callableSource(syntax, builder, value, reports);
 }
 
+function captureSource(capture: Capture): NodeId {
+    return capture.depth === 0 ? capture.root : capture.site;
+}
+
 function independentClosure(syntax: Syntax, headers: Headers, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
-    const initializer = provider(syntax, builder, source, reports);
-    if (initializer === null || initializer === "Dynamic") return false;
     const site = syntax.span(source);
-    if (syntax.kind(initializer) === "ExternalFunction") return headers.external.at(syntax, initializer)?.affinity() === "Independent";
-    headers.threadUses.append(new ThreadUse(site, initializer));
-    if (syntax.kind(initializer) !== "Arrow") return true;
-    const action = builder.action(initializer);
-    if (action?.kind !== "Closure") throw new Error("Missing closure action");
-    const captures = action.captures;
-    if (captures === null) return true;
-    if (!reports.admitWork("access", captures.count(), site)) return false;
-    for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
-        const entry = captures.at(slot);
-        const projected = builder.action(entry.site);
-        if (entry.grant !== "Owned" || projected === null || !headers.permitsThread(captureStorage(projected), "Sendable", reports, site)) return false;
+    const pending = new List<NodeId>();
+    const seen = new PairIndex();
+    pending.append(source);
+    while (pending.count() !== 0) {
+        const initializer = provider(syntax, builder, pending.pop(), reports);
+        if (initializer === null || initializer === "Dynamic") return false;
+        if (seen.insert(initializer.index(), 0, 0) !== null) continue;
+        const kind = syntax.kind(initializer);
+        if (kind === "ExternalFunction") {
+            if (headers.external.at(syntax, initializer)?.affinity() !== "Independent") return false;
+            continue;
+        }
+        headers.threadUses.append(new ThreadUse(site, initializer));
+        if (kind !== "Arrow") continue;
+        const action = builder.action(initializer);
+        if (action?.kind !== "Closure") throw new Error("Missing closure action");
+        const captures = action.captures;
+        if (captures === null) continue;
+        if (!reports.admitWork("access", captures.count(), site)) return false;
+        for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
+            const entry = captures.at(slot);
+            const projected = builder.action(entry.site);
+            if (entry.grant !== "Owned" || projected === null) return false;
+            const storage = captureStorage(projected);
+            if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
+            else if (!headers.permitsThread(storage, "Sendable", reports, site)) return false;
+        }
     }
     return true;
 }
@@ -167,7 +184,7 @@ class Affinity {
             if (selected === null) throw new Error("Missing captured place");
             const storage = captureStorage(selected);
             const actual = instance === null ? storage : instance.type(types, storage);
-            const origin = capture.depth === 0 ? capture.root : capture.site;
+            const origin = captureSource(capture);
             if (!this.storage(syntax, bindings, headers, builder, origin, actual, instance, reports)) return false;
         }
         return true;

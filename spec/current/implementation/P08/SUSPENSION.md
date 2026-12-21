@@ -110,7 +110,12 @@ cross. Neither an abstract constructor application, an opaque callable
 nor an interface's method list proves these guarantees. Account for
 payload and cleanup; a same-thread method signature is not evidence of
 transfer safety. For a known callable inspect the selected captures and
-their actual modes, not just its signature.
+their actual modes, not just its signature. For an owned callable
+capture, follow its provider in turn. Use the same source as cleanup,
+the binding for a whole capture or the selected occurrence for a
+projection. Check each reached provider once per demand, using a work
+list. A captured callback with no known provider cannot establish
+transfer safety.
 
 Structural success alone cannot establish safety: check actual operation,
 foreign affinity and cleanup requirements on the selected owners. Unknown

@@ -277,7 +277,9 @@ operation only, never of an ordinary borrow.
 destruction on the recipient. `Shareable` means concurrent shared access is
 safe. Derive separately; a user `implements` clause cannot assert them.
 Check fields, capture modes, cleanup, accessed native state and component
-operations, not just scalar layout. Unknown native guarantees do not qualify.
+operations, not just scalar layout. If one callback owns another, each
+known callback must meet the transfer requirements through its own captures
+and operations. Unknown native guarantees do not qualify.
 
 | Type | Transfer | Concurrent read access |
 | --- | --- | --- |
