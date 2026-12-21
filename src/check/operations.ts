@@ -1,5 +1,5 @@
 import { NodeList } from "../model/id-lists.js";
-import type { Suspension } from "./continuations.js";
+import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -42,6 +42,41 @@ export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | C
     | SourceCall | ExternalCall | UnsafeAction | ValueCall | ConversionTarget | Conversion | ArrowInput | Closure | MoveClosure;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
+
+type SuspensionKind = "Await" | "Yield";
+
+export class Suspension {
+    readonly kind: SuspensionKind;
+    readonly type: TypeId;
+    private active: boolean;
+    private live: List<Holding> | null;
+
+    constructor(kind: SuspensionKind, type: TypeId) {
+        this.active = false;
+        this.live = null;
+        this.kind = kind;
+        this.type = type;
+    }
+
+    reach(this: mut<Suspension>): void {
+        if (this.active) throw new Error("Repeated suspension");
+        this.active = true;
+    }
+    reached(): boolean { return this.active; }
+
+    keep(this: mut<Suspension>, holding: Holding): void {
+        if (!this.active) throw new Error("Holding on an unreachable suspension");
+        if (this.live === null) this.live = createList<Holding>();
+        appendRow(this.live, holding);
+    }
+
+    count(): uint32 { return this.live === null ? 0 : rowCount(this.live); }
+
+    at(index: uint32): Holding {
+        if (this.live === null) invalidRange("Invalid suspension holding");
+        return rowAt(this.live, index);
+    }
+}
 
 export class Jump implements ImplicitlyCopyable {
     readonly kind: JumpKind;

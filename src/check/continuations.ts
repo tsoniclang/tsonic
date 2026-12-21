@@ -1,7 +1,7 @@
-import type { NodeId, TypeId } from "../model/ids.js";
+import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 
@@ -63,7 +63,7 @@ export class Crossings {
     }
 }
 
-class Holding implements ImplicitlyCopyable {
+export class Holding implements ImplicitlyCopyable {
     readonly cut: NodeId;
     readonly source: NodeId;
     readonly prepared: boolean;
@@ -72,36 +72,6 @@ class Holding implements ImplicitlyCopyable {
         this.cut = cut;
         this.source = source;
         this.prepared = prepared;
-    }
-}
-
-export class Suspension {
-    readonly kind: "Await" | "Yield";
-    readonly type: TypeId;
-    private live: List<Holding> | null;
-
-    constructor(kind: "Await" | "Yield", type: TypeId) {
-        this.live = null;
-        this.kind = kind;
-        this.type = type;
-    }
-
-    reach(this: mut<Suspension>): void {
-        if (this.live !== null) throw new Error("Repeated suspension");
-        this.live = createList<Holding>();
-    }
-    reached(): boolean { return this.live !== null; }
-
-    keep(this: mut<Suspension>, holding: Holding): void {
-        if (this.live === null) throw new Error("Holding on an unreachable suspension");
-        appendRow(this.live, holding);
-    }
-
-    count(): uint32 { return this.live === null ? 0 : rowCount(this.live); }
-
-    at(index: uint32): Holding {
-        if (this.live === null) invalidRange("Unreachable suspension");
-        return rowAt(this.live, index);
     }
 }
 

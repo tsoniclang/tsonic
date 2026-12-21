@@ -1,5 +1,4 @@
 import type { ExpressionPosition } from "./position.js";
-import { Suspension } from "./continuations.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
@@ -22,7 +21,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
+import { type Action, Suspension, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
 export class Visit {
     acknowledgement: NodeId | null;

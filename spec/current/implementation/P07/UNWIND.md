@@ -31,6 +31,11 @@ infer either from a target exception table.
   for cleanup demands. Neither a later operand nor a sibling conditional
   arm may contribute a conflict to this edge. A suspension can have
   separate close and failure continuations at the same source occurrence.
+  The checked operation records reachability even when nothing is live.
+  Keep tentative holdings in the continuation journal until publication.
+  Allocate an operation's live list only at the first retained source,
+  preserving the first occurrence for each suspension and source pair.
+  An unreachable operation cannot retain a holding.
   The invocation owns its stack of handlers. At entry remember the nearest
   enclosing recipient and the nearest pending owner inside that recipient.
   These positions remain stable until this handler leaves. Crossing a
