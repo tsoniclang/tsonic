@@ -40,7 +40,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             new Initialization(id, syntax, null).complete(syntax, bindings, bindings.nameNode(id), reports);
             if (reports.stopped()) return null;
         }
-        const scheduled = headers.resolved(id) || headers.inputs.pending(id) !== null;
+        const scheduled = headers.resolved(id) || headers.inputs.pending(id);
         if (kind === "Class" || kind === "Interface" || kind === "ExternalFunction" || kind === "Requirement" || kind === "Field" || kind === "TypeAlias") {
             builder.typeDeclaration(syntax, id, definition, bindings.extent(id), scheduled);
             continue;
@@ -97,7 +97,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 }
             } else if (current.declaration === null) {
                 throw new Error("Missing declaration request");
-            } else if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(current.declaration), current.source, reports)) {
+            } else if (!builder.preparation.requireHeader(syntax, headers.inputs, current.declaration, current.source, reports)) {
                 if (!builder.preparation.pending() && !reports.stopped()) return builder.finish(reports);
             } else if (current.initializing) {
                 const id = current.declaration;
@@ -118,7 +118,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             const task = headers.inputs.at(header);
             header += 1;
             if (!task.done) {
-                builder.preparation.requireHeader(syntax, task, bindings.nameNode(task.declaration), reports);
+                builder.preparation.requireTask(syntax, task, bindings.nameNode(task.declaration), reports);
                 builder.preparation.advance(syntax, headers.inputs, cursors, builder.instances);
             }
         } else if (!closed) {
@@ -176,11 +176,11 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     const member = request.required;
     const types = headers.types();
     const nominal = types.kind(claim.receiver) === "Nominal";
-    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(member), source, reports)) return false;
+    if (!builder.preparation.requireHeader(syntax, headers.inputs, member, source, reports)) return false;
     if (nominal) {
         const owner = types.nominalOwner(claim.receiver);
         const target = bindings.member(owner, bindings.nameNode(member), "Instance");
-        if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs.pending(target), source, reports)) return false;
+        if (target !== null && !builder.preparation.requireHeader(syntax, headers.inputs, target, source, reports)) return false;
     }
     if (!checkMember(syntax, bindings, types, headers.formation(), headers.contracts, claim, member, headers.conformance, reports)) return false;
     const answers = nominal ? headers.conformance.implementations : headers.conformance.requirements;

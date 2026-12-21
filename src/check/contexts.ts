@@ -814,7 +814,7 @@ export class BodyBuilder {
         const union = types.kind(destination) === "Union";
         if (!union && types.kind(destination) !== "Interface") return false;
         const owner = kind === "Nominal" ? types.nominalOwner(source) : null;
-        if (owner !== null && !this.preparation.requireHeader(syntax, this.headers.inputs.pending(owner), node, reports)) return false;
+        if (owner !== null && !this.preparation.requireHeader(syntax, this.headers.inputs, owner, node, reports)) return false;
         const receiver = owner === null ? source : this.headers.declaredType(owner);
         const claims = this.headers.contracts;
         const count = union ? types.alternativeCount(destination) : 1;

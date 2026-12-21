@@ -143,13 +143,13 @@ export class Headers {
             if (!this.inputs.waitsForDomain(id) && !this.pending.declareKinds(syntax, bindings, id, this.table, reports)) return false;
             if (syntax.kind(bindings.definition(id)) !== "TypeAlias") continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
-            if (this.inputs.pending(id) === null && !this.form(bindings, id, reports)) return false;
+            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             if (syntax.kind(bindings.definition(id)) === "TypeAlias") continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
-            if (this.inputs.pending(id) === null && !this.form(bindings, id, reports)) return false;
+            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         if (!this.collect(bindings, reports)) return false;
         if (this.inputs.count() === 0 && !this.complete(bindings, reports)) return false;
@@ -186,7 +186,7 @@ export class Headers {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             if (this.syntax.kind(bindings.definition(id)) === "Method" && bindings.decorator(id) !== null) this.hasHooks = true;
-            if (this.inputs.pending(id) === null && !this.collectContracts(bindings, id, reports)) return false;
+            if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
     }

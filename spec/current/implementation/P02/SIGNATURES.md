@@ -414,6 +414,13 @@ all applications and closing the last domain obligations, transfer the
 decisions into the completed headers and release the formation scratch.
 Storage checks and published readers use those decisions directly.
 
+Optional declaration work and claim groups are selected by their
+positions. Absence belongs to the key lookup. Only a present key can
+lend a task or group. Read task progress and cycle depth from the active
+header owner. Preserve the selected key across suspension. A completed
+claim carries only its checked head, receiver and argument environment
+with the original site.
+
 ## Open function headers
 
 Parse the same binder group on a function, between its name and the first

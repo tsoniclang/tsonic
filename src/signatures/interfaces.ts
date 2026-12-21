@@ -48,7 +48,7 @@ export class Conformance {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
-                    || contracts.forType(types.parameter(pair.required, slot)) !== null) continue;
+                    || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.member("IMPL02", site, syntax.span(syntax.definitionName(definition))))) return false;
                 break;
             }

@@ -32,7 +32,7 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
         if (!reports.admitWork("dependency", 1, syntax.span(site))) return false;
         if (input.header !== null) {
             const target = headers.inputs.task(input.header);
-            if (target.failed || !builder.preparation.requireHeader(syntax, target, site, reports)) return false;
+            if (target.failed || !builder.preparation.requireTask(syntax, target, site, reports)) return false;
         } else {
             const targetInput = bindings.staticInput(site);
             if (targetInput === null) throw new Error("Missing static input");

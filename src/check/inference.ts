@@ -491,21 +491,22 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const actual = argumentsList.at(slot);
         const formal = types.parameter(declaration, slot);
         const origin = solution.site(slot);
-        const requirements = claims.forType(formal);
+        const group = claims.groupIndex(formal);
         if (types.threadConstrained(declaration, slot) && uses === null) uses = createList<ThreadUse>();
         if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, uses, reports, origin)
-            || (requirements !== null && types.kind(actual) === "Void")) {
+            || (group !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;
             return chooseRight<Candidate, Finding>(Finding.member("BOUND01", origin, syntax.span(syntax.child(list, slot))));
         }
-        if (requirements === null) continue;
+        if (group === null) continue;
         if (method !== null && method.access !== "Static" && enclosing === null) {
             enclosing = outerContext(headers, builder, method, reports, site);
             if (enclosing === null) return null;
         }
         const nominal = types.kind(actual) === "Nominal" ? types.nominalOwner(actual) : null;
-        if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs.pending(nominal), call, reports)) return null;
+        if (nominal !== null && !builder.preparation.requireHeader(syntax, headers.inputs, nominal, call, reports)) return null;
         const receiver = nominal === null ? actual : headers.declaredType(nominal);
+        const requirements = claims.group(group);
         for (let index: uint32 = 0; index < requirements.count(); index += 1) {
             const required = claims.inGroup(requirements, index);
             if (!reports.admitWork("conformance", 1, origin)) return null;

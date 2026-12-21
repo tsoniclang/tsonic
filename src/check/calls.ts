@@ -84,7 +84,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     builder.decide(name, new EvaluationAction("ConstructorName", type));
     builder.decide(target, new EvaluationAction("ConstructorTarget", type));
     if (initializer === null) return new Construction(type, null);
-    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(initializer), target, reports)) return null;
+    if (!builder.preparation.requireHeader(syntax, headers.inputs, initializer, target, reports)) return null;
     if (!headers.resolved(initializer)) return null;
     const signature = builder.substitutions.member(headers.types(), type, headers.callableType(initializer),
         reports, syntax.span(target));
@@ -154,7 +154,7 @@ export function fixedInput(syntax: Syntax, headers: Headers, builder: mut<BodyBu
         const only = callee.at(0);
         const definition = syntax.definition(only.index());
         if (syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== syntax.argumentCount(call)) return null;
-        if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(only), call, reports) || !headers.resolved(only)) return null;
+        if (!builder.preparation.requireHeader(syntax, headers.inputs, only, call, reports) || !headers.resolved(only)) return null;
         signature = candidateType(headers, callee, 0);
     }
     if (types.parameterCount(signature) !== syntax.argumentCount(call)) return null;

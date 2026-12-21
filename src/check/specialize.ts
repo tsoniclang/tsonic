@@ -170,7 +170,7 @@ export function linkInterface(syntax: Syntax, headers: Headers, builder: mut<Bod
     const owner = types.nominalOwner(destination);
     const claims = headers.contracts;
     const concrete = types.nominalOwner(source);
-    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(concrete), node, reports)) return false;
+    if (!builder.preparation.requireHeader(syntax, headers.inputs, concrete, node, reports)) return false;
     const head = caller !== null && types.kind(supply.source) === "Variable"
         ? findClaim(types, builder.substitutions, claims, headers.declaredType(concrete), source,
             claims.atHead(supply.head), caller.enclosing, caller.environment, reports, site) : supply.head;

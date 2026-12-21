@@ -312,8 +312,14 @@ export class Preparation {
         if (!this.pending()) this.waiting = Request.requirement(head, required, source);
     }
 
-    requireHeader(this: mut<Preparation>, syntax: Syntax, task: HeaderTask | null, site: NodeId, reports: mut<Reports>): boolean {
-        if (task === null || task.done) return true;
+    requireHeader(this: mut<Preparation>, syntax: Syntax, inputs: HeaderInputs, declaration: DeclarationId,
+        site: NodeId, reports: mut<Reports>): boolean {
+        const key = inputs.forDeclaration(declaration);
+        return key === null || this.requireTask(syntax, inputs.task(key), site, reports);
+    }
+
+    requireTask(this: mut<Preparation>, syntax: Syntax, task: HeaderTask, site: NodeId, reports: mut<Reports>): boolean {
+        if (task.done) return true;
         if (this.pending()) return false;
         if (task.depth !== null) this.cycle(syntax, task.depth, site, false, reports, null);
         else this.waiting = Request.signature(task.id, site);

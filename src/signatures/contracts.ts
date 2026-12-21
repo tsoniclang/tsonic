@@ -4,7 +4,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { Error, invalidRange, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -14,7 +14,7 @@ import { supportsCopy } from "../types/relations.js";
 import { inputPosition, type Substitutions } from "../types/substitution.js";
 import type { Annotations, SignatureFormation } from "./annotations.js";
 
-export class Contract {
+export class Contract implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly head: NodeId;
     readonly receiver: TypeId;
@@ -66,7 +66,7 @@ export class Contracts {
         this.byType = new PairIndex();
     }
 
-    atHead(head: owned<NodeId>): borrow<Contract> {
+    atHead(head: NodeId): Contract {
         const index = this.heads.lookup(head.index(), 0);
         if (index === null) throw new Error("Missing contract head");
         return rowAt(this.claims, index);
@@ -76,14 +76,11 @@ export class Contracts {
 
     group(index: owned<uint32>): borrow<ClaimGroup> { return rowAt(this.groups, index); }
 
-    inGroup(group: ClaimGroup, slot: uint32): borrow<Contract> {
+    inGroup(group: ClaimGroup, slot: uint32): Contract {
         return rowAt(this.claims, group.position(slot));
     }
 
-    forType(type: owned<TypeId>): borrow<ClaimGroup> | null {
-        const index = this.byType.lookup(type.index(), 0);
-        return index === null ? null : rowAt(this.groups, index);
-    }
+    groupIndex(type: TypeId): uint32 | null { return this.byType.lookup(type.index(), 0); }
 
     private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
@@ -170,8 +167,9 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
 export function matchingClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
     actual: TypeId, owner: DeclarationId, argumentsList: TypeList, patterns: boolean, reports: mut<Reports>, site: Span): NodeId | null {
     const nominal = types.kind(actual) === "Nominal";
-    const offered = claims.forType(receiver);
-    if (offered === null) return null;
+    const group = claims.groupIndex(receiver);
+    if (group === null) return null;
+    const offered = claims.group(group);
     for (let index: uint32 = 0; index < offered.count(); index += 1) {
         if (!reports.admitWork("conformance", 1, site)) return null;
         const claim = claims.inGroup(offered, index);
@@ -233,8 +231,8 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         let context: Environment | null = null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const transfer = types.transferBound(owner, slot);
-            const required = claims.forType(types.parameter(owner, slot));
-            if (transfer === null && required === null && !types.threadConstrained(owner, slot)) continue;
+            const group = claims.groupIndex(types.parameter(owner, slot));
+            if (transfer === null && group === null && !types.threadConstrained(owner, slot)) continue;
             const binder = syntax.child(parameters, slot);
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
@@ -244,7 +242,8 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
                 continue;
             }
-            if (required === null) continue;
+            if (group === null) continue;
+            const required = claims.group(group);
             if (context === null) {
                 context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
                 if (reports.stopped()) return false;
@@ -267,10 +266,12 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
 
 export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substitutions: mut<Substitutions>,
     required: TypeId, candidate: TypeId, parent: Environment, rename: Environment, reports: mut<Reports>, site: Span): boolean {
-    const added = claims.forType(candidate);
-    if (added === null) return true;
-    const offered = claims.forType(required);
-    if (offered === null) return false;
+    const candidateGroup = claims.groupIndex(candidate);
+    if (candidateGroup === null) return true;
+    const requiredGroup = claims.groupIndex(required);
+    if (requiredGroup === null) return false;
+    const added = claims.group(candidateGroup);
+    const offered = claims.group(requiredGroup);
     for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
         if (!reports.admitWork("conformance", 1, site)) return false;
         const extra = claims.inGroup(added, slot).environment;

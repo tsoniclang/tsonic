@@ -75,7 +75,7 @@ export class HeaderInputs {
     }
 
     failed(id: DeclarationId): boolean {
-        const key = this.lookup(id, false);
+        const key = this.forDeclaration(id);
         return key !== null && this.task(key).failed;
     }
 
@@ -85,12 +85,13 @@ export class HeaderInputs {
         this.byOwner = new PairIndex();
     }
 
-    pending(id: owned<DeclarationId>): borrow<HeaderTask> | null {
-        if (rowCount(this.tasks) === 0) return null;
-        const key = this.lookup(id, false);
-        if (key === null) return null;
-        const task = this.task(key);
-        return task.done ? null : task;
+    forDeclaration(id: DeclarationId): HeaderId | null {
+        return rowCount(this.tasks) === 0 ? null : this.lookup(id, false);
+    }
+
+    pending(id: DeclarationId): boolean {
+        const key = this.forDeclaration(id);
+        return key !== null && !this.task(key).done;
     }
 
     private add(this: mut<HeaderInputs>, id: DeclarationId, domain: boolean, input: Prerequisite): void {

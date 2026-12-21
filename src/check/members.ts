@@ -69,8 +69,9 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
 
 function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId,
     type: TypeId, builder: mut<BodyBuilder>, reports: mut<Reports>): Methods | null {
-    const group = headers.contracts.forType(type);
-    if (group === null) return null;
+    const position = headers.contracts.groupIndex(type);
+    if (position === null) return null;
+    const group = headers.contracts.group(position);
     const name = syntax.child(node, 1);
     const site = syntax.span(name);
     if (!reports.admitWork("candidate", group.count(), site)) return null;
@@ -139,7 +140,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         reports.report(Finding.member("FIELD02", syntax.span(name), related));
         return null;
     }
-    if (!builder.preparation.requireHeader(syntax, headers.inputs.pending(member), name, reports)) return null;
+    if (!builder.preparation.requireHeader(syntax, headers.inputs, member, name, reports)) return null;
     if (!headers.resolved(member)) return null;
     const declaration = bindings.definition(member);
     const type = shared ? headers.declaredType(member)
