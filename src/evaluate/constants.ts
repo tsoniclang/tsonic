@@ -17,7 +17,10 @@ import { aggregate, type ConstantNumber, type ConstantValue, InterfaceValue, isC
 import { createArray } from "./collections.js";
 import { captured, executionTrail, failure, propagate, propagateFault } from "./continuations.js";
 import { Functions } from "./functions.js";
-import { at, decision, Delivery, eligible, type Fact, Frame, frameBytes, scalarBytes, scratchBytes } from "./frame.js";
+import {
+    at, bindingInput, decision, Delivery, eligible, type Fact, Frame, frameBytes, type InputMode, mutableInput,
+    ownerInput, readInput, scalarBytes, scratchBytes, valueInput
+} from "./frame.js";
 import { drain, leave, release, type Step } from "./release.js";
 import { Layouts, transfer } from "./storage.js";
 
@@ -141,7 +144,7 @@ export class ScalarFacts {
         if (!eligible(syntax, types, initial, request !== null, false, builder.instances, this.owner)) return request === null ? "Dynamic" : failure(syntax, request, root, stack, "CONST03", reports);
 
         if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
-        appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner));
+        appendRow(stack, new Frame(root, initial, true, site, false, 1, null, this.owner, valueInput));
         return this.execute(syntax, builder, types, stack, reports, demand, truth);
     }
 
@@ -178,7 +181,7 @@ export class ScalarFacts {
                     }
                     const active = frame.active + 1 + call.depth();
                     if (!reports.admitEvaluation(site, active, true, frameBytes)) return null;
-                    appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization));
+                    appendRow(stack, new Frame(child, action, true, site, false, active + 1, call, call.specialization, valueInput));
                 } else {
                     const error = call === null ? null : call.takeFailure();
                     if (error !== null) {
@@ -229,7 +232,7 @@ export class ScalarFacts {
                 return builder.preparation.pending() ? this.suspend(builder, stack, frame.active, reports) : null;
             }
             let child = frame.input(syntax, builder, request !== null, this.initializers);
-            let owningArgument = false;
+            let selected: InputMode | null = null;
             if (frame.action.kind === "FixedArrayZero" || frame.action.kind === "FixedArrayElements") {
                 if (frame.first === null) {
                     const type = frame.specialization === null ? frame.action.type : builder.instances.request(frame.specialization).type(types, frame.action.type);
@@ -242,7 +245,7 @@ export class ScalarFacts {
             if (action.kind === "InitializeField" && child !== null && frame.next === 1) {
                 const target = decision(builder, syntax.ungroup(syntax.child(frame.node, 0)));
                 if (target.kind !== "FieldPlace") throw new Error("Missing initialized field");
-                if (target.installation !== "Value") frame.borrowing = "Bind";
+                if (target.installation !== "Value") selected = bindingInput;
             }
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
@@ -267,9 +270,10 @@ export class ScalarFacts {
                 if (child !== null) {
                     const first = syntax.firstArgument(frame.node);
                     const passing = frame.next < first ? null : types.parameterAccess(signature, frame.next - first);
-                    owningArgument = passing === "OwnedArgument"
-                        || (passing === null && action.kind === "MethodCall" && action.target.access === "Owned");
-                    if (passing === "MutArgument") {
+                    if (passing === "OwnedArgument"
+                        || (passing === null && action.kind === "MethodCall" && action.target.access === "Owned")) {
+                        selected = ownerInput;
+                    } else if (passing === "MutArgument") {
                         const actual = syntax.ungroup(child);
                         const place = decision(builder, actual);
                         if (frame.environment !== null && frame.environment.captures === null
@@ -281,10 +285,10 @@ export class ScalarFacts {
                             frame.next += 1;
                             continue;
                         }
-                        frame.borrowing = "Mut";
-                    } else if (passing === "ReadArgument" && binding.count() !== 0) frame.borrowing = "Read";
+                        selected = mutableInput;
+                    } else if (passing === "ReadArgument" && binding.count() !== 0) selected = readInput;
                     else if (passing === null && action.kind === "MethodCall" && action.target.access !== "Owned"
-                        && (action.target.access === "Mut" || binding.count() !== 0)) frame.borrowing = "Read";
+                        && (action.target.access === "Mut" || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
                 } else if (frame.callable !== null && syntax.kind(frame.callable.site) === "Arrow") {
                     const arrow = frame.callable.site;
@@ -372,6 +376,7 @@ export class ScalarFacts {
                 const staticInput = frame.staticInput || (environment === null
                     && (frame.action.kind === "LocalRead" || frame.action.kind === "LocalCopy"));
                 if (request !== null && !enabled && !staticInput) continue;
+                const mode = selected ?? frame.delivery();
                 const slot = environment === null ? this.index.lookup(child.index(), answer) : null;
                 if (slot !== null) {
                     const fact = rowAt(this.values, slot);
@@ -380,7 +385,7 @@ export class ScalarFacts {
                     }
                     if (fact === "Dynamic") return this.dynamic(stack, builder.preparation.trial(),
                         this.index.lookup(child.index(), deferred) !== null);
-                    frame.take(enabled ? fact : null, null);
+                    frame.take(enabled ? fact : null, null, mode);
                     continue;
                 }
                 if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
@@ -407,8 +412,7 @@ export class ScalarFacts {
                 }
                 const active = frame.active + (frame.invocation === null ? 0 : frame.invocation.depth());
                 if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
-                const next = new Frame(child, action, enabled, input, staticInput, active + 1, environment, specialization);
-                next.demand = owningArgument ? "Owned" : frame.delivery();
+                let next = new Frame(child, action, enabled, input, staticInput, active + 1, environment, specialization, mode);
                 if (!frame.running && frame.action.kind !== "ConstantRead" && frame.action.kind !== "Comptime") {
                     next.region = frame.region ?? frame;
                 }
@@ -536,8 +540,8 @@ export class ScalarFacts {
             if (readsConstant || parent.action.kind === "LocalRead" || parent.action.kind === "LocalCopy") {
                 this.remember(finished.node, value);
             }
-            if (finished.forwarded !== null && finished.demand === "Owned") parent.handoff(finished.forwarded);
-            parent.take(value, finished.cell);
+            if (finished.forwarded !== null && finished.demand.owning()) parent.handoff(finished.forwarded);
+            parent.take(value, finished.cell, finished.demand);
         }
         return "Continue";
     }

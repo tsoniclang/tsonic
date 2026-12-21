@@ -71,6 +71,13 @@ Opening a field in a borrowed, owned or explicitly moved view reaches the
 same checked referent. The input contract is permission to keep that
 location, not a recipe to choose one origin at runtime.
 
+Select each input's delivery once when requesting it. Retain that
+selection across suspension and use it also for an immediate cached
+answer. A group or chosen arm passes the need for a value, owner,
+projection or location to the inside. Only the original consumer can
+install a loan field or bind a particular formal parameter. Delivering
+the inner expression cannot perform that outer installation.
+
 An explicit move uses a projected location once to empty the source.
 Deliver the moved owner without that location, including when a read
 input can lend the received value during this expression. In

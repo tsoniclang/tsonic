@@ -7,7 +7,7 @@ import type { InstanceId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { NumericFault } from "../model/operators.js";
 import { ChargeSite } from "../model/limits.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
@@ -16,11 +16,32 @@ import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Callable, ConstantNumber, ConstantText, LanguageError, type Location, type RuntimeValue } from "../types/value.js";
 
 export type Fact = RuntimeValue | "Dynamic" | "Fault";
-type Demand = "Value" | "Owned" | "Projection" | "Location";
 
-function needsCell(demand: Demand): boolean {
-    return demand === "Projection" || demand === "Location";
+export class InputMode implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 6) throw new Error("Unknown evaluation input");
+        this.code = code;
+    }
+
+    owning(): boolean { return this.code === 1; }
+    needsCell(): boolean { return this.code >= 2; }
+    location(): boolean { return this.code >= 3; }
+    argument(): boolean { return this.code === 4 || this.code === 5; }
+    exclusive(): boolean { return this.code === 5; }
+    installation(): boolean { return this.code === 6; }
+
+    forwarded(): InputMode { return this.location() ? locationInput : this; }
 }
+
+export const valueInput = new InputMode(0);
+export const ownerInput = new InputMode(1);
+const projectionInput = new InputMode(2);
+const locationInput = new InputMode(3);
+export const readInput = new InputMode(4);
+export const mutableInput = new InputMode(5);
+export const bindingInput = new InputMode(6);
 
 function number(value: RuntimeValue): NumericBits {
     if (value === true || value === false || value === "Absence" || value.kind !== "Number") {
@@ -115,33 +136,31 @@ export class Frame {
     readonly specialization: InstanceId | null;
     readonly environment: Activation | null;
     readonly invocation: Activation | null;
-    borrowing: "Mut" | "Read" | "Bind" | null;
     private referent: Location | null;
     cell: Location | null;
     captured: Location | null;
     callable: Callable | null;
     witness: uint32 | null;
-    demand: Demand;
+    readonly demand: InputMode;
     running: boolean;
     next: uint32;
     first: Fact | null;
     last: Fact | null;
 
     constructor(node: NodeId, action: Action, enabled: boolean, site: ChargeSite, staticInput: boolean,
-        active: uint32, environment: Activation | null, specialization: InstanceId | null) {
+        active: uint32, environment: Activation | null, specialization: InstanceId | null, demand: InputMode) {
         this.kind = "Expression";
         this.region = null;
         this.temporaries = null;
         this.prepared = null;
         this.forwarded = null;
         this.pending = null;
-        this.borrowing = null;
         this.referent = null;
         this.cell = null;
         this.captured = null;
         this.callable = null;
         this.witness = null;
-        this.demand = "Value";
+        this.demand = demand;
         this.running = false;
         this.first = null;
         this.last = null;
@@ -197,7 +216,7 @@ export class Frame {
             || (value.kind !== "Callable" && value.kind !== "Interface" && !aggregate(value))) return true;
         const release = builder.releaseAt(this.node, this.specialization);
         if (release === null || release.role !== "Temporary") return true;
-        if (this.region === null && this.demand === "Owned") return true;
+        if (this.region === null && this.demand.owning()) return true;
         if (!reports.admitEvaluationBytes(this.site, 32)) return false;
         const owner = this.region ?? this;
         this.forwarded = new Temporary(this.node, value, owner.temporaries);
@@ -229,37 +248,36 @@ export class Frame {
         return this.next < syntax.childCount(this.node) ? syntax.child(this.node, this.next) : null;
     }
 
-    delivery(): Demand {
-        if (this.borrowing !== null) return "Location";
+    delivery(): InputMode {
         if (this.running) {
-            if (this.invocation === null || !this.invocation.returning()) return "Value";
-            return this.invocation.loan ? "Location" : "Owned";
+            if (this.invocation === null || !this.invocation.returning()) return valueInput;
+            return this.invocation.loan ? locationInput : ownerInput;
         }
-        if (this.action.kind === "BindLocal") return this.action.access === "Value" ? "Owned" : "Location";
+        if (this.action.kind === "BindLocal") return this.action.access === "Value" ? ownerInput : locationInput;
         if (this.action.kind === "InitializeLocal" || this.action.kind === "ConditionalLocalWrite"
             || this.action.kind === "ReplaceLocal" || this.action.kind === "InitializeParameter"
             || this.action.kind === "ConditionalParameterWrite" || this.action.kind === "ReplaceParameter"
             || this.action.kind === "FixedArrayElements") {
-            return "Owned";
+            return ownerInput;
         }
-        if (this.action.kind === "Conditional") return this.next > 1 ? this.demand : "Value";
-        if (this.action.kind === "Coalesce" || this.action.kind === "Group") return this.demand;
-        if (this.action.kind === "ExplicitMove") return "Projection";
+        if (this.action.kind === "Conditional") return this.next > 1 ? this.demand.forwarded() : valueInput;
+        if (this.action.kind === "Coalesce" || this.action.kind === "Group") return this.demand.forwarded();
+        if (this.action.kind === "ExplicitMove") return projectionInput;
         if (this.action.kind === "ReplaceIndex" || this.action.kind === "InitializeField"
             || this.action.kind === "ConditionalFieldWrite" || this.action.kind === "ReplaceField") {
-            return this.next === 1 ? "Projection" : "Owned";
+            return this.next === 1 ? projectionInput : ownerInput;
         }
-        if (this.action.kind === "OperatorUpdate" || this.action.kind === "Compound") return this.next === 1 ? "Projection" : "Value";
-        return "Value";
+        if (this.action.kind === "OperatorUpdate" || this.action.kind === "Compound") return this.next === 1 ? projectionInput : valueInput;
+        return valueInput;
     }
 
-    take(this: mut<Frame>, value: Fact | null, cell: Location | null): void {
-        if (this.borrowing === "Bind") {
+    take(this: mut<Frame>, value: Fact | null, cell: Location | null, mode: InputMode): void {
+        if (mode.installation()) {
             if (cell === null || this.action.kind !== "InitializeField") throw new Error("Missing checked field origin");
             this.referent = cell;
         }
-        else if (!this.running && needsCell(this.delivery())
-            && (this.borrowing === null || (this.action.kind === "OperatorUpdate" && this.next === 1))) this.cell = cell;
+        else if (!this.running && mode.needsCell()
+            && (!mode.argument() || (this.action.kind === "OperatorUpdate" && this.next === 1))) this.cell = cell;
         if (this.action.kind === "FixedArrayElements") {
             const array = this.first;
             if (array === null || array === true || array === false || array === "Absence" || array === "Fault"
@@ -284,13 +302,12 @@ export class Frame {
                     this.invocation.installReceiver(value.payload);
                 } else {
                     if (value === null || !aggregate(value)) throw new Error("Missing instance receiver");
-                    this.invocation.installReceiver(this.borrowing !== null && cell !== null ? cell : value);
+                    this.invocation.installReceiver(mode.argument() && cell !== null ? cell : value);
                 }
             } else {
-                if (value === null || (this.borrowing === "Mut" && cell === null)) throw new Error("Missing selected argument");
-                this.invocation.argument(this.borrowing !== null && cell !== null ? cell : value);
+                if (value === null || (mode.exclusive() && cell === null)) throw new Error("Missing selected argument");
+                this.invocation.argument(mode.argument() && cell !== null ? cell : value);
             }
-            this.borrowing = null;
             return;
         }
         if (this.next === 1) this.first = value;
@@ -358,7 +375,7 @@ export class Frame {
             || action.kind === "OperatorUpdate" || action.kind === "ValueCall") return action.resultCopy;
         return action.kind === "LocalCopy" || action.kind === "ParameterCopy" || action.kind === "ExplicitCopy"
             || action.kind === "IndexCopy" || action.kind === "FieldCopy" || action.kind === "ReceiverCopy"
-            || (action.kind === "ConstantRead" && action.owned) || (action.kind === "Comptime" && this.demand === "Owned");
+            || (action.kind === "ConstantRead" && action.owned) || (action.kind === "Comptime" && this.demand.owning());
     }
 
     complete(this: mut<Frame>, syntax: Syntax, builder: BodyBuilder, types: Types, codec: mut<FloatCodec>,
@@ -366,14 +383,14 @@ export class Frame {
         const action = this.action;
         if (!this.enabled) return null;
         if (this.captured !== null) {
-            if (needsCell(this.demand)) this.cell = this.captured;
+            if (this.demand.needsCell()) this.cell = this.captured;
             return this.captured.read();
         }
         const left = this.first;
         const right = this.last;
         if (left === "Dynamic" || right === "Dynamic") throw new Error("Dynamic subexpression in constant");
         if (left === "Fault" || right === "Fault") return "Fault";
-        if (this.demand === "Location" && this.environment !== null && (action.kind === "ParameterRead"
+        if (this.demand.location() && this.environment !== null && (action.kind === "ParameterRead"
             || action.kind === "LocalRead" || action.kind === "Receiver")) {
             if (!reports.admitEvaluationBytes(this.site, scalarBytes)) return null;
             this.cell = this.environment.address(action);
@@ -404,7 +421,7 @@ export class Frame {
                 position = right.kind === "Fin" ? right.index : number(right).low;
                 if (position >= left.count) return "Bounds";
             }
-            if (needsCell(this.demand)) {
+            if (this.demand.needsCell()) {
                 if (!reports.admitEvaluationBytes(this.site, left.fill === null ? 16 : 48)) return null;
                 this.cell = left.address(position);
             }
