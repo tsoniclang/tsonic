@@ -207,6 +207,7 @@ export class Initialization {
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
                 return this.places().root(syntax.parameter(owner, action.parameter), action.storage);
             case "Receiver": case "ReceiverCopy": return this.places().root(owner, action.type);
+            case "IndexRead": case "IndexCopy": case "IndexPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace": return action.place;
             default: return null;
         }
@@ -251,7 +252,8 @@ export class Initialization {
             }
             return;
         }
-        if (action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "ParameterRead"
+        if (action.kind !== "IndexRead" && action.kind !== "IndexCopy"
+            && action.kind !== "FieldRead" && action.kind !== "FieldCopy" && action.kind !== "ParameterRead"
             && action.kind !== "ParameterCopy" && action.kind !== "LocalRead" && action.kind !== "LocalCopy") return;
         if (action.type.index() === action.storage.index()) return;
         const place = this.locate(syntax, owner, action);
@@ -301,7 +303,8 @@ export class Initialization {
     invalidate(this: mut<Initialization>, place: Place | null, whole: boolean, site: Span, reports: mut<Reports>,
         effect: InputId | null = null): boolean {
         if (place === null) return true;
-        if (whole) this.restoreType(place, effect);
+        if (place.uncertain !== null) place = place.uncertain;
+        else if (whole) this.restoreType(place, effect);
         const paths = this.paths;
         if (paths === null || paths.trackedChildren(place) === null) return true;
         const pending = new List<Place>();

@@ -27,7 +27,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue) === "Never" ? "Else" : types.kind(whenFalse) === "Never" ? "Then" : "Either";
     const place = writes.locate(syntax, owner, builder.action(syntax.ungroup(subject)));
-    return new Edges(outcome, place === null ? null : new Refinement(place, whenTrue, whenFalse, syntax.span(subject), syntax.span(subject), null));
+    return new Edges(outcome, place === null || place.uncertain !== null ? null : new Refinement(place, whenTrue, whenFalse, syntax.span(subject), syntax.span(subject), null));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,

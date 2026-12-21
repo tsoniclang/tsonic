@@ -1,3 +1,4 @@
+import { selectIndex } from "./indexing.js";
 import { prepareInputs } from "./static-inputs.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -18,7 +19,7 @@ import { arithmetic, type Candidates, candidatesFor, checkCount, updateOperator 
 import { Alternatives, type Methods } from "./selection.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
-import { assignField, receiver, selectMember } from "./members.js";
+import { assignProjection, receiver, selectMember } from "./members.js";
 import { PendingLiteral, PendingOperands, prepareLiteral, resolveOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, Branch, ClassQualifier, Coalesce, ConstantRead, type Construction, type ExitKind, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
@@ -85,6 +86,7 @@ class Visit {
     childType(this: mut<Visit>, syntax: Syntax, bindings: Bindings, headers: Headers, builder: mut<BodyBuilder>,
         reports: mut<Reports>): TypeId | null {
         const kind = syntax.kind(this.node);
+        if (kind === "Index" && this.next === 1) return headers.types().primitive("UInt32");
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Return" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
             || this.callee?.kind === "OverflowScope" || this.callee?.kind === "ComptimeOperation") return this.expected;
@@ -398,6 +400,8 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
         case "Construct": return checkConstruction(syntax, bindings, types, node, builder, visit.construction, visit.literals, reports);
         case "This": return receiver(syntax, bindings, owner, headers, node, visit.position === "Receiver",
             visit.resultPosition, initialization, reports);
+        case "Index": return selectIndex(syntax, bindings, owner, headers, node, builder, locals,
+            visit.destination(), visit.resultPosition, reports);
         case "Member": return selectMember(syntax, bindings, owner, headers, node, builder, locals.writes,
             visit.destination(), visit.position === "Callee", visit.position === "Receiver", visit.resultPosition, reports);
         case "Let":
@@ -420,7 +424,7 @@ function decide(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Dec
                 return new ParameterAccess("ReplaceParameter", types.primitive("Void"), place.parameter, place.storage);
             }
             return place?.kind === "LocalPlace" ? locals.assign(syntax, types, builder, node, place, reports)
-                : assignField(syntax, bindings, headers, node, builder, locals.writes, reports);
+                : assignProjection(syntax, bindings, headers, node, builder, locals.writes, reports);
         }
         case "ValueName": return name(syntax, bindings, owner, headers, builder, visit, locals, reports);
         case "GroupedExpression": {

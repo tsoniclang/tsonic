@@ -36,6 +36,7 @@ class Release {
 }
 
 class Grant {
+    readonly kind: "Grant" = "Grant";
     readonly operand: Operand;
     readonly place: Place;
 
@@ -45,8 +46,10 @@ class Grant {
     }
 
     overlaps(other: Place): boolean {
-        if (this.operand.access === "Address") return other.depth < this.place.depth && other.contains(this.place);
-        return this.place.depth <= other.depth ? this.place.contains(other) : other.contains(this.place);
+        if (this.operand.access === "Address" && other.depth >= this.place.depth) return false;
+        const left = this.place.uncertain ?? this.place;
+        const right = other.uncertain ?? other;
+        return left.depth <= right.depth ? left.contains(right) : right.contains(left);
     }
 }
 
@@ -70,8 +73,9 @@ class Grants {
             const prior = this.active.at(index);
             if (!exclusive && prior.operand.access !== "Mut") continue;
             if (prior.place.root.index() !== place.root.index()) continue;
-            const earlier = prior.place.depth;
-            const distance = earlier < place.depth ? place.depth - earlier : earlier - place.depth;
+            const earlier = (prior.place.uncertain ?? prior.place).depth;
+            const later = (place.uncertain ?? place).depth;
+            const distance = earlier < later ? later - earlier : earlier - later;
             if (!reports.admitWork("access", distance, site)) return false;
             if (prior.overlaps(place)) {
                 reports.report(Finding.access("ACCESS03", site, syntax.span(prior.operand.site)));
@@ -85,7 +89,7 @@ class Grants {
     }
 }
 
-type Task = Operand | Release;
+type Task = Operand | Release | Grant;
 
 function scheduleCall(syntax: Syntax, bindings: Bindings, headers: Headers, pending: mut<List<Task>>,
     node: NodeId, action: Action, signature: TypeId): void {
@@ -153,6 +157,10 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
             held.release(task.mark);
             continue;
         }
+        if (task.kind === "Grant") {
+            if (!held.acquire(syntax, task.operand, task.place, reports)) return false;
+            continue;
+        }
         const site = syntax.span(task.site);
         if (!reports.admitWork("access", 1, site)) return false;
         let node = syntax.ungroup(task.site);
@@ -179,16 +187,24 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         }
 
         if (place !== null) {
-            if (!held.acquire(syntax, task, place, reports)) return false;
-            continue;
+            if (!place.indexed) {
+                if (!held.acquire(syntax, task, place, reports)) return false;
+                continue;
+            }
+            pending.append(new Grant(task, place));
+            pending.append(held.untilReturn());
+            if (!held.acquire(syntax, new Operand(task.site, "Address", null, null), place, reports)) return false;
         }
-        while (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy") {
+        while (action.kind === "FieldRead" || action.kind === "FieldPlace" || action.kind === "FieldCopy"
+            || action.kind === "IndexRead" || action.kind === "IndexPlace" || action.kind === "IndexCopy") {
             if (!reports.admitWork("access", 1, site)) return false;
+            if (syntax.kind(node) === "Index") pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
             node = syntax.ungroup(syntax.child(node, 0));
             action = builder.action(node);
             if (action === null) return false;
         }
 
+        if (place !== null) continue;
         if (action.kind === "Branch") {
             const test = syntax.kind(node) === "If" ? syntax.child(node, 0) : syntax.loopTest(node);
             if (test !== null) {
@@ -205,7 +221,7 @@ export function checkAccess(syntax: Syntax, bindings: Bindings, headers: Headers
         } else if (signature !== null) {
             pending.append(held.untilReturn());
             scheduleCall(syntax, bindings, headers, pending, node, action, signature);
-        } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
+        } else if (action.kind === "OperatorUpdate" || action.kind === "Compound" || action.kind === "ReplaceIndex" || action.kind === "ReplaceField" || action.kind === "InitializeField" || action.kind === "ConditionalFieldWrite") {
             pending.append(held.untilReturn());
             pending.append(new Operand(syntax.child(node, 1), "Evaluate", null, null));
             pending.append(new Operand(syntax.child(node, 0), action.kind === "Compound" || action.kind === "OperatorUpdate" ? "Mut" : "Address", null, null));

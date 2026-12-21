@@ -59,6 +59,12 @@ export class Instance {
         return new TypeId(resolved);
     }
 
+    recordIndex(this: mut<Instance>, node: NodeId, value: uint32): void {
+        if (this.images.insert(node.index(), 1, value) !== null) throw new Error("Repeated fixed index");
+    }
+
+    constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
+
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
         if (this.tests.insert(node.index(), 0, this.partitions.count()) !== null) throw new Error("Repeated type test");
         this.partitions.append(partition);

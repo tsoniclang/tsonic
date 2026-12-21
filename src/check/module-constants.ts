@@ -1,3 +1,4 @@
+import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
@@ -62,7 +63,7 @@ export class ModuleValues {
             frame.next += 1;
             const form = syntax.kind(site);
             if (form !== "ValueName") {
-                if (form === "ShiftLeft" || form === "ShiftRight") this.counts.append(site);
+                if (form === "Index" || form === "ShiftLeft" || form === "ShiftRight") this.counts.append(site);
                 continue;
             }
             const target = bindings.expressionValue(syntax, owner, site);
@@ -100,10 +101,12 @@ export class ModuleValues {
         this.facts.request(syntax, builder, headers.types(), site, reports);
     }
 
-    checkShifts(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {
+    checkBounds(this: mut<ModuleValues>, syntax: Syntax, headers: Headers, builder: BodyBuilder, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.counts.count(); position += 1) {
             const site = this.counts.at(position);
             const action = builder.action(site);
+            if ((action?.kind === "IndexRead" || action?.kind === "IndexCopy") && action.index === "Dynamic"
+                && !checkIndex(syntax, builder, headers.types(), this.facts, site, null, reports) && reports.stopped()) return false;
             if (action?.kind === "Arithmetic" && shift(action.operator)
                 && !checkCount(syntax, builder, headers.types(), this.facts, site, action, reports) && reports.stopped()) return false;
         }

@@ -80,7 +80,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: H
     if (update) {
         const place = builder.action(syntax.ungroup(first));
         if (place === null && (literals === null || literals.at(0) === null)) return null;
-        if (place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace" && place?.kind !== "ParameterPlace") {
+        if (place?.kind !== "IndexPlace" && place?.kind !== "LocalPlace" && place?.kind !== "FieldPlace" && place?.kind !== "ParameterPlace") {
             reports.report(Finding.member("FIELD06", syntax.span(first), null));
             return null;
         }
@@ -129,7 +129,7 @@ export function checkCount(syntax: Syntax, builder: BodyBuilder, types: Types, f
     }
     const width = widthOf(action.domain);
     if (value.bits.low < width) return true;
-    reports.report(Finding.shift(syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low,
+    reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low,
         facts.specialization()));
     return false;
 }

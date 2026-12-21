@@ -18,7 +18,7 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
     | "TypeParameters" | "TypeParameter" | "TypeParameterName";
 
 type JumpKind = "Break" | "Continue";
-type Evaluation = "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
+type Evaluation = "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "AndThen" | "OrElse"
     | "Equal" | "NotEqual" | "Conditional" | "Return" | "Discard";
 type FieldUse = "ConditionalFieldWrite" | "FieldName" | "InitializeField" | "ReplaceField";
 type Projection = "FieldRead" | "FieldCopy" | "FieldPlace";
@@ -29,7 +29,7 @@ export type UseKind = HeaderUse | Action["kind"];
 export type ExitKind = JumpKind | "Normal" | "Return" | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | TypeTest | PatternTarget
     | Branch | CopyTarget | ExplicitCopy | MoveTarget | ExplicitMove | LocalAction | MethodCall | MethodSelection | Construction | FieldAction
-    | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
+    | IndexSelection | FieldSelection | Arithmetic | OverflowAction | NumericAction | EvaluationAction | ParameterAccess | NamedFunction
     | SourceCall | ValueCall | ConversionTarget | Conversion;
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
@@ -204,6 +204,23 @@ export class MethodCall {
         if (target.kind !== "MethodTarget") throw new Error("Missing method target");
         this.type = type;
         this.target = target;
+    }
+}
+
+export class IndexSelection {
+    readonly kind: "IndexRead" | "IndexCopy" | "IndexPlace";
+    readonly type: TypeId;
+    readonly storage: TypeId;
+    readonly place: Place | null;
+    readonly index: uint32 | "Dynamic" | "Bounded";
+
+    constructor(kind: "IndexRead" | "IndexCopy" | "IndexPlace", type: TypeId, storage: TypeId, place: Place | null,
+        index: uint32 | "Dynamic" | "Bounded") {
+        this.kind = kind;
+        this.type = type;
+        this.storage = storage;
+        this.place = place;
+        this.index = index;
     }
 }
 

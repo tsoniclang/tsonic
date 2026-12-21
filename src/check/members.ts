@@ -40,6 +40,10 @@ export function writable(syntax: Syntax, bindings: Bindings, headers: Headers, c
             return headers.types().parameterAccess(headers.callableType(caller), base.parameter) === "MutArgument";
         }
         if (base?.kind === "LocalRead" || base?.kind === "LocalPlace") return syntax.kind(base.local) !== "Const";
+        if (base?.kind === "IndexRead" || base?.kind === "IndexPlace") {
+            node = syntax.ungroup(syntax.child(node, 0));
+            continue;
+        }
         if ((base?.kind !== "FieldRead" && base?.kind !== "FieldPlace")
             || syntax.readonlyField(bindings.definition(base.field))) return false;
         node = syntax.ungroup(syntax.child(node, 0));
@@ -160,20 +164,19 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     return new FieldSelection(destination !== null ? "FieldPlace" : owned ? "FieldCopy" : "FieldRead", view, member, type, place);
 }
 
-export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: BodyBuilder,
-    writes: mut<Initialization>, reports: mut<Reports>): FieldAction | null {
+export function assignProjection(syntax: Syntax, bindings: Bindings, headers: Headers, node: NodeId, builder: BodyBuilder,
+    writes: mut<Initialization>, reports: mut<Reports>): FieldAction | EvaluationAction | null {
     const left = syntax.child(node, 0);
     const projection = syntax.ungroup(left);
     const place = builder.action(projection);
     if (place === null) return null;
-    if (place.kind !== "FieldPlace") {
+    if (place.kind !== "FieldPlace" && place.kind !== "IndexPlace") {
         reports.report(Finding.member("FIELD06", syntax.span(left), null));
         return null;
     }
-    const field = place.field;
     const base = syntax.ungroup(syntax.child(projection, 0));
-    const constructing = writes.owner !== null && builder.action(base)?.kind === "Receiver" ? writes : null;
-    const related = syntax.span(bindings.nameNode(field));
+    const field = place.kind === "FieldPlace" ? place.field : null;
+    const related = syntax.span(field === null ? base : bindings.nameNode(field));
     const right = syntax.child(node, 1);
     const value = builder.action(right);
     if (value === null) return null;
@@ -185,6 +188,8 @@ export function assignField(syntax: Syntax, bindings: Bindings, headers: Headers
         return null;
     }
     if (!writes.invalidate(place.place, true, syntax.span(node), reports)) return null;
+    if (field === null) return new EvaluationAction("ReplaceIndex", types.primitive("Void"));
+    const constructing = writes.owner !== null && builder.action(base)?.kind === "Receiver" ? writes : null;
     const state = constructing === null ? writes.refill(place.place, syntax.span(left), reports) : constructing.installField(field);
     if (state === null) return null;
     const action = state === "Empty" ? "InitializeField" : state === "Partial" ? "ConditionalFieldWrite" : "ReplaceField";

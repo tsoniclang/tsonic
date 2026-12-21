@@ -139,7 +139,7 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const value = pending.at(slot);
         if (value === null) continue;
-        const target = shifted && slot === 1 ? types.primitive("UInt32")
+        const target = (shifted || kind === "Index") && slot === 1 ? types.primitive("UInt32")
             : kind === "Conditional" && slot === 0 ? null : context;
         value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);
         if (reports.stopped()) return;

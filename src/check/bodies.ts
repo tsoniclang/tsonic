@@ -1,3 +1,4 @@
+import { checkIndex } from "./indexing.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { checkCount } from "./arithmetic.js";
 import { Demand, Expansion, Initializer, type Witness } from "./preparation.js";
@@ -132,7 +133,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 preparation.begin(new Demand(id, bindings.nameNode(id)));
             }
         } else if (!linked) {
-            if (!values.checkShifts(syntax, headers, builder, reports) || !headers.finishDomains(reports)) return null;
+            if (!values.checkBounds(syntax, headers, builder, reports) || !headers.finishDomains(reports)) return null;
             if (reports.hasErrors()) break;
             if (!linkRoots(syntax, headers, builder, reports)) {
                 if (!reports.stopped() && !reports.hasErrors()) throw new Error("Unresolved body demand");
@@ -190,8 +191,11 @@ function completeExpansion(syntax: Syntax, headers: Headers, builder: BodyBuilde
     while (expansion.countIndex < expansion.counts.count()) {
         const site = expansion.counts.at(expansion.countIndex);
         const action = builder.action(site);
-        if (action?.kind !== "Compound" && action?.kind !== "Arithmetic") throw new Error("Missing shift");
-        if (!checkCount(syntax, builder, headers.types(), facts, site, action, reports)) {
+        if (action === null) throw new Error("Missing bound operation");
+        const valid = action.kind === "Compound" || action.kind === "Arithmetic"
+            ? checkCount(syntax, builder, headers.types(), facts, site, action, reports)
+            : checkIndex(syntax, builder, headers.types(), facts, site, expansion.instance, reports);
+        if (!valid) {
             if (reports.stopped()) return false;
             if (builder.preparation.pending()) return true;
             expansion.valid = false;

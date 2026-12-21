@@ -74,6 +74,27 @@ Whole-array use overlaps every element. Assignments must not duplicate
 the base, subscript or right operand. Neither a successful bounds test nor
 a local spelling grants write authority.
 
+### Element operations
+
+Publish IndexRead, IndexCopy or IndexPlace on the original Index and
+ReplaceIndex on a plain write. Retain both the exact storage type and the
+current read type. The selected context owns the bounds decision:
+`indexMode()` is Constant for an established uint32, Bounded for a matching
+Fin and Dynamic for an unresolved expression. A template without the
+needed inputs must be examined again in each closed instance. Reject a
+constant outside the width with INDEX01 (exclusive limit, actual index,
+related base and, if present, specialization); reject incompatible inputs
+with INDEX02. A readonly base cannot authorize a write.
+
+Intern a constant element by base, index and element type. Identical
+source subscripts after different union tests can designate different
+storage types. Do not treat an arbitrary index as a stable cell; retain
+the last exact prefix for overlap and invalidation. Evaluate subscripts
+inside-out along a direct path, under earlier argument loans. Protect the
+base against replacement while resolving the address, then acquire the
+selected grant. A mutable call inside the subscript cannot revoke its
+own containing payload.
+
 ## Checks
 
 Exercise [C03–C08 and D04](../../TESTING.md) with aliases, module and

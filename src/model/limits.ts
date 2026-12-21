@@ -82,6 +82,8 @@ export type SourceCode =
     | "ACCESS03"
     | "MOVE01"
     | "MOVE02"
+    | "INDEX01"
+    | "INDEX02"
     | "NUM01"
     | "NUM02"
     | "NUM03"

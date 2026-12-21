@@ -9,12 +9,16 @@ export class Place {
     readonly storage: TypeId;
     readonly parent: Place | null;
     readonly depth: uint32;
+    readonly uncertain: Place | null;
+    readonly indexed: boolean;
 
-    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null) {
+    constructor(ordinal: uint32, root: NodeId, storage: TypeId, parent: Place | null, element: uint32 | "Dynamic" | null = null) {
         this.ordinal = ordinal;
         this.root = root;
         this.storage = storage;
         this.parent = parent;
+        this.indexed = element !== null || parent?.indexed === true;
+        this.uncertain = parent?.uncertain ?? (element === "Dynamic" ? parent : null);
         this.depth = parent === null ? 0 : parent.depth + 1;
     }
 
@@ -28,7 +32,9 @@ export class Place {
 
 export class Places {
     private roots = new PairIndex();
+    private steps: uint32 = 0;
     private fields = new PairIndex();
+    private elements: PairIndex | null = null;
     private projections = new PairIndex();
     private records = new List<Place>();
     private active = new PairIndex();
@@ -49,12 +55,27 @@ export class Places {
     }
 
     project(this: mut<Places>, parent: Place, field: DeclarationId, storage: TypeId): Place {
-        const next = this.fields.count();
-        const step = this.fields.insert(field.index(), storage.index(), next) ?? next;
+        return this.projected(parent, this.fields, field.index(), storage, null);
+    }
+
+    element(this: mut<Places>, parent: Place, index: uint32 | "Dynamic" | "Bounded", storage: TypeId): Place {
+        if (index === "Dynamic" || index === "Bounded") {
+            const place = new Place(this.records.count(), parent.root, storage, parent, "Dynamic");
+            this.records.append(place);
+            return place;
+        }
+        this.elements ??= new PairIndex();
+        return this.projected(parent, this.elements, index, storage, index);
+    }
+
+    private projected(this: mut<Places>, parent: Place, table: mut<PairIndex>, key: uint32, storage: TypeId,
+        element: uint32 | null): Place {
+        const step = table.insert(key, storage.index(), this.steps) ?? this.steps;
+        if (step === this.steps) this.steps += 1;
         const position = this.records.count();
         const previous = this.projections.insert(parent.ordinal, step, position);
         if (previous !== null) return this.records.at(previous);
-        const place = new Place(position, parent.root, storage, parent);
+        const place = new Place(position, parent.root, storage, parent, element);
         this.records.append(place);
         return place;
     }

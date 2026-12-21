@@ -38,6 +38,7 @@ function priority(form: Pending): uint32 {
     switch (form) {
         case "Construct":
         case "Call":
+        case "Index":
         case "GroupedExpression":
         case "Consequent": return 0;
         case "Conditional": return 1;
@@ -214,10 +215,10 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         const end = events.count();
         const applied = token === "Less" && callAngles(scanner, events, outer + pending.count(), reports);
         if (reports.stopped()) return false;
-        if (token === "LParen" || applied) {
+        if (token === "LParen" || token === "LBracket" || applied) {
             if (!reports.enter("expression", outer + pending.count(), scanner.span())) return false;
-            const callee = events.at(end - 1);
-            pending.append(new Operator("Call", end - callee.width, callee.span.start()));
+            const base = events.at(end - 1);
+            pending.append(new Operator(token === "LBracket" ? "Index" : "Call", end - base.width, base.span.start()));
             if (!scanner.scan(reports)) return false;
             needOperand = true;
             continue;
@@ -234,7 +235,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 needOperand = true;
                 continue;
             }
-            if (top !== "GroupedExpression" && top !== "Consequent" && top !== "Call" && top !== "Construct"
+            if (top !== "GroupedExpression" && top !== "Consequent" && top !== "Call" && top !== "Construct" && top !== "Index"
                 && (infix === null || priority(top) >= priority(infix))
                 && !(top === "Conditional" && token === "Question")) {
                 const operator = pending.pop();
@@ -258,7 +259,8 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             pending.append(new Operator("Conditional", operator.first, operator.start));
             needOperand = true;
         } else {
-            if (token !== "RParen") return failure(scanner, reports, "RParen", "Expression", false);
+            const closer = operator.form === "Index" ? "RBracket" : "RParen";
+            if (token !== closer) return failure(scanner, reports, closer, "Expression", false);
             events.close(operator.form, scanner.range(operator.start, scanner.end()), operator.first);
         }
         if (!scanner.scan(reports)) return false;

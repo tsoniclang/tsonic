@@ -166,9 +166,22 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 throw new Error("Crossed operator selection");
             }
         }
+        if (form === "Index") {
+            const base = bodies.actionAt(syntax.child(site, 0));
+            const index = bodies.actionAt(syntax.child(site, 1));
+            const types = headers.types();
+            if (base === null || index === null || types.kind(base.type) !== "FixedArray"
+                || (operation.kind !== "IndexPlace" && operation.kind !== "IndexCopy" && operation.kind !== "IndexRead")
+                || operation.storage.index() !== types.argument(base.type, 0).index()) throw new Error("Crossed element storage");
+            if (operation.index === "Bounded") {
+                if (types.kind(index.type) !== "Fin" || types.extent(index.type).index() !== types.extent(base.type).index()) {
+                    throw new Error("Crossed bounded index");
+                }
+            } else if (types.kind(index.type) !== "UInt32" && types.kind(index.type) !== "Never") throw new Error("Invalid array index");
+        }
         if (operation.kind === "Compound" || operation.kind === "OperatorUpdate") {
             const place = bodies.actionAt(syntax.ungroup(syntax.child(site, 0)));
-            if ((place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
+            if ((place?.kind !== "IndexPlace" && place?.kind !== "FieldPlace" && place?.kind !== "LocalPlace" && place?.kind !== "ParameterPlace")
                 || (operation.kind === "Compound" && headers.types().kind(place.type) !== operation.domain)
                 || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid compound assignment");
         }
@@ -182,6 +195,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || place.local.index() !== operation.local.index() || headers.types().kind(operation.type) !== "Void") {
                     throw new Error("Invalid local write");
                 }
+            } else if (place?.kind === "IndexPlace") {
+                if (operation.kind !== "ReplaceIndex" || headers.types().kind(operation.type) !== "Void") throw new Error("Invalid element write");
             } else if (place?.kind !== "FieldPlace" || (operation.kind !== "InitializeField" && operation.kind !== "ConditionalFieldWrite" && operation.kind !== "ReplaceField")
                 || place.field.index() !== operation.field.index() || headers.types().kind(operation.type) !== "Void"
                 || (operation.kind !== "InitializeField" && syntax.readonlyField(bindings.definition(place.field)))) {

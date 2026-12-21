@@ -22,6 +22,7 @@ function effect(action: Action): Effect {
         case "OperatorUpdate": return action.declaration;
         case "SourceCall": return action.target.declaration;
         case "MethodCall": return action.target.bound === null ? action.target.declaration : "Failure";
+        case "IndexRead": case "IndexCopy": case "IndexPlace": return action.index === "Dynamic" ? "Failure" : null;
         case "ValueCall": return "Failure";
         case "Convert": return action.policy === "Checked" || action.target.rule === "TruncateOrFault" ? "Scalar" : null;
         case "Arithmetic":

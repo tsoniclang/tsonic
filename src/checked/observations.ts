@@ -470,11 +470,22 @@ export class CheckedUse {
         return this.#data.refs.issue("node", action.local.index());
     }
 
+    indexMode(): "Constant" | "Bounded" | "Dynamic" {
+        const action = this.#data.bodies.actionAt(this.#node);
+        if (action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace") {
+            throw new Error("Not an element selection");
+        }
+        if (action.index === "Bounded") return "Bounded";
+        const actual = this.#owner.instance?.constantIndex(this.#node) ?? null;
+        return action.index === "Dynamic" && actual === null ? "Dynamic" : "Constant";
+    }
+
     storageType(): TypeRef {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action?.kind !== "LocalRead" && action?.kind !== "LocalCopy" && action?.kind !== "LocalPlace"
             && action?.kind !== "ParameterRead" && action?.kind !== "ParameterCopy"
             && action?.kind !== "ParameterPlace" && action?.kind !== "FieldRead"
+            && action?.kind !== "IndexRead" && action?.kind !== "IndexCopy" && action?.kind !== "IndexPlace"
             && action?.kind !== "FieldCopy" && action?.kind !== "FieldPlace") throw new Error("Not a storage access");
         return this.#type(action.storage);
     }

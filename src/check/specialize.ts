@@ -148,6 +148,10 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: Hea
             case "Arithmetic": case "Compound":
                 if (shift(action.operator)) expansion.counts.append(node);
                 break;
+            case "IndexRead": case "IndexCopy": case "IndexPlace":
+                if (action.index !== "Bounded") expansion.counts.append(node);
+                if (!instance.prepare(types, substitutions, action.storage, reports, site)) return false;
+                break;
             case "LocalRead": case "LocalCopy": case "LocalPlace":
             case "FieldRead": case "FieldCopy": case "FieldPlace":
             case "ParameterRead": case "ParameterCopy": case "ParameterPlace":
