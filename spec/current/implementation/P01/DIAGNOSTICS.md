@@ -99,6 +99,14 @@ returns null or false immediately after recording it. A bad input ends
 `Problems` with an input issue, not a limit. No sink is needed to render
 a completed issue. Never build a second account from raw project fields.
 
+At a source debit with no evaluation chain, supply the operation
+and span directly. Materialize the charge site on first refusal only.
+Preserve the previously constructed chain for an evaluation debit.
+Trial marks save only a count. Restore only speculative syntax nodes
+or abandoned diagnostic rows and only while the session is live.
+A refusal is terminal. No trial can restore consumed work, instances,
+evaluation steps or allocated bytes.
+
 Each debit returns a boolean. A refused debit records **once** the
 dimension, admitted count before the request, requested increment,
 ceiling and cause site. The cause is the actual input activity (inventory

@@ -84,7 +84,7 @@ export class Problems {
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
-        const modules = new Counter("modules", limits.modules());
+        let modules = new Counter("modules", limits.modules());
         if (!modules.admit(count, new ChargeSite(null, null, "inventory", null))) {
             this.failure = chooseRight<InputIssue, LimitIssue>(modules.issue());
             return false;

@@ -230,11 +230,10 @@ export class Counter {
         return this.#ceiling - this.#used;
     }
 
-    fork(): Counter {
-        if (this.stopped()) throw new Error("Cannot fork a refused counter");
-        const trial = new Counter(this.#dimension, this.#ceiling);
-        trial.#used = this.#used;
-        return trial;
+    rewind(this: mut<Counter>, count: uint32): void {
+        if ((this.#dimension !== "nodes" && this.#dimension !== "diagnostics")
+            || this.stopped() || !isUint32(count) || count > this.#used) throw new Error("Invalid trial prefix");
+        this.#used = count;
     }
 
     stopped(): boolean {
@@ -247,15 +246,26 @@ export class Counter {
         return issue;
     }
 
+    private debit(this: mut<Counter>, request: uint32): boolean {
+        if (!isUint32(request)) invalidRange("Invalid counter request");
+        if (!fits(this.#used, request, this.#ceiling)) return false;
+        this.#used += request;
+        return true;
+    }
+
+    private refuse(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
+        this.#issue = new LimitIssue("budget", this.#dimension, this.#used, request, this.#ceiling, site);
+        return false;
+    }
+
     admit(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {
         if (this.#issue !== null) return false;
-        if (!isUint32(request)) invalidRange("Invalid counter request");
-        if (!fits(this.#used, request, this.#ceiling)) {
-            this.#issue = new LimitIssue("budget", this.#dimension, this.#used, request, this.#ceiling, site);
-            return false;
-        }
-        this.#used = this.#used + request;
-        return true;
+        return this.debit(request) || this.refuse(request, site);
+    }
+
+    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge | SourceCode, span: Span): boolean {
+        if (this.#issue !== null) return false;
+        return this.debit(request) || this.refuse(request, new ChargeSite(span.key(), span, operation, null));
     }
 
     capacity(this: mut<Counter>, request: uint32, site: ChargeSite): boolean {

@@ -1,6 +1,6 @@
 import type { NumericFault } from "./operators.js";
 import { unreachable, type NonVoidKind } from "./core.js";
-import { Error, type int32, type mut, type uint32 } from "../platform/core.js";
+import { Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { ChargeSite, Counter, type LexicalCode, LimitIssue, type LinkCode, type SemanticCharge, type SourceCode,
     type SyntaxCharge } from "./limits.js";
@@ -431,7 +431,7 @@ export class TrialFindings {
 
 export class Reports {
     private nodes: Counter;
-    private priorNodes: Counter | null;
+    private priorNodes: uint32 | null;
     private diagnostics: Counter;
     private work: Counter;
     private instances: Counter;
@@ -462,16 +462,16 @@ export class Reports {
         return rowCount(this.findings);
     }
 
-    bodyCheckpoint(): Counter {
-        if (this.flowDepth !== 0) throw new Error("Unclosed flow boundary");
-        return this.diagnostics.fork();
+    bodyCheckpoint(): uint32 {
+        if (this.flowDepth !== 0 || this.stopped()) throw new Error("Invalid body checkpoint");
+        return this.diagnostics.used();
     }
 
-    abandonBody(this: mut<Reports>, checkpoint: Counter): void {
-        if (this.stopped() || checkpoint.used() > this.diagnostics.used()) throw new Error("Invalid body boundary");
+    abandonBody(this: mut<Reports>, checkpoint: uint32): void {
+        if (this.stopped()) throw new Error("Invalid body boundary");
+        this.diagnostics.rewind(checkpoint);
         this.flowDepth = 0;
-        this.diagnostics = checkpoint;
-        while (rowCount(this.findings) > checkpoint.used()) popRow(this.findings);
+        while (rowCount(this.findings) > checkpoint) popRow(this.findings);
     }
 
     settleFlow(this: mut<Reports>, mark: uint32, stable: boolean): boolean {
@@ -484,13 +484,13 @@ export class Reports {
         if (this.flowDepth === 0) {
             for (let index = mark; index < rowCount(this.findings); index += 1) {
                 const finding = rowAt(this.findings, index);
-                if (!this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code, null))) return false;
+                if (!this.diagnostics.admitAt(1, finding.code, finding.span)) return false;
             }
         }
         return true;
     }
 
-    constructor(limits: ProjectLimits, work: Counter) {
+    constructor(limits: ProjectLimits, work: owned<Counter>) {
         this.priorNodes = null;
         this.suspended = 0;
         this.nestingFailure = null;
@@ -526,13 +526,12 @@ export class Reports {
 
     beginSyntaxTrial(this: mut<Reports>): void {
         if (this.stopped() || this.priorNodes !== null) throw new Error("Invalid syntax trial");
-        this.priorNodes = this.nodes;
-        this.nodes = this.nodes.fork();
+        this.priorNodes = this.nodes.used();
     }
 
     settleSyntaxTrial(this: mut<Reports>, commit: boolean): void {
         if (this.priorNodes === null) throw new Error("Missing syntax trial");
-        if (!commit && !this.stopped()) this.nodes = this.priorNodes;
+        if (!commit && !this.stopped()) this.nodes.rewind(this.priorNodes);
         this.priorNodes = null;
     }
 
@@ -573,7 +572,7 @@ export class Reports {
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.instances.admit(1, new ChargeSite(span.key(), span, "specialization", null));
+        return this.instances.admitAt(1, "specialization", span);
     }
 
     admitOperation(this: mut<Reports>, site: ChargeSite): boolean {
@@ -582,22 +581,22 @@ export class Reports {
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.work.admit(count, new ChargeSite(span.key(), span, site, null));
+        return this.work.admitAt(count, site, span);
     }
 
     enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        const site = new ChargeSite(span.key(), span, operation, null);
         if (active >= this.depth) {
+            const site = new ChargeSite(span.key(), span, operation, null);
             this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
             return false;
         }
-        return this.nodes.admit(1, site);
+        return this.nodes.admitAt(1, operation, span);
     }
 
     admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.admit(count, new ChargeSite(span.key(), span, site, null));
+        return this.nodes.admitAt(count, site, span);
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {
@@ -613,8 +612,7 @@ export class Reports {
     report(this: mut<Reports>, finding: Finding): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
-        if (this.flowDepth === 0 && !this.diagnostics.admit(1, new ChargeSite(finding.span.key(), finding.span, finding.code,
-            null))) return false;
+        if (this.flowDepth === 0 && !this.diagnostics.admitAt(1, finding.code, finding.span)) return false;
         appendRow(this.findings, finding);
         return true;
     }
