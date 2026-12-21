@@ -385,6 +385,10 @@ export class Frame {
         return false;
     }
 
+    pendingConstruction(calls: Calls): boolean {
+        return this.role === "Construct" && this.running && this.invocation !== null && calls.at(this.invocation.id).hasReceiver();
+    }
+
     copies(action: Action): boolean {
         if (action.kind === "MethodCall" || action.kind === "SourceCall" || action.kind === "OperatorCall"
             || action.kind === "OperatorUpdate" || action.kind === "ValueCall") return action.resultCopy;
@@ -419,7 +423,7 @@ export class Frame {
             if (!reports.admitEvaluationBytes(this.site, 32)) return null;
             return new LanguageError(action.type, "Throw", right.value);
         }
-        if (action.kind === "Construct") return this.invocation === null ? left : calls.at(this.invocation.id).receiver();
+        if (action.kind === "Construct") return this.invocation === null ? left : calls.edit(this.invocation.id).takeReceiver();
         if (action.kind === "Receiver" || action.kind === "ReceiverCopy") {
             if (this.environment === null) throw new Error("Missing receiver");
             return calls.at(this.environment).receiver();

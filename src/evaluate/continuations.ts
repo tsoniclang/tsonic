@@ -75,7 +75,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
         const handle = running && frame.invocation !== null && !frame.invocation.failed() && frame.invocation.protected();
         if (frame.kind === "Release" && !handle) break;
         if (handle || (frame.kind === "Expression" && (frame.hasTemporaries(temporaries)
-            || (frame.role === "Construct" && frame.running && frame.first !== null)))) {
+            || frame.pendingConstruction(calls)))) {
             if (previous === null && !reports.admitEvaluationBytes(frame.site, 48 + rowCount(trace.trail) * 16)) return false;
             let error = problem === null ? new LanguageError(types.errorType(), reason, null) : problem;
             if (previous === null) error.origin = trace;

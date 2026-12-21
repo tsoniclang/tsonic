@@ -76,8 +76,13 @@ receiver's class. Resolve the base and subscript before evaluating the
 right side; keep that cell for a write, compound operation or loan.
 Evaluate both operands once in source order even for a right-owned slot.
 The selected declaration and receiver/argument environment drive the call
-and its ordinary checked body. A constructor returns the initialized
-receiver, not its body result. A view or provider is not a value by default.
+and its ordinary checked body. A constructor returns its initialized
+receiver. When a constructor body runs, its call slot owns that receiver
+through preparation, suspension and execution. Successful completion
+takes it as the result. On an escaping fault take the same slot for
+cleanup, leaving it empty before releasing any installed field. A
+construction without a body keeps the direct expression result.
+A view or provider is not a value by default.
 
 Select identity storage from the bound reference decorator. Each
 construction of such a class gets a fresh ordinal local to the evaluator

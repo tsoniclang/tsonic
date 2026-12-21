@@ -250,10 +250,9 @@ export class ScalarFacts {
                 if (request === null) throw new Error("Unrequested continuation");
                 const pending = frame.pending;
                 if (pending.kind === "Error") {
-                    if (frame.role === "Construct" && frame.running && frame.first !== null) {
-                        const receiver = frame.first;
-                        if (receiver === "Fault" || receiver === "Dynamic") throw new Error("Missing construction storage");
-                        frame.first = null;
+                    if (frame.pendingConstruction(run.calls)) {
+                        if (frame.invocation === null) throw new Error("Missing construction storage");
+                        const receiver = run.calls.edit(frame.invocation.id).takeReceiver();
                         const child = release(syntax, this.functions, receiver, frame.node, frame.site, frame.active, reports);
                         if (reports.stopped()) return null;
                         if (child !== null) {
@@ -314,13 +313,15 @@ export class ScalarFacts {
                     return failure(syntax, request, frame.node, run.stack, "CONST03", reports);
                 }
             }
-            if (action.kind === "Construct" && frame.first === null) {
+            if (action.kind === "Construct" && (frame.invocation === null
+                ? frame.first === null : !run.calls.at(frame.invocation.id).hasReceiver())) {
                 if (request === null) throw new Error("Construction outside required evaluation");
                 const type = frame.specialization === null ? action.type : builder.instances.request(frame.specialization).type(headers.types(), action.type);
                 if (this.layouts === null) this.layouts = new Layouts();
-                frame.first = this.layouts.create(syntax, builder.bindings, headers, type, frame.site, reports);
-                if (frame.first === null) return null;
-                if (frame.invocation !== null) run.calls.edit(frame.invocation.id).installReceiver(frame.first);
+                const receiver = this.layouts.create(syntax, builder.bindings, headers, type, frame.site, reports);
+                if (receiver === null) return null;
+                if (frame.invocation === null) frame.first = receiver;
+                else run.calls.edit(frame.invocation.id).installReceiver(receiver);
             }
             if (frame.invocation !== null) {
                 const signature = selectedSignature(action);
