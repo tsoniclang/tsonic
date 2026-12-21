@@ -161,6 +161,10 @@ from updating requirement signatures and implementation answers.
    nested pair by position and a typed leaf by its site and type. Visit
    the left arm first, charging each pair and leaf. Open an already
    joined union expression only for the candidate being considered.
+   The finishing visit hands an unresolved pair to its parent separately
+   from a checked action. Groups forward the same pair. Only the original
+   leaf site supplies an argument mismatch. A missing decision without
+   a retained pair stays a failed or interrupted check.
    Discard the pairs when the preview ends, including on failure or
    a dependency request. A winning signature retains no preview position.
    Check the actual argument under the winner after rewinding the trial.

@@ -20,7 +20,7 @@ import type { ResultAccess } from "../types/origins.js";
 import { checkCall, checkConstruction, constructionTarget, fixedInput, namedCallee, type NamedCallee } from "./calls.js";
 import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
-import { PendingChoice, type PendingLiteral, PendingOperands } from "./literals.js";
+import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action, type ArrayBuild, type ResourceBuild, Branch, ClassQualifier, Coalesce, Conditional, type BranchOutcome, ConstantRead, type Construction, EvaluationAction, NamedFunction, ParameterAccess, StaticRead } from "./operations.js";
 
@@ -32,6 +32,7 @@ export class Visit {
     runtime: boolean;
     moving: boolean;
     deferJoin: boolean;
+    deferred: ChoiceArm | null;
     readonly node: NodeId;
     readonly construction: Construction | ArrayBuild | ResourceBuild | null;
     readonly position: ExpressionPosition;
@@ -61,6 +62,7 @@ export class Visit {
         this.runtime = true;
         this.moving = false;
         this.deferJoin = false;
+        this.deferred = null;
         this.candidates = null;
         this.protectedOperation = false;
         this.obligation = null;
@@ -162,9 +164,14 @@ export class Visit {
         this.pending().addArrow(slot, arrow);
     }
 
-    deferChoice(this: mut<Visit>, choice: PendingChoice): void {
+    deferChoice(this: mut<Visit>, choice: ChoiceArm): void {
         const slot = this.slot(this.next - 1);
         this.pending().addChoice(slot, choice);
+    }
+
+    retainJoin(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>): null {
+        this.deferred = ChoiceArm.retain(syntax, builder, this.node, this.present, this.literals);
+        return null;
     }
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
@@ -386,24 +393,24 @@ function joinChoice(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Head
     return joinAbsence(headers.editTypes(), left, right, reports, site);
 }
 
-function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: Visit,
-    reports: mut<Reports>): Coalesce | PendingChoice | null {
+function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: mut<Visit>,
+    reports: mut<Reports>): Coalesce | null {
     const node = visit.node;
     const first = syntax.child(node, 0);
     const second = syntax.child(node, 1);
-    const left = builder.action(first);
-    const right = builder.action(second);
-    if (left === null || right === null) return visit.deferJoin ? PendingChoice.from(syntax, builder, node, visit.present, visit.literals) : null;
-    const kind = headers.types().kind(left.type);
-    const other = headers.types().kind(right.type);
+    const left = builder.actionType(first);
+    const right = builder.actionType(second);
+    if (left === null || right === null) return visit.deferJoin ? visit.retainJoin(syntax, builder) : null;
+    const kind = headers.types().kind(left);
+    const other = headers.types().kind(right);
     if (kind === "Void" || other === "Void") {
         reports.report(Finding.mismatch("BODY03", syntax.span(kind === "Void" ? first : second), null, "Value", "Void"));
         return null;
     }
-    const present = visit.present ?? left.type;
-    const result = kind === "Never" ? left.type : joinChoice(syntax, builder, headers, node, first, present, second, right.type, visit.expected, reports);
+    const present = visit.present ?? left;
+    const result = kind === "Never" ? left : joinChoice(syntax, builder, headers, node, first, present, second, right, visit.expected, reports);
     if (result === null) {
-        if (visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
+        if (visit.deferJoin && !reports.stopped()) return visit.retainJoin(syntax, builder);
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
             headers.types().kind(present), other));
         return null;
@@ -411,23 +418,23 @@ function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Header
     return new Coalesce(result, present, visit.delivery());
 }
 
-function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: Visit,
-    reports: mut<Reports>): Conditional | PendingChoice | null {
+function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, visit: mut<Visit>,
+    reports: mut<Reports>): Conditional | null {
     const node = visit.node;
     const expected = visit.expected;
     const valid = condition(syntax, builder, headers.types(), syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
     const first = syntax.child(node, 1);
     const second = syntax.child(node, 2);
-    const left = builder.action(first);
-    const right = builder.action(second);
-    if (left === null || right === null) return valid && visit.deferJoin ? PendingChoice.from(syntax, builder, node, visit.present, visit.literals) : null;
-    const type = joinChoice(syntax, builder, headers, node, first, left.type, second, right.type, expected, reports);
+    const left = builder.actionType(first);
+    const right = builder.actionType(second);
+    if (left === null || right === null) return valid && visit.deferJoin ? visit.retainJoin(syntax, builder) : null;
+    const type = joinChoice(syntax, builder, headers, node, first, left, second, right, expected, reports);
     if (type === null) {
-        if (valid && visit.deferJoin && !reports.stopped()) return PendingChoice.from(syntax, builder, node, visit.present, visit.literals);
+        if (valid && visit.deferJoin && !reports.stopped()) return visit.retainJoin(syntax, builder);
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first),
-                headers.types().kind(left.type), headers.types().kind(right.type)));
+                headers.types().kind(left), headers.types().kind(right)));
         }
         return null;
     }
@@ -452,7 +459,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | Methods | PendingChoice | null {
+    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | Methods | null {
     const node = visit.node;
     if (visit.operator !== null) {
         const family = visit.family(syntax, bindings, headers.types(), builder, reports);
@@ -526,7 +533,10 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             return methods;
         }
         const pending = visit.literals === null ? null : visit.literals.choice(0);
-        if (pending !== null) return pending;
+        if (pending !== null) {
+            visit.deferred = pending;
+            return null;
+        }
         const child = builder.action(syntax.child(node, 0));
         return child === null ? null : new EvaluationAction("Group", child.type);
     }

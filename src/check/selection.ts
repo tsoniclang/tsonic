@@ -163,7 +163,7 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
             if (failed === null) continue;
             if (prior !== null) return prior;
             const parameter = definition === null ? null : syntax.parameter(definition, slot);
-            return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type));
+            return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type()));
         }
         if (rank(syntax, call, builder, headers, literals, signature, slot, reports) === null) {
             if (reports.stopped() || builder.preparation.pending()) return null;

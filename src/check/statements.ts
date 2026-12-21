@@ -360,10 +360,10 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             cursor.suspended = null;
         } else {
             const decision = decide(syntax, bindings, headers, owner, builder, visit, locals, branch, reports);
-            if (decision !== null && decision.kind === "PendingChoice") {
-                if (!inspecting || rowCount(cursor.pending) === 0) throw new Error("Choice outside argument preview");
+            if (visit.deferred !== null) {
+                if (decision !== null || !inspecting || rowCount(cursor.pending) === 0) throw new Error("Invalid deferred choice");
                 let parent = editLast(cursor.pending);
-                parent.deferChoice(decision);
+                parent.deferChoice(visit.deferred);
                 parent.completeChild(visit.blocked);
                 continue;
             }

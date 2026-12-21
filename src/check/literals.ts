@@ -108,40 +108,42 @@ export class PendingLiteral {
 }
 
 export class ChoiceArm implements ImplicitlyCopyable {
-    readonly kind: "Arm";
     readonly site: NodeId;
-    readonly type: TypeId;
+    private readonly value: TypeId | null;
+    private readonly pair: uint32 | null;
 
-    constructor(site: NodeId, type: TypeId) {
-        this.kind = "Arm";
+    private constructor(site: NodeId, value: TypeId | null, pair: uint32 | null) {
         this.site = site;
-        this.type = type;
-    }
-}
-
-export class PendingChoice implements ImplicitlyCopyable {
-    readonly kind: "PendingChoice";
-    private readonly index: uint32;
-
-    private constructor(index: uint32) {
-        this.kind = "PendingChoice";
-        this.index = index;
+        this.value = value;
+        this.pair = pair;
     }
 
-    static from(syntax: Syntax, builder: mut<BodyBuilder>, node: NodeId, present: TypeId | null,
-        operands: PendingOperands | null): PendingChoice | null {
+    static leaf(site: NodeId, value: TypeId): ChoiceArm { return new ChoiceArm(site, value, null); }
+
+    static retain(syntax: Syntax, builder: mut<BodyBuilder>, node: NodeId, present: TypeId | null,
+        operands: PendingOperands | null): ChoiceArm | null {
         const pair = ChoiceArms.from(syntax, builder, node, present, operands);
-        return pair === null ? null : new PendingChoice(builder.preparation.retainChoice(pair));
+        return pair === null ? null : new ChoiceArm(node, null, builder.preparation.retainChoice(pair));
     }
 
-    arms(builder: BodyBuilder): ChoiceArms { return builder.preparation.choice(this.index); }
+    nested(): boolean { return this.pair !== null; }
+
+    arms(builder: BodyBuilder): ChoiceArms {
+        if (this.pair === null) throw new Error("Expected nested choice");
+        return builder.preparation.choice(this.pair);
+    }
+
+    type(): TypeId {
+        if (this.value === null) throw new Error("Expected typed arm");
+        return this.value;
+    }
 }
 
 export class ChoiceArms implements ImplicitlyCopyable {
-    private readonly left: ChoiceArm | PendingChoice;
-    private readonly right: ChoiceArm | PendingChoice;
+    private readonly left: ChoiceArm;
+    private readonly right: ChoiceArm;
 
-    private constructor(left: ChoiceArm | PendingChoice, right: ChoiceArm | PendingChoice) {
+    private constructor(left: ChoiceArm, right: ChoiceArm) {
         this.left = left;
         this.right = right;
     }
@@ -155,8 +157,8 @@ export class ChoiceArms implements ImplicitlyCopyable {
         const right = operands === null ? null : operands.choice(slot + 1);
         const supplied = present ?? builder.actionType(first);
         const other = builder.actionType(second);
-        const firstArm = left ?? (supplied === null ? null : new ChoiceArm(first, supplied));
-        const secondArm = right ?? (other === null ? null : new ChoiceArm(second, other));
+        const firstArm = left ?? (supplied === null ? null : ChoiceArm.leaf(first, supplied));
+        const secondArm = right ?? (other === null ? null : ChoiceArm.leaf(second, other));
         return firstArm === null || secondArm === null ? null : new ChoiceArms(firstArm, secondArm);
     }
 
@@ -169,7 +171,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
         return ChoiceArms.from(syntax, builder, node, action.kind === "Coalesce" ? action.present : null, null);
     }
 
-    private queue(pending: mut<List<ChoiceArm | PendingChoice>>): void {
+    private queue(pending: mut<List<ChoiceArm>>): void {
         appendRow(pending, this.right);
         appendRow(pending, this.left);
     }
@@ -177,18 +179,18 @@ export class ChoiceArms implements ImplicitlyCopyable {
     mismatch(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
         if (!reports.admitWork("candidate", 1, site)) return null;
-        let pending = createList<ChoiceArm | PendingChoice>();
+        let pending = createList<ChoiceArm>();
         this.queue(pending);
         while (rowCount(pending) !== 0) {
             if (!reports.admitWork("candidate", 1, site)) return null;
             const arm = popRow(pending);
-            if (arm.kind === "PendingChoice") {
+            if (arm.nested()) {
                 arm.arms(builder).queue(pending);
                 continue;
             }
-            if (builder.fit(syntax, headers, arm.site, formal, arm.type, null, reports)) continue;
+            if (builder.fit(syntax, headers, arm.site, formal, arm.type(), null, reports)) continue;
             if (reports.stopped() || builder.preparation.pending()) return null;
-            const joined = ChoiceArms.joined(syntax, builder, headers.types(), arm.site, arm.type, formal);
+            const joined = ChoiceArms.joined(syntax, builder, headers.types(), arm.site, arm.type(), formal);
             if (joined === null) return arm;
             if (!reports.admitWork("candidate", 1, site)) return null;
             joined.queue(pending);
@@ -228,7 +230,7 @@ export class PendingOperands {
     private end: uint32;
     private literals: OperandRange<PendingLiteral> | null;
     private arrows: OperandRange<PendingArrow> | null;
-    private choices: OperandRange<PendingChoice> | null;
+    private choices: OperandRange<ChoiceArm> | null;
 
     constructor() {
         this.end = 0;
@@ -254,9 +256,10 @@ export class PendingOperands {
         this.arrows.append(slot, value);
     }
 
-    addChoice(this: mut<PendingOperands>, slot: uint32, value: PendingChoice): void {
+    addChoice(this: mut<PendingOperands>, slot: uint32, value: ChoiceArm): void {
+        if (!value.nested()) throw new Error("Expected deferred pair");
         this.advance(slot);
-        if (this.choices === null) this.choices = new OperandRange<PendingChoice>(slot);
+        if (this.choices === null) this.choices = new OperandRange<ChoiceArm>(slot);
         this.choices.append(slot, value);
     }
 
@@ -289,7 +292,7 @@ export class PendingOperands {
         return this.arrows === null ? null : this.arrows.at(slot);
     }
 
-    choice(slot: uint32): PendingChoice | null {
+    choice(slot: uint32): ChoiceArm | null {
         return this.choices === null ? null : this.choices.at(slot);
     }
 
