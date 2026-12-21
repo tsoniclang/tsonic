@@ -11,7 +11,8 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "End" | "Error" | "Other";
 
 export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression" | "CatchOrFinally";
-export type Production = "Try" | "Catch" | "Finally" | "Throw" | "Yield" | "Using" | "For" | "While" | "Break" | "Continue" | "Bound" | "Constraint" | "Interface" | "If" | "Local" | "Class" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Parameters" | "Result" | "Block" | "TypeAlias" | "Expression" | "Return" | "ExpressionStatement";
+export type TypeProduction = "Bound" | "Constraint" | "Local" | "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression";
+export type Production = TypeProduction | "Try" | "Catch" | "Finally" | "Throw" | "Yield" | "Using" | "For" | "While" | "Break" | "Continue" | "Interface" | "If" | "Decorator" | "ModuleList" | "Declaration" | "BindingName" | "Block" | "Return" | "ExpressionStatement";
 
 export function assignment(token: TokenKind): "Assign" | UpdateToken | null {
     if (token === "Assign" || token === "PlusAssign" || token === "MinusAssign" || token === "StarAssign"

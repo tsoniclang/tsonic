@@ -80,6 +80,11 @@ not construct the answer from a guessed node offset in the backend.
 ## Nested annotations
 
 Use an explicit stack for groups and right-associated arrow results.
+Keep the current type in the top row. Only the rows beneath it count
+as enclosing levels when admitting a new group, argument list or map.
+Start a fresh row for each nested production and retire it only when
+its own closing event is complete. Keep the enclosing diagnostic
+production separate from the current delimiter and union state.
 After an opening parenthesis consume a possible first name once. A colon
 introduces an input; an empty pair requires an arrow. A callable's result
 extends through a union. Group a callable used as an arm. Type arrows
