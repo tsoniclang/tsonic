@@ -543,15 +543,7 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
             }
             return new Suspension("Await", types.argument(task.type, 0));
         }
-        case "Return": {
-            const arrow = locals.arrow;
-            const destination = arrow?.result ?? headers.bodyResult(owner);
-            const annotation = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
-                : syntax.kind(bindings.definition(owner)) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
-            return checkResult(syntax, builder, types, annotation, node, destination, reports,
-                arrow === null ? types.resultBinding(headers.callableType(owner)).access : "Value")
-                ? new EvaluationAction("Return", destination) : null;
-        }
+        case "Return": return new EvaluationAction("Return", locals.arrow?.result ?? headers.bodyResult(owner));
         default: throw new Error("Unexpected body operation");
     }
 }

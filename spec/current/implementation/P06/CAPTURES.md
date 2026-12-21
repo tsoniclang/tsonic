@@ -69,6 +69,10 @@ For each slot, observe its lexical root, selected place site, grant
 retained origins even when no body use can currently be observed. The result
 of invoking the closure obeys its distinct own result contract. Neither
 contract is a runtime test, and no backend chooses transfer mode.
+For both return forms, derive grants against the declared destination.
+An arrow returning a borrowed Shape can lend an implementing Tile.
+An arrow returning a mutable Shape must provide writable Shape storage.
+The type of its supplying expression alone cannot establish this.
 
 Close against [D09 and F01](../../TESTING.md): require real body proofs,
 same-root and sibling fields, lexical shadowing, nested retained and moved

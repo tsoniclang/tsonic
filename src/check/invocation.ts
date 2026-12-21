@@ -11,7 +11,6 @@ import { type BodyBuilder, type CheckedScopes, Completion, ScopeExits } from "./
 import { Control } from "./control.js";
 import { Handler, abandoned, intercept } from "./handlers.js";
 import { releaseFailure, Resources } from "./release.js";
-import { checkResult } from "./expressions.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
@@ -83,8 +82,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         if (frame.scan === null) {
             const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor,
                 reports, arrow === null ? requests : null);
-            valid = exit !== null && (arrow === null || checkResult(syntax, builder, headers.types(),
-                syntax.arrowResult(arrow.site) ?? arrow.site, frame.root, arrow.result, reports));
+            valid = exit !== null;
             if (valid && exit !== "NoReturn") {
                 const boundary = arrow?.site ?? definition;
                 valid = frame.locals.writes.holes.complete(boundary, syntax.span(frame.root), reports)

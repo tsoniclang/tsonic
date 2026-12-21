@@ -672,8 +672,8 @@ export function checkResultUse(syntax: Syntax, headers: Headers, node: NodeId, a
 }
 
 export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers: Headers, builder: mut<BodyBuilder>,
-    writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null, scope: NodeId,
-    reports: mut<Reports>): boolean {
+    writes: mut<Initialization>, node: NodeId, action: Action, contract: ResultBinding | null,
+    destination: TypeId | null, scope: NodeId, reports: mut<Reports>): boolean {
     if (action.kind === "Return" && syntax.childCount(node) === 0) return true;
     if (action.kind !== "BindLocal" && contract === null) return true;
     const access: ResultAccess = action.kind === "BindLocal" ? action.access : contract?.access ?? "Value";
@@ -683,8 +683,10 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     const environment = access === "Value" && sourceAction !== null && canCarry(syntax, bindings, headers, builder, sourceAction.type, operand, reports);
     if (reports.stopped()) return false;
     if (access === "Value" && !environment) return true;
+    const storage = action.kind === "BindLocal" ? action.storage : destination;
+    if (storage === null) throw new Error("Missing loan destination");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, operand, access === "Value" ? "Read" : access,
-        action.type, reports, environment ? "Environment" : "Referent");
+        storage, reports, environment ? "Environment" : "Referent");
     if (sources === null) return false;
     if (environment && sources.count() === 0) return true;
     const loans = writes.loans ??= new Loans();

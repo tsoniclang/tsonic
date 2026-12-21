@@ -52,8 +52,11 @@ The declaration's admitted syntax range covers the literal, inputs and
 body; do not walk every descendant again for every enclosing arrow.
 
 Each invocation has independent flow, loop targets, return expectation
-and terminal stream. An expression body checks an owned result in its
-context; no implicit source Return node. A block uses the same statement
+and terminal stream. An expression body checks its result with the same
+type, access and origin contract as an explicit return. Use the selected
+callable even if a contextual result has no written annotation. Keep the
+expression as the supplying site without an implicit source Return node.
+A block uses the same statement
 engine as a named body. Check fallthrough at its closing brace (BODY01),
 wrong result at the actual expression (BODY02) and illegal jumps at the
 jump (LOOP01). Index scope exits by the original lexical scope IDs even

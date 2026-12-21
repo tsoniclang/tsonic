@@ -20,7 +20,7 @@ import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { applyAlternatives, forgetReplacements } from "./effects.js";
-import { decide, Visit } from "./expressions.js";
+import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, prepareLiteral, resolveOperands } from "./literals.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
@@ -427,6 +427,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
         }
         if (pending.count() === 0) {
             if (action === null) return null;
+            if (cursor.contract !== null) {
+                if (destination === null) throw new Error("Missing result destination");
+                const arrow = locals.arrow;
+                const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
+                    : syntax.kind(definition) === "Constructor" ? bindings.nameNode(owner) : headers.annotation(owner);
+                if (!checkResult(syntax, builder, headers.types(), result, root, destination, reports, cursor.contract.access)) return null;
+            }
             if (!trial && (cursor.checkPlaces || locals.writes.loans !== null)) {
                 // A never-returning operand may have disabled subsequent
                 // visits. Start ordered access at the statement's entry.
@@ -446,7 +453,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (!blocked && locals.writes.live()
                     && !recordWrite(syntax, bindings, headers, builder, owner, locals.writes, effect, operation, reports)) return null;
                 if (!bindLoan(syntax, bindings, owner, headers, builder, locals.writes, effect, operation,
-                    cursor.contract, locals.arrow?.site ?? definition, reports)) return null;
+                    cursor.contract, destination, locals.arrow?.site ?? definition, reports)) return null;
             }
             if (!trial && form === "Using" && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
