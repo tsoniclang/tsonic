@@ -7,7 +7,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { dependencies, Loans } from "./loans.js";
+import { dependencies } from "./loans.js";
 import type { Place } from "./places.js";
 
 class Held {
@@ -67,7 +67,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: Header
     if (base === null) throw new Error("Missing lock receiver");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, "Read", base.type, reports, "Guard");
     if (sources === null) return false;
-    const loans = writes.loans ??= new Loans();
+    let loans = writes.ensureLoans();
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         if (!loans.touch(syntax, writes, rowAt(sources, index).place, "Read", syntax.span(receiver), reports, "Value")) return false;
     }

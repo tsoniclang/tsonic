@@ -295,7 +295,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
             continue;
         }
         if (family.kind === "Methods" && family.count() > 1 && candidate.actuals !== null) {
-            fulfilled ??= new PairIndex();
+            if (fulfilled === null) fulfilled = new PairIndex();
             if (fulfilled.insert(declaration.index(), template.index(), 0) !== null) continue;
         }
         if (applicable === null) {

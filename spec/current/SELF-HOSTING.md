@@ -98,7 +98,10 @@ if its actual execution would differ. In particular:
   accessing a field or evaluating arguments. Keep a computed lookup in
   its original execution path and inspect its result once. A present zero
   or false still supplies a value. If a projected result can itself be
-  absent, apply coalescing to the result as well.
+  absent, apply coalescing to the result as well. Install optional
+  working storage with an explicit null check inside the selecting
+  branch. Preserve its first-use cost and the first recorded observation
+  across later visits.
 - Use published scalar operations or prove the range of the actual update.
   If an ordinal is below an admitted length, increment only when the next
   value is representable. Do not assume that every JS `+` wraps. Numeric

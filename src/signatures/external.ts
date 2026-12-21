@@ -38,7 +38,7 @@ export class ExternalBindings {
         if (source.external(slot).start() !== syntax.span(node).start()) {
             return reports.report(Finding.external("EXTERNAL01", syntax.span(node), null));
         }
-        this.slots ??= new PairIndex();
+        if (this.slots === null) this.slots = new PairIndex();
         this.slots.insert(node.index(), 0, slot);
         return true;
     }

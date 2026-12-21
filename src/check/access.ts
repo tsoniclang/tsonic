@@ -2,7 +2,7 @@ import { NodeList } from "../model/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { recordHandoff } from "./retention.js";
 import { capturePlace } from "./captures.js";
-import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Loans, Support } from "./loans.js";
+import { canCarry, checkResultUse, dependencies, exclusiveInvocation, Support } from "./loans.js";
 import type { Place } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -364,7 +364,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: Headers
         if (reports.stopped()) return false;
     }
     if (region === null && writes.live() && rowCount(sources) !== 0) {
-        const loans = writes.loans ??= new Loans();
+        let loans = writes.ensureLoans();
         loans.bind(writes, arrow, plan.writes ? "Mut" : "Read", sources, arrow);
         if (closure.moving && task.access !== "Evaluate") {
             const prepared = new Operand(arrow, "Transfer", null, null, task.delivery, null, false);

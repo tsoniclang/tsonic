@@ -166,7 +166,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     }
     if (kind === "Call" || kind === "Construct") {
         if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
-        cursor.prepared ??= new PreparedInputs();
+        if (cursor.prepared === null) cursor.prepared = new PreparedInputs();
         cursor.prepared.acquire(source, parent.node, parent.slot(parent.next - 1));
         return true;
     }
@@ -382,7 +382,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 const boundary = target === null ? definition : target.site;
                 if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
                 action.reach();
-                const close = (cursor.exits ??= new OperandExits()).record(node, boundary, true);
+                if (cursor.exits === null) cursor.exits = new OperandExits();
+                const close = cursor.exits.record(node, boundary, true);
                 if (!locals.writes.holes.complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, locals.writes, boundary, node, reports, null, close)) return null;
                 if (target !== null && !target.route(syntax, headers, locals.writes, new Completion("Close", node, null), reports, close)) return null;
@@ -402,7 +403,8 @@ function walk(syntax: Syntax, bindings: Bindings, headers: Headers, owner: Decla
                 if (pendingOwner !== null && !builder.failures.protect(syntax, node, syntax.span(pendingOwner), "Disposal", reports)) return null;
                 const boundary = (handler === null ? null : handler.site) ?? (locals.arrow === null ? null : locals.arrow.site) ?? definition;
                 if (locals.writes.loans !== null && (handler !== null || locals.resources !== null && locals.resources.hasBindings())) {
-                    failure = (cursor.exits ??= new OperandExits()).record(node, boundary, false);
+                    if (cursor.exits === null) cursor.exits = new OperandExits();
+                    failure = cursor.exits.record(node, boundary, false);
                 }
                 if (!releaseFailure(syntax, builder, locals, node, boundary, reports, failure)) return null;
             }

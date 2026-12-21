@@ -221,7 +221,7 @@ export class Activation implements SlotOwner {
     }
 
     bind(this: mut<Activation>, node: NodeId, value: Stored): void {
-        this.locals ??= new PairIndex();
+        if (this.locals === null) this.locals = new PairIndex();
         const previous = this.locals.insert(node.index(), 0, rowCount(this.slots));
         if (previous === null) appendRow(this.slots, value);
         else replaceRow(this.slots, previous, value);

@@ -207,8 +207,8 @@ export class CheckedScopes {
     }
 
     recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
-        this.releases ??= createList<ReleaseSlot>();
-        this.bySite ??= new PairIndex();
+        if (this.releases === null) this.releases = createList<ReleaseSlot>();
+        if (this.bySite === null) this.bySite = new PairIndex();
         if (this.bySite.insert(slot.source.index(), 0, rowCount(this.releases)) !== null) throw new Error("Duplicate release site");
         appendRow(this.releases, slot);
     }
@@ -906,7 +906,7 @@ export class BodyBuilder {
         if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
         const scopes = checked !== null && checked.kind === "Body" ? checked.scopes : checked;
         if (scopes !== null && scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
-            this.releaseRoots ??= new DeclarationList();
+            if (this.releaseRoots === null) this.releaseRoots = new DeclarationList();
             this.releaseRoots.append(declaration);
         }
         replaceRow(this.definitions, declaration.index(), new Definition(syntax, declaration, checked));

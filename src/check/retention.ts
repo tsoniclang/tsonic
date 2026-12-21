@@ -12,7 +12,7 @@ import { invokedDefinition } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Instance } from "./instances.js";
 import type { Place } from "./places.js";
-import { canCarry, carriedOrigins, dependencies, Loans, readCallable, type Support } from "./loans.js";
+import { canCarry, carriedOrigins, dependencies, readCallable, type Support } from "./loans.js";
 import type { Action } from "./operations.js";
 
 class Edge {
@@ -226,7 +226,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: Headers
             target.storage, reports, access === "Value" ? "Environment" : "Referent");
         if (incoming === null) return false;
         if (rowCount(incoming) === 0 && (writes.loans === null || !writes.loans.carries(place.root))) return true;
-        const loans = writes.loans ??= new Loans();
+        let loans = writes.ensureLoans();
         if (lifetime === "Constructor") {
             const contract = headers.types().resultBinding(headers.callableType(owner));
             if (!loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, place,

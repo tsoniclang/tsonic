@@ -541,7 +541,8 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
         const direct = writes.locate(syntax, owner, initial);
         if (direct === null || direct.grant !== null) break;
         while (place.parent !== null) {
-            appendRow((suffix ??= createList<Place>()), place);
+            if (suffix === null) suffix = createList<Place>();
+            appendRow(suffix, place);
             place = place.parent;
         }
         place = direct;
@@ -750,7 +751,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         storage, reports, environment ? "Environment" : "Referent");
     if (sources === null) return false;
     if (environment && rowCount(sources) === 0) return true;
-    const loans = writes.loans ??= new Loans();
+    let loans = writes.ensureLoans();
     const returning = intercepted && action.kind === "Return" ? createList<Support>() : null;
     if (contract !== null && !loans.within(syntax, builder, headers, writes, scope, contract, sources,
         syntax.span(operand), reports, null, returning)) return false;

@@ -493,7 +493,7 @@ export function infer(syntax: Syntax, headers: Headers, builder: mut<BodyBuilder
         const formal = types.parameter(declaration, slot);
         const origin = solution.site(slot);
         const requirements = claims.forType(formal);
-        if (types.threadConstrained(declaration, slot)) uses ??= createList<ThreadUse>();
+        if (types.threadConstrained(declaration, slot) && uses === null) uses = createList<ThreadUse>();
         if (!permitsTransfer(syntax, types, headers.formation().annotations, formal, actual, uses, reports, origin)
             || (requirements !== null && types.kind(actual) === "Void")) {
             if (reports.stopped()) return null;

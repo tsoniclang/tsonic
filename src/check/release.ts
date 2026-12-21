@@ -111,7 +111,7 @@ function classify(syntax: Syntax, bindings: Bindings, headers: Headers, builder:
             // The element may owe cleanup but a symbolic array can still
             // close to empty. Hook discovery visits every potential owner.
             if (extent === null && !contingent && effects === null) {
-                conditional ??= new StorageWork();
+                if (conditional === null) conditional = new StorageWork();
                 if (detached) conditional.persistent.append(element);
                 else conditional.inline.append(element);
             } else queue.append(element);
@@ -344,15 +344,15 @@ export class Resources {
         place: Place, actual: TypeId, reports: mut<Reports>): boolean {
         const storage = place.storage;
         if (this.types.kind(storage) !== "Union") return true;
-        const cases = this.cases ??= new PairIndex();
-        if (cases.insert(storage.index(), 0, 0) === null) {
+        if (this.cases === null) this.cases = new PairIndex();
+        if (this.cases.insert(storage.index(), 0, 0) === null) {
             const count = this.types.alternativeCount(storage);
             if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const arm = this.types.alternative(storage, index);
                 const duty = builder.releases.duty(syntax, builder.bindings, headers, builder, arm, place.root, reports);
                 if (duty === null) return false;
-                cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
+                this.cases.insert(arm.index(), 1, duty === "MustFinish" ? 1 : 0);
             }
         }
         writes.trackCases(place, this.types, actual);
@@ -525,7 +525,7 @@ export class Resources {
     leave(this: mut<Resources>, boundary: NodeId): List<ReleaseSlot> | null {
         let result: List<ReleaseSlot> | null = null;
         while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.index() >= boundary.index()) {
-            result ??= createList<ReleaseSlot>();
+            if (result === null) result = createList<ReleaseSlot>();
             appendRow(result, popRow(this.slots));
         }
         return result;

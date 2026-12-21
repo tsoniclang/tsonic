@@ -7,7 +7,7 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { incomingPath, Loans, Support } from "./loans.js";
+import { incomingPath, Support } from "./loans.js";
 import type { Place } from "./places.js";
 
 // Input places name the original dependencies of the caller. A move
@@ -52,6 +52,6 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: Headers, 
             appendRow(pending, places.project(place, bindings.declarationAt(next), actual));
         }
     }
-    if (rowCount(origins) !== 0) (writes.loans ??= new Loans()).bind(writes, source, "Read", origins, source);
+    if (rowCount(origins) !== 0) writes.ensureLoans().bind(writes, source, "Read", origins, source);
     return true;
 }

@@ -606,7 +606,7 @@ export class Types {
     }
 
     errorType(this: mut<Types>): TypeId {
-        this.error ??= this.library("Error", new TypeList());
+        if (this.error === null) this.error = this.library("Error", new TypeList());
         return this.error;
     }
 
@@ -698,8 +698,13 @@ export class Types {
     }
 
     declareThread(this: mut<Types>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
-        const bounds = requirement === "Sendable" ? this.sends ??= new PairIndex() : this.shares ??= new PairIndex();
-        bounds.insert(owner.index(), slot, 0);
+        if (requirement === "Sendable") {
+            if (this.sends === null) this.sends = new PairIndex();
+            this.sends.insert(owner.index(), slot, 0);
+        } else {
+            if (this.shares === null) this.shares = new PairIndex();
+            this.shares.insert(owner.index(), slot, 0);
+        }
     }
 
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {

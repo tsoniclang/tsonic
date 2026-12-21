@@ -247,7 +247,7 @@ class Affinity {
             const target = provider(syntax, builder, source, reports);
             if (target === null) return false;
             if (target === "Dynamic") {
-                this.unproven ??= source;
+                if (this.unproven === null) this.unproven = source;
                 return true;
             }
             if (syntax.kind(target) !== "Arrow" || this.environments.insert(target.index(), instance === null ? 0 : instance.ordinal, 0) !== null) return true;
@@ -271,7 +271,7 @@ class Affinity {
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder, actual, source, reports);
         if (effects === null || !reports.admitWork("flow", rowCount(effects.hooks), syntax.span(source))) return false;
-        if (effects.opaquePayload) this.unproven ??= source;
+        if (effects.opaquePayload && this.unproven === null) this.unproven = source;
         for (let index: uint32 = 0; index < rowCount(effects.hooks); index += 1) {
             const hook = rowAt(effects.hooks, index);
             const key = types.sequence(null, hook.receiver);

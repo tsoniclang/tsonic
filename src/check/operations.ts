@@ -764,7 +764,8 @@ export class ValueCall {
     }
 
     requireExclusive(this: mut<ValueCall>, site: NodeId): void {
-        (this.exclusive ??= new NodeList()).append(site);
+        if (this.exclusive === null) this.exclusive = new NodeList();
+        this.exclusive.append(site);
     }
 
     exclusiveCount(): uint32 { return this.exclusive === null ? 0 : this.exclusive.count(); }

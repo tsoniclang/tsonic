@@ -246,6 +246,11 @@ export class Initialization {
 
     field(id: DeclarationId): State { return this.at(id.index(), true, "Empty"); }
 
+    ensureLoans(this: mut<Initialization>): mut<Loans> {
+        if (this.loans === null) this.loans = new Loans();
+        return this.loans;
+    }
+
     live(): boolean { return this.reachable; }
 
     enter(this: mut<Initialization>, reachable: boolean): void { this.reachable = reachable; }
@@ -324,7 +329,7 @@ export class Initialization {
     }
 
     guards(this: mut<Initialization>): mut<Guards> {
-        this.locks ??= new Guards();
+        if (this.locks === null) this.locks = new Guards();
         return this.locks;
     }
 
@@ -485,10 +490,10 @@ export class Initialization {
     // For cleanup a moved arm contributes no payload. Readability still
     // joins separately and can remain Partial after every duty is gone.
     trackCases(this: mut<Initialization>, place: Place, types: Types, actual: TypeId): void {
-        const positions = this.occupied ??= new PairIndex();
-        this.vacant ??= types.primitive("Never");
+        if (this.occupied === null) this.occupied = new PairIndex();
+        if (this.vacant === null) this.vacant = types.primitive("Never");
         const next = rowCount(this.cells);
-        if (positions.insert(place.ordinal, 0, next) === null) {
+        if (this.occupied.insert(place.ordinal, 0, next) === null) {
             const cell = Cell.storage(place.root.index(), new View(place.storage, null, null));
             // A constructor may install this field in just one arm.
             if (this.owner !== null && place.depth !== 0) cell.state = new View(this.vacant, null, null);
@@ -631,7 +636,10 @@ export class Initialization {
         const previous = this.indices.insert(local.index(), 0, next);
         if (previous === null) {
             appendRow(this.cells, Cell.storage(local.index(), "Ready"));
-            if (this.captured(local)) (this.movedCaptures ??= new NodeList()).append(local);
+            if (this.captured(local)) {
+                if (this.movedCaptures === null) this.movedCaptures = new NodeList();
+                this.movedCaptures.append(local);
+            }
         }
         this.transition(previous ?? next, "Empty");
         return true;
@@ -797,8 +805,8 @@ export class Initialization {
 
     beginIteration(this: mut<Initialization>, body: NodeId, site: Span, reports: mut<Reports>): Iteration | null {
         if (!reports.admitWork("flow", rowCount(this.refined), site)) return null;
-        const dependencies = this.dependencies ??= new Dependencies();
-        const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, dependencies, this.reach);
+        if (this.dependencies === null) this.dependencies = new Dependencies();
+        const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, this.dependencies, this.reach);
         appendRow(this.iterations, loop);
         this.boundary = body.index();
         for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
@@ -806,7 +814,7 @@ export class Initialization {
             const cell = rowAt(this.cells, slot);
             const value = cell.state;
             if (!isView(value) || value.test === null) continue;
-            this.transition(slot, new View(value.type, value.test, dependencies.header(value.inputs)));
+            this.transition(slot, new View(value.type, value.test, this.dependencies.header(value.inputs)));
         }
         loop.mark = this.mark();
         return loop;

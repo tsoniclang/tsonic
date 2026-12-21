@@ -524,7 +524,9 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: Headers, own
     if (kind === "Conditional") return conditional(syntax, builder, types, visit, reports);
     if (kind === "Call") {
         if ((visit.callee !== null && (visit.callee.kind === "Family" || visit.callee.kind === "Methods")) && visit.callee.count() > 1
-            && locals.writes.live() && locals.writes.openChoice(node)) visit.alternatives ??= new Alternatives();
+            && locals.writes.live() && locals.writes.openChoice(node) && visit.alternatives === null) {
+            visit.alternatives = new Alternatives();
+        }
         return checkCall(syntax, bindings, headers, owner, builder, node, visit.callee, visit.acknowledgement, visit.literals,
             visit.expected, visit.checked, visit.protectedOperation, visit.alternatives, locals, reports);
     }

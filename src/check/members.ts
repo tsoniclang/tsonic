@@ -88,7 +88,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
             return null;
         }
         if (rowCount(group) > 1 && syntax.typeParameterCount(syntax.definition(member.index())) === 0) {
-            fixed ??= new PairIndex();
+            if (fixed === null) fixed = new PairIndex();
             if (fixed.insert(member.index(), signature, 0) !== null) continue;
         }
         const selection = new MethodSelection("MethodTarget", new TypeId(signature), member,

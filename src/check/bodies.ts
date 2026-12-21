@@ -266,7 +266,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const site = context.site;
         const end = syntax.subtreeEnd(site);
         if (!reports.admitWork("candidate", end - site.index(), syntax.span(site))) return false;
-        trial ??= new ArrowTrials(context, parent.independent);
+        if (trial === null) trial = new ArrowTrials(context, parent.independent);
         appendRow(frames, new TrialFrame(parent, trial, builder, headers, reports));
         preparation.arrows = trial;
         builder.decide(site, closureAction(syntax, builder, headers.types(), site, context.signature, context.moving));

@@ -223,7 +223,7 @@ export class ScalarFacts {
             }
             if (action.kind === "FunctionValue" || action.kind === "Closure") {
                 if (request === null) throw new Error("Unexpected callable during scalar inquiry");
-                this.functions ??= new Functions();
+                if (this.functions === null) this.functions = new Functions();
                 const input = this.functions.next(syntax, builder, types, frame, reports);
                 if (input === "Invalid") return failure(syntax, request, frame.node, stack, "CONST03", reports);
                 child = input;
@@ -231,7 +231,7 @@ export class ScalarFacts {
             if (action.kind === "Construct" && frame.first === null) {
                 if (demand === null) throw new Error("Construction outside required evaluation");
                 const type = frame.instance === null ? action.type : frame.instance.type(types, action.type);
-                this.layouts ??= new Layouts();
+                if (this.layouts === null) this.layouts = new Layouts();
                 frame.first = this.layouts.create(syntax, demand.headers, type, frame.site, reports);
                 if (frame.first === null) return null;
                 if (frame.invocation !== null) frame.invocation.installReceiver(frame.first);

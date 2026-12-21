@@ -80,7 +80,7 @@ export class Instance {
     constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
 
     recordRelease(this: mut<Instance>, source: NodeId, slot: ReleaseSlot | null): void {
-        this.releases ??= createList<ReleaseSlot | null>();
+        if (this.releases === null) this.releases = createList<ReleaseSlot | null>();
         if (this.images.insert(source.index(), 2, rowCount(this.releases)) !== null) throw new Error("Repeated release image");
         if (slot === null) this.trivial += 1;
         appendRow(this.releases, slot);
@@ -107,7 +107,7 @@ export class Instance {
             if (actual !== null) appendRow(closed, actual);
         }
         if (closed === null) return;
-        this.orders ??= createList<List<ReleaseSlot> | null>();
+        if (this.orders === null) this.orders = createList<List<ReleaseSlot> | null>();
         if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
         appendRow(this.orders, rowCount(closed) === 0 ? null : closed);
     }

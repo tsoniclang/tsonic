@@ -87,7 +87,7 @@ export class Places {
     }
 
     payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
-        this.payloads ??= new PairIndex();
+        if (this.payloads === null) this.payloads = new PairIndex();
         return this.projected(parent, this.payloads, 0, storage, null, null);
     }
 
@@ -97,7 +97,7 @@ export class Places {
             appendRow(this.records, place);
             return place;
         }
-        this.elements ??= new PairIndex();
+        if (this.elements === null) this.elements = new PairIndex();
         return this.projected(parent, this.elements, index, storage, index, null);
     }
 

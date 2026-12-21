@@ -69,7 +69,7 @@ export class Functions {
             if (place === null) return null;
             environment.acquire(place);
         }
-        this.instances ??= createList<Captures>();
+        if (this.instances === null) this.instances = createList<Captures>();
         const key = rowCount(this.instances);
         appendRow(this.instances, environment);
         return new Callable(type, frame.node, creator, key);

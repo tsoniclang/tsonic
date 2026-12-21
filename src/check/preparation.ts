@@ -161,8 +161,11 @@ export class ArrowTrials {
     answer(this: mut<ArrowTrials>, valid: boolean, independent: boolean): void {
         const expectation = this.waiting;
         if (expectation === null) throw new Error("Missing arrow trial");
-        const table = independent ? this.independent : this.answers ??= new PairIndex();
-        table.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        if (independent) this.independent.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        else {
+            if (this.answers === null) this.answers = new PairIndex();
+            this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        }
         this.waiting = null;
     }
 }
@@ -208,7 +211,7 @@ export class Preparation {
     trial(): boolean { return this.inspectingArguments || (this.arrows !== null && this.arrows.subject !== null); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        this.arrows ??= new ArrowTrials(null, new PairIndex());
+        if (this.arrows === null) this.arrows = new ArrowTrials(null, new PairIndex());
         return this.arrows.check(site, signature, moving);
     }
 

@@ -46,7 +46,8 @@ export class OperandExit {
     }
 
     retain(this: mut<OperandExit>, source: NodeId, need: "Value" | "Cleanup"): void {
-        appendRow((this.cleanup ??= createList<Cleanup>()), new Cleanup(source, need));
+        if (this.cleanup === null) this.cleanup = createList<Cleanup>();
+        appendRow(this.cleanup, new Cleanup(source, need));
     }
 
     complete(syntax: Syntax, builder: mut<BodyBuilder>, writes: Initialization, mark: uint32, reports: mut<Reports>): boolean {
